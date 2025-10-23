@@ -29,6 +29,9 @@ text::text()
     color.value_changed().connect([this] { dirty_ = true; });
     width = BIND_EQ(text_width_);
     height = BIND_EQ(text_height_);
+
+    redraw_on(color, value);
+    font.value_changed += [this] { redraw(); };
 }
 
 void text::draw(sdl::context ctx)

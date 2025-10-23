@@ -14,8 +14,9 @@ image::image()
                  std::min(source_width, loaded_width_));
     height = BIND(source_height, loaded_height_,
                   std::min(source_height, loaded_height_));
-    // TODO: don't capture this
+
     source.value_changed().connect([this] { dirty_ = true; });
+    redraw_on(source);
 }
 
 void image::draw(sdl::context ctx)

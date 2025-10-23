@@ -252,7 +252,7 @@ int main(int argc, char* args[])
     window window{800, 400};
 
     // rectangle
-    auto r1 = window.content_item.add<panel>();
+    auto r1 = window.content_item->add<panel>();
     r1->anchors.fill(r1->parent);
 
     window.show();

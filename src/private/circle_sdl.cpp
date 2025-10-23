@@ -70,7 +70,9 @@ void window_init(window_context& ctx, unsigned w, unsigned h)
         throw "Could not create SDL window";
 
     ctx.renderer = SDL_CreateRenderer(
-        ctx.window, -1, SDL_RENDERER_ACCELERATED /*TODO software fallback*/);
+        ctx.window, -1,
+        SDL_RENDERER_ACCELERATED |
+            SDL_RENDERER_PRESENTVSYNC /*TODO configurable, software fallback*/);
 
     SDL_RendererInfo i;
     SDL_GetRendererInfo(ctx.renderer, &i);

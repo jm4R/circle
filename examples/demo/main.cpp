@@ -18,7 +18,7 @@ int main(int argc, char* args[])
     window window;
 
     // rectangle
-    auto r1 = window.content_item.add<rectangle>();
+    auto r1 = window.content_item->add<rectangle>();
     r1->anchors.fill(r1->parent);
     r1->anchors.margins = 10;
     r1->radius = 18;
@@ -82,10 +82,10 @@ int main(int argc, char* args[])
         rr->spacing = 1;
     }
 
-    auto img = window.content_item.add<image>();
+    auto img = window.content_item->add<image>();
     img->source = "test.png";
 
-    auto txt = window.content_item.add<text>();
+    auto txt = window.content_item->add<text>();
     txt->font.point_size = 24;
     txt->color = BIND((txt->x, x), color(80, x / 2, 80, 255 - x / 2));
     txt->value = "Circle it is!";

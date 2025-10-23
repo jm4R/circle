@@ -2,12 +2,9 @@
 
 namespace circle {
 
-void column::draw(sdl::context ctx) {}
-
 column::column()
 {
-    // TODO: don't capture this
-    padding.value_changed().connect([this](unit val){
+    padding.value_changed().connect([this](unit val) {
         left_padding = val;
         right_padding = val;
         top_padding = val;

@@ -28,6 +28,7 @@ public:
     item();
 
     virtual void add(item_ptr child);
+    virtual circle::window* window();
 
     template <typename T>
     tracking_ptr<T> add()
@@ -44,6 +45,8 @@ public:
 
 protected:
     virtual void draw(sdl::context ctx);
+
+    void redraw();
 
 protected:
     unit render_x() const
@@ -70,8 +73,28 @@ protected:
         }
     }
 
+    template <typename... T>
+    void redraw_on(const property<T>&... properties)
+    {
+        auto call_redraw = [this] { redraw(); };
+        auto f = [&](const auto& p) { p.value_changed() += call_redraw; };
+        (f(properties), ...);
+    }
+
 private:
     std::vector<ptr<item>> owning_items_;
     std::vector<item_ptr> children_;
 };
+
+class window_content_item : public item
+{
+public:
+    window_content_item(circle::window& win) : window_{win} {}
+
+    circle::window* window() override { return &window_; }
+
+private:
+    circle::window& window_;
+};
+
 } // namespace circle

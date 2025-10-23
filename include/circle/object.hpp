@@ -7,6 +7,8 @@
 
 namespace circle {
 
+class window;
+
 class object : public circle::enable_tracking_from_this<object>
 {
 public:
@@ -17,10 +19,15 @@ public:
     object(object&&) = delete;
     object& operator=(object&&) = delete;
 
+
     virtual bool drawable() const;
 
 protected:
+    void set_window(window* win);
     virtual void on_event(const event& ev);
+
+protected:
+    window* window_{};
 
 private:
     friend class application;

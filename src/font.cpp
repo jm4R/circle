@@ -4,7 +4,6 @@ namespace circle {
 
 font::font()
 {
-    // TODO: don't capture this
     auto changed = [this] { value_changed(*this); };
     family.value_changed().connect(changed);
     italic.value_changed().connect(changed);

@@ -11,7 +11,7 @@ class window
 public: /*properties*/
     property<unit> width;
     property<unit> height;
-    item content_item;
+    ptr<window_content_item> content_item;
 
 public:
     window(unsigned w = 600, unsigned h = 800);
@@ -20,7 +20,8 @@ public:
     window& operator=(const window&) = delete;
 
     void show();
-    void update();
+    void request_update();
+    //void update();
 
 protected:
     void handle_event(const event& event);
@@ -31,6 +32,7 @@ private:
 
 private:
     sdl::window_context ctx_;
+    bool dirty_{};
 
     friend class ::circle::application;
 };

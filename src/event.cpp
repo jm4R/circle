@@ -27,6 +27,8 @@ event to_circle_event(const sdl::event& ev) noexcept
             res.timer =
                 timer_event{static_cast<sdl::timer_id>(ev.user.code)};
             break;
+        case event_type::render:
+            break;
         case event_type::user:
             res.user_data = user_event{ev.user.data1, ev.user.data2};
             break;
@@ -50,6 +52,8 @@ sdl::event to_sdl_event(const event& ev) noexcept
     case event_type::timer:
         static_assert(sizeof(res.user.code) == sizeof(Sint32));
         res.user.code = static_cast<Sint32>(ev.timer.id);
+        break;
+    case event_type::render:
         break;
     case event_type::user:
         res.user.data1 = ev.user_data.data1;

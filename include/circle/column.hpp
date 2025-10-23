@@ -18,9 +18,6 @@ public:
 
     using item::add;
     void add(item_ptr child) override;
-
-protected:
-    void draw(sdl::context ctx) override;
 };
 
 } // namespace circle

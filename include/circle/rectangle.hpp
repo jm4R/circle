@@ -13,6 +13,9 @@ public: /*properties*/
     property<bool> antialiasing{true};
     property<circle::gradient> gradient;
 
+public:
+    explicit rectangle();
+
 protected:
     void draw(sdl::context ctx) override;
 

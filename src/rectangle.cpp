@@ -4,6 +4,11 @@
 
 namespace circle {
 
+rectangle::rectangle()
+{
+    redraw_on(color, radius, antialiasing, gradient);
+}
+
 void rectangle::draw(sdl::context ctx)
 {
     const auto& g = *gradient;
