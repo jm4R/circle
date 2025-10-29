@@ -18,9 +18,19 @@ public:
     {
     }
 
-    bool operator==(color other) const
+    constexpr bool operator==(color other) const
     {
         return r == other.r && g == other.g && b == other.b && a == other.a;
+    }
+
+    constexpr bool is_transparent() const
+    {
+        return a == 0x00;
+    }
+
+    constexpr bool is_opaque() const
+    {
+        return a == 0xff;
     }
 
     std::uint8_t r{0xff};
@@ -28,6 +38,12 @@ public:
     std::uint8_t b{0xff};
     std::uint8_t a{0xff};
 };
+
+constexpr color argb(std::uint32_t val)
+{
+    return color((val >> 16) & 0xff, (val >> 8) & 0xff, (val >> 0) & 0xff,
+                 (val >> 24) & 0xff);
+}
 
 inline constexpr color black = 0x000000;
 inline constexpr color white = 0xffffff;

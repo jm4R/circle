@@ -22,35 +22,26 @@ COMPONENT(rectangle, dot)
 }
 END;
 
-const auto dice_gradient = gradient{gradient::vertical,
-                                    {
-                                        {0.0, 0xe0e0e0},
-                                        {0.8, 0xc0c0c0},
-                                        {0.95, 0x909090},
-                                    }};
+const auto dice_gradient =
+    gradient{gradient::vertical,
+             {
+                 {0.0, 0xe0e0e0},
+                 {0.8, color(0xc0, 0xc0, 0xc0, 0xe0)},
+                 {0.95, 0x909090},
+             }};
 const auto dice_gradient_hover = gradient{gradient::vertical,
                                           {
                                               {0.0, 0xffffff},
                                               {0.8, 0xdddddd},
                                               {0.95, 0xcccccc},
                                           }};
-
-COMPONENT(rectangle, dice)
-{
-    BODY(dice)
-    {
-        SET(width, 114);
-        SET(height, 114);
-        SET(radius, 10);
-        CHILD(mouse_area, mouse)
-        {
-            anchors.fill(parent);
-        }
-        SET_BIND(gradient, (mouse->contains_mouse, cm),
-                 cm ? dice_gradient_hover : dice_gradient);
-    }
-}
-END
+const auto transparent_gradient =
+    gradient{gradient::vertical,
+             {
+                 {0.0, color(0xe8, 0xe8, 0xe8, 0xc0)},
+                 {0.8, color(0xc0, 0xc0, 0xc0, 0x60)}, // TODO
+                 {0.95, 0x909090},
+             }};
 
 COMPONENT(rectangle, panel)
 {
@@ -58,19 +49,77 @@ COMPONENT(rectangle, panel)
 
     BODY(panel)
     {
-        SET(color, 0x800020);
+        SET(color, 0x808020);
 
         CHILD(rectangle, area1)
         {
             anchors.set_left(parent, anchors::left);
             anchors.set_right(parent, anchors::right);
             SET(height, 134);
-            SET(color, 0xa00020);
+            SET(color, 0xff0000);
 
             CHILD(row, dices)
             {
                 SET_BIND(spacing, (img->width, w), w / 10);
                 SET(padding, 10);
+
+                CHILD(rectangle, solid)
+                {
+                    SET(width, 100);
+                    SET(height, 114);
+                    SET(radius, 25);
+                    SET(color, circle::color(255, 255, 255, 255));
+                    SET(antialiasing, true);
+                }
+
+                CHILD(rectangle, transparent)
+                {
+                    SET(width, 100);
+                    SET(height, 114);
+                    SET(radius, 25);
+                    SET(color, circle::color(255, 255, 255, 128));
+                    SET(antialiasing, true);
+                    //SET(border_color, circle::color(255, 255, 255, 128));
+                }
+
+                CHILD(rectangle, bordered)
+                {
+                    SET(width, 100);
+                    SET(height, 114);
+                    SET(radius, 12);
+                    SET(color, circle::color(255, 255, 255, 50));
+                    SET(antialiasing, true);
+                    SET(border_color, circle::color(255, 255, 255, 70));
+                    SET(border_width, 2);
+                }
+
+                CHILD(rectangle, bordered_gradient)
+                {
+                    SET(width, 100);
+                    SET(height, 114);
+                    SET(radius, 10);
+                    SET(gradient, transparent_gradient);
+                    SET(antialiasing, true);
+                }
+
+                COMPONENT(rectangle, dice)
+                {
+                    BODY(dice)
+                    {
+                        SET(width, 114);
+                        SET(height, 114);
+                        SET(radius, 14);
+                        SET(border_color, argb(0xa0'00'00'00));
+                        SET(border_width, 1);
+                        CHILD(mouse_area, mouse)
+                        {
+                            anchors.fill(parent);
+                        }
+                        SET_BIND(gradient, (mouse->contains_mouse, cm),
+                                 cm ? dice_gradient_hover : dice_gradient);
+                    }
+                }
+                END;
 
                 CHILD(dice, dice1)
                 {

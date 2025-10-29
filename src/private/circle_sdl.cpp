@@ -218,7 +218,7 @@ void draw_rectangle_filled(context& ctx, int x, int y, int w, int h) noexcept
 }
 
 void draw_rectangle_filled_rounded(context& ctx, int x, int y, int w, int h,
-                                   int r, bool antialiasing) noexcept
+                                    int r, bool antialiasing) noexcept
 {
     assert(w >= 0);
     assert(h >= 0);
@@ -232,6 +232,7 @@ void draw_rectangle_filled_rounded(context& ctx, int x, int y, int w, int h,
         return draw_rectangle_filled(ctx, x, y, w, h);
 
     auto ren = renderer(ctx);
+    SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
     draw_rectangle_filled(ctx, x + r, y, w - 2 * r, h);
     draw_rectangle_filled(ctx, x, y + r, w, h - 2 * r);
 
@@ -239,7 +240,7 @@ void draw_rectangle_filled_rounded(context& ctx, int x, int y, int w, int h,
     int lx;
 
     std::uint8_t cr, cg, cb, ca;
-    SDL_GetRenderDrawColor(ctx.renderer, &cr, &cg, &cb, &ca);
+    SDL_GetRenderDrawColor(ren, &cr, &cg, &cb, &ca);
 
     auto draw_part = [&] {
         SDL_RenderDrawLine(ren, x + w - r + lx - 1, y + r - ly,
@@ -257,26 +258,29 @@ void draw_rectangle_filled_rounded(context& ctx, int x, int y, int w, int h,
         if (lx * lx + ly * ly > r * r)
             ly--;
 
+        if (antialiasing)
+        {
+
+            int a1 = lx * lx + (ly + 1) * (ly + 1) - r * r;
+            int a2 = lx * lx + ly * ly - r * r;
+            if (a2 != 0)
+            {
+                float a = -a2;
+                a /= a1 - a2;
+                SDL_SetRenderDrawColor(ren, cr, cg, cb, ca * a);
+                ly++;
+                draw_part();
+                ly--;
+            }
+        }
+
         SDL_SetRenderDrawColor(ren, cr, cg, cb, ca);
-
         draw_part();
-
-        if (!antialiasing)
-            continue;
-
-        int a1 = lx * lx + (ly + 1) * (ly + 1) - r * r;
-        int a2 = lx * lx + ly * ly - r * r;
-        if (a2 == 0)
-            continue;
-        float a = -a2;
-        a /= a1 - a2;
-        SDL_SetRenderDrawColor(ren, cr, cg, cb, ca * a);
-        ly++;
-        draw_part();
-        ly--;
     }
 
     SDL_SetRenderDrawColor(ren, cr, cg, cb, ca);
+    SDL_SetRenderDrawColor(ren, 255, 255, 255, 128);
+    SDL_SetRenderDrawBlendMode(ctx.renderer, SDL_BLENDMODE_BLEND);
 }
 
 void draw_gradient(context& ctx, int x, int y, int w, int h, std::uint8_t r1,
@@ -330,7 +334,22 @@ void apply_alpha_mask(context& dst, context& src) noexcept
     // color from destination and alpha from source
     static auto blend = SDL_ComposeCustomBlendMode(
         SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD,
-        SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ZERO, SDL_BLENDOPERATION_ADD);
+        SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
+
+    SDL_SetTextureBlendMode(src.texture, blend);
+    SDL_RenderCopy(renderer(dst), src.texture, nullptr, nullptr);
+    SDL_SetTextureBlendMode(src.texture, SDL_BLENDMODE_BLEND);
+}
+
+void apply_alpha_mask_inverted(context& dst, context& src) noexcept
+{
+    assert(dst.texture && src.texture);
+    // color from destination and (1 - alpha) from source (inverted)
+    static auto blend = SDL_ComposeCustomBlendMode(
+        SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD,
+        SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+        SDL_BLENDOPERATION_ADD);
+
 
     SDL_SetTextureBlendMode(src.texture, blend);
     SDL_RenderCopy(renderer(dst), src.texture, nullptr, nullptr);

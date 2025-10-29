@@ -66,6 +66,7 @@ void draw_texture(context& dst, context& src) noexcept;
 void draw_texture(context& dst, context& src, int dstx, int dsty, int dstw,
                   int dsth) noexcept;
 void apply_alpha_mask(context& dst, context& src) noexcept;
+void apply_alpha_mask_inverted(context& dst, context& src) noexcept;
 void draw_text_line(context& ctx, const font_context& font, const char* text,
                     int x, int y, int w, int h) noexcept;
 

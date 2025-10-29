@@ -59,7 +59,7 @@ int main(int argc, char* args[])
                 auto r1 = col->add<rectangle>();
                 r1->width = i * 3 + 2;
                 r1->height = 10;
-                r1->color = color{std::uint8_t(i * 10), 128, 128};
+                r1->color = color{std::uint8_t(i * 10), 128, 128, 64};
             }
         }
         col->top_padding = 3;
