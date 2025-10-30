@@ -25,7 +25,7 @@ event to_circle_event(const sdl::event& ev) noexcept
             break;
         case event_type::timer:
             res.timer =
-                timer_event{static_cast<sdl::timer_id>(ev.user.code)};
+                timer_event{static_cast<sdl::timer_id>(ev.user.reserved)};
             break;
         case event_type::render:
             break;
@@ -44,14 +44,15 @@ sdl::event to_sdl_event(const event& ev) noexcept
     sdl::event res{};
     res.type = SDL_CIRCLE_EVENT;
     res.user = SDL_UserEvent{
-        SDL_CIRCLE_EVENT, 0, 0, static_cast<Sint32>(ev.type), nullptr, nullptr};
+        SDL_CIRCLE_EVENT, 0,      0, 0, static_cast<Sint32>(ev.type),
+        nullptr,          nullptr};
     switch (ev.type)
     {
     case event_type::sdl:
         break;
     case event_type::timer:
         static_assert(sizeof(res.user.code) == sizeof(Sint32));
-        res.user.code = static_cast<Sint32>(ev.timer.id);
+        res.user.reserved = static_cast<Sint32>(ev.timer.id);
         break;
     case event_type::render:
         break;

@@ -5,9 +5,9 @@
 struct SDL_Window;
 struct SDL_Renderer;
 struct SDL_Texture;
-using TTF_Font = struct _TTF_Font;
+struct TTF_Font;
 union SDL_Event;
-using SDL_TimerID = int;
+using SDL_TimerID = unsigned;
 
 namespace circle::sdl {
 

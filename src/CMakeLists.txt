@@ -65,9 +65,9 @@ target_compile_features(circle-core PUBLIC
 
 target_link_libraries(circle-core PUBLIC
     circle::reactive
-    SDL2::SDL2
-    SDL2_image::SDL2_image
-    SDL2_ttf::SDL2_ttf
+    SDL3::SDL3
+    SDL3_image::SDL3_image
+    SDL3_ttf::SDL3_ttf
 )
 
 if (EMSCRIPTEN)

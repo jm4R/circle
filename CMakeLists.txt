@@ -12,9 +12,21 @@ include(CMakeDependentOption)
 include(cmake/CPM.cmake)
 
 CPMAddPackage("gh:jm4R/reactive-cpp#develop")
-find_package(SDL2 REQUIRED)
-find_package(SDL2_image REQUIRED)
-find_package(SDL2_ttf REQUIRED)
+CPMAddPackage(
+    NAME SDL3
+    GITHUB_REPOSITORY libsdl-org/SDL
+    GIT_TAG release-3.2.24
+)
+CPMAddPackage(
+    NAME SDL3_ttf
+    GITHUB_REPOSITORY libsdl-org/SDL_ttf
+    GIT_TAG release-3.2.2
+)
+CPMAddPackage(
+    NAME SDL3_image
+    GITHUB_REPOSITORY libsdl-org/SDL_image
+    GIT_TAG release-3.2.4
+)
 
 cmake_dependent_option(CIRCLE_TEST "Generate test target" ON "${PROJECT_IS_TOP_LEVEL}" OFF)
 option(CIRCLE_COVERAGE "Generate the coverage report" OFF)

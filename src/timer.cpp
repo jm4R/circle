@@ -24,7 +24,7 @@ void timer::start()
         post_triggered();
     id_ = sdl::start_timer(
         interval,
-        [](std::uint32_t i, void* p) {
+        [](void* p, sdl::timer_id id, std::uint32_t i) {
             auto& self = *reinterpret_cast<timer*>(p);
             self.post_triggered();
             return self.running ? std::uint32_t{self.interval.get()}

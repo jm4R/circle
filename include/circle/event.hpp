@@ -10,7 +10,7 @@ namespace detail {
 bool register_circle_events();
 }
 
-enum class event_type : std::int32_t
+enum class event_type : std::uint32_t
 {
     sdl,
     timer,

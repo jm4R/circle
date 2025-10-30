@@ -52,7 +52,7 @@ int application::exec()
 void application::quit()
 {
     sdl::event ev{};
-    ev.type = SDL_QUIT;
+    ev.type = SDL_EVENT_QUIT;
     sdl::event_push(ev);
 }
 
@@ -64,7 +64,7 @@ void application::register_event_handler(object_tracking obj)
 bool application::post_event(event ev)
 {
     auto sdl_ev = to_sdl_event(ev);
-    return SDL_PushEvent(&sdl_ev) >= 0;
+    return SDL_PushEvent(&sdl_ev);
 }
 
 font_database& application::fonts()
@@ -74,7 +74,7 @@ font_database& application::fonts()
 
 void application::handle_event(const event& ev)
 {
-    if (ev.type == event_type::sdl && ev.sdl->type == SDL_QUIT)
+    if (ev.type == event_type::sdl && ev.sdl->type == SDL_EVENT_QUIT)
     {
         quit_ = true;
     }

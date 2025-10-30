@@ -1,8 +1,8 @@
 #include "circle_sdl.hpp"
 
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_ttf.h>
-#include <SDL2/SDL_image.h>
+#include <SDL3/SDL.h>
+#include <SDL3_ttf/SDL_ttf.h>
+#include <SDL3_image/SDL_image.h>
 
 #define SDL_LINE_DRAWING_BUG                                                   \
     (SDL_MAJOR_VERSION == 2 && SDL_MINOR_VERSION == 0 && SDL_PATCHLEVEL < 14)
@@ -30,11 +30,11 @@ SDL_Renderer* renderer(context& ctx)
 void init_engine()
 {
     const auto res = SDL_Init(SDL_INIT_VIDEO);
-    if (res < 0)
+    if (!res)
         throw "Could not init SDL";
 
     const auto res2 = TTF_Init();
-    if (res2 < 0)
+    if (!res2)
         throw "Could not init SDL TTF module";
 }
 
@@ -61,21 +61,15 @@ void event_push(event ev)
 
 void window_init(window_context& ctx, unsigned w, unsigned h)
 {
-    ctx.window = SDL_CreateWindow("circle", SDL_WINDOWPOS_UNDEFINED,
-                                  SDL_WINDOWPOS_UNDEFINED, w, h,
+    ctx.window = SDL_CreateWindow("circle", w, h,
                                   SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE);
 
     int val;
     if (!ctx.window)
         throw "Could not create SDL window";
 
-    ctx.renderer = SDL_CreateRenderer(
-        ctx.window, -1,
-        SDL_RENDERER_ACCELERATED |
-            SDL_RENDERER_PRESENTVSYNC /*TODO configurable, software fallback*/);
-
-    SDL_RendererInfo i;
-    SDL_GetRendererInfo(ctx.renderer, &i);
+    ctx.renderer = SDL_CreateRenderer(ctx.window, nullptr);
+    SDL_SetRenderVSync(ctx.renderer, 1); // TODO: configurable
 
     if (!ctx.renderer)
         throw "Could not create SDL renderer";
@@ -117,9 +111,7 @@ void texture_destroy(context& ctx) noexcept
 size texture_size(context& ctx) noexcept
 {
     size res{};
-    Uint32 ignored;
-    int ignored2;
-    SDL_QueryTexture(ctx.texture, &ignored, &ignored2, &res.w, &res.h);
+    SDL_GetTextureSize(ctx.texture, &res.w, &res.h);
     return res;
 }
 
@@ -137,8 +129,8 @@ void font_init(font_context& font, const char* path, int size) noexcept
 void font_init_from_memory(font_context& font, const std::byte* data,
                            std::size_t data_length, int size) noexcept
 {
-    const auto memory = SDL_RWFromConstMem(data, data_length);
-    font.font = TTF_OpenFontRW(memory, true, size);
+    const auto memory = SDL_IOFromConstMem(data, data_length);
+    font.font = TTF_OpenFontIO(memory, true, size);
 }
 
 void font_destroy(font_context& font) noexcept
@@ -156,30 +148,30 @@ font_style font_set_style(font_context& font, font_style flags) noexcept
 
 int font_get_line_height(font_context& font)
 {
-    return TTF_FontHeight(font.font);
+    return TTF_GetFontHeight(font.font);
 }
 
 int font_get_line_skip(font_context& font)
 {
-    return TTF_FontLineSkip(font.font);
+    return TTF_GetFontLineSkip(font.font);
 }
 
 int font_get_text_width(font_context& font, const char* text)
 {
     int w{};
     int h{};
-    TTF_SizeUTF8(font.font, text, &w, &h);
+    TTF_GetStringSize(font.font, text, 0, &w, &h);
     return w;
 }
 
 const char* font_get_family_name(font_context& font)
 {
-    return TTF_FontFaceFamilyName(font.font);
+    return TTF_GetFontFamilyName(font.font);
 }
 
 const char* font_get_style_name(font_context& font)
 {
-    return TTF_FontFaceStyleName(font.font);
+    return TTF_GetFontStyleName(font.font);
 }
 
 void flush(context& ctx) noexcept
@@ -194,9 +186,10 @@ void clear(context& ctx) noexcept
 
 void grab_pixels(context& ctx, std::byte* data, int w, int h) noexcept
 {
-    int res = SDL_RenderReadPixels(renderer(ctx), nullptr,
-                                   SDL_PIXELFORMAT_RGBA32, data, w * 4);
-    assert(res == 0);
+    const auto rect = SDL_Rect{0, 0, w, h};
+    auto* surface = SDL_RenderReadPixels(renderer(ctx), &rect);
+    assert(surface); // TODO
+    memcpy(data, surface->pixels, w * h * 4);
 }
 
 void set_color(context& ctx, std::uint8_t r, std::uint8_t g, std::uint8_t b,
@@ -207,13 +200,13 @@ void set_color(context& ctx, std::uint8_t r, std::uint8_t g, std::uint8_t b,
 
 void draw_rectangle(context& ctx, int x, int y, int w, int h) noexcept
 {
-    SDL_Rect rect{x, y, w, h};
-    SDL_RenderDrawRect(renderer(ctx), &rect);
+    SDL_FRect rect(x, y, w, h);
+    SDL_RenderRect(renderer(ctx), &rect);
 }
 
 void draw_rectangle_filled(context& ctx, int x, int y, int w, int h) noexcept
 {
-    SDL_Rect rect{x, y, w, h};
+    SDL_FRect rect(x, y, w, h);
     SDL_RenderFillRect(renderer(ctx), &rect);
 }
 
@@ -243,13 +236,13 @@ void draw_rectangle_filled_rounded(context& ctx, int x, int y, int w, int h,
     SDL_GetRenderDrawColor(ren, &cr, &cg, &cb, &ca);
 
     auto draw_part = [&] {
-        SDL_RenderDrawLine(ren, x + w - r + lx - 1, y + r - ly,
+        SDL_RenderLine(ren, x + w - r + lx - 1, y + r - ly,
                            x + w - r + lx - 1, y + h - r + ly - 1);
-        SDL_RenderDrawLine(ren, x + r - ly, y + r - lx, x + w - r + ly - 1,
+        SDL_RenderLine(ren, x + r - ly, y + r - lx, x + w - r + ly - 1,
                            y + r - lx);
-        SDL_RenderDrawLine(ren, x + r - ly, y + h - r + lx - 1,
+        SDL_RenderLine(ren, x + r - ly, y + h - r + lx - 1,
                            x + w - r + ly - 1, y + h - r + lx - 1);
-        SDL_RenderDrawLine(ren, x + r - lx, y + r - ly, x + r - lx,
+        SDL_RenderLine(ren, x + r - lx, y + r - ly, x + r - lx,
                            y + h - r + ly - 1);
     };
 
@@ -288,9 +281,9 @@ void draw_gradient(context& ctx, int x, int y, int w, int h, std::uint8_t r1,
                    std::uint8_t r2, std::uint8_t g2, std::uint8_t b2,
                    std::uint8_t a2, bool vertical) noexcept
 {
-    SDL_Surface* surface = SDL_CreateRGBSurfaceWithFormat(
-        0, vertical ? 1 : w, vertical ? h : 1, 32, SDL_PIXELFORMAT_RGBA32);
-    SDL_Rect rect{x, y, w, h};
+    SDL_Surface* surface = SDL_CreateSurface(vertical ? 1 : w, vertical ? h : 1,
+                                             SDL_PIXELFORMAT_RGBA32);
+    SDL_FRect rect(x, y, w, h);
     SDL_LockSurface(surface);
 
     const auto c = vertical ? h : w;
@@ -309,23 +302,23 @@ void draw_gradient(context& ctx, int x, int y, int w, int h, std::uint8_t r1,
     }
     SDL_UnlockSurface(surface);
     SDL_Texture* texture = SDL_CreateTextureFromSurface(ctx.renderer, surface);
-    SDL_RenderCopy(renderer(ctx), texture, nullptr, &rect);
+    SDL_RenderTexture(renderer(ctx), texture, nullptr, &rect);
     SDL_DestroyTexture(texture);
-    SDL_FreeSurface(surface);
+    SDL_DestroySurface(surface);
 }
 
 void draw_texture(context& dst, context& src) noexcept
 {
     SDL_SetTextureBlendMode(src.texture, SDL_BLENDMODE_BLEND);
-    SDL_RenderCopy(renderer(dst), src.texture, nullptr, nullptr);
+    SDL_RenderTexture(renderer(dst), src.texture, nullptr, nullptr);
 }
 
 void draw_texture(context& dst, context& src, int dstx, int dsty, int dstw,
                   int dsth) noexcept
 {
-    SDL_Rect r{dstx, dsty, dstw, dsth};
+    SDL_FRect r(dstx, dsty, dstw, dsth);
     SDL_SetTextureBlendMode(src.texture, SDL_BLENDMODE_BLEND);
-    SDL_RenderCopy(renderer(dst), src.texture, nullptr, &r);
+    SDL_RenderTexture(renderer(dst), src.texture, nullptr, &r);
 }
 
 void apply_alpha_mask(context& dst, context& src) noexcept
@@ -337,7 +330,7 @@ void apply_alpha_mask(context& dst, context& src) noexcept
         SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
 
     SDL_SetTextureBlendMode(src.texture, blend);
-    SDL_RenderCopy(renderer(dst), src.texture, nullptr, nullptr);
+    SDL_RenderTexture(renderer(dst), src.texture, nullptr, nullptr);
     SDL_SetTextureBlendMode(src.texture, SDL_BLENDMODE_BLEND);
 }
 
@@ -352,7 +345,7 @@ void apply_alpha_mask_inverted(context& dst, context& src) noexcept
 
 
     SDL_SetTextureBlendMode(src.texture, blend);
-    SDL_RenderCopy(renderer(dst), src.texture, nullptr, nullptr);
+    SDL_RenderTexture(renderer(dst), src.texture, nullptr, nullptr);
     SDL_SetTextureBlendMode(src.texture, SDL_BLENDMODE_BLEND);
 }
 
@@ -365,7 +358,8 @@ void draw_text_line(context& ctx, const font_context& font, const char* text,
         h = 0xffff;
     std::uint8_t cr, cg, cb, ca;
     SDL_GetRenderDrawColor(ctx.renderer, &cr, &cg, &cb, &ca);
-    SDL_Surface* s = TTF_RenderUTF8_Blended(font.font, text, {cr, cg, cb, ca});
+    SDL_Surface* s =
+        TTF_RenderText_Blended(font.font, text, 0, {cr, cg, cb, ca});
     if (!s)
         return;
     SDL_Texture* t = SDL_CreateTextureFromSurface(renderer(ctx), s);
@@ -373,10 +367,10 @@ void draw_text_line(context& ctx, const font_context& font, const char* text,
     set_color(new_ctx, cr, cg, cb, 0x00);
     clear(new_ctx); // just to pre-set semi-transparent pixels color
     SDL_SetTextureAlphaMod(t, ca);
-    SDL_Rect dst_rect{x, y, std::min(s->w, w), std::min(s->h, h)};
-    SDL_Rect src_rect{0, 0, std::min(s->w, w), std::min(s->h, h)};
-    SDL_RenderCopy(ctx.renderer, t, &src_rect, &dst_rect);
-    SDL_FreeSurface(s);
+    SDL_FRect dst_rect(x, y, std::min(s->w, w), std::min(s->h, h));
+    SDL_FRect src_rect(0, 0, std::min(s->w, w), std::min(s->h, h));
+    SDL_RenderTexture(ctx.renderer, t, &src_rect, &dst_rect);
+    SDL_DestroySurface(s);
     SDL_DestroyTexture(t);
 
     set_color(ctx, cr, cg, cb, ca);
@@ -390,7 +384,7 @@ SDL_TimerID start_timer(uint32_t msec, timer_clb clb, void* param)
 
 bool stop_timer(SDL_TimerID id)
 {
-    return SDL_RemoveTimer(id) == SDL_TRUE;
+    return SDL_RemoveTimer(id);
 }
 
 } // namespace circle::sdl

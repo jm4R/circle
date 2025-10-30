@@ -2,7 +2,7 @@
 
 #include <circle/utils/sdl_utils.hpp>
 
-#include <SDL2/SDL_events.h>
+#include <SDL3/SDL_events.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -11,7 +11,7 @@ namespace circle::sdl {
 
 struct size
 {
-    int w, h;
+    float w, h;
 };
 
 // base
@@ -70,7 +70,8 @@ void apply_alpha_mask_inverted(context& dst, context& src) noexcept;
 void draw_text_line(context& ctx, const font_context& font, const char* text,
                     int x, int y, int w, int h) noexcept;
 
-using timer_clb = std::uint32_t(*)(std::uint32_t msec, void* param);
+using timer_clb = std::uint32_t (*)(void* param, SDL_TimerID id,
+                                    std::uint32_t msec);
 SDL_TimerID start_timer(std::uint32_t msec, timer_clb clb, void* param);
 bool stop_timer(SDL_TimerID id);
 

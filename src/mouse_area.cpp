@@ -18,7 +18,7 @@ void mouse_area::on_event(const event& ev)
 
     auto& sev = ev.sdl;
     Sint32 mx, my;
-    if (ev.sdl->type == SDL_MOUSEMOTION)
+    if (ev.sdl->type == SDL_EVENT_MOUSE_MOTION)
     {
         const auto rx = render_x();
         const auto ry = render_y();
@@ -26,10 +26,10 @@ void mouse_area::on_event(const event& ev)
             (ev.sdl->motion.x >= rx && ev.sdl->motion.y >= ry &&
              ev.sdl->motion.x < rx + width && ev.sdl->motion.y < ry + height);
     }
-    else if (ev.sdl->type == SDL_MOUSEBUTTONDOWN ||
-             ev.sdl->type == SDL_MOUSEBUTTONUP)
+    else if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
+             ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_DOWN)
     {
-        pressed = ev.sdl->button.state == SDL_PRESSED;
+        pressed = ev.sdl->button.down;
         if (!pressed)
             clicked();
     }
