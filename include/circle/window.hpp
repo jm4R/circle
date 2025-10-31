@@ -33,6 +33,7 @@ private:
 private:
     sdl::window_context ctx_;
     bool dirty_{};
+    bool resized_{};
 
     friend class ::circle::application;
 };

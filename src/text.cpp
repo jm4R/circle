@@ -1,8 +1,14 @@
 #include <circle/text.hpp>
-
 #include <circle/application.hpp>
-
+#include <include/core/SkSurface.h>
 #include <private/circle_sdl.hpp>
+
+#include <include/core/SkCanvas.h>
+#include <include/core/SkFont.h>
+#include <include/core/SkFontMetrics.h>
+#include <include/core/SkPaint.h>
+
+#include <cstring>
 
 namespace circle {
 
@@ -38,9 +44,20 @@ void text::draw(sdl::context ctx)
 {
     render_text(ctx);
 
-    if (ctx_.texture)
+    if (ctx_.surface)
     {
-        sdl::draw_texture(ctx, ctx_, render_x(), render_y(), width, height);
+        sk_sp<SkImage> image = ctx_.surface->makeImageSnapshot();
+        if (image && ctx.canvas)
+        {
+            SkRect srcRect = SkRect::MakeWH(image->width(), image->height());
+            SkRect dstRect = SkRect::MakeXYWH(render_x(), render_y(), width, height);
+            
+            SkPaint paint;
+            paint.setAntiAlias(true);
+            
+            ctx.canvas->drawImageRect(image.get(), srcRect, dstRect, SkSamplingOptions(), &paint,
+                                      SkCanvas::kStrict_SrcRectConstraint);
+        }
     }
 }
 
@@ -68,15 +85,47 @@ void text::render_text(sdl::context ctx)
         return;
 
     sdl::texture_destroy(ctx_);
+    
+    if (text_width_ == 0 || text_height_ == 0)
+    {
+        dirty_ = false;
+        return;
+    }
+    
     sdl::texture_init(ctx_, ctx, text_width_, text_height_);
+    
+    if (!ctx_.canvas)
+    {
+        dirty_ = false;
+        return;
+    }
+
+    ctx_.canvas->clear(SK_ColorTRANSPARENT);
+    
     sdl::font_context f = app->fonts().get(font);
+    if (!f.typeface)
+    {
+        dirty_ = false;
+        return;
+    }
+    
     circle::color c = color;
-    sdl::set_color(ctx_, c.r, c.g, c.b, c.a);
-    auto lh = sdl::font_get_line_skip(f);
-    unit space = 0;
+    SkFont skFont(sk_ref_sp(f.typeface), f.size);
+    
+    SkPaint paint;
+    paint.setColor(SkColorSetARGB(c.a, c.r, c.g, c.b));
+    paint.setAntiAlias(true);
+    
+    SkFontMetrics metrics;
+    skFont.getMetrics(&metrics);
+    float lineHeight = metrics.fDescent - metrics.fAscent + metrics.fLeading;
+    float baseline = -metrics.fAscent;
+    
+    float y = baseline;
     for_each_line(value, [&](const char* l) {
-        sdl::draw_text_line(ctx_, f, l, 0, space, width, height);
-        space += lh;
+        ctx_.canvas->drawSimpleText(l, strlen(l), SkTextEncoding::kUTF8,
+                                    0, y, skFont, paint);
+        y += lineHeight;
     });
 
     dirty_ = false;

@@ -24,10 +24,9 @@ private:
     void recalculate_size();
     void render_text(sdl::context ctx);
 
-
 private:
     sdl::context ctx_;
-
+    
     property<unit> text_width_;
     property<unit> text_height_;
 

@@ -56,7 +56,7 @@ void font_database::add_file(const char* path)
 {
     sdl::font_context font;
     sdl::font_init(font, path, 12);
-    if (!font.font)
+    if (!font.typeface)
         return; // TODO< log it, don't use context internal member
     style s = get_style_info(font);
     s.file_path = path;
@@ -68,7 +68,7 @@ void font_database::add_memory(const std::byte* data, std::size_t length)
 {
     sdl::font_context font;
     sdl::font_init_from_memory(font, data, length, 12);
-    if (!font.font)
+    if (!font.typeface)
         return; // TODO< log it, don't use context internal member
     style s = get_style_info(font);
     s.memory_data = data;

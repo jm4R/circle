@@ -22,6 +22,14 @@ window::window(unsigned w, unsigned h)
     sdl::clear(ctx_);
     content_item->width = BIND_EQ(width);
     content_item->height = BIND_EQ(height);
+    width.value_changed() += [this]() {
+        resized_ = true;
+        request_update();
+    };
+    height.value_changed() += [this]() {
+        resized_ = true;
+        request_update();
+    };
 
     app->windows_.push_back(this);
 }
@@ -37,7 +45,6 @@ window::~window()
 void window::show()
 {
     sdl::window_show(ctx_, true);
-    redraw(); // needed?
 }
 
 void window::request_update()
@@ -62,15 +69,14 @@ void window::handle_event(const event& ev)
                 on_resized(ev.sdl->window.data1, ev.sdl->window.data2);
             }
             break;
-        case SDL_EVENT_WINDOW_SHOWN:
-        case SDL_EVENT_WINDOW_HIDDEN:
-            break;
         case SDL_EVENT_WINDOW_EXPOSED:
             if (ctx_.id == ev.sdl->window.windowID)
             {
                 redraw();
             }
             break;
+        case SDL_EVENT_WINDOW_SHOWN:
+        case SDL_EVENT_WINDOW_HIDDEN:
         case SDL_EVENT_WINDOW_MOVED:
         case SDL_EVENT_WINDOW_MINIMIZED:
         case SDL_EVENT_WINDOW_MAXIMIZED:
@@ -81,17 +87,9 @@ void window::handle_event(const event& ev)
         case SDL_EVENT_WINDOW_FOCUS_LOST:
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         case SDL_EVENT_WINDOW_HIT_TEST:
-            break;
         case SDL_EVENT_MOUSE_MOTION:
-            if (ctx_.id != ev.sdl->motion.windowID)
-                return;
-            // request_update(); // FIXME: mark dirty
-            break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:
-            if (ctx_.id != ev.sdl->button.windowID)
-                return;
-            // update(); // FIXME: mark dirty
             break;
         }
     }
@@ -103,6 +101,10 @@ void window::handle_event(const event& ev)
 
 void window::redraw()
 {
+    if (std::exchange(resized_, false))
+    {
+        sdl::window_resize(ctx_, width, height);
+    }
     sdl::set_color(ctx_, 0xff, 0xff, 0xff, 0xff);
     sdl::clear(ctx_);
     content_item->render(ctx_);

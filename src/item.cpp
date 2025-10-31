@@ -39,6 +39,11 @@ void item::draw(sdl::context ctx)
     // item doesn't have visual representation
 }
 
+void item::invalidate()
+{
+    // no caches to invalidate in base item
+}
+
 void item::redraw()
 {
     if (auto* wnd = window())

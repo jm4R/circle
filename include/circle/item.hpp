@@ -45,6 +45,7 @@ public:
 
 protected:
     virtual void draw(sdl::context ctx);
+    virtual void invalidate();
 
     void redraw();
 
@@ -76,8 +77,8 @@ protected:
     template <typename... T>
     void redraw_on(const property<T>&... properties)
     {
-        auto call_redraw = [this] { redraw(); };
-        auto f = [&](const auto& p) { p.value_changed() += call_redraw; };
+        auto on_change = [this] { invalidate(); redraw(); };
+        auto f = [&](const auto& p) { p.value_changed() += on_change; };
         (f(properties), ...);
     }
 

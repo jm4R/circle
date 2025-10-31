@@ -1,6 +1,10 @@
 #include <circle/image.hpp>
-
 #include <private/circle_sdl.hpp>
+
+#include <include/core/SkCanvas.h>
+#include <include/core/SkImage.h>
+#include <include/core/SkPaint.h>
+#include <include/core/SkSurface.h>
 
 #include <algorithm>
 
@@ -23,10 +27,21 @@ void image::draw(sdl::context ctx)
 {
     load(ctx);
 
-    if (ctx_.texture)
-    {
-        sdl::draw_texture(ctx, ctx_, render_x(), render_y(), width, height);
-    }
+    if (!ctx.canvas || !ctx_.surface)
+        return;
+    
+    sk_sp<SkImage> image = ctx_.surface->makeImageSnapshot();
+    if (!image)
+        return;
+    
+    SkRect srcRect = SkRect::MakeWH(image->width(), image->height());
+    SkRect dstRect = SkRect::MakeXYWH(render_x(), render_y(), width, height);
+    
+    SkPaint paint;
+    paint.setAntiAlias(true);
+    
+    ctx.canvas->drawImageRect(image.get(), srcRect, dstRect, SkSamplingOptions(), &paint,
+                              SkCanvas::kStrict_SrcRectConstraint);
 }
 
 void image::load(sdl::context ctx)

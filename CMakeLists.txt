@@ -17,16 +17,26 @@ CPMAddPackage(
     GITHUB_REPOSITORY libsdl-org/SDL
     GIT_TAG release-3.2.24
 )
-CPMAddPackage(
-    NAME SDL3_ttf
-    GITHUB_REPOSITORY libsdl-org/SDL_ttf
-    GIT_TAG release-3.2.2
-)
-CPMAddPackage(
-    NAME SDL3_image
-    GITHUB_REPOSITORY libsdl-org/SDL_image
-    GIT_TAG release-3.2.4
-)
+# CPMAddPackage(
+#     NAME SDL3_ttf
+#     GITHUB_REPOSITORY libsdl-org/SDL_ttf
+#     GIT_TAG release-3.2.2
+# )
+# CPMAddPackage(
+#     NAME SDL3_image
+#     GITHUB_REPOSITORY libsdl-org/SDL_image
+#     GIT_TAG release-3.2.4
+# )
+find_package(skia CONFIG)
+if (NOT skia_FOUND)
+    message(FATAL_ERROR
+        "Could not find Skia. Please build it first by running:\n"
+        "  ./scripts/build_skia.sh\n"
+        "\n"
+        "Or set skia_DIR manually:\n"
+        "  cmake -Dskia_DIR=<path-to-skia>/lib/cmake/skia ...\n"
+    )
+endif()
 
 cmake_dependent_option(CIRCLE_TEST "Generate test target" ON "${PROJECT_IS_TOP_LEVEL}" OFF)
 option(CIRCLE_COVERAGE "Generate the coverage report" OFF)

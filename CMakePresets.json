@@ -9,7 +9,8 @@
       "installDir": "${sourceDir}/install/${presetName}",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_INTERPROCEDURAL_OPTIMIZATION": "OFF"
+        "CMAKE_INTERPROCEDURAL_OPTIMIZATION": "OFF",
+        "skia_DIR": "${sourceDir}/third_party/skia/install/lib/cmake/skia"
       }
     },
     {
@@ -20,15 +21,13 @@
       "installDir": "${sourceDir}/install/${presetName}",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_INTERPROCEDURAL_OPTIMIZATION": "ON"
+        "CMAKE_INTERPROCEDURAL_OPTIMIZATION": "ON",
+        "skia_DIR": "${sourceDir}/third_party/skia/install/lib/cmake/skia"
       }
     },
     {
       "name": "debug",
-      "inherits": "base-debug",
-      "cacheVariables": {
-        "CMAKE_CXX_COMPILER": "g++-10"
-      }
+      "inherits": "base-debug"
     },
     {
       "name": "release",

@@ -1,5 +1,9 @@
 # CMake:
 /build
+/install
+
+# Skia and other third-party builds:
+/third_party
 
 # QtCreator:
 *.user

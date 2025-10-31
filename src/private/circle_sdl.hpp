@@ -25,6 +25,7 @@ void event_push(event ev);
 
 // window
 void window_init(window_context& ctx, unsigned w, unsigned h);
+void window_resize(window_context& ctx, unsigned w, unsigned h) noexcept;
 void window_destroy(window_context& ctx) noexcept;
 void window_show(window_context& ctx, bool show) noexcept;
 
@@ -48,27 +49,18 @@ int font_get_text_width(font_context& font, const char* text);
 const char* font_get_family_name(font_context& font);
 const char* font_get_style_name(font_context& font);
 
+// font v2
+void fonts_init(fonts_context& ctx);
+void fonts_destroy(fonts_context& ctx);
+void fonts_add_memory(fonts_context& ctx, const std::byte* data,
+                      std::size_t data_length);
+
 // rendering
 void flush(context& ctx) noexcept;
 void clear(context& ctx) noexcept;
 void grab_pixels(context& ctx, std::byte* data, int w, int h) noexcept;
 void set_color(context& ctx, std::uint8_t r, std::uint8_t g, std::uint8_t b,
                std::uint8_t a) noexcept;
-void draw_rectangle(context& ctx, int x, int y, int w, int h) noexcept;
-void draw_rectangle_filled(context& ctx, int x, int y, int w, int h) noexcept;
-void draw_rectangle_filled_rounded(context& ctx, int x, int y, int w, int h,
-                                   int r, bool antialiasing) noexcept;
-void draw_gradient(context& ctx, int x, int y, int w, int h, std::uint8_t r1,
-                   std::uint8_t g1, std::uint8_t b1, std::uint8_t a1,
-                   std::uint8_t r2, std::uint8_t g2, std::uint8_t b2,
-                   std::uint8_t a2, bool vertical) noexcept;
-void draw_texture(context& dst, context& src) noexcept;
-void draw_texture(context& dst, context& src, int dstx, int dsty, int dstw,
-                  int dsth) noexcept;
-void apply_alpha_mask(context& dst, context& src) noexcept;
-void apply_alpha_mask_inverted(context& dst, context& src) noexcept;
-void draw_text_line(context& ctx, const font_context& font, const char* text,
-                    int x, int y, int w, int h) noexcept;
 
 using timer_clb = std::uint32_t (*)(void* param, SDL_TimerID id,
                                     std::uint32_t msec);

@@ -4,7 +4,11 @@
 #include <circle/gradient.hpp>
 #include <circle/item.hpp>
 
+#include <memory>
+
 namespace circle {
+
+struct rectangle_impl;
 class rectangle : public item
 {
 public: /*properties*/
@@ -17,24 +21,18 @@ public: /*properties*/
 
 public:
     explicit rectangle();
+    ~rectangle();
 
 protected:
     void draw(sdl::context ctx) override;
+    void invalidate() override;
 
 private:
-    struct dims
-    {
-        unit x, y, w, h, r;
-    };
+    void draw_inside_color(sdl::context ctx);
+    void draw_inside_gradient(sdl::context ctx);
+    void draw_border(sdl::context ctx);
 
-    void draw_impl(sdl::context ctx, dims d);
-
-    void draw_simple(sdl::context& ctx, circle::color c, dims d);
-    void draw_gradient_vertical(sdl::context& ctx, dims d);
-    void draw_gradient_horizontal(sdl::context& ctx, dims d);
-    void draw_gradient_with_radius(sdl::context& ctx, dims d);
-    void draw_color_with_radius(sdl::context& ctx, circle::color c, dims d);
-    void draw_with_border(sdl::context ctx, dims d);
+    std::unique_ptr<rectangle_impl> impl_;
 };
 
 } // namespace circle

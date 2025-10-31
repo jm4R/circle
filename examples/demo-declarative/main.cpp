@@ -23,7 +23,7 @@ COMPONENT(rectangle, dot)
 END;
 
 const auto dice_gradient =
-    gradient{gradient::vertical,
+    gradient{gradient::horizontal,
              {
                  {0.0, 0xe0e0e0},
                  {0.8, color(0xc0, 0xc0, 0xc0, 0xe0)},
@@ -49,14 +49,14 @@ COMPONENT(rectangle, panel)
 
     BODY(panel)
     {
-        SET(color, 0x808020);
+        SET(color, 0x802020);
 
         CHILD(rectangle, area1)
         {
             anchors.set_left(parent, anchors::left);
             anchors.set_right(parent, anchors::right);
             SET(height, 134);
-            SET(color, 0xff0000);
+            SET(color, 0x0000ff);
 
             CHILD(row, dices)
             {
@@ -86,11 +86,11 @@ COMPONENT(rectangle, panel)
                 {
                     SET(width, 100);
                     SET(height, 114);
-                    SET(radius, 12);
+                    SET(radius, 25);
                     SET(color, circle::color(255, 255, 255, 50));
                     SET(antialiasing, true);
                     SET(border_color, circle::color(255, 255, 255, 70));
-                    SET(border_width, 2);
+                    SET(border_width, 3);
                 }
 
                 CHILD(rectangle, bordered_gradient)

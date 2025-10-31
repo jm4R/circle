@@ -1,235 +1,150 @@
 #include <circle/rectangle.hpp>
-
 #include <private/circle_sdl.hpp>
+
+#include <include/core/SkCanvas.h>
+#include <include/core/SkPaint.h>
+#include <include/core/SkRRect.h>
+#include <include/core/SkShader.h>
+#include <include/effects/SkGradient.h>
+
+#include <array>
+#include <vector>
 
 namespace circle {
 
-rectangle::rectangle()
+struct rectangle_impl
+{
+    sk_sp<SkShader> cached_gradient_shader;
+
+    void rebuild_gradient_shader(const circle::gradient& g, float bw,
+                                 float rect_w, float rect_h);
+};
+
+void rectangle_impl::rebuild_gradient_shader(const circle::gradient& g,
+                                             float bw, float rect_w,
+                                             float rect_h)
+{
+    const auto& stops = g.stops();
+    const auto size = stops.size();
+    auto colors = std::vector<SkColor4f>(size);
+    auto positions = std::vector<float>(size);
+
+    auto it = stops.begin();
+    for (auto i = std::size_t{}; i < size; ++i)
+    {
+        const auto c = it->color;
+        colors[i] = SkColor4f{c.r / 255.f, c.g / 255.f, c.b / 255.f,
+                              c.a / 255.f};
+        positions[i] = it->position;
+        ++it;
+    }
+
+    auto pts = std::array<SkPoint, 2>{};
+    pts[0] = {bw, bw};
+    pts[1] = (g.orientation() == circle::gradient::horizontal)
+                 ? SkPoint{bw + rect_w, bw}
+                 : SkPoint{bw, bw + rect_h};
+
+    SkGradient::Colors gradColors(
+        SkSpan(colors.data(), colors.size()),
+        SkSpan(positions.data(), positions.size()),
+        SkTileMode::kClamp);
+    cached_gradient_shader =
+        SkShaders::LinearGradient(pts.data(), SkGradient{gradColors, {}});
+}
+
+rectangle::rectangle() : impl_{std::make_unique<rectangle_impl>()}
 {
     redraw_on(color, radius, antialiasing, gradient, border_color,
-              border_width);
+              border_width, width, height);
+}
+
+rectangle::~rectangle() = default;
+
+void rectangle::invalidate()
+{
+    impl_->cached_gradient_shader = nullptr;
 }
 
 void rectangle::draw(sdl::context ctx)
 {
-    if (border_width == 0)
+    ctx.canvas->save();
+    ctx.canvas->translate(render_x(), render_y());
+
+    if (gradient->orientation() == gradient::none)
     {
-        draw_impl(ctx, dims{render_x(), render_y(), width, height, radius});
+        draw_inside_color(ctx);
     }
     else
     {
-        draw_with_border(ctx,
-                         dims{render_x(), render_y(), width, height, radius});
+        draw_inside_gradient(ctx);
     }
+
+    if (border_width > 0)
+    {
+        draw_border(ctx);
+    }
+
+    ctx.canvas->restore();
 }
 
-void rectangle::draw_impl(sdl::context ctx, dims d)
+void rectangle::draw_inside_color(sdl::context ctx)
 {
-    const auto& g = *gradient;
-    if (g.orientation() == gradient::none)
-        draw_simple(ctx, color, d);
-    else if (d.r > 0)
-        draw_gradient_with_radius(ctx, d);
-    else if (g.orientation() == gradient::vertical)
-        draw_gradient_vertical(ctx, d);
-    else // if (gradient_->orientation() == gradient::horizontal)
-        draw_gradient_horizontal(ctx, d);
+    auto paint = SkPaint{};
+    paint.setAntiAlias(antialiasing);
+    paint.setARGB(color->a, color->r, color->g, color->b);
+    paint.setStyle(SkPaint::kFill_Style);
+
+    const auto rect = SkRect::MakeXYWH(
+        border_width, border_width,
+        width - 2 * border_width, height - 2 * border_width);
+    const auto rrect =
+        SkRRect::MakeRectXY(rect, radius - border_width, radius - border_width);
+    ctx.canvas->drawRRect(rrect, paint);
 }
 
-void rectangle::draw_simple(sdl::context& ctx, circle::color c, dims d)
+void rectangle::draw_inside_gradient(sdl::context ctx)
 {
-    sdl::set_color(ctx, c.r, c.g, c.b, c.a);
-    if (d.r > 0)
-    {
-        draw_color_with_radius(ctx, c, d);
-    }
-    else
-    {
-        sdl::draw_rectangle_filled(ctx, d.x, d.y, d.w, d.h);
-    }
+    const auto bw = static_cast<float>(border_width);
+    const auto rect_w = static_cast<float>(width) - 2 * bw;
+    const auto rect_h = static_cast<float>(height) - 2 * bw;
+
+    if (!impl_->cached_gradient_shader)
+        impl_->rebuild_gradient_shader(*gradient, bw, rect_w, rect_h);
+
+    auto paint = SkPaint{};
+    paint.setShader(impl_->cached_gradient_shader);
+    paint.setAntiAlias(antialiasing);
+
+    const auto rect = SkRect::MakeXYWH(bw, bw, rect_w, rect_h);
+    const auto rrect = SkRRect::MakeRectXY(
+        rect, radius - border_width, radius - border_width);
+    ctx.canvas->drawRRect(rrect, paint);
 }
 
-void rectangle::draw_gradient_vertical(sdl::context& ctx, dims d)
+void rectangle::draw_border(sdl::context ctx)
 {
-    const auto& stops = gradient.get().stops();
+    const auto bw = static_cast<float>(border_width);
+    const auto r  = static_cast<float>(radius);
+    const auto w  = static_cast<float>(width);
+    const auto h  = static_cast<float>(height);
 
-    if (stops.size() == 0)
-        return draw_simple(ctx, white, d);
-    if (stops.size() == 1)
-        return draw_simple(ctx, stops.begin()->color, d);
+    const auto outer_rrect = SkRRect::MakeRectXY(SkRect::MakeWH(w, h), r, r);
+    const auto inner_rrect = SkRRect::MakeRectXY(
+        SkRect::MakeXYWH(bw, bw, w - 2 * bw, h - 2 * bw),
+        std::max(0.f, r - bw), std::max(0.f, r - bw));
 
-    auto prev_stop = *stops.begin();
-    if (d.h * prev_stop.position > 0)
-    {
-        sdl::set_color(ctx, prev_stop.color.r, prev_stop.color.g,
-                       prev_stop.color.b, prev_stop.color.a);
-        sdl::draw_rectangle_filled(ctx, d.x, d.y, d.w,
-                                   d.h * prev_stop.position);
-    }
+    auto paint = SkPaint{};
+    paint.setAntiAlias(antialiasing);
+    paint.setARGB(border_color->a, border_color->r, border_color->g,
+                  border_color->b);
+    paint.setStyle(SkPaint::kFill_Style);
 
-    bool first = true;
-    for (const auto& s : stops)
-    {
-        if (first)
-        {
-            first = false;
-            continue;
-        }
-        const unit start = d.h * prev_stop.position;
-        const unit stop = d.h * s.position;
-        const auto& c1 = prev_stop.color;
-        const auto& c2 = s.color;
-        sdl::draw_gradient(ctx, d.x, d.y + start, d.w, stop - start, c1.r, c1.g,
-                           c1.b, c1.a, c2.r, c2.g, c2.b, c2.a, true);
-        prev_stop = s;
-    }
-
-    if (d.h * prev_stop.position < d.h)
-    {
-        sdl::set_color(ctx, prev_stop.color.r, prev_stop.color.g,
-                       prev_stop.color.b, prev_stop.color.a);
-        sdl::draw_rectangle_filled(ctx, d.x, d.y + d.h * prev_stop.position,
-                                   d.w, d.h - d.h * prev_stop.position + 1);
-    }
-}
-
-void rectangle::draw_gradient_horizontal(sdl::context& ctx, dims d)
-{
-    const auto& stops = gradient.get().stops();
-
-    if (stops.size() == 0)
-        return draw_simple(ctx, white, d);
-    if (stops.size() == 1)
-        return draw_simple(ctx, stops.begin()->color, d);
-
-    auto prev_stop = *stops.begin();
-    if (d.w * prev_stop.position > 0)
-    {
-        sdl::set_color(ctx, prev_stop.color.r, prev_stop.color.g,
-                       prev_stop.color.b, prev_stop.color.a);
-        sdl::draw_rectangle_filled(ctx, d.x, d.y, d.w * prev_stop.position,
-                                   d.h);
-    }
-
-    bool first = true;
-    for (const auto& s : stops)
-    {
-        if (first)
-        {
-            first = false;
-            continue;
-        }
-        const unit start = d.w * prev_stop.position;
-        const unit stop = d.w * s.position;
-        const auto& c1 = prev_stop.color;
-        const auto& c2 = s.color;
-        sdl::draw_gradient(ctx, d.h + start, d.y, stop - start, d.h, c1.r, c1.g,
-                           c1.b, c1.a, c2.r, c2.g, c2.b, c2.a, false);
-        prev_stop = s;
-    }
-
-    if (d.w * prev_stop.position < d.w)
-    {
-        sdl::set_color(ctx, prev_stop.color.r, prev_stop.color.g,
-                       prev_stop.color.b, prev_stop.color.a);
-        sdl::draw_rectangle_filled(ctx, d.x + d.w * prev_stop.position, d.y,
-                                   d.w - d.w * prev_stop.position + 1, d.h);
-    }
-}
-
-void rectangle::draw_gradient_with_radius(sdl::context& ctx, dims d)
-{
-    if (d.w == 0 || d.h == 0)
-        return;
-    sdl::context texture;
-    sdl::texture_init(texture, ctx, d.w, d.h);
-
-    if (gradient.get().orientation() == gradient::vertical)
-        draw_gradient_vertical(texture, dims{0, 0, d.w, d.h, d.r});
-    else // if (gradient_->orientation() == gradient::horizontal)
-        draw_gradient_horizontal(texture, dims{0, 0, d.w, d.h, d.r});
-
-    sdl::context mask;
-    sdl::texture_init(mask, ctx, d.w, d.h);
-    sdl::set_color(mask, 0, 0, 0, 0x00);
-    sdl::clear(mask);
-    sdl::set_color(mask, 0, 0, 0, 0xff);
-    sdl::draw_rectangle_filled_rounded(mask, 0, 0, d.w, d.h, d.r, antialiasing);
-
-    sdl::apply_alpha_mask(texture, mask);
-    sdl::draw_texture(ctx, texture, d.x, d.y, d.w, d.h);
-
-    sdl::texture_destroy(texture);
-    sdl::texture_destroy(mask);
-}
-
-void rectangle::draw_color_with_radius(sdl::context& ctx, circle::color c,
-                                       dims d)
-{
-    if (d.w == 0 || d.h == 0)
-        return;
-    sdl::context texture;
-    sdl::texture_init(texture, ctx, d.w, d.h);
-    sdl::set_color(texture, 0xff, 0xff, 0xff, 0x00);
-    sdl::clear(texture);
-    sdl::set_color(ctx, c.r, c.g, c.b, c.a);
-    sdl::draw_rectangle_filled_rounded(texture, 0, 0, d.w, d.h, d.r,
-                                       antialiasing);
-    sdl::draw_texture(ctx, texture, d.x, d.y, d.w, d.h);
-    sdl::texture_destroy(texture);
-}
-
-void rectangle::draw_with_border(sdl::context ctx, dims d)
-{
-    if (d.w == 0 || d.h == 0)
-        return;
-
-    auto outside_dims = dims{
-        .x = 0,
-        .y = 0,
-        .w = d.w,
-        .h = d.h,
-        .r = d.r,
-    };
-
-    sdl::context border;
-    sdl::texture_init(border, ctx, d.w, d.h);
-    sdl::set_color(border, 0xff, 0xff, 0xff, 0x00);
-    sdl::clear(border);
-    if (!border_color->is_transparent())
-    {
-        draw_simple(border, border_color, outside_dims);
-    }
-
-    auto inside_dims = dims{
-        .x = border_width,
-        .y = border_width,
-        .w = d.w - 2 * border_width,
-        .h = d.h - 2 * border_width,
-        .r = d.r - border_width,
-    };
-
-    sdl::context inside;
-    sdl::texture_init(inside, ctx, d.w, d.h);
-    sdl::set_color(inside, 0xff, 0xff, 0xff, 0x00);
-    sdl::clear(inside);
-    if (inside_dims.w > 0 && inside_dims.h > 0)
-    {
-        if (inside_dims.r < 0)
-        {
-            inside_dims.r = 0;
-        }
-        draw_simple(inside, white, inside_dims);
-        sdl::apply_alpha_mask_inverted(border, inside);
-        if (gradient->orientation() != gradient::none ||
-            !color->is_transparent())
-        {
-            draw_impl(border, inside_dims);
-        }
-    }
-
-    sdl::draw_texture(ctx, border, d.x, d.y, d.w, d.h);
-    sdl::texture_destroy(border);
+    ctx.canvas->save();
+    ctx.canvas->clipRRect(outer_rrect, SkClipOp::kIntersect, antialiasing);
+    ctx.canvas->clipRRect(inner_rrect, SkClipOp::kDifference, antialiasing);
+    ctx.canvas->drawPaint(paint);
+    ctx.canvas->restore();
 }
 
 } // namespace circle
