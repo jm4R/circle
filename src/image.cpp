@@ -6,68 +6,95 @@
 #include <include/core/SkPaint.h>
 #include <include/core/SkSurface.h>
 
-#include <algorithm>
-
 namespace circle {
 
-image::image()
+struct image_impl
 {
-    source_width = BIND_EQ(loaded_width_);
-    source_height = BIND_EQ(loaded_height_);
-    width = BIND(source_width, loaded_width_,
-                 std::min(source_width, loaded_width_));
-    height = BIND(source_height, loaded_height_,
-                  std::min(source_height, loaded_height_));
+    sdl::context ctx;
+    sk_sp<SkImage> cached_snapshot;
+    bool needs_reload{true};
+    unit original_width{};
+    unit original_height{};
 
-    source.value_changed().connect([this] { dirty_ = true; });
+    ~image_impl() { sdl::texture_destroy(ctx); }
+};
+
+image::image() : impl_{std::make_unique<image_impl>()}
+{
     redraw_on(source);
+
+    auto on_constraint_change = [this] {
+        apply_size_constraints();
+        redraw();
+    };
+    source_width.value_changed() += on_constraint_change;
+    source_height.value_changed() += on_constraint_change;
+}
+
+image::~image() = default;
+
+void image::invalidate()
+{
+    impl_->needs_reload = true;
+    impl_->cached_snapshot = nullptr;
 }
 
 void image::draw(sdl::context ctx)
 {
-    load(ctx);
+    if (impl_->needs_reload)
+        load(ctx);
 
-    if (!ctx.canvas || !ctx_.surface)
+    if (!ctx.canvas || !impl_->cached_snapshot)
         return;
-    
-    sk_sp<SkImage> image = ctx_.surface->makeImageSnapshot();
-    if (!image)
-        return;
-    
-    SkRect srcRect = SkRect::MakeWH(image->width(), image->height());
-    SkRect dstRect = SkRect::MakeXYWH(render_x(), render_y(), width, height);
-    
+
+    const auto& img = impl_->cached_snapshot;
+    const auto srcRect = SkRect::MakeWH(img->width(), img->height());
+    const auto dstRect = SkRect::MakeWH(width, height);
+
     SkPaint paint;
     paint.setAntiAlias(true);
-    
-    ctx.canvas->drawImageRect(image.get(), srcRect, dstRect, SkSamplingOptions(), &paint,
-                              SkCanvas::kStrict_SrcRectConstraint);
+
+    ctx.canvas->save();
+    ctx.canvas->translate(render_x(), render_y());
+    ctx.canvas->drawImageRect(img.get(), srcRect, dstRect, SkSamplingOptions(),
+                              &paint, SkCanvas::kStrict_SrcRectConstraint);
+    ctx.canvas->restore();
+}
+
+void image::apply_size_constraints()
+{
+    const auto sw = *source_width;
+    const auto sh = *source_height;
+    width =
+        (sw > 0) ? std::min(sw, impl_->original_width) : impl_->original_width;
+    height = (sh > 0) ? std::min(sh, impl_->original_height)
+                      : impl_->original_height;
 }
 
 void image::load(sdl::context ctx)
 {
-    if (!dirty_)
-        return;
-
-    sdl::texture_destroy(ctx_);
+    sdl::texture_destroy(impl_->ctx);
+    impl_->cached_snapshot = nullptr;
 
     if (source.get().empty())
-        return;
-
-    sdl::image_init(ctx_, ctx, source.get().c_str());
-    if (!ctx_.texture)
-        return;
-
-    const sdl::size size = sdl::texture_size(ctx_);
-    loaded_width_ = size.w;
-    loaded_height_ = size.h;
-
-    if (loaded_width_ > source_width || loaded_height_ > source_height)
     {
-        // TODO: resize
+        impl_->needs_reload = false;
+        return;
     }
 
-    dirty_ = false;
+    sdl::image_init(impl_->ctx, ctx, source.get().c_str());
+    if (!impl_->ctx.surface)
+    {
+        impl_->needs_reload = false;
+        return;
+    }
+
+    impl_->cached_snapshot = impl_->ctx.surface->makeImageSnapshot();
+    impl_->original_width = impl_->cached_snapshot->width();
+    impl_->original_height = impl_->cached_snapshot->height();
+    apply_size_constraints();
+
+    impl_->needs_reload = false;
 }
 
 } // namespace circle

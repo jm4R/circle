@@ -171,38 +171,32 @@ size texture_size(context& ctx) noexcept
     return res;
 }
 
-void image_init(context& ctx, context& src_context, const char* file_path) noexcept
+void image_init(context& ctx, context& src_context,
+                const char* file_path) noexcept
 {
     ctx.renderer = src_context.renderer;
 
-    // Load image using Skia
     sk_sp<SkData> data = SkData::MakeFromFileName(file_path);
-    if (data)
-    {
-        std::unique_ptr<SkCodec> codec = SkCodec::MakeFromData(data);
-        if (codec)
-        {
-            SkImageInfo info = codec->getInfo().makeColorType(kN32_SkColorType).makeAlphaType(kPremul_SkAlphaType);
-            sk_sp<SkSurface> surface = SkSurfaces::Raster(info);
+    if (!data)
+        return;
 
-            if (surface)
-            {
-                SkPixmap pixmap;
-                if (surface->peekPixels(&pixmap))
-                {
-                    codec->getPixels(pixmap);
-                }
+    std::unique_ptr<SkCodec> codec = SkCodec::MakeFromData(data);
+    if (!codec)
+        return;
 
-                ctx.surface = surface.release();
-                ctx.canvas = ctx.surface->getCanvas();
+    const SkImageInfo info = codec->getInfo()
+                                 .makeColorType(kN32_SkColorType)
+                                 .makeAlphaType(kPremul_SkAlphaType);
+    sk_sp<SkSurface> surface = SkSurfaces::Raster(info);
+    if (!surface)
+        return;
 
-                // Create SDL texture for compatibility
-                ctx.texture = SDL_CreateTexture(ctx.renderer, SDL_PIXELFORMAT_RGBA32,
-                                                SDL_TEXTUREACCESS_TARGET, info.width(), info.height());
-                SDL_SetTextureBlendMode(ctx.texture, SDL_BLENDMODE_BLEND);
-            }
-        }
-    }
+    SkPixmap pixmap;
+    if (surface->peekPixels(&pixmap))
+        codec->getPixels(pixmap);
+
+    ctx.surface = surface.release();
+    ctx.canvas = ctx.surface->getCanvas();
 }
 
 void font_init(font_context& font, const char* path, int size) noexcept
@@ -210,8 +204,10 @@ void font_init(font_context& font, const char* path, int size) noexcept
     sk_sp<SkData> data = SkData::MakeFromFileName(path);
     if (data)
     {
-        sk_sp<SkFontMgr> skFontManager = SkFontMgr_New_Custom_Data(SkSpan{&data, 1});
-        sk_sp<SkTypeface> typeface = skFontManager->matchFamilyStyle("", SkFontStyle::Normal());
+        sk_sp<SkFontMgr> skFontManager =
+            SkFontMgr_New_Custom_Data(SkSpan{&data, 1});
+        sk_sp<SkTypeface> typeface =
+            skFontManager->matchFamilyStyle("", SkFontStyle::Normal());
         if (typeface)
         {
             font.typeface = typeface.release();
@@ -227,8 +223,10 @@ void font_init_from_memory(font_context& font, const std::byte* data,
     sk_sp<SkData> skData = SkData::MakeWithoutCopy(data, data_length);
     if (skData)
     {
-        sk_sp<SkFontMgr> skFontManager = SkFontMgr_New_Custom_Data(SkSpan{&skData, 1});
-        sk_sp<SkTypeface> typeface = skFontManager->matchFamilyStyle("Roboto", SkFontStyle::Normal());
+        sk_sp<SkFontMgr> skFontManager =
+            SkFontMgr_New_Custom_Data(SkSpan{&skData, 1});
+        sk_sp<SkTypeface> typeface =
+            skFontManager->matchFamilyStyle("Roboto", SkFontStyle::Normal());
         if (typeface)
         {
             font.typeface = typeface.release();
@@ -265,13 +263,15 @@ int font_get_line_skip(font_context& font)
     SkFont skFont(sk_ref_sp(font.typeface), font.size);
     SkFontMetrics metrics;
     skFont.getMetrics(&metrics);
-    return static_cast<int>(metrics.fDescent - metrics.fAscent + metrics.fLeading);
+    return static_cast<int>(metrics.fDescent - metrics.fAscent +
+                            metrics.fLeading);
 }
 
 int font_get_text_width(font_context& font, const char* text)
 {
     SkFont skFont(sk_ref_sp(font.typeface), font.size);
-    return static_cast<int>(skFont.measureText(text, strlen(text), SkTextEncoding::kUTF8));
+    return static_cast<int>(
+        skFont.measureText(text, strlen(text), SkTextEncoding::kUTF8));
 }
 
 const char* font_get_family_name(font_context& font)
@@ -306,7 +306,8 @@ void fonts_destroy(fonts_context& ctx)
     }
 }
 
-void fonts_add_memory(fonts_context& ctx, const std::byte* data, std::size_t data_length)
+void fonts_add_memory(fonts_context& ctx, const std::byte* data,
+                      std::size_t data_length)
 {
     sk_sp<SkData> skData = SkData::MakeWithoutCopy(data, data_length);
     if (skData)
@@ -322,12 +323,13 @@ void flush(context& ctx) noexcept
     SkPixmap pixmap;
     if (ctx.surface->peekPixels(&pixmap))
     {
-        SDL_UpdateTexture(ctx.texture, nullptr, pixmap.addr(), pixmap.rowBytes());
+        SDL_UpdateTexture(ctx.texture, nullptr, pixmap.addr(),
+                          pixmap.rowBytes());
     }
-    
+
     SDL_SetRenderTarget(ctx.renderer, nullptr);
     SDL_RenderTexture(ctx.renderer, ctx.texture, nullptr, nullptr);
-    
+
     SDL_RenderPresent(ctx.renderer);
 }
 

@@ -9,6 +9,7 @@
 namespace circle {
 
 struct rectangle_impl;
+
 class rectangle : public item
 {
 public: /*properties*/

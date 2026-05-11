@@ -53,3 +53,4 @@ endif()
 
 add_subdirectory(examples/demo)
 add_subdirectory(examples/demo-declarative)
+add_subdirectory(examples/experiments)

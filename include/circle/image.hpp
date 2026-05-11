@@ -2,9 +2,13 @@
 
 #include <circle/item.hpp>
 
+#include <memory>
 #include <string>
 
 namespace circle {
+
+struct image_impl;
+
 class image : public item
 {
 public: /*properties*/
@@ -14,20 +18,17 @@ public: /*properties*/
 
 public:
     explicit image();
+    ~image();
 
 protected:
     void draw(sdl::context ctx) override;
+    void invalidate() override;
 
 private:
     void load(sdl::context ctx);
+    void apply_size_constraints();
 
-private:
-    sdl::context ctx_;
-
-    property<unit> loaded_width_;
-    property<unit> loaded_height_;
-
-    bool dirty_{true};
+    std::unique_ptr<image_impl> impl_;
 };
 
 } // namespace circle

@@ -35,7 +35,8 @@ void texture_destroy(context& ctx) noexcept;
 size texture_size(context& ctx) noexcept;
 
 // image
-void image_init(context& ctx, context& src_context, const char* file_path) noexcept;
+void image_init(context& ctx, context& src_context,
+                const char* file_path) noexcept;
 
 // font
 void font_init(font_context& font, const char* path, int size) noexcept;
