@@ -18,7 +18,7 @@ public:
     explicit text();
 
 protected:
-    void draw(sdl::context ctx) override;
+    void draw(gfx::context ctx) override;
 
 private:
     void recalculate_size();

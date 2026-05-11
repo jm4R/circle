@@ -1,7 +1,7 @@
 #pragma once
 
 #include <circle/font.hpp>
-#include <circle/utils/sdl_utils.hpp>
+#include <circle/utils/gfx.hpp>
 
 #include <cstddef>
 #include <memory>
@@ -27,7 +27,7 @@ public:
 
     void set_emergency_familly(std::string name);
 
-    sdl::font_context get(const font& f);
+    gfx::font_context get(const font& f);
 
 private:
     std::unique_ptr<font_database_impl> impl_;

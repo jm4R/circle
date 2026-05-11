@@ -1,5 +1,5 @@
 #include <circle/event.hpp>
-#include <private/circle_sdl.hpp>
+#include <private/gfx.hpp>
 
 namespace circle {
 
@@ -12,7 +12,7 @@ bool detail::register_circle_events()
     return SDL_CIRCLE_EVENT != INVALID_EVENT;
 }
 
-event to_circle_event(const sdl::event& ev) noexcept
+event to_circle_event(const gfx::event& ev) noexcept
 {
     if (ev.type == SDL_CIRCLE_EVENT)
     {
@@ -25,7 +25,7 @@ event to_circle_event(const sdl::event& ev) noexcept
             break;
         case event_type::timer:
             res.timer =
-                timer_event{static_cast<sdl::timer_id>(ev.user.reserved)};
+                timer_event{static_cast<gfx::timer_id>(ev.user.reserved)};
             break;
         case event_type::render:
             break;
@@ -39,9 +39,9 @@ event to_circle_event(const sdl::event& ev) noexcept
     return event{event_type::sdl, &ev};
 }
 
-sdl::event to_sdl_event(const event& ev) noexcept
+gfx::event to_sdl_event(const event& ev) noexcept
 {
-    sdl::event res{};
+    gfx::event res{};
     res.type = SDL_CIRCLE_EVENT;
     res.user = SDL_UserEvent{
         SDL_CIRCLE_EVENT, 0,      0, 0, static_cast<Sint32>(ev.type),

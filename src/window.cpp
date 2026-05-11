@@ -3,7 +3,7 @@
 #include <circle/application.hpp>
 #include <circle/reactive/bind.hpp>
 
-#include "private/circle_sdl.hpp"
+#include "private/gfx.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -17,9 +17,9 @@ window::window(unsigned w, unsigned h)
 {
     assert(app);
 
-    sdl::window_init(ctx_, width, height);
-    sdl::set_color(ctx_, 0xff, 0xff, 0xff, 0xff);
-    sdl::clear(ctx_);
+    gfx::window_init(ctx_, width, height);
+    gfx::set_color(ctx_, 0xff, 0xff, 0xff, 0xff);
+    gfx::clear(ctx_);
     content_item->width = BIND_EQ(width);
     content_item->height = BIND_EQ(height);
     width.value_changed() += [this]() {
@@ -39,12 +39,12 @@ window::~window()
     app->windows_.erase(
         std::remove(app->windows_.begin(), app->windows_.end(), this),
         app->windows_.end());
-    sdl::window_destroy(ctx_);
+    gfx::window_destroy(ctx_);
 }
 
 void window::show()
 {
-    sdl::window_show(ctx_, true);
+    gfx::window_show(ctx_, true);
 }
 
 void window::request_update()
@@ -103,12 +103,12 @@ void window::redraw()
 {
     if (std::exchange(resized_, false))
     {
-        sdl::window_resize(ctx_, width, height);
+        gfx::window_resize(ctx_, width, height);
     }
-    sdl::set_color(ctx_, 0xff, 0xff, 0xff, 0xff);
-    sdl::clear(ctx_);
+    gfx::set_color(ctx_, 0xff, 0xff, 0xff, 0xff);
+    gfx::clear(ctx_);
     content_item->render(ctx_);
-    sdl::flush(ctx_);
+    gfx::flush(ctx_);
     dirty_ = false;
 }
 

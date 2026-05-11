@@ -1,9 +1,11 @@
 #pragma once
 
 #include <circle/object.hpp>
-#include <circle/utils/sdl_utils.hpp>
+#include <circle/utils/gfx.hpp>
 
 #include <circle/reactive/signal.hpp>
+
+#include <atomic>
 
 namespace circle {
 
@@ -28,9 +30,13 @@ protected:
     void on_event(const event& ev) override;
 
 private:
+    static std::uint32_t sdl_callback(void* p, gfx::timer_id id,
+                                      std::uint32_t ms);
     void post_triggered();
 
 private:
-    sdl::timer_id id_{};
+    std::atomic<bool> atomic_repeat_{false};
+    std::atomic<unsigned> atomic_interval_{0};
+    gfx::timer_id id_{};
 };
 } // namespace circle

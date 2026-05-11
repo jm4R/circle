@@ -2,7 +2,7 @@
 
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/ptr.hpp>
-#include <circle/utils/sdl_utils.hpp>
+#include <circle/utils/gfx.hpp>
 #include <circle/event.hpp>
 
 namespace circle {

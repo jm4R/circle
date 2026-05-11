@@ -21,11 +21,11 @@ public:
     ~image();
 
 protected:
-    void draw(sdl::context ctx) override;
+    void draw(gfx::context ctx) override;
     void invalidate() override;
 
 private:
-    void load(sdl::context ctx);
+    void load(gfx::context ctx);
     void apply_size_constraints();
 
     std::unique_ptr<image_impl> impl_;

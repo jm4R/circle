@@ -175,7 +175,7 @@ void font_database::set_emergency_familly(std::string name)
     impl_->emergency_family = std::move(name);
 }
 
-sdl::font_context font_database::get(const font& f)
+gfx::font_context font_database::get(const font& f)
 {
     auto family = *f.family;
     std::transform(family.begin(), family.end(), family.begin(),
@@ -207,7 +207,7 @@ sdl::font_context font_database::get(const font& f)
             ? static_cast<float>(*f.pixel_size)
             : static_cast<float>(*f.point_size) * (96.0f / 72.0f);
 
-    return sdl::font_context{it->second.get(), size_px};
+    return gfx::font_context{it->second.get(), size_px};
 }
 
 } // namespace circle

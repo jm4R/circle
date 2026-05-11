@@ -1,13 +1,13 @@
 #pragma once
 
-#include <circle/utils/sdl_utils.hpp>
+#include <circle/utils/gfx.hpp>
 
 #include <SDL3/SDL_events.h>
 
 #include <cstddef>
 #include <cstdint>
 
-namespace circle::sdl {
+namespace circle::gfx {
 
 struct size
 {
@@ -17,7 +17,6 @@ struct size
 // base
 void init_engine();
 void destroy_engine() noexcept;
-bool is_init(context& ctx) noexcept;
 
 // events
 void event_wait(event& ev);
@@ -30,24 +29,15 @@ void window_destroy(window_context& ctx) noexcept;
 void window_show(window_context& ctx, bool show) noexcept;
 
 // texture
-void texture_init(context& ctx, context& src_context, int w, int h) noexcept;
 void texture_destroy(context& ctx) noexcept;
-size texture_size(context& ctx) noexcept;
 
 // image
 void image_init(context& ctx, context& src_context,
                 const char* file_path) noexcept;
 
-// font
-void font_destroy(font_context& font) noexcept;
-int font_get_line_height(font_context& font);
-int font_get_line_skip(font_context& font);
-int font_get_text_width(font_context& font, const char* text);
-
 // rendering
 void flush(context& ctx) noexcept;
 void clear(context& ctx) noexcept;
-void grab_pixels(context& ctx, std::byte* data, int w, int h) noexcept;
 void set_color(context& ctx, std::uint8_t r, std::uint8_t g, std::uint8_t b,
                std::uint8_t a) noexcept;
 
@@ -56,4 +46,4 @@ using timer_clb = std::uint32_t (*)(void* param, SDL_TimerID id,
 SDL_TimerID start_timer(std::uint32_t msec, timer_clb clb, void* param);
 bool stop_timer(SDL_TimerID id);
 
-} // namespace circle::sdl
+} // namespace circle::gfx

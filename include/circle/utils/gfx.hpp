@@ -13,7 +13,7 @@ class SkSurface;
 class SkTypeface;
 class SkFontMgr;
 
-namespace circle::sdl {
+namespace circle::gfx {
 
 struct context
 {
@@ -26,7 +26,7 @@ struct context
 struct window_context : public context
 {
     SDL_Window* window{};
-    std::uint32_t id;
+    std::uint32_t id{};
 };
 
 struct font_context
@@ -38,4 +38,4 @@ struct font_context
 using event = SDL_Event;
 using timer_id = SDL_TimerID;
 
-} // namespace circle::sdl
+} // namespace circle::gfx

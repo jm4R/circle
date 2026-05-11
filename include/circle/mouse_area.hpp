@@ -6,6 +6,7 @@ namespace circle {
 class mouse_area : public item
 {
 public: /*properties*/
+    property<bool> enabled{true};
     property<bool> contains_mouse;
     property<bool> pressed;
     property<bool> contains_press;
@@ -17,6 +18,9 @@ public:
 
 protected:
     void on_event(const event& ev) override;
+
+private:
+    bool press_inside_{};
 };
 
 } // namespace circle

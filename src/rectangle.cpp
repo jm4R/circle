@@ -1,5 +1,5 @@
 #include <circle/rectangle.hpp>
-#include <private/circle_sdl.hpp>
+#include <private/gfx.hpp>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkPaint.h>
@@ -66,7 +66,7 @@ void rectangle::invalidate()
     impl_->cached_gradient_shader = nullptr;
 }
 
-void rectangle::draw(sdl::context ctx)
+void rectangle::draw(gfx::context ctx)
 {
     ctx.canvas->save();
     ctx.canvas->translate(render_x(), render_y());
@@ -88,7 +88,7 @@ void rectangle::draw(sdl::context ctx)
     ctx.canvas->restore();
 }
 
-void rectangle::draw_inside_color(sdl::context ctx)
+void rectangle::draw_inside_color(gfx::context ctx)
 {
     auto paint = SkPaint{};
     paint.setAntiAlias(antialiasing);
@@ -103,7 +103,7 @@ void rectangle::draw_inside_color(sdl::context ctx)
     ctx.canvas->drawRRect(rrect, paint);
 }
 
-void rectangle::draw_inside_gradient(sdl::context ctx)
+void rectangle::draw_inside_gradient(gfx::context ctx)
 {
     const auto bw = static_cast<float>(border_width);
     const auto rect_w = static_cast<float>(width) - 2 * bw;
@@ -122,7 +122,7 @@ void rectangle::draw_inside_gradient(sdl::context ctx)
     ctx.canvas->drawRRect(rrect, paint);
 }
 
-void rectangle::draw_border(sdl::context ctx)
+void rectangle::draw_border(gfx::context ctx)
 {
     const auto bw = static_cast<float>(border_width);
     const auto r  = static_cast<float>(radius);

@@ -1,6 +1,6 @@
 #include <circle/application.hpp>
 #include <circle/text.hpp>
-#include <private/circle_sdl.hpp>
+#include <private/gfx.hpp>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkFont.h>
@@ -45,7 +45,7 @@ text::text()
     color.value_changed().connect([this] { redraw(); });
 }
 
-void text::draw(sdl::context ctx)
+void text::draw(gfx::context ctx)
 {
     if (size_dirty_)
         recalculate_size();
@@ -53,7 +53,7 @@ void text::draw(sdl::context ctx)
     if (!ctx.canvas || text_width_ == 0 || text_height_ == 0)
         return;
 
-    sdl::font_context f = app->fonts().get(font);
+    gfx::font_context f = app->fonts().get(font);
     if (!f.typeface)
         return;
 
@@ -103,7 +103,7 @@ void text::draw(sdl::context ctx)
 
 void text::recalculate_size()
 {
-    sdl::font_context f = app->fonts().get(font);
+    gfx::font_context f = app->fonts().get(font);
     if (!f.typeface)
     {
         text_width_ = text_height_ = {};

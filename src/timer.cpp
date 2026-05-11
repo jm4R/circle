@@ -2,7 +2,7 @@
 
 #include <circle/application.hpp>
 #include <circle/event.hpp>
-#include <private/circle_sdl.hpp>
+#include <private/gfx.hpp>
 
 namespace circle {
 
@@ -10,6 +10,9 @@ timer::timer()
 {
     assert(circle::app);
     circle::app->register_event_handler(tracking_from_this());
+    interval.value_changed().connect(
+        [this] { atomic_interval_.store(interval); });
+    repeat.value_changed().connect([this] { atomic_repeat_.store(repeat); });
 }
 
 timer::~timer()
@@ -19,37 +22,47 @@ timer::~timer()
 
 void timer::start()
 {
+    if (id_)
+        gfx::stop_timer(id_);
     running = true;
     if (triggered_on_start)
         post_triggered();
-    id_ = sdl::start_timer(
-        interval,
-        [](void* p, sdl::timer_id id, std::uint32_t i) {
-            auto& self = *reinterpret_cast<timer*>(p);
-            self.post_triggered();
-            return self.running ? std::uint32_t{self.interval.get()}
-                                : std::uint32_t{};
-        },
-        this);
+    id_ = gfx::start_timer(interval, &timer::sdl_callback, this);
 }
 
 void timer::stop()
 {
     running = false;
-    sdl::stop_timer(id_);
+    gfx::stop_timer(id_);
+    id_ = {};
 }
 
 void timer::on_event(const event& ev)
 {
-    if (running && ev.type == event_type::timer && ev.timer.id == id_)
+    if (!running || ev.type != event_type::timer || ev.timer.id != id_)
+        return;
+
+    if (!atomic_repeat_.load())
     {
-        triggered();
+        id_ = {};
+        running = false;
     }
+    triggered();
+}
+
+std::uint32_t timer::sdl_callback(void* p, gfx::timer_id, std::uint32_t)
+{
+    // timer thread
+    auto* self = static_cast<timer*>(p);
+    self->post_triggered();
+    // safe: atomics only — no property access
+    return self->atomic_repeat_.load() ? self->atomic_interval_.load()
+                                       : std::uint32_t{0};
 }
 
 void timer::post_triggered()
 {
-    // warning: must be thread-safe
+    // timer thread
     event ev{};
     ev.type = event_type::timer;
     ev.timer = timer_event{id_};

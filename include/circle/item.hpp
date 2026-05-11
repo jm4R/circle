@@ -5,7 +5,7 @@
 #include <circle/reactive/bind.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/ptr.hpp>
-#include <circle/utils/sdl_utils.hpp>
+#include <circle/utils/gfx.hpp>
 
 namespace circle {
 
@@ -41,10 +41,10 @@ public:
 
     std::vector<item_ptr>& children() { return children_; }
 
-    void render(sdl::context& ctx);
+    void render(gfx::context& ctx);
 
 protected:
-    virtual void draw(sdl::context ctx);
+    virtual void draw(gfx::context ctx);
     virtual void invalidate();
 
     void redraw();

@@ -1,26 +1,15 @@
-#include "circle_sdl.hpp"
+#include "gfx.hpp"
 
 #include <SDL3/SDL.h>
 #include <include/codec/SkCodec.h>
 #include <include/core/SkCanvas.h>
 #include <include/core/SkData.h>
-#include <include/core/SkFont.h>
-#include <include/core/SkFontMetrics.h>
-#include <include/core/SkImage.h>
-#include <include/core/SkPaint.h>
-#include <include/core/SkPath.h>
-#include <include/core/SkRRect.h>
-#include <include/core/SkShader.h>
-#include <include/core/SkStream.h>
 #include <include/core/SkSurface.h>
-#include <include/core/SkTypeface.h>
 
 #include <cassert>
-#include <cstring>
 #include <memory>
-#include <string>
 
-namespace circle::sdl {
+namespace circle::gfx {
 
 namespace {
 
@@ -42,11 +31,6 @@ void init_engine()
 void destroy_engine() noexcept
 {
     SDL_Quit();
-}
-
-bool is_init(context& ctx) noexcept
-{
-    return ctx.renderer != nullptr;
 }
 
 void event_wait(event& ev)
@@ -133,18 +117,6 @@ void window_show(window_context& ctx, bool show) noexcept
         SDL_HideWindow(ctx.window);
 }
 
-void texture_init(context& ctx, context& src_context, int w, int h) noexcept
-{
-    ctx.renderer = src_context.renderer;
-    SkImageInfo info = SkImageInfo::MakeN32Premul(w, h);
-    sk_sp<SkSurface> surface = SkSurfaces::Raster(info);
-    if (surface)
-    {
-        ctx.surface = surface.release();
-        ctx.canvas = ctx.surface->getCanvas();
-    }
-}
-
 void texture_destroy(context& ctx) noexcept
 {
     if (ctx.surface)
@@ -159,13 +131,6 @@ void texture_destroy(context& ctx) noexcept
         ctx.texture = nullptr;
     }
     ctx.renderer = nullptr;
-}
-
-size texture_size(context& ctx) noexcept
-{
-    size res{};
-    SDL_GetTextureSize(ctx.texture, &res.w, &res.h);
-    return res;
 }
 
 void image_init(context& ctx, context& src_context,
@@ -196,39 +161,6 @@ void image_init(context& ctx, context& src_context,
     ctx.canvas = ctx.surface->getCanvas();
 }
 
-void font_destroy(font_context& font) noexcept
-{
-    if (font.typeface)
-    {
-        font.typeface->unref();
-        font.typeface = nullptr;
-    }
-}
-
-int font_get_line_height(font_context& font)
-{
-    SkFont skFont(sk_ref_sp(font.typeface), font.size);
-    SkFontMetrics metrics;
-    skFont.getMetrics(&metrics);
-    return static_cast<int>(metrics.fDescent - metrics.fAscent);
-}
-
-int font_get_line_skip(font_context& font)
-{
-    SkFont skFont(sk_ref_sp(font.typeface), font.size);
-    SkFontMetrics metrics;
-    skFont.getMetrics(&metrics);
-    return static_cast<int>(metrics.fDescent - metrics.fAscent +
-                            metrics.fLeading);
-}
-
-int font_get_text_width(font_context& font, const char* text)
-{
-    SkFont skFont(sk_ref_sp(font.typeface), font.size);
-    return static_cast<int>(
-        skFont.measureText(text, strlen(text), SkTextEncoding::kUTF8));
-}
-
 void flush(context& ctx) noexcept
 {
     SkPixmap pixmap;
@@ -254,14 +186,6 @@ void clear(context& ctx) noexcept
     }
 }
 
-void grab_pixels(context& ctx, std::byte* data, int w, int h) noexcept
-{
-    const auto rect = SDL_Rect{0, 0, w, h};
-    auto* surface = SDL_RenderReadPixels(renderer(ctx), &rect);
-    assert(surface); // TODO
-    memcpy(data, surface->pixels, w * h * 4);
-}
-
 void set_color(context& ctx, std::uint8_t r, std::uint8_t g, std::uint8_t b,
                std::uint8_t a) noexcept
 {
@@ -278,4 +202,4 @@ bool stop_timer(SDL_TimerID id)
     return SDL_RemoveTimer(id);
 }
 
-} // namespace circle::sdl
+} // namespace circle::gfx

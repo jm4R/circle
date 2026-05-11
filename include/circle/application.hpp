@@ -3,7 +3,7 @@
 #include <circle/fwd.hpp>
 #include <circle/object.hpp>
 #include <circle/utils/font_database.hpp>
-#include <circle/utils/sdl_utils.hpp>
+#include <circle/utils/gfx.hpp>
 #include <circle/event.hpp>
 
 #include <vector>

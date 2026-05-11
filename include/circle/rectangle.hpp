@@ -25,13 +25,13 @@ public:
     ~rectangle();
 
 protected:
-    void draw(sdl::context ctx) override;
+    void draw(gfx::context ctx) override;
     void invalidate() override;
 
 private:
-    void draw_inside_color(sdl::context ctx);
-    void draw_inside_gradient(sdl::context ctx);
-    void draw_border(sdl::context ctx);
+    void draw_inside_color(gfx::context ctx);
+    void draw_inside_gradient(gfx::context ctx);
+    void draw_border(gfx::context ctx);
 
     std::unique_ptr<rectangle_impl> impl_;
 };

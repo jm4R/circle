@@ -2,7 +2,7 @@
 
 #include <circle/window.hpp>
 
-#include "private/circle_sdl.hpp"
+#include "private/gfx.hpp"
 #include "private/standard_fonts/standard_fonts.hpp"
 
 #include <cassert>
@@ -16,14 +16,14 @@ application_base::application_base()
     assert(!once_guard);
     once_guard = true;
 
-    sdl::init_engine();
+    gfx::init_engine();
     if (!detail::register_circle_events())
         throw "Initialization error: unable to register events";
 }
 
 application_base::~application_base()
 {
-    sdl::destroy_engine();
+    gfx::destroy_engine();
 }
 
 application::application()
@@ -42,8 +42,8 @@ int application::exec()
 {
     while (!quit_)
     {
-        sdl::event ev;
-        sdl::event_wait(ev);
+        gfx::event ev;
+        gfx::event_wait(ev);
         handle_event(to_circle_event(ev));
     }
     return 0;
@@ -51,9 +51,9 @@ int application::exec()
 
 void application::quit()
 {
-    sdl::event ev{};
+    gfx::event ev{};
     ev.type = SDL_EVENT_QUIT;
-    sdl::event_push(ev);
+    gfx::event_push(ev);
 }
 
 void application::register_event_handler(object_tracking obj)

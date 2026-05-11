@@ -2,7 +2,7 @@
 
 #include <circle/item.hpp>
 #include <circle/reactive/property.hpp>
-#include <circle/utils/sdl_utils.hpp>
+#include <circle/utils/gfx.hpp>
 
 namespace circle {
 
@@ -31,7 +31,7 @@ private:
     void on_resized(int w, int h);
 
 private:
-    sdl::window_context ctx_;
+    gfx::window_context ctx_;
     bool dirty_{};
     bool resized_{};
 

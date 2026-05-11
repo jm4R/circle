@@ -19,9 +19,7 @@ add_library(circle-core STATIC
     window.cpp
 
     utils/font_database.cpp
-    utils/sdl_utils.cpp
-
-    private/circle_sdl.hpp private/circle_sdl.cpp
+    private/gfx.hpp private/gfx.cpp
     private/standard_fonts/Roboto-Bold.ttf.cpp
     private/standard_fonts/Roboto-BoldItalic.ttf.cpp
     private/standard_fonts/Roboto-Italic.ttf.cpp
@@ -48,7 +46,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/window.hpp
 
     ${circle_include_dir}/utils/font_database.hpp
-    ${circle_include_dir}/utils/sdl_utils.hpp
+    ${circle_include_dir}/utils/gfx.hpp
 )
 
 target_include_directories(circle-core SYSTEM PUBLIC

@@ -23,7 +23,7 @@ window* item::window()
     return parent ? parent->window() : nullptr;
 }
 
-void item::render(sdl::context& ctx)
+void item::render(gfx::context& ctx)
 {
     if (visible)
     {
@@ -34,7 +34,7 @@ void item::render(sdl::context& ctx)
     }
 }
 
-void item::draw(sdl::context ctx)
+void item::draw(gfx::context ctx)
 {
     // item doesn't have visual representation
 }

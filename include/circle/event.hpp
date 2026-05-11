@@ -1,6 +1,6 @@
 #pragma once
 
-#include <circle/utils/sdl_utils.hpp>
+#include <circle/utils/gfx.hpp>
 
 #include <cstdint>
 
@@ -20,7 +20,7 @@ enum class event_type : std::uint32_t
 
 struct timer_event
 {
-    sdl::timer_id id;
+    gfx::timer_id id;
 };
 
 struct user_event
@@ -34,13 +34,13 @@ struct event
     event_type type;
     union
     {
-        const sdl::event* sdl;
+        const gfx::event* sdl;
         timer_event timer;
         user_event user_data;
     };
 };
 
-event to_circle_event(const sdl::event& ev) noexcept;
-sdl::event to_sdl_event(const event& ev) noexcept;
+event to_circle_event(const gfx::event& ev) noexcept;
+gfx::event to_sdl_event(const event& ev) noexcept;
 
 } // namespace circle

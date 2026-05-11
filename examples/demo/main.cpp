@@ -101,6 +101,7 @@ int main(int argc, char* args[])
         if (txt->x == 0 || txt->x == 300)
             dx *= -1;
     });
+    t.repeat = true;
     t.start();
 
     window.show();

@@ -1,5 +1,5 @@
 #include <circle/image.hpp>
-#include <private/circle_sdl.hpp>
+#include <private/gfx.hpp>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkImage.h>
@@ -10,13 +10,13 @@ namespace circle {
 
 struct image_impl
 {
-    sdl::context ctx;
+    gfx::context ctx;
     sk_sp<SkImage> cached_snapshot;
     bool needs_reload{true};
     unit original_width{};
     unit original_height{};
 
-    ~image_impl() { sdl::texture_destroy(ctx); }
+    ~image_impl() { gfx::texture_destroy(ctx); }
 };
 
 image::image() : impl_{std::make_unique<image_impl>()}
@@ -39,7 +39,7 @@ void image::invalidate()
     impl_->cached_snapshot = nullptr;
 }
 
-void image::draw(sdl::context ctx)
+void image::draw(gfx::context ctx)
 {
     if (impl_->needs_reload)
         load(ctx);
@@ -71,9 +71,9 @@ void image::apply_size_constraints()
                       : impl_->original_height;
 }
 
-void image::load(sdl::context ctx)
+void image::load(gfx::context ctx)
 {
-    sdl::texture_destroy(impl_->ctx);
+    gfx::texture_destroy(impl_->ctx);
     impl_->cached_snapshot = nullptr;
 
     if (source.get().empty())
@@ -82,7 +82,7 @@ void image::load(sdl::context ctx)
         return;
     }
 
-    sdl::image_init(impl_->ctx, ctx, source.get().c_str());
+    gfx::image_init(impl_->ctx, ctx, source.get().c_str());
     if (!impl_->ctx.surface)
     {
         impl_->needs_reload = false;
