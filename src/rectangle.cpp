@@ -33,8 +33,8 @@ void rectangle_impl::rebuild_gradient_shader(const circle::gradient& g,
     for (auto i = std::size_t{}; i < size; ++i)
     {
         const auto c = it->color;
-        colors[i] = SkColor4f{c.r / 255.f, c.g / 255.f, c.b / 255.f,
-                              c.a / 255.f};
+        colors[i] =
+            SkColor4f{c.r / 255.f, c.g / 255.f, c.b / 255.f, c.a / 255.f};
         positions[i] = it->position;
         ++it;
     }
@@ -45,18 +45,17 @@ void rectangle_impl::rebuild_gradient_shader(const circle::gradient& g,
                  ? SkPoint{bw + rect_w, bw}
                  : SkPoint{bw, bw + rect_h};
 
-    SkGradient::Colors gradColors(
-        SkSpan(colors.data(), colors.size()),
-        SkSpan(positions.data(), positions.size()),
-        SkTileMode::kClamp);
+    SkGradient::Colors gradColors(SkSpan(colors.data(), colors.size()),
+                                  SkSpan(positions.data(), positions.size()),
+                                  SkTileMode::kClamp);
     cached_gradient_shader =
         SkShaders::LinearGradient(pts.data(), SkGradient{gradColors, {}});
 }
 
 rectangle::rectangle() : impl_{std::make_unique<rectangle_impl>()}
 {
-    redraw_on(color, radius, antialiasing, gradient, border_color,
-              border_width, width, height);
+    redraw_on(color, radius, antialiasing, gradient, border_color, border_width,
+              width, height);
 }
 
 rectangle::~rectangle() = default;
@@ -95,11 +94,12 @@ void rectangle::draw_inside_color(gfx::context ctx)
     paint.setARGB(color->a, color->r, color->g, color->b);
     paint.setStyle(SkPaint::kFill_Style);
 
-    const auto rect = SkRect::MakeXYWH(
-        border_width, border_width,
-        width - 2 * border_width, height - 2 * border_width);
-    const auto rrect =
-        SkRRect::MakeRectXY(rect, radius - border_width, radius - border_width);
+    const auto rect =
+        SkRect::MakeXYWH(border_width, border_width, width - 2 * border_width,
+                         height - 2 * border_width);
+    const float r = std::max(0.f, static_cast<float>(radius) -
+                                      static_cast<float>(border_width));
+    const auto rrect = SkRRect::MakeRectXY(rect, r, r);
     ctx.canvas->drawRRect(rrect, paint);
 }
 
@@ -117,22 +117,22 @@ void rectangle::draw_inside_gradient(gfx::context ctx)
     paint.setAntiAlias(antialiasing);
 
     const auto rect = SkRect::MakeXYWH(bw, bw, rect_w, rect_h);
-    const auto rrect = SkRRect::MakeRectXY(
-        rect, radius - border_width, radius - border_width);
+    const float r = std::max(0.f, static_cast<float>(radius) - bw);
+    const auto rrect = SkRRect::MakeRectXY(rect, r, r);
     ctx.canvas->drawRRect(rrect, paint);
 }
 
 void rectangle::draw_border(gfx::context ctx)
 {
     const auto bw = static_cast<float>(border_width);
-    const auto r  = static_cast<float>(radius);
-    const auto w  = static_cast<float>(width);
-    const auto h  = static_cast<float>(height);
+    const auto r = static_cast<float>(radius);
+    const auto w = static_cast<float>(width);
+    const auto h = static_cast<float>(height);
 
     const auto outer_rrect = SkRRect::MakeRectXY(SkRect::MakeWH(w, h), r, r);
-    const auto inner_rrect = SkRRect::MakeRectXY(
-        SkRect::MakeXYWH(bw, bw, w - 2 * bw, h - 2 * bw),
-        std::max(0.f, r - bw), std::max(0.f, r - bw));
+    const auto inner_rrect =
+        SkRRect::MakeRectXY(SkRect::MakeXYWH(bw, bw, w - 2 * bw, h - 2 * bw),
+                            std::max(0.f, r - bw), std::max(0.f, r - bw));
 
     auto paint = SkPaint{};
     paint.setAntiAlias(antialiasing);

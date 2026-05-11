@@ -13,8 +13,8 @@ class image : public item
 {
 public: /*properties*/
     property<std::string> source;
-    property<unit> source_width;
-    property<unit> source_height;
+    property<unit> source_width;  // loaded image width  — read-only (set after load)
+    property<unit> source_height; // loaded image height — read-only (set after load)
 
 public:
     explicit image();
@@ -26,7 +26,6 @@ protected:
 
 private:
     void load(gfx::context ctx);
-    void apply_size_constraints();
 
     std::unique_ptr<image_impl> impl_;
 };

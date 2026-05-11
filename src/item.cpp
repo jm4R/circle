@@ -4,7 +4,10 @@
 
 namespace circle {
 
-item::item() : anchors{tracking_from(this)} {}
+item::item() : anchors{tracking_from(this)}
+{
+    redraw_on(x, y, width, height, visible, enabled);
+}
 
 void item::add(item_ptr child)
 {
@@ -14,8 +17,6 @@ void item::add(item_ptr child)
     //        child->parent->remove(child);
     child->parent = tracking_from(this);
     children_.emplace_back(std::move(child));
-
-    redraw_on(x, y, width, height, visible, enabled);
 }
 
 window* item::window()

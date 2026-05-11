@@ -13,8 +13,6 @@ struct image_impl
     gfx::context ctx;
     sk_sp<SkImage> cached_snapshot;
     bool needs_reload{true};
-    unit original_width{};
-    unit original_height{};
 
     ~image_impl() { gfx::texture_destroy(ctx); }
 };
@@ -22,13 +20,6 @@ struct image_impl
 image::image() : impl_{std::make_unique<image_impl>()}
 {
     redraw_on(source);
-
-    auto on_constraint_change = [this] {
-        apply_size_constraints();
-        redraw();
-    };
-    source_width.value_changed() += on_constraint_change;
-    source_height.value_changed() += on_constraint_change;
 }
 
 image::~image() = default;
@@ -61,16 +52,6 @@ void image::draw(gfx::context ctx)
     ctx.canvas->restore();
 }
 
-void image::apply_size_constraints()
-{
-    const auto sw = *source_width;
-    const auto sh = *source_height;
-    width =
-        (sw > 0) ? std::min(sw, impl_->original_width) : impl_->original_width;
-    height = (sh > 0) ? std::min(sh, impl_->original_height)
-                      : impl_->original_height;
-}
-
 void image::load(gfx::context ctx)
 {
     gfx::texture_destroy(impl_->ctx);
@@ -90,9 +71,10 @@ void image::load(gfx::context ctx)
     }
 
     impl_->cached_snapshot = impl_->ctx.surface->makeImageSnapshot();
-    impl_->original_width = impl_->cached_snapshot->width();
-    impl_->original_height = impl_->cached_snapshot->height();
-    apply_size_constraints();
+    source_width = impl_->cached_snapshot->width();
+    source_height = impl_->cached_snapshot->height();
+    width = source_width;
+    height = source_height;
 
     impl_->needs_reload = false;
 }
