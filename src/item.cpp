@@ -7,6 +7,15 @@ namespace circle {
 item::item() : anchors{tracking_from(this)}
 {
     redraw_on(x, y, width, height, visible, enabled);
+    focus.value_changed().connect([this](bool value) {
+        auto* wnd = window();
+        if (!wnd)
+            return;
+        if (value)
+            wnd->set_focus(this);
+        else if (wnd->focused_item() == this)
+            wnd->set_focus(nullptr);
+    });
 }
 
 void item::add(item_ptr child)

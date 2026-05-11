@@ -1,3 +1,4 @@
+#include <SDL3/SDL_keyboard.h>
 #include <circle/application.hpp>
 #include <circle/column.hpp>
 #include <circle/image.hpp>
@@ -91,6 +92,39 @@ int main(int argc, char* args[])
     txt->value = "Circle it is!";
     txt->anchors.set_top(img, anchors::bottom);
     txt->x = 30;
+
+    // keyboard focus demo
+    auto focus_box = window.content_item->add<rectangle>();
+    focus_box->width = 220;
+    focus_box->height = 60;
+    focus_box->x = 20;
+    focus_box->y = 680;
+    focus_box->radius = 8;
+    focus_box->border_width = 2;
+    focus_box->color = color{0x2a2a2a};
+    focus_box->border_color = BIND((focus_box->focus, f),
+                                   color{f ? 0x4a9fffU : 0x555555U});
+
+    auto key_label = focus_box->add<text>();
+    key_label->font.point_size = 14;
+    key_label->color = color{0xeeeeee};
+    key_label->value = "click to focus";
+    key_label->x = 10;
+    key_label->y = 20;
+
+    auto focus_ma = focus_box->add<mouse_area>();
+    focus_ma->anchors.fill(focus_box);
+    focus_ma->clicked.connect([&] { focus_box->focus = true; });
+
+    focus_box->key_pressed.connect([kl = key_label.get()](key_event& ev) {
+        if (ev.key == SDLK_ESCAPE)
+        {
+            kl->value = "click to focus";
+            return;
+        }
+        kl->value = "key: " + std::string{SDL_GetKeyName(ev.key)};
+        ev.accepted = true;
+    });
 
     timer t;
     t.interval = 10;

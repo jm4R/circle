@@ -6,6 +6,7 @@ struct SDL_Window;
 struct SDL_Renderer;
 struct SDL_Texture;
 union SDL_Event;
+struct SDL_KeyboardEvent;
 using SDL_TimerID = unsigned;
 
 class SkCanvas;

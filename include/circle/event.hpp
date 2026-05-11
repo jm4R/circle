@@ -2,6 +2,9 @@
 
 #include <circle/utils/gfx.hpp>
 
+#include <SDL3/SDL_keycode.h>
+#include <SDL3/SDL_keyboard.h>
+
 #include <cstdint>
 
 namespace circle {
@@ -16,6 +19,15 @@ enum class event_type : std::uint32_t
     timer,
     render,
     user = 1000
+};
+
+struct key_event
+{
+    SDL_Keycode key;
+    SDL_Scancode scancode;
+    SDL_Keymod modifiers;
+    bool auto_repeat;
+    bool accepted{};
 };
 
 struct timer_event

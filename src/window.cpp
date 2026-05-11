@@ -91,6 +91,11 @@ void window::handle_event(const event& ev)
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:
             break;
+        case SDL_EVENT_KEY_DOWN:
+        case SDL_EVENT_KEY_UP:
+            if (ctx_.id == ev.sdl->key.windowID)
+                on_key_event(ev.sdl->key);
+            break;
         }
     }
     else if (ev.type == event_type::render)
@@ -110,6 +115,35 @@ void window::redraw()
     content_item->render(ctx_);
     gfx::flush(ctx_);
     dirty_ = false;
+}
+
+void window::on_key_event(const SDL_KeyboardEvent& sev)
+{
+    if (!focused_item_)
+        return;
+    key_event kev{sev.key, sev.scancode, sev.mod, sev.repeat, false};
+    const bool is_down = sev.type == SDL_EVENT_KEY_DOWN;
+    item* current = focused_item_.get();
+    while (current && !kev.accepted)
+    {
+        if (is_down)
+            current->key_pressed(kev);
+        else
+            current->key_released(kev);
+        current = current->parent ? current->parent.get() : nullptr;
+    }
+}
+
+void window::set_focus(item* new_focus)
+{
+    if (focused_item_.get() == new_focus)
+        return;
+    auto old = std::exchange(focused_item_,
+                             new_focus ? item::tracking_from(new_focus) : item_ptr{});
+    if (old)
+        old->focus = false;
+    if (new_focus)
+        new_focus->focus = true;
 }
 
 void window::on_resized(int w, int h)

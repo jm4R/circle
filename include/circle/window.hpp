@@ -28,14 +28,20 @@ protected:
     void redraw();
 
 private:
+    void on_key_event(const SDL_KeyboardEvent& sev);
     void on_resized(int w, int h);
+    void set_focus(item* new_focus);
+    item* focused_item() { return focused_item_.get(); }
+    const item* focused_item() const { return focused_item_.get(); }
 
 private:
     gfx::window_context ctx_;
     bool dirty_{};
     bool resized_{};
+    item_ptr focused_item_;
 
     friend class ::circle::application;
+    friend class ::circle::item;
 };
 
 } // namespace circle

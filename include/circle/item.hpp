@@ -22,7 +22,12 @@ public: /*properties*/
     property<unit> height;
     property<bool> visible{true};
     property<bool> enabled{true};
+    property<bool> focus;
     circle::anchors anchors;
+
+public: /*signals*/
+    signal<key_event&> key_pressed;
+    signal<key_event&> key_released;
 
 public:
     item();
