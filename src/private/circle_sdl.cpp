@@ -6,7 +6,6 @@
 #include <include/core/SkData.h>
 #include <include/core/SkFont.h>
 #include <include/core/SkFontMetrics.h>
-#include <include/core/SkFontMgr.h>
 #include <include/core/SkImage.h>
 #include <include/core/SkPaint.h>
 #include <include/core/SkPath.h>
@@ -15,8 +14,6 @@
 #include <include/core/SkStream.h>
 #include <include/core/SkSurface.h>
 #include <include/core/SkTypeface.h>
-#include <include/ports/SkFontMgr_data.h>
-#include <include/ports/SkFontMgr_empty.h>
 
 #include <cassert>
 #include <cstring>
@@ -199,42 +196,6 @@ void image_init(context& ctx, context& src_context,
     ctx.canvas = ctx.surface->getCanvas();
 }
 
-void font_init(font_context& font, const char* path, int size) noexcept
-{
-    sk_sp<SkData> data = SkData::MakeFromFileName(path);
-    if (data)
-    {
-        sk_sp<SkFontMgr> skFontManager =
-            SkFontMgr_New_Custom_Data(SkSpan{&data, 1});
-        sk_sp<SkTypeface> typeface =
-            skFontManager->matchFamilyStyle("", SkFontStyle::Normal());
-        if (typeface)
-        {
-            font.typeface = typeface.release();
-            font.size = size;
-        }
-    }
-}
-
-void font_init_from_memory(font_context& font, const std::byte* data,
-                           std::size_t data_length, int size) noexcept
-{
-    // TODO: temp code just to work!
-    sk_sp<SkData> skData = SkData::MakeWithoutCopy(data, data_length);
-    if (skData)
-    {
-        sk_sp<SkFontMgr> skFontManager =
-            SkFontMgr_New_Custom_Data(SkSpan{&skData, 1});
-        sk_sp<SkTypeface> typeface =
-            skFontManager->matchFamilyStyle("Roboto", SkFontStyle::Normal());
-        if (typeface)
-        {
-            font.typeface = typeface.release();
-            font.size = size;
-        }
-    }
-}
-
 void font_destroy(font_context& font) noexcept
 {
     if (font.typeface)
@@ -242,12 +203,6 @@ void font_destroy(font_context& font) noexcept
         font.typeface->unref();
         font.typeface = nullptr;
     }
-}
-
-font_style font_set_style(font_context& font, font_style flags) noexcept
-{
-    font.style = flags;
-    return font.style;
 }
 
 int font_get_line_height(font_context& font)
@@ -272,50 +227,6 @@ int font_get_text_width(font_context& font, const char* text)
     SkFont skFont(sk_ref_sp(font.typeface), font.size);
     return static_cast<int>(
         skFont.measureText(text, strlen(text), SkTextEncoding::kUTF8));
-}
-
-const char* font_get_family_name(font_context& font)
-{
-    if (font.typeface)
-    {
-        SkString familyName;
-        font.typeface->getFamilyName(&familyName);
-        static thread_local std::string name;
-        name = familyName.c_str();
-        return name.c_str();
-    }
-    return "";
-}
-
-const char* font_get_style_name(font_context& font)
-{
-    return "Regular";
-}
-
-void fonts_init(fonts_context& ctx)
-{
-    sk_sp<SkFontMgr> skFontManager = SkFontMgr_New_Custom_Empty();
-    ctx.manager = skFontManager.release();
-}
-
-void fonts_destroy(fonts_context& ctx)
-{
-    if (ctx.manager)
-    {
-        ctx.manager->unref();
-    }
-}
-
-void fonts_add_memory(fonts_context& ctx, const std::byte* data,
-                      std::size_t data_length)
-{
-    sk_sp<SkData> skData = SkData::MakeWithoutCopy(data, data_length);
-    if (skData)
-    {
-        auto typeface = ctx.manager->makeFromData(skData);
-        // TODO unref
-        SkFontStyle st;
-    }
 }
 
 void flush(context& ctx) noexcept

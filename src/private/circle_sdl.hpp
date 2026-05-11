@@ -39,22 +39,10 @@ void image_init(context& ctx, context& src_context,
                 const char* file_path) noexcept;
 
 // font
-void font_init(font_context& font, const char* path, int size) noexcept;
-void font_init_from_memory(font_context& font, const std::byte* data,
-                           std::size_t data_length, int size) noexcept;
-font_style font_set_style(font_context& font, font_style flags) noexcept;
 void font_destroy(font_context& font) noexcept;
 int font_get_line_height(font_context& font);
 int font_get_line_skip(font_context& font);
 int font_get_text_width(font_context& font, const char* text);
-const char* font_get_family_name(font_context& font);
-const char* font_get_style_name(font_context& font);
-
-// font v2
-void fonts_init(fonts_context& ctx);
-void fonts_destroy(fonts_context& ctx);
-void fonts_add_memory(fonts_context& ctx, const std::byte* data,
-                      std::size_t data_length);
 
 // rendering
 void flush(context& ctx) noexcept;

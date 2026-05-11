@@ -22,15 +22,11 @@ protected:
 
 private:
     void recalculate_size();
-    void render_text(sdl::context ctx);
 
 private:
-    sdl::context ctx_;
-    
-    property<unit> text_width_;
-    property<unit> text_height_;
-
-    bool dirty_{true};
+    unit text_width_{};
+    unit text_height_{};
+    bool size_dirty_{true};
 };
 
 } // namespace circle

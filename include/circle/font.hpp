@@ -44,7 +44,9 @@ public: /*properties*/
     property<bool> strikeout;
     property<bool> bold;
     property<weight_t> weight;
-    property<int> point_size{10};
+    property<int> point_size{10}; // typographic points (converted at 96 DPI)
+    property<int> pixel_size{
+        -1}; // pixels directly; overrides point_size if > 0
 
 public: /*signals*/
     signal<const font&> value_changed;

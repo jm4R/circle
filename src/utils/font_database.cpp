@@ -1,232 +1,213 @@
 #include <circle/utils/font_database.hpp>
 
-#include <private/circle_sdl.hpp>
+#include <include/core/SkData.h>
+#include <include/core/SkFontMgr.h>
+#include <include/core/SkTypeface.h>
+#include <include/ports/SkFontMgr_data.h>
+
+#if defined(__ANDROID__)
+#    include <include/ports/SkFontMgr_android.h>
+#elif defined(__linux__)
+#    include <include/ports/SkFontMgr_fontconfig.h>
+#    include <include/ports/SkFontScanner_FreeType.h>
+#elif defined(__APPLE__)
+#    include <include/ports/SkFontMgr_mac_ct.h> // covers macOS and iOS
+#elif defined(_WIN32)
+#    include <include/ports/SkFontMgr_win_dw.h>
+#endif
 
 #include <algorithm>
-#include <cassert>
-#include <cmath>
+#include <functional>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 namespace circle {
 
-namespace {
-struct weight
+// ---------------------------------------------------------------------------
+// Cache key: (family, weight, italic)  — size is NOT part of SkTypeface
+// ---------------------------------------------------------------------------
+struct typeface_key
 {
-    const char* name;
-    font::weight_t value;
+    std::string family;
+    int weight;
+    bool italic;
+
+    bool operator==(const typeface_key& o) const noexcept
+    {
+        return family == o.family && weight == o.weight && italic == o.italic;
+    }
 };
 
-// NOTE: do not reorder this array
-weight weights[] = {{"thin", font::thin},
-                    {"hairline", font::thin},
-                    {"ultra light", font::thin},
-                    {"extra light", font::thin},
-                    {"light", font::light},
-                    {"book", font::book},
-                    {"regular", font::normal},
-                    {"normal", font::normal},
-                    {"plain", font::normal},
-                    {"roman", font::normal},
-                    {"standard", font::normal},
-                    {"medium", font::medium},
-                    {"semi bold", font::demi_bold},
-                    {"demi bold", font::demi_bold},
-                    {"ultra black", font::fat},
-                    {"extra black", font::fat},
-                    {"ultra bold", font::fat},
-                    {"heavy black", font::fat},
-                    {"fat", font::fat},
-                    {"poster", font::fat},
-                    {"heavy", font::black},
-                    {"black", font::black},
-                    {"extra bold", font::black},
-                    {"bold", font::bold_}};
+struct typeface_key_hash
+{
+    std::size_t operator()(const typeface_key& k) const noexcept
+    {
+        std::size_t h = std::hash<std::string>{}(k.family);
+        h ^= std::hash<int>{}(k.weight) + 0x9e3779b9u + (h << 6) + (h >> 2);
+        h ^= std::hash<bool>{}(k.italic) + 0x9e3779b9u + (h << 6) + (h >> 2);
+        return h;
+    }
+};
+
+namespace {
+
+sk_sp<SkFontMgr> make_system_font_mgr()
+{
+#if defined(__ANDROID__)
+    return SkFontMgr_New_Android(nullptr);
+#elif defined(__linux__)
+    return SkFontMgr_New_FontConfig(nullptr, SkFontScanner_Make_FreeType());
+#elif defined(__APPLE__)
+    return SkFontMgr_New_CoreText(nullptr); // covers macOS and iOS
+#elif defined(_WIN32)
+    return SkFontMgr_New_DirectWrite();
+#else
+    return nullptr; // WASM / other platforms: only bundled fonts available
+#endif
+}
 
 } // namespace
 
-font_database::~font_database()
+// ---------------------------------------------------------------------------
+// Pimpl
+// ---------------------------------------------------------------------------
+struct font_database_impl
 {
-    for (auto& family : cache_)
+    std::vector<sk_sp<SkData>> registered_data;
+    sk_sp<SkFontMgr> custom_mgr; // bundled fonts (lazy)
+    sk_sp<SkFontMgr> system_mgr; // system fonts (lazy)
+    std::string emergency_family;
+    std::unordered_map<typeface_key, sk_sp<SkTypeface>, typeface_key_hash>
+        typeface_cache;
+
+    SkFontMgr& custom()
     {
-        for (auto& face : family.second.cached_faces)
-            sdl::font_destroy(face.context);
+        if (!custom_mgr && !registered_data.empty())
+            custom_mgr = SkFontMgr_New_Custom_Data(
+                SkSpan(registered_data.data(), registered_data.size()));
+        return *custom_mgr;
     }
+
+    SkFontMgr* system()
+    {
+        if (!system_mgr)
+            system_mgr = make_system_font_mgr();
+        return system_mgr.get();
+    }
+
+    sk_sp<SkTypeface> try_mgr(SkFontMgr* mgr, const char* family,
+                              const SkFontStyle& style)
+    {
+        if (!mgr || !family)
+            return nullptr;
+        return sk_sp<SkTypeface>(mgr->matchFamilyStyle(family, style));
+    }
+
+    sk_sp<SkTypeface> match(const std::string& family, const SkFontStyle& style)
+    {
+        const char* fam = family.empty() ? nullptr : family.c_str();
+
+        // 1. Bundled custom fonts
+        if (!registered_data.empty())
+            if (auto tf = try_mgr(&custom(), fam, style))
+                return tf;
+
+        // 2. Emergency family in custom fonts
+        if (!emergency_family.empty())
+            if (auto tf = try_mgr(&custom(), emergency_family.c_str(), style))
+                return tf;
+
+        // 3. System fonts (by family name, or system default for empty family)
+        if (auto* sys = system())
+        {
+            if (auto tf = try_mgr(sys, fam, style))
+                return tf;
+            if (auto tf =
+                    sk_sp<SkTypeface>(sys->matchFamilyStyle(nullptr, style)))
+                return tf;
+        }
+
+        // 4. Any bundled font as last resort
+        if (!registered_data.empty())
+        {
+            const int count = custom().countFamilies();
+            for (int i = 0; i < count; ++i)
+            {
+                SkString name;
+                custom().getFamilyName(i, &name);
+                if (auto tf = try_mgr(&custom(), name.c_str(), style))
+                    return tf;
+            }
+        }
+
+        return nullptr;
+    }
+};
+
+// ---------------------------------------------------------------------------
+// font_database
+// ---------------------------------------------------------------------------
+font_database::font_database() : impl_{std::make_unique<font_database_impl>()}
+{
 }
+
+font_database::~font_database() = default;
 
 void font_database::add_file(const char* path)
 {
-    sdl::font_context font;
-    sdl::font_init(font, path, 12);
-    if (!font.typeface)
-        return; // TODO< log it, don't use context internal member
-    style s = get_style_info(font);
-    s.file_path = path;
-    add(font, s);
-    sdl::font_destroy(font);
+    auto data = SkData::MakeFromFileName(path);
+    if (data)
+        impl_->registered_data.push_back(std::move(data));
 }
 
 void font_database::add_memory(const std::byte* data, std::size_t length)
 {
-    sdl::font_context font;
-    sdl::font_init_from_memory(font, data, length, 12);
-    if (!font.typeface)
-        return; // TODO< log it, don't use context internal member
-    style s = get_style_info(font);
-    s.memory_data = data;
-    s.data_length = length;
-    add(font, s);
-    sdl::font_destroy(font);
+    auto skData = SkData::MakeWithoutCopy(data, length);
+    if (skData)
+        impl_->registered_data.push_back(std::move(skData));
 }
 
 void font_database::set_emergency_familly(std::string name)
 {
     std::transform(name.begin(), name.end(), name.begin(),
                    [](unsigned char c) { return std::tolower(c); });
-    emergency_family_ = std::move(name);
+    impl_->emergency_family = std::move(name);
 }
 
 sdl::font_context font_database::get(const font& f)
 {
-    assert(!cache_.empty());
-    auto family_name = *f.family;
-    std::transform(family_name.begin(), family_name.end(), family_name.begin(),
+    auto family = *f.family;
+    std::transform(family.begin(), family.end(), family.begin(),
                    [](unsigned char c) { return std::tolower(c); });
-    const auto family_it = cache_.find(family_name);
 
-    if (family_it == cache_.end())
-        return get_emergency(f);
-    else
-        return find_matching_face(family_it->second, f);
-}
+    const bool is_italic = *f.italic;
+    int weight = static_cast<int>(*f.weight);
+    if (*f.bold && weight < static_cast<int>(font::bold_))
+        weight = static_cast<int>(font::bold_);
 
-font_database::style font_database::get_style_info(sdl::font_context& font)
-{
-    style result;
+    const typeface_key key{family, weight, is_italic};
 
-    std::string style_name = sdl::font_get_style_name(font);
-    std::transform(
-        style_name.begin(), style_name.end(), style_name.begin(),
-        [](unsigned char c) { return c == '-' ? ' ' : std::tolower(c); });
-
-    result.weight = font::normal;
-    for (const auto& w : weights)
+    auto it = impl_->typeface_cache.find(key);
+    if (it == impl_->typeface_cache.end())
     {
-        if (style_name.find(w.name) != std::string::npos)
-        {
-            result.weight = w.value;
-            break;
-        }
+        const SkFontStyle sk_style(weight, SkFontStyle::kNormal_Width,
+                                   is_italic ? SkFontStyle::kItalic_Slant
+                                             : SkFontStyle::kUpright_Slant);
+
+        auto tf = impl_->match(family, sk_style);
+        if (!tf)
+            return {};
+
+        it = impl_->typeface_cache.emplace(key, std::move(tf)).first;
     }
 
-    result.possible_disabled_styles =
-        sdl::font_set_style(font, sdl::font_style(0));
-    result.possible_enabled_styles = sdl::font_set_style(
-        font, sdl::font_style(sdl::font_style_bold | sdl::font_style_italic |
-                              sdl::font_style_underline |
-                              sdl::font_style_strikethrough));
+    const float size_px =
+        (*f.pixel_size > 0)
+            ? static_cast<float>(*f.pixel_size)
+            : static_cast<float>(*f.point_size) * (96.0f / 72.0f);
 
-    return result;
-}
-
-void font_database::add(sdl::font_context font, style value)
-{
-    std::string family_name = sdl::font_get_family_name(font);
-    std::transform(family_name.begin(), family_name.end(), family_name.begin(),
-                   [](unsigned char c) { return std::tolower(c); });
-    cache_[family_name].available_styles.push_back(std::move(value));
-}
-
-sdl::font_context font_database::get_emergency(const font& f)
-{
-    auto family_it = cache_.find(emergency_family_);
-    if (family_it == cache_.end())
-        family_it = cache_.begin();
-    return find_matching_face(family_it->second, f);
-}
-
-sdl::font_context font_database::find_matching_face(family& family,
-                                                    const font& f)
-{
-    int flags{};
-    if (f.italic)
-        flags |= sdl::font_style_italic;
-    if (f.underline)
-        flags |= sdl::font_style_underline;
-    if (f.strikeout)
-        flags |= sdl::font_style_strikethrough;
-    if (f.bold)
-        flags |= sdl::font_style_bold;
-
-    style* best_match = &family.available_styles.front();
-    int match_level = 0;
-    // 0 = any from face
-    // 1 = all required flags available
-    // 2 = 1 && required flags can't be disabled (eg. take bold & italic font
-    // form BoldItalic ttf) 3 = 2 && weight as close as possible (eg. take thin
-    // font from Thin ttf)
-    for (auto& entry : family.available_styles)
-    {
-        if (match_level < 1 && (entry.possible_enabled_styles & flags) == flags)
-        {
-            best_match = &entry;
-            match_level = 1;
-        }
-        else
-            continue;
-
-        if (match_level < 2 && entry.possible_disabled_styles == flags)
-        {
-            best_match = &entry;
-            match_level = 2;
-        }
-        else
-            continue;
-
-        if (match_level >= 2)
-        {
-            const int best_weight_diff =
-                std::fabs(best_match->weight - f.weight);
-            const int current_weight_diff = std::fabs(entry.weight - f.weight);
-            if (current_weight_diff < best_weight_diff)
-            {
-                best_match = &entry;
-                // match_level = 3;
-
-                if (current_weight_diff == 0)
-                    break; // perfect match
-            }
-        }
-    }
-
-    flags &= best_match->possible_enabled_styles;
-
-    const auto found = std::find_if(
-        family.cached_faces.begin(), family.cached_faces.end(),
-        [&](const face& candidate) {
-            return candidate.style ==
-                       (best_match->possible_enabled_styles & flags) &&
-                   candidate.weight == best_match->weight &&
-                   candidate.size == f.point_size;
-        });
-    if (found != family.cached_faces.end())
-        return found->context;
-
-    face new_face{};
-    if (best_match->memory_data)
-        sdl::font_init_from_memory(new_face.context, best_match->memory_data,
-                                   best_match->data_length, f.point_size);
-    else
-        sdl::font_init(new_face.context, best_match->file_path.c_str(),
-                       f.point_size);
-
-    new_face.style = sdl::font_set_style(new_face.context,
-                                         static_cast<sdl::font_style>(flags));
-
-    new_face.weight = best_match->weight;
-    new_face.size = f.point_size;
-
-    family.cached_faces.push_back(new_face);
-
-    return new_face.context;
+    return sdl::font_context{it->second.get(), size_px};
 }
 
 } // namespace circle

@@ -31,7 +31,10 @@ int main(int argc, char* args[])
     label_left->x = 40;
     label_left->y = 50;
     label_left->value = "color + border";
-    label_left->color = color{255, 255, 255};
+    label_left->color = color{128, 0, 0};
+    label_left->font.underline = true;
+    label_left->font.strikeout = true;
+    label_left->font.bold = true;
 
     // prawy: transparent fill + czerwony border
     auto right = bg->add<rectangle>();
