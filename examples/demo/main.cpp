@@ -7,6 +7,7 @@
 #include <circle/rectangle.hpp>
 #include <circle/row.hpp>
 #include <circle/text.hpp>
+#include <circle/number_animation.hpp>
 #include <circle/timer.hpp>
 #include <circle/window.hpp>
 
@@ -137,6 +138,31 @@ int main(int argc, char* args[])
     });
     t.repeat = true;
     t.start();
+
+    auto ball = window.content_item->add<rectangle>();
+    ball->width  = 40;
+    ball->height = 40;
+    ball->radius = 20;
+    ball->y      = 760;
+    ball->color  = color{0xff6b35};
+
+    auto anim_fwd  = make_ptr<number_animation>(ball->x);
+    auto anim_back = make_ptr<number_animation>(ball->x);
+
+    anim_fwd->from     = 20;
+    anim_fwd->to       = 340;
+    anim_fwd->duration = 1900;
+    anim_fwd->easing   = easing::out_bounce;
+
+    anim_back->from     = 340;
+    anim_back->to       = 20;
+    anim_back->duration = 900;
+    anim_back->easing   = easing::in_out_cubic;
+
+    anim_fwd->finished.connect([&anim_back] { anim_back->start(); });
+    anim_back->finished.connect([&anim_fwd] { anim_fwd->start(); });
+
+    anim_fwd->start();
 
     window.show();
     app.exec();
