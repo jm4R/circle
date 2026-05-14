@@ -49,11 +49,7 @@ void window::show()
 
 void window::request_update()
 {
-    if (!std::exchange(dirty_, true))
-    {
-        const auto ev = event{event_type::render};
-        circle::app->post_event(ev);
-    }
+    dirty_ = true;
 }
 
 void window::handle_event(const event& ev)
@@ -98,10 +94,6 @@ void window::handle_event(const event& ev)
             break;
         }
     }
-    else if (ev.type == event_type::render)
-    {
-        redraw();
-    }
 }
 
 void window::redraw()
@@ -115,6 +107,18 @@ void window::redraw()
     content_item->render(ctx_);
     gfx::flush(ctx_);
     dirty_ = false;
+    frame_rendered();
+}
+
+void window::set_vsync(bool enabled)
+{
+    gfx::set_vsync(ctx_, enabled);
+}
+
+void window::render_if_dirty()
+{
+    if (dirty_)
+        redraw();
 }
 
 void window::on_key_event(const SDL_KeyboardEvent& sev)
@@ -134,23 +138,23 @@ void window::on_key_event(const SDL_KeyboardEvent& sev)
     }
 }
 
-void window::set_focus(item* new_focus)
-{
-    if (focused_item_.get() == new_focus)
-        return;
-    auto old = std::exchange(focused_item_,
-                             new_focus ? item::tracking_from(new_focus) : item_ptr{});
-    if (old)
-        old->focus = false;
-    if (new_focus)
-        new_focus->focus = true;
-}
-
 void window::on_resized(int w, int h)
 {
     width = w;
     height = h;
     request_update();
+}
+
+void window::set_focus(item* new_focus)
+{
+    if (focused_item_.get() == new_focus)
+        return;
+    auto old = std::exchange(
+        focused_item_, new_focus ? item::tracking_from(new_focus) : item_ptr{});
+    if (old)
+        old->focus = false;
+    if (new_focus)
+        new_focus->focus = true;
 }
 
 } // namespace circle

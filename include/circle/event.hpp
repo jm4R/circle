@@ -17,7 +17,6 @@ enum class event_type : std::uint32_t
 {
     sdl,
     timer,
-    render,
     user = 1000
 };
 

@@ -38,9 +38,19 @@ void event_wait(event& ev)
     SDL_WaitEvent(&ev);
 }
 
+bool event_poll(event& ev)
+{
+    return SDL_PollEvent(&ev);
+}
+
 void event_push(event ev)
 {
     SDL_PushEvent(&ev);
+}
+
+void set_vsync(window_context& ctx, bool enabled)
+{
+    SDL_SetRenderVSync(ctx.renderer, enabled ? 1 : 0);
 }
 
 void window_init(window_context& ctx, unsigned w, unsigned h)
@@ -53,7 +63,7 @@ void window_init(window_context& ctx, unsigned w, unsigned h)
         throw "Could not create SDL window";
 
     ctx.renderer = SDL_CreateRenderer(ctx.window, nullptr);
-    SDL_SetRenderVSync(ctx.renderer, 0); // TODO: configurable
+    SDL_SetRenderVSync(ctx.renderer, 0);
 
     if (!ctx.renderer)
         throw "Could not create SDL renderer";

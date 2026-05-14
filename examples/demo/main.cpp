@@ -1,4 +1,5 @@
 #include <SDL3/SDL_keyboard.h>
+#include <circle/animation_driver.hpp>
 #include <circle/application.hpp>
 #include <circle/column.hpp>
 #include <circle/image.hpp>
@@ -18,6 +19,8 @@ int main(int argc, char* args[])
 
     application app;
     window window;
+
+    app.install_animation_driver(make_vsync_driver());
 
     // rectangle
     auto r1 = window.content_item->add<rectangle>();
@@ -128,7 +131,7 @@ int main(int argc, char* args[])
     });
 
     timer t;
-    t.interval = 10;
+    t.interval = 20;
     t.triggered.connect([&]{
         static int dx = 2;
         txt->x = txt->x + dx;
@@ -150,19 +153,38 @@ int main(int argc, char* args[])
     auto anim_back = make_ptr<number_animation>(ball->x);
 
     anim_fwd->from     = 20;
-    anim_fwd->to       = 340;
-    anim_fwd->duration = 1900;
+    anim_fwd->to       = 500;
+    anim_fwd->duration = 1500;
     anim_fwd->easing   = easing::out_bounce;
 
-    anim_back->from     = 340;
+    anim_back->from     = 500;
     anim_back->to       = 20;
-    anim_back->duration = 900;
+    anim_back->duration = 600;
     anim_back->easing   = easing::in_out_cubic;
 
     anim_fwd->finished.connect([&anim_back] { anim_back->start(); });
     anim_back->finished.connect([&anim_fwd] { anim_fwd->start(); });
 
     anim_fwd->start();
+
+    auto fps_label = window.content_item->add<text>();
+    fps_label->font.point_size = 14;
+    fps_label->color = yellow;
+    fps_label->x = 10;
+    fps_label->y = 10;
+    fps_label->value = "FPS: --";
+
+    static int frame_count = 0;
+    window.frame_rendered.connect([] { ++frame_count; });
+
+    timer fps_timer;
+    fps_timer.interval = 1000;
+    fps_timer.repeat   = true;
+    fps_timer.triggered.connect([fl = fps_label.get()] {
+        fl->value   = "FPS: " + std::to_string(frame_count);
+        frame_count = 0;
+    });
+    fps_timer.start();
 
     window.show();
     app.exec();

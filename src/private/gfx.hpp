@@ -20,7 +20,10 @@ void destroy_engine() noexcept;
 
 // events
 void event_wait(event& ev);
+bool event_poll(event& ev); // returns true if event was available
 void event_push(event ev);
+
+void set_vsync(window_context& ctx, bool enabled);
 
 // window
 void window_init(window_context& ctx, unsigned w, unsigned h);

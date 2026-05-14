@@ -7,19 +7,16 @@
 #include <circle/reactive/signal.hpp>
 
 namespace circle {
-namespace detail {
-struct animation_driver_impl;
-} // namespace detail
 
 class number_animation : public object
 {
 public: /*properties*/
-    property<unit>        from;                          // start value; unset = target's current value at start()
-    property<unit>        to;                            // end value
-    property<int>         duration{250};                 // milliseconds
+    property<unit> from;
+    property<unit> to;
+    property<int> duration{250};
     property<easing_curve> easing{circle::easing::linear};
-    property<int>         loops{1};                      // -1 = infinite
-    property<bool>        running;                       // read-only: true while animating
+    property<int> loops{1};
+    property<bool> running{false};
 
 public: /*signals*/
     signal<> finished;
@@ -34,15 +31,15 @@ public:
     void stop();
 
 private:
-    friend struct detail::animation_driver_impl;
+    friend class animation_driver;
     void advance(int delta_ms);
 
     property<unit>* target_{};
-    bool            from_set_{};
-    unit            from_value_{};
-    unit            to_value_{};
-    int             elapsed_{};
-    int             current_loop_{};
+    bool from_set_{};
+    unit from_value_{};
+    unit to_value_{};
+    int elapsed_{};
+    int current_loop_{};
 };
 
 } // namespace circle

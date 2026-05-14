@@ -2,6 +2,7 @@
 
 #include <circle/item.hpp>
 #include <circle/reactive/property.hpp>
+#include <circle/reactive/signal.hpp>
 #include <circle/utils/gfx.hpp>
 
 namespace circle {
@@ -13,6 +14,8 @@ public: /*properties*/
     property<unit> height;
     ptr<window_content_item> content_item;
 
+    signal<> frame_rendered;
+
 public:
     window(unsigned w = 600, unsigned h = 800);
     ~window();
@@ -21,13 +24,14 @@ public:
 
     void show();
     void request_update();
-    //void update();
 
 protected:
     void handle_event(const event& event);
     void redraw();
 
 private:
+    void set_vsync(bool enabled);
+    void render_if_dirty();
     void on_key_event(const SDL_KeyboardEvent& sev);
     void on_resized(int w, int h);
     void set_focus(item* new_focus);

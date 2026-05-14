@@ -1,5 +1,6 @@
 #include <circle/application.hpp>
 
+#include <circle/animation_driver.hpp>
 #include <circle/window.hpp>
 
 #include "private/gfx.hpp"
@@ -31,6 +32,7 @@ application::application()
     fonts_.add_memory(reinterpret_cast<std::byte*>(Roboto_Regular_ttf),
                       Roboto_Regular_ttf_len);
     app = this;
+    animation_driver_ = make_timer_driver();
 }
 
 application::~application()
@@ -42,9 +44,29 @@ int application::exec()
 {
     while (!quit_)
     {
-        gfx::event ev;
-        gfx::event_wait(ev);
-        handle_event(to_circle_event(ev));
+        if (continuous_render_ > 0)
+        {
+            gfx::event ev;
+            while (gfx::event_poll(ev))
+                handle_event(to_circle_event(ev));
+
+            before_frame();
+
+            for (auto* w : windows_)
+                w->redraw();
+        }
+        else
+        {
+            gfx::event ev;
+            gfx::event_wait(ev);
+            handle_event(to_circle_event(ev));
+
+            while (gfx::event_poll(ev))
+                handle_event(to_circle_event(ev));
+
+            for (auto* w : windows_)
+                w->render_if_dirty();
+        }
     }
     return 0;
 }
@@ -70,6 +92,33 @@ bool application::post_event(event ev)
 font_database& application::fonts()
 {
     return fonts_;
+}
+
+void application::request_continuous_render()
+{
+    ++continuous_render_;
+}
+
+void application::release_continuous_render()
+{
+    if (continuous_render_ > 0)
+        --continuous_render_;
+}
+
+void application::set_vsync(bool enabled)
+{
+    if (!windows_.empty())
+        windows_.front()->set_vsync(enabled);
+}
+
+void application::install_animation_driver(std::unique_ptr<class animation_driver> driver)
+{
+    animation_driver_ = std::move(driver);
+}
+
+circle::animation_driver& application::animation_driver()
+{
+    return *animation_driver_;
 }
 
 void application::handle_event(const event& ev)
