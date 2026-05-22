@@ -115,6 +115,8 @@ void window::handle_event(const event& ev)
 
 void window::redraw()
 {
+    dirty_ = false;
+
     if (std::exchange(resized_, false))
     {
         gfx::window_resize(ctx_, width, height);
@@ -123,7 +125,6 @@ void window::redraw()
     gfx::clear(ctx_);
     content_item->render(ctx_);
     gfx::flush(ctx_);
-    dirty_ = false;
     frame_rendered();
 }
 
