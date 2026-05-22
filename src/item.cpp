@@ -2,13 +2,16 @@
 
 #include <circle/window.hpp>
 
+#include <include/core/SkCanvas.h>
+#include <include/core/SkRect.h>
+
 #include <algorithm>
 
 namespace circle {
 
 item::item() : anchors{tracking_from(this)}
 {
-    redraw_on(x, y, width, height, visible, enabled);
+    redraw_on(x, y, width, height, visible, enabled, clip);
     z.value_changed().connect([this] {
         if (parent)
         {
@@ -56,9 +59,19 @@ void item::render(gfx::context& ctx)
     {
         draw(ctx);
         cleanup_children();
+        if (clip)
+        {
+            ctx.canvas->save();
+            ctx.canvas->clipRect(SkRect::MakeXYWH(render_x(), render_y(),
+                                                  width, height));
+        }
         for (auto& child : children_)
         {
             child->render(ctx);
+        }
+        if (clip)
+        {
+            ctx.canvas->restore();
         }
     }
 }
@@ -79,6 +92,11 @@ bool item::is_mouse_target() const
 item* item::find_mouse_target(float abs_x, float abs_y)
 {
     if (!visible)
+    {
+        return nullptr;
+    }
+
+    if (clip && !contains_point(abs_x, abs_y))
     {
         return nullptr;
     }

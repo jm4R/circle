@@ -23,6 +23,7 @@ public: /*properties*/
     property<int> z{0};
     property<bool> visible{true};
     property<bool> enabled{true};
+    property<bool> clip{false};
     property<bool> focus;
     circle::anchors anchors;
 

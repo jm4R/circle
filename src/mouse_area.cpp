@@ -20,11 +20,20 @@ void mouse_area::on_event(const event& ev)
 
     if (ev.sdl->type == SDL_EVENT_MOUSE_MOTION)
     {
-        const auto rx = render_x();
-        const auto ry = render_y();
-        contains_mouse =
-            (ev.sdl->motion.x >= rx && ev.sdl->motion.y >= ry &&
-             ev.sdl->motion.x < rx + width && ev.sdl->motion.y < ry + height);
+        const auto mx = ev.sdl->motion.x;
+        const auto my = ev.sdl->motion.y;
+        contains_mouse = contains_point(mx, my);
+        if (contains_mouse)
+        {
+            for (auto* p = parent.get(); p; p = p->parent.get())
+            {
+                if (p->clip && !p->contains_point(mx, my))
+                {
+                    contains_mouse = false;
+                    break;
+                }
+            }
+        }
         contains_press = contains_mouse && pressed;
     }
     else if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_DOWN)
