@@ -128,11 +128,21 @@ border.
 | Property | Type | Description |
 |----------|------|-------------|
 | `color` | `color` | fill color |
-| `radius` | `unit` | corner radius |
+| `radius` | `unit` | shorthand — sets all four corner radii |
+| `radius_top_left` | `unit` | top-left corner radius |
+| `radius_top_right` | `unit` | top-right corner radius |
+| `radius_bottom_right` | `unit` | bottom-right corner radius |
+| `radius_bottom_left` | `unit` | bottom-left corner radius |
 | `antialiasing` | `bool` | default true |
 | `gradient` | `gradient` | overrides solid color if set |
 | `border_color` | `color` | stroke color |
-| `border_width` | `unit` | stroke width |
+| `border_width` | `unit` | stroke width (inset — drawn inside bounds) |
+
+Setting `radius` propagates to all four individual properties via
+`value_changed`. Individual properties can be set independently afterwards.
+Radii that would cause adjacent corners to overlap are scaled down
+proportionally (W3C algorithm, same as CSS `border-radius`). Border is drawn
+inset; inner corner radius is `max(0, r − border_width)`.
 
 ### `text`
 
@@ -393,27 +403,52 @@ components in a QML-like style:
 ```cpp
 COMPONENT(rectangle, button)
 {
-    DECLARE(text, label);
+    property<std::string> label;
+    DECLARE(text, lbl);
 
     BODY(button)
     {
-        SET(color, 0x2a2a2a);
-        CHILD(text, label)
+        root->color = 0x2a2a2a;
+        CHILD(text, lbl)
         {
-            SET(value, "Click me");
+            obj.value = BIND_EQ(root->label);
         }
-        END
     }
 };
 ```
 
-- `COMPONENT(base, name)` — declares a class inheriting from `base`
-- `DECLARE(type, name)` — pre-declares an owned child (avoids double-allocation in `CHILD`)
-- `BODY(name)` — defines constructor body
-- `CHILD(type, name)` — adds a child; if previously `DECLARE`d, reuses it
-- `SET(prop, value)` — assigns a property
-- `SET_BIND(prop, ...)` — assigns a binding
-- `END` — terminates a `CHILD` block (semicolon for clang-format)
+**Macros:**
+
+- `COMPONENT(base, name)` — declares a struct inheriting from `base` and
+  `base_component<name>`
+
+- `DECLARE(type, name)` — pre-allocates an owned child to avoid double-allocation
+  when the same name is used in `CHILD`
+
+- `BODY(name)` — declares a `static` constructor body method; inside it:
+  - `root` — `tracking_ptr<component_t>` pointing to the component being constructed;
+    use `root->prop` to access component properties and declared children
+  - `obj` — reference to the item currently being configured (the innermost `CHILD`
+    target, or the component itself at top level)
+  - `anchors` — `anchors&` of the current `obj`
+
+- `CHILD(type, name)` — adds a child of `type` to the current `obj`; if `name` was
+  previously `DECLARE`d, reuses that allocation; opens a scope where `obj`, `parent`,
+  and `anchors` are rebound to the new child
+  - `parent` — `tracking_ptr<ConcreteParentType>` to the enclosing item
+
+**`c_body` is `static`**, so accidental use of base-class members via `this` is
+a compile error. All component state is accessed explicitly through `root->`.
+
+**Scope variables summary inside a `CHILD` block:**
+
+| Name | Type | Refers to |
+|------|------|-----------|
+| `root` | `tracking_ptr<component_t>` | the component being constructed |
+| `obj` | `type&` | the current child |
+| `name` | `tracking_ptr<type>` | same child, as tracking pointer |
+| `parent` | `tracking_ptr<ParentType>` | the enclosing item |
+| `anchors` | `anchors&` | `obj.anchors` |
 
 ---
 
@@ -499,8 +534,9 @@ redraw() (unconditional) →
 - **Z-ordering** — items are rendered strictly in tree order. No way to bring
   an item to front without re-parenting.
 
-- **Clipping / masking** — children render outside parent bounds. No
-  `clip: true` equivalent.
+- **Clipping / masking** — `item` has a `clip` property that clips both
+  rendering and mouse event delivery to the item's bounds. Arbitrary shape
+  masking (e.g. rounded-rect clip) is not supported.
 
 - **Opacity** — no per-item alpha compositing. Only `color.a` on `rectangle`.
 

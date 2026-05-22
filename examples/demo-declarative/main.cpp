@@ -14,21 +14,20 @@ COMPONENT(rectangle, dot)
 {
     BODY(dot)
     {
-        SET(width, 22);
-        SET(height, 22);
-        SET(radius, 100);
-        SET(color, 0x202020);
+        root->width = 22;
+        root->height = 22;
+        root->radius = 100;
+        root->color = 0x202020;
     }
 }
 END;
 
-const auto dice_gradient =
-    gradient{gradient::horizontal,
-             {
-                 {0.0, 0xe0e0e0},
-                 {0.8, color(0xc0, 0xc0, 0xc0, 0xe0)},
-                 {0.95, 0x909090},
-             }};
+const auto dice_gradient = gradient{gradient::horizontal,
+                                    {
+                                        {0.0, 0xe0e0e0},
+                                        {0.8, color(0xc0, 0xc0, 0xc0, 0xe0)},
+                                        {0.95, 0x909090},
+                                    }};
 const auto dice_gradient_hover = gradient{gradient::vertical,
                                           {
                                               {0.0, 0xffffff},
@@ -49,73 +48,74 @@ COMPONENT(rectangle, panel)
 
     BODY(panel)
     {
-        SET(color, 0x802020);
+        root->color = 0x802020;
 
         CHILD(rectangle, area1)
         {
             anchors.set_left(parent, anchors::left);
             anchors.set_right(parent, anchors::right);
-            SET(height, 134);
-            SET(color, 0x0000ff);
+            obj.height = 134;
+            obj.color = 0x0000ff;
 
             CHILD(row, dices)
             {
-                SET_BIND(spacing, (img->width, w), w / 10);
-                SET(padding, 10);
+                obj.spacing = BIND((root->img->width, w), w / 10);
+                obj.padding = 10;
 
                 CHILD(rectangle, solid)
                 {
-                    SET(width, 100);
-                    SET(height, 114);
-                    SET(radius, 25);
-                    SET(color, circle::color(255, 255, 255, 255));
-                    SET(antialiasing, true);
+                    obj.width = 100;
+                    obj.height = 114;
+                    obj.radius = 25;
+                    obj.color = circle::color(255, 255, 255, 255);
+                    obj.antialiasing = true;
                 }
 
                 CHILD(rectangle, transparent)
                 {
-                    SET(width, 100);
-                    SET(height, 114);
-                    SET(radius, 25);
-                    SET(color, circle::color(255, 255, 255, 128));
-                    SET(antialiasing, true);
-                    //SET(border_color, circle::color(255, 255, 255, 128));
+                    obj.width = 100;
+                    obj.height = 114;
+                    obj.radius = 25;
+                    obj.color = circle::color(255, 255, 255, 128);
+                    obj.antialiasing = true;
+                    // obj.border_color, circle::color(255, 255, 255, 128));
                 }
 
                 CHILD(rectangle, bordered)
                 {
-                    SET(width, 100);
-                    SET(height, 114);
-                    SET(radius, 25);
-                    SET(color, circle::color(255, 255, 255, 50));
-                    SET(antialiasing, true);
-                    SET(border_color, circle::color(255, 255, 255, 70));
-                    SET(border_width, 3);
+                    obj.width = 100;
+                    obj.height = 114;
+                    obj.radius = 25;
+                    obj.color = circle::color(255, 255, 255, 50);
+                    obj.antialiasing = true;
+                    obj.border_color = circle::color(255, 255, 255, 70);
+                    obj.border_width = 3;
                 }
 
                 CHILD(rectangle, bordered_gradient)
                 {
-                    SET(width, 100);
-                    SET(height, 114);
-                    SET(radius, 10);
-                    SET(gradient, transparent_gradient);
-                    SET(antialiasing, true);
+                    obj.width = 100;
+                    obj.height = 114;
+                    obj.radius = 10;
+                    obj.gradient = transparent_gradient;
+                    obj.antialiasing = true;
                 }
 
                 COMPONENT(rectangle, dice)
                 {
                     BODY(dice)
                     {
-                        SET(width, 114);
-                        SET(height, 114);
-                        SET(radius, 14);
-                        SET(border_color, argb(0xa0'00'00'00));
-                        SET(border_width, 1);
+                        obj.width = 114;
+                        obj.height = 114;
+                        obj.radius = 14;
+                        obj.border_color = argb(0xa0'00'00'00);
+                        obj.border_width = 1;
                         CHILD(mouse_area, mouse)
                         {
                             anchors.fill(parent);
                         }
-                        SET_BIND(gradient, (mouse->contains_mouse, cm),
+                        obj.gradient =
+                            BIND((mouse->contains_mouse, cm),
                                  cm ? dice_gradient_hover : dice_gradient);
                     }
                 }
@@ -284,13 +284,12 @@ COMPONENT(rectangle, panel)
 
                 CHILD(image, img)
                 {
-                    SET(source, "test.png");
+                    obj.source = "test.png";
                 }
             }
         }
     }
-}
-END;
+};
 
 int main(int argc, char* args[])
 

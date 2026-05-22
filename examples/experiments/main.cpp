@@ -7,7 +7,7 @@
 
 using namespace circle;
 
-COMPONENT(item, panel)
+COMPONENT(rectangle, panel)
 {
     property<std::string> label;
 
@@ -27,15 +27,16 @@ COMPONENT(item, panel)
             CHILD(text, txt)
             {
                 anchors.center_in(parent);
-                txt->value = BIND_EQ(label);
-                txt->font.pixel_size = 20;
+                txt->value = BIND_EQ(root->label);
+                txt->font.pixel_size = parent->radius_top_left;
             }
 
             CHILD(mouse_area, mouse)
             {
                 anchors.fill(parent);
-                mouse->clicked += [&] {
-                    content_out->height = content_out->height == 0 ? 250 : 0;
+                mouse->clicked += [root]() mutable {
+                    root->content_out->height =
+                        root->content_out->height == 0 ? 250 : 0;
                 };
             }
         }
@@ -51,8 +52,7 @@ COMPONENT(item, panel)
             content_out->border_width = 2;
         }
     }
-}
-END;
+};
 
 int main(int argc, char* args[])
 {

@@ -59,24 +59,19 @@ private:                                                                       \
 public:                                                                        \
     explicit name()                                                            \
     {                                                                          \
-        c_body(*this, *this, this->anchors);                                   \
+        c_body(tracking_from_this<component_t>(), *this, this->anchors);       \
     }                                                                          \
                                                                                \
 private:                                                                       \
-    void c_body(component_t& c_working_obj, component_t& parent,               \
-                ::circle::anchors& anchors)
-
-#define SET(propname, value) c_working_obj.propname = value
-
-#define SET_BIND(propname, ...) c_working_obj.propname = BIND(__VA_ARGS__)
+    static void c_body(::circle::tracking_ptr<component_t> root,               \
+                       component_t& obj, ::circle::anchors& anchors)
 
 #define CHILD(type, name)                                                      \
     static_assert(std::is_base_of_v<::circle::item, type>,                     \
                   "Only items can be children");                               \
     ::circle::tracking_ptr<type> name =                                        \
-        c_get_declared_or_add<struct c_##name##_tag, type>(c_working_obj);     \
-    if (::circle::item_ptr& parent = name->parent; true)                       \
-        if (type& c_working_obj = *name; true)                                 \
-            if (::circle::anchors& anchors = c_working_obj.anchors; true)
-
-#define END ; // just to make clang-format happy
+        root->template c_get_declared_or_add<struct c_##name##_tag, type>(     \
+            obj);                                                              \
+    if (auto parent = tracking_from(&obj); true)                               \
+        if (type& obj = *name; true)                                           \
+            if (::circle::anchors& anchors = obj.anchors; true)
