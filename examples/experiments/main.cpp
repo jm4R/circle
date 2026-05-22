@@ -19,18 +19,10 @@ COMPONENT(item, panel)
         {
             top->width = BIND_EQ(parent->width);
             top->height = 40;
-            top->color = 0x606070;
-            top->radius = 12;
-
-            CHILD(rectangle, corners)
-            {
-                anchors.set_bottom(parent, anchors::bottom);
-                anchors.set_left(parent, anchors::left);
-                anchors.set_right(parent, anchors::right);
-                corners->width = BIND_EQ(parent->width);
-                corners->height = BIND((parent->height, h), h / 2);
-                corners->color = BIND_EQ(top->color);
-            }
+            top->color = argb(0xa0202030);
+            top->radius_top_left = 30;
+            top->radius_bottom_left = 0;
+            top->radius_top_right = 6;
 
             CHILD(text, txt)
             {
@@ -51,18 +43,12 @@ COMPONENT(item, panel)
         CHILD(rectangle, content_out)
         {
             anchors.set_top(top, anchors::bottom);
-            // anchors.set_bottom(parent, anchors::bottom);
             anchors.set_left(parent, anchors::left);
             anchors.set_right(parent, anchors::right);
-            content_out->color = 0x505050;
+            content_out->color = 0x404040;
             content_out->height = 250;
-
-            CHILD(rectangle, content)
-            {
-                anchors.margins = 2;
-                anchors.fill(parent);
-                content->color = 0x404040;
-            }
+            content_out->border_color = 0x505050;
+            content_out->border_width = 2;
         }
     }
 }

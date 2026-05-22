@@ -14,6 +14,10 @@ class rectangle : public item
 {
 public: /*properties*/
     property<circle::color> color;
+    property<unit> radius_top_left;
+    property<unit> radius_top_right;
+    property<unit> radius_bottom_right;
+    property<unit> radius_bottom_left;
     property<unit> radius;
     property<bool> antialiasing{true};
     property<circle::gradient> gradient;
