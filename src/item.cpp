@@ -2,30 +2,47 @@
 
 #include <circle/window.hpp>
 
+#include <algorithm>
+
 namespace circle {
 
 item::item() : anchors{tracking_from(this)}
 {
     redraw_on(x, y, width, height, visible, enabled);
+    z.value_changed().connect([this] {
+        if (parent)
+        {
+            parent->children_dirty_ = true;
+            redraw();
+        }
+    });
     focus.value_changed().connect([this](bool value) {
         auto* wnd = window();
         if (!wnd)
+        {
             return;
+        }
         if (value)
+        {
             wnd->set_focus(this);
+        }
         else if (wnd->focused_item() == this)
+        {
             wnd->set_focus(nullptr);
+        }
     });
 }
 
 void item::add(item_ptr child)
 {
     if (child->parent == this)
+    {
         return;
-    //    if (child->parent)
-    //        child->parent->remove(child);
+    }
     child->parent = tracking_from(this);
+    child.before_destroyed().connect([this] { children_dirty_ = true; });
     children_.emplace_back(std::move(child));
+    children_dirty_ = true;
 }
 
 window* item::window()
@@ -38,9 +55,65 @@ void item::render(gfx::context& ctx)
     if (visible)
     {
         draw(ctx);
-
+        cleanup_children();
         for (auto& child : children_)
+        {
             child->render(ctx);
+        }
+    }
+}
+
+bool item::contains_point(float abs_x, float abs_y) const
+{
+    const auto rx = render_x();
+    const auto ry = render_y();
+    return abs_x >= rx && abs_y >= ry && abs_x < rx + width &&
+           abs_y < ry + height;
+}
+
+bool item::is_mouse_target() const
+{
+    return false;
+}
+
+item* item::find_mouse_target(float abs_x, float abs_y)
+{
+    if (!visible)
+    {
+        return nullptr;
+    }
+
+    cleanup_children();
+
+    for (auto it = children_.rbegin(); it != children_.rend(); ++it)
+    {
+        if (auto* target = (*it)->find_mouse_target(abs_x, abs_y))
+        {
+            return target;
+        }
+    }
+
+    if (is_mouse_target() && contains_point(abs_x, abs_y))
+    {
+        return this;
+    }
+
+    return nullptr;
+}
+
+void item::cleanup_children()
+{
+    if (children_dirty_)
+    {
+        children_.erase(
+            std::remove_if(children_.begin(), children_.end(),
+                           [](const auto& c) { return c.get() == nullptr; }),
+            children_.end());
+        std::stable_sort(children_.begin(), children_.end(),
+                         [](const auto& a, const auto& b) {
+                             return *a->z < *b->z;
+                         });
+        children_dirty_ = false;
     }
 }
 

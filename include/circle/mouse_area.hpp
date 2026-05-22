@@ -16,6 +16,8 @@ public: /*properties*/
 public:
     explicit mouse_area();
 
+    bool is_mouse_target() const override;
+
 protected:
     void on_event(const event& ev) override;
 

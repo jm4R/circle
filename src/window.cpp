@@ -83,14 +83,31 @@ void window::handle_event(const event& ev)
         case SDL_EVENT_WINDOW_FOCUS_LOST:
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         case SDL_EVENT_WINDOW_HIT_TEST:
+            break;
         case SDL_EVENT_MOUSE_MOTION:
+            if (ctx_.id == ev.sdl->motion.windowID)
+            {
+                on_mouse_motion(ev);
+            }
+            break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
+            if (ctx_.id == ev.sdl->button.windowID)
+            {
+                on_mouse_press(ev);
+            }
+            break;
         case SDL_EVENT_MOUSE_BUTTON_UP:
+            if (ctx_.id == ev.sdl->button.windowID)
+            {
+                on_mouse_release(ev);
+            }
             break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
             if (ctx_.id == ev.sdl->key.windowID)
+            {
                 on_key_event(ev.sdl->key);
+            }
             break;
         }
     }
@@ -118,23 +135,77 @@ void window::set_vsync(bool enabled)
 void window::render_if_dirty()
 {
     if (dirty_)
+    {
         redraw();
+    }
 }
 
 void window::on_key_event(const SDL_KeyboardEvent& sev)
 {
     if (!focused_item_)
+    {
         return;
+    }
     key_event kev{sev.key, sev.scancode, sev.mod, sev.repeat, false};
     const bool is_down = sev.type == SDL_EVENT_KEY_DOWN;
     item* current = focused_item_.get();
     while (current && !kev.accepted)
     {
         if (is_down)
+        {
             current->key_pressed(kev);
+        }
         else
+        {
             current->key_released(kev);
+        }
         current = current->parent ? current->parent.get() : nullptr;
+    }
+}
+
+void window::on_mouse_motion(const event& ev)
+{
+    item* new_hover =
+        content_item->find_mouse_target(ev.sdl->motion.x, ev.sdl->motion.y);
+    item* old_hover = hovered_mouse_area_.get();
+    item* grabbed = mouse_grab_.get();
+
+    if (old_hover && old_hover != new_hover)
+    {
+        old_hover->on_event(ev);
+    }
+
+    if (new_hover)
+    {
+        new_hover->on_event(ev);
+    }
+
+    if (grabbed && grabbed != new_hover && grabbed != old_hover)
+    {
+        grabbed->on_event(ev);
+    }
+
+    hovered_mouse_area_ =
+        new_hover ? item::tracking_from(new_hover) : item_ptr{};
+}
+
+void window::on_mouse_press(const event& ev)
+{
+    item* target =
+        content_item->find_mouse_target(ev.sdl->button.x, ev.sdl->button.y);
+    if (target)
+    {
+        target->on_event(ev);
+        mouse_grab_ = item::tracking_from(target);
+    }
+}
+
+void window::on_mouse_release(const event& ev)
+{
+    if (mouse_grab_)
+    {
+        mouse_grab_->on_event(ev);
+        mouse_grab_ = {};
     }
 }
 
@@ -148,13 +219,19 @@ void window::on_resized(int w, int h)
 void window::set_focus(item* new_focus)
 {
     if (focused_item_.get() == new_focus)
+    {
         return;
+    }
     auto old = std::exchange(
         focused_item_, new_focus ? item::tracking_from(new_focus) : item_ptr{});
     if (old)
+    {
         old->focus = false;
+    }
     if (new_focus)
+    {
         new_focus->focus = true;
+    }
 }
 
 } // namespace circle

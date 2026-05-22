@@ -1,9 +1,9 @@
 #pragma once
 
+#include <circle/event.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/ptr.hpp>
 #include <circle/utils/gfx.hpp>
-#include <circle/event.hpp>
 
 namespace circle {
 
@@ -19,7 +19,6 @@ public:
     object(object&&) = delete;
     object& operator=(object&&) = delete;
 
-
     virtual bool drawable() const;
 
 protected:
@@ -31,6 +30,7 @@ protected:
 
 private:
     friend class application;
+    friend class window;
 };
 
 using object_ptr = circle::ptr<object>;

@@ -33,6 +33,9 @@ private:
     void set_vsync(bool enabled);
     void render_if_dirty();
     void on_key_event(const SDL_KeyboardEvent& sev);
+    void on_mouse_motion(const event& ev);
+    void on_mouse_press(const event& ev);
+    void on_mouse_release(const event& ev);
     void on_resized(int w, int h);
     void set_focus(item* new_focus);
     item* focused_item() { return focused_item_.get(); }
@@ -43,6 +46,8 @@ private:
     bool dirty_{};
     bool resized_{};
     item_ptr focused_item_;
+    item_ptr mouse_grab_;
+    item_ptr hovered_mouse_area_;
 
     friend class ::circle::application;
     friend class ::circle::item;

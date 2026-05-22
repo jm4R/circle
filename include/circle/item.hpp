@@ -20,6 +20,7 @@ public: /*properties*/
     property<unit> y;
     property<unit> width;
     property<unit> height;
+    property<int> z{0};
     property<bool> visible{true};
     property<bool> enabled{true};
     property<bool> focus;
@@ -47,6 +48,10 @@ public:
     std::vector<item_ptr>& children() { return children_; }
 
     void render(gfx::context& ctx);
+
+    bool contains_point(float abs_x, float abs_y) const;
+    virtual bool is_mouse_target() const;
+    item* find_mouse_target(float abs_x, float abs_y);
 
 protected:
     virtual void draw(gfx::context ctx);
@@ -82,7 +87,10 @@ protected:
     template <typename... T>
     void redraw_on(const property<T>&... properties)
     {
-        auto on_change = [this] { invalidate(); redraw(); };
+        auto on_change = [this] {
+            invalidate();
+            redraw();
+        };
         auto f = [&](const auto& p) { p.value_changed() += on_change; };
         (f(properties), ...);
     }
@@ -90,6 +98,9 @@ protected:
 private:
     std::vector<ptr<item>> owning_items_;
     std::vector<item_ptr> children_;
+    bool children_dirty_{false};
+
+    void cleanup_children();
 };
 
 class window_content_item : public item
