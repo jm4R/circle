@@ -126,6 +126,20 @@ TEST_CASE("anchors")
             some = 2000;
             REQUIRE(it->x == 1050);
         }
+
+        SECTION("size set after anchor")
+        {
+            it->anchors.set_right(it50, anchors::right);
+            it->width = 10;
+            REQUIRE(it->x == 90);
+
+            it->anchors.set_right(it50, anchors::horizontal_center);
+            REQUIRE(it->x == 65);
+
+            it->anchors.clear();
+            it->anchors.set_horizontal_center(it50, anchors::horizontal_center);
+            REQUIRE(it->x == 70);
+        }
     }
 
     SECTION("calculate x: as child")
@@ -229,6 +243,20 @@ TEST_CASE("anchors")
 
             some = 2000;
             REQUIRE(it->x == 1000);
+        }
+
+        SECTION("size set after anchor")
+        {
+            it->anchors.set_right(it50, anchors::right);
+            it->width = 10;
+            REQUIRE(it->x == 40);
+
+            it->anchors.set_right(it50, anchors::horizontal_center);
+            REQUIRE(it->x == 15);
+
+            it->anchors.clear();
+            it->anchors.set_horizontal_center(it50, anchors::horizontal_center);
+            REQUIRE(it->x == 20);
         }
     }
 
@@ -401,6 +429,20 @@ TEST_CASE("anchors")
             some = 2000;
             REQUIRE(it->y == 1050);
         }
+
+        SECTION("size set after anchor")
+        {
+            it->anchors.set_bottom(it50, anchors::bottom);
+            it->height = 10;
+            REQUIRE(it->y == 90);
+
+            it->anchors.set_bottom(it50, anchors::vertical_center);
+            REQUIRE(it->y == 65);
+
+            it->anchors.clear();
+            it->anchors.set_vertical_center(it50, anchors::vertical_center);
+            REQUIRE(it->y == 70);
+        }
     }
 
     SECTION("calculate y: as child")
@@ -505,6 +547,20 @@ TEST_CASE("anchors")
             some = 2000;
             REQUIRE(it->y == 1000);
         }
+
+        SECTION("size set after anchor")
+        {
+            it->anchors.set_bottom(it50, anchors::bottom);
+            it->height = 10;
+            REQUIRE(it->y == 40);
+
+            it->anchors.set_bottom(it50, anchors::vertical_center);
+            REQUIRE(it->y == 15);
+
+            it->anchors.clear();
+            it->anchors.set_vertical_center(it50, anchors::vertical_center);
+            REQUIRE(it->y == 20);
+        }
     }
 
     SECTION("calculate height")
@@ -574,5 +630,43 @@ TEST_CASE("anchors")
             some = 2000;
             REQUIRE(it->height == 2000);
         }
+    }
+
+    SECTION("propagation: child height tracks parent external height change")
+    {
+        auto it2 = make_ptr<item>();
+        it2->parent = it;
+
+        it->anchors.set_top(it50, anchors::bottom);
+        it->height = 100;
+
+        it2->anchors.set_top(it, anchors::top);
+        it2->anchors.set_bottom(it, anchors::bottom);
+        REQUIRE(it2->height == 100);
+
+        it->height = 200;
+        REQUIRE(it2->height == 200);
+
+        it->height = 0;
+        REQUIRE(it2->height == 0);
+    }
+
+    SECTION("propagation: child width tracks parent external width change")
+    {
+        auto it2 = make_ptr<item>();
+        it2->parent = it;
+
+        it->anchors.set_left(it50, anchors::right);
+        it->width = 100;
+
+        it2->anchors.set_left(it, anchors::left);
+        it2->anchors.set_right(it, anchors::right);
+        REQUIRE(it2->width == 100);
+
+        it->width = 200;
+        REQUIRE(it2->width == 200);
+
+        it->width = 0;
+        REQUIRE(it2->width == 0);
     }
 }

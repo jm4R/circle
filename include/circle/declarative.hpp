@@ -40,7 +40,7 @@ struct base_component
 } // namespace circle::detail
 
 #define COMPONENT(base, name)                                                  \
-    class name : public base, public ::circle::detail::base_component<name>
+    struct name : public base, public ::circle::detail::base_component<name>
 
 #define DECLARE(component_type, name)                                          \
 private:                                                                       \

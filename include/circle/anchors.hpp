@@ -55,7 +55,6 @@ public:
              vertical_mode source_anchor);
     void set_top(item_ptr source_item, vertical_mode source_anchor);
     void set_vertical_center(item_ptr source_item, vertical_mode source_anchor);
-    void set_vertical_center(item& source_item, vertical_mode source_anchor);
     void set_bottom(item_ptr source_item, vertical_mode source_anchor);
 
     // convenience anchors
@@ -88,6 +87,8 @@ private:
     bool overrides_y() const;
     bool overrides_width() const;
     bool overrides_height() const;
+    bool x_depends_on_width() const;
+    bool y_depends_on_height() const;
 
     // values with margins included, relative to parent
     unit calc_x() const;

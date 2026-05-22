@@ -59,7 +59,7 @@ void text::draw(gfx::context ctx)
 
     const circle::color c = color;
     SkFont skFont(sk_ref_sp(f.typeface), f.size);
-    SkFontMetrics metrics;
+    SkFontMetrics metrics{};
     skFont.getMetrics(&metrics);
     const float line_height =
         metrics.fDescent - metrics.fAscent + metrics.fLeading;

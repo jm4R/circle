@@ -41,6 +41,10 @@ anchors::anchors(item_ptr parent) : item_{std::move(parent)}
         }
         else
         {
+            if (x_depends_on_width())
+            {
+                item_->x.assign(calc_x());
+            }
             horizontal_changed_();
         }
     });
@@ -64,6 +68,10 @@ anchors::anchors(item_ptr parent) : item_{std::move(parent)}
         }
         else
         {
+            if (y_depends_on_height())
+            {
+                item_->y.assign(calc_y());
+            }
             vertical_changed_();
         }
     });
@@ -91,7 +99,7 @@ void anchors::set_left(item_ptr source_item, horizontal_mode source_anchor)
     CIRCLE_UB(!horizontal_center_ || !right_,
               "Cannot specify left, right, and horizontal_center anchors at "
               "the same time");
-    left_.item = source_item;
+    left_.item = std::move(source_item);
     left_.mode = source_anchor;
     left_.item->anchors.horizontal_changed().connect(
         [this] { recalculate_horizontal(); });
@@ -254,8 +262,8 @@ void anchors::assert_precondition(item_ptr& it) const
 {
     // For performance reasons, you can only anchor an item to its siblings and
     // direct parent.
-    assert(!!it && it != item_ && item_->parent == it ||
-           item_->parent == it->parent);
+    assert(!!it && it != item_ &&
+           (item_->parent == it || item_->parent == it->parent));
 }
 
 unit anchors::calc_x(horizontal_entry entry) const
@@ -314,6 +322,16 @@ bool anchors::overrides_height() const
 {
     int set_count = isset(top_) + isset(bottom_) + isset(vertical_center_);
     return set_count == 2;
+}
+
+bool anchors::x_depends_on_width() const
+{
+    return isset(right_) || isset(horizontal_center_);
+}
+
+bool anchors::y_depends_on_height() const
+{
+    return isset(bottom_) || isset(vertical_center_);
 }
 
 unit anchors::calc_x() const
