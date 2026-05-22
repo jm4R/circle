@@ -12,6 +12,7 @@ struct image_impl
 {
     gfx::context ctx;
     sk_sp<SkImage> cached_snapshot;
+    std::string cached_source;
     bool needs_reload{true};
 
     ~image_impl() { gfx::texture_destroy(ctx); }
@@ -19,15 +20,19 @@ struct image_impl
 
 image::image() : impl_{std::make_unique<image_impl>()}
 {
-    redraw_on(source);
+    source.value_changed().connect([this] {
+        impl_->needs_reload = true;
+        impl_->cached_snapshot = nullptr;
+        impl_->cached_source.clear();
+        redraw();
+    });
 }
 
 image::~image() = default;
 
 void image::invalidate()
 {
-    impl_->needs_reload = true;
-    impl_->cached_snapshot = nullptr;
+    // Geometry changes do not invalidate decoded image content.
 }
 
 void image::draw(gfx::context ctx)
@@ -71,6 +76,12 @@ void image::load(gfx::context ctx)
     }
 
     impl_->cached_snapshot = impl_->ctx.surface->makeImageSnapshot();
+    if (!impl_->cached_snapshot)
+    {
+        impl_->needs_reload = false;
+        return;
+    }
+    impl_->cached_source = source.get();
     source_width = impl_->cached_snapshot->width();
     source_height = impl_->cached_snapshot->height();
     width = source_width;
