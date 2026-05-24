@@ -156,6 +156,23 @@ Single-line text label.
 
 Text auto-calculates its `width`/`height` from font metrics when rendered.
 
+### `text_edit`
+
+Minimal single-line editable text item.
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `value` | `string` | text content |
+| `color` | `color` | text color |
+| `font` | `font` | font settings |
+| `cursor_position` | `size_t` | insertion cursor index |
+| `read_only` | `bool` | disables editing when `true` |
+
+**Signal:** `editing_finished` — emitted on Enter
+
+Supports mouse focus, caret rendering, left/right/home/end navigation,
+backspace/delete, and basic ASCII text entry.
+
 ### `image`
 
 Displays a raster image from a file path. Loaded lazily on first `draw()`.
@@ -528,8 +545,6 @@ redraw() (unconditional) →
 
 - **Float coordinates / sub-pixel rendering** — `unit = int` is fundamentally
   limiting for smooth animations and HiDPI.
-
-- **Text input widget** — no editable text field exists.
 
 - **Z-ordering** — items are rendered strictly in tree order. No way to bring
   an item to front without re-parenting.

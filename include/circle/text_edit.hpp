@@ -1,0 +1,89 @@
+#pragma once
+
+#include <circle/color.hpp>
+#include <circle/font.hpp>
+#include <circle/item.hpp>
+#include <circle/reactive/signal.hpp>
+#include <circle/timer.hpp>
+
+#include <string>
+#include <vector>
+
+namespace circle {
+
+class text_edit : public item
+{
+public: /*properties*/
+    circle::font font;
+    property<circle::color> color;
+    property<std::string> value;
+    property<std::size_t> cursor_position{0};
+    property<bool> read_only{false};
+
+public: /*signals*/
+    signal<> editing_finished;
+
+public:
+    explicit text_edit();
+
+    bool is_mouse_target() const override;
+
+    void select_all();
+    void select_none();
+    int select_start() const { return select_start_; }
+    int select_end() const { return select_end_; }
+    bool has_selection() const;
+
+protected:
+    void draw(gfx::context ctx) override;
+    void on_event(const event& ev) override;
+
+private:
+    void recalculate_size();
+    void recalculate_caret();
+    bool handle_key_press(key_event& ev);
+    void insert_text(const std::string& text);
+    void delete_selection();
+
+    void cut();
+    void copy();
+    void paste();
+
+    void push_undo();
+    void undo();
+    void redo();
+
+    void move_cursor(int pos, bool extend_selection);
+    void move_word_left(bool extend_selection);
+    void move_word_right(bool extend_selection);
+
+    float measure_to(std::size_t pos) const;
+    void start_caret_blink();
+    void stop_caret_blink();
+
+private:
+    struct undo_state
+    {
+        std::string text;
+        int cursor;
+        int sel_start;
+        int sel_end;
+    };
+
+    unit text_width_{};
+    unit text_height_{};
+    unit caret_x_{};
+    bool size_dirty_{true};
+    bool caret_dirty_{true};
+    bool show_caret_{true};
+
+    int select_start_{0};
+    int select_end_{0};
+
+    std::vector<undo_state> undo_stack_;
+    std::vector<undo_state> redo_stack_;
+
+    timer caret_timer_;
+};
+
+} // namespace circle

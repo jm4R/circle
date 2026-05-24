@@ -1,0 +1,615 @@
+#include <circle/application.hpp>
+#include <circle/text_edit.hpp>
+#include <circle/utils/utf8.hpp>
+#include <circle/window.hpp>
+
+#include <private/gfx.hpp>
+
+#include <SDL3/SDL_clipboard.h>
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_keycode.h>
+
+#include <include/core/SkCanvas.h>
+#include <include/core/SkFont.h>
+#include <include/core/SkFontMetrics.h>
+#include <include/core/SkPaint.h>
+#include <include/core/SkRefCnt.h>
+
+#include <algorithm>
+#include <cmath>
+
+namespace circle {
+
+text_edit::text_edit()
+{
+    auto on_text_change = [this] {
+        size_dirty_ = true;
+        caret_dirty_ = true;
+        const auto sz = static_cast<int>(value->size());
+        if (*cursor_position > static_cast<std::size_t>(sz))
+            cursor_position = static_cast<std::size_t>(sz);
+        select_start_ = std::clamp(select_start_, 0, sz);
+        select_end_ = std::clamp(select_end_, 0, sz);
+        redraw();
+    };
+
+    font.value_changed.connect(on_text_change);
+    value.value_changed().connect([this, on_text_change] {
+        // sanitize externally-set values
+        auto sanitized = utf8::sanitize(*value);
+        if (sanitized.size() != value->size())
+        {
+            value = std::move(sanitized);
+            return; // value_changed will fire again with clean string
+        }
+        on_text_change();
+    });
+    cursor_position.value_changed().connect([this](std::size_t pos) {
+        if (pos > value->size())
+        {
+            cursor_position = value->size();
+            return;
+        }
+        caret_dirty_ = true;
+        show_caret_ = true;
+        redraw();
+    });
+    focus.value_changed().connect([this](bool focused) {
+        if (auto* w = this->window())
+        {
+            if (focused)
+                w->start_text_input();
+            else
+                w->stop_text_input();
+        }
+        if (focused)
+            start_caret_blink();
+        else
+            stop_caret_blink();
+        redraw();
+    });
+    color.value_changed().connect([this] { redraw(); });
+    read_only.value_changed().connect([this] { redraw(); });
+
+    key_pressed.connect([this](key_event& ev) {
+        if (!focus)
+            return;
+        if (handle_key_press(ev))
+            ev.accepted = true;
+    });
+
+    caret_timer_.interval = 500;
+    caret_timer_.repeat = true;
+    caret_timer_.triggered.connect([this] {
+        show_caret_ = !show_caret_;
+        redraw();
+    });
+}
+
+bool text_edit::is_mouse_target() const
+{
+    return enabled;
+}
+
+bool text_edit::has_selection() const
+{
+    return select_start_ != select_end_;
+}
+
+void text_edit::select_all()
+{
+    select_start_ = 0;
+    select_end_ = static_cast<int>(value->size());
+    cursor_position = static_cast<std::size_t>(select_end_);
+    redraw();
+}
+
+void text_edit::select_none()
+{
+    select_start_ = select_end_ = static_cast<int>(*cursor_position);
+    redraw();
+}
+
+void text_edit::draw(gfx::context ctx)
+{
+    if (size_dirty_)
+        recalculate_size();
+    else if (caret_dirty_)
+        recalculate_caret();
+
+    gfx::font_context f = app->fonts().get(font);
+    if (!ctx.canvas || !f.typeface)
+        return;
+
+    const circle::color c = color;
+    SkFont skFont(sk_ref_sp(f.typeface), f.size);
+    SkFontMetrics metrics{};
+    skFont.getMetrics(&metrics);
+    const float baseline = -metrics.fAscent;
+    const float line_height = metrics.fDescent - metrics.fAscent;
+
+    ctx.canvas->save();
+    ctx.canvas->translate(render_x(), render_y());
+
+    // draw selection highlight
+    if (has_selection())
+    {
+        const int lo = std::min(select_start_, select_end_);
+        const int hi = std::max(select_start_, select_end_);
+        const float sel_left = measure_to(static_cast<std::size_t>(lo));
+        const float sel_right = measure_to(static_cast<std::size_t>(hi));
+
+        SkPaint sel_paint;
+        sel_paint.setColor(SkColorSetARGB(80, 74, 159, 255));
+        sel_paint.setAntiAlias(false);
+        ctx.canvas->drawRect(
+            SkRect::MakeLTRB(sel_left, 0, sel_right, line_height), sel_paint);
+    }
+
+    // draw text
+    const auto& str = *value;
+    SkPaint text_paint;
+    text_paint.setColor(SkColorSetARGB(c.a, c.r, c.g, c.b));
+    text_paint.setAntiAlias(true);
+    if (!str.empty())
+    {
+        ctx.canvas->drawSimpleText(str.c_str(), str.size(),
+                                   SkTextEncoding::kUTF8, 0, baseline, skFont,
+                                   text_paint);
+    }
+
+    // draw caret
+    if (focus && !read_only && show_caret_)
+    {
+        const float x = static_cast<float>(caret_x_);
+        const float top = 2.0f;
+        const float bottom =
+            std::max(top + 1.0f, std::ceil(line_height) - 2.0f);
+
+        SkPaint caret_paint;
+        caret_paint.setColor(SkColorSetARGB(200, c.r, c.g, c.b));
+        caret_paint.setAntiAlias(false);
+        caret_paint.setStrokeWidth(1.0f);
+        ctx.canvas->drawLine(x, top, x, bottom, caret_paint);
+    }
+
+    ctx.canvas->restore();
+}
+
+void text_edit::on_event(const event& ev)
+{
+    if (ev.type != event_type::sdl || !enabled)
+        return;
+
+    if (ev.sdl->type == SDL_EVENT_TEXT_INPUT)
+    {
+        if (focus && !read_only && ev.sdl->text.text)
+            insert_text(ev.sdl->text.text);
+        return;
+    }
+
+    if (ev.sdl->type != SDL_EVENT_MOUSE_BUTTON_DOWN)
+        return;
+
+    if (!contains_point(ev.sdl->button.x, ev.sdl->button.y))
+        return;
+
+    focus = true;
+
+    // place cursor at click position
+    const auto& text = *value;
+    gfx::font_context f = app->fonts().get(font);
+    if (f.typeface && !text.empty())
+    {
+        SkFont skFont(sk_ref_sp(f.typeface), f.size);
+        const float click_x =
+            ev.sdl->button.x - static_cast<float>(render_x());
+        std::size_t best = 0;
+        float best_dist = std::abs(click_x);
+        for (std::size_t i = 1; i <= text.size(); ++i)
+        {
+            const float w =
+                skFont.measureText(text.c_str(), i, SkTextEncoding::kUTF8);
+            const float d = std::abs(click_x - w);
+            if (d < best_dist)
+            {
+                best = i;
+                best_dist = d;
+            }
+        }
+        const int pos = static_cast<int>(best);
+        select_start_ = select_end_ = pos;
+        cursor_position = static_cast<std::size_t>(pos);
+    }
+    else
+    {
+        const auto sz = text.size();
+        cursor_position = sz;
+        select_start_ = select_end_ = static_cast<int>(sz);
+    }
+}
+
+bool text_edit::handle_key_press(key_event& ev)
+{
+    const bool shift = ev.modifiers & SDL_KMOD_SHIFT;
+    const bool ctrl = ev.modifiers & SDL_KMOD_CTRL;
+
+    switch (ev.key)
+    {
+    case SDLK_LEFT:
+        if (ctrl)
+            move_word_left(shift);
+        else if (!shift && has_selection())
+        {
+            const int lo = std::min(select_start_, select_end_);
+            move_cursor(lo, false);
+        }
+        else if (*cursor_position > 0)
+        {
+            const auto prev = utf8::prev_codepoint(*value, *cursor_position);
+            move_cursor(static_cast<int>(prev), shift);
+        }
+        return true;
+
+    case SDLK_RIGHT:
+        if (ctrl)
+            move_word_right(shift);
+        else if (!shift && has_selection())
+        {
+            const int hi = std::max(select_start_, select_end_);
+            move_cursor(hi, false);
+        }
+        else if (*cursor_position < value->size())
+        {
+            const auto next = utf8::next_codepoint(*value, *cursor_position);
+            move_cursor(static_cast<int>(next), shift);
+        }
+        return true;
+
+    case SDLK_HOME:
+        move_cursor(0, shift);
+        return true;
+
+    case SDLK_END:
+        move_cursor(static_cast<int>(value->size()), shift);
+        return true;
+
+    case SDLK_BACKSPACE:
+        if (read_only)
+            return true;
+        if (has_selection())
+        {
+            push_undo();
+            delete_selection();
+        }
+        else if (*cursor_position > 0)
+        {
+            push_undo();
+            const auto pos = *cursor_position;
+            const auto prev = utf8::prev_codepoint(*value, pos);
+            auto text = value.get();
+            text.erase(prev, pos - prev);
+            value = std::move(text);
+            const int new_pos = static_cast<int>(prev);
+            select_start_ = select_end_ = new_pos;
+            cursor_position = static_cast<std::size_t>(new_pos);
+        }
+        return true;
+
+    case SDLK_DELETE:
+        if (read_only)
+            return true;
+        if (has_selection())
+        {
+            push_undo();
+            delete_selection();
+        }
+        else if (*cursor_position < value->size())
+        {
+            push_undo();
+            const auto pos = *cursor_position;
+            const auto next = utf8::next_codepoint(*value, pos);
+            auto text = value.get();
+            text.erase(pos, next - pos);
+            value = std::move(text);
+        }
+        return true;
+
+    case SDLK_RETURN:
+    case SDLK_RETURN2:
+    case SDLK_KP_ENTER:
+        editing_finished();
+        return true;
+
+    case SDLK_A:
+        if (ctrl)
+        {
+            select_all();
+            return true;
+        }
+        break;
+
+    case SDLK_C:
+        if (ctrl)
+        {
+            copy();
+            return true;
+        }
+        break;
+
+    case SDLK_X:
+        if (ctrl)
+        {
+            cut();
+            return true;
+        }
+        break;
+
+    case SDLK_V:
+        if (ctrl)
+        {
+            paste();
+            return true;
+        }
+        break;
+
+    case SDLK_Z:
+        if (ctrl && shift)
+        {
+            redo();
+            return true;
+        }
+        if (ctrl)
+        {
+            undo();
+            return true;
+        }
+        break;
+
+    default:
+        break;
+    }
+
+    return false;
+}
+
+void text_edit::insert_text(const std::string& text)
+{
+    if (read_only)
+        return;
+
+    const std::string safe = utf8::sanitize(text);
+    if (safe.empty())
+        return;
+
+    push_undo();
+
+    auto current = value.get();
+    if (has_selection())
+    {
+        const int lo = std::min(select_start_, select_end_);
+        const int hi = std::max(select_start_, select_end_);
+        current.erase(static_cast<std::size_t>(lo),
+                      static_cast<std::size_t>(hi - lo));
+        current.insert(static_cast<std::size_t>(lo), safe);
+        value = std::move(current);
+        const int new_pos = lo + static_cast<int>(safe.size());
+        select_start_ = select_end_ = new_pos;
+        cursor_position = static_cast<std::size_t>(new_pos);
+    }
+    else
+    {
+        const auto pos = *cursor_position;
+        current.insert(pos, safe);
+        value = std::move(current);
+        const int new_pos =
+            static_cast<int>(pos) + static_cast<int>(safe.size());
+        select_start_ = select_end_ = new_pos;
+        cursor_position = static_cast<std::size_t>(new_pos);
+    }
+}
+
+void text_edit::delete_selection()
+{
+    if (!has_selection())
+        return;
+
+    const int lo = std::min(select_start_, select_end_);
+    const int hi = std::max(select_start_, select_end_);
+    auto text = value.get();
+    text.erase(static_cast<std::size_t>(lo),
+               static_cast<std::size_t>(hi - lo));
+    value = std::move(text);
+    select_start_ = select_end_ = lo;
+    cursor_position = static_cast<std::size_t>(lo);
+}
+
+void text_edit::cut()
+{
+    if (read_only || !has_selection())
+        return;
+    copy();
+    push_undo();
+    delete_selection();
+}
+
+void text_edit::copy()
+{
+    if (!has_selection())
+        return;
+    const int lo = std::min(select_start_, select_end_);
+    const int hi = std::max(select_start_, select_end_);
+    const auto& text = *value;
+    std::string sel = text.substr(static_cast<std::size_t>(lo),
+                                  static_cast<std::size_t>(hi - lo));
+    SDL_SetClipboardText(sel.c_str());
+}
+
+void text_edit::paste()
+{
+    if (read_only || !SDL_HasClipboardText())
+        return;
+    char* clip = SDL_GetClipboardText();
+    if (!clip)
+        return;
+    std::string text = clip;
+    SDL_free(clip);
+    if (text.empty())
+        return;
+    // strip newlines for single-line input
+    std::erase_if(text, [](char c) { return c == '\n' || c == '\r'; });
+    insert_text(text);
+}
+
+void text_edit::push_undo()
+{
+    undo_stack_.push_back({value.get(), static_cast<int>(*cursor_position),
+                           select_start_, select_end_});
+    redo_stack_.clear();
+}
+
+void text_edit::undo()
+{
+    if (undo_stack_.empty())
+        return;
+    redo_stack_.push_back({value.get(), static_cast<int>(*cursor_position),
+                           select_start_, select_end_});
+    auto st = std::move(undo_stack_.back());
+    undo_stack_.pop_back();
+    value = std::move(st.text);
+    select_start_ = st.sel_start;
+    select_end_ = st.sel_end;
+    cursor_position = static_cast<std::size_t>(st.cursor);
+}
+
+void text_edit::redo()
+{
+    if (redo_stack_.empty())
+        return;
+    undo_stack_.push_back({value.get(), static_cast<int>(*cursor_position),
+                           select_start_, select_end_});
+    auto st = std::move(redo_stack_.back());
+    redo_stack_.pop_back();
+    value = std::move(st.text);
+    select_start_ = st.sel_start;
+    select_end_ = st.sel_end;
+    cursor_position = static_cast<std::size_t>(st.cursor);
+}
+
+void text_edit::move_cursor(int pos, bool extend_selection)
+{
+    pos = std::clamp(pos, 0, static_cast<int>(value->size()));
+    if (extend_selection)
+    {
+        select_end_ = pos;
+    }
+    else
+    {
+        select_start_ = select_end_ = pos;
+    }
+    cursor_position = static_cast<std::size_t>(pos);
+}
+
+void text_edit::move_word_left(bool extend_selection)
+{
+    const auto& text = *value;
+    std::size_t pos = *cursor_position;
+    if (pos == 0)
+        return;
+    // step back one code point
+    pos = utf8::prev_codepoint(text, pos);
+    // skip non-word code points
+    while (pos > 0 && !utf8::is_word_codepoint(utf8::decode_codepoint(text, pos)))
+        pos = utf8::prev_codepoint(text, pos);
+    // skip word code points
+    while (pos > 0 &&
+           utf8::is_word_codepoint(utf8::decode_codepoint(text, utf8::prev_codepoint(text, pos))))
+        pos = utf8::prev_codepoint(text, pos);
+    move_cursor(static_cast<int>(pos), extend_selection);
+}
+
+void text_edit::move_word_right(bool extend_selection)
+{
+    const auto& text = *value;
+    std::size_t pos = *cursor_position;
+    const auto sz = text.size();
+    if (pos >= sz)
+        return;
+    // skip word code points
+    while (pos < sz && utf8::is_word_codepoint(utf8::decode_codepoint(text, pos)))
+        pos = utf8::next_codepoint(text, pos);
+    // skip non-word code points
+    while (pos < sz && !utf8::is_word_codepoint(utf8::decode_codepoint(text, pos)))
+        pos = utf8::next_codepoint(text, pos);
+    move_cursor(static_cast<int>(pos), extend_selection);
+}
+
+float text_edit::measure_to(std::size_t pos) const
+{
+    const auto& str = *value;
+    if (str.empty())
+        return 0.0f;
+    gfx::font_context f = app->fonts().get(font);
+    if (!f.typeface)
+        return 0.0f;
+    SkFont skFont(sk_ref_sp(f.typeface), f.size);
+    pos = std::min(pos, str.size());
+    if (pos == 0)
+        return 0.0f;
+    return skFont.measureText(str.c_str(), pos, SkTextEncoding::kUTF8);
+}
+
+void text_edit::recalculate_caret()
+{
+    caret_x_ = static_cast<unit>(
+        measure_to(std::min(*cursor_position, value->size())));
+    caret_dirty_ = false;
+}
+
+void text_edit::recalculate_size()
+{
+    gfx::font_context f = app->fonts().get(font);
+    if (!f.typeface)
+    {
+        text_width_ = text_height_ = caret_x_ = {};
+        width = height = {};
+        size_dirty_ = caret_dirty_ = false;
+        return;
+    }
+
+    const auto& str = *value;
+    SkFont skFont(sk_ref_sp(f.typeface), f.size);
+    SkFontMetrics metrics{};
+    skFont.getMetrics(&metrics);
+
+    const float measured = str.empty()
+        ? 0.0f
+        : skFont.measureText(str.c_str(), str.size(), SkTextEncoding::kUTF8);
+
+    text_width_ = static_cast<unit>(measured);
+    text_height_ = static_cast<unit>(metrics.fDescent - metrics.fAscent);
+    width = text_width_;
+    height = text_height_;
+    size_dirty_ = false;
+
+    const auto pos = std::min(*cursor_position, str.size());
+    caret_x_ = (pos == 0)
+        ? unit{}
+        : static_cast<unit>(
+              skFont.measureText(str.c_str(), pos, SkTextEncoding::kUTF8));
+    caret_dirty_ = false;
+}
+
+void text_edit::start_caret_blink()
+{
+    show_caret_ = true;
+    caret_timer_.start();
+}
+
+void text_edit::stop_caret_blink()
+{
+    caret_timer_.stop();
+    show_caret_ = true;
+}
+
+} // namespace circle

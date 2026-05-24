@@ -17,10 +17,12 @@ add_library(circle-core STATIC
     rectangle.cpp
     row.cpp
     text.cpp
+    text_edit.cpp
     timer.cpp
     window.cpp
 
     utils/font_database.cpp
+    utils/utf8.cpp
     private/gfx.hpp private/gfx.cpp
     private/standard_fonts/Roboto-Bold.ttf.cpp
     private/standard_fonts/Roboto-BoldItalic.ttf.cpp
@@ -47,11 +49,13 @@ add_library(circle-core STATIC
     ${circle_include_dir}/rectangle.hpp
     ${circle_include_dir}/row.hpp
     ${circle_include_dir}/text.hpp
+    ${circle_include_dir}/text_edit.hpp
     ${circle_include_dir}/timer.hpp
     ${circle_include_dir}/window.hpp
 
     ${circle_include_dir}/utils/font_database.hpp
     ${circle_include_dir}/utils/gfx.hpp
+    ${circle_include_dir}/utils/utf8.hpp
 )
 
 target_include_directories(circle-core SYSTEM PUBLIC

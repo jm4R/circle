@@ -24,6 +24,8 @@ public:
 
     void show();
     void request_update();
+    void start_text_input();
+    void stop_text_input();
 
 protected:
     void handle_event(const event& event);

@@ -8,6 +8,7 @@
 #include <circle/rectangle.hpp>
 #include <circle/row.hpp>
 #include <circle/text.hpp>
+#include <circle/text_edit.hpp>
 #include <circle/number_animation.hpp>
 #include <circle/timer.hpp>
 #include <circle/window.hpp>
@@ -185,6 +186,31 @@ int main(int argc, char* args[])
         frame_count = 0;
     });
     fps_timer.start();
+
+    auto edit_box = window.content_item->add<rectangle>();
+    edit_box->x = 260;
+    edit_box->y = 680;
+    edit_box->width = 260;
+    edit_box->height = 36;
+    edit_box->radius = 6;
+    edit_box->color = color{0x1f1f1f};
+    edit_box->border_width = 2;
+
+    auto edit = edit_box->add<text_edit>();
+    edit->x = 8;
+    edit->y = 8;
+    edit->font.point_size = 16;
+    edit->color = white;
+    edit->value = "edit me";
+    edit_box->border_color =
+        BIND((edit->focus, f), color{f ? 0x4a9fffU : 0x555555U});
+    edit->editing_finished.connect([e = edit.get()] {
+        e->value = e->value.get() + "!";
+    });
+
+    auto edit_focus = edit_box->add<mouse_area>();
+    edit_focus->anchors.fill(edit_box);
+    edit_focus->clicked.connect([e = edit.get()] { e->focus = true; });
 
     window.show();
     app.exec();

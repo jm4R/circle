@@ -5,6 +5,8 @@
 
 #include "private/gfx.hpp"
 
+#include <SDL3/SDL_keyboard.h>
+
 #include <algorithm>
 #include <cassert>
 
@@ -39,6 +41,7 @@ window::~window()
     app->windows_.erase(
         std::remove(app->windows_.begin(), app->windows_.end(), this),
         app->windows_.end());
+    set_focus(nullptr);
     gfx::window_destroy(ctx_);
 }
 
@@ -50,6 +53,16 @@ void window::show()
 void window::request_update()
 {
     dirty_ = true;
+}
+
+void window::start_text_input()
+{
+    SDL_StartTextInput(ctx_.window);
+}
+
+void window::stop_text_input()
+{
+    SDL_StopTextInput(ctx_.window);
 }
 
 void window::handle_event(const event& ev)
@@ -107,6 +120,12 @@ void window::handle_event(const event& ev)
             if (ctx_.id == ev.sdl->key.windowID)
             {
                 on_key_event(ev.sdl->key);
+            }
+            break;
+        case SDL_EVENT_TEXT_INPUT:
+            if (ctx_.id == ev.sdl->text.windowID && focused_item_)
+            {
+                focused_item_->on_event(ev);
             }
             break;
         }
