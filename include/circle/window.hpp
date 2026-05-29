@@ -26,6 +26,7 @@ public:
     void request_update();
     void start_text_input();
     void stop_text_input();
+    void set_cursor(const char* cursor_name);
 
 protected:
     void handle_event(const event& event);

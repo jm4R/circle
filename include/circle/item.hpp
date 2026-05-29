@@ -25,6 +25,7 @@ public: /*properties*/
     property<bool> enabled{true};
     property<bool> clip{false};
     property<bool> focus;
+    property<std::string> cursor{"default"};
     circle::anchors anchors;
 
 public: /*signals*/

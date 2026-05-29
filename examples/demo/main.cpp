@@ -209,10 +209,6 @@ int main(int argc, char* args[])
         e->value = e->value.get() + "!";
     });
 
-    auto edit_focus = edit_box->add<mouse_area>();
-    edit_focus->anchors.fill(edit_box);
-    edit_focus->clicked.connect([e = edit.get()] { e->focus = true; });
-
     // scroll area demo
     auto scroll_bg = window.content_item->add<rectangle>();
     scroll_bg->x = 20;

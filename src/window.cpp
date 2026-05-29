@@ -6,9 +6,11 @@
 #include "private/gfx.hpp"
 
 #include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_mouse.h>
 
 #include <algorithm>
 #include <cassert>
+#include <unordered_map>
 
 namespace circle {
 
@@ -63,6 +65,44 @@ void window::start_text_input()
 void window::stop_text_input()
 {
     SDL_StopTextInput(ctx_.window);
+}
+
+void window::set_cursor(const char* cursor_name)
+{
+    static std::unordered_map<std::string, SDL_SystemCursor> cursor_map = {
+        {"default", SDL_SYSTEM_CURSOR_DEFAULT},
+        {"pointer", SDL_SYSTEM_CURSOR_POINTER},
+        {"crosshair", SDL_SYSTEM_CURSOR_CROSSHAIR},
+        {"wait", SDL_SYSTEM_CURSOR_WAIT},
+        {"text", SDL_SYSTEM_CURSOR_TEXT},
+        {"size_horizontal", SDL_SYSTEM_CURSOR_EW_RESIZE},
+        {"size_vertical", SDL_SYSTEM_CURSOR_NS_RESIZE},
+        {"size_all", SDL_SYSTEM_CURSOR_MOVE},
+        {"hand", SDL_SYSTEM_CURSOR_POINTER},
+    };
+
+    static std::unordered_map<SDL_SystemCursor, SDL_Cursor*> cursor_cache;
+
+    auto it = cursor_map.find(cursor_name);
+    if (it == cursor_map.end())
+        return;
+
+    SDL_SystemCursor sys_cursor = it->second;
+    SDL_Cursor* cursor = nullptr;
+
+    auto cache_it = cursor_cache.find(sys_cursor);
+    if (cache_it != cursor_cache.end())
+    {
+        cursor = cache_it->second;
+    }
+    else
+    {
+        cursor = SDL_CreateSystemCursor(sys_cursor);
+        cursor_cache[sys_cursor] = cursor;
+    }
+
+    if (cursor)
+        SDL_SetCursor(cursor);
 }
 
 void window::handle_event(const event& ev)
@@ -213,6 +253,14 @@ void window::on_mouse_motion(const event& ev)
 
     hovered_mouse_area_ =
         new_hover ? item::tracking_from(new_hover) : item_ptr{};
+
+    // Update cursor based on hovered item
+    const char* cursor_name = "default";
+    if (new_hover)
+    {
+        cursor_name = new_hover->cursor.get().c_str();
+    }
+    set_cursor(cursor_name);
 }
 
 void window::on_mouse_press(const event& ev)

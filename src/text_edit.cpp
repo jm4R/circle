@@ -22,6 +22,8 @@ namespace circle {
 
 text_edit::text_edit()
 {
+    cursor = "text";
+
     auto on_text_change = [this] {
         size_dirty_ = true;
         caret_dirty_ = true;

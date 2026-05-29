@@ -14,6 +14,7 @@ scroll_area::scroll_area()
 
     // flickable fills us
     flickable_->anchors.fill(flickable_->parent);
+    flickable_->cursor = "pointer";
 
     // vertical scroll bar
     v_bar_->orientation = scroll_bar::vertical;
