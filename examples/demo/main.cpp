@@ -9,6 +9,7 @@
 #include <circle/row.hpp>
 #include <circle/text.hpp>
 #include <circle/text_edit.hpp>
+#include <circle/scroll_area.hpp>
 #include <circle/number_animation.hpp>
 #include <circle/timer.hpp>
 #include <circle/window.hpp>
@@ -211,6 +212,40 @@ int main(int argc, char* args[])
     auto edit_focus = edit_box->add<mouse_area>();
     edit_focus->anchors.fill(edit_box);
     edit_focus->clicked.connect([e = edit.get()] { e->focus = true; });
+
+    // scroll area demo
+    auto scroll_bg = window.content_item->add<rectangle>();
+    scroll_bg->x = 20;
+    scroll_bg->y = 350;
+    scroll_bg->width = 250;
+    scroll_bg->height = 200;
+    scroll_bg->radius = 8;
+    scroll_bg->color = color{0x1a1a2e};
+
+    auto sa = scroll_bg->add<scroll_area>();
+    sa->anchors.fill(scroll_bg);
+    sa->content_width = 250;
+    sa->content_height = 8000;
+
+    for (int i = 0; i < 200; ++i)
+    {
+        auto row_rect = sa->add_content<rectangle>();
+        row_rect->x = 10;
+        row_rect->y = i * 38 + 5;
+        row_rect->width = 220;
+        row_rect->height = 32;
+        row_rect->radius = 6;
+        row_rect->color = color{std::uint8_t(50 + i * 10),
+                                std::uint8_t(80 + i * 5),
+                                std::uint8_t(200 - i * 8)};
+
+        auto label = row_rect->add<text>();
+        label->value = "Item " + std::to_string(i + 1);
+        label->color = white;
+        label->font.point_size = 14;
+        label->x = 10;
+        label->y = 8;
+    }
 
     window.show();
     app.exec();

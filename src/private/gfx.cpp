@@ -131,7 +131,7 @@ void texture_destroy(context& ctx) noexcept
 {
     if (ctx.surface)
     {
-        delete ctx.surface;
+        ctx.surface->unref();
         ctx.surface = nullptr;
         ctx.canvas = nullptr;
     }

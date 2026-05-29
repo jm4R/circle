@@ -16,6 +16,9 @@ add_library(circle-core STATIC
     object.cpp
     rectangle.cpp
     row.cpp
+    flickable.cpp
+    scroll_bar.cpp
+    scroll_area.cpp
     text.cpp
     text_edit.cpp
     timer.cpp
@@ -38,6 +41,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/declarative.hpp
     ${circle_include_dir}/easing.hpp
     ${circle_include_dir}/event.hpp
+    ${circle_include_dir}/flickable.hpp
     ${circle_include_dir}/font.hpp
     ${circle_include_dir}/number_animation.hpp
     ${circle_include_dir}/fwd.hpp
@@ -48,6 +52,8 @@ add_library(circle-core STATIC
     ${circle_include_dir}/object.hpp
     ${circle_include_dir}/rectangle.hpp
     ${circle_include_dir}/row.hpp
+    ${circle_include_dir}/scroll_area.hpp
+    ${circle_include_dir}/scroll_bar.hpp
     ${circle_include_dir}/text.hpp
     ${circle_include_dir}/text_edit.hpp
     ${circle_include_dir}/timer.hpp

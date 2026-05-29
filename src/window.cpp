@@ -115,6 +115,12 @@ void window::handle_event(const event& ev)
                 on_mouse_release(ev);
             }
             break;
+        case SDL_EVENT_MOUSE_WHEEL:
+            if (ctx_.id == ev.sdl->wheel.windowID)
+            {
+                on_mouse_wheel(ev);
+            }
+            break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
             if (ctx_.id == ev.sdl->key.windowID)
@@ -226,6 +232,18 @@ void window::on_mouse_release(const event& ev)
     {
         mouse_grab_->on_event(ev);
         mouse_grab_ = {};
+    }
+}
+
+void window::on_mouse_wheel(const event& ev)
+{
+    const float mx = ev.sdl->wheel.mouse_x;
+    const float my = ev.sdl->wheel.mouse_y;
+    item* target = content_item->find_mouse_target(mx, my);
+    // bubble up from target through parents
+    for (item* cur = target; cur; cur = cur->parent.get())
+    {
+        cur->on_event(ev);
     }
 }
 

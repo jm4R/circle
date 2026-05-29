@@ -71,20 +71,21 @@ class timer_driver : public animation_driver
 {
 public:
     timer_driver()
+        : tick_timer_{make_ptr<timer>()}
     {
-        tick_timer_.interval = 16;
-        tick_timer_.repeat = true;
-        tick_timer_.triggered.connect([this] { tick(); });
+        tick_timer_->interval = 16;
+        tick_timer_->repeat = true;
+        tick_timer_->triggered.connect([this] { tick(); });
     }
 
 protected:
     void started() override
     {
         last_tick_ = std::chrono::steady_clock::now();
-        tick_timer_.start();
+        tick_timer_->start();
     }
 
-    void stopped() override { tick_timer_.stop(); }
+    void stopped() override { tick_timer_->stop(); }
 
 private:
     void tick()
@@ -98,7 +99,7 @@ private:
         advance(delta);
     }
 
-    timer tick_timer_;
+    circle::ptr<timer> tick_timer_;
     std::chrono::steady_clock::time_point last_tick_;
 };
 

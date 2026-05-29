@@ -38,6 +38,7 @@ private:
     void on_mouse_motion(const event& ev);
     void on_mouse_press(const event& ev);
     void on_mouse_release(const event& ev);
+    void on_mouse_wheel(const event& ev);
     void on_resized(int w, int h);
     void set_focus(item* new_focus);
     item* focused_item() { return focused_item_.get(); }

@@ -1,0 +1,30 @@
+#pragma once
+
+#include <circle/item.hpp>
+#include <circle/reactive/property.hpp>
+
+namespace circle {
+
+class flickable : public item
+{
+public: /*properties*/
+    property<unit> content_width{0};
+    property<unit> content_height{0};
+    property<unit> content_x{0};
+    property<unit> content_y{0};
+
+public:
+    flickable();
+
+    void render(gfx::context& ctx) override;
+    bool is_mouse_target() const override;
+
+protected:
+    void on_event(const event& ev) override;
+    void draw(gfx::context ctx) override;
+
+private:
+    void clamp_content_position();
+};
+
+} // namespace circle

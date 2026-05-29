@@ -48,7 +48,7 @@ public:
 
     std::vector<item_ptr>& children() { return children_; }
 
-    void render(gfx::context& ctx);
+    virtual void render(gfx::context& ctx);
 
     bool contains_point(float abs_x, float abs_y) const;
     virtual bool is_mouse_target() const;
