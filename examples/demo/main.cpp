@@ -10,6 +10,8 @@
 #include <circle/text.hpp>
 #include <circle/text_edit.hpp>
 #include <circle/scroll_area.hpp>
+#include <circle/repeater.hpp>
+#include <circle/list_view.hpp>
 #include <circle/number_animation.hpp>
 #include <circle/timer.hpp>
 #include <circle/window.hpp>
@@ -209,39 +211,39 @@ int main(int argc, char* args[])
         e->value = e->value.get() + "!";
     });
 
-    // scroll area demo
-    auto scroll_bg = window.content_item->add<rectangle>();
-    scroll_bg->x = 20;
-    scroll_bg->y = 350;
-    scroll_bg->width = 250;
-    scroll_bg->height = 200;
-    scroll_bg->radius = 8;
-    scroll_bg->color = color{0x1a1a2e};
+    // list view demo (virtual scrolling — only visible items exist)
+    auto lv_bg = window.content_item->add<rectangle>();
+    lv_bg->x = 20;
+    lv_bg->y = 350;
+    lv_bg->width = 250;
+    lv_bg->height = 200;
+    lv_bg->radius = 8;
+    lv_bg->color = color{0x1a1a2e};
 
-    auto sa = scroll_bg->add<scroll_area>();
-    sa->anchors.fill(scroll_bg);
-    sa->content_width = 250;
-    sa->content_height = 8000;
+    vector_model<std::string> model;
+    for (int i = 0; i < 10000; ++i)
+        model.append("Wpis " + std::to_string(i + 1));
 
-    for (int i = 0; i < 200; ++i)
-    {
-        auto row_rect = sa->add_content<rectangle>();
-        row_rect->x = 10;
-        row_rect->y = i * 38 + 5;
-        row_rect->width = 220;
-        row_rect->height = 32;
-        row_rect->radius = 6;
-        row_rect->color = color{std::uint8_t(50 + i * 10),
-                                std::uint8_t(80 + i * 5),
-                                std::uint8_t(200 - i * 8)};
-
-        auto label = row_rect->add<text>();
-        label->value = "Item " + std::to_string(i + 1);
-        label->color = white;
-        label->font.point_size = 14;
-        label->x = 10;
-        label->y = 8;
-    }
+    auto lv = lv_bg->add<list_view<std::string>>();
+    lv->anchors.fill(lv_bg);
+    lv->row_height = 38;
+    lv->set_delegate<rectangle>(
+        [](rectangle& r, property<int>& index, property<std::string>& data) {
+            r.x = 10;
+            r.height = 32;
+            r.radius = 6;
+            r.color = BIND((index, i),
+                           color(std::uint8_t(50 + (i % 20) * 10),
+                                 std::uint8_t(80 + (i % 30) * 5),
+                                 std::uint8_t(200 - (i % 25) * 8)));
+            auto label = r.add<text>();
+            label->value = BIND_EQ(data);
+            label->color = white;
+            label->font.point_size = 14;
+            label->x = 10;
+            label->y = 8;
+        });
+    lv->set_model(model);
 
     window.show();
     app.exec();

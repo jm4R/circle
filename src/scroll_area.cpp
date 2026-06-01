@@ -32,11 +32,25 @@ scroll_area::scroll_area()
     h_bar_->height = h_bar_->thickness;
     h_bar_->z = 10;
 
+    // auto-size content from flickable children when not set manually
+    flickable_->children_width.value_changed().connect([this] {
+        if (*content_width == unit{0})
+            flickable_->content_width = flickable_->children_width;
+    });
+    flickable_->children_height.value_changed().connect([this] {
+        if (*content_height == unit{0})
+            flickable_->content_height = flickable_->children_height;
+    });
+
     // forward content dimensions to flickable
-    content_width.value_changed().connect(
-        [this] { flickable_->content_width = *content_width; });
-    content_height.value_changed().connect(
-        [this] { flickable_->content_height = *content_height; });
+    content_width.value_changed().connect([this] {
+        if (*content_width != unit{0})
+            flickable_->content_width = *content_width;
+    });
+    content_height.value_changed().connect([this] {
+        if (*content_height != unit{0})
+            flickable_->content_height = *content_height;
+    });
 
     // external content_x/content_y → flickable
     content_x.value_changed().connect([this] {

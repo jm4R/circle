@@ -12,6 +12,7 @@ add_library(circle-core STATIC
     gradient.cpp
     image.cpp
     item.cpp
+    list_view.cpp
     mouse_area.cpp
     object.cpp
     rectangle.cpp
@@ -48,7 +49,10 @@ add_library(circle-core STATIC
     ${circle_include_dir}/gradient.hpp
     ${circle_include_dir}/image.hpp
     ${circle_include_dir}/item.hpp
+    ${circle_include_dir}/list_model.hpp
+    ${circle_include_dir}/list_view.hpp
     ${circle_include_dir}/mouse_area.hpp
+    ${circle_include_dir}/repeater.hpp
     ${circle_include_dir}/object.hpp
     ${circle_include_dir}/rectangle.hpp
     ${circle_include_dir}/row.hpp

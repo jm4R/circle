@@ -43,9 +43,18 @@ void item::add(item_ptr child)
         return;
     }
     child->parent = tracking_from(this);
-    child.before_destroyed().connect([this] { children_dirty_ = true; });
+    child.before_destroyed().connect([this] {
+        children_dirty_ = true;
+        recalculate_children_rect();
+    });
+    auto geom_changed = [this] { recalculate_children_rect(); };
+    child->x.value_changed().connect(geom_changed);
+    child->y.value_changed().connect(geom_changed);
+    child->width.value_changed().connect(geom_changed);
+    child->height.value_changed().connect(geom_changed);
     children_.emplace_back(std::move(child));
     children_dirty_ = true;
+    recalculate_children_rect();
 }
 
 window* item::window()
@@ -138,6 +147,25 @@ void item::cleanup_children()
 void item::draw(gfx::context ctx)
 {
     // item doesn't have visual representation
+}
+
+void item::recalculate_children_rect()
+{
+    unit max_w{0};
+    unit max_h{0};
+    for (const auto& child : children_)
+    {
+        if (!child)
+            continue;
+        const unit right = child->x + child->width;
+        const unit bottom = child->y + child->height;
+        if (right > max_w)
+            max_w = right;
+        if (bottom > max_h)
+            max_h = bottom;
+    }
+    children_width = max_w;
+    children_height = max_h;
 }
 
 void item::invalidate()

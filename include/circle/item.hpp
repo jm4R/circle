@@ -26,6 +26,8 @@ public: /*properties*/
     property<bool> clip{false};
     property<bool> focus;
     property<std::string> cursor{"default"};
+    property<unit> children_width{0};
+    property<unit> children_height{0};
     circle::anchors anchors;
 
 public: /*signals*/
@@ -97,12 +99,15 @@ protected:
         (f(properties), ...);
     }
 
+protected:
+    void cleanup_children();
+
 private:
     std::vector<ptr<item>> owning_items_;
     std::vector<item_ptr> children_;
     bool children_dirty_{false};
 
-    void cleanup_children();
+    void recalculate_children_rect();
 };
 
 class window_content_item : public item
