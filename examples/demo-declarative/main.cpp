@@ -19,8 +19,7 @@ COMPONENT(rectangle, dot)
         root->radius = 100;
         root->color = 0x202020;
     }
-}
-END;
+};
 
 const auto dice_gradient = gradient{gradient::horizontal,
                                     {
@@ -41,6 +40,24 @@ const auto transparent_gradient =
                  {0.8, color(0xc0, 0xc0, 0xc0, 0x60)}, // TODO
                  {0.95, 0x909090},
              }};
+
+COMPONENT(rectangle, dice)
+{
+    BODY(dice)
+    {
+        obj.width = 114;
+        obj.height = 114;
+        obj.radius = 14;
+        obj.border_color = argb(0xa0'00'00'00);
+        obj.border_width = 1;
+        CHILD(mouse_area, mouse)
+        {
+            anchors.fill(parent);
+        }
+        obj.gradient = BIND((mouse->contains_mouse, cm),
+                            cm ? dice_gradient_hover : dice_gradient);
+    }
+};
 
 COMPONENT(rectangle, panel)
 {
@@ -100,26 +117,6 @@ COMPONENT(rectangle, panel)
                     obj.gradient = transparent_gradient;
                     obj.antialiasing = true;
                 }
-
-                COMPONENT(rectangle, dice)
-                {
-                    BODY(dice)
-                    {
-                        obj.width = 114;
-                        obj.height = 114;
-                        obj.radius = 14;
-                        obj.border_color = argb(0xa0'00'00'00);
-                        obj.border_width = 1;
-                        CHILD(mouse_area, mouse)
-                        {
-                            anchors.fill(parent);
-                        }
-                        obj.gradient =
-                            BIND((mouse->contains_mouse, cm),
-                                 cm ? dice_gradient_hover : dice_gradient);
-                    }
-                }
-                END;
 
                 CHILD(dice, dice1)
                 {

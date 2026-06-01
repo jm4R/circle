@@ -13,6 +13,7 @@ class object : public circle::enable_tracking_from_this<object>
 {
 public:
     explicit object() = default;
+    virtual ~object() = default;
 
     object(const object&) = delete;
     object& operator=(const object&) = delete;

@@ -36,6 +36,7 @@ public: /*signals*/
 
 public:
     item();
+    ~item() override;
 
     virtual void add(item_ptr child);
     virtual circle::window* window();

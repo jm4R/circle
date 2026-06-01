@@ -36,6 +36,12 @@ item::item() : anchors{tracking_from(this)}
     });
 }
 
+item::~item()
+{
+    children_.clear();
+    owning_items_.clear();
+}
+
 void item::add(item_ptr child)
 {
     if (child->parent == this)
