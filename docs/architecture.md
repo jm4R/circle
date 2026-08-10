@@ -198,7 +198,7 @@ Invisible hit-testing overlay. Overlaps any item and captures mouse events.
 
 ---
 
-## 4. Layout Components
+## 4. Positioning
 
 ### `anchors`
 
@@ -226,11 +226,67 @@ dependents are recalculated via signal chains.
 
 ### `row` / `column`
 
-Flow layout containers. Children are placed left-to-right (`row`) or
+Positioners (QML terminology). Children are placed left-to-right (`row`) or
 top-to-bottom (`column`) with optional `spacing` and per-side `padding`.
 
-Children are positioned imperatively when `add()` is called; changes to
-`spacing` or `padding` recalculate all children positions reactively.
+Both implement `item::reposition()`, which rebuilds the whole anchor chain
+from the current child list. It is idempotent and re-run on every change, so
+adding, inserting, hiding, showing and destroying children all stay correct.
+Changes to `spacing` or `padding` propagate reactively through `BIND_EQ`
+without a reposition.
+
+**Invisible children take no space.** A child with `visible == false` is
+skipped entirely: it gets no anchors, and the next visible child is chained to
+the previous *visible* one. This matches QML's `Row` / `Column`, and is what
+makes a `repeater` usable inside a positioner — see below. Note the child's
+own geometry is left untouched; hiding an item never modifies its `width`.
+
+`children_width` / `children_height` also ignore invisible children.
+
+#### Positioning scheduling
+
+`reposition()` runs synchronously when a child is added, inserted, or changes
+visibility. There is one exception: when a child is **destroyed**, the
+positioning pass is deferred via `mark_positioning_dirty()` and applied later
+by `ensure_positioned()` (called from `render()` and `find_mouse_target()`).
+
+The reason is ordering: `before_destroyed` fires while the dying child is
+still present and non-null in the parent's `children_`, so repositioning at
+that moment would anchor a sibling to an object that is about to disappear.
+Relying on handler order does not help, because `tracking_ptr`'s move
+constructor re-registers its nullify handler, and any `children_` vector
+reallocation re-registers all of them.
+
+Call `ensure_positioned()` explicitly before reading child geometry that must
+be up to date after a removal.
+
+### `repeater<T>`
+
+Instantiates one item per entry of a `list_model<T>` and keeps them in sync
+with the model (`rows_inserted`, `rows_removed`, `data_changed`,
+`model_reset`). Usually created through the `CHILDREN` macro.
+
+Two design points, both mirroring QML's `Repeater`:
+
+1. **Generated items are children of the repeater's *target*, not of the
+   repeater.** The target is the repeater's own parent, set via
+   `set_target()`. This is what lets a `repeater` sit inside a `row` or
+   `column` and have the generated items participate in positioning.
+
+2. **The repeater itself is `visible == false`.** It stays in the parent's
+   child list — so it remains visible in the item hierarchy — but is skipped
+   by `row` / `column` positioners and never consumes a spacing slot.
+
+Items are inserted at `repeater position + model index`, so model order
+matches visual order even when the target has other children before or after
+the repeater:
+
+```cpp
+// row: [ red ] [ item0 item1 ... itemN ] [ blue ]
+```
+
+Because the repeater is invisible, items parented *to the repeater* would
+never render. `set_target()` is therefore mandatory and asserted.
 
 ---
 
@@ -454,6 +510,12 @@ COMPONENT(rectangle, button)
   and `anchors` are rebound to the new child
   - `parent` — `tracking_ptr<ConcreteParentType>` to the enclosing item
 
+- `CHILDREN(model, type)` — creates a `repeater<T>` on the current `obj` and
+  instantiates one `type` per entry of `model`; the block is re-run for every
+  entry, with `model` bound to that entry's value and `index` to its position.
+  Generated items become children of the enclosing `obj`, so a `row` or
+  `column` lays them out directly — see `repeater<T>` in section 4.
+
 **`c_body` is `static`**, so accidental use of base-class members via `this` is
 a compile error. All component state is accessed explicitly through `root->`.
 
@@ -538,6 +600,12 @@ redraw() (unconditional) →
 - **`app` is a raw global pointer** — documented with FIXME. Using circle as a
   static library with dynamically loaded plugins will result in each binary
   having its own copy of `app` and `animation_driver`.
+
+- **`reposition()` is O(n) per insertion** — `row` / `column` rebuild the
+  entire anchor chain on every add/insert, so filling a container with *n*
+  children costs O(n²) anchor operations. Correct but wasteful for large
+  models; a batching guard around `repeater::rebuild()` would reduce it to
+  O(n).
 
 ---
 

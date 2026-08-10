@@ -38,7 +38,8 @@ public:
     item();
     ~item() override;
 
-    virtual void add(item_ptr child);
+    void add(item_ptr child);
+    void insert(item_ptr child, std::size_t index);
     virtual circle::window* window();
 
     template <typename T>
@@ -54,6 +55,10 @@ public:
 
     virtual void render(gfx::context& ctx);
 
+    // Applies a pending positioning pass if one was requested. Call this
+    // before reading child geometry that must be up to date.
+    void ensure_positioned();
+
     bool contains_point(float abs_x, float abs_y) const;
     virtual bool is_mouse_target() const;
     item* find_mouse_target(float abs_x, float abs_y);
@@ -61,6 +66,14 @@ public:
 protected:
     virtual void draw(gfx::context ctx);
     virtual void invalidate();
+
+    // Positions this item's children. Positioners such as row and column
+    // override it. Must be idempotent - it is re-run on every change.
+    virtual void reposition() {}
+
+    // Requests a deferred positioning pass. Used when running reposition()
+    // immediately would be unsafe, e.g. while a child is being destroyed.
+    void mark_positioning_dirty();
 
     void redraw();
 
@@ -107,6 +120,7 @@ private:
     std::vector<ptr<item>> owning_items_;
     std::vector<item_ptr> children_;
     bool children_dirty_{false};
+    bool positioning_dirty_{false};
 
     void recalculate_children_rect();
 };

@@ -10,6 +10,8 @@ template <typename T>
 class list_model
 {
 public:
+    using value_type = T;
+
     virtual ~list_model() = default;
 
     virtual int size() const = 0;

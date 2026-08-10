@@ -75,3 +75,9 @@ private:                                                                       \
     if (auto parent = tracking_from(&obj); true)                               \
         if (type& obj = *name; true)                                           \
             if (::circle::anchors& anchors = obj.anchors; true)
+
+#define CHILDREN(model_ref, type)                                               \
+    ::circle::detail::make_repeat_builder<type>(obj, model_ref) +               \
+        [root](type& obj, ::circle::property<int>& index,                       \
+               ::circle::property<typename std::remove_reference_t<             \
+                   decltype(model_ref)>::value_type>& model) mutable

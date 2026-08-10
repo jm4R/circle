@@ -72,17 +72,33 @@ private:
     {
         item_ptr item;
         horizontal_mode mode;
+        // Keeps the subscription to source item's horizontal_changed alive.
+        // Re-assigning or clearing the entry disconnects the previous one.
+        scoped_connection conn;
+
+        void reset()
+        {
+            conn.disconnect();
+            item = {};
+        }
     };
 
     struct vertical_entry
     {
         item_ptr item;
         vertical_mode mode;
+        scoped_connection conn;
+
+        void reset()
+        {
+            conn.disconnect();
+            item = {};
+        }
     };
 
-    void assert_precondition(item_ptr& item) const;
-    unit calc_x(horizontal_entry entry) const;
-    unit calc_y(vertical_entry entry) const;
+    void assert_precondition(const item_ptr& item) const;
+    unit calc_x(const horizontal_entry& entry) const;
+    unit calc_y(const vertical_entry& entry) const;
     bool overrides_x() const;
     bool overrides_y() const;
     bool overrides_width() const;

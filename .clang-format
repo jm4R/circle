@@ -51,6 +51,11 @@ DisableFormat: false
 ExperimentalAutoDetectBinPacking: false
 FixNamespaceComments: true
 ForEachMacros: [ foreach, Q_FOREACH, BOOST_FOREACH ]
+Macros:
+  - 'COMPONENT(base, name)=struct name : base'
+  - 'BODY(name)=name()'
+  - 'CHILD(type, name)=if (true)'
+  - 'CHILDREN(model_ref, type)=for (;;)'
 # IncludeCategories:
 #   - Regex:           '^"(llvm|llvm-c|clang|clang-c)/'
 #     Priority:        2

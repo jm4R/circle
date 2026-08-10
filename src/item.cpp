@@ -44,6 +44,11 @@ item::~item()
 
 void item::add(item_ptr child)
 {
+    insert(std::move(child), children_.size());
+}
+
+void item::insert(item_ptr child, std::size_t index)
+{
     if (child->parent == this)
     {
         return;
@@ -52,15 +57,48 @@ void item::add(item_ptr child)
     child.before_destroyed().connect([this] {
         children_dirty_ = true;
         recalculate_children_rect();
+        // A dying child is not nulled in children_ yet at this point, so
+        // the positioning pass has to be deferred to a safe moment.
+        mark_positioning_dirty();
     });
     auto geom_changed = [this] { recalculate_children_rect(); };
     child->x.value_changed().connect(geom_changed);
     child->y.value_changed().connect(geom_changed);
     child->width.value_changed().connect(geom_changed);
     child->height.value_changed().connect(geom_changed);
-    children_.emplace_back(std::move(child));
+    child->visible.value_changed().connect([this] {
+        recalculate_children_rect();
+        // Visibility decides whether a child takes part in positioning.
+        reposition();
+    });
+
+    if (index > children_.size())
+    {
+        index = children_.size();
+    }
+    children_.insert(children_.begin() + static_cast<std::ptrdiff_t>(index),
+                     std::move(child));
     children_dirty_ = true;
     recalculate_children_rect();
+    reposition();
+}
+
+void item::mark_positioning_dirty()
+{
+    positioning_dirty_ = true;
+    redraw();
+}
+
+void item::ensure_positioned()
+{
+    // Drops entries of destroyed children, so child indices are meaningful
+    // again. Cheap: a no-op unless something actually changed.
+    cleanup_children();
+    if (positioning_dirty_)
+    {
+        positioning_dirty_ = false;
+        reposition();
+    }
 }
 
 window* item::window()
@@ -72,13 +110,14 @@ void item::render(gfx::context& ctx)
 {
     if (visible)
     {
+        ensure_positioned();
         draw(ctx);
         cleanup_children();
         if (clip)
         {
             ctx.canvas->save();
-            ctx.canvas->clipRect(SkRect::MakeXYWH(render_x(), render_y(),
-                                                  width, height));
+            ctx.canvas->clipRect(
+                SkRect::MakeXYWH(render_x(), render_y(), width, height));
         }
         for (auto& child : children_)
         {
@@ -116,6 +155,7 @@ item* item::find_mouse_target(float abs_x, float abs_y)
         return nullptr;
     }
 
+    ensure_positioned();
     cleanup_children();
 
     for (auto it = children_.rbegin(); it != children_.rend(); ++it)
@@ -142,10 +182,9 @@ void item::cleanup_children()
             std::remove_if(children_.begin(), children_.end(),
                            [](const auto& c) { return c.get() == nullptr; }),
             children_.end());
-        std::stable_sort(children_.begin(), children_.end(),
-                         [](const auto& a, const auto& b) {
-                             return *a->z < *b->z;
-                         });
+        std::stable_sort(
+            children_.begin(), children_.end(),
+            [](const auto& a, const auto& b) { return *a->z < *b->z; });
         children_dirty_ = false;
     }
 }
@@ -161,14 +200,20 @@ void item::recalculate_children_rect()
     unit max_h{0};
     for (const auto& child : children_)
     {
-        if (!child)
+        if (!child || !child->visible)
+        {
             continue;
+        }
         const unit right = child->x + child->width;
         const unit bottom = child->y + child->height;
         if (right > max_w)
+        {
             max_w = right;
+        }
         if (bottom > max_h)
+        {
             max_h = bottom;
+        }
     }
     children_width = max_w;
     children_height = max_h;

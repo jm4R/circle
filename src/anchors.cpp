@@ -101,7 +101,7 @@ void anchors::set_left(item_ptr source_item, horizontal_mode source_anchor)
               "the same time");
     left_.item = std::move(source_item);
     left_.mode = source_anchor;
-    left_.item->anchors.horizontal_changed().connect(
+    left_.conn = left_.item->anchors.horizontal_changed().connect(
         [this] { recalculate_horizontal(); });
 
     recalculate_horizontal();
@@ -115,8 +115,9 @@ void anchors::set_horizontal_center(item_ptr source_item,
               "the same time");
     horizontal_center_.item = std::move(source_item);
     horizontal_center_.mode = source_anchor;
-    horizontal_center_.item->anchors.horizontal_changed().connect(
-        [this] { recalculate_horizontal(); });
+    horizontal_center_.conn =
+        horizontal_center_.item->anchors.horizontal_changed().connect(
+            [this] { recalculate_horizontal(); });
 
     recalculate_horizontal();
 }
@@ -128,7 +129,7 @@ void anchors::set_right(item_ptr source_item, horizontal_mode source_anchor)
               "the same time");
     right_.item = std::move(source_item);
     right_.mode = source_anchor;
-    right_.item->anchors.horizontal_changed().connect(
+    right_.conn = right_.item->anchors.horizontal_changed().connect(
         [this] { recalculate_horizontal(); });
 
     recalculate_horizontal();
@@ -158,7 +159,7 @@ void anchors::set_top(item_ptr source_item, vertical_mode source_anchor)
               "same time");
     top_.item = std::move(source_item);
     top_.mode = source_anchor;
-    top_.item->anchors.vertical_changed().connect(
+    top_.conn = top_.item->anchors.vertical_changed().connect(
         [this] { recalculate_vertical(); });
 
     recalculate_vertical();
@@ -172,8 +173,9 @@ void anchors::set_vertical_center(item_ptr source_item,
               "the same time");
     vertical_center_.item = std::move(source_item);
     vertical_center_.mode = source_anchor;
-    vertical_center_.item->anchors.vertical_changed().connect(
-        [this] { recalculate_vertical(); });
+    vertical_center_.conn =
+        vertical_center_.item->anchors.vertical_changed().connect(
+            [this] { recalculate_vertical(); });
 
     recalculate_vertical();
 }
@@ -185,7 +187,7 @@ void anchors::set_bottom(item_ptr source_item, vertical_mode source_anchor)
               "the same time");
     bottom_.item = std::move(source_item);
     bottom_.mode = source_anchor;
-    bottom_.item->anchors.vertical_changed().connect(
+    bottom_.conn = bottom_.item->anchors.vertical_changed().connect(
         [this] { recalculate_vertical(); });
 
     recalculate_vertical();
@@ -209,13 +211,13 @@ void anchors::center_in(item_ptr source_item)
 
 void anchors::clear()
 {
-    left_ = {};
-    horizontal_center_ = {};
-    right_ = {};
+    left_.reset();
+    horizontal_center_.reset();
+    right_.reset();
 
-    top_ = {};
-    vertical_center_ = {};
-    bottom_ = {};
+    top_.reset();
+    vertical_center_.reset();
+    bottom_.reset();
 }
 
 void anchors::recalculate_horizontal()
@@ -258,7 +260,7 @@ void anchors::recalculate_vertical()
     }
 }
 
-void anchors::assert_precondition(item_ptr& it) const
+void anchors::assert_precondition(const item_ptr& it) const
 {
     // For performance reasons, you can only anchor an item to its siblings and
     // direct parent.
@@ -266,7 +268,7 @@ void anchors::assert_precondition(item_ptr& it) const
            (item_->parent == it || item_->parent == it->parent));
 }
 
-unit anchors::calc_x(horizontal_entry entry) const
+unit anchors::calc_x(const horizontal_entry& entry) const
 {
     assert_precondition(entry.item);
     const bool siblings = entry.item->parent == item_->parent;
@@ -284,7 +286,7 @@ unit anchors::calc_x(horizontal_entry entry) const
     return {};
 }
 
-unit anchors::calc_y(vertical_entry entry) const
+unit anchors::calc_y(const vertical_entry& entry) const
 {
     assert_precondition(entry.item);
     const bool siblings = entry.item->parent == item_->parent;
@@ -337,25 +339,41 @@ bool anchors::y_depends_on_height() const
 unit anchors::calc_x() const
 {
     if (isset(left_))
+    {
         return left_margin + calc_x(left_);
+    }
     else if (isset(right_))
+    {
         return -right_margin + calc_x(right_) - item_->width;
+    }
     else if (isset(horizontal_center_))
+    {
         return calc_x(horizontal_center_) - item_->width / 2;
+    }
     else
+    {
         return item_->x;
+    }
 }
 
 unit anchors::calc_y() const
 {
     if (isset(top_))
+    {
         return top_margin + calc_y(top_);
+    }
     else if (isset(bottom_))
+    {
         return -bottom_margin + calc_y(bottom_) - item_->height;
+    }
     else if (isset(vertical_center_))
+    {
         return calc_y(vertical_center_) - item_->height / 2;
+    }
     else
+    {
         return item_->y;
+    }
 }
 
 unit anchors::calc_width() const

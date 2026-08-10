@@ -2,6 +2,8 @@
 #include <circle/declarative.hpp>
 #include <circle/mouse_area.hpp>
 #include <circle/rectangle.hpp>
+#include <circle/repeater.hpp>
+#include <circle/row.hpp>
 #include <circle/text.hpp>
 #include <circle/window.hpp>
 
@@ -54,6 +56,29 @@ COMPONENT(rectangle, panel)
     }
 };
 
+vector_model<std::string> g_items({"One", "Two", "Three", "Four", "Five"});
+
+COMPONENT(rectangle, list_panel)
+{
+    BODY(list_panel)
+    {
+        obj.color = 0x303030;
+        CHILD(row, list)
+        {
+            anchors.center_in(parent);
+            obj.spacing = 30;
+
+            CHILDREN(g_items, text)
+            {
+                obj.value = BIND_EQ(model);
+                obj.color = 0xbbbbbb;
+                obj.font.pixel_size = 32;
+            };
+        }
+    }
+};
+
+
 int main(int argc, char* args[])
 {
     using namespace circle;
@@ -63,6 +88,12 @@ int main(int argc, char* args[])
     auto r1 = window.content_item->add<panel>();
     r1->anchors.fill(r1->parent);
     r1->label = "MONDAY";
+
+    auto r2 = window.content_item->add<list_panel>();
+    r2->x = 400;
+    //r2->width = 300;
+    r2->height = 200;
+    r2->anchors.center_in(r2->parent);
 
     window.show();
     app.exec();

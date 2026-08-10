@@ -16,8 +16,8 @@ public: /*properties*/
 public:
     explicit row();
 
-    using item::add;
-    void add(item_ptr child) override;
+protected:
+    void reposition() override;
 };
 
 } // namespace circle

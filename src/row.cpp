@@ -12,29 +12,35 @@ row::row()
     });
 }
 
-void row::add(item_ptr child)
+void row::reposition()
 {
-    class anchors& anch = child->anchors;
-
+    // Invisible children take no space, matching QML's Row/Column.
     item_ptr before{};
-    if (!children().empty())
-        before = children().back();
+    for (auto& child : children())
+    {
+        if (!child || !child->visible)
+        {
+            continue;
+        }
 
-    item::add(std::move(child));
-    if (before)
-    {
-        anch.set_left(before, anchors::right);
-        anch.left_margin = BIND_EQ(spacing);
+        class anchors& anch = child->anchors;
+        if (before)
+        {
+            anch.set_left(before, anchors::right);
+            anch.left_margin = BIND_EQ(spacing);
+        }
+        else
+        {
+            anch.set_left(tracking_from(this), anchors::left);
+            anch.left_margin = BIND_EQ(left_padding);
+        }
+        anch.set_top(tracking_from(this), anchors::top);
+        anch.top_margin = BIND_EQ(top_padding);
+        anch.bottom_margin = BIND_EQ(bottom_padding);
+        anch.right_margin = BIND_EQ(right_padding);
+
+        before = child;
     }
-    else
-    {
-        anch.set_left(tracking_from(this), anchors::left);
-        anch.left_margin = BIND_EQ(left_padding);
-    }
-    anch.set_top(tracking_from(this), anchors::top);
-    anch.top_margin = BIND_EQ(top_padding);
-    anch.bottom_margin = BIND_EQ(bottom_padding);
-    anch.right_margin = BIND_EQ(right_padding);
 }
 
 } // namespace circle
