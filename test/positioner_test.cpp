@@ -1,5 +1,7 @@
 #include <circle/column.hpp>
 #include <circle/item.hpp>
+#include <circle/list_model.hpp>
+#include <circle/repeater.hpp>
 #include <circle/row.hpp>
 
 #include <catch2/catch.hpp>
@@ -32,6 +34,7 @@ TEST_CASE("row lays out visible children")
 
     SECTION("children are chained left to right with spacing")
     {
+        r->ensure_polished();
         REQUIRE(a->x == 0);
         REQUIRE(b->x == 30); // 20 + 10
         REQUIRE(c->x == 70); // 30 + 30 + 10
@@ -40,10 +43,12 @@ TEST_CASE("row lays out visible children")
     SECTION("hiding a child closes the gap and showing it reopens it")
     {
         b->visible = false;
+        r->ensure_polished();
         REQUIRE(a->x == 0);
         REQUIRE(c->x == 30); // a.right + spacing
 
         b->visible = true;
+        r->ensure_polished();
         REQUIRE(b->x == 30);
         REQUIRE(c->x == 70);
     }
@@ -51,7 +56,7 @@ TEST_CASE("row lays out visible children")
     SECTION("destroying a middle child repairs the chain")
     {
         b.reset();
-        r->ensure_positioned();
+        r->ensure_polished();
         REQUIRE(a->x == 0);
         REQUIRE(c->x == 30); // a.right + spacing
     }
@@ -72,6 +77,7 @@ TEST_CASE("row ignores an invisible leading child")
     r->add(hidden);
     r->add(a);
 
+    r->ensure_polished();
     REQUIRE(a->x == 5); // left_padding, not spacing
 }
 
@@ -82,6 +88,7 @@ TEST_CASE("row does not zero the width of an invisible child")
     hidden->visible = false;
     r->add(hidden);
 
+    r->ensure_polished();
     REQUIRE(hidden->width == 99);
 }
 
@@ -97,6 +104,7 @@ TEST_CASE("column lays out visible children")
 
     SECTION("children are chained top to bottom with spacing")
     {
+        c->ensure_polished();
         REQUIRE(a->y == 0);
         REQUIRE(b->y == 30); // 20 + 10
     }
@@ -113,6 +121,7 @@ TEST_CASE("column lays out visible children")
         c2->add(hidden);
         c2->add(first);
 
+        c2->ensure_polished();
         REQUIRE(first->y == 5); // top_padding, not spacing
     }
 }
@@ -126,14 +135,51 @@ TEST_CASE("insert places a child at the requested position")
     auto c = make_box(40, 5);
     r->add(a);
     r->add(c);
+    r->ensure_polished();
     REQUIRE(c->x == 30);
 
     auto b = make_box(30, 5);
     r->insert(b, 1);
 
+    r->ensure_polished();
     REQUIRE(a->x == 0);
     REQUIRE(b->x == 30); // 20 + 10
     REQUIRE(c->x == 70); // 30 + 30 + 10
+}
+
+TEST_CASE("insert_after places a child behind its sibling")
+{
+    auto r = make_ptr<row>();
+    r->spacing = 10;
+
+    auto a = make_box(20, 5);
+    auto c = make_box(40, 5);
+    r->add(a);
+    r->add(c);
+
+    auto b = make_box(30, 5);
+    r->insert_after(a, b);
+
+    r->ensure_polished();
+    REQUIRE(a->x == 0);
+    REQUIRE(b->x == 30);
+    REQUIRE(c->x == 70);
+}
+
+TEST_CASE("insert_after appends when the sibling is not a child")
+{
+    auto r = make_ptr<row>();
+    r->spacing = 10;
+
+    auto a = make_box(20, 5);
+    r->add(a);
+
+    auto stranger = make_box(1, 1);
+    auto b = make_box(30, 5);
+    r->insert_after(stranger, b);
+
+    r->ensure_polished();
+    REQUIRE(b->x == 30);
 }
 
 TEST_CASE("children_width ignores invisible children")
@@ -145,5 +191,55 @@ TEST_CASE("children_width ignores invisible children")
     r->add(a);
     r->add(hidden);
 
+    r->ensure_polished();
     REQUIRE(r->children_width == 20);
+}
+
+TEST_CASE("repeater keeps model order among the target's other children")
+{
+    auto r = make_ptr<row>();
+    r->spacing = 10;
+
+    auto head = make_box(5, 5);
+    r->add(head);
+
+    auto rep = r->add<repeater<unit>>();
+    rep->set_target(r->tracking_from(&*r));
+    rep->set_delegate<item>([](item& it, property<int>&, property<unit>& data) {
+        it.width = *data;
+        it.height = 5;
+    });
+
+    vector_model<unit> model{{20, 30}};
+    rep->set_model(model);
+
+    auto tail = make_box(7, 5);
+    r->add(tail);
+
+    r->ensure_polished();
+    REQUIRE(rep->count == 2);
+    REQUIRE(head->x == 0);
+    REQUIRE(rep->item_at(0)->x == 15); // head.right + spacing
+    REQUIRE(rep->item_at(1)->x == 45); // 15 + 20 + spacing
+    REQUIRE(tail->x == 85);            // 45 + 30 + spacing
+
+    SECTION("inserting in the middle of the model keeps visual order")
+    {
+        model.insert(1, unit{40});
+        r->ensure_polished();
+        REQUIRE(rep->count == 3);
+        REQUIRE(rep->item_at(0)->x == 15);
+        REQUIRE(rep->item_at(1)->x == 45); // the new 40-wide item
+        REQUIRE(rep->item_at(2)->x == 95); // 45 + 40 + spacing
+        REQUIRE(tail->x == 135);           // 95 + 30 + spacing
+    }
+
+    SECTION("removing from the model closes the gap")
+    {
+        model.remove(0);
+        r->ensure_polished();
+        REQUIRE(rep->count == 1);
+        REQUIRE(rep->item_at(0)->x == 15);
+        REQUIRE(tail->x == 55); // 15 + 30 + spacing
+    }
 }

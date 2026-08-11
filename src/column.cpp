@@ -2,19 +2,8 @@
 
 namespace circle {
 
-column::column()
-{
-    padding.value_changed().connect([this](unit val) {
-        left_padding = val;
-        right_padding = val;
-        top_padding = val;
-        bottom_padding = val;
-    });
-}
-
 void column::reposition()
 {
-    // Invisible children take no space, matching QML's Row/Column.
     item_ptr before{};
     for (auto& child : children())
     {

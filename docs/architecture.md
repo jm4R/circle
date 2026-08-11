@@ -81,14 +81,24 @@ Non-copyable, non-movable.
 
 ```
 object
-├── item          — visual tree node
+├── item              — visual tree node
 │   ├── rectangle
 │   ├── text
+│   ├── text_edit
 │   ├── image
 │   ├── mouse_area
-│   ├── row
-│   └── column
-└── timer
+│   ├── flickable
+│   ├── scroll_bar
+│   ├── scroll_area
+│   ├── list_view_base
+│   │   └── list_view<T>
+│   ├── repeater<T>
+│   ├── window_content_item
+│   └── positioner    — arranges children (see §4)
+│       ├── row
+│       └── column
+├── timer
+└── number_animation
 ```
 
 ### `item`
@@ -103,8 +113,45 @@ Core visual item. Every element in the UI tree is an `item`.
 **Tree management:**
 - `add(item_ptr child)` — adds a child, sets `child->parent`
 - `add<T>()` — creates, adds, and returns a `tracking_ptr<T>` to the new child
+- `insert(child, index)` — inserts at a position in the child list
+- `insert_after(sibling, child)` — inserts directly behind `sibling`, or
+  appends if `sibling` is not a child. Preferred over `insert()` when the
+  caller knows a neighbour but not an index — it does not depend on the
+  internal indexing and tolerates not-yet-compacted null slots
 - `children()` — returns list of children (non-owning `tracking_ptr`)
 - Ownership is held in `owning_items_` (vector of `ptr<item>`)
+
+**Child notifications.** `item` reports what happened to its children and
+deliberately does not interpret it. Subclasses subscribe to what they need:
+
+| Signal | Fired when |
+|--------|-----------|
+| `children_changed` | a child was added, inserted or destroyed |
+| `child_geometry_changed` | a child's `x`, `y`, `width` or `height` changed |
+| `child_visibility_changed` | a child's `visible` changed |
+
+This is what keeps positioning out of `item`: the base class has no
+`reposition()` and no idea that `visible` matters to anyone. See
+`positioner`.
+
+**Deferred work (`polish`).** A generic once-per-frame hook, equivalent to
+Qt's `polish()` / `updatePolish()`:
+
+- `set_polish_needed()` — request `polish()` to run before the next render
+- `polish()` — protected virtual hook, runs at most once per request
+- `ensure_polished()` — flush now; also compacts the child list, so `polish()`
+  always sees a list without null slots
+
+`render()` and `find_mouse_target()` call `ensure_polished()` automatically.
+Call it explicitly only when reading geometry that must be current *right
+now* — as tests do.
+
+Deferral is what makes reacting to destruction safe: `before_destroyed` fires
+while the dying child is still present and non-null in `children_`, so acting
+immediately would mean anchoring to an object about to disappear. Handler
+ordering cannot be relied upon either, because `tracking_ptr`'s move
+constructor re-registers its nullify handler and any `children_` reallocation
+re-registers all of them.
 
 **Rendering:**
 - `render(ctx)` — calls `draw(ctx)`, then recursively renders all visible children
@@ -224,16 +271,46 @@ item->anchors.margins = 10;           // sets all 4 margin properties
 Anchors propagate changes reactively: when the source item moves, all
 dependents are recalculated via signal chains.
 
+### `positioner`
+
+Base class for items that arrange their children in a fixed pattern — QML's
+`Row`, `Column`, `Grid`, `Flow`. A positioner only *places* children; it does
+not negotiate their sizes. That distinction matters: **layouts**
+(`RowLayout` / `ColumnLayout` / `GridLayout` with `fillWidth`,
+`preferredWidth`, ...) are a separate concept and are **not implemented**.
+
+Owns the shared properties `spacing`, `padding` and the four per-side
+paddings, plus the `padding` → four-sides propagation.
+
+All positioning logic lives here, not in `item`. The constructor decides what
+to react to:
+
+```cpp
+children_changed.connect(schedule);
+child_visibility_changed.connect(schedule);
+// a wrapping positioner (Grid/Flow) would add child_geometry_changed
+```
+
+Subclasses implement one method:
+
+- `reposition()` — pure virtual, places the visible children. Must be
+  **idempotent**: it is re-run in full on every relevant change rather than
+  patched incrementally.
+- `polish()` is `final` and simply calls `reposition()`.
+
+#### Scheduling
+
+Positioning is **always deferred** to the next polish pass — there is no
+synchronous path. One uniform invariant: *children are positioned before the
+next render*. Tests (and any code needing geometry immediately) call
+`ensure_polished()`.
+
 ### `row` / `column`
 
-Positioners (QML terminology). Children are placed left-to-right (`row`) or
-top-to-bottom (`column`) with optional `spacing` and per-side `padding`.
-
-Both implement `item::reposition()`, which rebuilds the whole anchor chain
-from the current child list. It is idempotent and re-run on every change, so
-adding, inserting, hiding, showing and destroying children all stay correct.
+Each is just one `reposition()` implementation over `positioner`: children
+chained left-to-right (`row`) or top-to-bottom (`column`) with anchors.
 Changes to `spacing` or `padding` propagate reactively through `BIND_EQ`
-without a reposition.
+without any repositioning.
 
 **Invisible children take no space.** A child with `visible == false` is
 skipped entirely: it gets no anchors, and the next visible child is chained to
@@ -242,23 +319,6 @@ makes a `repeater` usable inside a positioner — see below. Note the child's
 own geometry is left untouched; hiding an item never modifies its `width`.
 
 `children_width` / `children_height` also ignore invisible children.
-
-#### Positioning scheduling
-
-`reposition()` runs synchronously when a child is added, inserted, or changes
-visibility. There is one exception: when a child is **destroyed**, the
-positioning pass is deferred via `mark_positioning_dirty()` and applied later
-by `ensure_positioned()` (called from `render()` and `find_mouse_target()`).
-
-The reason is ordering: `before_destroyed` fires while the dying child is
-still present and non-null in the parent's `children_`, so repositioning at
-that moment would anchor a sibling to an object that is about to disappear.
-Relying on handler order does not help, because `tracking_ptr`'s move
-constructor re-registers its nullify handler, and any `children_` vector
-reallocation re-registers all of them.
-
-Call `ensure_positioned()` explicitly before reading child geometry that must
-be up to date after a removal.
 
 ### `repeater<T>`
 
@@ -277,16 +337,21 @@ Two design points, both mirroring QML's `Repeater`:
    child list — so it remains visible in the item hierarchy — but is skipped
    by `row` / `column` positioners and never consumes a spacing slot.
 
-Items are inserted at `repeater position + model index`, so model order
-matches visual order even when the target has other children before or after
-the repeater:
-
-```cpp
-// row: [ red ] [ item0 item1 ... itemN ] [ blue ]
-```
-
 Because the repeater is invisible, items parented *to the repeater* would
 never render. `set_target()` is therefore mandatory and asserted.
+
+**Insertion is sibling-relative, not index-based.** Each generated item is
+placed with `target_->insert_after(prev, item)`, where `prev` is the previous
+generated item, or the repeater itself for model index 0:
+
+```cpp
+// row: [ head ] [repeater] [ item0 item1 ... itemN ] [ tail ]
+```
+
+Model order therefore matches visual order regardless of what else the target
+holds. The repeater does no arithmetic on the target's child list and never
+has to flush the target's pending state — it knows nothing about the target
+beyond `insert_after()`.
 
 ---
 
@@ -601,11 +666,11 @@ redraw() (unconditional) →
   static library with dynamically loaded plugins will result in each binary
   having its own copy of `app` and `animation_driver`.
 
-- **`reposition()` is O(n) per insertion** — `row` / `column` rebuild the
-  entire anchor chain on every add/insert, so filling a container with *n*
-  children costs O(n²) anchor operations. Correct but wasteful for large
-  models; a batching guard around `repeater::rebuild()` would reduce it to
-  O(n).
+- **`insert_after()` is a linear scan** — inserting *n* children one by one
+  costs O(n²) pointer comparisons. Cheap per step, but a positioner filled
+  from a large model pays for it. The anchor rebuild itself is *not* affected:
+  deferred polishing coalesces a batch of insertions into a single O(n)
+  `reposition()` pass.
 
 ---
 

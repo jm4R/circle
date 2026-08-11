@@ -15,6 +15,7 @@ add_library(circle-core STATIC
     list_view.cpp
     mouse_area.cpp
     object.cpp
+    positioner.cpp
     rectangle.cpp
     row.cpp
     flickable.cpp
@@ -54,6 +55,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/mouse_area.hpp
     ${circle_include_dir}/repeater.hpp
     ${circle_include_dir}/object.hpp
+    ${circle_include_dir}/positioner.hpp
     ${circle_include_dir}/rectangle.hpp
     ${circle_include_dir}/row.hpp
     ${circle_include_dir}/scroll_area.hpp

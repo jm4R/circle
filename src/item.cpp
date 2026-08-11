@@ -57,19 +57,19 @@ void item::insert(item_ptr child, std::size_t index)
     child.before_destroyed().connect([this] {
         children_dirty_ = true;
         recalculate_children_rect();
-        // A dying child is not nulled in children_ yet at this point, so
-        // the positioning pass has to be deferred to a safe moment.
-        mark_positioning_dirty();
+        children_changed.emit();
     });
-    auto geom_changed = [this] { recalculate_children_rect(); };
+    auto geom_changed = [this] {
+        recalculate_children_rect();
+        child_geometry_changed.emit();
+    };
     child->x.value_changed().connect(geom_changed);
     child->y.value_changed().connect(geom_changed);
     child->width.value_changed().connect(geom_changed);
     child->height.value_changed().connect(geom_changed);
     child->visible.value_changed().connect([this] {
         recalculate_children_rect();
-        // Visibility decides whether a child takes part in positioning.
-        reposition();
+        child_visibility_changed.emit();
     });
 
     if (index > children_.size())
@@ -80,24 +80,37 @@ void item::insert(item_ptr child, std::size_t index)
                      std::move(child));
     children_dirty_ = true;
     recalculate_children_rect();
-    reposition();
+    children_changed.emit();
 }
 
-void item::mark_positioning_dirty()
+void item::insert_after(const item_ptr& sibling, item_ptr child)
 {
-    positioning_dirty_ = true;
+    std::size_t index = children_.size();
+    for (std::size_t i = 0; i < children_.size(); ++i)
+    {
+        if (children_[i].get() == sibling.get())
+        {
+            index = i + 1;
+            break;
+        }
+    }
+    insert(std::move(child), index);
+}
+
+void item::set_polish_needed()
+{
+    polish_needed_ = true;
     redraw();
 }
 
-void item::ensure_positioned()
+void item::ensure_polished()
 {
-    // Drops entries of destroyed children, so child indices are meaningful
-    // again. Cheap: a no-op unless something actually changed.
+    // Compact first, so polish() always sees a list without null slots.
     cleanup_children();
-    if (positioning_dirty_)
+    if (polish_needed_)
     {
-        positioning_dirty_ = false;
-        reposition();
+        polish_needed_ = false;
+        polish();
     }
 }
 
@@ -110,7 +123,7 @@ void item::render(gfx::context& ctx)
 {
     if (visible)
     {
-        ensure_positioned();
+        ensure_polished();
         draw(ctx);
         cleanup_children();
         if (clip)
@@ -155,7 +168,7 @@ item* item::find_mouse_target(float abs_x, float abs_y)
         return nullptr;
     }
 
-    ensure_positioned();
+    ensure_polished();
     cleanup_children();
 
     for (auto it = children_.rbegin(); it != children_.rend(); ++it)

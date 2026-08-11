@@ -1,21 +1,12 @@
 #pragma once
 
-#include <circle/item.hpp>
+#include <circle/positioner.hpp>
 
 namespace circle {
-class row : public item
+
+// Places children left to right. Invisible children take no space.
+class row : public positioner
 {
-public: /*properties*/
-    property<unit> spacing;
-    property<unit> top_padding;
-    property<unit> left_padding;
-    property<unit> right_padding;
-    property<unit> bottom_padding;
-    property<unit> padding;
-
-public:
-    explicit row();
-
 protected:
     void reposition() override;
 };

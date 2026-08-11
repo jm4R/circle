@@ -34,12 +34,20 @@ public: /*signals*/
     signal<key_event&> key_pressed;
     signal<key_event&> key_released;
 
+    // Fired when a child is added, inserted or destroyed. A destroyed
+    // child may still occupy a null slot in children() at this point.
+    signal<> children_changed;
+    signal<> child_geometry_changed;   // child x/y/width/height changed
+    signal<> child_visibility_changed; // child visible changed
+
 public:
     item();
     ~item() override;
 
     void add(item_ptr child);
     void insert(item_ptr child, std::size_t index);
+    // Inserts after sibling, or at the end if sibling is not a child.
+    void insert_after(const item_ptr& sibling, item_ptr child);
     virtual circle::window* window();
 
     template <typename T>
@@ -51,13 +59,14 @@ public:
         return static_pointer_cast<T>(tracking_ptr{owning_items_.back()});
     }
 
+    const std::vector<item_ptr>& children() const { return children_; }
     std::vector<item_ptr>& children() { return children_; }
 
     virtual void render(gfx::context& ctx);
 
-    // Applies a pending positioning pass if one was requested. Call this
-    // before reading child geometry that must be up to date.
-    void ensure_positioned();
+    // Runs pending polish() now instead of before the next render. Called
+    // automatically by render() and find_mouse_target().
+    void ensure_polished();
 
     bool contains_point(float abs_x, float abs_y) const;
     virtual bool is_mouse_target() const;
@@ -67,13 +76,13 @@ protected:
     virtual void draw(gfx::context ctx);
     virtual void invalidate();
 
-    // Positions this item's children. Positioners such as row and column
-    // override it. Must be idempotent - it is re-run on every change.
-    virtual void reposition() {}
+    virtual void polish() {}
 
-    // Requests a deferred positioning pass. Used when running reposition()
-    // immediately would be unsafe, e.g. while a child is being destroyed.
-    void mark_positioning_dirty();
+    // Requests polish() before the next render. Deferring matters when
+    // reacting to a child being destroyed: before_destroyed fires while the
+    // child is still non-null in children(), so acting immediately would
+    // touch an object that is about to disappear.
+    void set_polish_needed();
 
     void redraw();
 
@@ -120,7 +129,7 @@ private:
     std::vector<ptr<item>> owning_items_;
     std::vector<item_ptr> children_;
     bool children_dirty_{false};
-    bool positioning_dirty_{false};
+    bool polish_needed_{false};
 
     void recalculate_children_rect();
 };
