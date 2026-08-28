@@ -25,7 +25,9 @@ flickable::flickable()
 void flickable::render(gfx::context& ctx)
 {
     if (!visible)
+    {
         return;
+    }
 
     draw(ctx);
 
@@ -51,23 +53,78 @@ bool flickable::is_mouse_target() const
 void flickable::on_event(const event& ev)
 {
     if (ev.type != event_type::sdl)
+    {
         return;
+    }
 
-    if (ev.sdl->type == SDL_EVENT_MOUSE_WHEEL)
+    switch (ev.sdl->type)
+    {
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        if (ev.sdl->button.button == SDL_BUTTON_LEFT)
+        {
+            dragging_ = true;
+            drag_last_x_ = ev.sdl->button.x;
+            drag_last_y_ = ev.sdl->button.y;
+        }
+        break;
+
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+        if (ev.sdl->button.button == SDL_BUTTON_LEFT)
+        {
+            dragging_ = false;
+        }
+        break;
+
+    case SDL_EVENT_MOUSE_MOTION:
+        if (dragging_)
+        {
+            const float dx = ev.sdl->motion.x - drag_last_x_;
+            const float dy = ev.sdl->motion.y - drag_last_y_;
+
+            content_x = *content_x - static_cast<unit>(dx);
+            content_y = *content_y - static_cast<unit>(dy);
+            clamp_content_position();
+
+            drag_last_x_ = ev.sdl->motion.x;
+            drag_last_y_ = ev.sdl->motion.y;
+        }
+        break;
+
+    case SDL_EVENT_MOUSE_WHEEL:
     {
         constexpr float scroll_speed = 40.0f;
-        const float dx = ev.sdl->wheel.x * scroll_speed;
-        const float dy = ev.sdl->wheel.y * scroll_speed;
+        float dx = ev.sdl->wheel.x * scroll_speed;
+        float dy = ev.sdl->wheel.y * scroll_speed;
+
+        // A plain wheel only reports the vertical axis, so drive the
+        // horizontal one with it when that is the only axis that can scroll.
+        if (dx == 0.0f && can_scroll_horizontally() && !can_scroll_vertically())
+        {
+            dx = dy;
+            dy = 0.0f;
+        }
 
         content_x = *content_x - dx;
         content_y = *content_y - dy;
         clamp_content_position();
+        break;
+    }
     }
 }
 
 void flickable::draw(gfx::context ctx)
 {
     // flickable itself is transparent — children are offset
+}
+
+bool flickable::can_scroll_horizontally() const
+{
+    return *content_width > *width;
+}
+
+bool flickable::can_scroll_vertically() const
+{
+    return *content_height > *height;
 }
 
 void flickable::clamp_content_position()

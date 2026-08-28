@@ -1,0 +1,193 @@
+#include <circle/event.hpp>
+#include <circle/item.hpp>
+#include <circle/list_model.hpp>
+#include <circle/list_view.hpp>
+
+#include <catch2/catch.hpp>
+
+#include <SDL3/SDL_events.h>
+
+#include <algorithm>
+#include <vector>
+
+using namespace circle;
+
+namespace {
+
+// on_event() is protected, so reach it through a subclass.
+class test_list_view : public list_view<int>
+{
+public:
+    void send_wheel(float x, float y)
+    {
+        SDL_Event sev{};
+        sev.type = SDL_EVENT_MOUSE_WHEEL;
+        sev.wheel.x = x;
+        sev.wheel.y = y;
+
+        event ev{};
+        ev.type = event_type::sdl;
+        ev.sdl = &sev;
+        on_event(ev);
+    }
+};
+
+ptr<list_view<int>> make_view(list_model<int>& model, unit w, unit h, unit cell)
+{
+    auto lv = make_ptr<list_view<int>>();
+    lv->width = w;
+    lv->height = h;
+    lv->cell_size = cell;
+    lv->set_delegate<item>([](item&, property<int>&, property<int>&) {});
+    lv->set_model(model);
+    lv->ensure_polished();
+    return lv;
+}
+
+// Recycling reuses instances out of order, so compare against sorted values.
+std::vector<unit> visible_coords(item& view, bool vertical)
+{
+    std::vector<unit> coords;
+    for (const auto& c : view.children())
+    {
+        if (c && c->visible)
+        {
+            coords.push_back(vertical ? *c->y : *c->x);
+        }
+    }
+    std::sort(coords.begin(), coords.end());
+    return coords;
+}
+
+} // namespace
+
+TEST_CASE("vertical list_view scrolls along y")
+{
+    vector_model<int> model;
+    for (int i = 0; i < 10; ++i)
+    {
+        model.append(i);
+    }
+
+    auto lv = make_view(model, 200, 100, 40);
+
+    SECTION("only the scrolling axis gets a content size")
+    {
+        REQUIRE(lv->count == 10);
+        REQUIRE(lv->content_height == 400);
+        REQUIRE(lv->content_width == 0);
+    }
+
+    SECTION("cells are placed down the y axis and stretched to the width")
+    {
+        REQUIRE(visible_coords(*lv, true) == std::vector<unit>{0, 40, 80});
+        REQUIRE(lv->children().front()->width == 200);
+    }
+
+    SECTION("scrolling recycles the same instances")
+    {
+        const auto created = lv->children().size();
+
+        lv->content_y = 200;
+        lv->ensure_polished();
+
+        REQUIRE(visible_coords(*lv, true) == std::vector<unit>{200, 240, 280});
+        REQUIRE(lv->children().size() == created);
+    }
+}
+
+TEST_CASE("horizontal list_view scrolls along x")
+{
+    vector_model<int> model;
+    for (int i = 0; i < 10; ++i)
+    {
+        model.append(i);
+    }
+
+    auto lv = make_ptr<test_list_view>();
+    lv->orientation = list_view_base::horizontal;
+    lv->width = 100;
+    lv->height = 50;
+    lv->cell_size = 40;
+    lv->set_delegate<item>([](item&, property<int>&, property<int>&) {});
+    lv->set_model(model);
+    lv->ensure_polished();
+
+    SECTION("content size lands on the horizontal axis")
+    {
+        REQUIRE(lv->content_width == 400);
+        REQUIRE(lv->content_height == 0);
+    }
+
+    SECTION("cells are placed across the x axis and stretched to the height")
+    {
+        REQUIRE(visible_coords(*lv, false) == std::vector<unit>{0, 40, 80});
+        REQUIRE(lv->children().front()->height == 50);
+    }
+
+    SECTION("scrolling uses content_x")
+    {
+        lv->content_x = 200;
+        lv->ensure_polished();
+
+        REQUIRE(visible_coords(*lv, false) == std::vector<unit>{200, 240, 280});
+    }
+
+    SECTION("a plain vertical wheel drives the horizontal axis")
+    {
+        lv->send_wheel(0.0f, -1.0f);
+        lv->ensure_polished();
+
+        REQUIRE(lv->content_x == 40);
+        REQUIRE(lv->content_y == 0);
+        REQUIRE(visible_coords(*lv, false) == std::vector<unit>{40, 80, 120});
+    }
+}
+
+TEST_CASE("switching orientation rebuilds cells without stale coordinates")
+{
+    vector_model<int> model;
+    for (int i = 0; i < 10; ++i)
+    {
+        model.append(i);
+    }
+
+    auto lv = make_view(model, 100, 100, 40);
+    REQUIRE(visible_coords(*lv, true) == std::vector<unit>{0, 40, 80});
+
+    lv->orientation = list_view_base::horizontal;
+    lv->ensure_polished();
+
+    REQUIRE(lv->content_width == 400);
+    REQUIRE(lv->content_height == 0);
+    REQUIRE(visible_coords(*lv, false) == std::vector<unit>{0, 40, 80});
+
+    // The view no longer drives y, so the rebuilt cells must not keep the
+    // positions they had while the list was vertical.
+    for (const auto& c : lv->children())
+    {
+        REQUIRE(c->y == 0);
+    }
+}
+
+TEST_CASE("shrinking the model clamps the scroll position")
+{
+    vector_model<int> model;
+    for (int i = 0; i < 10; ++i)
+    {
+        model.append(i);
+    }
+
+    auto lv = make_view(model, 200, 100, 40);
+
+    lv->content_y = 300; // maximum for 10 cells: 400 - 100
+    lv->ensure_polished();
+    REQUIRE(lv->content_y == 300);
+
+    model.remove(0, 5);
+    lv->ensure_polished();
+
+    REQUIRE(lv->count == 5);
+    REQUIRE(lv->content_height == 200);
+    REQUIRE(lv->content_y == 100); // clamped to 200 - 100
+}

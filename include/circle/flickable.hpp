@@ -24,7 +24,13 @@ protected:
     void draw(gfx::context ctx) override;
 
 private:
+    bool can_scroll_horizontally() const;
+    bool can_scroll_vertically() const;
     void clamp_content_position();
+
+    bool dragging_{false};
+    float drag_last_x_{0.0f};
+    float drag_last_y_{0.0f};
 };
 
 } // namespace circle

@@ -3,16 +3,16 @@
 #include <circle/application.hpp>
 #include <circle/column.hpp>
 #include <circle/image.hpp>
+#include <circle/list_view.hpp>
 #include <circle/mouse_area.hpp>
+#include <circle/number_animation.hpp>
 #include <circle/reactive/bind.hpp>
 #include <circle/rectangle.hpp>
+#include <circle/repeater.hpp>
 #include <circle/row.hpp>
+#include <circle/scroll_area.hpp>
 #include <circle/text.hpp>
 #include <circle/text_edit.hpp>
-#include <circle/scroll_area.hpp>
-#include <circle/repeater.hpp>
-#include <circle/list_view.hpp>
-#include <circle/number_animation.hpp>
 #include <circle/timer.hpp>
 #include <circle/window.hpp>
 
@@ -40,13 +40,13 @@ int main(int argc, char* args[])
     r2->anchors.margins = 30;
     r2->radius = BIND((r2->height, rh), rh / 3);
     r2->gradient = gradient{gradient::vertical,
-                           {
-                               gradient_stop{0, 0xe6c47e},
-                               gradient_stop{0.05, 0x936a29},
-                               gradient_stop{0.47, 0xe9be5a},
-                               gradient_stop{0.82, 0x7a4b1e},
-                               gradient_stop{1, 0x996632},
-                           }};
+                            {
+                                gradient_stop{0, 0xe6c47e},
+                                gradient_stop{0.05, 0x936a29},
+                                gradient_stop{0.47, 0xe9be5a},
+                                gradient_stop{0.82, 0x7a4b1e},
+                                gradient_stop{1, 0x996632},
+                            }};
 
     auto mouse = r2->add<mouse_area>();
     mouse->anchors.fill(r2);
@@ -110,8 +110,8 @@ int main(int argc, char* args[])
     focus_box->radius = 8;
     focus_box->border_width = 2;
     focus_box->color = color{0x2a2a2a};
-    focus_box->border_color = BIND((focus_box->focus, f),
-                                   color{f ? 0x4a9fffU : 0x555555U});
+    focus_box->border_color =
+        BIND((focus_box->focus, f), color{f ? 0x4a9fffU : 0x555555U});
 
     auto key_label = focus_box->add<text>();
     key_label->font.point_size = 14;
@@ -136,35 +136,37 @@ int main(int argc, char* args[])
 
     timer t;
     t.interval = 20;
-    t.triggered.connect([&]{
+    t.triggered.connect([&] {
         static int dx = 2;
         txt->x = txt->x + dx;
         r1->radius = r1->radius + dx;
         if (txt->x == 0 || txt->x == 300)
+        {
             dx *= -1;
+        }
     });
     t.repeat = true;
     t.start();
 
     auto ball = window.content_item->add<rectangle>();
-    ball->width  = 40;
+    ball->width = 40;
     ball->height = 40;
     ball->radius = 20;
-    ball->y      = 760;
-    ball->color  = color{0xff6b35};
+    ball->y = 760;
+    ball->color = color{0xff6b35};
 
-    auto anim_fwd  = make_ptr<number_animation>(ball->x);
+    auto anim_fwd = make_ptr<number_animation>(ball->x);
     auto anim_back = make_ptr<number_animation>(ball->x);
 
-    anim_fwd->from     = 20;
-    anim_fwd->to       = 500;
+    anim_fwd->from = 20;
+    anim_fwd->to = 500;
     anim_fwd->duration = 1500;
-    anim_fwd->easing   = easing::out_bounce;
+    anim_fwd->easing = easing::out_bounce;
 
-    anim_back->from     = 500;
-    anim_back->to       = 20;
+    anim_back->from = 500;
+    anim_back->to = 20;
     anim_back->duration = 600;
-    anim_back->easing   = easing::in_out_cubic;
+    anim_back->easing = easing::in_out_cubic;
 
     anim_fwd->finished.connect([&anim_back] { anim_back->start(); });
     anim_back->finished.connect([&anim_fwd] { anim_fwd->start(); });
@@ -183,9 +185,9 @@ int main(int argc, char* args[])
 
     timer fps_timer;
     fps_timer.interval = 1000;
-    fps_timer.repeat   = true;
+    fps_timer.repeat = true;
     fps_timer.triggered.connect([fl = fps_label.get()] {
-        fl->value   = "FPS: " + std::to_string(frame_count);
+        fl->value = "FPS: " + std::to_string(frame_count);
         frame_count = 0;
     });
     fps_timer.start();
@@ -207,9 +209,8 @@ int main(int argc, char* args[])
     edit->value = "edit me";
     edit_box->border_color =
         BIND((edit->focus, f), color{f ? 0x4a9fffU : 0x555555U});
-    edit->editing_finished.connect([e = edit.get()] {
-        e->value = e->value.get() + "!";
-    });
+    edit->editing_finished.connect(
+        [e = edit.get()] { e->value = e->value.get() + "!"; });
 
     // list view demo (virtual scrolling — only visible items exist)
     auto lv_bg = window.content_item->add<rectangle>();
@@ -222,20 +223,21 @@ int main(int argc, char* args[])
 
     vector_model<std::string> model;
     for (int i = 0; i < 10000; ++i)
+    {
         model.append("Wpis " + std::to_string(i + 1));
+    }
 
     auto lv = lv_bg->add<list_view<std::string>>();
     lv->anchors.fill(lv_bg);
-    lv->row_height = 38;
+    lv->cell_size = 38;
     lv->set_delegate<rectangle>(
         [](rectangle& r, property<int>& index, property<std::string>& data) {
             r.x = 10;
             r.height = 32;
             r.radius = 6;
-            r.color = BIND((index, i),
-                           color(std::uint8_t(50 + (i % 20) * 10),
-                                 std::uint8_t(80 + (i % 30) * 5),
-                                 std::uint8_t(200 - (i % 25) * 8)));
+            r.color = BIND((index, i), color(std::uint8_t(50 + (i % 20) * 10),
+                                             std::uint8_t(80 + (i % 30) * 5),
+                                             std::uint8_t(200 - (i % 25) * 8)));
             auto label = r.add<text>();
             label->value = BIND_EQ(data);
             label->color = white;
@@ -244,6 +246,36 @@ int main(int argc, char* args[])
             label->y = 8;
         });
     lv->set_model(model);
+
+    // the same model shown horizontally
+    auto hlv_bg = window.content_item->add<rectangle>();
+    hlv_bg->x = 20;
+    hlv_bg->y = 570;
+    hlv_bg->width = 250;
+    hlv_bg->height = 60;
+    hlv_bg->radius = 8;
+    hlv_bg->color = color{0x1a1a2e};
+
+    auto hlv = hlv_bg->add<list_view<std::string>>();
+    hlv->anchors.fill(hlv_bg);
+    hlv->orientation = list_view_base::horizontal;
+    hlv->cell_size = 90;
+    hlv->set_delegate<rectangle>(
+        [](rectangle& r, property<int>& index, property<std::string>& data) {
+            r.y = 10;
+            r.width = 84;
+            r.radius = 6;
+            r.color = BIND((index, i), color(std::uint8_t(200 - (i % 25) * 8),
+                                             std::uint8_t(80 + (i % 30) * 5),
+                                             std::uint8_t(50 + (i % 20) * 10)));
+            auto label = r.add<text>();
+            label->value = BIND_EQ(data);
+            label->color = white;
+            label->font.point_size = 12;
+            label->x = 8;
+            label->y = 8;
+        });
+    hlv->set_model(model);
 
     window.show();
     app.exec();

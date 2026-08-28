@@ -6,6 +6,8 @@ include(Catch)
 
 add_executable(circle-test
     anchors_test.cpp
+    flickable_test.cpp
+    list_view_test.cpp
     positioner_test.cpp
     main_test.cpp
 )

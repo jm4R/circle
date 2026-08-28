@@ -1,6 +1,6 @@
 #pragma once
 
-#include <circle/item.hpp>
+#include <circle/flickable.hpp>
 #include <circle/list_model.hpp>
 
 #include <functional>
@@ -10,23 +10,33 @@
 
 namespace circle {
 
-class list_view_base : public item
+class list_view_base : public flickable
 {
 public:
-    property<unit> row_height{40};
-    property<unit> content_y{0};
-    property<int> count{0};
+    enum orientation_t
+    {
+        vertical,
+        horizontal
+    };
 
-    bool is_mouse_target() const override;
+public: /*properties*/
+    property<orientation_t> orientation{vertical};
+    // Size of one cell along the scrolling axis: height when vertical, width
+    // when horizontal. The other axis is stretched to the viewport.
+    property<unit> cell_size{40};
+    property<int> count{0};
 
 protected:
     list_view_base();
 
-    void render(gfx::context& ctx) override;
-    void on_event(const event& ev) override;
+    bool is_vertical() const { return *orientation == vertical; }
 
-    void clamp_scroll();
     virtual void update_visible() = 0;
+
+    // Destroys all delegate instances so they are built from scratch. The
+    // view writes only one axis per orientation, so recycled items would
+    // keep stale coordinates on the axis it no longer controls.
+    virtual void reset_items() = 0;
 };
 
 template <typename T>
@@ -53,33 +63,43 @@ public:
             fn(static_cast<ItemType&>(it), idx, data);
         };
         if (model_)
+        {
             on_model_changed();
+        }
     }
 
 protected:
     void update_visible() override
     {
         if (!factory_ || !setup_ || !model_)
+        {
             return;
+        }
 
+        const bool vert = is_vertical();
         const int total = *count;
-        const unit rh = *row_height;
-        const unit h = *height;
-        const unit cy = *content_y;
+        const unit cs = *cell_size;
+        const unit viewport = vert ? *height : *width;
+        const unit scroll = vert ? *content_y : *content_x;
 
         int first = 0;
         int last = 0;
 
-        if (total > 0 && rh > unit{0})
+        if (total > 0 && cs > unit{0})
         {
-            first = static_cast<int>(
-                static_cast<float>(cy) / static_cast<float>(rh));
-            last = static_cast<int>(
-                (static_cast<float>(cy + h) / static_cast<float>(rh)) + 1);
+            first = static_cast<int>(static_cast<float>(scroll) /
+                                     static_cast<float>(cs));
+            last = static_cast<int>((static_cast<float>(scroll + viewport) /
+                                     static_cast<float>(cs)) +
+                                    1);
             if (first < 0)
+            {
                 first = 0;
+            }
             if (last > total)
+            {
                 last = total;
+            }
         }
 
         // Return active entries outside visible range to pool
@@ -110,12 +130,27 @@ protected:
             }
         }
 
-        // Update y positions
+        // Place cells along the scrolling axis and stretch them across the
+        // other one; the delegate keeps control of its own size there.
         for (auto& [idx, e] : active_)
         {
-            e->instance->y = idx * rh - cy;
-            e->instance->width = *width;
+            if (vert)
+            {
+                e->instance->y = idx * cs;
+                e->instance->width = *width;
+            }
+            else
+            {
+                e->instance->x = idx * cs;
+                e->instance->height = *height;
+            }
         }
+    }
+
+    void reset_items() override
+    {
+        active_.clear();
+        pool_.clear();
     }
 
 private:
@@ -147,9 +182,10 @@ private:
     void on_model_changed()
     {
         if (!model_)
+        {
             return;
+        }
         count = model_->size();
-        clamp_scroll();
         update_visible();
     }
 
@@ -158,7 +194,9 @@ private:
         for (auto& [idx, e] : active_)
         {
             if (idx >= first && idx <= last)
+            {
                 e->data = model_->at(idx);
+            }
         }
     }
 

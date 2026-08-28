@@ -88,10 +88,10 @@ object
 │   ├── image
 │   ├── mouse_area
 │   ├── flickable
+│   │   └── list_view_base
+│   │       └── list_view<T>
 │   ├── scroll_bar
 │   ├── scroll_area
-│   ├── list_view_base
-│   │   └── list_view<T>
 │   ├── repeater<T>
 │   ├── window_content_item
 │   └── positioner    — arranges children (see §4)
