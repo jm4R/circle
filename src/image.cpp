@@ -84,8 +84,8 @@ void image::load(gfx::context ctx)
     impl_->cached_source = source.get();
     source_width = impl_->cached_snapshot->width();
     source_height = impl_->cached_snapshot->height();
-    width = source_width;
-    height = source_height;
+    implicit_width = source_width;
+    implicit_height = source_height;
 
     impl_->needs_reload = false;
 }
