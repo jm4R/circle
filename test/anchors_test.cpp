@@ -670,3 +670,43 @@ TEST_CASE("anchors")
         REQUIRE(it2->width == 0);
     }
 }
+
+TEST_CASE("destroying an anchored item reached by a live signal chain")
+{
+    auto root = make_ptr<item>();
+    root->width = 100;
+
+    auto victim = make_ptr<item>();
+    victim->width = 30;
+    root->add(victim);
+    victim->anchors.set_right(root, anchors::right);
+    REQUIRE(victim->x == 70);
+
+    // children_changed is emitted from before_destroyed, while the dying child
+    // is still listed. Resizing root from there sends horizontal_changed back
+    // into the anchors of the item that is currently being destroyed.
+    root->children_changed.connect([&] { root->width = 500; });
+
+    REQUIRE_NOTHROW(victim.reset());
+    REQUIRE(root->width == 500);
+}
+
+TEST_CASE("destroying an item anchored to a sibling chain")
+{
+    auto root = make_ptr<item>();
+    root->width = 100;
+
+    auto first = make_ptr<item>();
+    first->width = 20;
+    auto second = make_ptr<item>();
+    second->width = 30;
+    root->add(first);
+    root->add(second);
+
+    first->anchors.set_right(root, anchors::right);
+    second->anchors.set_left(first, anchors::right);
+
+    root->children_changed.connect([&] { root->width = 500; });
+
+    REQUIRE_NOTHROW(second.reset());
+}

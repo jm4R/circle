@@ -222,6 +222,13 @@ void anchors::clear()
 
 void anchors::recalculate_horizontal()
 {
+    // item_ is already null while the owning item runs its before_destroyed
+    // callbacks, and anchor chains can still reach us at that point.
+    if (!item_)
+    {
+        return;
+    }
+
     bool changed = false;
 
     if (overrides_x() && item_->x.assign(calc_x()))
@@ -242,6 +249,11 @@ void anchors::recalculate_horizontal()
 
 void anchors::recalculate_vertical()
 {
+    if (!item_)
+    {
+        return;
+    }
+
     bool changed = false;
 
     if (overrides_y() && item_->y.assign(calc_y()))
