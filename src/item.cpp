@@ -9,8 +9,23 @@
 
 namespace circle {
 
+namespace {
+
+std::vector<item_ptr>& polish_queue()
+{
+    static std::vector<item_ptr> queue;
+    return queue;
+}
+
+constexpr int max_polish_iterations = 1000;
+
+} // namespace
+
 item::item() : anchors{tracking_from(this)}
 {
+    width = BIND_EQ(implicit_width);
+    height = BIND_EQ(implicit_height);
+
     redraw_on(x, y, width, height, visible, enabled, clip);
     z.value_changed().connect([this] {
         if (parent)
@@ -99,7 +114,11 @@ void item::insert_after(const item_ptr& sibling, item_ptr child)
 
 void item::set_polish_needed()
 {
-    polish_needed_ = true;
+    if (!polish_needed_)
+    {
+        polish_needed_ = true;
+        polish_queue().push_back(tracking_from(this));
+    }
     redraw();
 }
 
@@ -111,6 +130,46 @@ void item::ensure_polished()
     {
         polish_needed_ = false;
         polish();
+    }
+}
+
+void item::polish_tree()
+{
+    polish_subtree();
+    drain_polish_queue();
+}
+
+void item::polish_subtree()
+{
+    cleanup_children();
+    // Indexed loop: a child's polish() may append to children_.
+    for (std::size_t i = 0; i < children_.size(); ++i)
+    {
+        if (children_[i])
+        {
+            children_[i]->polish_subtree();
+        }
+    }
+    ensure_polished();
+}
+
+void item::drain_polish_queue()
+{
+    auto& queue = polish_queue();
+    for (int i = 0; !queue.empty(); ++i)
+    {
+        item_ptr next = std::move(queue.back());
+        queue.pop_back();
+        if (!next)
+        {
+            continue;
+        }
+        next->ensure_polished();
+        if (i > max_polish_iterations)
+        {
+            queue.clear();
+            break;
+        }
     }
 }
 

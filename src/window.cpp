@@ -188,6 +188,7 @@ void window::redraw()
     }
     gfx::set_color(ctx_, 0xff, 0xff, 0xff, 0xff);
     gfx::clear(ctx_);
+    content_item->polish_tree();
     content_item->render(ctx_);
     gfx::flush(ctx_);
     frame_rendered();

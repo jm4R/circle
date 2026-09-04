@@ -20,6 +20,8 @@ public: /*properties*/
     property<unit> y;
     property<unit> width;
     property<unit> height;
+    property<unit> implicit_width{0};
+    property<unit> implicit_height{0};
     property<int> z{0};
     property<bool> visible{true};
     property<bool> enabled{true};
@@ -67,6 +69,10 @@ public:
     // Runs pending polish() now instead of before the next render. Called
     // automatically by render() and find_mouse_target().
     void ensure_polished();
+
+    // Polishes children-first, so a parent deriving its size from them (a
+    // positioner) sees their final size in the same pass.
+    void polish_tree();
 
     bool contains_point(float abs_x, float abs_y) const;
     virtual bool is_mouse_target() const;
@@ -132,6 +138,8 @@ private:
     bool polish_needed_{false};
 
     void recalculate_children_rect();
+    void polish_subtree();
+    static void drain_polish_queue();
 };
 
 class window_content_item : public item

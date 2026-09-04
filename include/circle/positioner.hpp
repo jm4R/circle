@@ -24,7 +24,10 @@ protected:
     // every relevant change. Invisible children take no space, as in QML.
     virtual void reposition() = 0;
 
-    void polish() final { reposition(); }
+    void polish() final;
+
+private:
+    bool repositioning_{false};
 };
 
 } // namespace circle

@@ -18,6 +18,19 @@ ptr<item> make_box(unit w, unit h)
     return it;
 }
 
+class counting_row : public row
+{
+public:
+    int repositions{0};
+
+protected:
+    void reposition() override
+    {
+        ++repositions;
+        row::reposition();
+    }
+};
+
 } // namespace
 
 TEST_CASE("row lays out visible children")
@@ -195,6 +208,39 @@ TEST_CASE("children_width ignores invisible children")
     REQUIRE(r->children_width == 20);
 }
 
+TEST_CASE("positioner adopts its children's size")
+{
+    SECTION("row")
+    {
+        auto r = make_ptr<row>();
+        r->spacing = 10;
+
+        auto a = make_box(20, 5);
+        auto b = make_box(30, 7);
+        r->add(a);
+        r->add(b);
+
+        r->ensure_polished();
+        REQUIRE(r->width == 60); // 20 + 10 + 30
+        REQUIRE(r->height == 7);
+    }
+
+    SECTION("column")
+    {
+        auto c = make_ptr<column>();
+        c->spacing = 10;
+
+        auto a = make_box(5, 20);
+        auto b = make_box(7, 30);
+        c->add(a);
+        c->add(b);
+
+        c->ensure_polished();
+        REQUIRE(c->width == 7);
+        REQUIRE(c->height == 60); // 20 + 10 + 30
+    }
+}
+
 TEST_CASE("repeater keeps model order among the target's other children")
 {
     auto r = make_ptr<row>();
@@ -242,4 +288,59 @@ TEST_CASE("repeater keeps model order among the target's other children")
         REQUIRE(rep->item_at(0)->x == 15);
         REQUIRE(tail->x == 55); // 15 + 30 + spacing
     }
+}
+
+TEST_CASE("nested positioners settle within a single polish pass")
+{
+    auto outer = make_ptr<column>();
+    outer->spacing = 4;
+
+    auto first = make_ptr<row>();
+    first->spacing = 10;
+    auto a = make_box(20, 5);
+    auto b = make_box(30, 7);
+    first->add(a);
+    first->add(b);
+
+    auto second = make_ptr<row>();
+    auto c = make_box(15, 3);
+    second->add(c);
+
+    outer->add(first);
+    outer->add(second);
+
+    // polish_tree() runs children first, so outer sees the final size of both
+    // rows instead of lagging one frame behind per nesting level.
+    outer->polish_tree();
+
+    REQUIRE(first->width == 60); // 20 + 10 + 30
+    REQUIRE(first->height == 7);
+    REQUIRE(second->width == 15);
+    REQUIRE(outer->width == 60);
+    REQUIRE(outer->height == 14); // 7 + 4 + 3
+    REQUIRE(second->y == 11);     // 7 + 4
+}
+
+TEST_CASE("a positioner does not re-arm itself after moving its children")
+{
+    auto r = make_ptr<counting_row>();
+    auto a = make_box(20, 5);
+    auto b = make_box(30, 7);
+    r->add(a);
+    r->add(b);
+
+    r->polish_tree();
+    REQUIRE(r->repositions == 1);
+    REQUIRE(r->width == 50);
+
+    // Nothing changed from the outside, so the moves performed above must not
+    // have scheduled another layout pass.
+    r->polish_tree();
+    REQUIRE(r->repositions == 1);
+
+    // A real change still gets through.
+    r->spacing = 10;
+    r->polish_tree();
+    REQUIRE(r->repositions == 2);
+    REQUIRE(r->width == 60);
 }
