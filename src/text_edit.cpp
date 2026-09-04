@@ -25,14 +25,12 @@ text_edit::text_edit()
     cursor = "text";
 
     auto on_text_change = [this] {
-        size_dirty_ = true;
-        caret_dirty_ = true;
         const auto sz = static_cast<int>(value->size());
         if (*cursor_position > static_cast<std::size_t>(sz))
             cursor_position = static_cast<std::size_t>(sz);
         select_start_ = std::clamp(select_start_, 0, sz);
         select_end_ = std::clamp(select_end_, 0, sz);
-        redraw();
+        recalculate_size();
     };
 
     font.value_changed.connect(on_text_change);
@@ -86,6 +84,7 @@ text_edit::text_edit()
         show_caret_ = !show_caret_;
         redraw();
     });
+    recalculate_size();
 }
 
 bool text_edit::is_mouse_target() const
@@ -114,9 +113,7 @@ void text_edit::select_none()
 
 void text_edit::draw(gfx::context ctx)
 {
-    if (size_dirty_)
-        recalculate_size();
-    else if (caret_dirty_)
+    if (caret_dirty_)
         recalculate_caret();
 
     gfx::font_context f = app->fonts().get(font);
@@ -574,8 +571,8 @@ void text_edit::recalculate_size()
     if (!f.typeface)
     {
         text_width_ = text_height_ = caret_x_ = {};
-        width = height = {};
-        size_dirty_ = caret_dirty_ = false;
+        implicit_width = implicit_height = {};
+        caret_dirty_ = false;
         return;
     }
 
@@ -590,9 +587,8 @@ void text_edit::recalculate_size()
 
     text_width_ = static_cast<unit>(measured);
     text_height_ = static_cast<unit>(metrics.fDescent - metrics.fAscent);
-    width = text_width_;
-    height = text_height_;
-    size_dirty_ = false;
+    implicit_width = text_width_;
+    implicit_height = text_height_;
 
     const auto pos = std::min(*cursor_position, str.size());
     caret_x_ = (pos == 0)
@@ -600,6 +596,7 @@ void text_edit::recalculate_size()
         : static_cast<unit>(
               skFont.measureText(str.c_str(), pos, SkTextEncoding::kUTF8));
     caret_dirty_ = false;
+    redraw();
 }
 
 void text_edit::start_caret_blink()

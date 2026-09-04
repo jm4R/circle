@@ -73,7 +73,6 @@ private:
     unit text_width_{};
     unit text_height_{};
     unit caret_x_{};
-    bool size_dirty_{true};
     bool caret_dirty_{true};
     bool show_caret_{true};
 

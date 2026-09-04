@@ -4,15 +4,25 @@
 #include <circle/font.hpp>
 #include <circle/item.hpp>
 
+#include <cstddef>
 #include <string>
+#include <vector>
 
 namespace circle {
 class text : public item
 {
+public:
+    enum wrap_mode_t
+    {
+        no_wrap,
+        word_wrap,
+    };
+
 public: /*properties*/
     circle::font font;
     property<circle::color> color;
     property<std::string> value;
+    property<wrap_mode_t> wrap_mode{no_wrap};
 
 public:
     explicit text();
@@ -24,9 +34,16 @@ private:
     void recalculate_size();
 
 private:
+    struct line_span
+    {
+        std::size_t start;
+        std::size_t length;
+    };
+
     unit text_width_{};
     unit text_height_{};
-    bool size_dirty_{true};
+    std::vector<line_span> lines_;
+    bool recalculating_{false};
 };
 
 } // namespace circle
