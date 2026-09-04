@@ -105,8 +105,14 @@ object
 
 Core visual item. Every element in the UI tree is an `item`.
 
-**Properties:** `x`, `y`, `width`, `height`, `visible{true}`, `enabled{true}`,
-`focus`, `parent` (tracking_ptr)
+**Properties:** `x`, `y`, `width`, `height`, `implicit_width`,
+`implicit_height`, `visible{true}`, `enabled{true}`, `focus`, `parent`
+(tracking_ptr)
+
+`width` / `height` fall back to `implicit_width` / `implicit_height` when not
+explicitly assigned, mirroring QML. Items that know their natural size
+(`text`, `text_edit`, `image`, positioners) set the implicit size; assigning
+`width` / `height` explicitly breaks the fallback.
 
 **Signals:** `key_pressed(key_event&)`, `key_released(key_event&)`
 
@@ -137,14 +143,33 @@ This is what keeps positioning out of `item`: the base class has no
 **Deferred work (`polish`).** A generic once-per-frame hook, equivalent to
 Qt's `polish()` / `updatePolish()`:
 
-- `set_polish_needed()` — request `polish()` to run before the next render
+- `set_polish_needed()` — request `polish()` to run before the next render;
+  also arms the item on a shared worklist (mirrors Qt Quick's
+  `QQuickWindowPrivate::itemsToPolish`)
 - `polish()` — protected virtual hook, runs at most once per request
 - `ensure_polished()` — flush now; also compacts the child list, so `polish()`
   always sees a list without null slots
+- `polish_tree()` — flush a whole subtree **children-first**, then drain the
+  worklist
 
-`render()` and `find_mouse_target()` call `ensure_polished()` automatically.
-Call it explicitly only when reading geometry that must be current *right
-now* — as tests do.
+`window::redraw()` calls `content_item->polish_tree()` before rendering.
+`polish_tree()` first walks the subtree bottom-up (`polish_subtree()`): a child
+publishes its size before the parent that derives its own size from it runs.
+That deterministic order handles every case in this codebase — positioners and
+their descendants — in a single pass.
+
+The worklist exists for what tree order *can't* express: an item's `polish()`
+rescheduling something other than an ancestor still being walked (a sibling
+reacting to a sibling, for instance). `set_polish_needed()` pushes onto it
+unconditionally; `polish_tree()` drains whatever is left once the sweep
+finishes, calling `ensure_polished()` on each entry — which may itself
+reschedule more — until empty or a hardcoded iteration cap gives up, the same
+fallback Qt's polish loop detector uses. The worklist is process-wide, not
+per-window (see *Known Inconsistencies*).
+
+`render()` and `find_mouse_target()` still call `ensure_polished()` as a safety
+net for items reached outside a `polish_tree()` pass. Call either explicitly
+only when reading geometry that must be current *right now* — as tests do.
 
 Deferral is what makes reacting to destruction safe: `before_destroyed` fires
 while the dying child is still present and non-null in `children_`, so acting
@@ -193,15 +218,28 @@ inset; inner corner radius is `max(0, r − border_width)`.
 
 ### `text`
 
-Single-line text label.
+Text label. `\n` in `value` starts a new line regardless of `wrap_mode`.
 
 | Property | Type | Description |
 |----------|------|-------------|
 | `value` | `string` | text content |
 | `color` | `color` | text color |
 | `font` | `font` | font settings |
+| `wrap_mode` | `wrap_mode_t` | `no_wrap` (default) or `word_wrap` |
 
-Text auto-calculates its `width`/`height` from font metrics when rendered.
+Text measures itself from font metrics and publishes the result as
+`implicit_width` / `implicit_height`. Measuring is **synchronous**: it runs
+immediately from the `value` / `font` / `wrap_mode` change handlers (and from
+`width`'s, when `wrap_mode == word_wrap`), not deferred to `polish()`. It only
+needs `application::fonts()`, not the render context, so there is nothing to
+gain from deferring it, and the size is always current when read back.
+
+`word_wrap` packs whole words onto a line against the current `width`,
+breaking only at spaces; a single word wider than `width` overflows rather
+than being split (matching Qt Quick's `Text.WordWrap`). `width` itself
+defaults to `implicit_width` (the unwrapped natural width), so wrapping only
+takes effect once something constrains `width` below that — an anchor or an
+explicit assignment.
 
 ### `text_edit`
 
@@ -218,7 +256,13 @@ Minimal single-line editable text item.
 **Signal:** `editing_finished` — emitted on Enter
 
 Supports mouse focus, caret rendering, left/right/home/end navigation,
-backspace/delete, and basic ASCII text entry.
+backspace/delete, and basic ASCII text entry. Single-line: pasted/typed
+newlines are stripped, and there is no `wrap_mode`.
+
+Like `text`, it publishes its measured size as `implicit_width` /
+`implicit_height`, synchronously from the `value` / `font` change handler.
+Caret position, in contrast, stays a `draw()`-time recalculation — it is purely
+visual and has no consumer that needs it outside rendering.
 
 ### `image`
 
@@ -229,6 +273,11 @@ Displays a raster image from a file path. Loaded lazily on first `draw()`.
 | `source` | `string` | file path |
 | `source_width` | `unit` | loaded image width (read after load) |
 | `source_height` | `unit` | loaded image height (read after load) |
+
+After loading, the source dimensions are published as `implicit_width` /
+`implicit_height`, so an `image` with no explicit size renders at 1:1. Unlike
+`text`, decoding needs the render context, so it stays in `draw()` and the
+implicit size arrives one frame late.
 
 ### `mouse_area`
 
@@ -247,78 +296,302 @@ Invisible hit-testing overlay. Overlaps any item and captures mouse events.
 
 ## 4. Positioning
 
+Two independent mechanisms cover layout, and they compose rather than
+overlap:
+
+- **`anchors`** — the primitive. Glues one edge/point of *one* item to a
+  point on another item (parent or sibling). Nothing here knows about lists
+  of children; it is a pairwise relationship between two items.
+- **`positioner`** (`row`, `column`) — arranges a *list* of children in a
+  pattern. It has no geometry system of its own: it just calls the same
+  `anchors` API on each child, automatically, whenever the child list,
+  visibility, or a child's geometry changes.
+
+```
+item                    every item owns one `anchors` object,
+ └─ anchors             answering "where do MY edges attach?"
+
+positioner : item
+ └─ reposition()        writes into each CHILD's `anchors`
+                         (a child has no idea it's inside a positioner —
+                          from its point of view, something just anchored it)
+```
+
+Concretely: if you never use `row`/`column` at all, you can still position
+every item by hand with `anchors` alone — that is in fact all a QML `Item`
+lets you do without a `Row`/`Column`/`Grid`. `positioner` exists purely to
+avoid writing that anchor boilerplate for every child of a list by hand.
+
 ### `anchors`
 
 QML-inspired declarative constraint-based layout. Each `item` owns an
-`anchors` object.
+`anchors` object, reachable as `item->anchors`.
 
-Six anchor points per axis:
+Six *anchor points*, three per axis:
 - Horizontal: `left`, `horizontal_center`, `right`
 - Vertical: `top`, `vertical_center`, `bottom`
 
-Rules:
-- At most 2 of the 3 horizontal anchors may be set (2 = overrides width)
-- At most 2 of the 3 vertical anchors may be set (2 = overrides height)
-- Can only anchor to siblings or direct parent
+Binding one of *your* anchor points to a point on another item means: "keep
+my point at the same screen position as that point (plus a margin), forever,
+reactively". The raw API is one setter per point:
 
-Convenience methods:
 ```cpp
-item->anchors.fill(parent);           // all 4 sides → parent
-item->anchors.center_in(parent);      // horizontal + vertical center
-item->anchors.margins = 10;           // sets all 4 margin properties
+enum horizontal_mode { left, horizontal_center, right }; // also vertical_mode: top/vertical_center/bottom
+
+void set_left(item_ptr source, horizontal_mode source_anchor);
+void set_horizontal_center(item_ptr source, horizontal_mode source_anchor);
+void set_right(item_ptr source, horizontal_mode source_anchor);
+// + set_top / set_vertical_center / set_bottom, symmetric on the vertical axis
 ```
 
-Anchors propagate changes reactively: when the source item moves, all
-dependents are recalculated via signal chains.
+`source` must be the item's direct parent or a sibling (shared parent) — an
+`anchors` never has to reason about arbitrary tree distances.
+
+**Example 1 — stretching a child to fit its parent, minus margins:**
+
+```cpp
+child->anchors.set_left(parent, anchors::left);
+child->anchors.left_margin = 10;
+child->anchors.set_right(parent, anchors::right);
+child->anchors.right_margin = 10;
+// both horizontal anchors are set → child->width is now DERIVED, not
+// settable directly: if parent->width == 200, child->x == 10 and
+// child->width == 180, and both stay correct as parent->width changes.
+```
+
+**Example 2 — chaining one item after another (this is literally what `row`
+does for you, see below):**
+
+```cpp
+child2->anchors.set_left(child1, anchors::right);
+child2->anchors.left_margin = 8;
+// only ONE horizontal anchor is set on child2 → its width is untouched
+// (whatever it already was, explicit or implicit). Only its position moves:
+// child2->x tracks child1's right edge + 8px, reactively.
+```
+
+Rules, and why:
+- **At most 2 of the 3 anchors may be set per axis.** With 0 or 1 set, that
+  anchor only *positions* the item (example 2). With exactly 2 set, the axis
+  is *over-constrained* on purpose — position **and** size are both derived
+  from the two referenced points (example 1); `width`/`height` can no longer
+  be assigned directly on that axis. Setting all 3 is a contract violation
+  (`CIRCLE_UB`, currently a no-op — see *Known Inconsistencies*).
+- **Only parent or sibling.** Keeps `recalculate_horizontal()` /
+  `recalculate_vertical()` a one-hop lookup; there is no anchor resolution
+  across arbitrary tree depth.
+
+Convenience methods for the common cases:
+```cpp
+item->anchors.fill(parent);           // left+right+top+bottom → parent (both axes derived)
+item->anchors.center_in(parent);      // horizontal_center + vertical_center → parent
+item->anchors.margins = 10;           // sets all 4 margin properties at once
+```
+
+Anchors propagate changes reactively through `horizontal_changed()` /
+`vertical_changed()` signals: moving/resizing the source item recalculates
+every item anchored to it, transitively, synchronously — no polish pass
+involved. This is why `x`/`y`/`width`/`height` are always current the moment
+you assign an anchor's source, without needing to wait for a render.
+
+> **Implementation note.** `anchors::item_` (a `tracking_ptr` back to the
+> owning item) nulls itself from `before_destroyed` and is connected *first*,
+> from `item`'s own constructor — before any subclass or owner gets a chance
+> to connect to the same signal. This guarantees that by the time later
+> `before_destroyed` subscribers run (e.g. `item::insert`'s
+> `children_changed` handler), a still-live anchor chain reaching into a
+> dying item's `anchors` sees it already neutralized, instead of touching a
+> half-destroyed object.
 
 ### `positioner`
 
 Base class for items that arrange their children in a fixed pattern — QML's
-`Row`, `Column`, `Grid`, `Flow`. A positioner only *places* children; it does
-not negotiate their sizes. That distinction matters: **layouts**
-(`RowLayout` / `ColumnLayout` / `GridLayout` with `fillWidth`,
-`preferredWidth`, ...) are a separate concept and are **not implemented**.
+`Row`, `Column`, `Grid`, `Flow`. As the overview above states, it only
+*places* children via their own `anchors`; it does not negotiate their sizes.
+That distinction matters if you know QML: **layouts**
+(`RowLayout` / `ColumnLayout` / `GridLayout`, which additionally negotiate
+who gets how much space via `fillWidth`, `preferredWidth`, stretch factors,
+...) are a separate, more complex concept and are **not implemented** here.
+If you don't know QML: just note that a `positioner` never resizes a child to
+make it fit — it only ever *moves* children (via a single anchor per axis, as
+in anchors example 2), unless a child was independently given two anchors of
+its own.
 
-Owns the shared properties `spacing`, `padding` and the four per-side
-paddings, plus the `padding` → four-sides propagation.
-
-All positioning logic lives here, not in `item`. The constructor decides what
-to react to:
+Owns the shared properties `spacing`, `padding`, and the four per-side
+paddings (`left_padding`, ...), with `padding` propagating to all four on
+assignment. Subclasses implement exactly one method:
 
 ```cpp
-children_changed.connect(schedule);
-child_visibility_changed.connect(schedule);
-// a wrapping positioner (Grid/Flow) would add child_geometry_changed
+virtual void reposition() = 0; // must be idempotent — see Scheduling below
 ```
 
-Subclasses implement one method:
+**Worked example — what `row::reposition()` actually does**, annotated
+(`column` is the same, transposed to the vertical axis):
 
-- `reposition()` — pure virtual, places the visible children. Must be
-  **idempotent**: it is re-run in full on every relevant change rather than
-  patched incrementally.
-- `polish()` is `final` and simply calls `reposition()`.
+```cpp
+void row::reposition()
+{
+    item_ptr before{};
+    for (auto& child : children())
+    {
+        if (!child || !child->visible)
+            continue;                       // invisible children take no space
+
+        class anchors& anch = child->anchors;
+        if (before)
+        {
+            anch.set_left(before, anchors::right); // chain to previous VISIBLE child
+            anch.left_margin = BIND_EQ(spacing);   // live binding, not a one-shot copy
+        }
+        else
+        {
+            anch.set_left(tracking_from(this), anchors::left); // first child → own left edge
+            anch.left_margin = BIND_EQ(left_padding);
+        }
+        anch.set_top(tracking_from(this), anchors::top);       // every child hugs the top
+        anch.top_margin = BIND_EQ(top_padding);
+
+        before = child;
+    }
+}
+```
+
+(Simplified: the real `row.cpp` also sets `right_margin`/`bottom_margin` on
+every child, via `BIND_EQ(right_padding)`/`BIND_EQ(bottom_padding)`. Those are
+currently inert — `right`/`bottom` are never anchored, and a margin only
+takes effect once its matching anchor point is set — so they're left out
+above to avoid implying children are stretched on those axes.)
+
+The anchor chain this produces for three visible children is exactly anchors
+example 2, applied repeatedly:
+
+```
+[row.left]      --(left_padding)--> [child0.left]
+[child0.right]  --(spacing)-------> [child1.left]
+[child1.right]  --(spacing)-------> [child2.left]
+```
+
+Each child keeps its own `width`; `row` never sets it. `children_width` /
+`children_height` (plain properties on `item`, kept up to date automatically
+from the children's positions and sizes) then become this positioner's
+`implicit_width` / `implicit_height` — see *Deferred sizing* — so anchoring
+the whole `row` to something else sizes it correctly.
 
 #### Scheduling
 
-Positioning is **always deferred** to the next polish pass — there is no
-synchronous path. One uniform invariant: *children are positioned before the
-next render*. Tests (and any code needing geometry immediately) call
-`ensure_polished()`.
+The contract in one sentence: **`reposition()` runs once, in full, before the
+next render, whenever the child list, a child's visibility, or a child's
+geometry changes** — never incrementally, never synchronously. Concretely:
+
+```cpp
+children_changed.connect(schedule);        // child added / removed
+child_visibility_changed.connect(schedule);
+child_geometry_changed.connect(schedule);
+// schedule == set_polish_needed(), which arms reposition() to run
+// from the next polish_tree() pass (see item's "Deferred work" above)
+```
+
+`reposition()` must therefore be **idempotent**: it always lays out the
+*current* state of `children()` from scratch (as the `row` example does —
+no memory of the previous layout), never a delta from the last call. Tests
+(and any code needing geometry immediately, without waiting for a render)
+call `ensure_polished()` to force the pending `reposition()` to run now.
+
+Two guards protect that contract from itself:
+
+- **`repositioning_` guard.** `reposition()`'s own anchor calls move
+  children, which fires `child_geometry_changed` right back at the
+  positioner. Running `reposition()` behind `repositioning_ = true` (see
+  `positioner::polish()`) suppresses `schedule` for that — moving children is
+  the positioner's own doing, not a reason to lay out again. Without it,
+  every pass would immediately arm another one and the scene would never
+  settle.
+- **`implicit_width`/`implicit_height` are assigned *outside* that guard, on
+  purpose.** Growing changes the positioner's *own* size, and any sibling
+  anchored to it legitimately needs another pass because of that — this one
+  case is meant to reschedule.
+
+#### Deferred sizing
+
+`positioner` is the one item type that measures itself in `polish()`, copying
+`children_width`/`children_height` into `implicit_width`/`implicit_height`
+rather than binding to them reactively. `text`/`text_edit` measure
+synchronously instead (see their sections above) — deferring bought them
+nothing, since measuring only needs `application::fonts()`, not the render
+context.
+
+Why `positioner` can't just bind: `children_width` is recalculated
+synchronously, including from `before_destroyed` while a child is being
+removed. A reactive binding would push that size change straight back through
+the anchor graph mid-destruction, closing a cycle — parent size ← children
+rect ← child position ← parent size — that can recurse until the stack
+overflows. Copying once per polish pass, after `cleanup_children()`, breaks
+both problems at the frame boundary instead.
+
+Either way, a positioner still sees its children's *final* size before it
+runs: synchronous measurers (`text`, `text_edit`) are already final by the
+time anything polishes at all, and `polish_tree()` walks children before
+parents — so a *nested* positioner's own `polish()` (and thus its implicit
+size) is settled before the outer one reads `children_width`/
+`children_height`, regardless of nesting depth.
+
+`image` is the one exception: `gfx::image_init()` needs the render context,
+so decoding stays in `draw()` and the source dimensions land one frame late.
+The scene converges on the next frame, and `property::assign()` being a no-op
+when nothing changed stops it there.
+
+A change that feeds *back* into a child — a positioner growing while its own
+children are anchored to it — also costs one extra frame, by the same design.
+That's the cycle-breaking mechanism above doing its job, not a defect.
 
 ### `row` / `column`
 
-Each is just one `reposition()` implementation over `positioner`: children
-chained left-to-right (`row`) or top-to-bottom (`column`) with anchors.
-Changes to `spacing` or `padding` propagate reactively through `BIND_EQ`
-without any repositioning.
+Each is one `reposition()` implementation over `positioner` — see the worked
+example above for `row`; `column` is identical with the axes swapped
+(`top`/`bottom` instead of `left`/`right`). Changes to `spacing` or `padding`
+update the already-placed children's margins reactively (`left_margin =
+spacing`, etc. are live bindings, not one-shot copies) without triggering a
+whole new `reposition()`.
 
 **Invisible children take no space.** A child with `visible == false` is
-skipped entirely: it gets no anchors, and the next visible child is chained to
-the previous *visible* one. This matches QML's `Row` / `Column`, and is what
-makes a `repeater` usable inside a positioner — see below. Note the child's
-own geometry is left untouched; hiding an item never modifies its `width`.
+skipped entirely by the loop above: it gets no anchors from the positioner,
+and the next visible child is chained to the previous *visible* one instead.
+This matches QML's `Row`/`Column`, and is what makes a `repeater` usable
+inside a positioner — see below. The child's own geometry is left untouched;
+hiding an item never modifies its `width`.
 
-`children_width` / `children_height` also ignore invisible children.
+`children_width`/`children_height` also ignore invisible children.
+
+#### Writing a new positioner
+
+Subclassing `positioner` for a new arrangement (a `Grid`, say) means writing
+one `reposition()` override. Checklist, based on the contract above:
+
+- **Iterate `children()`, skip `!child || !child->visible`.** Positions and
+  sizes of invisible children must be left alone.
+- **Anchor each visible child with `child->anchors.set_*`**, targeting either
+  `tracking_from(this)` (the container's own edge) or a previously-placed
+  sibling — exactly as in anchors example 2. Only touch one anchor per axis
+  per child unless you deliberately want to also drive that child's size
+  (example 1) — most positioners shouldn't, since sizing children is a
+  layout's job, not a positioner's (see the QML aside above).
+- **Recompute from scratch every call.** Don't try to diff against the
+  previous layout; `children()` may have changed shape entirely (insertions,
+  removals, visibility flips) between calls, and correctness depends on
+  `reposition()` being a pure function of the current child list.
+- **Don't call `set_polish_needed()` yourself** from inside `reposition()`.
+  The base class already reschedules on every input that should trigger a
+  new layout; calling it manually inside the guarded section is a no-op, and
+  outside it risks reintroducing the redundant-pass problem the
+  `repositioning_` guard exists to prevent.
+- **Don't read your own `implicit_width`/`implicit_height` inside
+  `reposition()`** expecting the new value — `positioner::polish()` assigns
+  them only *after* `reposition()` returns.
+- Reuse `spacing`/`padding`/`*_padding` where they make sense; nothing
+  requires it, but staying consistent with `row`/`column` keeps the API
+  predictable for callers.
+
+`row.cpp` is the shortest complete reference implementation to copy from.
 
 ### `repeater<T>`
 
@@ -649,12 +922,31 @@ redraw() (unconditional) →
 - **`CIRCLE_UB` is a no-op** — anchor constraint violations (e.g. setting left +
   right + horizontal_center simultaneously) are silently ignored.
 
+- **No binding-loop detection** — QML reports "binding loop detected" and stops.
+  Here a cycle is followed until it happens to converge, and the outcome depends
+  on its direction:
+  - *contracting* — a child with two horizontal anchors inside a padded
+    positioner silently collapses to width `0` (`calc_width()` clamps
+    negatives);
+  - *expanding* — binding a parent's size to `children_width` while a child is
+    anchored to that parent's `right` recurses synchronously without bound and
+    overflows the stack.
+
+  This is the second reason `positioner` copies the children rect in `polish()`
+  instead of binding to it: deferring breaks the cycle at the frame boundary.
+
 - **`font::value_changed`** is a hand-written `signal<const font&>`, not a
   `property<font>`. This breaks the uniform property pattern and cannot be used
   with `BIND`.
 
 - **Single-window vsync** — `set_vsync` applies only to `windows_.front()`.
   Multi-window rendering with vsync is not correctly handled.
+
+- **The `polish` worklist is process-wide** — `item`'s polish worklist (see
+  §3) is one shared vector, not one per window. `window_a->redraw()` draining
+  it can therefore run a `polish()` scheduled by an item that belongs to
+  `window_b` before `window_b` itself renders. Same single-window-first
+  posture as the vsync issue above; not a problem for a single window.
 
 - **`item` has two child vectors** — `owning_items_` (vector of `ptr<item>`)
   and `children_` (vector of `tracking_ptr<item>`). Children added via
@@ -703,8 +995,9 @@ redraw() (unconditional) →
 
 - **Theming / styling** — no global style system.
 
-- **Layout sizing** — `row` / `column` do not set their own `width` / `height`
-  from content; the container size must be set manually or via anchors.
+- **Layout sizing** — `row` / `column` report their content size via
+  `implicit_width` / `implicit_height`, but there is no layout concept
+  (`RowLayout` / `ColumnLayout` with `fillWidth`, `preferredWidth`, ...).
 
 - **RTL / BiDi text** — not supported.
 
