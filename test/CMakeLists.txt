@@ -10,6 +10,7 @@ add_executable(circle-test
     item_test.cpp
     list_view_test.cpp
     positioner_test.cpp
+    scroll_area_test.cpp
     main_test.cpp
 )
 

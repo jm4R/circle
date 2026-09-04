@@ -21,7 +21,6 @@ scroll_area::scroll_area()
     v_bar_->anchors.set_top(v_bar_->parent, anchors::top);
     v_bar_->anchors.set_bottom(v_bar_->parent, anchors::bottom);
     v_bar_->anchors.set_right(v_bar_->parent, anchors::right);
-    v_bar_->width = v_bar_->thickness;
     v_bar_->z = 10;
 
     // horizontal scroll bar
@@ -29,7 +28,6 @@ scroll_area::scroll_area()
     h_bar_->anchors.set_left(h_bar_->parent, anchors::left);
     h_bar_->anchors.set_right(h_bar_->parent, anchors::right);
     h_bar_->anchors.set_bottom(h_bar_->parent, anchors::bottom);
-    h_bar_->height = h_bar_->thickness;
     h_bar_->z = 10;
 
     // auto-size content from flickable children when not set manually
@@ -99,6 +97,16 @@ scroll_area::scroll_area()
 tracking_ptr<flickable> scroll_area::flickable_item() const
 {
     return flickable_;
+}
+
+tracking_ptr<scroll_bar> scroll_area::vertical_scroll_bar() const
+{
+    return v_bar_;
+}
+
+tracking_ptr<scroll_bar> scroll_area::horizontal_scroll_bar() const
+{
+    return h_bar_;
 }
 
 void scroll_area::sync_scroll_bars()

@@ -22,6 +22,8 @@ public:
     scroll_area();
 
     tracking_ptr<flickable> flickable_item() const;
+    tracking_ptr<scroll_bar> vertical_scroll_bar() const;
+    tracking_ptr<scroll_bar> horizontal_scroll_bar() const;
 
     template <typename T>
     tracking_ptr<T> add_content()

@@ -1,5 +1,7 @@
 #include <circle/scroll_bar.hpp>
 
+#include <circle/reactive/bind.hpp>
+
 #include <include/core/SkCanvas.h>
 #include <include/core/SkPaint.h>
 #include <include/core/SkRRect.h>
@@ -12,6 +14,11 @@ namespace circle {
 
 scroll_bar::scroll_bar()
 {
+    implicit_width =
+        BIND((orientation, o), (thickness, t), o == vertical ? t : unit{0});
+    implicit_height =
+        BIND((orientation, o), (thickness, t), o == horizontal ? t : unit{0});
+
     redraw_on(orientation, policy, position, size, minimum_size,
               active, interactive, pressed, thickness);
     bar_color.value_changed() += [this] { invalidate(); redraw(); };
