@@ -44,6 +44,46 @@ TEST_CASE("anchored width detaches the implicit fallback")
     REQUIRE(child->width == 300);
 }
 
+TEST_CASE("scale defaults to 1 and does not affect layout geometry")
+{
+    auto it = make_ptr<item>();
+    REQUIRE(it->scale == 1.0f);
+    REQUIRE(it->transform_origin == item::center);
+
+    it->x = 10;
+    it->y = 20;
+    it->width = 100;
+    it->height = 50;
+    it->scale = 2.0f;
+    it->transform_origin = item::top_left;
+
+    REQUIRE(it->x == 10);
+    REQUIRE(it->y == 20);
+    REQUIRE(it->width == 100);
+    REQUIRE(it->height == 50);
+}
+
+TEST_CASE("scale does not affect anchored siblings")
+{
+    auto parent = make_ptr<item>();
+    parent->width = 300;
+    parent->height = 100;
+
+    auto a = make_ptr<item>();
+    parent->add(a);
+    a->width = 50;
+    a->height = 50;
+
+    auto b = make_ptr<item>();
+    parent->add(b);
+    b->width = 50;
+    b->anchors.set_left(a, anchors::right);
+
+    a->scale = 3.0f;
+
+    REQUIRE(b->x == 50);
+}
+
 TEST_CASE("polish_tree drains an item rescheduled by an earlier sibling")
 {
     class relay_item : public item

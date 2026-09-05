@@ -7,6 +7,8 @@
 #include <circle/reactive/ptr.hpp>
 #include <circle/utils/gfx.hpp>
 
+#include <utility>
+
 namespace circle {
 
 class item;
@@ -14,6 +16,20 @@ using item_ptr = tracking_ptr<item>;
 
 class item : public object
 {
+public:
+    enum transform_origin_t
+    {
+        top_left,
+        top,
+        top_right,
+        left,
+        center,
+        right,
+        bottom_left,
+        bottom,
+        bottom_right
+    };
+
 public: /*properties*/
     item_ptr parent;
     property<unit> x;
@@ -22,6 +38,8 @@ public: /*properties*/
     property<unit> height;
     property<unit> implicit_width{0};
     property<unit> implicit_height{0};
+    property<float> scale{1.0f};
+    property<transform_origin_t> transform_origin{center};
     property<int> z{0};
     property<bool> visible{true};
     property<bool> enabled{true};
@@ -79,6 +97,10 @@ public:
     item* find_mouse_target(float abs_x, float abs_y);
 
 protected:
+    // Translates by (x, y), then scales around transform_origin. Callers
+    // must pair this with canvas->save()/restore().
+    void apply_transform(gfx::context& ctx) const;
+
     virtual void draw(gfx::context ctx);
     virtual void invalidate();
 
@@ -137,6 +159,7 @@ private:
     bool children_dirty_{false};
     bool polish_needed_{false};
 
+    std::pair<float, float> origin_offset() const;
     void recalculate_children_rect();
     void polish_subtree();
     static void drain_polish_queue();

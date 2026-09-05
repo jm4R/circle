@@ -30,7 +30,7 @@ void flickable::render(gfx::context& ctx)
     }
 
     ctx.canvas->save();
-    ctx.canvas->translate(x, y);
+    apply_transform(ctx);
 
     draw(ctx);
 

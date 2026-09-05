@@ -73,6 +73,7 @@ COMPONENT(rectangle, list_panel)
                 obj.value = BIND_EQ(model);
                 obj.color = 0xbbbbbb;
                 obj.font.pixel_size = 32;
+                obj.scale = 0.5f;
             };
         }
     }

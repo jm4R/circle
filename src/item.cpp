@@ -26,7 +26,8 @@ item::item() : anchors{tracking_from(this)}
     width = BIND_EQ(implicit_width);
     height = BIND_EQ(implicit_height);
 
-    redraw_on(x, y, width, height, visible, enabled, clip);
+    redraw_on(x, y, width, height, scale, transform_origin, visible, enabled,
+              clip);
     z.value_changed().connect([this] {
         if (parent)
         {
@@ -178,13 +179,50 @@ window* item::window()
     return parent ? parent->window() : nullptr;
 }
 
+void item::apply_transform(gfx::context& ctx) const
+{
+    ctx.canvas->translate(x, y);
+    const auto [ox, oy] = origin_offset();
+    ctx.canvas->translate(ox, oy);
+    ctx.canvas->scale(scale, scale);
+    ctx.canvas->translate(-ox, -oy);
+}
+
+std::pair<float, float> item::origin_offset() const
+{
+    const float w = static_cast<float>(*width);
+    const float h = static_cast<float>(*height);
+    switch (*transform_origin)
+    {
+    case top_left:
+        return {0.0f, 0.0f};
+    case top:
+        return {w / 2.0f, 0.0f};
+    case top_right:
+        return {w, 0.0f};
+    case left:
+        return {0.0f, h / 2.0f};
+    case center:
+        return {w / 2.0f, h / 2.0f};
+    case right:
+        return {w, h / 2.0f};
+    case bottom_left:
+        return {0.0f, h};
+    case bottom:
+        return {w / 2.0f, h};
+    case bottom_right:
+        return {w, h};
+    }
+    return {w / 2.0f, h / 2.0f};
+}
+
 void item::render(gfx::context& ctx)
 {
     if (visible)
     {
         ensure_polished();
         ctx.canvas->save();
-        ctx.canvas->translate(x, y);
+        apply_transform(ctx);
         draw(ctx);
         cleanup_children();
         if (clip)
