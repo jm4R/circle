@@ -633,11 +633,10 @@ beyond `insert_after()`.
 ### `unit`
 
 ```cpp
-using unit = int;
+using unit = float;
 ```
 
-All coordinates, sizes, margins — integer pixels. No floating-point
-coordinates exist anywhere in the layout engine.
+All coordinates, sizes, margins — floating-point pixels.
 
 ### `color`
 
@@ -908,10 +907,6 @@ redraw() (unconditional) →
 
 ## 12. Known Inconsistencies
 
-- **`unit = int`** — integer-only coordinates. No sub-pixel rendering is
-  possible. Animations interpolate `int` values, causing visible stepping
-  at slow speeds.
-
 - **`timer::running` is not writable** — unlike `number_animation::running`
   which was refactored to start/stop on assignment, `timer` still requires
   calling `start()` / `stop()` explicitly.
@@ -968,19 +963,11 @@ redraw() (unconditional) →
 
 ## 13. Missing Features
 
-- **Float coordinates / sub-pixel rendering** — `unit = int` is fundamentally
-  limiting for smooth animations and HiDPI.
-
-- **Z-ordering** — items are rendered strictly in tree order. No way to bring
-  an item to front without re-parenting.
-
 - **Clipping / masking** — `item` has a `clip` property that clips both
   rendering and mouse event delivery to the item's bounds. Arbitrary shape
   masking (e.g. rounded-rect clip) is not supported.
 
 - **Opacity** — no per-item alpha compositing. Only `color.a` on `rectangle`.
-
-- **Scroll area** — no scrollable container.
 
 - **State machine / transitions** — no declarative state/transition system.
 
@@ -1003,5 +990,3 @@ redraw() (unconditional) →
 
 - **Animation for non-unit types** — only `property<unit>` can be animated.
   No `color_animation`, `string animation`, etc.
-
-- **`number_animation` with `float` target** — can only animate `unit` (int).

@@ -8,6 +8,6 @@ class item;
 class window;
 class object;
 
-using unit = int;
+using unit = float;
 
 } // namespace circle
