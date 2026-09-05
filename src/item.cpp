@@ -183,13 +183,14 @@ void item::render(gfx::context& ctx)
     if (visible)
     {
         ensure_polished();
+        ctx.canvas->save();
+        ctx.canvas->translate(x, y);
         draw(ctx);
         cleanup_children();
         if (clip)
         {
             ctx.canvas->save();
-            ctx.canvas->clipRect(
-                SkRect::MakeXYWH(render_x(), render_y(), width, height));
+            ctx.canvas->clipRect(SkRect::MakeXYWH(0, 0, width, height));
         }
         for (auto& child : children_)
         {
@@ -199,6 +200,7 @@ void item::render(gfx::context& ctx)
         {
             ctx.canvas->restore();
         }
+        ctx.canvas->restore();
     }
 }
 

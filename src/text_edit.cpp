@@ -127,9 +127,6 @@ void text_edit::draw(gfx::context ctx)
     const float baseline = -metrics.fAscent;
     const float line_height = metrics.fDescent - metrics.fAscent;
 
-    ctx.canvas->save();
-    ctx.canvas->translate(render_x(), render_y());
-
     // draw selection highlight
     if (has_selection())
     {
@@ -171,8 +168,6 @@ void text_edit::draw(gfx::context ctx)
         caret_paint.setStrokeWidth(1.0f);
         ctx.canvas->drawLine(x, top, x, bottom, caret_paint);
     }
-
-    ctx.canvas->restore();
 }
 
 void text_edit::on_event(const event& ev)

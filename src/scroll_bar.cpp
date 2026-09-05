@@ -129,8 +129,6 @@ void scroll_bar::draw(gfx::context ctx)
         return;
 
     const bool is_vertical = (*orientation == vertical);
-    const float rx = render_x();
-    const float ry = render_y();
     const float w = static_cast<float>(*width);
     const float h = static_cast<float>(*height);
     const float track = is_vertical ? h : w;
@@ -144,13 +142,13 @@ void scroll_bar::draw(gfx::context ctx)
     SkRect thumb_rect;
     if (is_vertical)
     {
-        const float lx = rx + w - th;
-        thumb_rect = SkRect::MakeXYWH(lx, ry + thumb_start, th, thumb_len);
+        const float lx = w - th;
+        thumb_rect = SkRect::MakeXYWH(lx, thumb_start, th, thumb_len);
     }
     else
     {
-        const float ly = ry + h - th;
-        thumb_rect = SkRect::MakeXYWH(rx + thumb_start, ly, thumb_len, th);
+        const float ly = h - th;
+        thumb_rect = SkRect::MakeXYWH(thumb_start, ly, thumb_len, th);
     }
 
     SkPaint paint;

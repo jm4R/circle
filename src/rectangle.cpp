@@ -74,9 +74,6 @@ void rectangle::invalidate()
 
 void rectangle::draw(gfx::context ctx)
 {
-    ctx.canvas->save();
-    ctx.canvas->translate(render_x(), render_y());
-
     if (gradient->orientation() == gradient::none)
     {
         draw_inside_color(ctx);
@@ -90,8 +87,6 @@ void rectangle::draw(gfx::context ctx)
     {
         draw_border(ctx);
     }
-
-    ctx.canvas->restore();
 }
 
 static SkRRect make_rrect(SkRect rect, float tl, float tr, float br, float bl)

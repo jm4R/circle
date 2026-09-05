@@ -29,11 +29,13 @@ void flickable::render(gfx::context& ctx)
         return;
     }
 
+    ctx.canvas->save();
+    ctx.canvas->translate(x, y);
+
     draw(ctx);
 
     ctx.canvas->save();
-    ctx.canvas->clipRect(
-        SkRect::MakeXYWH(render_x(), render_y(), width, height));
+    ctx.canvas->clipRect(SkRect::MakeXYWH(0, 0, width, height));
     ctx.canvas->translate(-static_cast<float>(*content_x),
                           -static_cast<float>(*content_y));
 
@@ -42,6 +44,7 @@ void flickable::render(gfx::context& ctx)
         child->render(ctx);
     }
 
+    ctx.canvas->restore();
     ctx.canvas->restore();
 }
 

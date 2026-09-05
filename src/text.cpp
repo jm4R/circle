@@ -71,9 +71,6 @@ void text::draw(gfx::context ctx)
     paint.setColor(SkColorSetARGB(c.a, c.r, c.g, c.b));
     paint.setAntiAlias(true);
 
-    ctx.canvas->save();
-    ctx.canvas->translate(render_x(), render_y());
-
     const auto& str = *value;
     float y = baseline;
     for (const auto& ln : lines_)
@@ -103,8 +100,6 @@ void text::draw(gfx::context ctx)
 
         y += line_height;
     }
-
-    ctx.canvas->restore();
 }
 
 void text::recalculate_size()

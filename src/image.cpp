@@ -50,11 +50,8 @@ void image::draw(gfx::context ctx)
     SkPaint paint;
     paint.setAntiAlias(true);
 
-    ctx.canvas->save();
-    ctx.canvas->translate(render_x(), render_y());
     ctx.canvas->drawImageRect(img.get(), srcRect, dstRect, SkSamplingOptions(),
                               &paint, SkCanvas::kStrict_SrcRectConstraint);
-    ctx.canvas->restore();
 }
 
 void image::load(gfx::context ctx)
