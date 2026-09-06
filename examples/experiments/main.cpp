@@ -110,6 +110,42 @@ int main(int argc, char* args[])
     r2_shadow->color = argb(0x70000000);
     r2_shadow->z = 1;
 
+    auto add_shadow_card = [&](unit x, unit y, unit blur, unit spread,
+                                unit offset_y, const std::string& label) {
+        auto shadow = window.content_item->add<rectangular_shadow>();
+        shadow->x = x;
+        shadow->y = y;
+        shadow->width = 120;
+        shadow->height = 52;
+        shadow->radius = 12;
+        shadow->blur = blur;
+        shadow->spread = spread;
+        shadow->offset_y = offset_y;
+        shadow->color = argb(0x65000000);
+        shadow->z = 3;
+
+        auto card = window.content_item->add<rectangle>();
+        card->x = x;
+        card->y = y;
+        card->width = 120;
+        card->height = 52;
+        card->radius = 12;
+        card->color = 0xf7f7f7;
+        card->border_color = 0xd6d6d6;
+        card->border_width = 1;
+        card->z = 4;
+
+        auto caption = card->add<text>();
+        caption->anchors.center_in(card);
+        caption->value = label;
+        caption->color = 0x202020;
+        caption->font.pixel_size = 14;
+    };
+
+    add_shadow_card(36, 312, 10, 0, 4, "small");
+    add_shadow_card(184, 312, 24, 3, 8, "soft");
+    add_shadow_card(332, 312, 36, 8, 14, "spread");
+
     window.show();
     app.exec();
     return 0;
