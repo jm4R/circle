@@ -16,6 +16,7 @@ add_library(circle-core STATIC
     mouse_area.cpp
     object.cpp
     positioner.cpp
+    rectangular_shadow.cpp
     rectangle.cpp
     row.cpp
     flickable.cpp
@@ -56,6 +57,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/repeater.hpp
     ${circle_include_dir}/object.hpp
     ${circle_include_dir}/positioner.hpp
+    ${circle_include_dir}/rectangular_shadow.hpp
     ${circle_include_dir}/rectangle.hpp
     ${circle_include_dir}/row.hpp
     ${circle_include_dir}/scroll_area.hpp
