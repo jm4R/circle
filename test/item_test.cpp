@@ -1,5 +1,11 @@
 #include <circle/item.hpp>
+#include <circle/rectangle.hpp>
 #include <circle/row.hpp>
+
+#include <include/core/SkCanvas.h>
+#include <include/core/SkColor.h>
+#include <include/core/SkImageInfo.h>
+#include <include/core/SkSurface.h>
 
 #include <catch2/catch.hpp>
 
@@ -49,6 +55,7 @@ TEST_CASE("scale defaults to 1 and does not affect layout geometry")
     auto it = make_ptr<item>();
     REQUIRE(it->scale == 1.0f);
     REQUIRE(it->rotation == 0.0f);
+    REQUIRE(it->opacity == 1.0f);
     REQUIRE(it->transform_origin == item::center);
 
     it->x = 10;
@@ -57,6 +64,7 @@ TEST_CASE("scale defaults to 1 and does not affect layout geometry")
     it->height = 50;
     it->scale = 2.0f;
     it->rotation = 45.0f;
+    it->opacity = 0.5f;
     it->transform_origin = item::top_left;
 
     REQUIRE(it->x == 10);
@@ -83,6 +91,7 @@ TEST_CASE("scale does not affect anchored siblings")
 
     a->scale = 3.0f;
     a->rotation = 90.0f;
+    a->opacity = 0.25f;
 
     REQUIRE(b->x == 50);
 }
@@ -93,6 +102,23 @@ class hit_item : public item
 public:
     bool is_mouse_target() const override { return true; }
 };
+
+SkColor render_pixel(item& root, int x, int y)
+{
+    auto surface = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(100, 100));
+    REQUIRE(surface);
+    surface->getCanvas()->clear(SK_ColorWHITE);
+
+    gfx::context ctx;
+    ctx.canvas = surface->getCanvas();
+    ctx.surface = surface.get();
+    root.render(ctx);
+
+    SkColor pixel{};
+    const auto info = SkImageInfo::MakeN32Premul(1, 1);
+    REQUIRE(surface->readPixels(info, &pixel, sizeof(pixel), x, y));
+    return pixel;
+}
 } // namespace
 
 TEST_CASE("find_mouse_target accounts for scale and origin")
@@ -158,6 +184,75 @@ TEST_CASE("find_mouse_target composes ancestor scale")
 
     REQUIRE(root->find_mouse_target(90, 90) == child.get());
     REQUIRE(root->find_mouse_target(60, 60) == nullptr);
+}
+
+TEST_CASE("opacity does not affect mouse targeting")
+{
+    auto root = make_ptr<item>();
+    root->width = 100;
+    root->height = 100;
+
+    auto child = make_ptr<hit_item>();
+    root->add(child);
+    child->width = 20;
+    child->height = 20;
+    child->opacity = 0.0f;
+
+    REQUIRE(root->find_mouse_target(10, 10) == child.get());
+}
+
+TEST_CASE("opacity combines with color alpha")
+{
+    auto root = make_ptr<item>();
+    root->width = 100;
+    root->height = 100;
+
+    auto rect = make_ptr<rectangle>();
+    root->add(rect);
+    rect->width = 100;
+    rect->height = 100;
+    rect->color = color{255, 0, 0, 128};
+    rect->opacity = 0.5f;
+
+    const SkColor pixel = render_pixel(*root, 10, 10);
+    REQUIRE(SkColorGetR(pixel) >= 250);
+    REQUIRE(SkColorGetG(pixel) >= 185);
+    REQUIRE(SkColorGetG(pixel) <= 195);
+    REQUIRE(SkColorGetB(pixel) >= 185);
+    REQUIRE(SkColorGetB(pixel) <= 195);
+}
+
+TEST_CASE("inherited opacity is applied per item like QML")
+{
+    auto root = make_ptr<item>();
+    root->width = 100;
+    root->height = 100;
+
+    auto parent = make_ptr<item>();
+    root->add(parent);
+    parent->width = 100;
+    parent->height = 100;
+    parent->opacity = 0.5f;
+
+    auto red = make_ptr<rectangle>();
+    parent->add(red);
+    red->width = 80;
+    red->height = 80;
+    red->color = color{255, 0, 0};
+
+    auto blue = make_ptr<rectangle>();
+    parent->add(blue);
+    blue->x = 20;
+    blue->y = 20;
+    blue->width = 80;
+    blue->height = 80;
+    blue->color = color{0, 0, 255};
+
+    const SkColor red_only = render_pixel(*root, 10, 10);
+    const SkColor overlap = render_pixel(*root, 30, 30);
+
+    REQUIRE(SkColorGetG(overlap) < SkColorGetG(red_only) - 40);
+    REQUIRE(SkColorGetB(overlap) < 250);
 }
 
 TEST_CASE("polish_tree drains an item rescheduled by an earlier sibling")

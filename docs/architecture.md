@@ -106,7 +106,7 @@ object
 Core visual item. Every element in the UI tree is an `item`.
 
 **Properties:** `x`, `y`, `width`, `height`, `implicit_width`,
-`implicit_height`, `scale{1.0f}`, `rotation{0.0f}`,
+`implicit_height`, `scale{1.0f}`, `rotation{0.0f}`, `opacity{1.0f}`,
 `transform_origin{center}`,
 `visible{true}`, `enabled{true}`, `focus`, `parent` (tracking_ptr)
 
@@ -220,6 +220,20 @@ void item::apply_transform(gfx::context& ctx) const
 visual — they never feed back into `width`/`height`/`x`/`y`, so
 `anchors` and `positioner` are completely unaffected by a transformed item
 (a scaled or rotated child never pushes its anchored siblings).
+
+**Opacity:**
+
+`opacity` is a visual property in the `0.0f..1.0f` range. Rendering carries
+an effective opacity in `gfx::context`, multiplying each item's local opacity
+with its parent's effective opacity before drawing the item and recursing into
+children. Component `draw()` methods multiply their own paint alpha by that
+effective value, so local color alpha composes naturally with `Item.opacity`.
+
+This mirrors QML's non-layered opacity behavior: inherited opacity is applied
+to each item individually, not by rendering the whole subtree into one opacity
+layer. That distinction matters when sibling children overlap. Like `scale`
+and `rotation`, `opacity` never feeds back into `width`/`height`/`x`/`y`,
+`anchors`, or `positioner`, and `opacity == 0` does not disable hit-testing.
 
 `flickable` does not duplicate this transform: its own `render()` calls the
 same `apply_transform()` before clipping and offsetting children by
@@ -1035,7 +1049,6 @@ redraw() (unconditional) →
   rendering and mouse event delivery to the item's bounds. Arbitrary shape
   masking (e.g. rounded-rect clip) is not supported.
 
-- **Opacity** — no per-item alpha compositing. Only `color.a` on `rectangle`.
 
 - **State machine / transitions** — no declarative state/transition system.
 

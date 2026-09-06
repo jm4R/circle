@@ -27,8 +27,8 @@ item::item() : anchors{tracking_from(this)}
     width = BIND_EQ(implicit_width);
     height = BIND_EQ(implicit_height);
 
-    redraw_on(x, y, width, height, scale, rotation, transform_origin, visible,
-              enabled, clip);
+    redraw_on(x, y, width, height, scale, rotation, opacity, transform_origin,
+              visible, enabled, clip);
     z.value_changed().connect([this] {
         if (parent)
         {
@@ -234,7 +234,12 @@ void item::render(gfx::context& ctx)
         ensure_polished();
         ctx.canvas->save();
         apply_transform(ctx);
-        draw(ctx);
+
+        gfx::context item_ctx = ctx;
+        item_ctx.opacity = gfx::clamp_opacity(ctx.opacity) *
+                           gfx::clamp_opacity(*opacity);
+
+        draw(item_ctx);
         cleanup_children();
         if (clip)
         {
@@ -243,7 +248,7 @@ void item::render(gfx::context& ctx)
         }
         for (auto& child : children_)
         {
-            child->render(ctx);
+            child->render(item_ctx);
         }
         if (clip)
         {

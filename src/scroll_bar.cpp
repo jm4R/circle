@@ -149,7 +149,8 @@ void scroll_bar::draw(gfx::context ctx)
 
     SkPaint paint;
     const auto c = (*pressed || *active) ? *bar_color_active : *bar_color;
-    paint.setColor(SkColorSetARGB(c.a, c.r, c.g, c.b));
+    paint.setColor(SkColorSetARGB(gfx::apply_opacity(c.a, ctx.opacity),
+                                  c.r, c.g, c.b));
     paint.setAntiAlias(true);
 
     SkRRect rrect;

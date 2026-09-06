@@ -75,6 +75,7 @@ COMPONENT(rectangle, list_panel)
                 obj.font.pixel_size = 32;
                 obj.scale = 0.5f;
                 obj.rotation = 90.f;
+                obj.opacity = 0.2f;
             };
         }
     }

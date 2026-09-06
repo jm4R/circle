@@ -22,7 +22,26 @@ struct context
     SDL_Texture* texture{};
     SkCanvas* canvas{};
     SkSurface* surface{};
+    float opacity{1.0f};
 };
+
+inline float clamp_opacity(float opacity)
+{
+    if (!(opacity > 0.0f))
+    {
+        return 0.0f;
+    }
+    if (opacity >= 1.0f)
+    {
+        return 1.0f;
+    }
+    return opacity;
+}
+
+inline std::uint8_t apply_opacity(std::uint8_t alpha, float opacity)
+{
+    return static_cast<std::uint8_t>(alpha * clamp_opacity(opacity) + 0.5f);
+}
 
 struct window_context : public context
 {

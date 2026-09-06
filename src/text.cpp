@@ -68,7 +68,8 @@ void text::draw(gfx::context ctx)
     const float baseline = -metrics.fAscent;
 
     SkPaint paint;
-    paint.setColor(SkColorSetARGB(c.a, c.r, c.g, c.b));
+    paint.setColor(SkColorSetARGB(gfx::apply_opacity(c.a, ctx.opacity),
+                                  c.r, c.g, c.b));
     paint.setAntiAlias(true);
 
     const auto& str = *value;

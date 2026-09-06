@@ -42,6 +42,7 @@ public: /*properties*/
     property<unit> implicit_height{0};
     property<float> scale{1.0f};
     property<float> rotation{0.0f};
+    property<float> opacity{1.0f};
     property<transform_origin_t> transform_origin{center};
     property<int> z{0};
     property<bool> visible{true};

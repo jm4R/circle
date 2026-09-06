@@ -256,6 +256,7 @@ TEST_CASE("positioners ignore child visual transforms")
 
     a->scale = 3.0f;
     a->rotation = 90.0f;
+    a->opacity = 0.25f;
     a->transform_origin = item::top_left;
     r->polish_tree();
 

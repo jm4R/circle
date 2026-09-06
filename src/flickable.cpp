@@ -32,19 +32,23 @@ void flickable::render(gfx::context& ctx)
     ctx.canvas->save();
     apply_transform(ctx);
 
-    draw(ctx);
+    gfx::context item_ctx = ctx;
+    item_ctx.opacity = gfx::clamp_opacity(ctx.opacity) *
+                       gfx::clamp_opacity(*opacity);
 
-    ctx.canvas->save();
-    ctx.canvas->clipRect(SkRect::MakeXYWH(0, 0, width, height));
-    ctx.canvas->translate(-static_cast<float>(*content_x),
-                          -static_cast<float>(*content_y));
+    draw(item_ctx);
+
+    item_ctx.canvas->save();
+    item_ctx.canvas->clipRect(SkRect::MakeXYWH(0, 0, width, height));
+    item_ctx.canvas->translate(-static_cast<float>(*content_x),
+                             -static_cast<float>(*content_y));
 
     for (auto& child : children())
     {
-        child->render(ctx);
+        child->render(item_ctx);
     }
 
-    ctx.canvas->restore();
+    item_ctx.canvas->restore();
     ctx.canvas->restore();
 }
 

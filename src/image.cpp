@@ -48,6 +48,7 @@ void image::draw(gfx::context ctx)
     const auto dstRect = SkRect::MakeWH(width, height);
 
     SkPaint paint;
+    paint.setAlphaf(gfx::clamp_opacity(ctx.opacity));
     paint.setAntiAlias(true);
 
     ctx.canvas->drawImageRect(img.get(), srcRect, dstRect, SkSamplingOptions(),

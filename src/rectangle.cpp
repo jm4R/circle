@@ -111,7 +111,8 @@ void rectangle::draw_inside_color(gfx::context ctx)
 {
     auto paint = SkPaint{};
     paint.setAntiAlias(antialiasing);
-    paint.setARGB(color->a, color->r, color->g, color->b);
+    paint.setARGB(gfx::apply_opacity(color->a, ctx.opacity), color->r, color->g,
+                  color->b);
     paint.setStyle(SkPaint::kFill_Style);
 
     const auto bw = static_cast<float>(border_width);
@@ -137,6 +138,7 @@ void rectangle::draw_inside_gradient(gfx::context ctx)
 
     auto paint = SkPaint{};
     paint.setShader(impl_->cached_gradient_shader);
+    paint.setAlphaf(gfx::clamp_opacity(ctx.opacity));
     paint.setAntiAlias(antialiasing);
 
     const auto rect = SkRect::MakeXYWH(bw, bw, rect_w, rect_h);
@@ -166,8 +168,8 @@ void rectangle::draw_border(gfx::context ctx)
 
     auto paint = SkPaint{};
     paint.setAntiAlias(antialiasing);
-    paint.setARGB(border_color->a, border_color->r, border_color->g,
-                  border_color->b);
+    paint.setARGB(gfx::apply_opacity(border_color->a, ctx.opacity),
+                  border_color->r, border_color->g, border_color->b);
     paint.setStyle(SkPaint::kFill_Style);
 
     ctx.canvas->save();

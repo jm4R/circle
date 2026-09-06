@@ -136,7 +136,8 @@ void text_edit::draw(gfx::context ctx)
         const float sel_right = measure_to(static_cast<std::size_t>(hi));
 
         SkPaint sel_paint;
-        sel_paint.setColor(SkColorSetARGB(80, 74, 159, 255));
+        sel_paint.setColor(SkColorSetARGB(gfx::apply_opacity(80, ctx.opacity),
+                                          74, 159, 255));
         sel_paint.setAntiAlias(false);
         ctx.canvas->drawRect(
             SkRect::MakeLTRB(sel_left, 0, sel_right, line_height), sel_paint);
@@ -145,7 +146,8 @@ void text_edit::draw(gfx::context ctx)
     // draw text
     const auto& str = *value;
     SkPaint text_paint;
-    text_paint.setColor(SkColorSetARGB(c.a, c.r, c.g, c.b));
+    text_paint.setColor(SkColorSetARGB(gfx::apply_opacity(c.a, ctx.opacity),
+                                       c.r, c.g, c.b));
     text_paint.setAntiAlias(true);
     if (!str.empty())
     {
@@ -163,7 +165,8 @@ void text_edit::draw(gfx::context ctx)
             std::max(top + 1.0f, std::ceil(line_height) - 2.0f);
 
         SkPaint caret_paint;
-        caret_paint.setColor(SkColorSetARGB(200, c.r, c.g, c.b));
+        caret_paint.setColor(SkColorSetARGB(gfx::apply_opacity(200, ctx.opacity),
+                                            c.r, c.g, c.b));
         caret_paint.setAntiAlias(false);
         caret_paint.setStrokeWidth(1.0f);
         ctx.canvas->drawLine(x, top, x, bottom, caret_paint);
