@@ -241,6 +241,30 @@ TEST_CASE("positioner adopts its children's size")
     }
 }
 
+TEST_CASE("positioners ignore child visual transforms")
+{
+    auto r = make_ptr<counting_row>();
+    r->spacing = 10;
+
+    auto a = make_box(20, 5);
+    auto b = make_box(30, 7);
+    r->add(a);
+    r->add(b);
+
+    r->polish_tree();
+    REQUIRE(r->repositions == 1);
+
+    a->scale = 3.0f;
+    a->rotation = 90.0f;
+    a->transform_origin = item::top_left;
+    r->polish_tree();
+
+    REQUIRE(r->repositions == 1);
+    REQUIRE(b->x == 30);
+    REQUIRE(r->width == 60);
+    REQUIRE(r->height == 7);
+}
+
 TEST_CASE("repeater keeps model order among the target's other children")
 {
     auto r = make_ptr<row>();

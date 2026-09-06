@@ -106,7 +106,8 @@ object
 Core visual item. Every element in the UI tree is an `item`.
 
 **Properties:** `x`, `y`, `width`, `height`, `implicit_width`,
-`implicit_height`, `scale{1.0f}`, `transform_origin{center}`,
+`implicit_height`, `scale{1.0f}`, `rotation{0.0f}`,
+`transform_origin{center}`,
 `visible{true}`, `enabled{true}`, `focus`, `parent` (tracking_ptr)
 
 `width` / `height` fall back to `implicit_width` / `implicit_height` when not
@@ -186,31 +187,39 @@ re-registers all of them.
 - `redraw()` — walks up to window, calls `window::request_update()`
 - `redraw_on(props...)` — convenience: connects `value_changed` → `invalidate + redraw`
 
-**Transform (`scale` / `transform_origin`):**
+**Transform (`scale` / `rotation` / `transform_origin`):**
 
-Position and scale are nested `SkCanvas` transforms, not absolute
+Position, scale, and rotation are nested `SkCanvas` transforms, not absolute
 coordinates: `item::render()` wraps `draw()` and the children loop in
 `canvas->save()` / `apply_transform(ctx)` / `canvas->restore()`, so a child
 never computes its own screen position — it only ever draws in its parent's
 already-transformed local space.
 
 ```cpp
+SkMatrix item::transform_matrix() const
+{
+    SkMatrix matrix;
+    matrix.preTranslate(x, y);
+    const auto [ox, oy] = origin_offset();   // derived from transform_origin
+    matrix.preTranslate(ox, oy);
+    matrix.preRotate(rotation);              // degrees, clockwise
+    matrix.preScale(scale, scale);
+    matrix.preTranslate(-ox, -oy);
+    return matrix;
+}
+
 void item::apply_transform(gfx::context& ctx) const
 {
-    ctx.canvas->translate(x, y);
-    const auto [ox, oy] = origin_offset();   // derived from transform_origin
-    ctx.canvas->translate(ox, oy);
-    ctx.canvas->scale(scale, scale);
-    ctx.canvas->translate(-ox, -oy);
+    ctx.canvas->concat(transform_matrix());
 }
 ```
 
 `transform_origin_t` mirrors QML's `Item.TransformOrigin`: `top_left`, `top`,
 `top_right`, `left`, `center` (default), `right`, `bottom_left`, `bottom`,
-`bottom_right`. Both properties are purely visual — they never feed back into
-`width`/`height`/`x`/`y`, so `anchors` and `positioner` are completely
-unaffected by a scaled item (a scaled child never pushes its anchored
-siblings).
+`bottom_right`. `scale`, `rotation`, and `transform_origin` are purely
+visual — they never feed back into `width`/`height`/`x`/`y`, so
+`anchors` and `positioner` are completely unaffected by a transformed item
+(a scaled or rotated child never pushes its anchored siblings).
 
 `flickable` does not duplicate this transform: its own `render()` calls the
 same `apply_transform()` before clipping and offsetting children by
@@ -236,7 +245,7 @@ instead of walking accumulated absolute coordinates:
   own local coordinates. Used by `text_edit` (click → cursor index) and
   `scroll_bar` (drag thumb) instead of manual pixel arithmetic.
 - `find_mouse_target()` recurses top-down using the same two primitives, so a
-  single tree walk correctly accounts for every ancestor's scale, origin, and
+  single tree walk correctly accounts for every ancestor's scale, rotation, origin, and
   (for `flickable`) scroll offset.
 
 ---
@@ -1010,13 +1019,13 @@ redraw() (unconditional) →
   deferred polishing coalesces a batch of insertions into a single O(n)
   `reposition()` pass.
 
-- **`flickable`'s drag/wheel delta ignores scale** — `flickable::on_event()`
+- **`flickable`'s drag/wheel delta ignores item transforms** — `flickable::on_event()`
   computes panning deltas directly in device pixels
   (`ev.sdl->motion.x - drag_last_x_`), not through `map_to_local()`. If the
-  flickable itself or an ancestor has `scale != 1`, dragging moves
+  flickable itself or an ancestor is scaled or rotated, dragging moves
   `content_x`/`content_y` at the wrong rate relative to what's on screen.
   Hit-testing and click/drag *position* (via `map_to_local`) are already
-  scale-correct — only this delta computation is not.
+  transform-correct — only this delta computation is not.
 
 ---
 

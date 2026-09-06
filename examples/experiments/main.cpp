@@ -74,6 +74,7 @@ COMPONENT(rectangle, list_panel)
                 obj.color = 0xbbbbbb;
                 obj.font.pixel_size = 32;
                 obj.scale = 0.5f;
+                obj.rotation = 90.f;
             };
         }
     }

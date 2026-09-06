@@ -48,6 +48,7 @@ TEST_CASE("scale defaults to 1 and does not affect layout geometry")
 {
     auto it = make_ptr<item>();
     REQUIRE(it->scale == 1.0f);
+    REQUIRE(it->rotation == 0.0f);
     REQUIRE(it->transform_origin == item::center);
 
     it->x = 10;
@@ -55,6 +56,7 @@ TEST_CASE("scale defaults to 1 and does not affect layout geometry")
     it->width = 100;
     it->height = 50;
     it->scale = 2.0f;
+    it->rotation = 45.0f;
     it->transform_origin = item::top_left;
 
     REQUIRE(it->x == 10);
@@ -80,6 +82,7 @@ TEST_CASE("scale does not affect anchored siblings")
     b->anchors.set_left(a, anchors::right);
 
     a->scale = 3.0f;
+    a->rotation = 90.0f;
 
     REQUIRE(b->x == 50);
 }
@@ -111,6 +114,25 @@ TEST_CASE("find_mouse_target accounts for scale and origin")
     REQUIRE(root->find_mouse_target(65, 65) == child.get());
     REQUIRE(root->find_mouse_target(100, 100) == child.get());
     REQUIRE(root->find_mouse_target(150, 150) == nullptr);
+}
+
+TEST_CASE("find_mouse_target accounts for rotation and origin")
+{
+    auto root = make_ptr<item>();
+    root->width = 200;
+    root->height = 200;
+
+    auto child = make_ptr<hit_item>();
+    root->add(child);
+    child->x = 50;
+    child->y = 50;
+    child->width = 20;
+    child->height = 10;
+    child->transform_origin = item::top_left;
+    child->rotation = 90.0f;
+
+    REQUIRE(root->find_mouse_target(45, 60) == child.get());
+    REQUIRE(root->find_mouse_target(60, 55) == nullptr);
 }
 
 TEST_CASE("find_mouse_target composes ancestor scale")

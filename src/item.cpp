@@ -3,6 +3,7 @@
 #include <circle/window.hpp>
 
 #include <include/core/SkCanvas.h>
+#include <include/core/SkMatrix.h>
 #include <include/core/SkRect.h>
 
 #include <algorithm>
@@ -26,8 +27,8 @@ item::item() : anchors{tracking_from(this)}
     width = BIND_EQ(implicit_width);
     height = BIND_EQ(implicit_height);
 
-    redraw_on(x, y, width, height, scale, transform_origin, visible, enabled,
-              clip);
+    redraw_on(x, y, width, height, scale, rotation, transform_origin, visible,
+              enabled, clip);
     z.value_changed().connect([this] {
         if (parent)
         {
@@ -179,13 +180,23 @@ window* item::window()
     return parent ? parent->window() : nullptr;
 }
 
+SkMatrix item::transform_matrix() const
+{
+    SkMatrix matrix;
+    matrix.preTranslate(static_cast<float>(*x), static_cast<float>(*y));
+
+    const auto [ox, oy] = origin_offset();
+    matrix.preTranslate(ox, oy);
+    matrix.preRotate(*rotation);
+    matrix.preScale(*scale, *scale);
+    matrix.preTranslate(-ox, -oy);
+
+    return matrix;
+}
+
 void item::apply_transform(gfx::context& ctx) const
 {
-    ctx.canvas->translate(x, y);
-    const auto [ox, oy] = origin_offset();
-    ctx.canvas->translate(ox, oy);
-    ctx.canvas->scale(scale, scale);
-    ctx.canvas->translate(-ox, -oy);
+    ctx.canvas->concat(transform_matrix());
 }
 
 std::pair<float, float> item::origin_offset() const
@@ -244,16 +255,15 @@ void item::render(gfx::context& ctx)
 
 std::pair<float, float> item::to_local(float parent_x, float parent_y) const
 {
-    const auto [ox, oy] = origin_offset();
-    float lx = parent_x - static_cast<float>(*x) - ox;
-    float ly = parent_y - static_cast<float>(*y) - oy;
-    const float s = *scale;
-    if (s != 0.0f)
+    const auto inverse = transform_matrix().invert();
+    if (!inverse)
     {
-        lx /= s;
-        ly /= s;
+        return {parent_x - static_cast<float>(*x),
+                parent_y - static_cast<float>(*y)};
     }
-    return {lx + ox, ly + oy};
+
+    const SkPoint local = inverse->mapPoint({parent_x, parent_y});
+    return {local.x(), local.y()};
 }
 
 std::pair<float, float> item::to_children_space(float local_x,

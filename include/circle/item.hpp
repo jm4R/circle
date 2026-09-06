@@ -9,6 +9,8 @@
 
 #include <utility>
 
+class SkMatrix;
+
 namespace circle {
 
 class item;
@@ -39,6 +41,7 @@ public: /*properties*/
     property<unit> implicit_width{0};
     property<unit> implicit_height{0};
     property<float> scale{1.0f};
+    property<float> rotation{0.0f};
     property<transform_origin_t> transform_origin{center};
     property<int> z{0};
     property<bool> visible{true};
@@ -98,12 +101,12 @@ public:
 
     // Maps a point from device/window space into this item's local
     // (0,0..width,height) space, accounting for every ancestor's
-    // translation and scale. Used by items that need actual local
+    // translation, rotation, and scale. Used by items that need actual local
     // coordinates (e.g. click position), not just a hit-test boolean.
     std::pair<float, float> map_to_local(float device_x, float device_y) const;
 
 protected:
-    // Translates by (x, y), then scales around transform_origin. Callers
+    // Applies x/y and the visual transform around transform_origin. Callers
     // must pair this with canvas->save()/restore().
     void apply_transform(gfx::context& ctx) const;
 
@@ -147,6 +150,7 @@ private:
     bool children_dirty_{false};
     bool polish_needed_{false};
 
+    SkMatrix transform_matrix() const;
     std::pair<float, float> origin_offset() const;
     std::pair<float, float> to_local(float parent_x, float parent_y) const;
     bool contains_local(float local_x, float local_y) const;
