@@ -83,6 +83,7 @@ Non-copyable, non-movable.
 object
 ├── item              — visual tree node
 │   ├── rectangle
+│   ├── rectangular_shadow
 │   ├── text
 │   ├── text_edit
 │   ├── image
@@ -220,6 +221,21 @@ void item::apply_transform(gfx::context& ctx) const
 visual — they never feed back into `width`/`height`/`x`/`y`, so
 `anchors` and `positioner` are completely unaffected by a transformed item
 (a scaled or rotated child never pushes its anchored siblings).
+
+**Rectangular shadows:**
+
+`rectangular_shadow` mirrors Qt 6 `QtQuick.Effects.RectangularShadow`: it is a separate visual item, not a group of `rectangle` properties. It draws only a rounded-rectangle shadow using `color`, `blur`, `spread`, `radius`, and `offset_x`/`offset_y`. Typical usage is to place it as a sibling below the visual rectangle and bind its geometry and radius to that rectangle:
+
+```cpp
+auto shadow = root->add<rectangular_shadow>();
+shadow->anchors.fill(panel);
+shadow->radius = BIND_EQ(panel->radius);
+shadow->blur = 24;
+shadow->spread = 4;
+shadow->offset_y = 8;
+```
+
+Like QML `RectangularShadow`, this is a fast path for rectangular or rounded-rectangular shadows. It does not render a source item, does not affect layout geometry, and does not participate in hit-testing. Shadows for arbitrary item shapes such as `text`, `image`, or whole subtrees belong to a future `MultiEffect`-like source effect backed by an offscreen item layer. The `cached` property is present for API compatibility with that direction; the first implementation renders directly and does not cache a shadow texture.
 
 **Opacity:**
 

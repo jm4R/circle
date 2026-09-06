@@ -2,6 +2,7 @@
 #include <circle/declarative.hpp>
 #include <circle/mouse_area.hpp>
 #include <circle/rectangle.hpp>
+#include <circle/rectangular_shadow.hpp>
 #include <circle/repeater.hpp>
 #include <circle/row.hpp>
 #include <circle/text.hpp>
@@ -97,6 +98,17 @@ int main(int argc, char* args[])
     //r2->width = 300;
     r2->height = 200;
     r2->anchors.center_in(r2->parent);
+    r2->radius = 10;
+    r2->z = 2;
+
+    auto r2_shadow = window.content_item->add<rectangular_shadow>();
+    r2_shadow->anchors.fill(r2);
+    r2_shadow->radius = BIND_EQ(r2->radius);
+    r2_shadow->blur = 24;
+    r2_shadow->spread = 4;
+    r2_shadow->offset_y = 8;
+    r2_shadow->color = argb(0x70000000);
+    r2_shadow->z = 1;
 
     window.show();
     app.exec();
