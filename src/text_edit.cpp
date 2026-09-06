@@ -197,7 +197,7 @@ void text_edit::on_event(const event& ev)
     {
         SkFont skFont(sk_ref_sp(f.typeface), f.size);
         const float click_x =
-            ev.sdl->button.x - static_cast<float>(render_x());
+            map_to_local(ev.sdl->button.x, ev.sdl->button.y).first;
         std::size_t best = 0;
         float best_dist = std::abs(click_x);
         for (std::size_t i = 1; i <= text.size(); ++i)

@@ -63,15 +63,14 @@ void scroll_bar::on_event(const event& ev)
         if (!contains_point(mx, my))
             return;
 
-        const float rx = render_x();
-        const float ry = render_y();
+        const auto [lx, ly] = map_to_local(mx, my);
         const float track = is_vertical ? static_cast<float>(*height)
                                         : static_cast<float>(*width);
         const float vs = visual_size();
         const float vp = visual_position();
         const float thumb_start = vp * track;
         const float thumb_len = vs * track;
-        const float local = is_vertical ? (my - ry) : (mx - rx);
+        const float local = is_vertical ? ly : lx;
 
         if (local >= thumb_start && local <= thumb_start + thumb_len)
         {
@@ -87,13 +86,10 @@ void scroll_bar::on_event(const event& ev)
     }
     else if (ev.sdl->type == SDL_EVENT_MOUSE_MOTION && pressed)
     {
-        const float rx = render_x();
-        const float ry = render_y();
+        const auto [lx, ly] = map_to_local(ev.sdl->motion.x, ev.sdl->motion.y);
         const float track = is_vertical ? static_cast<float>(*height)
                                         : static_cast<float>(*width);
-        const float local = is_vertical
-                                ? (ev.sdl->motion.y - ry)
-                                : (ev.sdl->motion.x - rx);
+        const float local = is_vertical ? ly : lx;
         update_position_from_thumb(local, track);
     }
     else if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_UP)

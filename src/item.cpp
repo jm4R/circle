@@ -242,12 +242,48 @@ void item::render(gfx::context& ctx)
     }
 }
 
+std::pair<float, float> item::to_local(float parent_x, float parent_y) const
+{
+    const auto [ox, oy] = origin_offset();
+    float lx = parent_x - static_cast<float>(*x) - ox;
+    float ly = parent_y - static_cast<float>(*y) - oy;
+    const float s = *scale;
+    if (s != 0.0f)
+    {
+        lx /= s;
+        ly /= s;
+    }
+    return {lx + ox, ly + oy};
+}
+
+std::pair<float, float> item::to_children_space(float local_x,
+                                                 float local_y) const
+{
+    return {local_x, local_y};
+}
+
+std::pair<float, float> item::map_to_local(float device_x, float device_y) const
+{
+    if (!parent)
+    {
+        return to_local(device_x, device_y);
+    }
+    const auto [plx, ply] = parent->map_to_local(device_x, device_y);
+    const auto [cx, cy] = parent->to_children_space(plx, ply);
+    return to_local(cx, cy);
+}
+
+bool item::contains_local(float local_x, float local_y) const
+{
+    return local_x >= 0.0f && local_y >= 0.0f &&
+           local_x < static_cast<float>(*width) &&
+           local_y < static_cast<float>(*height);
+}
+
 bool item::contains_point(float abs_x, float abs_y) const
 {
-    const auto rx = render_x();
-    const auto ry = render_y();
-    return abs_x >= rx && abs_y >= ry && abs_x < rx + width &&
-           abs_y < ry + height;
+    const auto [lx, ly] = map_to_local(abs_x, abs_y);
+    return contains_local(lx, ly);
 }
 
 bool item::is_mouse_target() const
@@ -255,14 +291,16 @@ bool item::is_mouse_target() const
     return false;
 }
 
-item* item::find_mouse_target(float abs_x, float abs_y)
+item* item::find_mouse_target(float parent_x, float parent_y)
 {
     if (!visible)
     {
         return nullptr;
     }
 
-    if (clip && !contains_point(abs_x, abs_y))
+    const auto [lx, ly] = to_local(parent_x, parent_y);
+
+    if (clip && !contains_local(lx, ly))
     {
         return nullptr;
     }
@@ -270,15 +308,16 @@ item* item::find_mouse_target(float abs_x, float abs_y)
     ensure_polished();
     cleanup_children();
 
+    const auto [cx, cy] = to_children_space(lx, ly);
     for (auto it = children_.rbegin(); it != children_.rend(); ++it)
     {
-        if (auto* target = (*it)->find_mouse_target(abs_x, abs_y))
+        if (auto* target = (*it)->find_mouse_target(cx, cy))
         {
             return target;
         }
     }
 
-    if (is_mouse_target() && contains_point(abs_x, abs_y))
+    if (is_mouse_target() && contains_local(lx, ly))
     {
         return this;
     }

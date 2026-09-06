@@ -3,6 +3,8 @@
 #include <circle/item.hpp>
 #include <circle/reactive/property.hpp>
 
+#include <utility>
+
 namespace circle {
 
 class flickable : public item
@@ -22,6 +24,8 @@ public:
 protected:
     void on_event(const event& ev) override;
     void draw(gfx::context ctx) override;
+    std::pair<float, float> to_children_space(float local_x,
+                                              float local_y) const override;
 
 private:
     bool can_scroll_horizontally() const;

@@ -96,10 +96,22 @@ public:
     virtual bool is_mouse_target() const;
     item* find_mouse_target(float abs_x, float abs_y);
 
+    // Maps a point from device/window space into this item's local
+    // (0,0..width,height) space, accounting for every ancestor's
+    // translation and scale. Used by items that need actual local
+    // coordinates (e.g. click position), not just a hit-test boolean.
+    std::pair<float, float> map_to_local(float device_x, float device_y) const;
+
 protected:
     // Translates by (x, y), then scales around transform_origin. Callers
     // must pair this with canvas->save()/restore().
     void apply_transform(gfx::context& ctx) const;
+
+    // Maps a point from this item's own local space into the space its
+    // children's x/y are defined in. Identity for a plain item; flickable
+    // overrides this to add its content_x/content_y scroll offset.
+    virtual std::pair<float, float> to_children_space(float local_x,
+                                                       float local_y) const;
 
     virtual void draw(gfx::context ctx);
     virtual void invalidate();
@@ -115,30 +127,6 @@ protected:
     void redraw();
 
 protected:
-    unit render_x() const
-    {
-        if (parent)
-        {
-            return parent->render_x() + x;
-        }
-        else
-        {
-            return x;
-        }
-    }
-
-    unit render_y() const
-    {
-        if (parent)
-        {
-            return parent->render_y() + y;
-        }
-        else
-        {
-            return y;
-        }
-    }
-
     template <typename... T>
     void redraw_on(const property<T>&... properties)
     {
@@ -160,6 +148,8 @@ private:
     bool polish_needed_{false};
 
     std::pair<float, float> origin_offset() const;
+    std::pair<float, float> to_local(float parent_x, float parent_y) const;
+    bool contains_local(float local_x, float local_y) const;
     void recalculate_children_rect();
     void polish_subtree();
     static void drain_polish_queue();

@@ -133,3 +133,32 @@ TEST_CASE("flickable maps vertical wheel to horizontal when only horizontal "
     REQUIRE(f->content_x == 40);
     REQUIRE(f->content_y == 0);
 }
+
+namespace {
+class hit_item : public item
+{
+public:
+    bool is_mouse_target() const override { return true; }
+};
+} // namespace
+
+TEST_CASE("find_mouse_target accounts for flickable content offset")
+{
+    auto f = make_view(100, 100, 300, 300);
+
+    auto child = make_ptr<hit_item>();
+    f->add(child);
+    child->x = 150;
+    child->y = 150;
+    child->width = 20;
+    child->height = 20;
+
+    f->content_x = 140;
+    f->content_y = 140;
+    // child visually at (10,10)-(30,30) inside the flickable's viewport
+
+    REQUIRE(f->find_mouse_target(20, 20) == child.get());
+    // (80,80) misses the child but still hits the flickable itself, which
+    // is always a mouse target so dragging works anywhere in its viewport.
+    REQUIRE(f->find_mouse_target(80, 80) == f.get());
+}

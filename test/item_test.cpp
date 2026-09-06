@@ -84,6 +84,60 @@ TEST_CASE("scale does not affect anchored siblings")
     REQUIRE(b->x == 50);
 }
 
+namespace {
+class hit_item : public item
+{
+public:
+    bool is_mouse_target() const override { return true; }
+};
+} // namespace
+
+TEST_CASE("find_mouse_target accounts for scale and origin")
+{
+    auto root = make_ptr<item>();
+    root->width = 200;
+    root->height = 200;
+
+    auto child = make_ptr<hit_item>();
+    root->add(child);
+    child->x = 50;
+    child->y = 50;
+    child->width = 20;
+    child->height = 20;
+    child->transform_origin = item::top_left;
+    child->scale = 3.0f;
+    // Unscaled box: (50,50)-(70,70). Visual (scaled from top_left): (50,50)-(110,110).
+
+    REQUIRE(root->find_mouse_target(65, 65) == child.get());
+    REQUIRE(root->find_mouse_target(100, 100) == child.get());
+    REQUIRE(root->find_mouse_target(150, 150) == nullptr);
+}
+
+TEST_CASE("find_mouse_target composes ancestor scale")
+{
+    auto root = make_ptr<item>();
+    root->width = 300;
+    root->height = 300;
+
+    auto parent = make_ptr<item>();
+    root->add(parent);
+    parent->width = 100;
+    parent->height = 100;
+    parent->transform_origin = item::top_left;
+    parent->scale = 2.0f; // parent visually occupies (0,0)-(200,200)
+
+    auto child = make_ptr<hit_item>();
+    parent->add(child);
+    child->x = 40;
+    child->y = 40;
+    child->width = 10;
+    child->height = 10;
+    // child's box in root space: parent maps (40,40)-(50,50) to (80,80)-(100,100)
+
+    REQUIRE(root->find_mouse_target(90, 90) == child.get());
+    REQUIRE(root->find_mouse_target(60, 60) == nullptr);
+}
+
 TEST_CASE("polish_tree drains an item rescheduled by an earlier sibling")
 {
     class relay_item : public item

@@ -106,8 +106,8 @@ object
 Core visual item. Every element in the UI tree is an `item`.
 
 **Properties:** `x`, `y`, `width`, `height`, `implicit_width`,
-`implicit_height`, `visible{true}`, `enabled{true}`, `focus`, `parent`
-(tracking_ptr)
+`implicit_height`, `scale{1.0f}`, `transform_origin{center}`,
+`visible{true}`, `enabled{true}`, `focus`, `parent` (tracking_ptr)
 
 `width` / `height` fall back to `implicit_width` / `implicit_height` when not
 explicitly assigned, mirroring QML. Items that know their natural size
@@ -179,14 +179,65 @@ constructor re-registers its nullify handler and any `children_` reallocation
 re-registers all of them.
 
 **Rendering:**
-- `render(ctx)` — calls `draw(ctx)`, then recursively renders all visible children
+- `render(ctx)` — calls `apply_transform(ctx)` (see below), then `draw(ctx)`, then
+  recursively renders all visible children inside that transform
 - `draw(ctx)` — virtual, overridden by visual subclasses (no-op in base `item`)
 - `invalidate()` — virtual, clears cached render state
 - `redraw()` — walks up to window, calls `window::request_update()`
 - `redraw_on(props...)` — convenience: connects `value_changed` → `invalidate + redraw`
 
-**Geometry:**
-- `render_x()` / `render_y()` — absolute screen coordinates, accumulated from parent chain
+**Transform (`scale` / `transform_origin`):**
+
+Position and scale are nested `SkCanvas` transforms, not absolute
+coordinates: `item::render()` wraps `draw()` and the children loop in
+`canvas->save()` / `apply_transform(ctx)` / `canvas->restore()`, so a child
+never computes its own screen position — it only ever draws in its parent's
+already-transformed local space.
+
+```cpp
+void item::apply_transform(gfx::context& ctx) const
+{
+    ctx.canvas->translate(x, y);
+    const auto [ox, oy] = origin_offset();   // derived from transform_origin
+    ctx.canvas->translate(ox, oy);
+    ctx.canvas->scale(scale, scale);
+    ctx.canvas->translate(-ox, -oy);
+}
+```
+
+`transform_origin_t` mirrors QML's `Item.TransformOrigin`: `top_left`, `top`,
+`top_right`, `left`, `center` (default), `right`, `bottom_left`, `bottom`,
+`bottom_right`. Both properties are purely visual — they never feed back into
+`width`/`height`/`x`/`y`, so `anchors` and `positioner` are completely
+unaffected by a scaled item (a scaled child never pushes its anchored
+siblings).
+
+`flickable` does not duplicate this transform: its own `render()` calls the
+same `apply_transform()` before clipping and offsetting children by
+`content_x`/`content_y`; see `to_children_space()` below for the hit-testing
+counterpart.
+
+**Hit-testing:**
+
+`contains_point()` / `find_mouse_target()` invert the same per-item transform
+instead of walking accumulated absolute coordinates:
+
+- `to_local(parent_x, parent_y)` — private; inverse of `apply_transform()` for
+  *this* item alone, mapping a point from the parent's local space into this
+  item's own `(0,0)..(width,height)` box.
+- `to_children_space(local_x, local_y)` — `protected virtual`; identity by
+  default, maps this item's local box space into the space its children's
+  `x`/`y` are defined in. `flickable` overrides this to add
+  `content_x`/`content_y`, so hit-testing follows scroll offset exactly like
+  rendering does.
+- `map_to_local(device_x, device_y)` — public; walks up the `parent` chain,
+  composing `to_local`/`to_children_space` at every level, so any item can
+  convert a raw device/window-space point (e.g. from an `SDL_Event`) into its
+  own local coordinates. Used by `text_edit` (click → cursor index) and
+  `scroll_bar` (drag thumb) instead of manual pixel arithmetic.
+- `find_mouse_target()` recurses top-down using the same two primitives, so a
+  single tree walk correctly accounts for every ancestor's scale, origin, and
+  (for `flickable`) scroll offset.
 
 ---
 
@@ -958,6 +1009,14 @@ redraw() (unconditional) →
   from a large model pays for it. The anchor rebuild itself is *not* affected:
   deferred polishing coalesces a batch of insertions into a single O(n)
   `reposition()` pass.
+
+- **`flickable`'s drag/wheel delta ignores scale** — `flickable::on_event()`
+  computes panning deltas directly in device pixels
+  (`ev.sdl->motion.x - drag_last_x_`), not through `map_to_local()`. If the
+  flickable itself or an ancestor has `scale != 1`, dragging moves
+  `content_x`/`content_y` at the wrong rate relative to what's on screen.
+  Hit-testing and click/drag *position* (via `map_to_local`) are already
+  scale-correct — only this delta computation is not.
 
 ---
 

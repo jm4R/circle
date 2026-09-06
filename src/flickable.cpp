@@ -120,6 +120,13 @@ void flickable::draw(gfx::context ctx)
     // flickable itself is transparent — children are offset
 }
 
+std::pair<float, float> flickable::to_children_space(float local_x,
+                                                      float local_y) const
+{
+    return {local_x + static_cast<float>(*content_x),
+            local_y + static_cast<float>(*content_y)};
+}
+
 bool flickable::can_scroll_horizontally() const
 {
     return *content_width > *width;
