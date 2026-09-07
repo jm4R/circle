@@ -36,21 +36,28 @@ gfx::texture source_layer::get(item& source, gfx::context ctx, rect area,
     {
         area = {0, 0, *source.width, *source.height};
     }
-    const float pw = resolution.width > 0 ? resolution.width : area.width;
-    const float ph = resolution.height > 0 ? resolution.height : area.height;
+    const float dpr = ctx.device_pixel_ratio;
+    if (!std::isfinite(dpr) || dpr <= 0)
+    {
+        return {};
+    }
+    const float pw = resolution.width > 0 ? resolution.width : area.width * dpr;
+    const float ph =
+        resolution.height > 0 ? resolution.height : area.height * dpr;
     // Bound both dimensions and total allocation before converting to integers.
     if (area.empty() || !std::isfinite(area.x) || !std::isfinite(area.y) ||
+        !std::isfinite(area.width) || !std::isfinite(area.height) ||
         !std::isfinite(pw) || !std::isfinite(ph) || pw <= 0 || ph <= 0 ||
         pw > 16384 || ph > 16384 || std::ceil(pw) * std::ceil(ph) > 16777216)
     {
         clear();
         return {};
     }
-    const bool configuration_changed = source_.get() != &source ||
-                                       !(texture_.bounds == area) ||
-                                       !(resolution_ == resolution);
+    const bool configuration_changed =
+        source_.get() != &source || !(texture_.bounds == area) ||
+        !(resolution_ == resolution) || pixel_ratio_ != dpr;
     if (!configuration_changed && !requested_ && texture_ &&
-        (!live || revision_ == source.visual_revision()))
+        (!live || revision_ == source.content_revision()))
     {
         return texture_;
     }
@@ -88,10 +95,11 @@ gfx::texture source_layer::get(item& source, gfx::context ctx, rect area,
     ctx.surface = surface.get();
     ctx.texture = nullptr;
     ctx.opacity = 1.0f;
-    const auto before = source.visual_revision();
+    const auto before = source.content_revision();
     source.render_source(ctx);
     texture_ = {surface->makeImageSnapshot(), area};
     resolution_ = resolution;
+    pixel_ratio_ = dpr;
     // Lazy image loading can invalidate during capture; refresh next time.
     revision_ = before;
     return texture_;

@@ -10,6 +10,7 @@
 namespace circle {
 
 class item;
+class multi_effect;
 struct item_layer_impl;
 
 class item_layer
@@ -20,6 +21,7 @@ public:
     property<bool> smooth{false};
     property<rect> source_rect;
     property<size> texture_size;
+    property<tracking_ptr<multi_effect>> effect;
 
     explicit item_layer(item& owner);
     ~item_layer();

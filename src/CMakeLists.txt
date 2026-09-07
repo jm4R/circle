@@ -14,6 +14,8 @@ add_library(circle-core STATIC
     item.cpp
     item_layer.cpp
     shader_effect_source.cpp
+    multi_effect.cpp
+    private/effect_source_proxy.cpp
     private/source_layer.cpp
     list_view.cpp
     mouse_area.cpp
@@ -56,6 +58,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/item.hpp
     ${circle_include_dir}/item_layer.hpp
     ${circle_include_dir}/shader_effect_source.hpp
+    ${circle_include_dir}/multi_effect.hpp
     ${circle_include_dir}/geometry.hpp
     ${circle_include_dir}/texture.hpp
     ${circle_include_dir}/list_model.hpp

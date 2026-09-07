@@ -1,5 +1,7 @@
 #include "private/source_layer.hpp"
+#include <circle/application.hpp>
 #include <circle/shader_effect_source.hpp>
+#include <circle/timer.hpp>
 
 namespace circle {
 struct shader_effect_source_impl
@@ -10,6 +12,8 @@ struct shader_effect_source_impl
     scoped_connection changed;
     scoped_connection destroyed;
     bool scheduled{};
+    unsigned capture_depth{};
+    std::unique_ptr<timer> feedback;
 };
 
 shader_effect_source::shader_effect_source()
@@ -17,7 +21,10 @@ shader_effect_source::shader_effect_source()
 {
     source_item.value_changed() += [this] { update_source(); };
     hide_source.value_changed() += [this] { update_hidden_source(); };
-    auto configuration_changed = [this] { schedule_update(); };
+    auto configuration_changed = [this] {
+        update_feedback();
+        schedule_update();
+    };
     source_rect.value_changed() += configuration_changed;
     texture_size.value_changed() += configuration_changed;
     recursive.value_changed() += configuration_changed;
@@ -51,10 +58,12 @@ void shader_effect_source::update_source()
         });
         impl_->destroyed = impl_->observed.before_destroyed().connect([this] {
             impl_->capture.clear();
+            impl_->feedback.reset();
             redraw();
         });
     }
     update_hidden_source();
+    update_feedback();
     redraw();
 }
 
@@ -77,6 +86,23 @@ void shader_effect_source::update_hidden_source()
     redraw();
 }
 
+void shader_effect_source::update_feedback()
+{
+    if (!recursive || !live || !impl_->observed || !app)
+    {
+        impl_->feedback.reset();
+        return;
+    }
+    if (!impl_->feedback)
+    {
+        impl_->feedback = std::make_unique<timer>();
+        impl_->feedback->interval = 16u;
+        impl_->feedback->repeat = true;
+        impl_->feedback->triggered += [this] { schedule_update(); };
+        impl_->feedback->start();
+    }
+}
+
 void shader_effect_source::schedule_update()
 {
     impl_->capture.schedule_update();
@@ -86,17 +112,26 @@ void shader_effect_source::schedule_update()
 
 gfx::texture shader_effect_source::texture(gfx::context ctx)
 {
-    if (layer.enabled)
-    {
-        return item::texture(ctx);
-    }
+    return layer.enabled ? item::texture(ctx) : capture_texture(ctx);
+}
+
+gfx::texture shader_effect_source::capture_texture(gfx::context ctx)
+{
     if (!*source_item)
     {
         return {};
     }
+    update_feedback();
+    struct guard
+    {
+        unsigned& depth;
+        explicit guard(unsigned& depth) : depth(depth) { ++depth; }
+        ~guard() { --depth; }
+    } capture_guard(impl_->capture_depth);
     auto result = impl_->capture.get(*impl_->observed, ctx, *source_rect,
                                      *texture_size, *live, *recursive);
-    if (result && std::exchange(impl_->scheduled, false))
+    if (result && impl_->capture_depth == 1 &&
+        std::exchange(impl_->scheduled, false))
     {
         scheduled_update_completed();
     }
@@ -105,17 +140,7 @@ gfx::texture shader_effect_source::texture(gfx::context ctx)
 
 void shader_effect_source::draw(gfx::context ctx)
 {
-    // Bypass this item's own layer when capturing it.
-    if (!*source_item)
-    {
-        return;
-    }
-    auto result = impl_->capture.get(*impl_->observed, ctx, *source_rect,
-                                     *texture_size, *live, *recursive);
-    detail::draw_texture(ctx, result, {0, 0, *width, *height}, *smooth);
-    if (result && std::exchange(impl_->scheduled, false))
-    {
-        scheduled_update_completed();
-    }
+    detail::draw_texture(ctx, capture_texture(ctx), {0, 0, *width, *height},
+                         *smooth);
 }
 } // namespace circle

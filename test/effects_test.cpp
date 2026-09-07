@@ -1,9 +1,16 @@
 #include <catch2/catch.hpp>
+#include <chrono>
 #include <circle/flickable.hpp>
+#include <circle/image.hpp>
+#include <circle/multi_effect.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/shader_effect_source.hpp>
+#include <filesystem>
 #include <include/core/SkCanvas.h>
+#include <include/core/SkData.h>
+#include <include/core/SkStream.h>
 #include <include/core/SkSurface.h>
+#include <include/encode/SkPngEncoder.h>
 
 using namespace circle;
 
@@ -41,6 +48,389 @@ public:
     bool is_mouse_target() const override { return true; }
 };
 } // namespace
+
+TEST_CASE("image publishes natural size before hidden source capture",
+          "[effects]")
+{
+    const auto path =
+        std::filesystem::temp_directory_path() /
+        ("circle-effects-" +
+         std::to_string(
+             std::chrono::steady_clock::now().time_since_epoch().count()) +
+         ".png");
+    struct cleanup
+    {
+        std::filesystem::path path;
+        ~cleanup()
+        {
+            std::error_code ec;
+            std::filesystem::remove(path, ec);
+        }
+    } file{path};
+    {
+        const auto surface =
+            SkSurfaces::Raster(SkImageInfo::MakeN32Premul(8, 6));
+        surface->getCanvas()->clear(SK_ColorRED);
+        const auto encoded = SkPngEncoder::Encode(
+            nullptr, surface->makeImageSnapshot().get(), {});
+        REQUIRE(encoded);
+        SkFILEWStream stream(path.string().c_str());
+        REQUIRE(stream.write(encoded->data(), encoded->size()));
+    }
+    auto source = make_ptr<circle::image>();
+    source->source = path.string();
+    source->visible = false;
+    multi_effect effect;
+    effect.source = source;
+    effect.anchors.fill(source);
+    REQUIRE(pixel(render(effect), 3, 3) == SK_ColorRED);
+    REQUIRE(*source->width == 8.f);
+    REQUIRE(*source->height == 6.f);
+    REQUIRE_FALSE(*effect.has_proxy_source);
+    const auto first = source->texture({});
+    render(effect);
+    REQUIRE(source->texture({}).image == first.image);
+    source->layer.enabled = true;
+    REQUIRE(pixel(render(effect), 3, 3) == SK_ColorRED);
+    REQUIRE_FALSE(*effect.has_proxy_source);
+    source->source = std::string{};
+    REQUIRE(SkColorGetA(pixel(render(effect), 3, 3)) == 0);
+    REQUIRE(*source->width == 0.f);
+}
+
+TEST_CASE("multi effect captures source alpha rather than its rectangle",
+          "[effects]")
+{
+    auto source = make_ptr<item>();
+    source->width = source->height = 30.f;
+    source->opacity = 0.f;
+    auto shape = source->add<rectangle>();
+    shape->width = shape->height = 10.f;
+    shape->color = red;
+    multi_effect effect;
+    effect.source = source;
+    effect.width = effect.height = 30.f;
+    effect.shadow_enabled = true;
+    effect.shadow_blur = 0.f;
+    effect.shadow_horizontal_offset = 12.f;
+    effect.shadow_vertical_offset = 12.f;
+    const auto result = render(effect);
+    REQUIRE(pixel(result, 5, 5) == SK_ColorRED);
+    REQUIRE(pixel(result, 15, 15) == SK_ColorBLACK);
+    REQUIRE(SkColorGetA(pixel(result, 27, 27)) == 0);
+    REQUIRE(*effect.has_proxy_source);
+}
+
+TEST_CASE("multi effect reuses the item's layer", "[effects]")
+{
+    auto source = make_ptr<rectangle>();
+    source->width = source->height = 30.f;
+    source->color = red;
+    source->layer.enabled = true;
+    multi_effect effect;
+    effect.source = source;
+    effect.width = effect.height = 30.f;
+    REQUIRE(pixel(render(effect), 5, 5) == SK_ColorRED);
+    REQUIRE_FALSE(*effect.has_proxy_source);
+    const auto first = source->texture({});
+    render(effect);
+    REQUIRE(source->texture({}).image == first.image);
+    source->color = blue;
+    REQUIRE(pixel(render(effect), 5, 5) == SK_ColorBLUE);
+    source->layer.enabled = false;
+    render(effect);
+    REQUIRE(*effect.has_proxy_source);
+}
+
+TEST_CASE("multi effect uses shader effect source's frozen texture",
+          "[effects]")
+{
+    auto source = make_ptr<rectangle>();
+    source->width = source->height = 20.f;
+    source->color = red;
+    auto capture = make_ptr<shader_effect_source>();
+    capture->source_item = source;
+    capture->width = capture->height = 20.f;
+    capture->live = false;
+    multi_effect effect;
+    effect.source = capture;
+    effect.width = effect.height = 20.f;
+    REQUIRE(pixel(render(effect), 5, 5) == SK_ColorRED);
+    REQUIRE_FALSE(*effect.has_proxy_source);
+    source->color = blue;
+    REQUIRE(pixel(render(effect), 5, 5) == SK_ColorRED);
+    capture->schedule_update();
+    REQUIRE(pixel(render(effect), 5, 5) == SK_ColorBLUE);
+}
+
+TEST_CASE("multi effect blur pads visual bounds without changing layout",
+          "[effects]")
+{
+    auto source = make_ptr<rectangle>();
+    source->width = source->height = 20.f;
+    source->color = red;
+    multi_effect effect;
+    effect.source = source;
+    effect.x = effect.y = 30.f;
+    effect.width = effect.height = 20.f;
+    effect.blur_enabled = true;
+    effect.blur_max = 12;
+    effect.blur = 1.f;
+    REQUIRE(*effect.item_rect == rect{-12, -12, 44, 44});
+    REQUIRE(SkColorGetA(pixel(render(effect), 28, 40)) > 0);
+    REQUIRE(*effect.width == 20.f);
+    effect.auto_padding_enabled = false;
+    REQUIRE(SkColorGetA(pixel(render(effect), 28, 40)) == 0);
+    effect.padding_rect = rect{6, 8, 10, 12};
+    REQUIRE(*effect.item_rect == rect{-6, -8, 36, 40});
+}
+
+TEST_CASE("multi effect color adjustments follow Qt ranges", "[effects]")
+{
+    auto source = make_ptr<rectangle>();
+    source->width = source->height = 20.f;
+    source->color = red;
+    multi_effect effect;
+    effect.source = source;
+    effect.width = effect.height = 20.f;
+    effect.saturation = -1.f;
+    auto gray = pixel(render(effect), 5, 5);
+    REQUIRE(SkColorGetR(gray) == SkColorGetG(gray));
+    REQUIRE(SkColorGetG(gray) == SkColorGetB(gray));
+    REQUIRE(SkColorGetR(gray) == Approx(76).margin(1));
+    effect.saturation = 0.f;
+    effect.colorization = 1.f;
+    effect.colorization_color = blue;
+    auto tinted = pixel(render(effect), 5, 5);
+    REQUIRE(SkColorGetR(tinted) == 0);
+    REQUIRE(SkColorGetB(tinted) == Approx(76).margin(1));
+    effect.colorization = 0.f;
+    effect.brightness = -1.f;
+    REQUIRE(pixel(render(effect), 5, 5) == SK_ColorBLACK);
+    effect.brightness = 0.f;
+    effect.contrast = -1.f;
+    gray = pixel(render(effect), 5, 5);
+    REQUIRE(SkColorGetR(gray) == Approx(128).margin(1));
+}
+
+TEST_CASE("multi effect mask uses alpha with thresholds and inversion",
+          "[effects]")
+{
+    auto source = make_ptr<rectangle>();
+    source->width = source->height = 20.f;
+    source->color = red;
+    auto mask = make_ptr<item>();
+    mask->width = mask->height = 10.f;
+    auto half = mask->add<rectangle>();
+    half->width = 5.f;
+    half->height = 10.f;
+    multi_effect effect;
+    effect.source = source;
+    effect.width = effect.height = 20.f;
+    effect.mask_source = mask;
+    effect.mask_enabled = true;
+    auto result = render(effect);
+    REQUIRE(pixel(result, 3, 5) == SK_ColorRED);
+    REQUIRE(SkColorGetA(pixel(result, 17, 5)) == 0);
+    effect.mask_inverted = true;
+    result = render(effect);
+    REQUIRE(SkColorGetA(pixel(result, 3, 5)) == 0);
+    REQUIRE(pixel(result, 17, 5) == SK_ColorRED);
+    effect.mask_inverted = false;
+    effect.mask_threshold_max = .5f;
+    REQUIRE(SkColorGetA(pixel(render(effect), 3, 5)) == 0);
+    half->color = color{0, 255, 0, 64};
+    REQUIRE(pixel(render(effect), 3, 5) == SK_ColorRED);
+    half->color = color{0, 255, 0, 96};
+    effect.mask_spread_at_min = .5f;
+    effect.mask_threshold_min = .5f;
+    const auto a = SkColorGetA(pixel(render(effect), 3, 5));
+    REQUIRE(a > 0);
+    REQUIRE(a < 255);
+}
+
+TEST_CASE("layer effect applies source implicitly and preserves group opacity",
+          "[effects]")
+{
+    auto source = make_ptr<rectangle>();
+    source->width = source->height = 20.f;
+    source->color = red;
+    source->opacity = .5f;
+    auto effect = make_ptr<multi_effect>();
+    effect->saturation = -1.f;
+    source->layer.enabled = true;
+    source->layer.effect = effect;
+    auto result = pixel(render(*source), 5, 5);
+    REQUIRE(SkColorGetA(result) == 128);
+    REQUIRE(SkColorGetR(result) == SkColorGetG(result));
+    REQUIRE_FALSE(*effect->has_proxy_source);
+    effect->brightness = 1.f;
+    REQUIRE(SkColorGetR(pixel(render(*source), 5, 5)) > SkColorGetR(result));
+    effect = nullptr;
+    result = pixel(render(*source), 5, 5);
+    REQUIRE(SkColorGetR(result) == 128);
+    REQUIRE(SkColorGetG(result) == 0);
+}
+
+TEST_CASE("multi effect destruction and dependency cycles are safe",
+          "[effects]")
+{
+    auto source = make_ptr<rectangle>();
+    source->width = source->height = 20.f;
+    auto effect = make_ptr<multi_effect>();
+    effect->source = source;
+    effect->width = effect->height = 20.f;
+    render(*effect);
+    source = nullptr;
+    REQUIRE(SkColorGetA(pixel(render(*effect), 5, 5)) == 0);
+    auto second = make_ptr<multi_effect>();
+    second->width = second->height = 20.f;
+    effect->source = second;
+    second->source = effect;
+    REQUIRE(SkColorGetA(pixel(render(*effect), 5, 5)) == 0);
+    second->brightness = .5f;
+    second = nullptr;
+    REQUIRE(SkColorGetA(pixel(render(*effect), 5, 5)) == 0);
+}
+
+TEST_CASE("layers refresh after reparenting and former parent destruction",
+          "[effects]")
+{
+    auto old = make_ptr<item>();
+    old->width = old->height = 30.f;
+    old->layer.enabled = true;
+    auto child = old->add<rectangle>();
+    child->width = child->height = 20.f;
+    child->color = red;
+    REQUIRE(pixel(old->texture({}), 5, 5) == SK_ColorRED);
+    item next;
+    next.width = next.height = 30.f;
+    next.layer.enabled = true;
+    next.add(child);
+    REQUIRE(SkColorGetA(pixel(old->texture({}), 5, 5)) == 0);
+    old = nullptr;
+    REQUIRE(child);
+    child->width = 25.f;
+    child->visible = false;
+    REQUIRE(SkColorGetA(pixel(next.texture({}), 5, 5)) == 0);
+    child->visible = true;
+    REQUIRE(pixel(next.texture({}), 5, 5) == SK_ColorRED);
+}
+
+TEST_CASE("recursive frozen source samples the previous snapshot", "[effects]")
+{
+    auto root = make_ptr<item>();
+    root->width = root->height = 40.f;
+    auto shape = root->add<rectangle>();
+    shape->width = shape->height = 10.f;
+    shape->color = red;
+    auto capture = root->add<shader_effect_source>();
+    capture->source_item = root;
+    capture->recursive = true;
+    capture->live = false;
+    capture->x = 10.f;
+    capture->width = capture->height = 40.f;
+    const auto first = capture->texture({});
+    REQUIRE(pixel(first, 5, 5) == SK_ColorRED);
+    REQUIRE(SkColorGetA(pixel(first, 15, 5)) == 0);
+    capture->schedule_update();
+    const auto second = capture->texture({});
+    REQUIRE(pixel(second, 15, 5) == SK_ColorRED);
+    REQUIRE(SkColorGetA(pixel(second, 25, 5)) == 0);
+}
+
+TEST_CASE("capture resolution tracks DPR and explicit texture size",
+          "[effects]")
+{
+    auto source = make_ptr<rectangle>();
+    source->width = source->height = 20.f;
+    shader_effect_source capture;
+    capture.source_item = source;
+    gfx::context ctx;
+    auto first = capture.texture(ctx);
+    REQUIRE(first.image->width() == 20);
+    ctx.device_pixel_ratio = 2.f;
+    auto doubled = capture.texture(ctx);
+    REQUIRE(doubled.image->width() == 40);
+    REQUIRE(doubled.image != first.image);
+    capture.texture_size = size{10, 10};
+    REQUIRE(capture.texture(ctx).image->width() == 10);
+    ctx.device_pixel_ratio = 0.f;
+    REQUIRE_FALSE(capture.texture(ctx));
+}
+
+TEST_CASE("layer live false freezes descendants and nested opacity composes",
+          "[effects]")
+{
+    auto source = make_ptr<item>();
+    source->width = source->height = 20.f;
+    source->opacity = .5f;
+    source->layer.enabled = true;
+    source->layer.live = false;
+    auto child = source->add<rectangle>();
+    child->width = child->height = 20.f;
+    child->color = red;
+    child->layer.enabled = true;
+    child->opacity = .5f;
+    auto first = pixel(render(*source), 5, 5);
+    REQUIRE(SkColorGetA(first) == 64);
+    child->color = blue;
+    REQUIRE(pixel(render(*source), 5, 5) == first);
+    source->layer.schedule_update();
+    auto second = pixel(render(*source), 5, 5);
+    REQUIRE(SkColorGetA(second) == 64);
+    REQUIRE(SkColorGetB(second) == 64);
+}
+
+TEST_CASE("effect changes reuse capture and two effects share a layer",
+          "[effects]")
+{
+    class counted_rectangle : public rectangle
+    {
+    public:
+        int draws{};
+
+    protected:
+        void draw(gfx::context ctx) override
+        {
+            ++draws;
+            rectangle::draw(ctx);
+        }
+    };
+    auto source = make_ptr<counted_rectangle>();
+    source->width = source->height = 30.f;
+    source->layer.enabled = true;
+    multi_effect first;
+    first.width = first.height = 30.f;
+    first.source = source;
+    multi_effect second;
+    second.width = second.height = 30.f;
+    second.source = source;
+    render(first);
+    render(second);
+    REQUIRE(source->draws == 1);
+    first.brightness = .4f;
+    first.x = 12.f;
+    render(first);
+    REQUIRE(source->draws == 1);
+    source->color = blue;
+    render(second);
+    REQUIRE(source->draws == 2);
+    source->x = 8.f;
+    source->opacity = .5f;
+    render(*source);
+    REQUIRE(source->draws == 2);
+    auto attached = make_ptr<multi_effect>();
+    source->layer.effect = attached;
+    render(*source);
+    REQUIRE(source->draws == 2);
+    attached->brightness = .2f;
+    render(*source);
+    REQUIRE(source->draws == 2);
+    source->color = red;
+    render(*source);
+    REQUIRE(source->draws == 3);
+}
 
 TEST_CASE("layer applies opacity once to overlapping children", "[effects]")
 {

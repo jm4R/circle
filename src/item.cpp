@@ -28,13 +28,24 @@ item::item() : anchors{tracking_from(this)}, layer{*this}
     width = BIND_EQ(implicit_width);
     height = BIND_EQ(implicit_height);
 
-    redraw_on(x, y, width, height, scale, rotation, opacity, transform_origin,
-              visible, enabled, clip);
+    redraw_on(width, height, clip);
+    auto presentation_changed = [this] {
+        invalidate();
+        redraw_presentation();
+    };
+    x.value_changed() += presentation_changed;
+    y.value_changed() += presentation_changed;
+    scale.value_changed() += presentation_changed;
+    rotation.value_changed() += presentation_changed;
+    opacity.value_changed() += presentation_changed;
+    transform_origin.value_changed() += presentation_changed;
+    visible.value_changed() += presentation_changed;
+    enabled.value_changed() += presentation_changed;
     z.value_changed().connect([this] {
         if (parent)
         {
             parent->children_dirty_ = true;
-            redraw();
+            redraw_presentation();
         }
     });
     focus.value_changed().connect([this](bool value) {
@@ -67,28 +78,65 @@ void item::add(item_ptr child)
 
 void item::insert(item_ptr child, std::size_t index)
 {
-    if (child->parent == this)
+    if (!child || child->parent == this)
     {
         return;
     }
+    for (auto* ancestor = this; ancestor; ancestor = ancestor->parent.get())
+    {
+        if (ancestor == child.get())
+        {
+            return;
+        }
+    }
+    // Moving a source between trees must invalidate both cached ancestors.
+    if (auto* old = child->parent.get())
+    {
+        old->children_.erase(
+            std::remove(old->children_.begin(), old->children_.end(), child),
+            old->children_.end());
+        auto owned = std::find_if(
+            old->owning_items_.begin(), old->owning_items_.end(),
+            [&](const auto& entry) { return entry.get() == child.get(); });
+        if (owned != old->owning_items_.end())
+        {
+            owning_items_.push_back(std::move(*owned));
+            old->owning_items_.erase(owned);
+        }
+        old->recalculate_children_rect();
+        old->children_changed();
+    }
     child->parent = tracking_from(this);
-    child.before_destroyed().connect([this] {
-        children_dirty_ = true;
-        recalculate_children_rect();
-        children_changed.emit();
+    child.before_destroyed().connect([self = tracking_from(this)]() mutable {
+        if (!self)
+        {
+            return;
+        }
+        self->children_dirty_ = true;
+        self->recalculate_children_rect();
+        self->children_changed.emit();
     });
-    auto geom_changed = [this] {
-        recalculate_children_rect();
-        child_geometry_changed.emit();
+    auto geom_changed = [self = tracking_from(this), child]() mutable {
+        if (!self || !child || child->parent != self)
+        {
+            return;
+        }
+        self->recalculate_children_rect();
+        self->child_geometry_changed.emit();
     };
     child->x.value_changed().connect(geom_changed);
     child->y.value_changed().connect(geom_changed);
     child->width.value_changed().connect(geom_changed);
     child->height.value_changed().connect(geom_changed);
-    child->visible.value_changed().connect([this] {
-        recalculate_children_rect();
-        child_visibility_changed.emit();
-    });
+    child->visible.value_changed().connect(
+        [self = tracking_from(this), child]() mutable {
+            if (!self || !child || child->parent != self)
+            {
+                return;
+            }
+            self->recalculate_children_rect();
+            self->child_visibility_changed.emit();
+        });
 
     if (index > children_.size())
     {
@@ -291,7 +339,7 @@ gfx::texture item::texture(gfx::context ctx)
 void item::ref_hidden_source()
 {
     ++hidden_source_refs_;
-    redraw();
+    redraw_presentation();
 }
 
 void item::deref_hidden_source()
@@ -299,7 +347,7 @@ void item::deref_hidden_source()
     if (hidden_source_refs_ != 0)
     {
         --hidden_source_refs_;
-        redraw();
+        redraw_presentation();
     }
 }
 
@@ -436,6 +484,16 @@ void item::invalidate()
 }
 
 void item::redraw()
+{
+    if (notifying_visual_)
+    {
+        return;
+    }
+    ++content_revision_;
+    redraw_presentation();
+}
+
+void item::redraw_presentation()
 {
     // Effect dependencies can form cycles independently of the item tree.
     if (notifying_visual_)

@@ -93,6 +93,7 @@ public:
     virtual gfx::texture texture(gfx::context ctx);
     virtual bool is_texture_provider() const;
     std::uint64_t visual_revision() const { return visual_revision_; }
+    std::uint64_t content_revision() const { return content_revision_; }
 
     // Local capture omits the root's transform, visibility and opacity.
     void render_source(gfx::context ctx);
@@ -141,6 +142,7 @@ protected:
     void set_polish_needed();
 
     void redraw();
+    void redraw_presentation();
 
 protected:
     template <typename... T>
@@ -160,6 +162,7 @@ protected:
 private:
     friend class item_layer;
     std::uint64_t visual_revision_{1};
+    std::uint64_t content_revision_{1};
     unsigned hidden_source_refs_{};
     bool notifying_visual_{};
     std::vector<ptr<item>> owning_items_;

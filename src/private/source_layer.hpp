@@ -18,6 +18,7 @@ private:
     item_ptr source_;
     gfx::texture texture_;
     size resolution_;
+    float pixel_ratio_{1.f};
     std::uint64_t revision_{};
     bool requested_{true};
     bool capturing_{};

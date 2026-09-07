@@ -28,7 +28,9 @@ protected:
     void draw(gfx::context ctx) override;
 
 private:
+    gfx::texture capture_texture(gfx::context ctx);
     void update_source();
+    void update_feedback();
     void update_hidden_source();
     std::unique_ptr<shader_effect_source_impl> impl_;
 };

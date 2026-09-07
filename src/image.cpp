@@ -24,24 +24,49 @@ image::image() : impl_{std::make_unique<image_impl>()}
         impl_->needs_reload = true;
         impl_->cached_snapshot = nullptr;
         impl_->cached_source.clear();
-        redraw();
+        set_polish_needed();
     });
 }
 
 image::~image() = default;
+
+void image::polish()
+{
+    if (impl_->needs_reload)
+    {
+        load({});
+    }
+}
 
 void image::invalidate()
 {
     // Geometry changes do not invalidate decoded image content.
 }
 
+gfx::texture image::texture(gfx::context ctx)
+{
+    if (layer.enabled)
+    {
+        return item::texture(ctx);
+    }
+    if (impl_->needs_reload)
+    {
+        load(ctx);
+    }
+    return {impl_->cached_snapshot, {0, 0, *width, *height}};
+}
+
 void image::draw(gfx::context ctx)
 {
     if (impl_->needs_reload)
+    {
         load(ctx);
+    }
 
     if (!ctx.canvas || !impl_->cached_snapshot)
+    {
         return;
+    }
 
     const auto& img = impl_->cached_snapshot;
     const auto srcRect = SkRect::MakeWH(img->width(), img->height());
@@ -59,6 +84,8 @@ void image::load(gfx::context ctx)
 {
     gfx::texture_destroy(impl_->ctx);
     impl_->cached_snapshot = nullptr;
+    source_width = source_height = 0.f;
+    implicit_width = implicit_height = 0.f;
 
     if (source.get().empty())
     {

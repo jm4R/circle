@@ -23,6 +23,7 @@ struct context
     SkCanvas* canvas{};
     SkSurface* surface{};
     float opacity{1.0f};
+    float device_pixel_ratio{1.0f};
 };
 
 inline float clamp_opacity(float opacity)
