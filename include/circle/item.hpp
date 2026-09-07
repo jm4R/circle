@@ -1,6 +1,7 @@
 #pragma once
 
 #include <circle/anchors.hpp>
+#include <circle/item_layer.hpp>
 #include <circle/object.hpp>
 #include <circle/reactive/bind.hpp>
 #include <circle/reactive/property.hpp>
@@ -53,10 +54,12 @@ public: /*properties*/
     property<unit> children_width{0};
     property<unit> children_height{0};
     circle::anchors anchors;
+    circle::item_layer layer;
 
 public: /*signals*/
     signal<key_event&> key_pressed;
     signal<key_event&> key_released;
+    signal<> visual_changed;
 
     // Fired when a child is added, inserted or destroyed. A destroyed
     // child may still occupy a null slot in children() at this point.
@@ -87,6 +90,14 @@ public:
     std::vector<item_ptr>& children() { return children_; }
 
     virtual void render(gfx::context& ctx);
+    virtual gfx::texture texture(gfx::context ctx);
+    virtual bool is_texture_provider() const;
+    std::uint64_t visual_revision() const { return visual_revision_; }
+
+    // Local capture omits the root's transform, visibility and opacity.
+    void render_source(gfx::context ctx);
+    void ref_hidden_source();
+    void deref_hidden_source();
 
     // Runs pending polish() now instead of before the next render. Called
     // automatically by render() and find_mouse_target().
@@ -115,9 +126,10 @@ protected:
     // children's x/y are defined in. Identity for a plain item; flickable
     // overrides this to add its content_x/content_y scroll offset.
     virtual std::pair<float, float> to_children_space(float local_x,
-                                                       float local_y) const;
+                                                      float local_y) const;
 
     virtual void draw(gfx::context ctx);
+    virtual void render_content(gfx::context ctx);
     virtual void invalidate();
 
     virtual void polish() {}
@@ -146,6 +158,10 @@ protected:
     void cleanup_children();
 
 private:
+    friend class item_layer;
+    std::uint64_t visual_revision_{1};
+    unsigned hidden_source_refs_{};
+    bool notifying_visual_{};
     std::vector<ptr<item>> owning_items_;
     std::vector<item_ptr> children_;
     bool children_dirty_{false};

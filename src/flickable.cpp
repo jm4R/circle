@@ -22,26 +22,15 @@ flickable::flickable()
     redraw_on(content_x, content_y, content_width, content_height);
 }
 
-void flickable::render(gfx::context& ctx)
+void flickable::render_content(gfx::context item_ctx)
 {
-    if (!visible)
-    {
-        return;
-    }
-
-    ctx.canvas->save();
-    apply_transform(ctx);
-
-    gfx::context item_ctx = ctx;
-    item_ctx.opacity = gfx::clamp_opacity(ctx.opacity) *
-                       gfx::clamp_opacity(*opacity);
-
+    ensure_polished();
     draw(item_ctx);
 
     item_ctx.canvas->save();
     item_ctx.canvas->clipRect(SkRect::MakeXYWH(0, 0, width, height));
     item_ctx.canvas->translate(-static_cast<float>(*content_x),
-                             -static_cast<float>(*content_y));
+                               -static_cast<float>(*content_y));
 
     for (auto& child : children())
     {
@@ -49,7 +38,6 @@ void flickable::render(gfx::context& ctx)
     }
 
     item_ctx.canvas->restore();
-    ctx.canvas->restore();
 }
 
 bool flickable::is_mouse_target() const
@@ -125,7 +113,7 @@ void flickable::draw(gfx::context ctx)
 }
 
 std::pair<float, float> flickable::to_children_space(float local_x,
-                                                      float local_y) const
+                                                     float local_y) const
 {
     return {local_x + static_cast<float>(*content_x),
             local_y + static_cast<float>(*content_y)};

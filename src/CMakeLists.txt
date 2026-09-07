@@ -12,6 +12,9 @@ add_library(circle-core STATIC
     gradient.cpp
     image.cpp
     item.cpp
+    item_layer.cpp
+    shader_effect_source.cpp
+    private/source_layer.cpp
     list_view.cpp
     mouse_area.cpp
     object.cpp
@@ -51,6 +54,10 @@ add_library(circle-core STATIC
     ${circle_include_dir}/gradient.hpp
     ${circle_include_dir}/image.hpp
     ${circle_include_dir}/item.hpp
+    ${circle_include_dir}/item_layer.hpp
+    ${circle_include_dir}/shader_effect_source.hpp
+    ${circle_include_dir}/geometry.hpp
+    ${circle_include_dir}/texture.hpp
     ${circle_include_dir}/list_model.hpp
     ${circle_include_dir}/list_view.hpp
     ${circle_include_dir}/mouse_area.hpp

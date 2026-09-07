@@ -22,8 +22,9 @@ constexpr int max_polish_iterations = 1000;
 
 } // namespace
 
-item::item() : anchors{tracking_from(this)}
+item::item() : anchors{tracking_from(this)}, layer{*this}
 {
+    children_changed += [this] { redraw(); };
     width = BIND_EQ(implicit_width);
     height = BIND_EQ(implicit_height);
 
@@ -229,32 +230,76 @@ std::pair<float, float> item::origin_offset() const
 
 void item::render(gfx::context& ctx)
 {
-    if (visible)
+    if (visible && hidden_source_refs_ == 0 && ctx.canvas)
     {
         ensure_polished();
         ctx.canvas->save();
         apply_transform(ctx);
 
         gfx::context item_ctx = ctx;
-        item_ctx.opacity = gfx::clamp_opacity(ctx.opacity) *
-                           gfx::clamp_opacity(*opacity);
+        item_ctx.opacity =
+            gfx::clamp_opacity(ctx.opacity) * gfx::clamp_opacity(*opacity);
 
-        draw(item_ctx);
-        cleanup_children();
-        if (clip)
+        if (layer.enabled)
         {
-            ctx.canvas->save();
-            ctx.canvas->clipRect(SkRect::MakeXYWH(0, 0, width, height));
+            layer.render(item_ctx);
         }
-        for (auto& child : children_)
+        else
         {
-            child->render(item_ctx);
-        }
-        if (clip)
-        {
-            ctx.canvas->restore();
+            render_content(item_ctx);
         }
         ctx.canvas->restore();
+    }
+}
+
+void item::render_content(gfx::context ctx)
+{
+    draw(ctx);
+    cleanup_children();
+    ctx.canvas->save();
+    if (clip)
+    {
+        ctx.canvas->clipRect(SkRect::MakeWH(*width, *height));
+    }
+    for (auto& child : children_)
+    {
+        if (child)
+        {
+            child->render(ctx);
+        }
+    }
+    ctx.canvas->restore();
+}
+
+void item::render_source(gfx::context ctx)
+{
+    ensure_polished();
+    ctx.opacity = 1.0f;
+    render_content(ctx);
+}
+
+bool item::is_texture_provider() const
+{
+    return *layer.enabled;
+}
+
+gfx::texture item::texture(gfx::context ctx)
+{
+    return layer.enabled ? layer.texture(ctx) : gfx::texture{};
+}
+
+void item::ref_hidden_source()
+{
+    ++hidden_source_refs_;
+    redraw();
+}
+
+void item::deref_hidden_source()
+{
+    if (hidden_source_refs_ != 0)
+    {
+        --hidden_source_refs_;
+        redraw();
     }
 }
 
@@ -272,7 +317,7 @@ std::pair<float, float> item::to_local(float parent_x, float parent_y) const
 }
 
 std::pair<float, float> item::to_children_space(float local_x,
-                                                 float local_y) const
+                                                float local_y) const
 {
     return {local_x, local_y};
 }
@@ -392,10 +437,23 @@ void item::invalidate()
 
 void item::redraw()
 {
-    if (auto* wnd = window())
+    // Effect dependencies can form cycles independently of the item tree.
+    if (notifying_visual_)
+    {
+        return;
+    }
+    notifying_visual_ = true;
+    ++visual_revision_;
+    visual_changed();
+    if (parent)
+    {
+        parent->redraw();
+    }
+    else if (auto* wnd = window())
     {
         wnd->request_update();
     }
+    notifying_visual_ = false;
 }
 
 } // namespace circle
