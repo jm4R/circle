@@ -1,0 +1,205 @@
+# Layers and MultiEffect
+
+Circle follows the Qt Quick split between `Item.layer`, `ShaderEffectSource`,
+and `QtQuick.Effects.MultiEffect`. A shadow on arbitrary content belongs to
+`multi_effect`, not to invented `rectangle::shadow_*` properties.
+`rectangular_shadow` remains the cheaper source-free rounded-rectangle path.
+
+## Public API
+
+### Item layer
+
+Every item has `layer.enabled`, `layer.live`, `layer.smooth`,
+`layer.source_rect`, `layer.texture_size`, and `layer.effect`.
+
+Enabling a layer captures the item's local content and descendants into a
+transparent texture. The root's position, rotation, scale, opacity, and
+visibility are presentation state, outside that capture. Children retain
+their own transforms, clipping, visibility, opacity, and nested layers.
+The root's opacity is applied once when the completed layer is composed.
+This deliberately differs from non-layered overlapping children.
+
+`source_rect == rect{}` selects the item's width and height. Coordinates are
+local logical units; an expanded rectangle captures overflow unless the item
+clips it. `texture_size` specifies physical pixels; zero components use the
+logical capture size times `gfx::context::device_pixel_ratio`.
+
+Unchanged content reuses its immutable snapshot. `live = false` freezes
+content updates after the first capture; `schedule_update()` requests another
+capture. Changes to source, capture bounds, resolution, or DPR require a new
+snapshot even when frozen. Disabling the layer releases its capture.
+
+### Explicit source
+
+`shader_effect_source` is both a visual item and a texture provider. It exposes
+`source_item`, `source_rect`, `texture_size`, `live`, `smooth`, `hide_source`,
+`recursive`, `schedule_update()`, and `scheduled_update_completed`.
+
+Use it when a separately controlled snapshot is needed. It uses the same
+internal `detail::source_layer` capture implementation as `item.layer`, but
+owns a separate capture instance. The returned `gfx::texture` contains a
+shared immutable `SkImage` and its logical bounds, not a mutable layer object.
+
+`hide_source` reference-counts suppression of the source's ordinary rendering
+without disabling hit-testing. It is restored when the reference is removed
+or the source object is destroyed. Capturing an `opacity = 0` or invisible
+root also works; invisible sources themselves do not receive input.
+The capture does not forward input from its displayed copy.
+
+With `recursive = true`, a recursive read of the same capture samples the
+previous completed snapshot. The first feedback image is transparent.
+Frozen feedback advances with `schedule_update()`. Live recursive sources use
+a 16 ms application timer, stopped on source destruction or when live/recursive
+is disabled. Ordinary dependency cycles produce transparent input rather than
+unbounded recursion; use explicit recursive sources for feedback.
+
+### MultiEffect
+
+The property names map to Qt's camelCase names using Circle's snake_case:
+
+| Group | Properties |
+| --- | --- |
+| Input | `source` |
+| Bounds | `auto_padding_enabled`, `padding_rect`, read-only `item_rect` |
+| Blur | `blur_enabled`, `blur`, `blur_max`, `blur_multiplier` |
+| Shadow | `shadow_enabled`, `shadow_color`, `shadow_opacity`, `shadow_blur`, `shadow_horizontal_offset`, `shadow_vertical_offset`, `shadow_scale` |
+| Color | `brightness`, `contrast`, `saturation`, `colorization`, `colorization_color` |
+| Mask | `mask_enabled`, `mask_source`, `mask_threshold_min`, `mask_threshold_max`, `mask_spread_at_min`, `mask_spread_at_max`, `mask_inverted` |
+| Diagnostic | read-only `has_proxy_source` |
+
+Normalized amounts and thresholds are clamped to 0..1, brightness/contrast to
+-1..1, and saturation to at least -1. Saturation above zero increases it.
+The shadow uses the source's alpha, so glyphs, transparent images, and whole
+subtrees are supported. Color adjustment, shadow composition, and alpha-mask
+thresholding share one SkSL composition pass; blur uses Skia image filters.
+Masks gate the complete result, including the shadow.
+
+Auto-padding adds `blur_max * (1 + blur_multiplier)` on each side when blur
+or shadow is enabled. As in Qt, shadow offset and scale are not automatically
+included. `padding_rect` stores **left/top/right/bottom** margins in its
+`x/y/width/height` fields, not an ordinary bounding rectangle. Manual padding
+is added even with auto-padding disabled. Padding changes visual bounds, not
+the public width/height or layout. Ancestor clipping can still clip effects.
+
+`source` is not automatically hidden. Keep the original visible for an
+intentional second copy, set its opacity to zero to preserve input, use
+`shader_effect_source.hide_source`, or attach the effect through `layer.effect`.
+
+```cpp
+#include <circle/multi_effect.hpp>
+#include <circle/text.hpp>
+
+auto label = root->add<text>();
+label->text = "Circle";
+label->font.pixel_size = 64;
+label->opacity = 0.f;
+
+auto effect = root->add<multi_effect>();
+effect->source = label;
+effect->anchors.fill(label);
+effect->shadow_enabled = true;
+effect->shadow_blur = .8f;
+effect->shadow_opacity = .5f;
+effect->shadow_vertical_offset = 6.f;
+effect->padding_rect = rect{0, 0, 0, 6};
+```
+
+For an attached effect, keep an owning handle. Source/effect references are
+tracking pointers, not ownership transfers:
+
+```cpp
+auto effect = make_ptr<multi_effect>();
+effect->shadow_enabled = true;
+effect->shadow_vertical_offset = 4.f;
+label->opacity = 1.f;
+label->layer.enabled = true;
+label->layer.effect = effect;
+// Retain `effect` for as long as it should be attached.
+```
+
+Attached effects receive the layer's raw texture implicitly. Their own
+`source`, geometry, visibility, and opacity are not used for that composition;
+the layer owner's presentation applies. Destroying the effect restores plain
+layer composition. An external consumer of the owner receives the raw layer
+texture, not the attached effect's result.
+
+## Capture and Cache Architecture
+
+1. `item::render()` applies root presentation and chooses normal content or a
+   layer. Custom subtree components override `render_content()` (as `flickable`
+   does), leaving `render()` shared with capture and group opacity.
+2. `render_source()` draws local content, skipping the root's presentation and
+   its own layer. This prevents capturing a layer into itself.
+3. `redraw()` increments the content revision and propagates `visual_changed`
+   toward parents and effect consumers. Presentation-only changes leave the
+   local content revision intact, but invalidate the parent's content.
+4. `source_layer` validates bounds, polishes the subtree, and captures only
+   when content/configuration changes or an update was explicitly requested.
+5. `effect_source_proxy` reuses an enabled source layer, or a childless texture
+   provider when no additional padding is needed. `image` publishes natural
+   dimensions during polish and exposes its decoded snapshot directly.
+   Otherwise the proxy owns a `shader_effect_source` for the requested bounds.
+6. `multi_effect` caches composition by immutable input/mask images, geometry,
+   DPR, and effect parameters. Changing brightness does not recapture source
+   content. Multiple consumers can share one enabled source layer.
+
+Like Qt's source proxy, MultiEffect configures an existing layer's capture
+rectangle and smooth sampling. Consumers requesting different padding can
+therefore reconfigure that layer and lose cache sharing. Use separate explicit
+sources to isolate conflicting capture configurations. Padded explicit sources
+currently take the conservative extra-proxy path rather than Qt's additional
+matching-sourceRect optimization.
+
+Weak source/effect references and scoped subscriptions handle replacement and
+destruction. Reparenting transfers tree ownership and invalidates both old and
+new ancestors. Reentrant notifications and capture-stack guards bound cycles.
+All scene/property access remains on the UI thread.
+
+## Backend Limits and Follow-up Work
+
+- The backend is raster Skia, including SkSL composition. Skia provides image
+  filters, premultiplied sampling, and composition; Circle still owns source
+  selection, invalidation, lifecycle, padding, and dependency semantics.
+- Gaussian blur uses approximately `sigma = radius / 3`. Qt uses a downsampled
+  blur pyramid. API semantics are modeled on Qt, but exact blur pixels and
+  performance are not equivalent. This is not a GPU shader pipeline.
+- Each offscreen allocation is limited to 16384 per dimension and 16,777,216
+  pixels. Invalid/oversized requests render empty. Multiple intermediate
+  surfaces can coexist; there is no global texture-memory budget yet.
+- Capture and effect surfaces honor context DPR; the SDL window backend still
+  needs end-to-end platform HiDPI sizing and screen-change handling.
+- General `ShaderEffect`, QSB/custom shader files, public texture sampler names,
+  mipmaps, MSAA, wrap modes, alternate texture formats, and GPU render targets
+  are not implemented. `layer.effect` currently accepts `multi_effect` only.
+- A GPU backend should keep the same capture/provider contract, replace raster
+  surfaces with GPU targets, add context-loss/resource retirement handling,
+  and then benchmark a Qt-style blur pyramid before selecting an optimization.
+  Frame-synchronized feedback can subsequently replace the current timer.
+
+## Verification and Experiment
+
+`test/effects_test.cpp` covers pixel output, opacity, clipping, masks, padding,
+source replacement/destruction, reparenting, recursive snapshots, DPR, frozen
+updates, direct image providers, and source capture reuse. Tests require no
+window. The experiment opens an effects gallery by default; `--legacy` keeps
+the previous scene. A reproducible headless image can be generated with:
+
+```sh
+SDL_VIDEODRIVER=dummy build/codex-debug/examples/experiments/circle-experiments \
+    --snapshot /tmp/circle-effects.png
+```
+
+## Qt References
+
+The implementation was compared with Qt 6.8.3, not Qt 5 GraphicalEffects:
+
+- [MultiEffect API](https://doc.qt.io/qt-6/qml-qtquick-effects-multieffect.html)
+- [ShaderEffectSource API](https://doc.qt.io/qt-6/qml-qtquick-shadereffectsource.html)
+- [Item layers](https://doc.qt.io/qt-6/qml-qtquick-item.html#item-layers)
+- [Source proxy selection](https://github.com/qt/qtdeclarative/blob/v6.8.3/src/effects/qgfxsourceproxy.cpp)
+- [Padding and effect uniforms](https://github.com/qt/qtdeclarative/blob/v6.8.3/src/effects/qquickmultieffect.cpp)
+- [Composition shader](https://github.com/qt/qtdeclarative/blob/v6.8.3/src/effects/data/shaders/multieffect.frag)
+- [ShaderEffectSource implementation](https://github.com/qt/qtdeclarative/blob/v6.8.3/src/quick/items/qquickshadereffectsource.cpp)
+
+The SkSL composition is Circle's implementation of these semantics, not an
+imported Qt shader.

@@ -98,6 +98,21 @@ render_if_needed()
         frame_rendered()                // signal for FPS counters, etc.
 ```
 
+### Offscreen layers and effects
+
+`item.layer` and `shader_effect_source` use a shared capture implementation.
+Content revisions invalidate cached source snapshots; presentation-only
+changes reuse the local capture while invalidating ancestor captures.
+`multi_effect` consumes existing texture providers when possible and caches
+its composed output separately from the source. Idle, nonrecursive effects
+do not request continuous rendering. Live recursive sources currently use a
+16 ms timer to advance feedback in the reactive event loop.
+
+Capture surfaces and composition use raster Skia and honor the context's
+device pixel ratio. GPU targets and platform window HiDPI integration remain
+separate backend work. See [Layers and MultiEffect](effects.md) for the full
+API, cache behavior, dependency-cycle handling, and Qt implementation references.
+
 ### SDL_EVENT_WINDOW_EXPOSED
 
 When the OS requests a repaint (e.g. after uncover), `handle_event` calls `redraw()` directly,

@@ -84,6 +84,8 @@ object
 ├── item              — visual tree node
 │   ├── rectangle
 │   ├── rectangular_shadow
+│   ├── shader_effect_source
+│   ├── multi_effect
 │   ├── text
 │   ├── text_edit
 │   ├── image
@@ -116,7 +118,8 @@ explicitly assigned, mirroring QML. Items that know their natural size
 (`text`, `text_edit`, `image`, positioners) set the implicit size; assigning
 `width` / `height` explicitly breaks the fallback.
 
-**Signals:** `key_pressed(key_event&)`, `key_released(key_event&)`
+**Signals:** `key_pressed(key_event&)`, `key_released(key_event&)`,
+`visual_changed()` (subtree presentation/content changes, used by effect sources).
 
 **Tree management:**
 - `add(item_ptr child)` — adds a child, sets `child->parent`
@@ -181,11 +184,19 @@ constructor re-registers its nullify handler and any `children_` reallocation
 re-registers all of them.
 
 **Rendering:**
-- `render(ctx)` — calls `apply_transform(ctx)` (see below), then `draw(ctx)`, then
-  recursively renders all visible children inside that transform
+- `render(ctx)` — applies transform and opacity, then selects local content or
+  cached layer composition
+- `render_content(ctx)` — draws the item and clipped children; custom subtree
+  components override this hook instead of duplicating `render()`
+- `render_source(ctx)` — captures local content without root presentation or
+  the root's own layer
 - `draw(ctx)` — virtual, overridden by visual subclasses (no-op in base `item`)
+- `texture(ctx)` / `is_texture_provider()` — expose an enabled layer, decoded
+  image, or explicit source snapshot
 - `invalidate()` — virtual, clears cached render state
-- `redraw()` — walks up to window, calls `window::request_update()`
+- `redraw()` — increments the content revision, emits `visual_changed`, and
+  propagates to ancestors and the window; presentation-only changes preserve
+  the local capture but invalidate the parent's content
 - `redraw_on(props...)` — convenience: connects `value_changed` → `invalidate + redraw`
 
 **Transform (`scale` / `rotation` / `transform_origin`):**
@@ -235,7 +246,16 @@ shadow->spread = 4;
 shadow->offset_y = 8;
 ```
 
-Like QML `RectangularShadow`, this is a fast path for rectangular or rounded-rectangular shadows. It does not render a source item, does not affect layout geometry, and does not participate in hit-testing. Shadows for arbitrary item shapes such as `text`, `image`, or whole subtrees belong to a future `MultiEffect`-like source effect backed by an offscreen item layer. The `cached` property is present for API compatibility with that direction; the first implementation renders directly and does not cache a shadow texture.
+Like QML `RectangularShadow`, this is a fast path for rectangular or rounded-rectangular shadows. It does not render a source item or participate in hit-testing; shadow overflow does not change the item's layout bounds. Shadows for `text`, `image`, and whole subtrees are implemented by `multi_effect` using source alpha. The `rectangular_shadow.cached` property remains a compatibility placeholder; that component still draws directly.
+
+**Layers and source effects:**
+
+`item.layer` and `shader_effect_source` share the internal `source_layer`
+capture implementation. `multi_effect` reuses existing texture providers or
+creates a capture proxy, then combines blur, arbitrary-alpha shadows, color
+adjustments, and masks. `item.layer.effect` attaches a `multi_effect` to the
+layer's implicit source. See [Layers and MultiEffect](effects.md) for API,
+cache/lifetime contracts, Qt references, examples, and backend limitations.
 
 **Opacity:**
 
@@ -251,10 +271,13 @@ layer. That distinction matters when sibling children overlap. Like `scale`
 and `rotation`, `opacity` never feeds back into `width`/`height`/`x`/`y`,
 `anchors`, or `positioner`, and `opacity == 0` does not disable hit-testing.
 
-`flickable` does not duplicate this transform: its own `render()` calls the
-same `apply_transform()` before clipping and offsetting children by
-`content_x`/`content_y`; see `to_children_space()` below for the hit-testing
-counterpart.
+`layer.enabled` changes opacity to group composition: the local subtree is
+captured at full root opacity, then the completed texture receives the root's
+inherited opacity once. Child opacity is retained inside the capture.
+
+`flickable` overrides `render_content()` to clip and offset children by
+`content_x`/`content_y`; root presentation and layer capture use the common
+`item` path. See `to_children_space()` below for the hit-testing counterpart.
 
 **Hit-testing:**
 

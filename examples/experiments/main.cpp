@@ -1,12 +1,18 @@
 #include <circle/application.hpp>
 #include <circle/declarative.hpp>
 #include <circle/mouse_area.hpp>
+#include <circle/multi_effect.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/rectangular_shadow.hpp>
 #include <circle/repeater.hpp>
 #include <circle/row.hpp>
+#include <circle/shader_effect_source.hpp>
 #include <circle/text.hpp>
 #include <circle/window.hpp>
+#include <include/core/SkData.h>
+#include <include/core/SkStream.h>
+#include <include/encode/SkPngEncoder.h>
+#include <string_view>
 
 using namespace circle;
 
@@ -82,70 +88,229 @@ COMPONENT(rectangle, list_panel)
     }
 };
 
+void populate_effects(item& root)
+{
+    auto background = root.add<rectangle>();
+    background->anchors.fill(item::tracking_from(&root));
+    background->color = 0xf0f3f4;
+
+    auto title = root.add<text>();
+    title->x = 40;
+    title->y = 20;
+    title->value = "Circle";
+    title->font.pixel_size = 24;
+    title->color = 0x242a30;
+
+    auto caption = [&](unit x, unit y, const char* value) {
+        auto label = root.add<text>();
+        label->x = x;
+        label->y = y;
+        label->font.pixel_size = 16;
+        label->color = 0x4e5960;
+        label->value = value;
+    };
+    auto text_effect = [&](unit x, const char* value, color ink) {
+        auto label = root.add<text>();
+        label->x = x;
+        label->y = 92;
+        label->font.pixel_size = 64;
+        label->value = value;
+        label->color = ink;
+        label->opacity = 0.f;
+        auto effect = root.add<multi_effect>();
+        effect->anchors.fill(label);
+        effect->source = label;
+        return effect;
+    };
+    auto shadow = text_effect(60, "Circle", 0x258875);
+    shadow->shadow_enabled = true;
+    shadow->blur_max = 16;
+    shadow->shadow_vertical_offset = 7;
+    shadow->shadow_opacity = .6f;
+    shadow->padding_rect = rect{0, 0, 0, 12};
+    caption(60, 190, "Text / shadow");
+
+    auto blur = text_effect(380, "Blur", 0xa53468);
+    blur->blur_enabled = true;
+    blur->blur_max = 16;
+    blur->blur = .38f;
+    caption(380, 190, "Text / blur");
+
+    auto tint = text_effect(680, "Color", 0x278878);
+    tint->colorization = .85f;
+    tint->colorization_color = 0xe97a13;
+    tint->brightness = .12f;
+    caption(680, 190, "Text / colorization");
+
+    for (int i = 0; i != 3; ++i)
+    {
+        const unit x = 70.f + i * 310.f;
+        auto group = root.add<item>();
+        group->x = x;
+        group->y = 280;
+        group->width = 190;
+        group->height = 120;
+        group->visible = false;
+        auto square = group->add<rectangle>();
+        square->width = square->height = 100;
+        square->radius = 14;
+        square->color = 0x28a493;
+        auto disc = group->add<rectangle>();
+        disc->x = 74;
+        disc->y = 14;
+        disc->width = disc->height = 100;
+        disc->radius = 50;
+        disc->color = 0xd44679;
+
+        auto effect = root.add<multi_effect>();
+        effect->source = group;
+        effect->anchors.fill(group);
+        if (i == 0)
+        {
+            effect->shadow_enabled = true;
+            effect->blur_max = 14;
+            effect->shadow_vertical_offset = 6;
+            effect->shadow_opacity = .4f;
+        }
+        else if (i == 1)
+        {
+            group->layer.enabled = true;
+            effect->saturation = -1.f;
+        }
+        else
+        {
+            auto mask = root.add<item>();
+            mask->width = 190;
+            mask->height = 120;
+            mask->visible = false;
+            mask->layer.enabled = true;
+            auto hole = mask->add<rectangle>();
+            hole->x = 35;
+            hole->y = 8;
+            hole->width = hole->height = 104;
+            hole->radius = 52;
+            effect->mask_enabled = true;
+            effect->mask_source = mask;
+        }
+        caption(x, 425,
+                i == 0   ? "Group / shadow"
+                : i == 1 ? "Shared layer / saturation"
+                         : "Alpha mask");
+
+        auto click = root.add<mouse_area>();
+        click->anchors.fill(effect);
+        click->clicked += [square]() mutable {
+            square->color = *square->color == color{0x28a493} ? color{0xe3ad36}
+                                                              : color{0x28a493};
+        };
+    }
+
+    auto layered = root.add<text>();
+    layered->x = 60;
+    layered->y = 515;
+    layered->value = "Layer effect";
+    layered->font.pixel_size = 38;
+    layered->color = 0x278878;
+    layered->layer.enabled = true;
+    auto attached = root.add<multi_effect>();
+    attached->visible = false;
+    attached->shadow_enabled = true;
+    attached->blur_max = 12;
+    attached->shadow_horizontal_offset = 3;
+    attached->shadow_vertical_offset = 5;
+    attached->shadow_opacity = .5f;
+    layered->layer.effect = attached;
+}
 
 int main(int argc, char* args[])
 {
     using namespace circle;
 
     application app;
-    window window{800, 400};
-    auto r1 = window.content_item->add<panel>();
-    r1->anchors.fill(r1->parent);
-    r1->label = "MONDAY";
+    const bool legacy = argc > 1 && std::string_view(args[1]) == "--legacy";
+    window window{legacy ? 800u : 960u, legacy ? 400u : 620u};
+    if (legacy)
+    {
+        auto r1 = window.content_item->add<panel>();
+        r1->anchors.fill(r1->parent);
+        r1->label = "MONDAY";
 
-    auto r2 = window.content_item->add<list_panel>();
-    r2->x = 400;
-    //r2->width = 300;
-    r2->height = 200;
-    r2->anchors.center_in(r2->parent);
-    r2->radius = 10;
-    r2->z = 2;
+        auto r2 = window.content_item->add<list_panel>();
+        r2->x = 400;
+        // r2->width = 300;
+        r2->height = 200;
+        r2->anchors.center_in(r2->parent);
+        r2->radius = 10;
+        r2->z = 2;
 
-    auto r2_shadow = window.content_item->add<rectangular_shadow>();
-    r2_shadow->anchors.fill(r2);
-    r2_shadow->radius = BIND_EQ(r2->radius);
-    r2_shadow->blur = 24;
-    r2_shadow->spread = 4;
-    r2_shadow->offset_y = 8;
-    r2_shadow->color = argb(0x70000000);
-    r2_shadow->z = 1;
+        auto r2_shadow = window.content_item->add<rectangular_shadow>();
+        r2_shadow->anchors.fill(r2);
+        r2_shadow->radius = BIND_EQ(r2->radius);
+        r2_shadow->blur = 24;
+        r2_shadow->spread = 4;
+        r2_shadow->offset_y = 8;
+        r2_shadow->color = argb(0x70000000);
+        r2_shadow->z = 1;
 
-    auto add_shadow_card = [&](unit x, unit y, unit blur, unit spread,
-                                unit offset_y, const std::string& label) {
-        auto shadow = window.content_item->add<rectangular_shadow>();
-        shadow->x = x;
-        shadow->y = y;
-        shadow->width = 120;
-        shadow->height = 52;
-        shadow->radius = 12;
-        shadow->blur = blur;
-        shadow->spread = spread;
-        shadow->offset_y = offset_y;
-        shadow->color = argb(0x65000000);
-        shadow->z = 3;
+        auto add_shadow_card = [&](unit x, unit y, unit blur, unit spread,
+                                   unit offset_y, const std::string& label) {
+            auto shadow = window.content_item->add<rectangular_shadow>();
+            shadow->x = x;
+            shadow->y = y;
+            shadow->width = 120;
+            shadow->height = 52;
+            shadow->radius = 12;
+            shadow->blur = blur;
+            shadow->spread = spread;
+            shadow->offset_y = offset_y;
+            shadow->color = argb(0x65000000);
+            shadow->z = 3;
 
-        auto card = window.content_item->add<rectangle>();
-        card->x = x;
-        card->y = y;
-        card->width = 120;
-        card->height = 52;
-        card->radius = 12;
-        card->color = 0xf7f7f7;
-        card->border_color = 0xd6d6d6;
-        card->border_width = 1;
-        card->z = 4;
+            auto card = window.content_item->add<rectangle>();
+            card->x = x;
+            card->y = y;
+            card->width = 120;
+            card->height = 52;
+            card->radius = 12;
+            card->color = 0xf7f7f7;
+            card->border_color = 0xd6d6d6;
+            card->border_width = 1;
+            card->z = 4;
 
-        auto caption = card->add<text>();
-        caption->anchors.center_in(card);
-        caption->value = label;
-        caption->color = 0x202020;
-        caption->font.pixel_size = 14;
-    };
+            auto caption = card->add<text>();
+            caption->anchors.center_in(card);
+            caption->value = label;
+            caption->color = 0x202020;
+            caption->font.pixel_size = 14;
+        };
 
-    add_shadow_card(36, 312, 10, 0, 4, "small");
-    add_shadow_card(184, 312, 24, 3, 8, "soft");
-    add_shadow_card(332, 312, 36, 8, 14, "spread");
+        add_shadow_card(36, 312, 10, 0, 4, "small");
+        add_shadow_card(184, 312, 24, 3, 8, "soft");
+        add_shadow_card(332, 312, 36, 8, 14, "spread");
+    }
+    else
+    {
+        populate_effects(*window.content_item);
+    }
 
+    if (argc == 3 && std::string_view(args[1]) == "--snapshot")
+    {
+        shader_effect_source snapshot;
+        snapshot.source_item = item::tracking_from(window.content_item.get());
+        const auto texture = snapshot.texture({});
+        if (!texture)
+        {
+            return 1;
+        }
+        const auto png = SkPngEncoder::Encode(nullptr, texture.image.get(), {});
+        SkFILEWStream output(args[2]);
+        if (!png || !output.isValid() ||
+            !output.write(png->data(), png->size()))
+        {
+            return 1;
+        }
+        return 0;
+    }
     window.show();
     app.exec();
     return 0;
