@@ -10,6 +10,7 @@ add_library(circle-core STATIC
     event.cpp
     font.cpp
     gradient.cpp
+    glow.cpp
     image.cpp
     inner_shadow.cpp
     item.cpp
@@ -25,6 +26,7 @@ add_library(circle-core STATIC
     mouse_area.cpp
     object.cpp
     positioner.cpp
+    rectangular_glow.cpp
     rectangular_shadow.cpp
     rectangle.cpp
     row.cpp
@@ -58,6 +60,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/number_animation.hpp
     ${circle_include_dir}/fwd.hpp
     ${circle_include_dir}/gradient.hpp
+    ${circle_include_dir}/glow.hpp
     ${circle_include_dir}/image.hpp
     ${circle_include_dir}/inner_shadow.hpp
     ${circle_include_dir}/item.hpp
@@ -72,6 +75,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/repeater.hpp
     ${circle_include_dir}/object.hpp
     ${circle_include_dir}/positioner.hpp
+    ${circle_include_dir}/rectangular_glow.hpp
     ${circle_include_dir}/rectangular_shadow.hpp
     ${circle_include_dir}/rectangle.hpp
     ${circle_include_dir}/row.hpp

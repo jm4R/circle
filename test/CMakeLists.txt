@@ -7,6 +7,7 @@ include(Catch)
 add_executable(circle-test
     anchors_test.cpp
     flickable_test.cpp
+    glow_test.cpp
     item_test.cpp
     effects_test.cpp
     list_view_test.cpp

@@ -4,7 +4,9 @@ namespace circle {
 
 class application;
 class animation_driver;
+class glow;
 class item;
+class rectangular_glow;
 class rectangular_shadow;
 class window;
 class object;

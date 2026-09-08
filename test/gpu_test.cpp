@@ -5,9 +5,11 @@
 #include <catch2/catch.hpp>
 #include <chrono>
 #include <circle/application.hpp>
+#include <circle/glow.hpp>
 #include <circle/inner_shadow.hpp>
 #include <circle/multi_effect.hpp>
 #include <circle/rectangle.hpp>
+#include <circle/rectangular_glow.hpp>
 #include <circle/shader_effect_source.hpp>
 #include <circle/text.hpp>
 #include <circle/window.hpp>
@@ -118,6 +120,26 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
     REQUIRE(SkColorGetA(pixel(inset_result, 20, 20)) == 255);
     REQUIRE(SkColorGetR(pixel(inset_result, 2, 20)) <
             SkColorGetR(pixel(inset_result, 20, 20)));
+
+    glow halo;
+    halo.source = source;
+    halo.x = halo.y = 30.f;
+    halo.width = halo.height = 40.f;
+    halo.radius = 10.f;
+    halo.color = green;
+    auto halo_result = render(halo, first.ctx);
+    REQUIRE(halo_result.gpu_backed());
+    REQUIRE(SkColorGetG(pixel(halo_result, 25, 50)) > 0);
+
+    rectangular_glow rectangular_halo;
+    rectangular_halo.x = rectangular_halo.y = 30.f;
+    rectangular_halo.width = 40.f;
+    rectangular_halo.height = 30.f;
+    rectangular_halo.glow_radius = 10.f;
+    rectangular_halo.color = blue;
+    const auto rectangular_result = render(rectangular_halo, first.ctx);
+    REQUIRE(rectangular_result.gpu_backed());
+    REQUIRE(SkColorGetB(pixel(rectangular_result, 50, 27)) > 0);
 
     for (auto* ctx : {&first.ctx, &second.ctx, &first.ctx})
     {
