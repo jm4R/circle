@@ -83,9 +83,11 @@ Non-copyable, non-movable.
 object
 ├── item              — visual tree node
 │   ├── rectangle
+│   ├── rectangular_glow
 │   ├── rectangular_shadow
 │   ├── shader_effect_source
 │   ├── multi_effect
+│   ├── glow
 │   ├── inner_shadow
 │   ├── text
 │   ├── text_edit
@@ -248,6 +250,8 @@ shadow->offset_y = 8;
 ```
 
 Like QML `RectangularShadow`, this is a fast path for rectangular or rounded-rectangular shadows. It does not render a source item or participate in hit-testing; shadow overflow does not change the item's layout bounds. Shadows for `text`, `image`, and whole subtrees are implemented by `multi_effect` using source alpha. The `rectangular_shadow.cached` property remains a compatibility placeholder; that component still draws directly.
+
+`rectangular_glow` is the corresponding source-free Qt5Compat `RectangularGlow` fast path. `glow` captures arbitrary source alpha and composites its blurred, colorized copy behind the source. Both render through Skia and preserve overflow outside layout bounds.
 
 **Layers and source effects:**
 

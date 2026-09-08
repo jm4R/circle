@@ -54,6 +54,41 @@ a 16 ms application timer, stopped on source destruction or when live/recursive
 is disabled. Ordinary dependency cycles produce transparent input rather than
 unbounded recursion; use explicit recursive sources for feedback.
 
+### Glow
+
+`glow` corresponds to `Qt5Compat.GraphicalEffects.Glow`. It captures arbitrary source alpha, blurs and colorizes it, and composites the original source above the result. Its properties are `source`, `color`, `radius`, `spread`, `transparent_border`, and the compatibility property `cached`.
+
+```cpp
+#include <circle/glow.hpp>
+
+auto halo = root->add<glow>();
+halo->source = label;
+halo->anchors.fill(label);
+halo->radius = 12;
+halo->spread = .4f;
+halo->color = color{40, 220, 190, 210};
+```
+
+`transparent_border` controls whether the result and source capture are padded by `radius`. `samples` is intentionally absent: Skia chooses the blur kernel for raster and Ganesh backends. Circle already caches immutable input and output textures, so `cached` does not allocate an additional compatibility cache.
+
+### RectangularGlow
+
+`rectangular_glow` corresponds to Qt5Compat `RectangularGlow` and is the cheaper choice for rectangular content. It has no `source`; place it below the rectangle and bind its geometry. `corner_radius` is initially bound to `glow_radius`, matching Qt's default binding. Assigning `corner_radius` replaces that binding.
+
+```cpp
+#include <circle/rectangular_glow.hpp>
+
+auto halo = root->add<rectangular_glow>();
+halo->anchors.fill(panel);
+halo->glow_radius = 16;
+halo->spread = .25f;
+halo->corner_radius =
+    BIND((panel->radius, r), (halo->glow_radius, g), r + g);
+halo->color = color{70, 170, 255, 190};
+```
+
+The glow may render outside its item but does not expand parent layout geometry or participate in hit-testing. `cached` is a compatibility placeholder because the component draws directly and Ganesh retains GPU resources.
+
 ### InnerShadow
 
 `inner_shadow` is a separate arbitrary-alpha source effect, corresponding to
@@ -229,6 +264,8 @@ CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy build/codex-debug/examples/experime
 
 The implementation was compared with Qt 6.8.3, not Qt 5 GraphicalEffects:
 
+- [Qt 6 compatibility Glow](https://doc.qt.io/qt-6/qml-qt5compat-graphicaleffects-glow.html)
+- [Qt 6 compatibility RectangularGlow](https://doc.qt.io/qt-6/qml-qt5compat-graphicaleffects-rectangularglow.html)
 - [Qt 6 compatibility InnerShadow](https://doc.qt.io/qt-6/qml-qt5compat-graphicaleffects-innershadow.html)
 - [MultiEffect API](https://doc.qt.io/qt-6/qml-qtquick-effects-multieffect.html)
 - [ShaderEffectSource API](https://doc.qt.io/qt-6/qml-qtquick-shadereffectsource.html)
