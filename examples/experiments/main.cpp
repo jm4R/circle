@@ -10,6 +10,7 @@
 #include <circle/repeater.hpp>
 #include <circle/row.hpp>
 #include <circle/shader_effect_source.hpp>
+#include <circle/shape.hpp>
 #include <circle/text.hpp>
 #include <circle/window.hpp>
 #include <exception>
@@ -279,6 +280,86 @@ void populate_effects(item& root)
     caption(800, 582, "Rectangular glow");
 }
 
+void populate_shapes(item& root)
+{
+    auto background = root.add<rectangle>();
+    background->anchors.fill(item::tracking_from(&root));
+    background->color = 0x171b26;
+
+    auto title = root.add<text>();
+    title->x = 40;
+    title->y = 24;
+    title->value = "QtQuick.Shapes-style value models";
+    title->font.pixel_size = 26;
+    title->color = 0xf2f5f7;
+
+    auto caption = [&](unit x, const char* value) {
+        auto label = root.add<text>();
+        label->x = x;
+        label->y = 390;
+        label->value = value;
+        label->font.pixel_size = 16;
+        label->color = 0xaeb7c5;
+    };
+
+    shape_path heart_path{120, 55};
+    heart_path.fill_color = 0xe64b72;
+    heart_path.fill_gradient = gradient{
+        gradient::vertical, {{0, 0xff8cab}, {1, 0xb51f4d}}};
+    heart_path.stroke_color = 0xffd8e2;
+    heart_path.stroke_width = 4;
+    heart_path.cap_style = shape_path::round_cap;
+    heart_path.join_style = shape_path::round_join;
+    heart_path.add(path_angle_arc{85, 55, 35, 35, 0, -180, false})
+        .add(path_line{120, 170})
+        .add(path_line{190, 55})
+        .add(path_angle_arc{155, 55, 35, 35, 0, -180, false});
+
+    auto heart = root.add<shape>();
+    heart->x = 40;
+    heart->y = 130;
+    heart->paths = std::vector{heart_path};
+    caption(75, "PathAngleArc + PathLine");
+
+    shape_path orbit_path;
+    orbit_path.fill_color = argb(0);
+    orbit_path.stroke_color = 0x58c9ef;
+    orbit_path.stroke_width = 5;
+    orbit_path.stroke_style = shape_path::dash_line;
+    orbit_path.dash_pattern = {3, 2};
+    orbit_path.add(path_angle_arc{110, 90, 90, 55, 0, 360, true});
+
+    shape_path inner_orbit;
+    inner_orbit.fill_color = argb(0);
+    inner_orbit.stroke_color = 0xf6c85f;
+    inner_orbit.stroke_width = 7;
+    inner_orbit.cap_style = shape_path::round_cap;
+    inner_orbit.add(path_angle_arc{110, 90, 58, 32, -35, 250, true});
+
+    auto orbits = root.add<shape>();
+    orbits->x = 355;
+    orbits->y = 155;
+    orbits->paths = std::vector{orbit_path, inner_orbit};
+    caption(390, "Multiple ShapePaths / dash");
+
+    shape_path relative_path{10, 20};
+    relative_path.fill_color = argb(0);
+    relative_path.stroke_color = 0x62d6a7;
+    relative_path.stroke_width = 7;
+    relative_path.cap_style = shape_path::round_cap;
+    relative_path.join_style = shape_path::round_join;
+    relative_path.add(path_line{0, 0, 55, 45})
+        .add(path_line{0, 0, 55, -45})
+        .add(path_line{0, 0, 55, 45})
+        .add(path_line{0, 0, 55, -45});
+
+    auto relative = root.add<shape>();
+    relative->x = 675;
+    relative->y = 205;
+    relative->paths = std::vector{relative_path};
+    caption(700, "Relative PathLine");
+}
+
 int main(int argc, char* args[])
 try
 {
@@ -286,6 +367,7 @@ try
 
     application app;
     const bool legacy = argc > 1 && std::string_view(args[1]) == "--legacy";
+    const bool shapes = argc > 1 && std::string_view(args[1]) == "--shapes";
     window window{legacy ? 800u : 960u, legacy ? 400u : 620u};
     if (legacy)
     {
@@ -345,6 +427,10 @@ try
         add_shadow_card(36, 312, 10, 0, 4, "small");
         add_shadow_card(184, 312, 24, 3, 8, "soft");
         add_shadow_card(332, 312, 36, 8, 14, "spread");
+    }
+    else if (shapes)
+    {
+        populate_shapes(*window.content_item);
     }
     else
     {

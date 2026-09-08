@@ -24,6 +24,7 @@ bool shape_path::operator==(const shape_path& other) const
 {
     return start_x == other.start_x && start_y == other.start_y &&
            fill_color == other.fill_color &&
+           fill_gradient == other.fill_gradient &&
            stroke_color == other.stroke_color &&
            stroke_width == other.stroke_width && fill_rule == other.fill_rule &&
            cap_style == other.cap_style && join_style == other.join_style &&

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <circle/color.hpp>
+#include <circle/gradient.hpp>
 #include <circle/path_angle_arc.hpp>
 #include <circle/path_line.hpp>
 
@@ -46,6 +47,7 @@ public:
     unit start_x{};
     unit start_y{};
     circle::color fill_color{circle::white};
+    circle::gradient fill_gradient;
     circle::color stroke_color{circle::white};
     unit stroke_width{1};
     fill_rule_t fill_rule{odd_even_fill};

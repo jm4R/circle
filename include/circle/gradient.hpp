@@ -11,6 +11,12 @@ struct gradient_stop
     float position{};
     circle::color color{};
 
+    friend bool operator==(const gradient_stop& left,
+                           const gradient_stop& right)
+    {
+        return left.position == right.position && left.color == right.color;
+    }
+
     friend bool operator<(const gradient_stop& left, const gradient_stop& right)
     {
         return left.position < right.position;
@@ -36,6 +42,8 @@ public:
 
     void set_orientation(orientation val);
     orientation orientation() const;
+
+    bool operator==(const gradient& other) const;
 
 private:
     enum orientation orientation_{none};

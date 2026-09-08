@@ -369,16 +369,18 @@ with zero at 3 o'clock; `move_to_start` starts a new contour when true and
 connects from the previous point when false. Sweeps of 360 degrees and more
 are split internally so full ellipses remain well-defined in Skia.
 
-`shape_path` supports solid colors, odd-even/non-zero fill rules, stroke
-width, cap/join/miter styles, and solid or dashed strokes. Dash entries and
-offsets use units of stroke width, matching Qt Quick Shapes. Transparent fill
-or stroke colors disable the respective pass; a negative stroke width disables
+`shape_path` supports solid colors, horizontal/vertical linear
+`fill_gradient`, odd-even/non-zero fill rules, stroke width, cap/join/miter
+styles, and solid or dashed strokes. A gradient spans the tight bounds of its
+path and takes precedence over `fill_color`. Dash entries and offsets use units
+of stroke width, matching Qt Quick Shapes. Transparent fill or stroke colors
+disable the respective solid-color pass; a negative stroke width disables
 stroking.
 
 The model deliberately has value semantics. To animate it, bind the whole
 `paths` property to ordinary reactive inputs and return a newly built list.
 Individual path elements do not have identity and cannot be direct
-`number_animation` targets. Gradient/item fills, path trimming, shape-aware
+`number_animation` targets. Item/texture fills, path trimming, shape-aware
 containment, resize/alignment modes, and asynchronous or selectable renderers
 are not implemented.
 

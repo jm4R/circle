@@ -6,9 +6,12 @@
 #include <include/core/SkPath.h>
 #include <include/core/SkPathBuilder.h>
 #include <include/core/SkRect.h>
+#include <include/core/SkShader.h>
 #include <include/effects/SkDashPathEffect.h>
+#include <include/effects/SkGradient.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <variant>
 #include <vector>
@@ -99,6 +102,39 @@ SkPath build_path(const shape_path& model)
     return builder.detach();
 }
 
+sk_sp<SkShader> build_fill_gradient(const circle::gradient& gradient,
+                                    const SkRect& bounds)
+{
+    const auto& stops = gradient.stops();
+    if (gradient.orientation() == circle::gradient::none || stops.size() < 2)
+    {
+        return nullptr;
+    }
+
+    std::vector<SkColor4f> colors;
+    std::vector<float> positions;
+    colors.reserve(stops.size());
+    positions.reserve(stops.size());
+    for (const auto& stop : stops)
+    {
+        const auto color = stop.color;
+        colors.emplace_back(color.r / 255.f, color.g / 255.f, color.b / 255.f,
+                            color.a / 255.f);
+        positions.emplace_back(stop.position);
+    }
+
+    const auto start = SkPoint{bounds.left(), bounds.top()};
+    const auto end = gradient.orientation() == circle::gradient::horizontal
+                         ? SkPoint{bounds.right(), bounds.top()}
+                         : SkPoint{bounds.left(), bounds.bottom()};
+    const std::array points{start, end};
+    SkGradient::Colors gradient_colors(
+        SkSpan(colors.data(), colors.size()),
+        SkSpan(positions.data(), positions.size()), SkTileMode::kClamp);
+    return SkShaders::LinearGradient(
+        points.data(), SkGradient{gradient_colors, {}});
+}
+
 bool valid_dash_pattern(const std::vector<unit>& pattern)
 {
     return pattern.size() >= 2 && pattern.size() % 2 == 0 &&
@@ -111,6 +147,7 @@ bool valid_dash_pattern(const std::vector<unit>& pattern)
 struct shape_impl
 {
     std::vector<SkPath> paths;
+    std::vector<sk_sp<SkShader>> fill_gradients;
     rect bounds;
 };
 
@@ -135,6 +172,8 @@ void shape::rebuild_paths()
 {
     impl_->paths.clear();
     impl_->paths.reserve(paths->size());
+    impl_->fill_gradients.clear();
+    impl_->fill_gradients.reserve(paths->size());
 
     SkRect bounds = SkRect::MakeEmpty();
     bool has_bounds = false;
@@ -142,6 +181,8 @@ void shape::rebuild_paths()
     {
         auto path = build_path(model);
         const auto path_bounds = path.computeTightBounds();
+        impl_->fill_gradients.emplace_back(
+            build_fill_gradient(model.fill_gradient, path_bounds));
         if (!path.isEmpty())
         {
             if (has_bounds)
@@ -173,7 +214,19 @@ void shape::draw(gfx::context ctx)
         const auto& model = (*paths)[i];
         const auto& path = impl_->paths[i];
 
-        if (!model.fill_color.is_transparent())
+        if (model.fill_gradient.orientation() != circle::gradient::none)
+        {
+            if (const auto& shader = impl_->fill_gradients[i])
+            {
+                SkPaint paint;
+                paint.setAntiAlias(antialiasing);
+                paint.setStyle(SkPaint::kFill_Style);
+                paint.setShader(shader);
+                paint.setAlphaf(gfx::clamp_opacity(ctx.opacity));
+                ctx.canvas->drawPath(path, paint);
+            }
+        }
+        else if (!model.fill_color.is_transparent())
         {
             SkPaint paint;
             paint.setAntiAlias(antialiasing);

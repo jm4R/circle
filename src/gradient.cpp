@@ -30,4 +30,9 @@ enum gradient::orientation gradient::orientation() const
     return orientation_;
 }
 
+bool gradient::operator==(const gradient& other) const
+{
+    return orientation_ == other.orientation_ && stops_ == other.stops_;
+}
+
 } // namespace circle
