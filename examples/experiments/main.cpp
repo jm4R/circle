@@ -9,9 +9,13 @@
 #include <circle/shader_effect_source.hpp>
 #include <circle/text.hpp>
 #include <circle/window.hpp>
+#include <exception>
 #include <include/core/SkData.h>
+#include <include/core/SkImageInfo.h>
+#include <include/core/SkPixmap.h>
 #include <include/core/SkStream.h>
 #include <include/encode/SkPngEncoder.h>
+#include <iostream>
 #include <string_view>
 
 using namespace circle;
@@ -223,6 +227,7 @@ void populate_effects(item& root)
 }
 
 int main(int argc, char* args[])
+try
 {
     using namespace circle;
 
@@ -295,14 +300,17 @@ int main(int argc, char* args[])
 
     if (argc == 3 && std::string_view(args[1]) == "--snapshot")
     {
-        shader_effect_source snapshot;
-        snapshot.source_item = item::tracking_from(window.content_item.get());
-        const auto texture = snapshot.texture({});
+        const auto texture = window.snapshot();
         if (!texture)
         {
             return 1;
         }
-        const auto png = SkPngEncoder::Encode(nullptr, texture.image.get(), {});
+        const auto pixels = texture.read_pixels();
+        const auto info =
+            SkImageInfo::Make(pixels.width, pixels.height,
+                              kRGBA_8888_SkColorType, kPremul_SkAlphaType);
+        const SkPixmap pixmap(info, pixels.data.data(), pixels.row_bytes);
+        const auto png = SkPngEncoder::Encode(pixmap, {});
         SkFILEWStream output(args[2]);
         if (!png || !output.isValid() ||
             !output.write(png->data(), png->size()))
@@ -314,4 +322,9 @@ int main(int argc, char* args[])
     window.show();
     app.exec();
     return 0;
+}
+catch (const std::exception& error)
+{
+    std::cerr << "Circle: " << error.what() << '\n';
+    return 1;
 }

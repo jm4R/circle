@@ -4,6 +4,7 @@
 #include <circle/reactive/bind.hpp>
 
 #include "private/gfx.hpp"
+#include <circle/shader_effect_source.hpp>
 
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_mouse.h>
@@ -23,7 +24,6 @@ window::window(unsigned w, unsigned h)
 
     gfx::window_init(ctx_, width, height);
     gfx::set_color(ctx_, 0xff, 0xff, 0xff, 0xff);
-    gfx::clear(ctx_);
     content_item->width = BIND_EQ(width);
     content_item->height = BIND_EQ(height);
     width.value_changed() += [this]() {
@@ -45,6 +45,33 @@ window::~window()
         app->windows_.end());
     set_focus(nullptr);
     gfx::window_destroy(ctx_);
+}
+
+std::string window::renderer_name() const
+{
+    return gfx::renderer_name(ctx_);
+}
+bool window::hardware_accelerated() const
+{
+    return gfx::hardware_accelerated(ctx_);
+}
+
+gfx::texture window::snapshot()
+{
+    if (std::exchange(resized_, false))
+    {
+        gfx::window_resize(ctx_, width, height);
+        SDL_SyncWindow(ctx_.window);
+    }
+    if (!gfx::begin_frame(ctx_))
+    {
+        return {};
+    }
+    content_item->polish_tree();
+    // Offscreen capture avoids undefined reads from a swapped back buffer.
+    shader_effect_source capture;
+    capture.source_item = item::tracking_from(content_item.get());
+    return capture.texture(ctx_);
 }
 
 void window::show()
@@ -85,7 +112,9 @@ void window::set_cursor(const char* cursor_name)
 
     auto it = cursor_map.find(cursor_name);
     if (it == cursor_map.end())
+    {
         return;
+    }
 
     SDL_SystemCursor sys_cursor = it->second;
     SDL_Cursor* cursor = nullptr;
@@ -102,7 +131,9 @@ void window::set_cursor(const char* cursor_name)
     }
 
     if (cursor)
+    {
         SDL_SetCursor(cursor);
+    }
 }
 
 void window::handle_event(const event& ev)
@@ -112,10 +143,17 @@ void window::handle_event(const event& ev)
         switch (ev.sdl->type)
         {
         case SDL_EVENT_WINDOW_RESIZED:
-        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
             if (ctx_.id == ev.sdl->window.windowID)
             {
                 on_resized(ev.sdl->window.data1, ev.sdl->window.data2);
+            }
+            break;
+        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+        case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+        case SDL_EVENT_WINDOW_RESTORED:
+            if (ctx_.id == ev.sdl->window.windowID)
+            {
+                request_update();
             }
             break;
         case SDL_EVENT_WINDOW_EXPOSED:
@@ -129,7 +167,6 @@ void window::handle_event(const event& ev)
         case SDL_EVENT_WINDOW_MOVED:
         case SDL_EVENT_WINDOW_MINIMIZED:
         case SDL_EVENT_WINDOW_MAXIMIZED:
-        case SDL_EVENT_WINDOW_RESTORED:
         case SDL_EVENT_WINDOW_MOUSE_ENTER:
         case SDL_EVENT_WINDOW_MOUSE_LEAVE:
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
@@ -185,6 +222,10 @@ void window::redraw()
     if (std::exchange(resized_, false))
     {
         gfx::window_resize(ctx_, width, height);
+    }
+    if (!gfx::begin_frame(ctx_))
+    {
+        return;
     }
     gfx::set_color(ctx_, 0xff, 0xff, 0xff, 0xff);
     gfx::clear(ctx_);

@@ -1,5 +1,6 @@
 #include <circle/image.hpp>
 #include <private/gfx.hpp>
+#include <private/texture_backend.hpp>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkImage.h>
@@ -53,7 +54,8 @@ gfx::texture image::texture(gfx::context ctx)
     {
         load(ctx);
     }
-    return {impl_->cached_snapshot, {0, 0, *width, *height}};
+    return gfx::texture_access::make(impl_->cached_snapshot,
+                                     {0, 0, *width, *height});
 }
 
 void image::draw(gfx::context ctx)

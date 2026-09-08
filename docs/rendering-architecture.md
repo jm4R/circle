@@ -54,7 +54,7 @@ Qt's `QEvent::UpdateRequest` coalescing.
 
 Active when at least one subsystem (e.g. vsync animation driver) has called
 `request_continuous_render()`. The loop never blocks — it polls events, emits `before_frame`
-with the elapsed delta, then renders dirty windows. `SDL_RenderPresent` with vsync enabled
+with the elapsed delta, then renders dirty windows. GPU buffer swap (or raster `SDL_RenderPresent`) with vsync enabled
 provides natural frame pacing.
 
 ```
@@ -63,7 +63,7 @@ while (PollEvent(ev))         // non-blocking drain
 delta = (now_ns - last_ns) / 1'000'000
 before_frame(delta)           // tick animations, physics, etc.
 for (w : windows)
-    w->render_if_needed()     // SDL_RenderPresent blocks on vsync
+    w->render_if_needed()     // GPU swap / SDL_RenderPresent blocks on vsync
 ```
 
 **Reference counting**: `request_continuous_render()` increments a counter,
@@ -93,7 +93,7 @@ render_if_needed()
     redraw()
         clear background
         content_item->render(ctx)       // recursive scene graph traversal
-        gfx::flush(ctx)                 // SDL_RenderPresent
+        gfx::flush(ctx)                 // GPU swap / raster SDL_RenderPresent
         dirty_ = false
         frame_rendered()                // signal for FPS counters, etc.
 ```
@@ -108,10 +108,11 @@ its composed output separately from the source. Idle, nonrecursive effects
 do not request continuous rendering. Live recursive sources currently use a
 16 ms timer to advance feedback in the reactive event loop.
 
-Capture surfaces and composition use raster Skia and honor the context's
-device pixel ratio. GPU targets and platform window HiDPI integration remain
-separate backend work. See [Layers and MultiEffect](effects.md) for the full
-API, cache behavior, dependency-cycle handling, and Qt implementation references.
+Capture surfaces and composition use Ganesh GPU targets when available, with
+raster as an explicit/headless fallback. Window framebuffers and offscreen
+surfaces honor the context's device pixel ratio. See [GPU Rendering](gpu-rendering.md)
+for backend selection, resources, recovery, and hardware verification, and
+[Layers and MultiEffect](effects.md) for API and Qt implementation references.
 
 ### SDL_EVENT_WINDOW_EXPOSED
 
@@ -183,7 +184,7 @@ tick()     → compute delta from steady_clock → advance(delta)
 
 ### vsync_driver
 
-Synchronizes animation ticks with the display refresh rate via `SDL_RenderPresent` blocking.
+Synchronizes animation ticks with the display refresh rate via GPU buffer swap or raster `SDL_RenderPresent` blocking.
 Handles vsync, continuous rendering, and animation ticking as a single concern — no separate
 configuration needed.
 

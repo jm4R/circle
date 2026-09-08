@@ -17,6 +17,9 @@ add_library(circle-core STATIC
     multi_effect.cpp
     private/effect_source_proxy.cpp
     private/source_layer.cpp
+    private/render_device.cpp
+    private/texture_backend.hpp
+    texture.cpp
     list_view.cpp
     mouse_area.cpp
     object.cpp

@@ -1,0 +1,273 @@
+#include "private/gfx.hpp"
+#include "private/render_device.hpp"
+#include "private/texture_backend.hpp"
+#include <SDL3/SDL.h>
+#include <catch2/catch.hpp>
+#include <chrono>
+#include <circle/application.hpp>
+#include <circle/multi_effect.hpp>
+#include <circle/rectangle.hpp>
+#include <circle/shader_effect_source.hpp>
+#include <circle/text.hpp>
+#include <circle/window.hpp>
+#include <cstdlib>
+#include <include/core/SkBitmap.h>
+#include <include/core/SkCanvas.h>
+#include <iostream>
+
+using namespace circle;
+
+namespace {
+struct test_window
+{
+    gfx::window_context ctx;
+    test_window() { gfx::window_init(ctx, 128, 96); }
+    ~test_window() { gfx::window_destroy(ctx); }
+};
+
+SkColor pixel(const gfx::texture& texture, int x, int y)
+{
+    const auto pixels = texture.read_pixels();
+    REQUIRE(pixels);
+    const auto* p = reinterpret_cast<const std::uint8_t*>(
+        pixels.data.data() + y * pixels.row_bytes + x * 4);
+    return SkColorSetARGB(p[3], p[0], p[1], p[2]);
+}
+
+gfx::texture render(item& root, gfx::context ctx, int w = 128, int h = 96)
+{
+    auto surface = gfx::make_surface(ctx, w, h);
+    REQUIRE(surface);
+    ctx.canvas = surface->getCanvas();
+    ctx.surface = surface.get();
+    ctx.canvas->clear(SK_ColorTRANSPARENT);
+    root.polish_tree();
+    root.render(ctx);
+    return gfx::texture_access::make(surface->makeImageSnapshot(),
+                                     {0, 0, float(w), float(h)}, ctx.device);
+}
+} // namespace
+
+TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
+{
+    application app;
+    app.fonts().set_emergency_familly("Roboto");
+    test_window first;
+    test_window second;
+    REQUIRE(first.ctx.device);
+    REQUIRE(first.ctx.device == second.ctx.device);
+    std::cout << gfx::renderer_name(first.ctx) << '\n';
+    if (std::getenv("CIRCLE_REQUIRE_HARDWARE"))
+    {
+        REQUIRE(gfx::hardware_accelerated(first.ctx));
+    }
+
+    auto source = make_ptr<rectangle>();
+    source->width = source->height = 40.f;
+    source->color = red;
+    source->layer.enabled = true;
+    source->layer.live = false;
+    const auto frozen = source->texture(first.ctx);
+    REQUIRE(frozen.gpu_backed());
+    REQUIRE(pixel(frozen, 5, 5) == SK_ColorRED);
+    REQUIRE(source->texture(second.ctx).shares_storage_with(frozen));
+
+    multi_effect effect;
+    effect.source = source;
+    effect.x = effect.y = 20.f;
+    effect.width = effect.height = 40.f;
+    effect.shadow_enabled = true;
+    effect.shadow_blur = 0.f;
+    effect.shadow_horizontal_offset = 15.f;
+    effect.shadow_vertical_offset = 15.f;
+    auto result = render(effect, first.ctx);
+    REQUIRE(result.gpu_backed());
+    REQUIRE(pixel(result, 30, 30) == SK_ColorRED);
+    REQUIRE(pixel(result, 70, 70) == SK_ColorBLACK);
+    REQUIRE_FALSE(*effect.has_proxy_source);
+    effect.blur_enabled = true;
+    effect.blur = .6f;
+    result = render(effect, first.ctx);
+    REQUIRE(SkColorGetA(pixel(result, 17, 40)) > 0);
+    effect.blur_enabled = false;
+    effect.shadow_enabled = false;
+    effect.saturation = -1.f;
+    const auto gray = pixel(render(effect, first.ctx), 30, 30);
+    REQUIRE(SkColorGetR(gray) == Approx(SkColorGetG(gray)).margin(1));
+
+    auto mask = make_ptr<rectangle>();
+    mask->width = mask->height = 40.f;
+    mask->radius = 20.f;
+    effect.mask_source = mask;
+    effect.mask_enabled = true;
+    result = render(effect, first.ctx);
+    REQUIRE(SkColorGetA(pixel(result, 21, 21)) == 0);
+    REQUIRE(SkColorGetA(pixel(result, 40, 40)) == 255);
+    effect.mask_inverted = true;
+    REQUIRE(SkColorGetA(pixel(render(effect, first.ctx), 40, 40)) == 0);
+    effect.mask_enabled = false;
+
+    for (auto* ctx : {&first.ctx, &second.ctx, &first.ctx})
+    {
+        REQUIRE(gfx::begin_frame(*ctx));
+        gfx::set_color(*ctx, 255, 255, 255, 255);
+        gfx::clear(*ctx);
+        effect.render(*ctx);
+        SkColor background{};
+        REQUIRE(ctx->surface->readPixels(SkImageInfo::MakeN32Premul(1, 1),
+                                         &background, sizeof(background), 2,
+                                         2));
+        REQUIRE(background == SK_ColorWHITE);
+        gfx::flush(*ctx);
+        REQUIRE(ctx->uploaded_bytes == 0);
+    }
+    const auto allocations = first.ctx.device->allocations();
+    REQUIRE(gfx::begin_frame(first.ctx));
+    effect.render(first.ctx);
+    gfx::flush(first.ctx);
+    REQUIRE(first.ctx.device->allocations() == allocations);
+
+    gfx::window_resize(first.ctx, 256, 192);
+    REQUIRE(SDL_SyncWindow(first.ctx.window));
+    REQUIRE(gfx::begin_frame(first.ctx));
+    int pw{}, ph{};
+    SDL_GetWindowSizeInPixels(first.ctx.window, &pw, &ph);
+    REQUIRE(first.ctx.surface->width() == pw);
+    REQUIRE(first.ctx.surface->height() == ph);
+    REQUIRE(first.ctx.device_pixel_ratio == Approx(pw / 256.f));
+    auto hi = first.ctx;
+    hi.device_pixel_ratio = 2.f;
+    source->layer.source_rect = rect{};
+    auto high_density = source->texture(hi);
+    REQUIRE(high_density.width() == 80);
+    REQUIRE(high_density.gpu_backed());
+
+    auto label = make_ptr<text>();
+    label->value = "GPU";
+    label->font.pixel_size = 32;
+    label->layer.enabled = true;
+    auto attached = make_ptr<multi_effect>();
+    attached->shadow_enabled = true;
+    label->layer.effect = attached;
+    auto text_pixels = render(*label, first.ctx).read_pixels();
+    REQUIRE(text_pixels);
+    int covered{};
+    for (std::uint32_t y = 0; y < text_pixels.height; ++y)
+    {
+        for (std::uint32_t x = 0; x < text_pixels.width; ++x)
+        {
+            covered +=
+                static_cast<std::uint8_t>(
+                    text_pixels.data[y * text_pixels.row_bytes + x * 4 + 3]) >
+                0;
+        }
+    }
+    REQUIRE(covered > 100);
+
+    // Losing a device invalidates even frozen snapshots; windows recover
+    // together.
+    auto old_device = first.ctx.device;
+    old_device->shutdown();
+    REQUIRE_FALSE(frozen.read_pixels());
+    REQUIRE(gfx::begin_frame(first.ctx));
+    REQUIRE(first.ctx.device != old_device);
+    REQUIRE(gfx::begin_frame(second.ctx));
+    REQUIRE(second.ctx.device == first.ctx.device);
+    REQUIRE(source->texture(first.ctx).gpu_backed());
+    REQUIRE(pixel(render(effect, first.ctx), 40, 40) != SK_ColorTRANSPARENT);
+
+    auto survivor = source->texture(first.ctx);
+    gfx::window_destroy(first.ctx);
+    REQUIRE(pixel(survivor, 10, 10) == SK_ColorRED);
+    REQUIRE(gfx::begin_frame(second.ctx));
+    effect.render(second.ctx);
+    gfx::flush(second.ctx);
+
+    {
+        struct observable_window : window
+        {
+            using window::handle_event;
+            using window::window;
+        };
+        observable_window public_window(80, 60);
+        int count{};
+        auto** windows = SDL_GetWindows(&count);
+        SDL_WindowID id{};
+        for (int i = 0; i < count; ++i)
+        {
+            int w{}, h{};
+            SDL_GetWindowSize(windows[i], &w, &h);
+            if (w == 80 && h == 60)
+            {
+                id = SDL_GetWindowID(windows[i]);
+            }
+        }
+        SDL_free(windows);
+        REQUIRE(id != 0);
+        SDL_Event pixel_event{};
+        pixel_event.type = SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED;
+        pixel_event.window.windowID = id;
+        pixel_event.window.data1 = 160;
+        pixel_event.window.data2 = 120;
+        public_window.handle_event(to_circle_event(pixel_event));
+        REQUIRE(*public_window.width == 80.f);
+        REQUIRE(*public_window.height == 60.f);
+        public_window.width = 120.f;
+        public_window.height = 90.f;
+        auto panel = public_window.content_item->add<rectangle>();
+        panel->width = panel->height = 40.f;
+        panel->color = blue;
+        const auto snapshot = public_window.snapshot();
+        REQUIRE(snapshot.width() ==
+                Approx(120 * public_window.device_pixel_ratio()));
+        REQUIRE(pixel(snapshot, 10, 10) == SK_ColorBLUE);
+    }
+
+    // Same animated effect workload, synchronized at the end of each timed
+    // batch.
+    source->layer.live = true;
+    source->width = source->height = 400.f;
+    effect.width = effect.height = 400.f;
+    effect.blur_enabled = effect.shadow_enabled = true;
+    effect.shadow_blur = 1.f;
+    effect.saturation = 0.f;
+    auto benchmark = [&](gfx::context ctx) {
+        auto surface = gfx::make_surface(ctx, 512, 512);
+        ctx.canvas = surface->getCanvas();
+        ctx.surface = surface.get();
+        for (int i = 0; i < 10; ++i)
+        {
+            effect.blur = .2f + i * .01f;
+            effect.render(ctx);
+        }
+        if (ctx.device)
+        {
+            ctx.device->submit(true);
+        }
+        const auto start = std::chrono::steady_clock::now();
+        for (int i = 0; i < 120; ++i)
+        {
+            ctx.canvas->clear(SK_ColorTRANSPARENT);
+            effect.blur = .2f + (i % 60) * .01f;
+            effect.render(ctx);
+        }
+        if (ctx.device)
+        {
+            ctx.device->submit(true);
+        }
+        return std::chrono::duration<double, std::milli>(
+                   std::chrono::steady_clock::now() - start)
+                   .count() /
+               120;
+    };
+    const auto gpu_ms = benchmark(second.ctx);
+    const auto cpu_ms = benchmark({});
+    std::cout
+        << "Animated blur+shadow 512x512, 120 frames (no presentation): GPU "
+        << gpu_ms << " ms/frame; raster " << cpu_ms << " ms/frame\n";
+    REQUIRE_FALSE(source->texture({}).gpu_backed());
+    REQUIRE(source->texture(second.ctx).gpu_backed());
+    gfx::window_destroy(second.ctx);
+    // All presentation windows are gone; the snapshot keeps its device alive.
+    REQUIRE(pixel(survivor, 10, 10) == SK_ColorRED);
+}

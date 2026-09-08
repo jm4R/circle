@@ -1,5 +1,7 @@
 #include "private/effect_source_proxy.hpp"
+#include "private/render_device.hpp"
 #include "private/source_layer.hpp"
+#include "private/texture_backend.hpp"
 #include <circle/multi_effect.hpp>
 
 #include <algorithm>
@@ -23,8 +25,9 @@ float amount(float v)
     return std::clamp(finite(v), 0.f, 1.f);
 }
 
-sk_sp<SkSurface> surface_for(rect area, float dpr = 1.f)
+sk_sp<SkSurface> surface_for(rect area, const gfx::context& ctx)
 {
+    const auto dpr = ctx.device_pixel_ratio;
     if (!std::isfinite(dpr) || dpr <= 0 || area.empty() ||
         !std::isfinite(area.x) || !std::isfinite(area.y) ||
         !std::isfinite(area.width) || !std::isfinite(area.height) ||
@@ -33,9 +36,9 @@ sk_sp<SkSurface> surface_for(rect area, float dpr = 1.f)
     {
         return nullptr;
     }
-    auto surface = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(
-        static_cast<int>(std::ceil(area.width * dpr)),
-        static_cast<int>(std::ceil(area.height * dpr))));
+    auto surface =
+        gfx::make_surface(ctx, static_cast<int>(std::ceil(area.width * dpr)),
+                          static_cast<int>(std::ceil(area.height * dpr)));
     if (surface)
     {
         surface->getCanvas()->clear(SK_ColorTRANSPARENT);
@@ -52,18 +55,18 @@ sk_sp<SkShader> shader_for(const gfx::texture& image, rect destination)
         return nullptr;
     }
     auto matrix = SkMatrix::RectToRect(
-        SkRect::MakeWH(image.image->width(), image.image->height()),
+        SkRect::MakeWH(image.width(), image.height()),
         SkRect::MakeXYWH(destination.x, destination.y, destination.width,
                          destination.height));
-    return image.image->makeShader(SkTileMode::kDecal, SkTileMode::kDecal,
-                                   SkSamplingOptions(SkFilterMode::kLinear),
-                                   matrix);
+    return gfx::texture_access::image(image)->makeShader(
+        SkTileMode::kDecal, SkTileMode::kDecal,
+        SkSamplingOptions(SkFilterMode::kLinear), matrix);
 }
 
 gfx::texture blurred(const gfx::texture& image, rect destination, rect area,
-                     float sigma, float dpr)
+                     float sigma, const gfx::context& ctx)
 {
-    auto surface = surface_for(area, dpr);
+    auto surface = surface_for(area, ctx);
     if (!surface)
     {
         return {};
@@ -74,11 +77,12 @@ gfx::texture blurred(const gfx::texture& image, rect destination, rect area,
         paint.setImageFilter(SkImageFilters::Blur(sigma, sigma, nullptr));
     }
     surface->getCanvas()->drawImageRect(
-        image.image,
+        gfx::texture_access::image(image),
         SkRect::MakeXYWH(destination.x, destination.y, destination.width,
                          destination.height),
         SkSamplingOptions(SkFilterMode::kLinear), &paint);
-    return {surface->makeImageSnapshot(), area};
+    return gfx::texture_access::make(surface->makeImageSnapshot(), area,
+                                     ctx.device);
 }
 
 const SkRuntimeEffect* composition()
@@ -131,8 +135,8 @@ struct multi_effect_impl
     detail::effect_source_proxy source;
     detail::effect_source_proxy mask;
     gfx::texture output;
-    sk_sp<SkImage> input_image;
-    sk_sp<SkImage> mask_image;
+    gfx::texture input_image;
+    gfx::texture mask_image;
     rect input_bounds;
     size source_size;
     size target;
@@ -252,14 +256,15 @@ void multi_effect::render_effect(gfx::context ctx, const gfx::texture& input,
     {
         return;
     }
-    if (!impl_->output || impl_->input_image != input.image ||
-        impl_->mask_image != mask.image ||
+    if (!impl_->output || !impl_->input_image.shares_storage_with(input) ||
+        !impl_->mask_image.shares_storage_with(mask) ||
         !(impl_->input_bounds == input.bounds) ||
         !(impl_->source_size == source_size) || !(impl_->target == target) ||
         impl_->rendered_parameters != impl_->parameters ||
-        impl_->pixel_ratio != ctx.device_pixel_ratio)
+        impl_->pixel_ratio != ctx.device_pixel_ratio ||
+        gfx::texture_access::device(impl_->output) != ctx.device)
     {
-        auto surface = surface_for(area, ctx.device_pixel_ratio);
+        auto surface = surface_for(area, ctx);
         if (!surface)
         {
             return;
@@ -281,8 +286,7 @@ void multi_effect::render_effect(gfx::context ctx, const gfx::texture& input,
         // kernels.
         const float sigma = max_radius * amount(*blur) / 3.f;
         auto foreground = blur_enabled && sigma > 0
-                              ? blurred(input, destination, area, sigma,
-                                        ctx.device_pixel_ratio)
+                              ? blurred(input, destination, area, sigma, ctx)
                               : input;
         const rect foreground_rect =
             blur_enabled && sigma > 0 ? area : destination;
@@ -298,8 +302,7 @@ void multi_effect::render_effect(gfx::context ctx, const gfx::texture& input,
             // Blur before scaling, matching Qt's shadow texture coordinates.
             const auto shadow_image =
                 blurred(input, destination, area,
-                        max_radius * amount(*shadow_blur) / 3.f,
-                        ctx.device_pixel_ratio);
+                        max_radius * amount(*shadow_blur) / 3.f, ctx);
             const rect shadow_rect{
                 target.width * .5f + (area.x - target.width * .5f) * s +
                     finite(*shadow_horizontal_offset),
@@ -340,9 +343,10 @@ void multi_effect::render_effect(gfx::context ctx, const gfx::texture& input,
         SkPaint paint;
         paint.setShader(builder.makeShader());
         surface->getCanvas()->drawPaint(paint);
-        impl_->output = {surface->makeImageSnapshot(), area};
-        impl_->input_image = input.image;
-        impl_->mask_image = mask.image;
+        impl_->output = gfx::texture_access::make(surface->makeImageSnapshot(),
+                                                  area, ctx.device);
+        impl_->input_image = input;
+        impl_->mask_image = mask;
         impl_->input_bounds = input.bounds;
         impl_->source_size = source_size;
         impl_->target = target;

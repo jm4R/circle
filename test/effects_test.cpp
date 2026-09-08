@@ -38,8 +38,11 @@ SkColor pixel(const gfx::texture& texture, int x, int y)
 {
     REQUIRE(texture);
     SkColor result{};
-    REQUIRE(texture.image->readPixels(nullptr, SkImageInfo::MakeN32Premul(1, 1),
-                                      &result, sizeof(result), x, y));
+    const auto pixels = texture.read_pixels();
+    REQUIRE(pixels);
+    const auto* p = reinterpret_cast<const std::uint8_t*>(
+        pixels.data.data() + y * pixels.row_bytes + x * 4);
+    result = SkColorSetARGB(p[3], p[0], p[1], p[2]);
     return result;
 }
 class hit_rectangle : public rectangle
@@ -89,7 +92,7 @@ TEST_CASE("image publishes natural size before hidden source capture",
     REQUIRE_FALSE(*effect.has_proxy_source);
     const auto first = source->texture({});
     render(effect);
-    REQUIRE(source->texture({}).image == first.image);
+    REQUIRE(source->texture({}).shares_storage_with(first));
     source->layer.enabled = true;
     REQUIRE(pixel(render(effect), 3, 3) == SK_ColorRED);
     REQUIRE_FALSE(*effect.has_proxy_source);
@@ -134,7 +137,7 @@ TEST_CASE("multi effect reuses the item's layer", "[effects]")
     REQUIRE_FALSE(*effect.has_proxy_source);
     const auto first = source->texture({});
     render(effect);
-    REQUIRE(source->texture({}).image == first.image);
+    REQUIRE(source->texture({}).shares_storage_with(first));
     source->color = blue;
     REQUIRE(pixel(render(effect), 5, 5) == SK_ColorBLUE);
     source->layer.enabled = false;
@@ -348,13 +351,13 @@ TEST_CASE("capture resolution tracks DPR and explicit texture size",
     capture.source_item = source;
     gfx::context ctx;
     auto first = capture.texture(ctx);
-    REQUIRE(first.image->width() == 20);
+    REQUIRE(first.width() == 20);
     ctx.device_pixel_ratio = 2.f;
     auto doubled = capture.texture(ctx);
-    REQUIRE(doubled.image->width() == 40);
-    REQUIRE(doubled.image != first.image);
+    REQUIRE(doubled.width() == 40);
+    REQUIRE(!doubled.shares_storage_with(first));
     capture.texture_size = size{10, 10};
-    REQUIRE(capture.texture(ctx).image->width() == 10);
+    REQUIRE(capture.texture(ctx).width() == 10);
     ctx.device_pixel_ratio = 0.f;
     REQUIRE_FALSE(capture.texture(ctx));
 }
@@ -481,10 +484,10 @@ TEST_CASE("layer shares unchanged pixels and invalidates for descendants",
     child->width = child->height = 30.f;
     child->color = red;
     auto first = root.texture({});
-    REQUIRE(root.texture({}).image == first.image);
+    REQUIRE(root.texture({}).shares_storage_with(first));
     child->color = blue;
     auto second = root.texture({});
-    REQUIRE(second.image != first.image);
+    REQUIRE(!second.shares_storage_with(first));
     REQUIRE(pixel(second, 5, 5) == SK_ColorBLUE);
     auto extra = make_ptr<rectangle>();
     extra->width = extra->height = 30.f;
@@ -505,7 +508,7 @@ TEST_CASE("source live false freezes pixels until scheduled", "[effects]")
     capture.live = false;
     auto first = capture.texture({});
     source->color = blue;
-    REQUIRE(capture.texture({}).image == first.image);
+    REQUIRE(capture.texture({}).shares_storage_with(first));
     int completed = 0;
     capture.scheduled_update_completed += [&] { ++completed; };
     capture.schedule_update();
@@ -525,7 +528,7 @@ TEST_CASE("source rect and texture size crop and resample", "[effects]")
     capture.source_rect = rect{-10, 0, 20, 20};
     capture.texture_size = size{40, 40};
     auto image = capture.texture({});
-    REQUIRE(image.image->width() == 40);
+    REQUIRE(image.width() == 40);
     REQUIRE(SkColorGetA(pixel(image, 5, 5)) == 0);
     REQUIRE(pixel(image, 30, 5) == SK_ColorRED);
     capture.texture_size = size{1e20f, 1e20f};

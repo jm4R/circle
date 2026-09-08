@@ -23,6 +23,17 @@ target_link_libraries(circle-test PRIVATE
 
 catch_discover_tests(circle-test)
 
+# Explicit integration target: requires a working OpenGL display, not a dummy driver.
+add_executable(circle-gpu-test gpu_test.cpp main_test.cpp)
+target_include_directories(circle-gpu-test PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(circle-gpu-test PRIVATE circle::core Catch2::Catch2)
+option(CIRCLE_GPU_TEST "Register display-dependent GPU tests with CTest" OFF)
+if (CIRCLE_GPU_TEST)
+    add_test(NAME circle-gpu COMMAND circle-gpu-test)
+    set_tests_properties(circle-gpu PROPERTIES LABELS gpu
+        ENVIRONMENT "CIRCLE_RENDERER=opengl")
+endif()
+
 if (REACTIVE_CPP_COVERAGE)
     add_gcovr_target_html(circle-coverage
         TEST_TARGET circle-test

@@ -27,7 +27,10 @@ void set_vsync(window_context& ctx, bool enabled);
 
 // window
 void window_init(window_context& ctx, unsigned w, unsigned h);
-void window_resize(window_context& ctx, unsigned w, unsigned h) noexcept;
+void window_resize(window_context& ctx, unsigned w, unsigned h);
+bool begin_frame(window_context& ctx);
+std::string renderer_name(const window_context& ctx);
+bool hardware_accelerated(const window_context& ctx);
 void window_destroy(window_context& ctx) noexcept;
 void window_show(window_context& ctx, bool show) noexcept;
 
@@ -39,7 +42,7 @@ void image_init(context& ctx, context& src_context,
                 const char* file_path) noexcept;
 
 // rendering
-void flush(context& ctx) noexcept;
+void flush(window_context& ctx) noexcept;
 void clear(context& ctx) noexcept;
 void set_color(context& ctx, std::uint8_t r, std::uint8_t g, std::uint8_t b,
                std::uint8_t a) noexcept;

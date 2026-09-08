@@ -90,7 +90,7 @@ intentional second copy, set its opacity to zero to preserve input, use
 #include <circle/text.hpp>
 
 auto label = root->add<text>();
-label->text = "Circle";
+label->value = "Circle";
 label->font.pixel_size = 64;
 label->opacity = 0.f;
 
@@ -157,24 +157,25 @@ All scene/property access remains on the UI thread.
 
 ## Backend Limits and Follow-up Work
 
-- The backend is raster Skia, including SkSL composition. Skia provides image
-  filters, premultiplied sampling, and composition; Circle still owns source
-  selection, invalidation, lifecycle, padding, and dependency semantics.
+- The default backend uses Skia Ganesh / OpenGL, including layers, blur, and
+  SkSL composition. Raster remains an explicit option and initialization
+  fallback. See [GPU Rendering](gpu-rendering.md) for selection, diagnostics,
+  resource lifetime, recovery, DPR, and hardware tests.
 - Gaussian blur uses approximately `sigma = radius / 3`. Qt uses a downsampled
   blur pyramid. API semantics are modeled on Qt, but exact blur pixels and
-  performance are not equivalent. This is not a GPU shader pipeline.
+  performance are not equivalent. Behavioral/API correspondence and hardware
+  acceleration take priority over reproducing Qt's exact kernel.
 - Each offscreen allocation is limited to 16384 per dimension and 16,777,216
   pixels. Invalid/oversized requests render empty. Multiple intermediate
-  surfaces can coexist; there is no global texture-memory budget yet.
-- Capture and effect surfaces honor context DPR; the SDL window backend still
-  needs end-to-end platform HiDPI sizing and screen-change handling.
+  surfaces can coexist. Ganesh has a 128 MiB resource cache budget, not a hard
+  global VRAM limit.
+- Window framebuffers, captures, and effect surfaces honor DPR. Physical
+  pixel-size events do not change logical layout dimensions.
 - General `ShaderEffect`, QSB/custom shader files, public texture sampler names,
-  mipmaps, MSAA, wrap modes, alternate texture formats, and GPU render targets
-  are not implemented. `layer.effect` currently accepts `multi_effect` only.
-- A GPU backend should keep the same capture/provider contract, replace raster
-  surfaces with GPU targets, add context-loss/resource retirement handling,
-  and then benchmark a Qt-style blur pyramid before selecting an optimization.
-  Frame-synchronized feedback can subsequently replace the current timer.
+  mipmaps, MSAA, wrap modes, and alternate texture formats are not implemented. `layer.effect` currently accepts `multi_effect` only.
+- Further optimization should follow measurements on the GPU backend.
+  A custom blur pyramid is not required for API correspondence. Frame-synchronized
+  feedback can subsequently replace the current timer.
 
 ## Verification and Experiment
 
@@ -185,7 +186,7 @@ window. The experiment opens an effects gallery by default; `--legacy` keeps
 the previous scene. A reproducible headless image can be generated with:
 
 ```sh
-SDL_VIDEODRIVER=dummy build/codex-debug/examples/experiments/circle-experiments \
+CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy build/codex-debug/examples/experiments/circle-experiments \
     --snapshot /tmp/circle-effects.png
 ```
 

@@ -1,4 +1,6 @@
 #include "source_layer.hpp"
+#include "render_device.hpp"
+#include "texture_backend.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -22,6 +24,10 @@ void source_layer::clear()
 gfx::texture source_layer::get(item& source, gfx::context ctx, rect area,
                                size resolution, bool live, bool recursive)
 {
+    if (gfx::texture_access::device(texture_) != ctx.device)
+    {
+        clear();
+    }
     if (capturing_)
     {
         return recursive ? texture_ : gfx::texture{};
@@ -62,8 +68,8 @@ gfx::texture source_layer::get(item& source, gfx::context ctx, rect area,
         return texture_;
     }
 
-    auto surface = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(
-        static_cast<int>(std::ceil(pw)), static_cast<int>(std::ceil(ph))));
+    auto surface = gfx::make_surface(ctx, static_cast<int>(std::ceil(pw)),
+                                     static_cast<int>(std::ceil(ph)));
     if (!surface)
     {
         return {};
@@ -97,7 +103,8 @@ gfx::texture source_layer::get(item& source, gfx::context ctx, rect area,
     ctx.opacity = 1.0f;
     const auto before = source.content_revision();
     source.render_source(ctx);
-    texture_ = {surface->makeImageSnapshot(), area};
+    texture_ = gfx::texture_access::make(surface->makeImageSnapshot(), area,
+                                         ctx.device);
     resolution_ = resolution;
     pixel_ratio_ = dpr;
     // Lazy image loading can invalidate during capture; refresh next time.
@@ -115,7 +122,7 @@ void draw_texture(gfx::context ctx, const gfx::texture& texture,
     SkPaint paint;
     paint.setAlphaf(gfx::clamp_opacity(ctx.opacity));
     ctx.canvas->drawImageRect(
-        texture.image,
+        gfx::texture_access::image(texture),
         SkRect::MakeXYWH(destination.x, destination.y, destination.width,
                          destination.height),
         SkSamplingOptions(smooth ? SkFilterMode::kLinear

@@ -379,7 +379,8 @@ visual and has no consumer that needs it outside rendering.
 
 ### `image`
 
-Displays a raster image from a file path. Loaded lazily on first `draw()`.
+Displays an image from a file path. Decoding runs during pending `polish()` so
+natural dimensions are available to hidden effect sources before capture.
 
 | Property | Type | Description |
 |----------|------|-------------|
@@ -840,7 +841,11 @@ Wraps an SDL3 window + Skia rendering context.
 
 **Properties:** `width`, `height`, `content_item` (ptr to `window_content_item`)
 
-**Signal:** `frame_rendered` — emitted after every `SDL_RenderPresent`
+**Signal:** `frame_rendered` — emitted after frame presentation (GPU swap or raster `SDL_RenderPresent`).
+
+The default renderer uses Ganesh/OpenGL for the window, layers, and effects,
+with raster fallback. See [GPU Rendering](gpu-rendering.md) for backend selection,
+resource lifetime, DPR, recovery, and hardware integration tests.
 (equivalent to Qt's `QQuickWindow::frameSwapped`)
 
 **Internal state:** `dirty_` flag, `resized_` flag
@@ -1091,7 +1096,9 @@ redraw() (unconditional) →
 
 - **State machine / transitions** — no declarative state/transition system.
 
-- **HiDPI / DPI scaling** — no handling of device pixel ratio.
+- **HiDPI platform coverage** — window/framebuffer and offscreen DPR handling is
+  implemented; multi-monitor scaling and suspend/resume need additional platform
+  testing beyond the current Linux/X11 and synthetic DPR checks.
 
 - **Async image loading** — images are loaded synchronously on first `draw()`,
   blocking the render thread.

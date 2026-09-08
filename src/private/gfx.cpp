@@ -1,4 +1,5 @@
 #include "gfx.hpp"
+#include "render_device.hpp"
 
 #include <SDL3/SDL.h>
 #include <include/codec/SkCodec.h>
@@ -6,30 +7,41 @@
 #include <include/core/SkData.h>
 #include <include/core/SkSurface.h>
 
-#include <cassert>
+#include <cstdlib>
 #include <memory>
+#include <stdexcept>
+#include <string_view>
 
 namespace circle::gfx {
 
 namespace {
-
-SDL_Renderer* renderer(context& ctx)
+void release_surface(context& ctx)
 {
-    SDL_SetRenderTarget(ctx.renderer, ctx.texture);
-    return ctx.renderer;
+    if (ctx.device)
+    {
+        ctx.device->activate();
+    }
+    if (ctx.surface)
+    {
+        ctx.surface->unref();
+    }
+    ctx.surface = nullptr;
+    ctx.canvas = nullptr;
 }
-
 } // namespace
 
 void init_engine()
 {
     const auto res = SDL_Init(SDL_INIT_VIDEO);
     if (!res)
+    {
         throw "Could not init SDL";
+    }
 }
 
 void destroy_engine() noexcept
 {
+    render_device::shutdown_all();
     SDL_Quit();
 }
 
@@ -50,97 +62,215 @@ void event_push(event ev)
 
 void set_vsync(window_context& ctx, bool enabled)
 {
-    SDL_SetRenderVSync(ctx.renderer, enabled ? 1 : 0);
+    ctx.vsync = enabled;
+    if (ctx.device)
+    {
+        if (ctx.device->activate(ctx.window))
+        {
+            ctx.device->set_vsync(enabled);
+        }
+    }
+    else
+    {
+        SDL_SetRenderVSync(ctx.renderer, enabled ? 1 : 0);
+    }
 }
 
 void window_init(window_context& ctx, unsigned w, unsigned h)
 {
-    ctx.window = SDL_CreateWindow("circle", w, h,
-                                  SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE);
-
-    int val;
+    const char* setting = std::getenv("CIRCLE_RENDERER");
+    const std::string_view backend = setting ? setting : "auto";
+    if (backend != "auto" && backend != "opengl" && backend != "raster")
+    {
+        throw std::runtime_error(
+            "CIRCLE_RENDERER must be auto, opengl or raster");
+    }
+    constexpr auto flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE |
+                           SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    if (backend != "raster")
+    {
+        try
+        {
+            ctx.device = render_device::acquire();
+            ctx.window =
+                SDL_CreateWindow("circle", w, h, flags | SDL_WINDOW_OPENGL);
+            if (!ctx.window || !begin_frame(ctx))
+            {
+                throw std::runtime_error(std::string("OpenGL window: ") +
+                                         SDL_GetError());
+            }
+        }
+        catch (const std::exception& error)
+        {
+            window_destroy(ctx);
+            if (backend == "opengl")
+            {
+                throw;
+            }
+            SDL_Log("Circle: GPU unavailable (%s); using raster", error.what());
+        }
+    }
     if (!ctx.window)
-        throw "Could not create SDL window";
-
-    ctx.renderer = SDL_CreateRenderer(ctx.window, nullptr);
-    SDL_SetRenderVSync(ctx.renderer, 0);
-
-    if (!ctx.renderer)
-        throw "Could not create SDL renderer";
-
-    SDL_SetRenderDrawBlendMode(ctx.renderer, SDL_BLENDMODE_BLEND);
-
+    {
+        try
+        {
+            ctx.window = SDL_CreateWindow("circle", w, h, flags);
+            if (!ctx.window)
+            {
+                throw std::runtime_error(SDL_GetError());
+            }
+            ctx.renderer = SDL_CreateRenderer(ctx.window, nullptr);
+            if (!ctx.renderer || !begin_frame(ctx))
+            {
+                throw std::runtime_error(std::string("Raster window: ") +
+                                         SDL_GetError());
+            }
+        }
+        catch (...)
+        {
+            window_destroy(ctx);
+            throw;
+        }
+    }
     ctx.id = SDL_GetWindowID(ctx.window);
-
-    ctx.texture = SDL_CreateTexture(ctx.renderer, SDL_PIXELFORMAT_BGRA32,
-                                    SDL_TEXTUREACCESS_STREAMING, w, h);
-
-    sk_sp<SkSurface> surface =
-        SkSurfaces::Raster(SkImageInfo::MakeN32Premul(w, h));
-    ctx.surface = surface.release();
-    ctx.canvas = ctx.surface->getCanvas();
+    set_vsync(ctx, false);
+    SDL_Log("Circle: %s; hardware=%s", renderer_name(ctx).c_str(),
+            hardware_accelerated(ctx) ? "yes" : "no");
 }
 
-void window_resize(window_context& ctx, unsigned int w, unsigned int h) noexcept
+void window_resize(window_context& ctx, unsigned w, unsigned h)
 {
-    if (ctx.surface)
+    int current_w{}, current_h{};
+    SDL_GetWindowSize(ctx.window, &current_w, &current_h);
+    if (w > 0 && h > 0 &&
+        (current_w != static_cast<int>(w) || current_h != static_cast<int>(h)))
     {
-        ctx.surface->unref();
+        SDL_SetWindowSize(ctx.window, w, h);
     }
-    if (ctx.texture)
-    {
-        SDL_DestroyTexture(ctx.texture);
-    }
-    assert(ctx.renderer);
+}
 
-    ctx.texture = SDL_CreateTexture(ctx.renderer, SDL_PIXELFORMAT_BGRA32,
-                                    SDL_TEXTUREACCESS_STREAMING, w, h);
-    sk_sp<SkSurface> surface =
-        SkSurfaces::Raster(SkImageInfo::MakeN32Premul(w, h));
-    ctx.surface = surface.release();
-    ctx.canvas = ctx.surface->getCanvas();
+bool begin_frame(window_context& ctx)
+{
+    int pw{}, ph{}, w{}, h{};
+    if (!SDL_GetWindowSizeInPixels(ctx.window, &pw, &ph) ||
+        !SDL_GetWindowSize(ctx.window, &w, &h) || pw <= 0 || ph <= 0 ||
+        w <= 0 || h <= 0)
+    {
+        return false;
+    }
+    if (ctx.device)
+    {
+        if (!ctx.device->activate(ctx.window))
+        {
+            release_surface(ctx);
+            ctx.device->shutdown();
+            ctx.device = render_device::acquire();
+            if (!ctx.device->activate(ctx.window))
+            {
+                throw std::runtime_error("Cannot restore the OpenGL context");
+            }
+        }
+        // The default framebuffer belongs to the current window, not to Ganesh.
+        ctx.device->reset_state();
+        ctx.device->set_vsync(ctx.vsync);
+    }
+    if (!ctx.surface || ctx.surface->width() != pw ||
+        ctx.surface->height() != ph)
+    {
+        release_surface(ctx);
+        if (ctx.texture)
+        {
+            SDL_DestroyTexture(std::exchange(ctx.texture, nullptr));
+        }
+        auto surface = ctx.device ? ctx.device->framebuffer(pw, ph)
+                                  : make_surface(ctx, pw, ph);
+        if (!surface)
+        {
+            throw std::runtime_error(
+                "Cannot allocate the window render surface");
+        }
+        ctx.surface = surface.release();
+        ctx.canvas = ctx.surface->getCanvas();
+        if (!ctx.device)
+        {
+            ctx.texture =
+                SDL_CreateTexture(ctx.renderer, SDL_PIXELFORMAT_BGRA32,
+                                  SDL_TEXTUREACCESS_STREAMING, pw, ph);
+            if (!ctx.texture)
+            {
+                release_surface(ctx);
+                throw std::runtime_error(
+                    std::string("Cannot allocate the window texture: ") +
+                    SDL_GetError());
+            }
+        }
+    }
+    ctx.device_pixel_ratio = static_cast<float>(pw) / w;
+    ctx.canvas->restoreToCount(1);
+    ctx.canvas->resetMatrix();
+    ctx.canvas->scale(static_cast<float>(pw) / w, static_cast<float>(ph) / h);
+    return true;
 }
 
 void window_destroy(window_context& ctx) noexcept
 {
-    if (ctx.surface)
-    {
-        ctx.surface->unref();
-        ctx.surface = nullptr;
-        ctx.canvas = nullptr;
-    }
+    release_surface(ctx);
     if (ctx.texture)
     {
-        SDL_DestroyTexture(ctx.texture);
-        ctx.texture = nullptr;
+        SDL_DestroyTexture(std::exchange(ctx.texture, nullptr));
     }
-    SDL_DestroyRenderer(ctx.renderer);
-    SDL_DestroyWindow(ctx.window);
-    ctx.renderer = nullptr;
+    if (ctx.renderer)
+    {
+        SDL_DestroyRenderer(std::exchange(ctx.renderer, nullptr));
+    }
+    // Keep the shared GL context current on its resource window during
+    // teardown.
+    if (ctx.device)
+    {
+        ctx.device->submit();
+        // Force a switch away from this drawable before destroying it.
+        SDL_GL_MakeCurrent(ctx.window, nullptr);
+        ctx.device->activate();
+    }
+    if (ctx.window)
+    {
+        SDL_DestroyWindow(std::exchange(ctx.window, nullptr));
+    }
+    ctx.device.reset();
 }
 
 void window_show(window_context& ctx, bool show) noexcept
 {
     if (show)
+    {
         SDL_ShowWindow(ctx.window);
+    }
     else
+    {
         SDL_HideWindow(ctx.window);
+    }
 }
 
 void texture_destroy(context& ctx) noexcept
 {
-    if (ctx.surface)
-    {
-        ctx.surface->unref();
-        ctx.surface = nullptr;
-        ctx.canvas = nullptr;
-    }
+    release_surface(ctx);
     if (ctx.texture)
     {
-        SDL_DestroyTexture(ctx.texture);
-        ctx.texture = nullptr;
+        SDL_DestroyTexture(std::exchange(ctx.texture, nullptr));
     }
     ctx.renderer = nullptr;
+    ctx.device.reset();
+}
+
+std::string renderer_name(const window_context& ctx)
+{
+    return ctx.device ? "Skia Ganesh / OpenGL / " + ctx.device->name()
+                      : "Skia raster";
+}
+
+bool hardware_accelerated(const window_context& ctx)
+{
+    return ctx.device && ctx.device->hardware();
 }
 
 void image_init(context& ctx, context& src_context,
@@ -150,56 +280,74 @@ void image_init(context& ctx, context& src_context,
 
     sk_sp<SkData> data = SkData::MakeFromFileName(file_path);
     if (!data)
+    {
         return;
+    }
 
     std::unique_ptr<SkCodec> codec = SkCodec::MakeFromData(data);
     if (!codec)
+    {
         return;
+    }
 
     const SkImageInfo info = codec->getInfo()
                                  .makeColorType(kN32_SkColorType)
                                  .makeAlphaType(kPremul_SkAlphaType);
     sk_sp<SkSurface> surface = SkSurfaces::Raster(info);
     if (!surface)
+    {
         return;
+    }
 
     SkPixmap pixmap;
     if (surface->peekPixels(&pixmap))
+    {
         codec->getPixels(pixmap);
+    }
 
     ctx.surface = surface.release();
     ctx.canvas = ctx.surface->getCanvas();
 }
 
-void flush(context& ctx) noexcept
+void flush(window_context& ctx) noexcept
 {
-    SkPixmap pixmap;
-    if (ctx.surface->peekPixels(&pixmap))
+    if (!ctx.surface)
     {
-        SDL_UpdateTexture(ctx.texture, nullptr, pixmap.addr(),
-                          pixmap.rowBytes());
+        return;
     }
-
-    SDL_SetRenderTarget(ctx.renderer, nullptr);
-    SDL_RenderTexture(ctx.renderer, ctx.texture, nullptr, nullptr);
-
-    SDL_RenderPresent(ctx.renderer);
+    if (ctx.device)
+    {
+        ctx.device->submit();
+        SDL_GL_SwapWindow(ctx.window);
+    }
+    else
+    {
+        SkPixmap pixmap;
+        if (ctx.surface->peekPixels(&pixmap))
+        {
+            SDL_UpdateTexture(ctx.texture, nullptr, pixmap.addr(),
+                              pixmap.rowBytes());
+            ctx.uploaded_bytes += pixmap.computeByteSize();
+        }
+        SDL_SetRenderTarget(ctx.renderer, nullptr);
+        SDL_RenderTexture(ctx.renderer, ctx.texture, nullptr, nullptr);
+        SDL_RenderPresent(ctx.renderer);
+    }
+    ++ctx.presented_frames;
 }
 
 void clear(context& ctx) noexcept
 {
     if (ctx.canvas)
     {
-        std::uint8_t r, g, b, a;
-        SDL_GetRenderDrawColor(ctx.renderer, &r, &g, &b, &a);
-        ctx.canvas->clear(SkColorSetARGB(a, r, g, b));
+        ctx.canvas->clear(ctx.clear_color);
     }
 }
 
 void set_color(context& ctx, std::uint8_t r, std::uint8_t g, std::uint8_t b,
                std::uint8_t a) noexcept
 {
-    SDL_SetRenderDrawColor(renderer(ctx), r, g, b, a);
+    ctx.clear_color = SkColorSetARGB(a, r, g, b);
 }
 
 SDL_TimerID start_timer(uint32_t msec, timer_clb clb, void* param)

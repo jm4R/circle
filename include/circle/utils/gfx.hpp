@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
+#include <string>
 
 struct SDL_Window;
 struct SDL_Renderer;
@@ -13,17 +15,22 @@ class SkCanvas;
 class SkSurface;
 class SkTypeface;
 class SkFontMgr;
+class GrDirectContext;
 
 namespace circle::gfx {
 
+class render_device;
+
 struct context
 {
+    std::shared_ptr<render_device> device;
     SDL_Renderer* renderer{};
     SDL_Texture* texture{};
     SkCanvas* canvas{};
     SkSurface* surface{};
     float opacity{1.0f};
     float device_pixel_ratio{1.0f};
+    std::uint32_t clear_color{0xffffffff};
 };
 
 inline float clamp_opacity(float opacity)
@@ -48,6 +55,9 @@ struct window_context : public context
 {
     SDL_Window* window{};
     std::uint32_t id{};
+    bool vsync{};
+    std::uint64_t presented_frames{};
+    std::uint64_t uploaded_bytes{};
 };
 
 struct font_context

@@ -22,6 +22,10 @@ public:
 
     window& operator=(const window&) = delete;
 
+    std::string renderer_name() const;
+    bool hardware_accelerated() const;
+    float device_pixel_ratio() const { return ctx_.device_pixel_ratio; }
+    gfx::texture snapshot();
     void show();
     void request_update();
     void start_text_input();
