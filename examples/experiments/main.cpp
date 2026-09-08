@@ -1,9 +1,11 @@
 #include <circle/application.hpp>
 #include <circle/declarative.hpp>
+#include <circle/glow.hpp>
 #include <circle/inner_shadow.hpp>
 #include <circle/mouse_area.hpp>
 #include <circle/multi_effect.hpp>
 #include <circle/rectangle.hpp>
+#include <circle/rectangular_glow.hpp>
 #include <circle/rectangular_shadow.hpp>
 #include <circle/repeater.hpp>
 #include <circle/row.hpp>
@@ -243,6 +245,36 @@ void populate_effects(item& root)
     inset->vertical_offset = 5;
     inset->color = color{0, 45, 42, 180};
     caption(390, 582, "Inner shadow");
+
+    auto glow_source = root.add<text>();
+    glow_source->x = 640;
+    glow_source->y = 520;
+    glow_source->value = "Glow";
+    glow_source->font.pixel_size = 38;
+    glow_source->color = 0x278878;
+    glow_source->opacity = 0.f;
+    auto text_glow = root.add<glow>();
+    text_glow->anchors.fill(glow_source);
+    text_glow->source = glow_source;
+    text_glow->radius = 12;
+    text_glow->spread = .35f;
+    text_glow->color = color{212, 70, 121, 210};
+    caption(640, 582, "Glow");
+
+    auto box_glow = root.add<rectangular_glow>();
+    box_glow->x = 810;
+    box_glow->y = 515;
+    box_glow->width = 100;
+    box_glow->height = 50;
+    box_glow->glow_radius = 14;
+    box_glow->spread = .25f;
+    box_glow->corner_radius = 26;
+    box_glow->color = color{40, 164, 147, 190};
+    auto glow_box = root.add<rectangle>();
+    glow_box->anchors.fill(box_glow);
+    glow_box->radius = 12;
+    glow_box->color = 0xf7f7f7;
+    caption(800, 582, "Rectangular glow");
 }
 
 int main(int argc, char* args[])
