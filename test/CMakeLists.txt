@@ -14,6 +14,7 @@ add_executable(circle-test
     positioner_test.cpp
     rectangular_shadow_test.cpp
     scroll_area_test.cpp
+    shape_test.cpp
     main_test.cpp
 )
 

@@ -83,6 +83,7 @@ Non-copyable, non-movable.
 object
 ├── item              — visual tree node
 │   ├── rectangle
+│   ├── shape
 │   ├── rectangular_glow
 │   ├── rectangular_shadow
 │   ├── shader_effect_source
@@ -335,6 +336,52 @@ Setting `radius` propagates to all four individual properties via
 Radii that would cause adjacent corners to overlap are scaled down
 proportionally (W3C algorithm, same as CSS `border-radius`). Border is drawn
 inset; inner corner radius is `max(0, r − border_width)`.
+### `shape` / `shape_path`
+
+`shape` is a visual item for drawing ordered, filled and stroked paths. Its
+`paths` property contains value-type `shape_path` models, analogous to the
+way `rectangle::gradient` contains a value-type `gradient`. Assigning a new
+list rebuilds the cached Skia paths synchronously, updates `bounding_rect()`
+and publishes the path's right/bottom edges as `implicit_width` /
+`implicit_height`.
+
+A `shape_path` contains an ordered `std::variant` list of `path_line` and
+`path_angle_arc` values. These are model data, not `object` or `item`
+children, so the visual child tree and the declarative `CHILD` macro are
+unchanged. Build the model before assigning it:
+
+```cpp
+shape_path outline{20, 20};
+outline.fill_color = argb(0x00000000);
+outline.stroke_color = red;
+outline.stroke_width = 4;
+outline.add(path_line{180, 20})
+       .add(path_angle_arc{180, 50, 30, 30, -90, 180, false});
+
+auto drawing = root->add<shape>();
+drawing->paths = std::vector{outline};
+```
+
+`path_line::relative_x` and `relative_y` are optional. An engaged relative
+coordinate takes precedence over the absolute coordinate for that axis,
+including when its value is zero. `path_angle_arc` uses clockwise degrees
+with zero at 3 o'clock; `move_to_start` starts a new contour when true and
+connects from the previous point when false. Sweeps of 360 degrees and more
+are split internally so full ellipses remain well-defined in Skia.
+
+`shape_path` supports solid colors, odd-even/non-zero fill rules, stroke
+width, cap/join/miter styles, and solid or dashed strokes. Dash entries and
+offsets use units of stroke width, matching Qt Quick Shapes. Transparent fill
+or stroke colors disable the respective pass; a negative stroke width disables
+stroking.
+
+The model deliberately has value semantics. To animate it, bind the whole
+`paths` property to ordinary reactive inputs and return a newly built list.
+Individual path elements do not have identity and cannot be direct
+`number_animation` targets. Gradient/item fills, path trimming, shape-aware
+containment, resize/alignment modes, and asynchronous or selectable renderers
+are not implemented.
+
 
 ### `text`
 

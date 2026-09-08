@@ -38,7 +38,7 @@ public:
     orientation orientation() const;
 
 private:
-    enum orientation orientation_;
+    enum orientation orientation_{none};
     stops_t stops_;
 };
 

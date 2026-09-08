@@ -198,6 +198,8 @@ void populate_effects(item& root)
             hole->radius = 52;
             effect->mask_enabled = true;
             effect->mask_source = mask;
+            effect->mask_threshold_min = 0.5f;
+            effect->mask_spread_at_min = 1.0f;
         }
         caption(x, 425,
                 i == 0   ? "Group / shadow"
