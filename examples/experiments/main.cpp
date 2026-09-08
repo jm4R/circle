@@ -1,5 +1,6 @@
 #include <circle/application.hpp>
 #include <circle/declarative.hpp>
+#include <circle/inner_shadow.hpp>
 #include <circle/mouse_area.hpp>
 #include <circle/multi_effect.hpp>
 #include <circle/rectangle.hpp>
@@ -224,6 +225,24 @@ void populate_effects(item& root)
     attached->shadow_vertical_offset = 5;
     attached->shadow_opacity = .5f;
     layered->layer.effect = attached;
+
+    auto inset_source = root.add<rectangle>();
+    inset_source->x = 390;
+    inset_source->y = 505;
+    inset_source->width = 210;
+    inset_source->height = 64;
+    inset_source->radius = 18;
+    inset_source->color = 0x31a795;
+    inset_source->opacity = 0.f;
+    auto inset = root.add<inner_shadow>();
+    inset->anchors.fill(inset_source);
+    inset->source = inset_source;
+    inset->radius = 16;
+    inset->spread = .35f;
+    inset->horizontal_offset = 4;
+    inset->vertical_offset = 5;
+    inset->color = color{0, 45, 42, 180};
+    caption(390, 582, "Inner shadow");
 }
 
 int main(int argc, char* args[])

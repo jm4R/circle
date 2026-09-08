@@ -2,6 +2,7 @@
 #include <chrono>
 #include <circle/flickable.hpp>
 #include <circle/image.hpp>
+#include <circle/inner_shadow.hpp>
 #include <circle/multi_effect.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/shader_effect_source.hpp>
@@ -99,6 +100,59 @@ TEST_CASE("image publishes natural size before hidden source capture",
     source->source = std::string{};
     REQUIRE(SkColorGetA(pixel(render(effect), 3, 3)) == 0);
     REQUIRE(*source->width == 0.f);
+}
+
+TEST_CASE("inner shadow is clipped to arbitrary source alpha", "[effects]")
+{
+    auto source = make_ptr<item>();
+    source->width = source->height = 60.f;
+    source->opacity = 0.f;
+    source->layer.enabled = true;
+    auto shape = source->add<rectangle>();
+    shape->x = shape->y = 10.f;
+    shape->width = shape->height = 40.f;
+    shape->radius = 20.f;
+    shape->color = red;
+
+    inner_shadow effect;
+    effect.source = source;
+    effect.width = effect.height = 60.f;
+    effect.radius = 12.f;
+    effect.horizontal_offset = 5.f;
+    effect.vertical_offset = 5.f;
+    auto result = render(effect, 60, 60);
+
+    REQUIRE(SkColorGetA(pixel(result, 5, 30)) == 0);
+    REQUIRE(SkColorGetA(pixel(result, 10, 10)) == 0);
+    REQUIRE(pixel(result, 30, 30) == SK_ColorRED);
+    REQUIRE(SkColorGetR(pixel(result, 13, 30)) <
+            SkColorGetR(pixel(result, 47, 30)));
+    REQUIRE(SkColorGetA(pixel(result, 13, 30)) == 255);
+
+    const auto snapshot = source->texture({});
+    effect.spread = 1.f;
+    result = render(effect, 60, 60);
+    REQUIRE(SkColorGetR(pixel(result, 18, 30)) < 255);
+    REQUIRE(source->texture({}).shares_storage_with(snapshot));
+
+    shape->visible = false;
+    REQUIRE(SkColorGetA(pixel(render(effect, 60, 60), 30, 30)) == 0);
+}
+
+TEST_CASE("inner shadow handles source destruction and dependency cycles",
+          "[effects]")
+{
+    auto source = make_ptr<rectangle>();
+    source->width = source->height = 20.f;
+    source->color = white;
+    inner_shadow effect;
+    effect.source = source;
+    effect.width = effect.height = 20.f;
+    REQUIRE(SkColorGetA(pixel(render(effect), 10, 10)) == 255);
+    source = nullptr;
+    REQUIRE(SkColorGetA(pixel(render(effect), 10, 10)) == 0);
+    effect.source = item::tracking_from(&effect);
+    REQUIRE(SkColorGetA(pixel(render(effect), 10, 10)) == 0);
 }
 
 TEST_CASE("multi effect captures source alpha rather than its rectangle",

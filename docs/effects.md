@@ -38,7 +38,8 @@ snapshot even when frozen. Disabling the layer releases its capture.
 Use it when a separately controlled snapshot is needed. It uses the same
 internal `detail::source_layer` capture implementation as `item.layer`, but
 owns a separate capture instance. The returned `gfx::texture` contains a
-shared immutable `SkImage` and its logical bounds, not a mutable layer object.
+shared immutable backend storage and its logical bounds, not a mutable layer
+object. The public texture API does not expose Skia.
 
 `hide_source` reference-counts suppression of the source's ordinary rendering
 without disabling hit-testing. It is restored when the reference is removed
@@ -52,6 +53,40 @@ Frozen feedback advances with `schedule_update()`. Live recursive sources use
 a 16 ms application timer, stopped on source destruction or when live/recursive
 is disabled. Ordinary dependency cycles produce transparent input rather than
 unbounded recursion; use explicit recursive sources for feedback.
+
+### InnerShadow
+
+`inner_shadow` is a separate arbitrary-alpha source effect, corresponding to
+the useful subset of `Qt5Compat.GraphicalEffects.InnerShadow`. It provides
+`source`, `color`, `radius`, `spread`, `horizontal_offset`, and
+`vertical_offset`. The result keeps the source alpha exactly: shadow is
+composed only inside glyphs, transparent images, or subtree shapes.
+
+`samples`, `fast`, and `cached` are intentionally absent. They controlled
+the old Qt shader implementation; Skia selects the blur implementation and
+Circle automatically caches immutable source and output textures.
+
+```cpp
+#include <circle/inner_shadow.hpp>
+
+auto source = root->add<rectangle>();
+source->width = 180;
+source->height = 64;
+source->radius = 16;
+source->opacity = 0.f;
+
+auto inset = root->add<inner_shadow>();
+inset->source = source;
+inset->anchors.fill(source);
+inset->radius = 14;
+inset->spread = .35f;
+inset->horizontal_offset = 3;
+inset->vertical_offset = 4;
+inset->color = color{0, 0, 0, 150};
+```
+
+As with `multi_effect`, the separate source is not automatically hidden.
+An opacity of zero keeps its input behavior while avoiding a duplicate visual.
 
 ### MultiEffect
 
@@ -194,6 +229,7 @@ CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy build/codex-debug/examples/experime
 
 The implementation was compared with Qt 6.8.3, not Qt 5 GraphicalEffects:
 
+- [Qt 6 compatibility InnerShadow](https://doc.qt.io/qt-6/qml-qt5compat-graphicaleffects-innershadow.html)
 - [MultiEffect API](https://doc.qt.io/qt-6/qml-qtquick-effects-multieffect.html)
 - [ShaderEffectSource API](https://doc.qt.io/qt-6/qml-qtquick-shadereffectsource.html)
 - [Item layers](https://doc.qt.io/qt-6/qml-qtquick-item.html#item-layers)

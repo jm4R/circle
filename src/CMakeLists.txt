@@ -11,6 +11,7 @@ add_library(circle-core STATIC
     font.cpp
     gradient.cpp
     image.cpp
+    inner_shadow.cpp
     item.cpp
     item_layer.cpp
     shader_effect_source.cpp
@@ -58,6 +59,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/fwd.hpp
     ${circle_include_dir}/gradient.hpp
     ${circle_include_dir}/image.hpp
+    ${circle_include_dir}/inner_shadow.hpp
     ${circle_include_dir}/item.hpp
     ${circle_include_dir}/item_layer.hpp
     ${circle_include_dir}/shader_effect_source.hpp

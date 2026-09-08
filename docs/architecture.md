@@ -86,6 +86,7 @@ object
 │   ├── rectangular_shadow
 │   ├── shader_effect_source
 │   ├── multi_effect
+│   ├── inner_shadow
 │   ├── text
 │   ├── text_edit
 │   ├── image
@@ -253,7 +254,9 @@ Like QML `RectangularShadow`, this is a fast path for rectangular or rounded-rec
 `item.layer` and `shader_effect_source` share the internal `source_layer`
 capture implementation. `multi_effect` reuses existing texture providers or
 creates a capture proxy, then combines blur, arbitrary-alpha shadows, color
-adjustments, and masks. `item.layer.effect` attaches a `multi_effect` to the
+adjustments, and masks. `inner_shadow` uses the same texture-provider and
+source-capture path, but composites a blurred inverse-alpha mask inside an
+arbitrary source shape. `item.layer.effect` attaches a `multi_effect` to the
 layer's implicit source. See [Layers and MultiEffect](effects.md) for API,
 cache/lifetime contracts, Qt references, examples, and backend limitations.
 

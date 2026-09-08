@@ -5,6 +5,7 @@
 #include <catch2/catch.hpp>
 #include <chrono>
 #include <circle/application.hpp>
+#include <circle/inner_shadow.hpp>
 #include <circle/multi_effect.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/shader_effect_source.hpp>
@@ -106,6 +107,17 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
     effect.mask_inverted = true;
     REQUIRE(SkColorGetA(pixel(render(effect, first.ctx), 40, 40)) == 0);
     effect.mask_enabled = false;
+
+    inner_shadow inset;
+    inset.source = source;
+    inset.width = inset.height = 40.f;
+    inset.radius = 10.f;
+    inset.horizontal_offset = 4.f;
+    auto inset_result = render(inset, first.ctx);
+    REQUIRE(inset_result.gpu_backed());
+    REQUIRE(SkColorGetA(pixel(inset_result, 20, 20)) == 255);
+    REQUIRE(SkColorGetR(pixel(inset_result, 2, 20)) <
+            SkColorGetR(pixel(inset_result, 20, 20)));
 
     for (auto* ctx : {&first.ctx, &second.ctx, &first.ctx})
     {
