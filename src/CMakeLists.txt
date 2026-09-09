@@ -4,6 +4,10 @@ add_library(circle-core STATIC
     anchors.cpp
     animation_driver.cpp
     behavior.cpp
+    abstract_button.cpp
+    button.cpp
+    check_box.cpp
+    control.cpp
     application.cpp
     color.cpp
     column.cpp
@@ -17,8 +21,10 @@ add_library(circle-core STATIC
     item.cpp
     item_layer.cpp
     shader_effect_source.cpp
+    switch_control.cpp
     multi_effect.cpp
     private/effect_source_proxy.cpp
+    private/control_paint.cpp
     private/source_layer.cpp
     private/render_device.cpp
     private/texture_backend.hpp
@@ -33,10 +39,12 @@ add_library(circle-core STATIC
     shape.cpp
     shape_path.cpp
     row.cpp
+    radio_button.cpp
     flickable.cpp
     scroll_bar.cpp
     scroll_area.cpp
     text.cpp
+    label.cpp
     text_edit.cpp
     theme.cpp
     timer.cpp
@@ -52,6 +60,10 @@ add_library(circle-core STATIC
     private/standard_fonts/standard_fonts.hpp
 
     ${circle_include_dir}/anchors.hpp
+    ${circle_include_dir}/abstract_button.hpp
+    ${circle_include_dir}/button.hpp
+    ${circle_include_dir}/check_box.hpp
+    ${circle_include_dir}/control.hpp
     ${circle_include_dir}/animation_driver.hpp
     ${circle_include_dir}/behavior.hpp
     ${circle_include_dir}/application.hpp
@@ -71,6 +83,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/item.hpp
     ${circle_include_dir}/item_layer.hpp
     ${circle_include_dir}/shader_effect_source.hpp
+    ${circle_include_dir}/switch_control.hpp
     ${circle_include_dir}/multi_effect.hpp
     ${circle_include_dir}/geometry.hpp
     ${circle_include_dir}/texture.hpp
@@ -88,9 +101,11 @@ add_library(circle-core STATIC
     ${circle_include_dir}/shape.hpp
     ${circle_include_dir}/shape_path.hpp
     ${circle_include_dir}/row.hpp
+    ${circle_include_dir}/radio_button.hpp
     ${circle_include_dir}/scroll_area.hpp
     ${circle_include_dir}/scroll_bar.hpp
     ${circle_include_dir}/text.hpp
+    ${circle_include_dir}/label.hpp
     ${circle_include_dir}/text_edit.hpp
     ${circle_include_dir}/theme.hpp
     ${circle_include_dir}/timer.hpp

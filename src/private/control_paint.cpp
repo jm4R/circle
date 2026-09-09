@@ -1,0 +1,109 @@
+#include "control_paint.hpp"
+
+#include <circle/application.hpp>
+#include <circle/font.hpp>
+
+#include <include/core/SkCanvas.h>
+#include <include/core/SkFont.h>
+#include <include/core/SkFontMetrics.h>
+#include <include/core/SkPaint.h>
+#include <include/core/SkRRect.h>
+#include <include/core/SkRefCnt.h>
+
+#include <algorithm>
+
+namespace circle::detail {
+
+namespace {
+
+SkColor sk_color(color c, float opacity)
+{
+    return SkColorSetARGB(gfx::apply_opacity(c.a, opacity), c.r, c.g, c.b);
+}
+
+void draw_text(gfx::context ctx, const std::string& value, color ink,
+               int pixel_size, float x, float y, float width, float height,
+               bool centered)
+{
+    if (!ctx.canvas || !app || value.empty())
+        return;
+
+    circle::font descriptor;
+    descriptor.pixel_size = pixel_size;
+    auto font_context = app->fonts().get(descriptor);
+    if (!font_context.typeface)
+        return;
+
+    SkFont font(sk_ref_sp(font_context.typeface), font_context.size);
+    SkFontMetrics metrics{};
+    font.getMetrics(&metrics);
+    const float text_width =
+        font.measureText(value.data(), value.size(), SkTextEncoding::kUTF8);
+    const float left = centered ? x + (width - text_width) * 0.5f : x;
+    const float baseline =
+        y + (height - (metrics.fDescent - metrics.fAscent)) * 0.5f -
+        metrics.fAscent;
+
+    SkPaint paint;
+    paint.setAntiAlias(true);
+    paint.setColor(sk_color(ink, ctx.opacity));
+    ctx.canvas->drawSimpleText(value.data(), value.size(),
+                               SkTextEncoding::kUTF8, left, baseline, font,
+                               paint);
+}
+
+} // namespace
+
+void fill_rounded_rect(gfx::context ctx, float x, float y, float width,
+                       float height, float radius, color fill)
+{
+    if (!ctx.canvas || width <= 0 || height <= 0)
+        return;
+    SkPaint paint;
+    paint.setAntiAlias(true);
+    paint.setColor(sk_color(fill, ctx.opacity));
+    SkRRect rr;
+    rr.setRectXY(SkRect::MakeXYWH(x, y, width, height), radius, radius);
+    ctx.canvas->drawRRect(rr, paint);
+}
+
+void stroke_rounded_rect(gfx::context ctx, float x, float y, float width,
+                         float height, float radius, float stroke_width,
+                         color stroke)
+{
+    if (!ctx.canvas || width <= 0 || height <= 0 || stroke_width <= 0)
+        return;
+    const float inset = stroke_width * 0.5f;
+    SkPaint paint;
+    paint.setAntiAlias(true);
+    paint.setStyle(SkPaint::kStroke_Style);
+    paint.setStrokeWidth(stroke_width);
+    paint.setColor(sk_color(stroke, ctx.opacity));
+    SkRRect rr;
+    rr.setRectXY(SkRect::MakeLTRB(x + inset, y + inset,
+                                  x + width - inset, y + height - inset),
+                 std::max(0.0f, radius - inset),
+                 std::max(0.0f, radius - inset));
+    ctx.canvas->drawRRect(rr, paint);
+}
+
+void draw_centered_text(gfx::context ctx, const std::string& text, color ink,
+                        int pixel_size, float x, float y, float width,
+                        float height)
+{
+    draw_text(ctx, text, ink, pixel_size, x, y, width, height, true);
+}
+
+void draw_left_text(gfx::context ctx, const std::string& text, color ink,
+                    int pixel_size, float x, float y, float height)
+{
+    draw_text(ctx, text, ink, pixel_size, x, y, 0, height, false);
+}
+
+unit text_width_hint(const std::string& text, int pixel_size)
+{
+    return static_cast<unit>(text.size()) * static_cast<unit>(pixel_size) *
+           0.58f;
+}
+
+} // namespace circle::detail
