@@ -107,6 +107,7 @@ void item::insert(item_ptr child, std::size_t index)
         old->children_changed();
     }
     child->parent = tracking_from(this);
+    child->notify_theme_changed();
     child.before_destroyed().connect([self = tracking_from(this)]() mutable {
         if (!self)
         {
@@ -476,6 +477,20 @@ void item::recalculate_children_rect()
     }
     children_width = max_w;
     children_height = max_h;
+}
+
+void item::notify_theme_changed()
+{
+    on_theme_changed();
+    cleanup_children();
+    for (auto& child : children_)
+    {
+        if (child)
+        {
+            child->notify_theme_changed();
+        }
+    }
+    redraw();
 }
 
 void item::invalidate()

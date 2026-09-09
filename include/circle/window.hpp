@@ -3,6 +3,7 @@
 #include <circle/item.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
+#include <circle/theme.hpp>
 #include <circle/utils/gfx.hpp>
 
 namespace circle {
@@ -12,6 +13,7 @@ class window
 public: /*properties*/
     property<unit> width;
     property<unit> height;
+    property<circle::theme> theme{light_theme()};
     ptr<window_content_item> content_item;
 
     signal<> frame_rendered;

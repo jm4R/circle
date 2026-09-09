@@ -135,6 +135,9 @@ protected:
 
     virtual void polish() {}
 
+    // Propagated after entering a window and when its theme changes.
+    virtual void on_theme_changed() {}
+
     // Requests polish() before the next render. Deferring matters when
     // reacting to a child being destroyed: before_destroyed fires while the
     // child is still non-null in children(), so acting immediately would
@@ -161,6 +164,7 @@ protected:
 
 private:
     friend class item_layer;
+    friend class window;
     std::uint64_t visual_revision_{1};
     std::uint64_t content_revision_{1};
     unsigned hidden_source_refs_{};
@@ -175,6 +179,7 @@ private:
     std::pair<float, float> to_local(float parent_x, float parent_y) const;
     bool contains_local(float local_x, float local_y) const;
     void recalculate_children_rect();
+    void notify_theme_changed();
     void polish_subtree();
     static void drain_polish_queue();
 };

@@ -23,7 +23,8 @@ window::window(unsigned w, unsigned h)
     assert(app);
 
     gfx::window_init(ctx_, width, height);
-    gfx::set_color(ctx_, 0xff, 0xff, 0xff, 0xff);
+    const auto background = theme->window_background;
+    gfx::set_color(ctx_, background.r, background.g, background.b, background.a);
     content_item->width = BIND_EQ(width);
     content_item->height = BIND_EQ(height);
     width.value_changed() += [this]() {
@@ -32,6 +33,10 @@ window::window(unsigned w, unsigned h)
     };
     height.value_changed() += [this]() {
         resized_ = true;
+        request_update();
+    };
+    theme.value_changed() += [this]() {
+        content_item->notify_theme_changed();
         request_update();
     };
 
@@ -227,7 +232,8 @@ void window::redraw()
     {
         return;
     }
-    gfx::set_color(ctx_, 0xff, 0xff, 0xff, 0xff);
+    const auto background = theme->window_background;
+    gfx::set_color(ctx_, background.r, background.g, background.b, background.a);
     gfx::clear(ctx_);
     content_item->polish_tree();
     content_item->render(ctx_);

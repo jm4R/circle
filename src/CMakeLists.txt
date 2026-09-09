@@ -38,6 +38,7 @@ add_library(circle-core STATIC
     scroll_area.cpp
     text.cpp
     text_edit.cpp
+    theme.cpp
     timer.cpp
     window.cpp
 
@@ -91,6 +92,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/scroll_bar.hpp
     ${circle_include_dir}/text.hpp
     ${circle_include_dir}/text_edit.hpp
+    ${circle_include_dir}/theme.hpp
     ${circle_include_dir}/timer.hpp
     ${circle_include_dir}/window.hpp
 

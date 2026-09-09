@@ -1,0 +1,47 @@
+#pragma once
+
+#include <circle/color.hpp>
+#include <circle/geometry.hpp>
+
+namespace circle {
+
+struct theme
+{
+    color window_background;
+    color surface;
+    color surface_hovered;
+    color surface_pressed;
+    color border;
+    color accent;
+    color accent_hovered;
+    color foreground;
+    color foreground_muted;
+    color foreground_disabled;
+    color focus;
+    color selection;
+
+    unit control_height{36};
+    unit small_control_height{24};
+    unit horizontal_padding{12};
+    unit item_spacing{8};
+    unit corner_radius{6};
+    unit border_width{1};
+    unit indicator_size{18};
+    unit slider_track_thickness{4};
+    unit slider_thumb_size{18};
+    unit popup_item_height{32};
+    int control_font_size{14};
+};
+
+bool operator==(const theme& lhs, const theme& rhs) noexcept;
+inline bool operator!=(const theme& lhs, const theme& rhs) noexcept
+{
+    return !(lhs == rhs);
+}
+
+// Built-in themes are value factories. Copy one, customize it and assign it
+// to window::theme.
+theme light_theme();
+theme dark_theme();
+
+} // namespace circle
