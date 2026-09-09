@@ -105,3 +105,8 @@ These build on the first delivery but should not be mixed into it:
   keyboard behavior where applicable, and deterministic unit tests.
 - Theme changes repaint the full window and refresh theme-dependent geometry.
 - All existing and new tests pass under the raster test configuration.
+
+## Implementation status
+
+The first delivery (sections 0-5) is implemented. The overlay-backed and
+accessibility controls remain follow-up work in the priority order above.

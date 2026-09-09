@@ -33,6 +33,12 @@ text_field::text_field()
         }
         redraw();
     };
+    enabled.value_changed() += [this](bool updated) {
+        if (editor_)
+            editor_->enabled = updated;
+        apply_theme();
+        redraw();
+    };
     read_only.value_changed() += [this](bool updated) {
         if (editor_)
             editor_->read_only = updated;

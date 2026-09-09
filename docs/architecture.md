@@ -895,7 +895,7 @@ for each window: redraw()        poll remaining queued events
 
 Wraps an SDL3 window + Skia rendering context.
 
-**Properties:** `width`, `height`, `content_item` (ptr to `window_content_item`)
+**Properties:** `width`, `height`, `theme`, `content_item` (ptr to `window_content_item`)
 
 **Signal:** `frame_rendered` — emitted after frame presentation (GPU swap or raster `SDL_RenderPresent`).
 
@@ -1191,3 +1191,78 @@ redraw() (unconditional) →
 
 - **Animation for non-unit types** — only `property<unit>` can be animated.
   No `color_animation`, `string animation`, etc.
+
+---
+
+## 13. Themes and GUI Controls
+
+### Window themes
+
+Each `window` owns a reactive `property<circle::theme> theme`, initialized
+with `light_theme()`. `dark_theme()` provides the second built-in palette.
+`theme` is a value object containing semantic colors and shared metrics, so a
+customized theme can be made without subclassing:
+
+```cpp
+auto compact = dark_theme();
+compact.control_height = 30;
+compact.accent = 0xe36a2e;
+window.theme = compact;
+```
+
+Assigning a theme recursively notifies the content tree and requests a new
+frame. Adding or moving a subtree into a window sends the same notification,
+so controls update their implicit geometry and paint from the destination
+window. There is no process-global control theme; separate windows may use
+different themes.
+
+### Control hierarchy
+
+```
+item
+├── control                 — hover, press, focus and theme plumbing
+│   ├── abstract_button     — activation and optional checked state
+│   │   ├── button
+│   │   ├── check_box
+│   │   ├── radio_button
+│   │   └── switch_control
+│   ├── text_field          — composes text_edit
+│   ├── slider
+│   ├── progress_bar
+│   └── combo_box
+└── text
+    └── label
+```
+
+`control::hovered` and `control::pressed` are reactive presentation states.
+Controls are mouse targets only while effectively enabled; disabling a
+control also clears transient state. Mouse press gives focus. Buttons and
+selection controls activate on a left-button release inside the control, or
+with Space/Enter while focused. A release outside cancels activation.
+
+`abstract_button` exposes `text`, `checkable`, `checked`, `clicked`, and
+`toggled`. `check_box` and `switch_control` are checkable by default.
+`radio_button` never toggles itself off and clears sibling radio buttons in
+the same `group`; the empty group is the default sibling group.
+
+`text_field` exposes `value`, `placeholder_text`, `read_only`, and
+`editing_finished`. It owns a `text_edit`; `editor()` exposes that child for
+advanced cursor and selection operations. Values and read-only state are
+synchronized in both directions.
+
+`slider` and `progress_bar` use `from`, `to`, and `value`, including reversed
+ranges. Both clamp values into the range. Slider pointer and keyboard edits
+respect `step_size` (zero selects a continuous pointer value and a default
+keyboard step) and emit `moved` only for user-originated changes.
+
+`combo_box` currently accepts a `std::vector<std::string>` model and exposes
+`current_index`, `current_text`, `popup_open`, and `activated(index)`. Its
+drop-down is a non-clipping child so hit testing follows existing item
+transforms and mouse grab rules. It closes after selection or Escape. A future
+window overlay layer will add outside-click dismissal, viewport-aware popup
+placement, modal blocking, and focus restoration for combo boxes, menus,
+tooltips, and dialogs.
+
+The default controls paint directly through Skia. They do not create hidden
+rectangle/text subtrees except where composition adds existing behavior
+(`text_field` and its `text_edit`).

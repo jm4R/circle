@@ -51,6 +51,7 @@ if (CIRCLE_TEST)
     add_subdirectory(test)
 endif()
 
+add_subdirectory(examples/controls)
 add_subdirectory(examples/demo)
 add_subdirectory(examples/demo-declarative)
 add_subdirectory(examples/experiments)
