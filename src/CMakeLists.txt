@@ -33,11 +33,13 @@ add_library(circle-core STATIC
     mouse_area.cpp
     object.cpp
     positioner.cpp
+    progress_bar.cpp
     rectangular_glow.cpp
     rectangular_shadow.cpp
     rectangle.cpp
     shape.cpp
     shape_path.cpp
+    slider.cpp
     row.cpp
     radio_button.cpp
     flickable.cpp
@@ -94,6 +96,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/repeater.hpp
     ${circle_include_dir}/object.hpp
     ${circle_include_dir}/positioner.hpp
+    ${circle_include_dir}/progress_bar.hpp
     ${circle_include_dir}/rectangular_glow.hpp
     ${circle_include_dir}/rectangular_shadow.hpp
     ${circle_include_dir}/rectangle.hpp
@@ -101,6 +104,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/path_line.hpp
     ${circle_include_dir}/shape.hpp
     ${circle_include_dir}/shape_path.hpp
+    ${circle_include_dir}/slider.hpp
     ${circle_include_dir}/row.hpp
     ${circle_include_dir}/radio_button.hpp
     ${circle_include_dir}/scroll_area.hpp

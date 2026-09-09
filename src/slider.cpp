@@ -1,0 +1,219 @@
+#include <circle/slider.hpp>
+
+#include "private/control_paint.hpp"
+
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_keycode.h>
+#include <SDL3/SDL_mouse.h>
+
+#include <algorithm>
+#include <cmath>
+
+namespace circle {
+
+slider::slider()
+{
+    auto range_changed = [this] {
+        clamp_value();
+        redraw();
+    };
+    from.value_changed() += range_changed;
+    to.value_changed() += range_changed;
+    value.value_changed() += range_changed;
+    step_size.value_changed() += [this] { redraw(); };
+    orientation.value_changed() += [this] {
+        update_implicit_size();
+        redraw();
+    };
+    key_pressed += [this](key_event& ev) {
+        if (!focus || !effectively_enabled())
+            return;
+        switch (ev.key)
+        {
+        case SDLK_LEFT:
+        case SDLK_DOWN:
+            adjust(-1);
+            break;
+        case SDLK_RIGHT:
+        case SDLK_UP:
+            adjust(1);
+            break;
+        case SDLK_HOME:
+            value = *from;
+            moved();
+            break;
+        case SDLK_END:
+            value = *to;
+            moved();
+            break;
+        default:
+            return;
+        }
+        ev.accepted = true;
+    };
+    update_implicit_size();
+}
+
+unit slider::bounded(unit candidate) const
+{
+    return std::clamp(candidate, std::min(*from, *to), std::max(*from, *to));
+}
+
+unit slider::snapped(unit candidate) const
+{
+    const unit step = std::abs(*step_size);
+    if (step <= 0)
+        return bounded(candidate);
+    return bounded(*from + std::round((candidate - *from) / step) * step);
+}
+
+void slider::clamp_value()
+{
+    if (clamping_)
+        return;
+    const auto limited = bounded(*value);
+    if (limited != *value)
+    {
+        clamping_ = true;
+        value = limited;
+        clamping_ = false;
+    }
+}
+
+float slider::position() const
+{
+    const float span = static_cast<float>(*to - *from);
+    if (span == 0)
+        return 0;
+    return std::clamp(static_cast<float>((*value - *from) / span), 0.0f, 1.0f);
+}
+
+void slider::set_from_local(float x, float y, bool notify)
+{
+    const auto palette = resolved_theme();
+    const float thumb = palette.slider_thumb_size;
+    const float length = orientation == horizontal ? *width : *height;
+    const float available = std::max(0.0f, length - thumb);
+    float ratio{};
+    if (available > 0)
+    {
+        const float local = orientation == horizontal ? x : y;
+        ratio = std::clamp((local - thumb * 0.5f) / available, 0.0f, 1.0f);
+        if (orientation == vertical)
+            ratio = 1.0f - ratio;
+    }
+    const unit candidate = *from + (*to - *from) * ratio;
+    const unit updated = snapped(candidate);
+    if (updated != *value)
+    {
+        value = updated;
+        if (notify)
+            moved();
+    }
+}
+
+void slider::adjust(int steps)
+{
+    const unit span = *to - *from;
+    if (span == 0)
+        return;
+    const unit step = *step_size > 0 ? *step_size : std::abs(span) / 100;
+    const unit direction = span > 0 ? 1 : -1;
+    const unit updated = snapped(*value + direction * step * steps);
+    if (updated != *value)
+    {
+        value = updated;
+        moved();
+    }
+}
+
+void slider::on_event(const event& ev)
+{
+    const bool was_pressed = *pressed;
+    control::on_event(ev);
+    if (ev.type != event_type::sdl || !effectively_enabled())
+        return;
+
+    if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_DOWN && pressed)
+    {
+        const auto [x, y] = map_to_local(ev.sdl->button.x, ev.sdl->button.y);
+        set_from_local(x, y, true);
+    }
+    else if (ev.sdl->type == SDL_EVENT_MOUSE_MOTION && pressed)
+    {
+        const auto [x, y] = map_to_local(ev.sdl->motion.x, ev.sdl->motion.y);
+        set_from_local(x, y, true);
+    }
+    else if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_UP && was_pressed)
+    {
+        const auto [x, y] = map_to_local(ev.sdl->button.x, ev.sdl->button.y);
+        set_from_local(x, y, true);
+    }
+}
+
+void slider::update_implicit_size()
+{
+    const auto palette = resolved_theme();
+    if (orientation == horizontal)
+    {
+        implicit_width = 160;
+        implicit_height = palette.slider_thumb_size;
+    }
+    else
+    {
+        implicit_width = palette.slider_thumb_size;
+        implicit_height = 160;
+    }
+}
+
+void slider::draw(gfx::context ctx)
+{
+    const auto palette = resolved_theme();
+    const float thumb = palette.slider_thumb_size;
+    const float track = palette.slider_track_thickness;
+    const float ratio = position();
+    const bool active = effectively_enabled();
+    const color accent = active ? palette.accent : palette.foreground_disabled;
+
+    if (orientation == horizontal)
+    {
+        const float cy = *height * 0.5f;
+        const float start = thumb * 0.5f;
+        const float available = std::max(0.0f, static_cast<float>(*width) - thumb);
+        const float center = start + available * ratio;
+        detail::fill_rounded_rect(ctx, start, cy - track * 0.5f, available,
+                                  track, track * 0.5f, palette.border);
+        detail::fill_rounded_rect(ctx, start, cy - track * 0.5f,
+                                  center - start, track, track * 0.5f, accent);
+        detail::fill_rounded_rect(ctx, center - thumb * 0.5f,
+                                  cy - thumb * 0.5f, thumb, thumb,
+                                  thumb * 0.5f,
+                                  pressed ? palette.accent_hovered : accent);
+        if (focus && active)
+            detail::stroke_rounded_rect(ctx, center - thumb * 0.5f,
+                                        cy - thumb * 0.5f, thumb, thumb,
+                                        thumb * 0.5f, 2, palette.focus);
+    }
+    else
+    {
+        const float cx = *width * 0.5f;
+        const float start = thumb * 0.5f;
+        const float available = std::max(0.0f, static_cast<float>(*height) - thumb);
+        const float center = start + available * (1.0f - ratio);
+        detail::fill_rounded_rect(ctx, cx - track * 0.5f, start, track,
+                                  available, track * 0.5f, palette.border);
+        detail::fill_rounded_rect(ctx, cx - track * 0.5f, center, track,
+                                  start + available - center,
+                                  track * 0.5f, accent);
+        detail::fill_rounded_rect(ctx, cx - thumb * 0.5f,
+                                  center - thumb * 0.5f, thumb, thumb,
+                                  thumb * 0.5f,
+                                  pressed ? palette.accent_hovered : accent);
+        if (focus && active)
+            detail::stroke_rounded_rect(ctx, cx - thumb * 0.5f,
+                                        center - thumb * 0.5f, thumb, thumb,
+                                        thumb * 0.5f, 2, palette.focus);
+    }
+}
+
+} // namespace circle
