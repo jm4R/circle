@@ -17,6 +17,8 @@ timer::timer()
 
 timer::~timer()
 {
+    if (circle::app)
+        circle::app->unregister_event_handler(this);
     stop();
 }
 

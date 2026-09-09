@@ -31,6 +31,7 @@ public:
     void quit();
 
     void register_event_handler(object_tracking obj);
+    void unregister_event_handler(object* obj);
     bool post_event(event ev);
 
     font_database& fonts();

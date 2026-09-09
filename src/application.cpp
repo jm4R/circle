@@ -6,6 +6,7 @@
 #include "private/gfx.hpp"
 #include "private/standard_fonts/standard_fonts.hpp"
 
+#include <algorithm>
 #include <cassert>
 
 namespace circle {
@@ -37,6 +38,8 @@ application::application()
 
 application::~application()
 {
+    animation_driver_.reset();
+    event_handlers_.clear();
     app = nullptr;
 }
 
@@ -80,7 +83,20 @@ void application::quit()
 
 void application::register_event_handler(object_tracking obj)
 {
+    event_handlers_.erase(
+        std::remove_if(event_handlers_.begin(), event_handlers_.end(),
+                       [](const auto& entry) { return !entry; }),
+        event_handlers_.end());
     event_handlers_.push_back(std::move(obj));
+}
+
+void application::unregister_event_handler(object* obj)
+{
+    for (auto& entry : event_handlers_)
+    {
+        if (entry.get() == obj)
+            entry = {};
+    }
 }
 
 bool application::post_event(event ev)
