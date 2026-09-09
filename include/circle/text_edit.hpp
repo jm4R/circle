@@ -6,6 +6,7 @@
 #include <circle/reactive/signal.hpp>
 #include <circle/timer.hpp>
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -82,7 +83,7 @@ private:
     std::vector<undo_state> undo_stack_;
     std::vector<undo_state> redo_stack_;
 
-    timer caret_timer_;
+    std::unique_ptr<timer> caret_timer_;
 };
 
 } // namespace circle

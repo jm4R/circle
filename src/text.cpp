@@ -52,7 +52,7 @@ text::text()
 
 void text::draw(gfx::context ctx)
 {
-    if (!ctx.canvas || text_width_ == 0 || text_height_ == 0)
+    if (!app || !ctx.canvas || text_width_ == 0 || text_height_ == 0)
         return;
 
     gfx::font_context f = app->fonts().get(font);
@@ -105,6 +105,13 @@ void text::draw(gfx::context ctx)
 
 void text::recalculate_size()
 {
+    if (!app)
+    {
+        text_width_ = text_height_ = {};
+        implicit_width = implicit_height = {};
+        lines_.clear();
+        return;
+    }
     // implicit_width, assigned below, feeds back into width via BIND_EQ when
     // width isn't explicitly set. Without this guard that would re-enter
     // here synchronously (mirrors QQuickTextPrivate::updateSizeRecursionGuard).

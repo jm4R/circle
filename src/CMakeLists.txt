@@ -46,6 +46,7 @@ add_library(circle-core STATIC
     text.cpp
     label.cpp
     text_edit.cpp
+    text_field.cpp
     theme.cpp
     timer.cpp
     window.cpp
@@ -107,6 +108,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/text.hpp
     ${circle_include_dir}/label.hpp
     ${circle_include_dir}/text_edit.hpp
+    ${circle_include_dir}/text_field.hpp
     ${circle_include_dir}/theme.hpp
     ${circle_include_dir}/timer.hpp
     ${circle_include_dir}/window.hpp

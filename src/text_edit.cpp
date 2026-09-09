@@ -78,12 +78,16 @@ text_edit::text_edit()
             ev.accepted = true;
     });
 
-    caret_timer_.interval = 500;
-    caret_timer_.repeat = true;
-    caret_timer_.triggered.connect([this] {
-        show_caret_ = !show_caret_;
-        redraw();
-    });
+    if (app)
+    {
+        caret_timer_ = std::make_unique<timer>();
+        caret_timer_->interval = 500;
+        caret_timer_->repeat = true;
+        caret_timer_->triggered.connect([this] {
+            show_caret_ = !show_caret_;
+            redraw();
+        });
+    }
     recalculate_size();
 }
 
@@ -113,6 +117,8 @@ void text_edit::select_none()
 
 void text_edit::draw(gfx::context ctx)
 {
+    if (!app)
+        return;
     if (caret_dirty_)
         recalculate_caret();
 
@@ -192,6 +198,8 @@ void text_edit::on_event(const event& ev)
         return;
 
     focus = true;
+    if (!app)
+        return;
 
     // place cursor at click position
     const auto& text = *value;
@@ -543,6 +551,8 @@ void text_edit::move_word_right(bool extend_selection)
 
 float text_edit::measure_to(std::size_t pos) const
 {
+    if (!app)
+        return 0.0f;
     const auto& str = *value;
     if (str.empty())
         return 0.0f;
@@ -565,6 +575,13 @@ void text_edit::recalculate_caret()
 
 void text_edit::recalculate_size()
 {
+    if (!app)
+    {
+        text_width_ = text_height_ = caret_x_ = {};
+        implicit_width = implicit_height = {};
+        caret_dirty_ = false;
+        return;
+    }
     gfx::font_context f = app->fonts().get(font);
     if (!f.typeface)
     {
@@ -600,12 +617,14 @@ void text_edit::recalculate_size()
 void text_edit::start_caret_blink()
 {
     show_caret_ = true;
-    caret_timer_.start();
+    if (caret_timer_)
+        caret_timer_->start();
 }
 
 void text_edit::stop_caret_blink()
 {
-    caret_timer_.stop();
+    if (caret_timer_)
+        caret_timer_->stop();
     show_caret_ = true;
 }
 

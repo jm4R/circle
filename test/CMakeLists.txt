@@ -18,6 +18,7 @@ add_executable(circle-test
     scroll_area_test.cpp
     shape_test.cpp
     theme_test.cpp
+    text_field_test.cpp
     main_test.cpp
 )
 
