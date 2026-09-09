@@ -1,80 +1,221 @@
-#include <circle/number_animation.hpp>
-
+#include <algorithm>
 #include <circle/animation_driver.hpp>
-
+#include <circle/number_animation.hpp>
+#include <cstdint>
+#include <stdexcept>
 namespace circle {
-
-number_animation::number_animation(property<unit>& target) : target_{&target}
+struct number_animation::state
 {
-    from.value_changed().connect([this] { from_set_ = true; });
-    running.value_changed().connect([this] {
-        if (*running)
+    number_animation* owner{};
+    property<unit>* target{};
+    scoped_connection destroyed;
+    scoped_connection moved;
+    std::function<void(unit)> output;
+    std::shared_ptr<animation_tick> tick;
+    animation_driver* driver{};
+    std::uint64_t generation{};
+    bool from_set{};
+    unit first{}, last{};
+    long long elapsed{};
+    int loop{};
+};
+number_animation::number_animation() : state_{std::make_shared<state>()}
+{
+    state_->owner = this;
+    from.value_changed() += [s = state_] { s->from_set = true; };
+    running.value_changed() += [s = state_] {
+        auto* owner = s->owner;
+        if (!owner)
         {
-            if (!target_)
-                return;
-
-            from_value_ = from_set_ ? *from : **target_;
-            to_value_ = *to;
-            elapsed_ = 0;
-            current_loop_ = 0;
-
-            animation_driver::instance().add(
-                tracking_from_this<number_animation>());
+            return;
+        }
+        if (*owner->running)
+        {
+            owner->begin();
         }
         else
         {
-            animation_driver::instance().remove(this);
+            ++s->generation;
+            if (s->tick && s->tick->active)
+            {
+                s->driver->remove(s->tick);
+            }
         }
-    });
+    };
 }
-
+number_animation::number_animation(property<unit>& target) : number_animation()
+{
+    set_target(target);
+}
+number_animation::~number_animation()
+{
+    auto s = state_;
+    s->owner = nullptr;
+    ++s->generation;
+    if (s->tick && s->tick->active)
+    {
+        s->driver->remove(s->tick);
+    }
+    s->destroyed.disconnect();
+    s->moved.disconnect();
+    // advance() retains state while calling output. Leave the callable alive
+    // until that invocation unwinds, even if the animator is destroyed in it.
+}
 void number_animation::set_target(property<unit>& target)
 {
-    target_ = &target;
+    auto s = state_;
+    if (s->output)
+    {
+        throw std::logic_error("animation is controlled by Behavior");
+    }
+    stop();
+    if (!s->owner)
+    {
+        return;
+    }
+    s->destroyed.disconnect();
+    s->moved.disconnect();
+    s->target = &target;
+    s->destroyed = target.before_destroyed().connect([s] {
+        s->target = nullptr;
+        if (s->owner)
+        {
+            s->owner->stop();
+        }
+    });
+    s->moved =
+        target.moved().connect([s](property<unit>& p) { s->target = &p; });
 }
-
+void number_animation::set_output(std::function<void(unit)> output)
+{
+    stop();
+    state_->target = nullptr;
+    state_->destroyed.disconnect();
+    state_->moved.disconnect();
+    state_->output = std::move(output);
+}
+bool number_animation::has_target() const
+{
+    return state_->target || bool(state_->output);
+}
 void number_animation::start()
 {
     running = true;
 }
-
 void number_animation::stop()
 {
+    // Also cancel a restart that is still configuring from/to.
+    ++state_->generation;
     running = false;
 }
-
-void number_animation::advance(int delta_ms)
+void number_animation::restart(unit first, unit last)
 {
-    if (!target_)
-        return;
-
-    elapsed_ += delta_ms;
-    const int dur_val = *duration;
-    const int dur = dur_val > 0 ? dur_val : 1;
-
-    float t = static_cast<float>(elapsed_) / static_cast<float>(dur);
-    if (t > 1.f)
-        t = 1.f;
-
-    const float et = easing(t);
-    const float delta = et * static_cast<float>(to_value_ - from_value_);
-    *target_ = from_value_ + static_cast<unit>(delta);
-
-    if (elapsed_ >= dur)
+    auto s = state_;
+    const auto generation = ++s->generation;
+    s->from_set = true;
+    from = first;
+    if (!s->owner || s->generation != generation)
     {
-        ++current_loop_;
-        const int lps = *loops;
-        if (lps < 0 || current_loop_ < lps)
+        return;
+    }
+    to = last;
+    if (!s->owner || s->generation != generation)
+    {
+        return;
+    }
+    if (*running)
+    {
+        begin();
+    }
+    else
+    {
+        start();
+    }
+}
+void number_animation::begin()
+{
+    auto s = state_;
+    if (!s->target && !s->output)
+    {
+        running = false;
+        return;
+    }
+    ++s->generation;
+    s->first = s->from_set ? *from : (s->target ? **s->target : *from);
+    s->last = *to;
+    s->elapsed = 0;
+    s->loop = 0;
+    if (!s->tick)
+    {
+        s->tick = std::make_shared<animation_tick>();
+        s->tick->active = false;
+        s->tick->advance = [weak = std::weak_ptr<state>{s}](int delta) {
+            if (auto s = weak.lock(); s && s->owner)
+            {
+                advance(s, delta);
+            }
+        };
+    }
+    if (s->tick->active)
+    {
+        s->driver->reschedule(s->tick);
+    }
+    else
+    {
+        s->driver = &animation_driver::instance();
+        s->driver->add(s->tick);
+    }
+}
+void number_animation::advance(const std::shared_ptr<state>& s, int delta_ms)
+{
+    auto* owner = s->owner;
+    if (!owner)
+    {
+        return;
+    }
+    const auto generation = s->generation;
+    s->elapsed += std::max(0, delta_ms);
+    const auto duration = std::max(1, *owner->duration);
+    const bool complete = s->elapsed >= duration;
+    const auto ease = *owner->easing;
+    const auto sample =
+        complete ? s->last
+                 : s->first + ease(static_cast<float>(s->elapsed) / duration) *
+                                  (s->last - s->first);
+    if (!s->owner || s->generation != generation)
+    {
+        return;
+    }
+    if (s->output)
+    {
+        s->output(sample);
+    }
+    else if (s->target)
+    {
+        *s->target = sample;
+    }
+    if (!s->owner || s->generation != generation)
+    {
+        return;
+    }
+    owner = s->owner;
+    if (complete)
+    {
+        ++s->loop;
+        if (*owner->loops < 0 || s->loop < *owner->loops)
         {
-            elapsed_ = 0;
+            s->elapsed = 0;
         }
         else
         {
-            *target_ = to_value_;
-            running = false;
-            finished();
+            owner->running = false;
+            if (!s->owner || s->generation != generation + 1 ||
+                *s->owner->running)
+            {
+                return;
+            }
+            s->owner->finished();
         }
     }
 }
-
 } // namespace circle

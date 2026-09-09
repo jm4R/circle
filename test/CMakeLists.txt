@@ -6,6 +6,7 @@ include(Catch)
 
 add_executable(circle-test
     anchors_test.cpp
+    behavior_test.cpp
     flickable_test.cpp
     glow_test.cpp
     item_test.cpp
@@ -24,6 +25,11 @@ target_link_libraries(circle-test PRIVATE
 )
 
 catch_discover_tests(circle-test)
+
+add_executable(circle-animation-memory-test animation_memory_test.cpp)
+target_link_libraries(circle-animation-memory-test PRIVATE circle::core)
+add_test(NAME animation-memory COMMAND circle-animation-memory-test)
+set_tests_properties(animation-memory PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
 
 # Explicit integration target: requires a working OpenGL display, not a dummy driver.
 add_executable(circle-gpu-test gpu_test.cpp main_test.cpp)

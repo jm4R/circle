@@ -1,4 +1,5 @@
 #include <circle/application.hpp>
+#include <circle/behavior.hpp>
 #include <circle/declarative.hpp>
 #include <circle/glow.hpp>
 #include <circle/inner_shadow.hpp>
@@ -360,6 +361,72 @@ void populate_shapes(item& root)
     caption(700, "Relative PathLine");
 }
 
+void populate_behaviors(item& root)
+{
+    auto background = root.add<rectangle>();
+    background->anchors.fill(item::tracking_from(&root));
+    background->color = 0x171b26;
+
+    auto title = root.add<text>();
+    title->x = 40;
+    title->y = 24;
+    title->value = "Behavior: click anywhere to change the target";
+    title->font.pixel_size = 24;
+    title->color = 0xf2f5f7;
+
+    auto direct = root.add<rectangle>();
+    direct->x = 60;
+    direct->y = 140;
+    direct->width = 180;
+    direct->height = 80;
+    direct->radius = 12;
+    direct->color = 0xe64b72;
+    auto direct_animation = make_ptr<number_animation>();
+    direct_animation->duration = 700;
+    direct_animation->easing = easing::out_bounce;
+    direct->behavior_on(direct->width, std::move(direct_animation));
+
+    // A hidden source item supplies an independent, non-animated target.
+    auto source = root.add<item>();
+    source->width = 180;
+    source->visible = false;
+    auto bound = root.add<rectangle>();
+    bound->x = 60;
+    bound->y = 340;
+    bound->height = 80;
+    bound->radius = 12;
+    bound->color = 0x58c9ef;
+    bound->width = BIND_EQ(source->width);
+    auto bound_animation = make_ptr<number_animation>();
+    bound_animation->duration = 1200;
+    bound->behavior_on(bound->width, std::move(bound_animation));
+
+    auto label = root.add<text>();
+    label->x = 60;
+    label->y = 100;
+    label->value = "Direct assignment / 700 ms";
+    label->color = 0xaeb7c5;
+    auto binding_label = root.add<text>();
+    binding_label->x = 60;
+    binding_label->y = 300;
+    binding_label->value = "Binding preserved / 1200 ms";
+    binding_label->color = 0xaeb7c5;
+    auto hint = root.add<text>();
+    hint->x = 60;
+    hint->y = 480;
+    hint->value = "Click again during animation to retarget from the current width.";
+    hint->color = 0xaeb7c5;
+
+    auto click = root.add<mouse_area>();
+    click->anchors.fill(item::tracking_from(&root));
+    click->clicked += [direct, source, expanded = false]() mutable {
+        expanded = !expanded;
+        const unit goal = expanded ? 800.f : 180.f;
+        direct->width = goal;
+        source->width = goal;
+    };
+}
+
 int main(int argc, char* args[])
 try
 {
@@ -368,6 +435,7 @@ try
     application app;
     const bool legacy = argc > 1 && std::string_view(args[1]) == "--legacy";
     const bool shapes = argc > 1 && std::string_view(args[1]) == "--shapes";
+    const bool behaviors = argc > 1 && std::string_view(args[1]) == "--behavior";
     window window{legacy ? 800u : 960u, legacy ? 400u : 620u};
     if (legacy)
     {
@@ -431,6 +499,10 @@ try
     else if (shapes)
     {
         populate_shapes(*window.content_item);
+    }
+    else if (behaviors)
+    {
+        populate_behaviors(*window.content_item);
     }
     else
     {

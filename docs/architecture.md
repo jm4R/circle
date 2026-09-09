@@ -17,7 +17,7 @@ x = 100; // fires value_changed
 
 Key properties:
 - `operator*()` / `operator const T&()` — read value
-- `operator=(value)` — write value, fires `value_changing` then `value_changed` (only if value actually changed)
+- `operator=(value)` — write value, fires `value_changing` then `value_changed` (only if value actually changed). Both signals see the new value: the first propagates binding values, the second notifies observers after propagation. Moving the first signal before the write breaks this glitch-avoidance protocol.
 - `assign(value_provider_ptr<T>)` — bind to a computed expression
 - `detach()` — break binding, revert to plain value
 - Signals: `value_changed`, `value_changing`, `before_destroyed`, `moved`
@@ -918,7 +918,12 @@ resource lifetime, DPR, recovery, and hardware integration tests.
 
 ### `animation_driver`
 
-Abstract base class owned by `application`. Manages a `vector<tracking_ptr<number_animation>>`.
+Abstract base class owned by `application`. Manages cancellable animation
+registrations. Each tick visits the initial range without copying the vector;
+removals are deferred until iteration ends. Callbacks can start, stop or destroy
+animations safely. An epoch defers registrations added or restarted during a
+tick until the next tick. Active restarts reuse their registration and keep the
+driver running.
 
 **Subclasses:**
 
@@ -959,6 +964,19 @@ driver). `running = false` removes from driver. `start()` / `stop()` are
 convenience wrappers.
 
 **Signal:** `finished` — emitted when the last loop completes
+
+### `behavior`
+
+`object::behavior_on(property<unit>&, ptr<number_animation>)` attaches a
+controller that owns the supplied animator and restarts it on new requested
+values. It controls `from`, `to` and playback while preserving duration,
+easing, loops and animator identity. The source binding survives animation
+samples; ordinary assignments still remove the binding but retain Behavior.
+
+Behavior is stored separately from visual children. It uses reactive-cpp's
+property interception/publication capability and cancels on target destruction.
+See [Behavior](behavior.md) for API, lifetime rules, local dependency setup and
+the experiments `--behavior` demo.
 
 ---
 

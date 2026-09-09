@@ -3,6 +3,7 @@ set(circle_include_dir ${circle_SOURCE_DIR}/include/circle)
 add_library(circle-core STATIC
     anchors.cpp
     animation_driver.cpp
+    behavior.cpp
     application.cpp
     color.cpp
     column.cpp
@@ -51,6 +52,7 @@ add_library(circle-core STATIC
 
     ${circle_include_dir}/anchors.hpp
     ${circle_include_dir}/animation_driver.hpp
+    ${circle_include_dir}/behavior.hpp
     ${circle_include_dir}/application.hpp
     ${circle_include_dir}/color.hpp
     ${circle_include_dir}/column.hpp

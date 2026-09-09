@@ -11,7 +11,13 @@ namespace circle {
 
 // --- animation_driver base ---
 
-animation_driver::~animation_driver() = default;
+animation_driver::~animation_driver()
+{
+    for (auto& tick : animations_)
+    {
+        tick->active = false;
+    }
+}
 
 animation_driver& animation_driver::instance()
 {
@@ -21,45 +27,77 @@ animation_driver& animation_driver::instance()
 
 void animation_driver::advance(int delta_ms)
 {
-    for (auto& anim : animations_)
+    const auto epoch = ++epoch_;
+    const auto count = animations_.size();
+    ++advance_depth_;
+    try
     {
-        if (anim)
+        for (std::size_t i = 0; i < count; ++i)
         {
-            anim->advance(delta_ms);
+            // Slots may append/reallocate the vector. Keep only this record,
+            // not a reference or iterator into the vector, across callbacks.
+            auto tick = animations_[i];
+            if (tick->active && tick->eligible_tick <= epoch)
+            {
+                tick->advance(delta_ms);
+            }
         }
     }
-
-    const bool was_running = !animations_.empty();
-    animations_.erase(
-        std::remove_if(animations_.begin(), animations_.end(),
-                       [](const auto& p) { return !p || !*p->running; }),
-        animations_.end());
-
-    if (was_running && animations_.empty())
+    catch (...)
     {
-        stopped();
+        --advance_depth_;
+        compact();
+        throw;
     }
+    --advance_depth_;
+    compact();
 }
 
-void animation_driver::add(tracking_ptr<number_animation> anim)
+void animation_driver::add(const std::shared_ptr<animation_tick>& tick)
 {
-    const bool was_empty = animations_.empty();
-    animations_.push_back(std::move(anim));
+    const bool was_empty = !running();
+    if (std::find(animations_.begin(), animations_.end(), tick) ==
+        animations_.end())
+    {
+        animations_.push_back(tick);
+    }
+    tick->active = true;
+    reschedule(tick);
+    ++active_count_;
     if (was_empty)
     {
         started();
     }
 }
 
-void animation_driver::remove(number_animation* anim)
+void animation_driver::remove(const std::shared_ptr<animation_tick>& tick)
 {
-    for (auto& p : animations_)
+    if (!tick->active)
     {
-        if (p.get() == anim)
-        {
-            p = {};
-            break;
-        }
+        return;
+    }
+    tick->active = false;
+    --active_count_;
+    compact();
+    if (!running())
+    {
+        stopped();
+    }
+}
+
+void animation_driver::reschedule(const std::shared_ptr<animation_tick>& tick)
+{
+    tick->eligible_tick = epoch_ + 1;
+}
+
+void animation_driver::compact()
+{
+    if (!advance_depth_)
+    {
+        animations_.erase(
+            std::remove_if(animations_.begin(), animations_.end(),
+                           [](const auto& tick) { return !tick->active; }),
+            animations_.end());
     }
 }
 
@@ -70,8 +108,7 @@ namespace {
 class timer_driver : public animation_driver
 {
 public:
-    timer_driver()
-        : tick_timer_{make_ptr<timer>()}
+    timer_driver() : tick_timer_{make_ptr<timer>()}
     {
         tick_timer_->interval = 16;
         tick_timer_->repeat = true;
