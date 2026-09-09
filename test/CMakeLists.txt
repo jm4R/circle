@@ -8,6 +8,7 @@ add_executable(circle-test
     anchors_test.cpp
     behavior_test.cpp
     controls_test.cpp
+    combo_box_test.cpp
     flickable_test.cpp
     glow_test.cpp
     item_test.cpp
