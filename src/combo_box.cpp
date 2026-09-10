@@ -1,4 +1,5 @@
 #include <circle/combo_box.hpp>
+#include <circle/popup.hpp>
 
 #include "private/control_paint.hpp"
 
@@ -14,10 +15,14 @@
 
 namespace circle {
 
-class combo_popup_target : public item
+class combo_popup_target : public popup
 {
 public:
-    explicit combo_popup_target(combo_box& owner) : owner_{owner} {}
+    explicit combo_popup_target(combo_box& owner) : owner_{owner}
+    {
+        take_focus = false;
+        close_on_escape = false;
+    }
 
     bool is_mouse_target() const override
     {
@@ -29,6 +34,7 @@ protected:
 
     void on_event(const event& ev) override
     {
+        popup::on_event(ev);
         if (ev.type != event_type::sdl || !visible)
             return;
         if (ev.sdl->type == SDL_EVENT_MOUSE_MOTION)
@@ -57,7 +63,6 @@ combo_box::combo_box()
     add(popup);
     popup_target_ = popup;
     popup_owner_ = std::move(popup);
-    popup_target_->visible = false;
     popup_target_->z = 1000;
 
     model.value_changed() += [this] {
@@ -75,10 +80,21 @@ combo_box::combo_box()
     };
     popup_open.value_changed() += [this](bool open) {
         if (popup_target_)
-            popup_target_->visible = open && !model->empty();
+        {
+            auto target = static_pointer_cast<combo_popup_target>(popup_target_);
+            if (open && !model->empty())
+                target->open_below(*this);
+            else
+                target->close();
+        }
         highlighted_index_ = open ? *current_index : -1;
         redraw();
     };
+    static_pointer_cast<combo_popup_target>(popup_target_)
+        ->opened.value_changed().connect([this](bool open) {
+            if (!open && popup_open)
+                popup_open = false;
+        });
     width.value_changed() += [this] { layout_popup(); };
     height.value_changed() += [this] { layout_popup(); };
     key_pressed += [this](key_event& ev) {
@@ -158,10 +174,13 @@ void combo_box::layout_popup()
     if (!popup_target_)
         return;
     const auto palette = resolved_theme();
-    popup_target_->x = 0;
-    popup_target_->y = *height + 2;
     popup_target_->width = *width;
     popup_target_->height = count() * palette.popup_item_height;
+    if (popup_open)
+    {
+        auto target = static_pointer_cast<combo_popup_target>(popup_target_);
+        target->open_below(*this);
+    }
 }
 
 void combo_box::toggle_popup()

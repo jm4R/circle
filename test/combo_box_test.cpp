@@ -1,4 +1,5 @@
 #include <circle/combo_box.hpp>
+#include <circle/popup.hpp>
 
 #include <catch2/catch.hpp>
 
@@ -81,6 +82,20 @@ TEST_CASE("combo box opens by mouse and exposes popup hit target")
     REQUIRE(combo.find_mouse_target(10, 44) != &combo);
 
     combo.click(10, 10);
+    REQUIRE_FALSE(combo.popup_open);
+}
+
+TEST_CASE("combo box tracks popup dismissal")
+{
+    driven_combo_box combo;
+    combo.model = std::vector<std::string>{"One", "Two"};
+    combo.click(10, 10);
+    REQUIRE(combo.popup_open);
+
+    auto* popup = dynamic_cast<circle::popup*>(combo.children().front().get());
+    REQUIRE(popup);
+    popup->close();
+
     REQUIRE_FALSE(combo.popup_open);
 }
 
