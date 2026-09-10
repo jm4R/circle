@@ -24,6 +24,7 @@ add_executable(circle-test
     shape_test.cpp
     spin_box_test.cpp
     structural_controls_test.cpp
+    tab_bar_test.cpp
     theme_test.cpp
     value_controls_test.cpp
     text_field_test.cpp
