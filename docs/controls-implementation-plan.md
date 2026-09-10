@@ -71,8 +71,8 @@ global theme so independent windows can have different appearances.
 
 1. Add `combo_box` with a string model, current index/text, activation signal,
    mouse selection, and keyboard navigation.
-2. Implement its initial drop-down as a non-clipping child hit target so it
-   participates in Circle's existing transforms and mouse grab behavior.
+2. Start with an in-tree drop-down, then migrate it to the window overlay once
+   the shared popup infrastructure is available.
 3. Test model replacement, index repair, opening/closing, selection, and
    keyboard behavior.
 
@@ -85,17 +85,21 @@ global theme so independent windows can have different appearances.
 
 ## Follow-up controls, in priority order
 
-These build on the first delivery but should not be mixed into it:
+Completed follow-up work:
 
-1. Overlay infrastructure with outside-click dismissal, modal input blocking,
-   focus restoration, placement, and stacking.
-2. `popup`, `menu`, `menu_item`, `tool_tip`, then a `combo_box` popup backend.
-3. `spin_box`, `text_area`, `password_field`, and validation/error states.
-4. `tab_bar`, `group_box`, `separator`, and toolbar controls.
-5. `dialog`, message dialogs, and standard button roles.
-6. Accessibility roles/actions, mnemonic labels, and full Tab/Shift+Tab focus
-   traversal. Keyboard activation is included in the first delivery, while
-   traversal needs a window-level focus-chain design.
+1. A window overlay with coordinate mapping through transforms and flickables.
+2. `popup`, `menu`, `menu_item`, `tool_tip`, and an overlay-backed `combo_box`.
+3. `spin_box` and `password_field`, including secure UTF-8 echo behavior.
+4. `tab_bar`, `tab_button`, `group_box`, and `separator`.
+5. A modal `dialog` with standard accept/reject actions and result roles.
+
+The next controls remain prioritized as follows:
+
+1. Multi-line `text_area` and validation/error presentation.
+2. Toolbar, message-dialog convenience API, and richer standard button roles.
+3. Accessibility roles/actions, mnemonic labels, and full Tab/Shift+Tab focus
+   traversal.
+4. Overlay stacking rules for nested and concurrent popups.
 
 ## Acceptance criteria
 
@@ -108,5 +112,6 @@ These build on the first delivery but should not be mixed into it:
 
 ## Implementation status
 
-The first delivery (sections 0-5) is implemented. The overlay-backed and
-accessibility controls remain follow-up work in the priority order above.
+The first delivery and the first five follow-up groups are implemented. The
+remaining work starts with multi-line input and validation, then accessibility
+and advanced overlay stacking in the priority order above.

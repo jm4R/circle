@@ -1216,20 +1216,37 @@ so controls update their implicit geometry and paint from the destination
 window. There is no process-global control theme; separate windows may use
 different themes.
 
+### Window scene and overlays
+
+A window renders a private scene root with two full-size children.
+`content_item` contains normal application content; `overlay` is rendered last
+and hit-tested first. `item::map_to_window()` is the inverse of
+`map_to_local()` and includes ancestor transforms and flickable scroll offsets,
+so a popup can leave a clipped subtree without changing its visual anchor.
+
+`popup` moves itself to the overlay when opened. Its backdrop implements
+outside-click dismissal and modal input blocking, while the popup saves and
+restores the window focus item. `open_at()` and `open_below()` constrain popup
+geometry to the window and flip an anchored popup above its anchor when there
+is insufficient space below.
+
 ### Control hierarchy
 
 ```
 item
-├── control                 — hover, press, focus and theme plumbing
-│   ├── abstract_button     — activation and optional checked state
-│   │   ├── button
-│   │   ├── check_box
-│   │   ├── radio_button
-│   │   └── switch_control
-│   ├── text_field          — composes text_edit
-│   ├── slider
-│   ├── progress_bar
-│   └── combo_box
+├── control                       — hover, press, focus and theme plumbing
+│   ├── abstract_button           — activation and optional checked state
+│   │   ├── button / check_box / radio_button / switch_control
+│   │   ├── menu_item
+│   │   └── tab_button
+│   ├── text_field
+│   │   └── password_field
+│   ├── slider / progress_bar / spin_box / combo_box
+│   ├── separator / group_box / tab_bar
+│   └── popup
+│       ├── menu
+│       ├── tool_tip
+│       └── dialog
 └── text
     └── label
 ```
@@ -1248,21 +1265,29 @@ the same `group`; the empty group is the default sibling group.
 `text_field` exposes `value`, `placeholder_text`, `read_only`, and
 `editing_finished`. It owns a `text_edit`; `editor()` exposes that child for
 advanced cursor and selection operations. Values and read-only state are
-synchronized in both directions.
+synchronized in both directions. `password_field` adds a reveal action and
+uses `text_edit::password_echo`, which masks Unicode code points without
+changing source byte offsets and prevents copying plaintext selections.
 
 `slider` and `progress_bar` use `from`, `to`, and `value`, including reversed
 ranges. Both clamp values into the range. Slider pointer and keyboard edits
 respect `step_size` (zero selects a continuous pointer value and a default
 keyboard step) and emit `moved` only for user-originated changes.
 
-`combo_box` currently accepts a `std::vector<std::string>` model and exposes
+`combo_box` accepts a `std::vector<std::string>` model and exposes
 `current_index`, `current_text`, `popup_open`, and `activated(index)`. Its
-drop-down is a non-clipping child so hit testing follows existing item
-transforms and mouse grab rules. It closes after selection or Escape. A future
-window overlay layer will add outside-click dismissal, viewport-aware popup
-placement, modal blocking, and focus restoration for combo boxes, menus,
-tooltips, and dialogs.
+drop-down uses `popup`, so it is not clipped by content ancestors and closes
+after selection, Escape, or an outside press.
+
+`menu` owns keyboard-navigable `menu_item` children and publishes their index.
+`tool_tip` supports delayed display and automatic timeout without taking focus
+or mouse input. `dialog` is modal, exposes a dedicated `content_item`, and maps
+its standard accept/reject actions to `result`, `accepted`, `rejected`, and
+`finished`. `spin_box` composes a text field and step buttons; `tab_bar` keeps
+its `tab_button` selection synchronized. `group_box` similarly exposes a
+content item, while `separator` is a non-interactive themed line.
 
 The default controls paint directly through Skia. They do not create hidden
 rectangle/text subtrees except where composition adds existing behavior
-(`text_field` and its `text_edit`).
+(`text_field`, `password_field`, `spin_box`, `group_box`, and the overlay
+controls).
