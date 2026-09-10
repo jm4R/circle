@@ -18,6 +18,7 @@ add_library(circle-core STATIC
     font.cpp
     gradient.cpp
     glow.cpp
+    group_box.cpp
     image.cpp
     inner_shadow.cpp
     item.cpp
@@ -52,6 +53,7 @@ add_library(circle-core STATIC
     flickable.cpp
     scroll_bar.cpp
     scroll_area.cpp
+    separator.cpp
     text.cpp
     label.cpp
     text_edit.cpp
@@ -91,6 +93,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/fwd.hpp
     ${circle_include_dir}/gradient.hpp
     ${circle_include_dir}/glow.hpp
+    ${circle_include_dir}/group_box.hpp
     ${circle_include_dir}/image.hpp
     ${circle_include_dir}/inner_shadow.hpp
     ${circle_include_dir}/item.hpp
@@ -123,6 +126,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/row.hpp
     ${circle_include_dir}/radio_button.hpp
     ${circle_include_dir}/scroll_area.hpp
+    ${circle_include_dir}/separator.hpp
     ${circle_include_dir}/scroll_bar.hpp
     ${circle_include_dir}/text.hpp
     ${circle_include_dir}/label.hpp

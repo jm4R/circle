@@ -1,0 +1,68 @@
+#include <circle/group_box.hpp>
+
+#include "private/control_paint.hpp"
+
+#include <algorithm>
+
+namespace circle {
+
+group_box::group_box() : content_item{make_ptr<item>()}
+{
+    cursor = "default";
+    add(item::tracking_from(content_item.get()));
+    title.value_changed().connect([this] {
+        update_implicit_size();
+        relayout();
+        redraw();
+    });
+    width.value_changed().connect([this] { relayout(); });
+    height.value_changed().connect([this] { relayout(); });
+    update_implicit_size();
+    relayout();
+}
+
+void group_box::update_implicit_size()
+{
+    const auto palette = resolved_theme();
+    implicit_width = std::max(
+        unit{160}, detail::text_width_hint(*title, palette.control_font_size) +
+                       palette.horizontal_padding * 2);
+    implicit_height = 120;
+}
+
+void group_box::relayout()
+{
+    const auto palette = resolved_theme();
+    const unit top = title->empty()
+        ? palette.horizontal_padding
+        : palette.small_control_height + palette.item_spacing / 2;
+    content_item->x = palette.horizontal_padding;
+    content_item->y = top;
+    content_item->width =
+        std::max(unit{0}, *width - palette.horizontal_padding * 2);
+    content_item->height =
+        std::max(unit{0}, *height - top - palette.horizontal_padding);
+}
+
+void group_box::draw(gfx::context ctx)
+{
+    const auto palette = resolved_theme();
+    detail::fill_rounded_rect(ctx, 0, 0, *width, *height,
+                              palette.corner_radius, palette.surface);
+    detail::stroke_rounded_rect(ctx, 0, 0, *width, *height,
+                                palette.corner_radius, palette.border_width,
+                                palette.border);
+    if (!title->empty())
+        detail::draw_left_text(ctx, *title, palette.foreground,
+                               palette.control_font_size,
+                               palette.horizontal_padding, 0,
+                               palette.small_control_height);
+}
+
+void group_box::on_theme_changed()
+{
+    control::on_theme_changed();
+    relayout();
+}
+
+} // namespace circle

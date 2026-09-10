@@ -23,6 +23,7 @@ add_executable(circle-test
     scroll_area_test.cpp
     shape_test.cpp
     spin_box_test.cpp
+    structural_controls_test.cpp
     theme_test.cpp
     value_controls_test.cpp
     text_field_test.cpp
