@@ -15,6 +15,7 @@ add_executable(circle-test
     effects_test.cpp
     list_view_test.cpp
     positioner_test.cpp
+    popup_test.cpp
     rectangular_shadow_test.cpp
     scroll_area_test.cpp
     shape_test.cpp

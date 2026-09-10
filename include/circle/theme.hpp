@@ -19,6 +19,7 @@ struct theme
     color foreground_disabled;
     color focus;
     color selection;
+    color modal_scrim;
 
     unit control_height{36};
     unit small_control_height{24};

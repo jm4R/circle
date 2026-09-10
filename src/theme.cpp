@@ -13,6 +13,7 @@ auto values(const theme& value)
         value.surface_pressed, value.border, value.accent,
         value.accent_hovered, value.foreground, value.foreground_muted,
         value.foreground_disabled, value.focus, value.selection,
+        value.modal_scrim,
         value.control_height, value.small_control_height,
         value.horizontal_padding, value.item_spacing, value.corner_radius,
         value.border_width, value.indicator_size,
@@ -42,6 +43,7 @@ theme light_theme()
     result.foreground_disabled = 0x9aa2ad;
     result.focus = 0x4c8dff;
     result.selection = argb(0x502f7de1);
+    result.modal_scrim = argb(0x52000000);
     return result;
 }
 
@@ -60,6 +62,7 @@ theme dark_theme()
     result.foreground_disabled = 0x737b87;
     result.focus = 0x82b5ff;
     result.selection = argb(0x704c8dff);
+    result.modal_scrim = argb(0x70000000);
     return result;
 }
 
