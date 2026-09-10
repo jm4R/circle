@@ -319,3 +319,31 @@ TEST_CASE("a child measured during polish is accounted for in the same pass")
     REQUIRE(r->width == 50);
     REQUIRE(r->height == 12);
 }
+
+TEST_CASE("map_to_window and map_to_local are inverse through transforms")
+{
+    auto root = make_ptr<item>();
+    root->x = 10;
+    root->y = 20;
+
+    auto parent = make_ptr<item>();
+    parent->x = 5;
+    parent->y = 6;
+    parent->scale = 2.0f;
+    parent->transform_origin = item::top_left;
+    root->add(parent);
+
+    auto child = make_ptr<item>();
+    child->x = 7;
+    child->y = 8;
+    parent->add(child);
+
+    const auto window_point = child->map_to_window(1, 2);
+    REQUIRE(window_point.first == Approx(31.0f));
+    REQUIRE(window_point.second == Approx(46.0f));
+
+    const auto local_point = child->map_to_local(window_point.first,
+                                                  window_point.second);
+    REQUIRE(local_point.first == Approx(1.0f));
+    REQUIRE(local_point.second == Approx(2.0f));
+}

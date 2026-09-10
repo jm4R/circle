@@ -162,3 +162,31 @@ TEST_CASE("find_mouse_target accounts for flickable content offset")
     // is always a mouse target so dragging works anywhere in its viewport.
     REQUIRE(f->find_mouse_target(80, 80) == f.get());
 }
+
+TEST_CASE("map_to_window accounts for flickable content offset")
+{
+    auto root = make_ptr<item>();
+    auto f = make_ptr<flickable>();
+    f->x = 10;
+    f->y = 20;
+    f->width = 100;
+    f->height = 100;
+    f->content_width = 300;
+    f->content_height = 300;
+    f->content_x = 100;
+    f->content_y = 50;
+    root->add(f);
+
+    auto child = make_ptr<item>();
+    child->x = 150;
+    child->y = 90;
+    f->add(child);
+
+    const auto window_point = child->map_to_window(2, 3);
+    REQUIRE(window_point.first == Approx(62.0f));
+    REQUIRE(window_point.second == Approx(63.0f));
+    const auto local_point = child->map_to_local(window_point.first,
+                                                  window_point.second);
+    REQUIRE(local_point.first == Approx(2.0f));
+    REQUIRE(local_point.second == Approx(3.0f));
+}

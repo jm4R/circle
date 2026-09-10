@@ -18,15 +18,23 @@ namespace circle {
 window::window(unsigned w, unsigned h)
     : width{unit(w)},
       height{unit(h)},
-      content_item{make_ptr<window_content_item>(*this)}
+      content_item{make_ptr<window_content_item>(*this)},
+      overlay{make_ptr<window_content_item>(*this)},
+      scene_item_{make_ptr<window_content_item>(*this)}
 {
     assert(app);
 
     gfx::window_init(ctx_, width, height);
     const auto background = theme->window_background;
     gfx::set_color(ctx_, background.r, background.g, background.b, background.a);
+    scene_item_->width = BIND_EQ(width);
+    scene_item_->height = BIND_EQ(height);
     content_item->width = BIND_EQ(width);
     content_item->height = BIND_EQ(height);
+    overlay->width = BIND_EQ(width);
+    overlay->height = BIND_EQ(height);
+    scene_item_->add(item::tracking_from(content_item.get()));
+    scene_item_->add(item::tracking_from(overlay.get()));
     width.value_changed() += [this]() {
         resized_ = true;
         request_update();
@@ -36,7 +44,7 @@ window::window(unsigned w, unsigned h)
         request_update();
     };
     theme.value_changed() += [this]() {
-        content_item->notify_theme_changed();
+        scene_item_->notify_theme_changed();
         request_update();
     };
 
@@ -72,10 +80,10 @@ gfx::texture window::snapshot()
     {
         return {};
     }
-    content_item->polish_tree();
+    scene_item_->polish_tree();
     // Offscreen capture avoids undefined reads from a swapped back buffer.
     shader_effect_source capture;
-    capture.source_item = item::tracking_from(content_item.get());
+    capture.source_item = item::tracking_from(scene_item_.get());
     return capture.texture(ctx_);
 }
 
@@ -235,8 +243,8 @@ void window::redraw()
     const auto background = theme->window_background;
     gfx::set_color(ctx_, background.r, background.g, background.b, background.a);
     gfx::clear(ctx_);
-    content_item->polish_tree();
-    content_item->render(ctx_);
+    scene_item_->polish_tree();
+    scene_item_->render(ctx_);
     gfx::flush(ctx_);
     frame_rendered();
 }
@@ -280,7 +288,7 @@ void window::on_key_event(const SDL_KeyboardEvent& sev)
 void window::on_mouse_motion(const event& ev)
 {
     item* new_hover =
-        content_item->find_mouse_target(ev.sdl->motion.x, ev.sdl->motion.y);
+        scene_item_->find_mouse_target(ev.sdl->motion.x, ev.sdl->motion.y);
     item* old_hover = hovered_mouse_area_.get();
     item* grabbed = mouse_grab_.get();
 
@@ -314,7 +322,7 @@ void window::on_mouse_motion(const event& ev)
 void window::on_mouse_press(const event& ev)
 {
     item* target =
-        content_item->find_mouse_target(ev.sdl->button.x, ev.sdl->button.y);
+        scene_item_->find_mouse_target(ev.sdl->button.x, ev.sdl->button.y);
     if (target)
     {
         target->on_event(ev);
@@ -335,7 +343,7 @@ void window::on_mouse_wheel(const event& ev)
 {
     const float mx = ev.sdl->wheel.mouse_x;
     const float my = ev.sdl->wheel.mouse_y;
-    item* target = content_item->find_mouse_target(mx, my);
+    item* target = scene_item_->find_mouse_target(mx, my);
     // bubble up from target through parents
     for (item* cur = target; cur; cur = cur->parent.get())
     {

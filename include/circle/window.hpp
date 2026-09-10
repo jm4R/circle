@@ -15,6 +15,9 @@ public: /*properties*/
     property<unit> height;
     property<circle::theme> theme{light_theme()};
     ptr<window_content_item> content_item;
+    // Top-level layer rendered and hit-tested above content_item. Popups,
+    // menus, tooltips and modal barriers belong here.
+    ptr<window_content_item> overlay;
 
     signal<> frame_rendered;
 
@@ -33,6 +36,7 @@ public:
     void start_text_input();
     void stop_text_input();
     void set_cursor(const char* cursor_name);
+    item_ptr active_focus_item() const { return focused_item_; }
 
 protected:
     void handle_event(const event& event);
@@ -52,6 +56,7 @@ private:
     const item* focused_item() const { return focused_item_.get(); }
 
 private:
+    ptr<window_content_item> scene_item_;
     gfx::window_context ctx_;
     bool dirty_{};
     bool resized_{};

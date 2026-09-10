@@ -371,6 +371,12 @@ std::pair<float, float> item::to_children_space(float local_x,
     return {local_x, local_y};
 }
 
+std::pair<float, float> item::from_children_space(float child_x,
+                                                  float child_y) const
+{
+    return {child_x, child_y};
+}
+
 std::pair<float, float> item::map_to_local(float device_x, float device_y) const
 {
     if (!parent)
@@ -380,6 +386,18 @@ std::pair<float, float> item::map_to_local(float device_x, float device_y) const
     const auto [plx, ply] = parent->map_to_local(device_x, device_y);
     const auto [cx, cy] = parent->to_children_space(plx, ply);
     return to_local(cx, cy);
+}
+
+std::pair<float, float> item::map_to_window(float local_x, float local_y) const
+{
+    const SkPoint mapped = transform_matrix().mapPoint({local_x, local_y});
+    if (!parent)
+    {
+        return {mapped.x(), mapped.y()};
+    }
+    const auto [px, py] =
+        parent->from_children_space(mapped.x(), mapped.y());
+    return parent->map_to_window(px, py);
 }
 
 bool item::contains_local(float local_x, float local_y) const

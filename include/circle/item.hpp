@@ -118,6 +118,10 @@ public:
     // coordinates (e.g. click position), not just a hit-test boolean.
     std::pair<float, float> map_to_local(float device_x, float device_y) const;
 
+    // Maps a local point into device/window coordinates. This is the inverse
+    // of map_to_local(), including transformed and scrolled ancestors.
+    std::pair<float, float> map_to_window(float local_x, float local_y) const;
+
 protected:
     // Applies x/y and the visual transform around transform_origin. Callers
     // must pair this with canvas->save()/restore().
@@ -128,6 +132,11 @@ protected:
     // overrides this to add its content_x/content_y scroll offset.
     virtual std::pair<float, float> to_children_space(float local_x,
                                                       float local_y) const;
+
+    // Inverse of to_children_space(), used while mapping a descendant back
+    // into window coordinates.
+    virtual std::pair<float, float> from_children_space(float child_x,
+                                                        float child_y) const;
 
     virtual void draw(gfx::context ctx);
     virtual void render_content(gfx::context ctx);

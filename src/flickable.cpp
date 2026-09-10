@@ -119,6 +119,13 @@ std::pair<float, float> flickable::to_children_space(float local_x,
             local_y + static_cast<float>(*content_y)};
 }
 
+std::pair<float, float> flickable::from_children_space(float child_x,
+                                                       float child_y) const
+{
+    return {child_x - static_cast<float>(*content_x),
+            child_y - static_cast<float>(*content_y)};
+}
+
 bool flickable::can_scroll_horizontally() const
 {
     return *content_width > *width;

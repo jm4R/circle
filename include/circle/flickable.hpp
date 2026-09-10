@@ -26,6 +26,8 @@ protected:
     void draw(gfx::context ctx) override;
     std::pair<float, float> to_children_space(float local_x,
                                               float local_y) const override;
+    std::pair<float, float> from_children_space(float child_x,
+                                                float child_y) const override;
 
 private:
     bool can_scroll_horizontally() const;
