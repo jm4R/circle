@@ -1,0 +1,71 @@
+#include <circle/menu.hpp>
+#include <circle/tool_tip.hpp>
+
+#include <catch2/catch.hpp>
+
+#include <SDL3/SDL_keycode.h>
+
+using namespace circle;
+
+TEST_CASE("menu lays out items and follows their widest implicit size")
+{
+    menu value;
+    auto first = value.add_item("Open");
+    auto second = value.add_item("A much longer command");
+
+    REQUIRE(value.count() == 2);
+    REQUIRE(value.item_at(0) == first);
+    REQUIRE(value.item_at(1) == second);
+    REQUIRE(value.item_at(2) == nullptr);
+    REQUIRE(second->y == light_theme().popup_item_height);
+    REQUIRE(value.height == light_theme().popup_item_height * 2);
+    REQUIRE(value.width >= second->implicit_width);
+}
+
+TEST_CASE("menu publishes the activated index and closes")
+{
+    menu value;
+    value.add_item("Open");
+    auto save = value.add_item("Save");
+    int triggered = -1;
+    value.triggered += [&](int index) { triggered = index; };
+
+    value.open();
+    save->clicked();
+
+    REQUIRE(triggered == 1);
+    REQUIRE_FALSE(value.opened);
+}
+
+TEST_CASE("menu keyboard navigation skips disabled entries")
+{
+    menu value;
+    auto first = value.add_item("First");
+    auto disabled = value.add_item("Disabled");
+    auto third = value.add_item("Third");
+    disabled->enabled = false;
+    value.open();
+    REQUIRE(first->focus);
+
+    key_event down{SDLK_DOWN, SDL_SCANCODE_DOWN, SDL_KMOD_NONE, false, false};
+    value.key_pressed(down);
+
+    REQUIRE(down.accepted);
+    REQUIRE_FALSE(first->focus);
+    REQUIRE(third->focus);
+}
+
+TEST_CASE("tool tip can show immediately without taking mouse input")
+{
+    tool_tip tip;
+    tip.delay = 0;
+    tip.show_at("Helpful text", 10, 20);
+
+    REQUIRE(tip.opened);
+    REQUIRE(tip.visible);
+    REQUIRE_FALSE(tip.is_mouse_target());
+    REQUIRE(tip.width > 32);
+
+    tip.hide();
+    REQUIRE_FALSE(tip.opened);
+}

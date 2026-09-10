@@ -1,0 +1,20 @@
+#pragma once
+
+#include <circle/abstract_button.hpp>
+
+namespace circle {
+
+class menu_item : public abstract_button
+{
+public: /*properties*/
+    property<std::string> shortcut;
+
+public:
+    menu_item();
+
+protected:
+    void draw(gfx::context ctx) override;
+    void update_implicit_size() override;
+};
+
+} // namespace circle

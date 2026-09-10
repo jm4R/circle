@@ -32,6 +32,8 @@ add_library(circle-core STATIC
     texture.cpp
     list_view.cpp
     mouse_area.cpp
+    menu.cpp
+    menu_item.cpp
     object.cpp
     positioner.cpp
     progress_bar.cpp
@@ -53,6 +55,7 @@ add_library(circle-core STATIC
     text_field.cpp
     theme.cpp
     timer.cpp
+    tool_tip.cpp
     window.cpp
 
     utils/font_database.cpp
@@ -96,6 +99,8 @@ add_library(circle-core STATIC
     ${circle_include_dir}/list_model.hpp
     ${circle_include_dir}/list_view.hpp
     ${circle_include_dir}/mouse_area.hpp
+    ${circle_include_dir}/menu.hpp
+    ${circle_include_dir}/menu_item.hpp
     ${circle_include_dir}/repeater.hpp
     ${circle_include_dir}/object.hpp
     ${circle_include_dir}/positioner.hpp
@@ -119,6 +124,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/text_field.hpp
     ${circle_include_dir}/theme.hpp
     ${circle_include_dir}/timer.hpp
+    ${circle_include_dir}/tool_tip.hpp
     ${circle_include_dir}/window.hpp
 
     ${circle_include_dir}/utils/font_database.hpp

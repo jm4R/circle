@@ -1,0 +1,121 @@
+#include <circle/menu.hpp>
+
+#include <SDL3/SDL_keycode.h>
+
+#include <algorithm>
+
+namespace circle {
+
+menu::menu()
+{
+    implicit_width = 160;
+    implicit_height = 0;
+
+    shown.connect([this] {
+        if (!items_.empty())
+            focus_next(1);
+    });
+    key_pressed.connect([this](key_event& ev) {
+        if (ev.key == SDLK_DOWN || ev.key == SDLK_UP)
+        {
+            focus_next(ev.key == SDLK_DOWN ? 1 : -1);
+            ev.accepted = true;
+        }
+    });
+}
+
+tracking_ptr<menu_item> menu::add_item(std::string value)
+{
+    auto result = add<menu_item>();
+    items_.push_back(result);
+    result->text = std::move(value);
+    result->width = BIND_EQ(width);
+    result->clicked.connect([this, weak = item::tracking_from(result.get())] {
+        for (std::size_t i = 0; i < items_.size(); ++i)
+        {
+            if (items_[i].get() == weak.get())
+            {
+                triggered(static_cast<int>(i));
+                close();
+                return;
+            }
+        }
+    });
+    result->implicit_width.value_changed().connect([this] { relayout(); });
+    relayout();
+    return result;
+}
+
+tracking_ptr<menu_item> menu::item_at(int index) const
+{
+    if (index < 0 || index >= count())
+        return {};
+    return items_[static_cast<std::size_t>(index)];
+}
+
+void menu::draw(gfx::context ctx)
+{
+    popup::draw(ctx);
+}
+
+void menu::on_theme_changed()
+{
+    popup::on_theme_changed();
+    relayout();
+}
+
+void menu::relayout()
+{
+    const auto palette = resolved_theme();
+    unit widest = 120;
+    for (const auto& entry : items_)
+    {
+        if (entry)
+            widest = std::max(widest, *entry->implicit_width);
+    }
+    implicit_width = widest;
+    implicit_height = count() * palette.popup_item_height;
+
+    for (std::size_t i = 0; i < items_.size(); ++i)
+    {
+        if (!items_[i])
+            continue;
+        items_[i]->x = 0;
+        items_[i]->y = static_cast<unit>(i) * palette.popup_item_height;
+        items_[i]->height = palette.popup_item_height;
+    }
+}
+
+void menu::focus_next(int direction)
+{
+    if (items_.empty())
+        return;
+
+    int current = direction > 0 ? -1 : count();
+    for (int i = 0; i < count(); ++i)
+    {
+        if (items_[static_cast<std::size_t>(i)] &&
+            items_[static_cast<std::size_t>(i)]->focus)
+        {
+            current = i;
+            break;
+        }
+    }
+    for (int attempt = 0; attempt < count(); ++attempt)
+    {
+        current = (current + direction + count()) % count();
+        auto candidate = items_[static_cast<std::size_t>(current)];
+        if (candidate && candidate->enabled)
+        {
+            for (auto& entry : items_)
+            {
+                if (entry && entry.get() != candidate.get())
+                    entry->focus = false;
+            }
+            candidate->focus = true;
+            return;
+        }
+    }
+}
+
+} // namespace circle

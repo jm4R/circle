@@ -1,0 +1,40 @@
+#pragma once
+
+#include <circle/popup.hpp>
+
+namespace circle {
+
+class timer;
+
+class tool_tip : public popup
+{
+public: /*properties*/
+    property<std::string> text;
+    property<unsigned> delay{700};
+    property<unsigned> timeout{4000};
+
+public:
+    tool_tip();
+    ~tool_tip() override;
+
+    void show_at(std::string value, float window_x, float window_y);
+    void show_below(std::string value, const item& anchor, unit gap = 6);
+    void hide();
+
+    bool is_mouse_target() const override { return false; }
+
+protected:
+    void draw(gfx::context ctx) override;
+    void update_implicit_size() override;
+
+private:
+    void ensure_timers();
+    void show_pending();
+
+    ptr<timer> show_timer_;
+    ptr<timer> hide_timer_;
+    float pending_x_{};
+    float pending_y_{};
+};
+
+} // namespace circle
