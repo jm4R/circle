@@ -45,6 +45,7 @@ add_library(circle-core STATIC
     shape.cpp
     shape_path.cpp
     slider.cpp
+    spin_box.cpp
     row.cpp
     radio_button.cpp
     flickable.cpp
@@ -116,6 +117,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/shape.hpp
     ${circle_include_dir}/shape_path.hpp
     ${circle_include_dir}/slider.hpp
+    ${circle_include_dir}/spin_box.hpp
     ${circle_include_dir}/row.hpp
     ${circle_include_dir}/radio_button.hpp
     ${circle_include_dir}/scroll_area.hpp
