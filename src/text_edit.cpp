@@ -70,6 +70,8 @@ text_edit::text_edit()
     });
     color.value_changed().connect([this] { redraw(); });
     read_only.value_changed().connect([this] { redraw(); });
+    echo_mode.value_changed().connect([this] { recalculate_size(); });
+    password_character.value_changed().connect([this] { recalculate_size(); });
 
     key_pressed.connect([this](key_event& ev) {
         if (!focus)
@@ -150,7 +152,7 @@ void text_edit::draw(gfx::context ctx)
     }
 
     // draw text
-    const auto& str = *value;
+    const auto str = display_text();
     SkPaint text_paint;
     text_paint.setColor(SkColorSetARGB(gfx::apply_opacity(c.a, ctx.opacity),
                                        c.r, c.g, c.b));
@@ -206,21 +208,22 @@ void text_edit::on_event(const event& ev)
     gfx::font_context f = app->fonts().get(font);
     if (f.typeface && !text.empty())
     {
-        SkFont skFont(sk_ref_sp(f.typeface), f.size);
         const float click_x =
             map_to_local(ev.sdl->button.x, ev.sdl->button.y).first;
         std::size_t best = 0;
         float best_dist = std::abs(click_x);
-        for (std::size_t i = 1; i <= text.size(); ++i)
+        for (std::size_t i = utf8::next_codepoint(text, 0);
+             i <= text.size(); i = utf8::next_codepoint(text, i))
         {
-            const float w =
-                skFont.measureText(text.c_str(), i, SkTextEncoding::kUTF8);
+            const float w = measure_to(i);
             const float d = std::abs(click_x - w);
             if (d < best_dist)
             {
                 best = i;
                 best_dist = d;
             }
+            if (i == text.size())
+                break;
         }
         const int pos = static_cast<int>(best);
         select_start_ = select_end_ = pos;
@@ -433,14 +436,15 @@ void text_edit::cut()
 {
     if (read_only || !has_selection())
         return;
-    copy();
+    if (echo_mode == normal_echo)
+        copy();
     push_undo();
     delete_selection();
 }
 
 void text_edit::copy()
 {
-    if (!has_selection())
+    if (echo_mode == password_echo || !has_selection())
         return;
     const int lo = std::min(select_start_, select_end_);
     const int hi = std::max(select_start_, select_end_);
@@ -549,21 +553,47 @@ void text_edit::move_word_right(bool extend_selection)
     move_cursor(static_cast<int>(pos), extend_selection);
 }
 
+std::string text_edit::display_text() const
+{
+    return display_to(value->size());
+}
+
+std::string text_edit::display_to(std::size_t source_bytes) const
+{
+    const auto& source = *value;
+    source_bytes = std::min(source_bytes, source.size());
+    if (echo_mode == normal_echo)
+        return source.substr(0, source_bytes);
+
+    const std::string mask = password_character->empty()
+        ? std::string{"•"}
+        : *password_character;
+    std::string result;
+    std::size_t pos = 0;
+    while (pos < source_bytes)
+    {
+        const std::size_t next = utf8::next_codepoint(source, pos);
+        if (next > source_bytes || next == pos)
+            break;
+        result += mask;
+        pos = next;
+    }
+    return result;
+}
+
 float text_edit::measure_to(std::size_t pos) const
 {
     if (!app)
         return 0.0f;
-    const auto& str = *value;
+    const auto str = display_to(pos);
     if (str.empty())
         return 0.0f;
     gfx::font_context f = app->fonts().get(font);
     if (!f.typeface)
         return 0.0f;
     SkFont skFont(sk_ref_sp(f.typeface), f.size);
-    pos = std::min(pos, str.size());
-    if (pos == 0)
-        return 0.0f;
-    return skFont.measureText(str.c_str(), pos, SkTextEncoding::kUTF8);
+    return skFont.measureText(str.c_str(), str.size(),
+                              SkTextEncoding::kUTF8);
 }
 
 void text_edit::recalculate_caret()
@@ -591,7 +621,7 @@ void text_edit::recalculate_size()
         return;
     }
 
-    const auto& str = *value;
+    const auto str = display_text();
     SkFont skFont(sk_ref_sp(f.typeface), f.size);
     SkFontMetrics metrics{};
     skFont.getMetrics(&metrics);
@@ -605,11 +635,8 @@ void text_edit::recalculate_size()
     implicit_width = text_width_;
     implicit_height = text_height_;
 
-    const auto pos = std::min(*cursor_position, str.size());
-    caret_x_ = (pos == 0)
-        ? unit{}
-        : static_cast<unit>(
-              skFont.measureText(str.c_str(), pos, SkTextEncoding::kUTF8));
+    caret_x_ = static_cast<unit>(measure_to(
+        std::min(*cursor_position, value->size())));
     caret_dirty_ = false;
     redraw();
 }

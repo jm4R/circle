@@ -14,12 +14,21 @@ namespace circle {
 
 class text_edit : public item
 {
+public:
+    enum echo_mode_t
+    {
+        normal_echo,
+        password_echo
+    };
+
 public: /*properties*/
     circle::font font;
     property<circle::color> color;
     property<std::string> value;
     property<std::size_t> cursor_position{0};
     property<bool> read_only{false};
+    property<echo_mode_t> echo_mode{normal_echo};
+    property<std::string> password_character{"•"};
 
 public: /*signals*/
     signal<> editing_finished;
@@ -34,6 +43,7 @@ public:
     int select_start() const { return select_start_; }
     int select_end() const { return select_end_; }
     bool has_selection() const;
+    std::string display_text() const;
 
 protected:
     void draw(gfx::context ctx) override;
@@ -58,6 +68,7 @@ private:
     void move_word_left(bool extend_selection);
     void move_word_right(bool extend_selection);
 
+    std::string display_to(std::size_t source_bytes) const;
     float measure_to(std::size_t pos) const;
     void start_caret_blink();
     void stop_caret_blink();

@@ -16,6 +16,7 @@ add_executable(circle-test
     effects_test.cpp
     list_view_test.cpp
     menu_test.cpp
+    password_field_test.cpp
     positioner_test.cpp
     popup_test.cpp
     rectangular_shadow_test.cpp

@@ -36,6 +36,7 @@ add_library(circle-core STATIC
     menu.cpp
     menu_item.cpp
     object.cpp
+    password_field.cpp
     positioner.cpp
     progress_bar.cpp
     popup.cpp
@@ -106,6 +107,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/menu_item.hpp
     ${circle_include_dir}/repeater.hpp
     ${circle_include_dir}/object.hpp
+    ${circle_include_dir}/password_field.hpp
     ${circle_include_dir}/positioner.hpp
     ${circle_include_dir}/progress_bar.hpp
     ${circle_include_dir}/popup.hpp
