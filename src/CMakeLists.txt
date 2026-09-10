@@ -8,6 +8,7 @@ add_library(circle-core STATIC
     button.cpp
     check_box.cpp
     control.cpp
+    dialog.cpp
     application.cpp
     color.cpp
     column.cpp
@@ -72,6 +73,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/button.hpp
     ${circle_include_dir}/check_box.hpp
     ${circle_include_dir}/control.hpp
+    ${circle_include_dir}/dialog.hpp
     ${circle_include_dir}/animation_driver.hpp
     ${circle_include_dir}/behavior.hpp
     ${circle_include_dir}/application.hpp
