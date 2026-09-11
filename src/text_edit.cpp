@@ -3,6 +3,7 @@
 #include <circle/utils/utf8.hpp>
 #include <circle/window.hpp>
 
+#include "private/control_paint.hpp"
 #include <private/gfx.hpp>
 
 #include <SDL3/SDL_clipboard.h>
@@ -132,8 +133,8 @@ void text_edit::draw(gfx::context ctx)
     SkFont skFont(sk_ref_sp(f.typeface), f.size);
     SkFontMetrics metrics{};
     skFont.getMetrics(&metrics);
-    const float baseline = -metrics.fAscent;
-    const float line_height = metrics.fDescent - metrics.fAscent;
+    const auto layout = detail::center_text_vertically(
+        metrics.fAscent, metrics.fDescent, 0, *height);
 
     // draw selection highlight
     if (has_selection())
@@ -148,7 +149,9 @@ void text_edit::draw(gfx::context ctx)
                                           74, 159, 255));
         sel_paint.setAntiAlias(false);
         ctx.canvas->drawRect(
-            SkRect::MakeLTRB(sel_left, 0, sel_right, line_height), sel_paint);
+            SkRect::MakeLTRB(sel_left, layout.top, sel_right,
+                             layout.top + layout.height),
+            sel_paint);
     }
 
     // draw text
@@ -160,7 +163,8 @@ void text_edit::draw(gfx::context ctx)
     if (!str.empty())
     {
         ctx.canvas->drawSimpleText(str.c_str(), str.size(),
-                                   SkTextEncoding::kUTF8, 0, baseline, skFont,
+                                   SkTextEncoding::kUTF8, 0, layout.baseline,
+                                   skFont,
                                    text_paint);
     }
 
@@ -168,9 +172,9 @@ void text_edit::draw(gfx::context ctx)
     if (focus && !read_only && show_caret_)
     {
         const float x = static_cast<float>(caret_x_);
-        const float top = 2.0f;
-        const float bottom =
-            std::max(top + 1.0f, std::ceil(line_height) - 2.0f);
+        const float top = layout.top + 2.0f;
+        const float bottom = std::max(
+            top + 1.0f, layout.top + std::ceil(layout.height) - 2.0f);
 
         SkPaint caret_paint;
         caret_paint.setColor(SkColorSetARGB(gfx::apply_opacity(200, ctx.opacity),

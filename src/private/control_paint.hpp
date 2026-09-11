@@ -8,6 +8,16 @@
 
 namespace circle::detail {
 
+struct vertical_text_layout
+{
+    float top;
+    float baseline;
+    float height;
+};
+
+vertical_text_layout center_text_vertically(float ascent, float descent,
+                                             float y, float height);
+
 void fill_rounded_rect(gfx::context ctx, float x, float y, float width,
                        float height, float radius, color fill);
 void stroke_rounded_rect(gfx::context ctx, float x, float y, float width,

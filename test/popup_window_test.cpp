@@ -1,10 +1,20 @@
 #include <circle/application.hpp>
 #include <circle/button.hpp>
 #include <circle/popup.hpp>
+#include <circle/text_edit.hpp>
 #include <circle/window.hpp>
 
+#include <include/core/SkCanvas.h>
+#include <include/core/SkColor.h>
+#include <include/core/SkImageInfo.h>
+#include <include/core/SkSurface.h>
+
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -15,6 +25,44 @@ void require(bool condition, const char* message)
         std::fprintf(stderr, "%s\n", message);
         std::exit(1);
     }
+}
+
+std::pair<int, int> rendered_text_bounds(circle::text_edit& value, int height)
+{
+    constexpr int width = 100;
+    const auto info = SkImageInfo::MakeN32Premul(width, height);
+    auto surface = SkSurfaces::Raster(info);
+    require(static_cast<bool>(surface), "Could not create text test surface");
+    surface->getCanvas()->clear(SK_ColorTRANSPARENT);
+
+    value.width = width;
+    value.height = height;
+    circle::gfx::context ctx;
+    ctx.canvas = surface->getCanvas();
+    ctx.surface = surface.get();
+    value.render_source(ctx);
+
+    std::vector<SkColor> pixels(static_cast<std::size_t>(width * height));
+    require(surface->readPixels(info, pixels.data(),
+                                width * sizeof(SkColor), 0, 0),
+            "Could not read rendered text pixels");
+
+    int top = std::numeric_limits<int>::max();
+    int bottom = -1;
+    for (int y = 0; y < height; ++y)
+    {
+        for (int x = 0; x < width; ++x)
+        {
+            if (SkColorGetA(pixels[static_cast<std::size_t>(y * width + x)]) >
+                0)
+            {
+                top = std::min(top, y);
+                bottom = std::max(bottom, y);
+            }
+        }
+    }
+    require(bottom >= top, "Text edit did not render any text");
+    return {top, bottom};
 }
 
 } // namespace
@@ -55,5 +103,18 @@ int main()
     require(outside && outside != previous.get() && outside != value.get(),
             "Modal popup did not block input outside its bounds");
 
-    std::puts("Popup overlay and focus checks passed");
+    text_edit editor;
+    editor.font.pixel_size = 16;
+    editor.color = black;
+    editor.value = "Circle";
+    const auto compact_bounds = rendered_text_bounds(editor, 40);
+    const auto tall_bounds = rendered_text_bounds(editor, 80);
+    const int top_shift = tall_bounds.first - compact_bounds.first;
+    const int bottom_shift = tall_bounds.second - compact_bounds.second;
+    require(top_shift >= 19 && top_shift <= 21,
+            "Text did not stay vertically centered when height changed");
+    require(bottom_shift >= 19 && bottom_shift <= 21,
+            "Text baseline did not follow vertical centering");
+
+    std::puts("Popup, focus and text layout checks passed");
 }

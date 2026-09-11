@@ -14,6 +14,14 @@
 
 namespace circle::detail {
 
+vertical_text_layout center_text_vertically(float ascent, float descent,
+                                             float y, float height)
+{
+    const float line_height = descent - ascent;
+    const float top = y + (height - line_height) * 0.5f;
+    return {top, top - ascent, line_height};
+}
+
 namespace {
 
 SkColor sk_color(color c, float opacity)
@@ -40,16 +48,15 @@ void draw_text(gfx::context ctx, const std::string& value, color ink,
     const float text_width =
         font.measureText(value.data(), value.size(), SkTextEncoding::kUTF8);
     const float left = centered ? x + (width - text_width) * 0.5f : x;
-    const float baseline =
-        y + (height - (metrics.fDescent - metrics.fAscent)) * 0.5f -
-        metrics.fAscent;
+    const auto layout = center_text_vertically(
+        metrics.fAscent, metrics.fDescent, y, height);
 
     SkPaint paint;
     paint.setAntiAlias(true);
     paint.setColor(sk_color(ink, ctx.opacity));
     ctx.canvas->drawSimpleText(value.data(), value.size(),
-                               SkTextEncoding::kUTF8, left, baseline, font,
-                               paint);
+                               SkTextEncoding::kUTF8, left, layout.baseline,
+                               font, paint);
 }
 
 } // namespace
