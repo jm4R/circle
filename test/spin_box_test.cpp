@@ -65,3 +65,27 @@ TEST_CASE("spin box editable state and bounds update its children")
     REQUIRE_FALSE(value.editor()->enabled);
     REQUIRE_FALSE(value.increase_button()->enabled);
 }
+
+TEST_CASE("spin box lays out full-height step buttons around its editor")
+{
+    spin_box value;
+    value.width = 180;
+    value.height = 36;
+
+    REQUIRE(value.decrease_button()->x == Approx(0.0f));
+    REQUIRE(value.decrease_button()->width == Approx(36.0f));
+    REQUIRE(value.decrease_button()->height == Approx(36.0f));
+    REQUIRE(value.editor()->x == Approx(40.0f));
+    REQUIRE(value.editor()->width == Approx(100.0f));
+    REQUIRE(value.increase_button()->x == Approx(144.0f));
+    REQUIRE(value.increase_button()->width == Approx(36.0f));
+    REQUIRE(value.increase_button()->height == Approx(36.0f));
+}
+
+TEST_CASE("spin box step symbols do not depend on font glyphs")
+{
+    spin_box value;
+
+    REQUIRE(value.increase_button()->text->empty());
+    REQUIRE(value.decrease_button()->text->empty());
+}

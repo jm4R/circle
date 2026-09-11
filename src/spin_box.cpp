@@ -3,6 +3,10 @@
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_keycode.h>
 
+#include <include/core/SkCanvas.h>
+#include <include/core/SkColor.h>
+#include <include/core/SkPaint.h>
+
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -10,10 +14,59 @@
 
 namespace circle {
 
+namespace {
+
+class spin_button final : public button
+{
+public:
+    enum symbol_t
+    {
+        plus,
+        minus
+    };
+
+    explicit spin_button(symbol_t symbol) : symbol_{symbol} {}
+
+protected:
+    void draw(gfx::context ctx) override
+    {
+        button::draw(ctx);
+        if (!ctx.canvas)
+            return;
+
+        const auto palette = resolved_theme();
+        const auto ink = effectively_enabled() ? palette.foreground
+                                                : palette.foreground_disabled;
+        const float center_x = static_cast<float>(*width) * 0.5f;
+        const float center_y = static_cast<float>(*height) * 0.5f;
+        const float extent = std::max(
+            3.0f, std::min(static_cast<float>(*width),
+                           static_cast<float>(*height)) * 0.14f);
+
+        SkPaint paint;
+        paint.setAntiAlias(true);
+        paint.setColor(SkColorSetARGB(gfx::apply_opacity(ink.a, ctx.opacity),
+                                      ink.r, ink.g, ink.b));
+        paint.setStrokeCap(SkPaint::kRound_Cap);
+        paint.setStrokeWidth(std::max(
+            1.5f, static_cast<float>(palette.border_width) * 1.5f));
+        ctx.canvas->drawLine(center_x - extent, center_y,
+                             center_x + extent, center_y, paint);
+        if (symbol_ == plus)
+            ctx.canvas->drawLine(center_x, center_y - extent,
+                                 center_x, center_y + extent, paint);
+    }
+
+private:
+    symbol_t symbol_;
+};
+
+} // namespace
+
 spin_box::spin_box()
     : editor_owner_{make_ptr<text_field>()},
-      increase_owner_{make_ptr<button>()},
-      decrease_owner_{make_ptr<button>()}
+      increase_owner_{make_ptr<spin_button>(spin_button::plus)},
+      decrease_owner_{make_ptr<spin_button>(spin_button::minus)}
 {
     cursor = "default";
     editor_ = editor_owner_;
@@ -23,8 +76,6 @@ spin_box::spin_box()
     add(item::tracking_from(increase_button_.get()));
     add(item::tracking_from(decrease_button_.get()));
 
-    increase_button_->text = "+";
-    decrease_button_->text = "−";
     increase_button_->clicked.connect([this] { increase(); });
     decrease_button_->clicked.connect([this] { decrease(); });
     editor_->editing_finished.connect([this] { commit_editor(); });
@@ -170,23 +221,25 @@ void spin_box::relayout()
 {
     if (!editor_)
         return;
-    const unit button_width = std::max(unit{24}, *height * 0.72f);
-    const unit editor_width = std::max(unit{0}, *width - button_width);
-    const unit half_height = *height / 2;
+    const auto palette = resolved_theme();
+    const unit gap = std::max(unit{2}, palette.item_spacing / 2);
+    const unit available_width = std::max(unit{0}, *width - gap * 2);
+    const unit button_width = std::min(*height, available_width / 3);
+    const unit editor_width =
+        std::max(unit{0}, available_width - button_width * 2);
 
-    editor_->x = 0;
+    decrease_button_->x = 0;
+    decrease_button_->y = 0;
+    decrease_button_->width = button_width;
+    decrease_button_->height = *height;
+    editor_->x = button_width + gap;
     editor_->y = 0;
     editor_->width = editor_width;
     editor_->height = *height;
-
-    increase_button_->x = editor_width;
+    increase_button_->x = button_width + gap + editor_width + gap;
     increase_button_->y = 0;
     increase_button_->width = button_width;
-    increase_button_->height = half_height;
-    decrease_button_->x = editor_width;
-    decrease_button_->y = half_height;
-    decrease_button_->width = button_width;
-    decrease_button_->height = *height - half_height;
+    increase_button_->height = *height;
 }
 
 void spin_box::on_event(const event& ev)
@@ -204,7 +257,7 @@ void spin_box::on_event(const event& ev)
 void spin_box::update_implicit_size()
 {
     const auto palette = resolved_theme();
-    implicit_width = 140;
+    implicit_width = 180;
     implicit_height = palette.control_height;
 }
 
