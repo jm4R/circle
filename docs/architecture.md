@@ -1293,7 +1293,7 @@ item
 │   ├── text_field
 │   │   └── password_field
 │   ├── slider / progress_bar / spin_box / double_spin_box / combo_box
-│   ├── separator / group_box / tab_bar
+│   ├── separator / group_box / tab_bar / stack_view
 │   └── popup
 │       ├── menu
 │       ├── tool_tip
@@ -1345,6 +1345,20 @@ buttons;
 `double_spin_box` adds floating-point values and `decimals`; `tab_bar` keeps
 its `tab_button` selection synchronized. `group_box` similarly exposes a
 content item, while `separator` is a non-interactive themed line.
+
+`stack_view` is a native owned-page adaptation of QML `StackView`. Passing a
+`ptr<item>` to `push()` or `replace()` transfers ownership to the view;
+`pop()` transfers ownership of the removed top page back to the caller, while
+`replace()` and `clear()` destroy removed pages. The first page cannot be
+popped, matching QML. `current_item`, `depth`, `empty`, and `busy` are exposed
+as read-only observable properties; `busy` remains false until transitions
+exist. Only the top page is visible. Pages follow the view width and height,
+but their root `x` and `y` remain writable for future transitions: StackView
+does not apply root-page anchors and does not derive an implicit size from its
+pages. The constructor is the native counterpart of QML `initialItem`. Targeted
+pop and replace variants, attached status/index data, and transitions remain
+future work. Navigation requested reentrantly by a synchronous property
+observer is ignored until the current mutation finishes.
 
 ### QML API compatibility and unresolved design decisions
 
@@ -1424,7 +1438,9 @@ QML-compatible:
 
 7. **Container and replaceable subcontrols.** Add a `container` base before
    finalizing `tab_bar`; it must provide observable content/count/current-index
-   state and add, insert, move, remove, take, and item-at operations. Define
+   state and add, insert, move, remove, take, and item-at operations. `stack_view`
+   deliberately remains a separate LIFO owned-page control: sharing a base would
+   force unlike navigation and child-ownership contracts together. Define
    ownership rules for replaceable object-valued members before exposing
    `combo_box::popup`, `group_box::label`, menu content/actions, or dialog
    header/footer. `tracking_ptr` is suitable for observation but does not by

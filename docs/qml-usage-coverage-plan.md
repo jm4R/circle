@@ -68,7 +68,7 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 | SpinBox | `spin_box` | **ready** for the implemented integer subset; `double_spin_box` separately covers Qt 6 DoubleSpinBox. |
 | Overlay | `window::overlay` | **ready** as the native per-window overlay target; no attached singleton wrapper. |
 | TabBar | `tab_bar` | **partial** pending the common container model and QML position/attached metadata. |
-| StackView | none | **missing** and depends on the container/content ownership contract. |
+| StackView | `stack_view` | **partial**: native owned push/pop/replace/clear/get, current item, depth, empty state and focus transfer exist; targeted navigation, attached metadata and transitions are missing. |
 
 ### QtQuick.Layouts
 
@@ -111,10 +111,11 @@ to split it further.
 1. **Finish positioners (complete):** `grid` and `flow` now build on
    `positioner` and deferred polish with their stable Qt 6 geometry behavior.
    Transition, RTL, and alignment gaps remain documented.
-2. **Dynamic navigation:** `Component` and `Loader` deliberately map to native
-   C++ construction and ownership. Implement `stack_view` directly with owned
-   items, push/pop/replace/current-item lifecycle, and transitions; extract a
-   common `container` only when a second control proves the shared contract.
+2. **Dynamic navigation (core complete):** `Component` and `Loader` deliberately
+   map to native C++ construction and ownership. `stack_view` now implements the
+   owned page lifecycle, push/pop/replace/clear/get, current item, depth, and
+   focus transfer without depending on a generic container. Targeted navigation,
+   attached page metadata, and transitions remain follow-up work.
 3. **Size-negotiating layouts:** design attached `layout` metadata, then add
    `row_layout` and `column_layout`. This must remain separate from positioners.
 4. **Input routing:** add application/window `shortcut`, then independent
@@ -140,8 +141,8 @@ to split it further.
 
 ## First implementation tranche
 
-The first tranche now includes `grid` and `flow`. Both are bounded
-additions that reuse the existing item tree and `positioner::polish()`
+The first tranche now includes `grid`, `flow`, and the core `stack_view`.
+These are bounded additions that reuse the existing item tree and `positioner::polish()`
 contract, unblock common QtQuick screens, and do not depend on unresolved
 ownership, attached-property, or animation architecture. Tests cover invisible
 and zero-sized children, wrapping and order, spacing and padding, geometry

@@ -1,0 +1,171 @@
+#include <circle/rectangle.hpp>
+#include <circle/stack_view.hpp>
+
+#include <catch2/catch.hpp>
+
+using namespace circle;
+
+TEST_CASE("stack view has QML-shaped empty defaults")
+{
+    stack_view view;
+
+    REQUIRE_FALSE(view.busy);
+    REQUIRE_FALSE(*view.current_item);
+    REQUIRE(view.depth == 0);
+    REQUIRE(view.empty);
+    REQUIRE(view.clip);
+    REQUIRE(view.implicit_width == Approx(0));
+    REQUIRE(view.implicit_height == Approx(0));
+    REQUIRE_FALSE(view.is_mouse_target());
+}
+
+TEST_CASE("stack view accepts an initially owned page")
+{
+    auto page = make_ptr<rectangle>();
+    item_ptr page_ref{page};
+
+    stack_view view{std::move(page)};
+
+    REQUIRE(view.depth == 1);
+    REQUIRE_FALSE(view.empty);
+    REQUIRE(*view.current_item == page_ref);
+    REQUIRE(page_ref->parent == &view);
+    REQUIRE(page_ref->visible);
+}
+
+TEST_CASE("stack view pushes owned pages and exposes only the top")
+{
+    stack_view view;
+    view.width = 100;
+    view.height = 80;
+    auto first = make_ptr<rectangle>();
+    item_ptr first_ref{first};
+    auto second = make_ptr<rectangle>();
+    item_ptr second_ref{second};
+
+    REQUIRE(view.push(std::move(first)) == first_ref);
+    REQUIRE(view.depth == 1);
+    REQUIRE_FALSE(view.empty);
+    REQUIRE(*view.current_item == first_ref);
+    REQUIRE(first_ref->parent == &view);
+    REQUIRE(first_ref->visible);
+    REQUIRE(first_ref->width == Approx(100));
+    REQUIRE(first_ref->height == Approx(80));
+
+    REQUIRE(view.push(std::move(second)) == second_ref);
+    REQUIRE(view.depth == 2);
+    REQUIRE(*view.current_item == second_ref);
+    REQUIRE_FALSE(first_ref->visible);
+    REQUIRE(second_ref->visible);
+    REQUIRE(view.get(0) == first_ref);
+    REQUIRE(view.get(1) == second_ref);
+    REQUIRE_FALSE(view.get(-1));
+    REQUIRE_FALSE(view.get(2));
+}
+
+TEST_CASE("stack view pop returns ownership and keeps the first page")
+{
+    stack_view view;
+    view.width = 100;
+    view.height = 80;
+    auto first = make_ptr<rectangle>();
+    item_ptr first_ref{first};
+    view.push(std::move(first));
+    auto second = make_ptr<rectangle>();
+    item_ptr second_ref{second};
+    view.push(std::move(second));
+
+    auto popped = view.pop();
+
+    REQUIRE(popped);
+    REQUIRE(popped.get() == second_ref.get());
+    REQUIRE_FALSE(second_ref->parent);
+    REQUIRE(second_ref->visible);
+    REQUIRE(view.depth == 1);
+    REQUIRE(*view.current_item == first_ref);
+    REQUIRE(first_ref->visible);
+    REQUIRE(view.children().size() == 1);
+
+    view.width = 140;
+    REQUIRE(first_ref->width == Approx(140));
+    REQUIRE(second_ref->width == Approx(100));
+
+    REQUIRE_FALSE(view.pop());
+    REQUIRE(view.depth == 1);
+}
+
+TEST_CASE("stack view replace swaps only the current page")
+{
+    stack_view view;
+    auto first = make_ptr<rectangle>();
+    item_ptr first_ref{first};
+    view.push(std::move(first));
+    auto old = make_ptr<rectangle>();
+    item_ptr old_ref{old};
+    view.push(std::move(old));
+    auto replacement = make_ptr<rectangle>();
+    item_ptr replacement_ref{replacement};
+
+    REQUIRE(view.replace(std::move(replacement)) == replacement_ref);
+
+    REQUIRE_FALSE(old_ref);
+    REQUIRE(view.depth == 2);
+    REQUIRE(view.get(0) == first_ref);
+    REQUIRE(*view.current_item == replacement_ref);
+    REQUIRE_FALSE(first_ref->visible);
+    REQUIRE(replacement_ref->visible);
+    REQUIRE(view.children().size() == 2);
+}
+
+TEST_CASE("stack view clear destroys every owned page")
+{
+    stack_view view;
+    auto first = make_ptr<rectangle>();
+    item_ptr first_ref{first};
+    view.push(std::move(first));
+    auto second = make_ptr<rectangle>();
+    item_ptr second_ref{second};
+    view.push(std::move(second));
+
+    view.clear();
+
+    REQUIRE_FALSE(first_ref);
+    REQUIRE_FALSE(second_ref);
+    REQUIRE_FALSE(*view.current_item);
+    REQUIRE(view.depth == 0);
+    REQUIRE(view.empty);
+    REQUIRE(view.children().empty());
+}
+
+TEST_CASE("stack view supports typed native page construction")
+{
+    stack_view view;
+
+    auto page = view.push<rectangle>();
+
+    REQUIRE(page);
+    REQUIRE(view.depth == 1);
+    REQUIRE(*view.current_item == page);
+    REQUIRE(dynamic_cast<const rectangle*>((*view.current_item).get()) !=
+            nullptr);
+}
+
+TEST_CASE("stack view transfers focus between current pages")
+{
+    stack_view view;
+    auto first = make_ptr<rectangle>();
+    item_ptr first_ref{first};
+    view.push(std::move(first));
+    first_ref->focus = true;
+    auto second = make_ptr<rectangle>();
+    item_ptr second_ref{second};
+
+    view.push(std::move(second));
+    REQUIRE_FALSE(first_ref->focus);
+    REQUIRE(second_ref->focus);
+
+    auto popped = view.pop();
+    REQUIRE(popped);
+    REQUIRE_FALSE(popped->focus);
+    REQUIRE(first_ref->focus);
+}
