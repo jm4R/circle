@@ -17,6 +17,12 @@ public: /*properties*/
     property<unit> bottom_padding;
     property<unit> padding;
 
+public: /*signals*/
+    signal<> positioning_complete;
+
+public:
+    void force_layout();
+
 protected:
     positioner();
 

@@ -22,6 +22,16 @@ positioner::positioner()
     children_changed.connect(schedule);
     child_visibility_changed.connect(schedule);
     child_geometry_changed.connect(schedule);
+    spacing.value_changed().connect(schedule);
+    top_padding.value_changed().connect(schedule);
+    left_padding.value_changed().connect(schedule);
+    right_padding.value_changed().connect(schedule);
+    bottom_padding.value_changed().connect(schedule);
+}
+
+void positioner::force_layout()
+{
+    ensure_polished();
 }
 
 void positioner::polish()
@@ -34,6 +44,7 @@ void positioner::polish()
     // anchored to us legitimately need another pass because of it.
     implicit_width = children_width;
     implicit_height = children_height;
+    positioning_complete();
 }
 
 } // namespace circle

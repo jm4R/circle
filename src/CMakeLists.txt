@@ -18,6 +18,7 @@ add_library(circle-core STATIC
     event.cpp
     font.cpp
     gradient.cpp
+    grid.cpp
     glow.cpp
     group_box.cpp
     image.cpp
@@ -98,6 +99,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/number_animation.hpp
     ${circle_include_dir}/fwd.hpp
     ${circle_include_dir}/gradient.hpp
+    ${circle_include_dir}/grid.hpp
     ${circle_include_dir}/glow.hpp
     ${circle_include_dir}/group_box.hpp
     ${circle_include_dir}/image.hpp

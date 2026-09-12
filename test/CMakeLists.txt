@@ -13,6 +13,7 @@ add_executable(circle-test
     combo_box_test.cpp
     flickable_test.cpp
     glow_test.cpp
+    grid_test.cpp
     item_test.cpp
     effects_test.cpp
     list_view_test.cpp

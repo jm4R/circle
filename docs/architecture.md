@@ -589,7 +589,9 @@ its own.
 
 Owns the shared properties `spacing`, `padding`, and the four per-side
 paddings (`left_padding`, ...), with `padding` propagating to all four on
-assignment. Subclasses implement exactly one method:
+assignment. `force_layout()` flushes pending work synchronously, and
+`positioning_complete()` is emitted after each completed pass. Subclasses
+implement exactly one method:
 
 ```cpp
 virtual void reposition() = 0; // must be idempotent — see Scheduling below
@@ -650,8 +652,9 @@ the whole `row` to something else sizes it correctly.
 #### Scheduling
 
 The contract in one sentence: **`reposition()` runs once, in full, before the
-next render, whenever the child list, a child's visibility, or a child's
-geometry changes** — never incrementally, never synchronously. Concretely:
+next render, whenever the child list, a child's visibility or geometry, or a
+shared spacing/padding property changes** — never incrementally,
+never synchronously. Concretely:
 
 ```cpp
 children_changed.connect(schedule);        // child added / removed
@@ -732,9 +735,20 @@ hiding an item never modifies its `width`.
 
 `children_width`/`children_height` also ignore invisible children.
 
+### `grid`
+
+`grid` adds QML-shaped `rows`, `columns`, `row_spacing`, `column_spacing`, and
+`flow` properties. Unset row and column counts use four columns; constraining
+one dimension derives the other from the visible item count. Cells use the
+maximum width of their column and height of their row, while children keep
+their own sizes and are aligned at the top-left of each cell. `left_to_right`
+is the default flow and `top_to_bottom` is also supported. Invisible and
+zero-sized children do not consume cells. Grid alignment, RTL layout, and
+positioner transitions are not implemented yet.
+
 #### Writing a new positioner
 
-Subclassing `positioner` for a new arrangement (a `Grid`, say) means writing
+Subclassing `positioner` for a new arrangement (a `Flow`, say) means writing
 one `reposition()` override. Checklist, based on the contract above:
 
 - **Iterate `children()`, skip `!child || !child->visible`.** Positions and
@@ -778,7 +792,7 @@ Two design points, both mirroring QML's `Repeater`:
 
 2. **The repeater itself is `visible == false`.** It stays in the parent's
    child list — so it remains visible in the item hierarchy — but is skipped
-   by `row` / `column` positioners and never consumes a spacing slot.
+   by `row`, `column`, and `grid` positioners and never consumes a spacing slot.
 
 Because the repeater is invisible, items parented *to the repeater* would
 never render. `set_target()` is therefore mandatory and asserted.

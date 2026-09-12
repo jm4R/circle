@@ -33,7 +33,7 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 | MouseArea | `mouse_area` | **partial**: click/hover/press basics exist; button masks, drag and richer pointer signals do not. |
 | Flickable | `flickable` | **partial**: scrolling and clipping exist; bounds behavior, velocity/flick physics and transform-correct deltas remain gaps. |
 | Row, Column | `row`, `column` | **ready** for basic positioner behavior; transition and RTL APIs are missing. |
-| Grid | none | **missing**. First implementation target. |
+| Grid | `grid` | **partial**: Qt 6 row/column flow, spacing and geometry behavior exist; alignment, RTL and positioner transitions remain. |
 | Flow | none | **missing**. Second implementation target. |
 | Repeater | `repeater<T>` / `CHILDREN` | **ready** as a typed native equivalent. |
 | Loader | none | **missing**: requires replaceable owned item and factory lifecycle rules. |
@@ -108,9 +108,9 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 Each numbered item is intended to be its own commit unless tests expose a reason
 to split it further.
 
-1. **Finish positioners:** add `grid`, then `flow`, on top of `positioner` and
-   deferred polish. Start with the stable Qt 6 geometry properties and behavior;
-   document transition/RTL/alignment gaps rather than inventing alternatives.
+1. **Finish positioners:** `grid` is implemented; add `flow` next, on top of
+   `positioner` and deferred polish. Start with the stable Qt 6 geometry
+   properties and behavior; document transition/RTL/alignment gaps rather than inventing alternatives.
 2. **Dynamic composition and navigation:** define replaceable-item ownership,
    add `loader`, introduce the planned `container` base, then implement
    `stack_view` with push/pop/replace/current-item lifecycle and transitions.
@@ -139,9 +139,9 @@ to split it further.
 
 ## First implementation tranche
 
-The first tranche is `grid` followed by `flow`. Both are bounded additions that
-reuse the existing item tree and `positioner::polish()` contract, unblock common
-QtQuick screens, and do not depend on unresolved ownership, attached-property,
+The first tranche started with `grid`; `flow` is next. Both are bounded
+additions that reuse the existing item tree and `positioner::polish()` contract,
+unblock common QtQuick screens, and do not depend on unresolved ownership, attached-property,
 or animation architecture. Tests must cover invisible and zero-sized children,
 wrapping/order, spacing/padding, geometry changes, and forced polishing.
 
