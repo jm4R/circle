@@ -136,6 +136,24 @@ TEST_CASE("check box and switch toggle on activation")
     REQUIRE(toggle.checked);
 }
 
+TEST_CASE("toggled reports interactive checked changes only")
+{
+    driven<check_box> check;
+    check.width = 120;
+    check.height = 24;
+    int toggles = 0;
+    check.toggled += [&] { ++toggles; };
+
+    check.checked = true;
+    check.checked = false;
+    REQUIRE(toggles == 0);
+
+    check.press(5, 5);
+    check.release(5, 5);
+    REQUIRE(check.checked);
+    REQUIRE(toggles == 1);
+}
+
 TEST_CASE("radio buttons are exclusive among sibling group members")
 {
     auto parent = make_ptr<item>();

@@ -16,7 +16,7 @@ public: /*properties*/
 
 public: /*signals*/
     signal<> clicked;
-    signal<bool> toggled;
+    signal<> toggled;
 
 public:
     abstract_button();

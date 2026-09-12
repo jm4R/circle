@@ -22,18 +22,18 @@ TEST_CASE("menu lays out items and follows their widest implicit size")
     REQUIRE(value.width >= second->implicit_width);
 }
 
-TEST_CASE("menu publishes the activated index and closes")
+TEST_CASE("menu item publishes activation and closes its menu")
 {
     menu value;
     value.add_item("Open");
     auto save = value.add_item("Save");
-    int triggered = -1;
-    value.triggered += [&](int index) { triggered = index; };
+    int triggers = 0;
+    save->triggered += [&] { ++triggers; };
 
     value.open();
     save->clicked();
 
-    REQUIRE(triggered == 1);
+    REQUIRE(triggers == 1);
     REQUIRE_FALSE(value.opened);
 }
 

@@ -9,6 +9,9 @@ class menu_item : public abstract_button
 public: /*properties*/
     property<std::string> shortcut;
 
+public: /*signals*/
+    signal<> triggered;
+
 public:
     menu_item();
 

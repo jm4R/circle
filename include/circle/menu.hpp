@@ -9,9 +9,6 @@ namespace circle {
 
 class menu : public popup
 {
-public: /*signals*/
-    signal<int> triggered;
-
 public:
     menu();
 

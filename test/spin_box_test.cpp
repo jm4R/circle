@@ -24,16 +24,16 @@ TEST_CASE("spin box steps, wraps and publishes user modifications")
     value.to = 2;
     value.value = 2;
     value.wrap = true;
-    double modified = -1;
-    value.value_modified += [&](double next) { modified = next; };
+    int modifications = 0;
+    value.value_modified += [&] { ++modifications; };
 
     value.increase();
     REQUIRE(value.value == Approx(0.0));
-    REQUIRE(modified == Approx(0.0));
+    REQUIRE(modifications == 1);
 
     value.decrease();
     REQUIRE(value.value == Approx(2.0));
-    REQUIRE(modified == Approx(2.0));
+    REQUIRE(modifications == 2);
 }
 
 TEST_CASE("spin box commits valid editor text and repairs invalid text")

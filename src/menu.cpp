@@ -35,7 +35,7 @@ tracking_ptr<menu_item> menu::add_item(std::string value)
         {
             if (items_[i].get() == weak.get())
             {
-                triggered(static_cast<int>(i));
+                items_[i]->triggered();
                 close();
                 return;
             }

@@ -13,10 +13,7 @@ abstract_button::abstract_button()
         redraw();
     };
     checkable.value_changed() += [this] { redraw(); };
-    checked.value_changed() += [this](bool value) {
-        redraw();
-        toggled(value);
-    };
+    checked.value_changed() += [this] { redraw(); };
     enabled.value_changed() += [this](bool value) {
         if (!value)
         {
@@ -60,7 +57,14 @@ void abstract_button::activate()
     if (!effectively_enabled())
         return;
     if (checkable)
-        checked = next_check_state();
+    {
+        const bool next = next_check_state();
+        if (next != *checked)
+        {
+            checked = next;
+            toggled();
+        }
+    }
     clicked();
 }
 

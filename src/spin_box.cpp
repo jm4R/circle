@@ -154,7 +154,7 @@ void spin_box::set_user_value(double candidate)
     updating_ = true;
     value = candidate;
     updating_ = false;
-    value_modified(candidate);
+    value_modified();
 }
 
 void spin_box::normalize_value()

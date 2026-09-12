@@ -18,7 +18,7 @@ public: /*properties*/
     property<bool> wrap{false};
 
 public: /*signals*/
-    signal<double> value_modified;
+    signal<> value_modified;
 
 public:
     spin_box();
