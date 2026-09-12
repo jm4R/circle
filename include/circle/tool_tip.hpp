@@ -10,13 +10,14 @@ class tool_tip : public popup
 {
 public: /*properties*/
     property<std::string> text;
-    property<unsigned> delay{700};
-    property<unsigned> timeout{4000};
+    property<int> delay{0};
+    property<int> timeout{-1};
 
 public:
     tool_tip();
     ~tool_tip() override;
 
+    void show(std::string value, int duration = -1);
     void show_at(std::string value, float window_x, float window_y);
     void show_below(std::string value, const item& anchor, unit gap = 6);
     void hide();

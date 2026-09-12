@@ -24,6 +24,20 @@ tool_tip::tool_tip()
 
 tool_tip::~tool_tip() = default;
 
+void tool_tip::show(std::string value, int duration)
+{
+    text = std::move(value);
+    timeout = duration;
+    pending_x_ = *x;
+    pending_y_ = *y;
+    ensure_timers();
+    if (show_timer_)
+        show_timer_->stop();
+    if (hide_timer_)
+        hide_timer_->stop();
+    show_pending();
+}
+
 void tool_tip::show_at(std::string value, float window_x, float window_y)
 {
     text = std::move(value);

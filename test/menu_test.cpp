@@ -58,6 +58,8 @@ TEST_CASE("menu keyboard navigation skips disabled entries")
 TEST_CASE("tool tip can show immediately without taking mouse input")
 {
     tool_tip tip;
+    REQUIRE(tip.delay == 0);
+    REQUIRE(tip.timeout == -1);
     tip.delay = 0;
     tip.show_at("Helpful text", 10, 20);
 
@@ -68,4 +70,19 @@ TEST_CASE("tool tip can show immediately without taking mouse input")
 
     tip.hide();
     REQUIRE_FALSE(tip.opened);
+}
+
+TEST_CASE("tool tip show uses QML timeout semantics")
+{
+    tool_tip tip;
+    tip.x = 12;
+    tip.y = 34;
+
+    tip.show("Immediate", 250);
+
+    REQUIRE(tip.text == "Immediate");
+    REQUIRE(tip.timeout == 250);
+    REQUIRE(tip.opened);
+    REQUIRE(tip.x == Approx(12.0f));
+    REQUIRE(tip.y == Approx(34.0f));
 }
