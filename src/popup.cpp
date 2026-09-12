@@ -113,6 +113,12 @@ void popup::open_below(const item& anchor, unit gap)
     open();
 }
 
+bool popup::accepts_external_anchor_target(const item& target) const
+{
+    auto* owner = window();
+    return owner && owner->overlay.get() == &target;
+}
+
 void popup::show_popup()
 {
     auto* owner = window();

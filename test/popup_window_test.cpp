@@ -73,7 +73,7 @@ int main()
     using namespace circle;
 
     application app;
-    window win{320, 200};
+    window win{640, 480};
 
     auto default_popup = make_ptr<popup>();
     win.content_item->add(default_popup);
@@ -96,6 +96,20 @@ int main()
                         *sized_dialog->reject_button()->height <=
                     *sized_dialog->height,
             "Dialog reject button extends outside its surface");
+
+    sized_dialog->anchors.center_in(win.overlay);
+    require(*sized_dialog->x == 140.0f && *sized_dialog->y == 130.0f,
+            "Dialog was not centered in the overlay before opening");
+    sized_dialog->open();
+    require(sized_dialog->parent == win.overlay.get(),
+            "Centered dialog was not moved to the overlay");
+    require(*sized_dialog->x == 140.0f && *sized_dialog->y == 130.0f,
+            "Dialog moved when attached to the overlay");
+    win.width = 800;
+    win.height = 600;
+    require(*sized_dialog->x == 220.0f && *sized_dialog->y == 190.0f,
+            "Dialog did not remain centered after window resize");
+    sized_dialog->close();
 
     auto previous = make_ptr<button>();
     previous->width = 80;

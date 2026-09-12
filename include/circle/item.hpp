@@ -76,6 +76,7 @@ public:
     // Inserts after sibling, or at the end if sibling is not a child.
     void insert_after(const item_ptr& sibling, item_ptr child);
     virtual circle::window* window();
+    virtual const circle::window* window() const;
 
     template <typename T>
     tracking_ptr<T> add()
@@ -138,6 +139,10 @@ protected:
     virtual std::pair<float, float> from_children_space(float child_x,
                                                         float child_y) const;
 
+    // Lets specialized items opt into a non-local anchor coordinate space.
+    // Ordinary items remain restricted to their parent and siblings.
+    virtual bool accepts_external_anchor_target(const item& target) const;
+
     virtual void draw(gfx::context ctx);
     virtual void render_content(gfx::context ctx);
     virtual void invalidate();
@@ -172,6 +177,7 @@ protected:
     void cleanup_children();
 
 private:
+    friend class anchors;
     friend class item_layer;
     friend class window;
     std::uint64_t visual_revision_{1};
@@ -199,6 +205,7 @@ public:
     window_content_item(circle::window& win) : window_{win} {}
 
     circle::window* window() override { return &window_; }
+    const circle::window* window() const override { return &window_; }
 
 private:
     circle::window& window_;

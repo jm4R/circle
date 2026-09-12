@@ -33,6 +33,7 @@ protected:
     void draw(gfx::context ctx) override;
     void update_implicit_size() override;
     void on_theme_changed() override;
+    bool accepts_external_anchor_target(const item& target) const override;
 
 private:
     friend class popup_backdrop;

@@ -64,6 +64,14 @@ public:
     void clear();
 
 private:
+    enum class target_relation
+    {
+        parent,
+        sibling,
+        external_parent,
+        invalid
+    };
+
     void recalculate_horizontal();
     void recalculate_vertical();
 
@@ -96,7 +104,7 @@ private:
         }
     };
 
-    void assert_precondition(const item_ptr& item) const;
+    target_relation classify_target(const item_ptr& item) const;
     unit calc_x(const horizontal_entry& entry) const;
     unit calc_y(const vertical_entry& entry) const;
     bool overrides_x() const;

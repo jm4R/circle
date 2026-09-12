@@ -225,7 +225,17 @@ void item::drain_polish_queue()
     }
 }
 
+bool item::accepts_external_anchor_target(const item&) const
+{
+    return false;
+}
+
 window* item::window()
+{
+    return parent ? parent->window() : nullptr;
+}
+
+const window* item::window() const
 {
     return parent ? parent->window() : nullptr;
 }

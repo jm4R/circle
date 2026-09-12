@@ -164,10 +164,11 @@ int main()
     dialog_button->text = "Open dialog";
     auto sample_dialog = gallery.content_item->add<dialog>();
     sample_dialog->title = "Example dialog";
+    sample_dialog->anchors.center_in(gallery.overlay);
     auto dialog_label = sample_dialog->content_item->add<label>();
     dialog_label->value = "This dialog is rendered in the window overlay.";
     dialog_button->clicked += [sample_dialog]() mutable {
-        sample_dialog->open_centered();
+        sample_dialog->open();
     };
 
     auto tip_button = gallery.content_item->add<button>();

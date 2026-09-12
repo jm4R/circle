@@ -74,16 +74,6 @@ void dialog::open()
     popup::open();
 }
 
-void dialog::open_centered()
-{
-    if (auto* owner = window())
-    {
-        x = std::max(unit{0}, (*owner->width - *width) / 2);
-        y = std::max(unit{0}, (*owner->height - *height) / 2);
-    }
-    open();
-}
-
 void dialog::accept()
 {
     done(accepted_result);

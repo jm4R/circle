@@ -33,7 +33,6 @@ public:
     dialog();
 
     void open();
-    void open_centered();
     void accept();
     void reject();
     void done(result_t value);

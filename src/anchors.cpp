@@ -2,6 +2,8 @@
 
 #include <circle/item.hpp>
 
+#include <cassert>
+
 namespace circle {
 
 #define CIRCLE_UB(...) // TODO
@@ -272,19 +274,27 @@ void anchors::recalculate_vertical()
     }
 }
 
-void anchors::assert_precondition(const item_ptr& it) const
+anchors::target_relation anchors::classify_target(const item_ptr& it) const
 {
-    // For performance reasons, you can only anchor an item to its siblings and
-    // direct parent.
-    assert(!!it && it != item_ &&
-           (item_->parent == it || item_->parent == it->parent));
+    if (!item_ || !it || it == item_)
+        return target_relation::invalid;
+    if (item_->parent == it)
+        return target_relation::parent;
+    if (item_->parent == it->parent)
+        return target_relation::sibling;
+    if (item_->accepts_external_anchor_target(*it))
+        return target_relation::external_parent;
+    return target_relation::invalid;
 }
 
 unit anchors::calc_x(const horizontal_entry& entry) const
 {
-    assert_precondition(entry.item);
-    const bool siblings = entry.item->parent == item_->parent;
-    const auto x = siblings ? *entry.item->x : 0;
+    const auto relation = classify_target(entry.item);
+    assert(relation != target_relation::invalid);
+    if (relation == target_relation::invalid)
+        return {};
+    const auto x = relation == target_relation::sibling ? *entry.item->x
+                                                        : unit{0};
     switch (entry.mode)
     {
     case anchors::left:
@@ -300,9 +310,12 @@ unit anchors::calc_x(const horizontal_entry& entry) const
 
 unit anchors::calc_y(const vertical_entry& entry) const
 {
-    assert_precondition(entry.item);
-    const bool siblings = entry.item->parent == item_->parent;
-    const auto y = siblings ? *entry.item->y : 0;
+    const auto relation = classify_target(entry.item);
+    assert(relation != target_relation::invalid);
+    if (relation == target_relation::invalid)
+        return {};
+    const auto y = relation == target_relation::sibling ? *entry.item->y
+                                                        : unit{0};
     switch (entry.mode)
     {
     case anchors::top:
