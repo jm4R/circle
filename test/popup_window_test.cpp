@@ -1,5 +1,6 @@
 #include <circle/application.hpp>
 #include <circle/button.hpp>
+#include <circle/dialog.hpp>
 #include <circle/popup.hpp>
 #include <circle/text_edit.hpp>
 #include <circle/window.hpp>
@@ -73,6 +74,28 @@ int main()
 
     application app;
     window win{320, 200};
+
+    auto default_popup = make_ptr<popup>();
+    win.content_item->add(default_popup);
+    require(*default_popup->width == 160.0f &&
+                *default_popup->height == 80.0f,
+            "Popup lost its implicit size after theme propagation");
+
+    auto sized_dialog = make_ptr<dialog>();
+    win.content_item->add(sized_dialog);
+    require(*sized_dialog->width == 360.0f &&
+                *sized_dialog->height == 220.0f,
+            "Dialog lost its implicit size after theme propagation");
+    require(*sized_dialog->accept_button()->y >= 0 &&
+                *sized_dialog->accept_button()->y +
+                        *sized_dialog->accept_button()->height <=
+                    *sized_dialog->height,
+            "Dialog accept button extends outside its surface");
+    require(*sized_dialog->reject_button()->y >= 0 &&
+                *sized_dialog->reject_button()->y +
+                        *sized_dialog->reject_button()->height <=
+                    *sized_dialog->height,
+            "Dialog reject button extends outside its surface");
 
     auto previous = make_ptr<button>();
     previous->width = 80;

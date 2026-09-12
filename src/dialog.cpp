@@ -18,8 +18,7 @@ dialog::dialog()
     modal = true;
     close_on_press_outside = false;
     close_on_escape = false;
-    implicit_width = 360;
-    implicit_height = 220;
+    update_implicit_size();
 
     accept_button_ = accept_button_owner_;
     reject_button_ = reject_button_owner_;
@@ -116,6 +115,12 @@ void dialog::draw(gfx::context ctx)
                            palette.control_font_size + 2,
                            palette.horizontal_padding, 0,
                            palette.control_height + palette.item_spacing);
+}
+
+void dialog::update_implicit_size()
+{
+    implicit_width = 360;
+    implicit_height = 220;
 }
 
 void dialog::on_theme_changed()

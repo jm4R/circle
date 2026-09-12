@@ -50,8 +50,7 @@ private:
 popup::popup() : backdrop_{make_ptr<popup_backdrop>(*this)}
 {
     visible = false;
-    implicit_width = 160;
-    implicit_height = 80;
+    update_implicit_size();
 
     opened.value_changed().connect([this](bool value) {
         if (value)
@@ -67,6 +66,12 @@ popup::popup() : backdrop_{make_ptr<popup_backdrop>(*this)}
             ev.accepted = true;
         }
     });
+}
+
+void popup::update_implicit_size()
+{
+    implicit_width = 160;
+    implicit_height = 80;
 }
 
 popup::~popup() = default;
