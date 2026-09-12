@@ -92,7 +92,6 @@ add_library(circle-core STATIC
     ${circle_include_dir}/color.hpp
     ${circle_include_dir}/column.hpp
     ${circle_include_dir}/combo_box.hpp
-    ${circle_include_dir}/component.hpp
     ${circle_include_dir}/declarative.hpp
     ${circle_include_dir}/easing.hpp
     ${circle_include_dir}/event.hpp

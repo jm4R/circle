@@ -1035,14 +1035,16 @@ dispatched on the main thread.
 
 ## 9. Declarative Component DSL
 
-`component` is a copyable runtime factory value used when an item must be
-created dynamically. `make_component<T>()` creates a factory for a
-default-constructible item type; a custom `component::factory_t` can capture
-construction inputs. Each `create()` call returns a newly owned `ptr<item>`, or
-a null pointer for an empty component. Copies share factory identity, making
-`component` suitable for reactive properties such as `loader::source_component`.
-It is deliberately a native value rather than a visual item or object in the
-scene tree.
+QML `Component` and `Loader` are language/runtime adapters rather than GUI
+primitives. Circle deliberately maps them to native C++: use `make_ptr<T>()`,
+an owning `ptr<item>`, ordinary conditional control flow, and a lambda when a
+runtime factory is needed. Add the resulting tracking pointer to the visual
+parent with `item::add()`; releasing the owner destroys the instance and the
+tree compacts its dead entry. This keeps object construction in the language
+instead of duplicating it behind artificial loading states. If asynchronous
+resource or view preparation becomes necessary, it should be modeled as an
+async service that eventually supplies an owned item, not as a synchronous
+`Loader` facade.
 
 The macros in `declarative.hpp` define reusable self-contained components in a
 QML-like style:

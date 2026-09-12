@@ -36,12 +36,12 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 | Grid | `grid` | **partial**: Qt 6 row/column flow, spacing and geometry behavior exist; alignment, RTL and positioner transitions remain. |
 | Flow | `flow` | **partial**: Qt 6 flow direction, wrapping, spacing and padding exist; RTL and positioner transitions remain. |
 | Repeater | `repeater<T>` / `CHILDREN` | **ready** as a typed native equivalent. |
-| Loader | none | **missing**: requires replaceable owned item and factory lifecycle rules. |
+| Loader | `ptr<item>`, `make_ptr<T>()`, C++ control flow | **ready** as a deliberate native equivalent; no dedicated wrapper is planned unless real asynchronous incubation appears. |
 | Timer | `timer` | **ready** for the ordinary timer subset. |
 | ListView | `list_view<T>` | **partial**: typed model, delegate recycling and two orientations exist; highlight, sections, current item and broader view API do not. |
 | ListModel, ListElement | `list_model<T>`, `vector_model<T>` | **ready** as typed native model/row values; no runtime declarative `ListElement` object. |
 | Gradient, GradientStop | `gradient`, `gradient_stop` | **ready** as value types for linear rectangle gradients; object-list mutation API is not QML-shaped. |
-| Component | `component`, `make_component<T>()`, declarative macros | **ready** as a native runtime factory value and compile-time component construction; dynamic QML file loading is outside its scope. |
+| Component | `COMPONENT` macros, C++ types and lambdas | **ready** as compile-time component construction and a native runtime factory idiom; no standalone object is needed. |
 | Connections | `signal::connect` | **ready** as the native C++ mechanism; no standalone compatibility type. |
 | QtObject | `object` | **ready** as the non-visual base object. |
 | Keys | `item::key_pressed`, `key_released` | **partial**: basic focused-key routing exists; attached priority/forwarding API does not. |
@@ -111,9 +111,10 @@ to split it further.
 1. **Finish positioners (complete):** `grid` and `flow` now build on
    `positioner` and deferred polish with their stable Qt 6 geometry behavior.
    Transition, RTL, and alignment gaps remain documented.
-2. **Dynamic composition and navigation:** define replaceable-item ownership,
-   add `loader`, introduce the planned `container` base, then implement
-   `stack_view` with push/pop/replace/current-item lifecycle and transitions.
+2. **Dynamic navigation:** `Component` and `Loader` deliberately map to native
+   C++ construction and ownership. Implement `stack_view` directly with owned
+   items, push/pop/replace/current-item lifecycle, and transitions; extract a
+   common `container` only when a second control proves the shared contract.
 3. **Size-negotiating layouts:** design attached `layout` metadata, then add
    `row_layout` and `column_layout`. This must remain separate from positioners.
 4. **Input routing:** add application/window `shortcut`, then independent
