@@ -76,6 +76,18 @@ void item::add(item_ptr child)
     insert(std::move(child), children_.size());
 }
 
+layout_attached& item::layout()
+{
+    if (!layout_)
+        layout_ = std::make_unique<layout_attached>();
+    return *layout_;
+}
+
+const layout_attached& item::layout() const
+{
+    return const_cast<item*>(this)->layout();
+}
+
 void item::insert(item_ptr child, std::size_t index)
 {
     if (!child || child->parent == this)
@@ -138,7 +150,6 @@ void item::insert(item_ptr child, std::size_t index)
             self->recalculate_children_rect();
             self->child_visibility_changed.emit();
         });
-
     if (index > children_.size())
     {
         index = children_.size();

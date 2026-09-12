@@ -115,7 +115,8 @@ Core visual item. Every element in the UI tree is an `item`.
 **Properties:** `x`, `y`, `width`, `height`, `implicit_width`,
 `implicit_height`, `scale{1.0f}`, `rotation{0.0f}`, `opacity{1.0f}`,
 `transform_origin{center}`,
-`visible{true}`, `enabled{true}`, `focus`, `parent` (tracking_ptr)
+`visible{true}`, `enabled{true}`, `focus`, `parent` (tracking_ptr), and the
+QML-shaped attached metadata accessor `layout()`
 
 `width` / `height` fall back to `implicit_width` / `implicit_height` when not
 explicitly assigned, mirroring QML. Items that know their natural size
@@ -146,7 +147,7 @@ deliberately does not interpret it. Subclasses subscribe to what they need:
 |--------|-----------|
 | `children_changed` | a child was added, inserted or destroyed |
 | `child_geometry_changed` | a child's `x`, `y`, `width` or `height` changed |
-| `child_visibility_changed` | a child's `visible` changed |
+| `child_visibility_changed` | a child’s `visible` changed |
 
 This is what keeps positioning out of `item`: the base class has no
 `reposition()` and no idea that `visible` matters to anyone. See
@@ -576,6 +577,18 @@ you assign an anchor's source, without needing to wait for a render.
 > dying item's `anchors` sees it already neutralized, instead of touching a
 > half-destroyed object.
 
+### Layout attached metadata
+
+Every `item` exposes a lazily allocated `layout()` (`layout_attached`)
+metadata object corresponding to QML attached `Layout` properties. It exposes minimum, preferred, and maximum
+sizes; fill flags; alignment; common and per-side margins; stretch factors; and
+row/column span fields. Negative size hints mean use the QML fallback: zero for
+a minimum, the item implicit size for a preferred size, and an unbounded
+maximum. A negative side margin inherits `margins`. The metadata object is pure storage and adds no callback edges to ordinary
+item trees. A layout parent subscribes directly to the metadata properties of its own
+children and coalesces changes into one deferred pass.
+The metadata alone never modifies item geometry.
+
 ### `positioner`
 
 Base class for items that arrange their children in a fixed pattern — QML's
@@ -584,7 +597,8 @@ Base class for items that arrange their children in a fixed pattern — QML's
 That distinction matters if you know QML: **layouts**
 (`RowLayout` / `ColumnLayout` / `GridLayout`, which additionally negotiate
 who gets how much space via `fillWidth`, `preferredWidth`, stretch factors,
-...) are a separate, more complex concept and are **not implemented** here.
+...) are a separate mechanism. Their attached metadata is exposed by every item;
+the size-negotiating engines do not derive from `positioner`.
 If you don't know QML: just note that a `positioner` never resizes a child to
 make it fit — it only ever *moves* children (via a single anchor per axis, as
 in anchors example 2), unless a child was independently given two anchors of
@@ -1234,9 +1248,9 @@ redraw() (unconditional) →
 
 - **Theming / styling** — no global style system.
 
-- **Layout sizing** — `row` / `column` report their content size via
-  `implicit_width` / `implicit_height`, but there is no layout concept
-  (`RowLayout` / `ColumnLayout` with `fillWidth`, `preferredWidth`, ...).
+- **Layout sizing** — QML-shaped attached metadata exists, but `row` and
+  `column` remain positioners; the size-negotiating `RowLayout` and
+  `ColumnLayout` engines are not implemented yet.
 
 - **RTL / BiDi text** — not supported.
 

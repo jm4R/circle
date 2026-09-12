@@ -25,6 +25,7 @@ add_library(circle-core STATIC
     image.cpp
     inner_shadow.cpp
     item.cpp
+    layout.cpp
     item_layer.cpp
     shader_effect_source.cpp
     switch_control.cpp
@@ -109,6 +110,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/image.hpp
     ${circle_include_dir}/inner_shadow.hpp
     ${circle_include_dir}/item.hpp
+    ${circle_include_dir}/layout.hpp
     ${circle_include_dir}/item_layer.hpp
     ${circle_include_dir}/shader_effect_source.hpp
     ${circle_include_dir}/switch_control.hpp

@@ -2,12 +2,14 @@
 
 #include <circle/anchors.hpp>
 #include <circle/item_layer.hpp>
+#include <circle/layout.hpp>
 #include <circle/object.hpp>
 #include <circle/reactive/bind.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/ptr.hpp>
 #include <circle/utils/gfx.hpp>
 
+#include <memory>
 #include <utility>
 
 class SkMatrix;
@@ -77,6 +79,9 @@ public:
     void insert_after(const item_ptr& sibling, item_ptr child);
     virtual circle::window* window();
     virtual const circle::window* window() const;
+
+    circle::layout_attached& layout();
+    const circle::layout_attached& layout() const;
 
     template <typename T>
     tracking_ptr<T> add()
@@ -186,6 +191,7 @@ private:
     std::uint64_t content_revision_{1};
     unsigned hidden_source_refs_{};
     bool notifying_visual_{};
+    mutable std::unique_ptr<circle::layout_attached> layout_;
     std::vector<ptr<item>> owning_items_;
     std::vector<item_ptr> children_;
     bool children_dirty_{false};

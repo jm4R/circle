@@ -16,6 +16,7 @@ add_executable(circle-test
     grid_test.cpp
     flow_test.cpp
     item_test.cpp
+    layout_test.cpp
     effects_test.cpp
     list_view_test.cpp
     menu_test.cpp
