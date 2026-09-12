@@ -74,8 +74,8 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 
 | QML type | Circle equivalent | Status and important gap |
 |---|---|---|
-| Layout | `item::layout()` / `layout_attached` | **partial**: minimum/preferred/maximum/fill/alignment/margin/stretch metadata exists; GridLayout fields are stored but not consumed yet. |
-| RowLayout, ColumnLayout | none | **missing**: `row` and `column` only position children and deliberately do not negotiate sizes. |
+| Layout | `item::layout()` / `layout_attached` | **partial**: minimum/preferred/maximum/fill/alignment/margin/stretch metadata is consumed by linear layouts; GridLayout fields are stored for later. |
+| RowLayout, ColumnLayout | `row_layout`, `column_layout` | **ready** for linear size negotiation, margins, alignment, stretch factors, RTL and uniform cells. |
 
 ### QtQuick.Window
 
@@ -116,8 +116,9 @@ to split it further.
    owned page lifecycle, push/pop/replace/clear/get, current item, depth, and
    focus transfer without depending on a generic container. Targeted navigation,
    attached page metadata, and transitions remain follow-up work.
-3. **Size-negotiating layouts:** attached `item::layout()` metadata storage is complete. Add
-   `row_layout` and `column_layout` as size-negotiating engines separate from positioners.
+3. **Size-negotiating layouts (linear complete):** attached `item::layout()`
+   metadata and the separate `row_layout` / `column_layout` engines are
+   complete. A future `grid_layout` can consume the already-present grid fields.
 4. **Input routing:** add application/window `shortcut`, then independent
    `tap_handler` and `drag_handler` with explicit grab arbitration; extend key
    routing only after priority and forwarding semantics are defined.

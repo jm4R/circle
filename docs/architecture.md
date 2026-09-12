@@ -580,14 +580,37 @@ you assign an anchor's source, without needing to wait for a render.
 ### Layout attached metadata
 
 Every `item` exposes a lazily allocated `layout()` (`layout_attached`)
-metadata object corresponding to QML attached `Layout` properties. It exposes minimum, preferred, and maximum
-sizes; fill flags; alignment; common and per-side margins; stretch factors; and
-row/column span fields. Negative size hints mean use the QML fallback: zero for
-a minimum, the item implicit size for a preferred size, and an unbounded
-maximum. A negative side margin inherits `margins`. The metadata object is pure storage and adds no callback edges to ordinary
-item trees. A layout parent subscribes directly to the metadata properties of its own
-children and coalesces changes into one deferred pass.
-The metadata alone never modifies item geometry.
+metadata object corresponding to QML attached `Layout` properties. It exposes
+minimum, preferred, and maximum sizes; fill flags; alignment; common and
+per-side margins; stretch factors; and row/column span fields. Negative size
+hints mean use the QML fallback: zero for a minimum, the item implicit size for
+a preferred size, and an unbounded maximum. A negative side margin inherits
+`margins`.
+
+The metadata has one aggregate change signal so a layout parent needs only one
+subscription per child. Because it is allocated on first use, ordinary item
+trees pay neither the storage cost nor additional callback edges. The metadata
+alone never modifies item geometry.
+
+### `row_layout` and `column_layout`
+
+These are size-negotiating containers corresponding to QML `RowLayout` and
+`ColumnLayout`; they intentionally do not derive from `positioner`. Their
+shared `linear_layout` engine consumes each visible child’s `layout()` hints,
+calculates its own implicit size, and owns the children’s `x`, `y`, `width`, and
+`height`. Existing child anchors are cleared when the layout takes ownership,
+matching QML’s rule that anchors and layout-managed geometry must not be mixed.
+
+`spacing` defaults to 5. Free or missing space is distributed only between
+children whose main-axis fill flag is set, honoring minimum/maximum sizes and
+stretch factors. The cross axis supports fill and alignment; rows default to
+vertical centering and columns to left alignment. `layout_direction` provides
+right-to-left row placement and changes the default horizontal alignment of a
+column. `uniform_cell_sizes` gives all visible children a common main-axis
+size. Changes are coalesced through the existing deferred `polish()` mechanism.
+
+Grid-specific `row`, `column`, `row_span`, and `column_span` metadata is stored
+for a future `grid_layout` but is not consumed by linear layouts.
 
 ### `positioner`
 

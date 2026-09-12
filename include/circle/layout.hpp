@@ -7,6 +7,8 @@
 
 namespace circle {
 
+class linear_layout;
+
 enum alignment_flag : std::uint32_t
 {
     align_none = 0,
@@ -49,7 +51,7 @@ public: /*properties*/
     property<int> column_span{1};
 
 public:
-    layout_attached() = default;
+    layout_attached();
     layout_attached(const layout_attached&) = delete;
     layout_attached& operator=(const layout_attached&) = delete;
 
@@ -57,6 +59,11 @@ public:
     unit effective_top_margin() const;
     unit effective_right_margin() const;
     unit effective_bottom_margin() const;
+
+private:
+    friend class linear_layout;
+    signal<>& changed() { return changed_; }
+    signal<> changed_;
 };
 
 using layout = layout_attached;
