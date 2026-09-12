@@ -1035,8 +1035,17 @@ dispatched on the main thread.
 
 ## 9. Declarative Component DSL
 
-A set of macros in `declarative.hpp` for defining reusable self-contained
-components in a QML-like style:
+`component` is a copyable runtime factory value used when an item must be
+created dynamically. `make_component<T>()` creates a factory for a
+default-constructible item type; a custom `component::factory_t` can capture
+construction inputs. Each `create()` call returns a newly owned `ptr<item>`, or
+a null pointer for an empty component. Copies share factory identity, making
+`component` suitable for reactive properties such as `loader::source_component`.
+It is deliberately a native value rather than a visual item or object in the
+scene tree.
+
+The macros in `declarative.hpp` define reusable self-contained components in a
+QML-like style:
 
 ```cpp
 COMPONENT(rectangle, button)

@@ -41,7 +41,7 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 | ListView | `list_view<T>` | **partial**: typed model, delegate recycling and two orientations exist; highlight, sections, current item and broader view API do not. |
 | ListModel, ListElement | `list_model<T>`, `vector_model<T>` | **ready** as typed native model/row values; no runtime declarative `ListElement` object. |
 | Gradient, GradientStop | `gradient`, `gradient_stop` | **ready** as value types for linear rectangle gradients; object-list mutation API is not QML-shaped. |
-| Component | `COMPONENT`, `BODY`, `CHILD` | **ready** as compile-time native component construction; no runtime component object or dynamic creation. |
+| Component | `component`, `make_component<T>()`, declarative macros | **ready** as a native runtime factory value and compile-time component construction; dynamic QML file loading is outside its scope. |
 | Connections | `signal::connect` | **ready** as the native C++ mechanism; no standalone compatibility type. |
 | QtObject | `object` | **ready** as the non-visual base object. |
 | Keys | `item::key_pressed`, `key_released` | **partial**: basic focused-key routing exists; attached priority/forwarding API does not. |
