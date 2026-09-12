@@ -3,6 +3,7 @@
 #include <circle/item.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
+#include <circle/screen.hpp>
 #include <circle/theme.hpp>
 #include <circle/utils/gfx.hpp>
 
@@ -14,6 +15,7 @@ public: /*properties*/
     property<unit> width;
     property<unit> height;
     property<circle::theme> theme{light_theme()};
+    circle::screen screen;
     ptr<window_content_item> content_item;
     // Top-level layer rendered and hit-tested above content_item. Popups,
     // menus, tooltips and modal barriers belong here.

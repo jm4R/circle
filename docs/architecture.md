@@ -971,7 +971,22 @@ for each window: redraw()        poll remaining queued events
 
 Wraps an SDL3 window + Skia rendering context.
 
-**Properties:** `width`, `height`, `theme`, `content_item` (ptr to `window_content_item`)
+**Properties:** `width`, `height`, `theme`, `screen`, `content_item` and
+`overlay` (the last two are `ptr<window_content_item>`)
+
+### `screen`
+
+Each window owns one QML-shaped, read-only `screen` property group. It exposes
+current and virtual desktop geometry, usable desktop size, display name,
+orientation, device pixel ratio, and pixel-density values. `window` refreshes
+it after SDL display, window-display, and display-scale events. This keeps the
+values observable without introducing a global screen singleton or an attached-
+property runtime.
+
+SDL3 does not expose portable manufacturer, model, serial number, or physical
+DPI queries. Those identification strings therefore remain empty, while
+`pixel_density` currently uses the same 96-DPI-scaled estimate as
+`logical_pixel_density`; this limitation is visible in the public contract.
 
 **Signal:** `frame_rendered` — emitted after frame presentation (GPU swap or raster `SDL_RenderPresent`).
 

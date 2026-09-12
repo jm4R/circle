@@ -63,6 +63,7 @@ add_library(circle-core STATIC
     flickable.cpp
     scroll_bar.cpp
     scroll_indicator.cpp
+    screen.cpp
     scroll_area.cpp
     separator.cpp
     text.cpp
@@ -152,6 +153,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/separator.hpp
     ${circle_include_dir}/scroll_bar.hpp
     ${circle_include_dir}/scroll_indicator.hpp
+    ${circle_include_dir}/screen.hpp
     ${circle_include_dir}/text.hpp
     ${circle_include_dir}/label.hpp
     ${circle_include_dir}/text_edit.hpp

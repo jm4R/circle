@@ -18,6 +18,7 @@ namespace circle {
 window::window(unsigned w, unsigned h)
     : width{unit(w)},
       height{unit(h)},
+      screen{},
       content_item{make_ptr<window_content_item>(*this)},
       overlay{make_ptr<window_content_item>(*this)},
       scene_item_{make_ptr<window_content_item>(*this)}
@@ -25,6 +26,7 @@ window::window(unsigned w, unsigned h)
     assert(app);
 
     gfx::window_init(ctx_, width, height);
+    screen.refresh(ctx_.window);
     const auto background = theme->window_background;
     gfx::set_color(ctx_, background.r, background.g, background.b, background.a);
     scene_item_->width = BIND_EQ(width);
@@ -163,12 +165,29 @@ void window::handle_event(const event& ev)
             }
             break;
         case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
-        case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
         case SDL_EVENT_WINDOW_RESTORED:
             if (ctx_.id == ev.sdl->window.windowID)
             {
                 request_update();
             }
+            break;
+        case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+        case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+            if (ctx_.id == ev.sdl->window.windowID)
+            {
+                screen.refresh(ctx_.window);
+                request_update();
+            }
+            break;
+        case SDL_EVENT_DISPLAY_ORIENTATION:
+        case SDL_EVENT_DISPLAY_ADDED:
+        case SDL_EVENT_DISPLAY_REMOVED:
+        case SDL_EVENT_DISPLAY_MOVED:
+        case SDL_EVENT_DISPLAY_DESKTOP_MODE_CHANGED:
+        case SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED:
+        case SDL_EVENT_DISPLAY_CONTENT_SCALE_CHANGED:
+            screen.refresh(ctx_.window);
+            request_update();
             break;
         case SDL_EVENT_WINDOW_EXPOSED:
             if (ctx_.id == ev.sdl->window.windowID)

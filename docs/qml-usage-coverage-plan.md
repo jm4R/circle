@@ -82,7 +82,7 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 | QML type | Circle equivalent | Status and important gap |
 |---|---|---|
 | Window | `window` | **partial**: rendering, dimensions, focus, DPR and themes exist; visibility/state/screen selection API is smaller. |
-| Screen | none | **missing**: needs SDL display enumeration, observable metrics and per-window screen changes. |
+| Screen | `window::screen` / `screen` | **partial**: observable per-window geometry, usable/virtual desktop, name, orientation and scale exist; hardware identity and physical DPI are unavailable from portable SDL3. |
 
 ### Effects and shapes
 
@@ -124,8 +124,8 @@ to split it further.
    with explicit grab arbitration; extend key routing only after priority and
    forwarding semantics are defined.
 5. **Missing platform/control surface:** the standalone non-interactive
-   `scroll_indicator` is complete; add its attached Flickable integration,
-   observable `screen` information, and the remaining
+   `scroll_indicator` and observable per-window `screen` information are
+   complete; add attached Flickable integration and the remaining
    ordinary gaps in `progress_bar`, `tab_bar`, `dialog`, `popup`, `text`, and
    `text_edit`.
 6. **Animation foundation:** introduce a common animation/action interface and
@@ -161,6 +161,7 @@ changes, and forced polishing.
 - [Layout](https://doc.qt.io/qt-6/qml-qtquick-layouts-layout.html),
   [RowLayout](https://doc.qt.io/qt-6/qml-qtquick-layouts-rowlayout.html), and
   [ColumnLayout](https://doc.qt.io/qt-6/qml-qtquick-layouts-columnlayout.html)
-- [Shortcut](https://doc.qt.io/qt-6/qml-qtquick-shortcut.html)
+- [Shortcut](https://doc.qt.io/qt-6/qml-qtquick-shortcut.html) and
+  [Screen](https://doc.qt.io/qt-6/qml-qtquick-window-screen.html)
 - [Qt Quick Effects](https://doc.qt.io/qt-6/qtquick-effects-qmlmodule.html) and
   [Qt 5 Compatibility Graphical Effects](https://doc.qt.io/qt-6/qt5compat-graphicaleffects.html)
