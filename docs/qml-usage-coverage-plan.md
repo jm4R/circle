@@ -64,7 +64,7 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 | Popup | `popup` | **partial**: overlay, modality and focus restoration exist; close policy and QML signal/property collisions remain unresolved. |
 | Dialog | `dialog` | **partial**: modal content and accept/reject work; standard buttons, header/footer and final result contract remain planned. |
 | ProgressBar | `progress_bar` | **partial**: determinate value works; read-only positions and indeterminate mode are missing. |
-| ScrollIndicator | none | **missing**: `scroll_bar` is interactive and is not a QML-compatible indicator type or attached API. |
+| ScrollIndicator | `scroll_indicator` | **partial**: the standalone non-interactive control, QML properties, visual metrics and theming exist; attached Flickable properties and movement integration are missing. |
 | SpinBox | `spin_box` | **ready** for the implemented integer subset; `double_spin_box` separately covers Qt 6 DoubleSpinBox. |
 | Overlay | `window::overlay` | **ready** as the native per-window overlay target; no attached singleton wrapper. |
 | TabBar | `tab_bar` | **partial** pending the common container model and QML position/attached metadata. |
@@ -121,8 +121,9 @@ to split it further.
 4. **Input routing:** add application/window `shortcut`, then independent
    `tap_handler` and `drag_handler` with explicit grab arbitration; extend key
    routing only after priority and forwarding semantics are defined.
-5. **Missing platform/control surface:** add non-interactive
-   `scroll_indicator`, observable `screen` information, and the remaining
+5. **Missing platform/control surface:** the standalone non-interactive
+   `scroll_indicator` is complete; add its attached Flickable integration,
+   observable `screen` information, and the remaining
    ordinary gaps in `progress_bar`, `tab_bar`, `dialog`, `popup`, `text`, and
    `text_edit`.
 6. **Animation foundation:** introduce a common animation/action interface and
@@ -142,7 +143,8 @@ to split it further.
 ## First implementation tranche
 
 The first tranche now includes `grid`, `flow`, and the core `stack_view`.
-These are bounded additions that reuse the existing item tree and `positioner::polish()`
+These are bounded additions that reuse the existing item tree and
+`positioner::polish()`
 contract, unblock common QtQuick screens, and do not depend on unresolved
 ownership, attached-property, or animation architecture. Tests cover invisible
 and zero-sized children, wrapping and order, spacing and padding, geometry

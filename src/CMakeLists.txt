@@ -59,6 +59,7 @@ add_library(circle-core STATIC
     radio_button.cpp
     flickable.cpp
     scroll_bar.cpp
+    scroll_indicator.cpp
     scroll_area.cpp
     separator.cpp
     text.cpp
@@ -142,6 +143,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/scroll_area.hpp
     ${circle_include_dir}/separator.hpp
     ${circle_include_dir}/scroll_bar.hpp
+    ${circle_include_dir}/scroll_indicator.hpp
     ${circle_include_dir}/text.hpp
     ${circle_include_dir}/label.hpp
     ${circle_include_dir}/text_edit.hpp

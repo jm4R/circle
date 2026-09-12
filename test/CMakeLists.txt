@@ -24,6 +24,7 @@ add_executable(circle-test
     popup_test.cpp
     rectangular_shadow_test.cpp
     scroll_area_test.cpp
+    scroll_indicator_test.cpp
     shape_test.cpp
     spin_box_test.cpp
     stack_view_test.cpp

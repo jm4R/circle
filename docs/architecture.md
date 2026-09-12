@@ -1292,7 +1292,8 @@ item
 │   │   └── tab_button
 │   ├── text_field
 │   │   └── password_field
-│   ├── slider / progress_bar / spin_box / double_spin_box / combo_box
+│   ├── slider / progress_bar / scroll_indicator
+│   ├── spin_box / double_spin_box / combo_box
 │   ├── separator / group_box / tab_bar / stack_view
 │   └── popup
 │       ├── menu
@@ -1360,6 +1361,16 @@ pop and replace variants, attached status/index data, and transitions remain
 future work. Navigation requested reentrantly by a synchronous property
 observer is ignored until the current mutation finishes.
 
+`scroll_indicator` implements the standalone QML `ScrollIndicator` contract as
+a non-interactive themed `control`. Writable `active`, `orientation`,
+`position`, `size`, and `minimum_size` drive read-only observable `horizontal`,
+`vertical`, `visual_position`, and `visual_size` properties. The visual metrics
+clamp malformed input and remap position when the minimum thumb size is larger
+than the logical size. The control paints directly through Skia using the
+window theme. QML attached `ScrollIndicator.horizontal` and
+`ScrollIndicator.vertical` remain missing: adding them requires a reusable
+attached-property ownership mechanism and observable Flickable movement state.
+
 ### QML API compatibility and unresolved design decisions
 
 The compatibility target is the Qt Quick Controls QML surface translated to
@@ -1389,7 +1400,9 @@ QML-compatible:
 1. **Read-only reactive properties.** `property<T>` is publicly assignable, while
    QML exposes such members as `Control.hovered`, `Slider.position`,
    `ProgressBar.position`, `ComboBox.currentText`, and visual-position values as
-   read-only. Add a public observable `read_only_property<T>` or property view
+   read-only. `stack_view` and `scroll_indicator` currently expose private
+   properties through const observable references, which is safe but repeated.
+   Add a public observable `read_only_property<T>` or property view
    with a private writer token. Do not approximate this with ordinary getter
    methods because that loses declarative observation. Afterward, move transient
    state ownership out of public writable properties; `pressed` must only appear
