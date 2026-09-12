@@ -50,7 +50,7 @@ private:
 popup::popup() : backdrop_{make_ptr<popup_backdrop>(*this)}
 {
     visible = false;
-    update_implicit_size();
+    popup::update_implicit_size();
 
     opened.value_changed().connect([this](bool value) {
         if (value)

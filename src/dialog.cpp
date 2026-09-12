@@ -18,7 +18,7 @@ dialog::dialog()
     modal = true;
     close_on_press_outside = false;
     close_on_escape = false;
-    update_implicit_size();
+    dialog::update_implicit_size();
 
     accept_button_ = accept_button_owner_;
     reject_button_ = reject_button_owner_;
@@ -53,9 +53,13 @@ dialog::dialog()
     shown.connect([this] {
         result = no_result;
         if (accept_button_visible)
+        {
             accept_button_->focus = true;
+        }
         else if (reject_button_visible)
+        {
             reject_button_->focus = true;
+        }
     });
     key_pressed.connect([this](key_event& ev) {
         if (opened && ev.key == SDLK_ESCAPE)
@@ -87,13 +91,19 @@ void dialog::reject()
 void dialog::done(result_t value)
 {
     if (!opened)
+    {
         return;
+    }
     result = value;
     popup::close();
     if (value == accepted_result)
+    {
         accepted();
+    }
     else if (value == rejected_result)
+    {
         rejected();
+    }
     finished(value);
 }
 
@@ -124,7 +134,8 @@ void dialog::relayout()
     const auto palette = resolved_theme();
     const unit padding = palette.horizontal_padding;
     const unit header_height = palette.control_height + palette.item_spacing;
-    const unit footer_height = palette.control_height + palette.item_spacing * 2;
+    const unit footer_height =
+        palette.control_height + palette.item_spacing * 2;
 
     content_item->x = padding;
     content_item->y = header_height;
@@ -136,7 +147,8 @@ void dialog::relayout()
     unit right = *width - padding;
     if (accept_button_visible)
     {
-        accept_button_->width = std::max(unit{72}, *accept_button_->implicit_width);
+        accept_button_->width =
+            std::max(unit{72}, *accept_button_->implicit_width);
         accept_button_->height = palette.control_height;
         accept_button_->x = right - *accept_button_->width;
         accept_button_->y = *height - padding - *accept_button_->height;
@@ -144,7 +156,8 @@ void dialog::relayout()
     }
     if (reject_button_visible)
     {
-        reject_button_->width = std::max(unit{72}, *reject_button_->implicit_width);
+        reject_button_->width =
+            std::max(unit{72}, *reject_button_->implicit_width);
         reject_button_->height = palette.control_height;
         reject_button_->x = right - *reject_button_->width;
         reject_button_->y = *height - padding - *reject_button_->height;
