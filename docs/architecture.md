@@ -1179,7 +1179,8 @@ redraw() (unconditional) →
 
 - **Drag and drop** — not implemented.
 
-- **Tooltips** — not implemented.
+- **Attached tooltips** — the standalone `tool_tip` control exists, but the
+  shared QML-style attached `ToolTip` API is not implemented.
 
 - **Theming / styling** — no global style system.
 
@@ -1258,13 +1259,14 @@ selection controls activate on a left-button release inside the control, or
 with Space/Enter while focused. A release outside cancels activation.
 
 `abstract_button` exposes `text`, `checkable`, `checked`, `clicked`, and
-`toggled`. `check_box` and `switch_control` are checkable by default.
+`toggled` (without a payload, and only after interactive state changes).
+`check_box` and `switch_control` are checkable by default.
 `radio_button` never toggles itself off and clears sibling radio buttons in
 the same `group`; the empty group is the default sibling group.
 
-`text_field` exposes `value`, `placeholder_text`, `read_only`, and
+`text_field` exposes `text`, `placeholder_text`, `read_only`, and
 `editing_finished`. It owns a `text_edit`; `editor()` exposes that child for
-advanced cursor and selection operations. Values and read-only state are
+advanced cursor and selection operations. Text and read-only state are
 synchronized in both directions. `password_field` adds a reveal action and
 uses `text_edit::password_echo`, which masks Unicode code points without
 changing source byte offsets and prevents copying plaintext selections.
@@ -1279,13 +1281,120 @@ keyboard step) and emit `moved` only for user-originated changes.
 drop-down uses `popup`, so it is not clipped by content ancestors and closes
 after selection, Escape, or an outside press.
 
-`menu` owns keyboard-navigable `menu_item` children and publishes their index.
-`tool_tip` supports delayed display and automatic timeout without taking focus
-or mouse input. `dialog` is modal, exposes a dedicated `content_item`, and maps
+`menu` owns keyboard-navigable `menu_item` children. Each item emits its own
+`triggered()` signal and the menu closes after activation.
+`tool_tip` uses the QML timing defaults (`delay == 0`, `timeout == -1`) and
+supports delayed display and automatic timeout without taking focus or mouse
+input. Its `show(text, timeout)` method displays immediately; positioned
+helpers remain available for native Circle code. `dialog` is modal, exposes a
+dedicated `content_item`, and maps
 its standard accept/reject actions to `result`, `accepted`, `rejected`, and
 `finished`. `spin_box` composes a text field and step buttons; `tab_bar` keeps
 its `tab_button` selection synchronized. `group_box` similarly exposes a
 content item, while `separator` is a non-interactive themed line.
+
+### QML API compatibility and unresolved design decisions
+
+The compatibility target is the Qt Quick Controls QML surface translated to
+Circle naming conventions: lowercase type names and `snake_case` members. A
+smaller implemented subset is acceptable, but an implemented member must keep
+the QML name, type, default value, mutability, signal signature, and
+user-versus-programmatic emission semantics. Convenience helpers may remain only
+when explicitly documented as Circle extensions; they must not replace the QML
+member.
+
+The unambiguous corrections already applied are:
+
+- `text_field::text` replaces the former `value` property;
+- `abstract_button::toggled()` and `spin_box::value_modified()` have no payload,
+  and `toggled()` is emitted only for an interactive state transition;
+- activation is reported by `menu_item::triggered()`, not by an indexed signal
+  on `menu`;
+- `tool_tip` uses signed timing properties, QML defaults, and provides `show()`.
+
+The remaining differences are intentionally not frozen as API. They require the
+following architectural work before the affected controls can be called
+QML-compatible:
+
+1. **Read-only reactive properties.** `property<T>` is publicly assignable, while
+   QML exposes such members as `Control.hovered`, `Slider.position`,
+   `ProgressBar.position`, `ComboBox.currentText`, and visual-position values as
+   read-only. Add a public observable `read_only_property<T>` or property view
+   with a private writer token. Do not approximate this with ordinary getter
+   methods because that loses declarative observation. Afterward, move transient
+   state ownership out of public writable properties; `pressed` must only appear
+   on controls that define it in QML, not on every `control`.
+
+2. **C++ type/member name collisions.** QML `Text` and `TextEdit` both expose a
+   `text` property, but C++ cannot declare a member with the same name as its
+   class. The preferred migration is to rename the implementation classes
+   (`text_item`, `text_edit_item`) and retain `text` and `text_edit` as public type
+   aliases. This permits a real `text` property without changing the spelling of
+   the public type. Until that migration, `text::value`, `text_edit::value`, and
+   consequently `label` remain known incompatibilities.
+
+3. **Properties and signals sharing a QML name.** QML Popup has both the
+   `opened` property and `opened()` signal; AbstractButton similarly combines
+   pressed state with `pressed()`. Native C++ data members cannot express both
+   names directly. Keep the native property observable through `value_changed()`
+   and let a future declarative adapter expose the matching QML handler, or
+   introduce one documented native suffix such as `_signal`. This convention
+   must be chosen once before renaming `popup::shown`. The same work should add
+   `about_to_show`, `about_to_hide`, button press/release/cancel, and TextInput
+   acceptance/edit signals with their QML emission semantics.
+
+4. **Exclusive button groups.** Replace `radio_button::group` strings with
+   `abstract_button::auto_exclusive` plus a non-visual `button_group` object.
+   Sibling radio buttons remain auto-exclusive by default; the group object must
+   support non-siblings, `checked_button`, `exclusive`, and add/remove operations.
+   Removing the string API before this object exists would discard supported
+   behavior, so it remains provisional.
+
+5. **Popup policy and focus.** Replace the two dismissal booleans with a bitmask
+   `close_policy` covering the QML press/release and outside/outside-parent
+   variants. Before replacing `take_focus`, separate requested `focus` from
+   read-only active focus in the item/focus model. Popup defaults must then be
+   restored exactly per type rather than inherited accidentally. `open_at()` and
+   `open_below()` are Circle positioning extensions and should become protected
+   implementation helpers if the native public surface is required to be strict.
+
+6. **Dialog structure and standard buttons.** Introduce standard-button flags
+   and a reusable `dialog_button_box`/button-role model. Dialog should expose
+   `header`, `footer`, `content_item`, `standard_buttons`, and
+   `standard_button(role)`. Then remove the provisional accept/reject text and
+   visibility properties, the non-QML `finished` signal, and the extra
+   `no_result` state; apply the QML modal, focus, close-policy, result, and button
+   defaults together so intermediate behavior is not contradictory.
+
+7. **Integer and floating-point spin boxes.** The current `spin_box` stores
+   doubles and has `decimals`, so it models QML `DoubleSpinBox`, while the QML
+   `SpinBox` contract is integer-valued. Preserve the implementation as
+   `double_spin_box` and add an integer `spin_box`, sharing range, stepping, text
+   conversion, validator, and indicator plumbing. Apply each type defaults only
+   as part of this split.
+
+8. **Container and replaceable subcontrols.** Add a `container` base before
+   finalizing `tab_bar`; it must provide observable content/count/current-index
+   state and add, insert, move, remove, take, and item-at operations. Define
+   ownership rules for replaceable object-valued members before exposing
+   `combo_box::popup`, `group_box::label`, menu content/actions, or dialog
+   header/footer. `tracking_ptr` is suitable for observation but does not by
+   itself specify replacement ownership.
+
+After those foundations, fill the remaining ordinary subset gaps: Button
+`flat`/`highlighted`; CheckBox `check_state`/`tristate`/`next_check_state`;
+Switch dragging plus read-only position values; Slider live/snap and visual
+position; ProgressBar indeterminate and visual position; ComboBox display, edit,
+highlight and model-role members; GroupBox label metrics; and TabBar position
+and attached metadata. These are implementation work, not reasons to invent
+alternative public names.
+
+`password_field` and the generic `separator` have no direct Qt Quick Controls
+types and are Circle extensions. `menu_item::shortcut`, positioned tooltip
+helpers, and `tab_bar::activated(index)` are also provisional extensions. They
+should either be backed by the corresponding QML model (`Action`, attached
+ToolTip, current-index observation) or clearly moved to an extension namespace
+before the compatibility surface is declared stable.
 
 The default controls paint directly through Skia. They do not create hidden
 rectangle/text subtrees except where composition adds existing behavior
