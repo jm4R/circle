@@ -29,6 +29,7 @@ add_library(circle-core STATIC
     linear_layout.cpp
     item_layer.cpp
     shader_effect_source.cpp
+    shortcut.cpp
     switch_control.cpp
     tab_bar.cpp
     tab_button.cpp
@@ -117,6 +118,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/column_layout.hpp
     ${circle_include_dir}/item_layer.hpp
     ${circle_include_dir}/shader_effect_source.hpp
+    ${circle_include_dir}/shortcut.hpp
     ${circle_include_dir}/switch_control.hpp
     ${circle_include_dir}/tab_bar.hpp
     ${circle_include_dir}/tab_button.hpp

@@ -1,0 +1,53 @@
+#pragma once
+
+#include <circle/object.hpp>
+#include <circle/reactive/property.hpp>
+#include <circle/reactive/signal.hpp>
+
+#include <string>
+#include <vector>
+
+namespace circle {
+
+class shortcut : public object
+{
+public:
+    enum class shortcut_context
+    {
+        window_shortcut,
+        application_shortcut
+    };
+
+private:
+    property<std::string> native_text_;
+    property<std::string> portable_text_;
+
+public: /*properties*/
+    property<bool> auto_repeat{true};
+    property<shortcut_context> context{shortcut_context::window_shortcut};
+    property<bool> enabled{true};
+    property<std::string> sequence;
+    property<std::vector<std::string>> sequences;
+
+    const property<std::string>& native_text{native_text_};
+    const property<std::string>& portable_text{portable_text_};
+
+public: /*signals*/
+    signal<> activated;
+    signal<> activated_ambiguously;
+
+public:
+    explicit shortcut(circle::window& owner);
+    ~shortcut() override;
+
+private:
+    bool matches(const circle::window& event_window,
+                 const key_event& event) const;
+    void update_text();
+
+    circle::window* owner_{};
+
+    friend class application;
+};
+
+} // namespace circle

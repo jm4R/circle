@@ -1159,6 +1159,21 @@ event_type::user   — custom user-posted event (void* data1, data2)
 dispatched to all windows and registered `object` event handlers by
 `application::handle_event()`.
 
+Keyboard presses first pass through the application shortcut registry, before
+they bubble from the focused item through its visual parents. `shortcut` is a
+non-visual `object` with QML-shaped `sequence`, `sequences`, `enabled`,
+`auto_repeat`, `context`, `native_text`, and `portable_text` properties plus
+`activated` / `activated_ambiguously` signals. `window_shortcut` is the default;
+`application_shortcut` accepts a matching press from every Circle window. A
+collision emits `activated_ambiguously` on every matching shortcut and consumes
+the press.
+
+Construction deliberately takes a `window&`: Circle has no parent tree for
+non-visual `object` instances, so the owner cannot be inferred as it is from a
+QML declaration. The current parser accepts one portable text chord such as
+`Ctrl+Shift+S` (or a list of such chords). Standard-key enums, multi-stroke
+sequences, and platform-specific native-text translation remain future work.
+
 ---
 
 ## 11. Data Flow Summary

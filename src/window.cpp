@@ -53,6 +53,7 @@ window::window(unsigned w, unsigned h)
 
 window::~window()
 {
+    app->detach_shortcuts(*this);
     app->windows_.erase(
         std::remove(app->windows_.begin(), app->windows_.end(), this),
         app->windows_.end());
@@ -264,12 +265,16 @@ void window::render_if_dirty()
 
 void window::on_key_event(const SDL_KeyboardEvent& sev)
 {
+    key_event kev{sev.key, sev.scancode, sev.mod, sev.repeat, false};
+    const bool is_down = sev.type == SDL_EVENT_KEY_DOWN;
+    if (is_down && app->dispatch_shortcut(*this, kev))
+    {
+        return;
+    }
     if (!focused_item_)
     {
         return;
     }
-    key_event kev{sev.key, sev.scancode, sev.mod, sev.repeat, false};
-    const bool is_down = sev.type == SDL_EVENT_KEY_DOWN;
     item* current = focused_item_.get();
     while (current && !kev.accepted)
     {

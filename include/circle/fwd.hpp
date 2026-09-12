@@ -8,6 +8,7 @@ class glow;
 class item;
 class rectangular_glow;
 class shape;
+class shortcut;
 class rectangular_shadow;
 class window;
 class object;

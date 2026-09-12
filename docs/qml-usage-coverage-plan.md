@@ -53,7 +53,7 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 | OpacityAnimator, ScaleAnimator | none | **missing**; current numeric animation can target the properties but does not implement animator semantics. |
 | State, PropertyChanges, AnchorChanges, Transition | none | **missing**: requires a state/change/action model and transition selection engine. |
 | ShaderEffect | none | **missing**; `shader_effect_source` only captures input and is not a programmable effect. |
-| Shortcut | none | **missing**: needs window/application shortcut dispatch and context rules. |
+| Shortcut | `shortcut` | **partial**: window/application contexts, text chords, alternatives, auto-repeat and ambiguity work; StandardKey, multi-stroke sequences and native text translation are missing. |
 | DragHandler, TapHandler | none | **missing**: current mouse handling is item-target based, without independent pointer handlers or grab arbitration. |
 
 ### QtQuick.Controls
@@ -119,9 +119,10 @@ to split it further.
 3. **Size-negotiating layouts (linear complete):** attached `item::layout()`
    metadata and the separate `row_layout` / `column_layout` engines are
    complete. A future `grid_layout` can consume the already-present grid fields.
-4. **Input routing:** add application/window `shortcut`, then independent
-   `tap_handler` and `drag_handler` with explicit grab arbitration; extend key
-   routing only after priority and forwarding semantics are defined.
+4. **Input routing (shortcut core complete):** application/window `shortcut`
+   dispatch is implemented. Add independent `tap_handler` and `drag_handler`
+   with explicit grab arbitration; extend key routing only after priority and
+   forwarding semantics are defined.
 5. **Missing platform/control surface:** the standalone non-interactive
    `scroll_indicator` is complete; add its attached Flickable integration,
    observable `screen` information, and the remaining
@@ -157,5 +158,9 @@ changes, and forced polishing.
   [Flow](https://doc.qt.io/qt-6/qml-qtquick-flow.html)
 - [ScrollIndicator](https://doc.qt.io/qt-6/qml-qtquick-controls-scrollindicator.html)
   and [StackView](https://doc.qt.io/qt-6/qml-qtquick-controls-stackview.html)
+- [Layout](https://doc.qt.io/qt-6/qml-qtquick-layouts-layout.html),
+  [RowLayout](https://doc.qt.io/qt-6/qml-qtquick-layouts-rowlayout.html), and
+  [ColumnLayout](https://doc.qt.io/qt-6/qml-qtquick-layouts-columnlayout.html)
+- [Shortcut](https://doc.qt.io/qt-6/qml-qtquick-shortcut.html)
 - [Qt Quick Effects](https://doc.qt.io/qt-6/qtquick-effects-qmlmodule.html) and
   [Qt 5 Compatibility Graphical Effects](https://doc.qt.io/qt-6/qt5compat-graphicaleffects.html)

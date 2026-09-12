@@ -47,15 +47,23 @@ protected:
     void handle_event(const event& ev);
 
 private:
+    void register_shortcut(tracking_ptr<shortcut> value);
+    void unregister_shortcut(shortcut* value);
+    bool dispatch_shortcut(window& owner, key_event& event);
+    void detach_shortcuts(window& owner);
+
+private:
     font_database fonts_;
     std::vector<window*> windows_;
     std::vector<object_tracking> event_handlers_;
+    std::vector<tracking_ptr<shortcut>> shortcuts_;
     bool quit_{false};
     int continuous_render_{0};
     std::unique_ptr<class animation_driver> animation_driver_;
 
 private:
     friend class window;
+    friend class shortcut;
 };
 
 inline application* app{};

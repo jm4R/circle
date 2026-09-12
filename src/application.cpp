@@ -2,6 +2,7 @@
 
 #include <circle/animation_driver.hpp>
 #include <circle/window.hpp>
+#include <circle/shortcut.hpp>
 
 #include "private/gfx.hpp"
 #include "private/standard_fonts/standard_fonts.hpp"
@@ -39,6 +40,7 @@ application::application()
 application::~application()
 {
     animation_driver_.reset();
+    shortcuts_.clear();
     event_handlers_.clear();
     app = nullptr;
 }
@@ -103,6 +105,67 @@ bool application::post_event(event ev)
 {
     auto sdl_ev = to_sdl_event(ev);
     return SDL_PushEvent(&sdl_ev);
+}
+
+void application::register_shortcut(tracking_ptr<shortcut> value)
+{
+    shortcuts_.erase(
+        std::remove_if(shortcuts_.begin(), shortcuts_.end(),
+                       [](const auto& entry) { return !entry; }),
+        shortcuts_.end());
+    shortcuts_.push_back(std::move(value));
+}
+
+void application::unregister_shortcut(shortcut* value)
+{
+    for (auto& entry : shortcuts_)
+    {
+        if (entry.get() == value)
+        {
+            entry = {};
+        }
+    }
+}
+
+bool application::dispatch_shortcut(window& owner, key_event& event)
+{
+    std::vector<shortcut*> matches;
+    for (auto& candidate : shortcuts_)
+    {
+        if (candidate && candidate->matches(owner, event))
+        {
+            matches.push_back(candidate.get());
+        }
+    }
+    if (matches.empty())
+    {
+        return false;
+    }
+
+    event.accepted = true;
+    if (matches.size() == 1)
+    {
+        matches.front()->activated();
+    }
+    else
+    {
+        for (auto* candidate : matches)
+        {
+            candidate->activated_ambiguously();
+        }
+    }
+    return true;
+}
+
+void application::detach_shortcuts(window& owner)
+{
+    for (auto& candidate : shortcuts_)
+    {
+        if (candidate && candidate->owner_ == &owner)
+        {
+            candidate->owner_ = nullptr;
+        }
+    }
 }
 
 font_database& application::fonts()

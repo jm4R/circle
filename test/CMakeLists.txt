@@ -50,6 +50,11 @@ target_link_libraries(circle-popup-window-test PRIVATE circle::core)
 add_test(NAME popup-window COMMAND circle-popup-window-test)
 set_tests_properties(popup-window PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
 
+add_executable(circle-shortcut-window-test shortcut_window_test.cpp)
+target_link_libraries(circle-shortcut-window-test PRIVATE circle::core)
+add_test(NAME shortcut-window COMMAND circle-shortcut-window-test)
+set_tests_properties(shortcut-window PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+
 add_executable(circle-animation-memory-test animation_memory_test.cpp)
 target_link_libraries(circle-animation-memory-test PRIVATE circle::core)
 add_test(NAME animation-memory COMMAND circle-animation-memory-test)
