@@ -1242,7 +1242,7 @@ item
 │   │   └── tab_button
 │   ├── text_field
 │   │   └── password_field
-│   ├── slider / progress_bar / spin_box / combo_box
+│   ├── slider / progress_bar / spin_box / double_spin_box / combo_box
 │   ├── separator / group_box / tab_bar
 │   └── popup
 │       ├── menu
@@ -1289,7 +1289,10 @@ input. Its `show(text, timeout)` method displays immediately; positioned
 helpers remain available for native Circle code. `dialog` is modal, exposes a
 dedicated `content_item`, and maps
 its standard accept/reject actions to `result`, `accepted`, `rejected`, and
-`finished`. `spin_box` composes a text field and step buttons; `tab_bar` keeps
+`finished`. `spin_box` and `double_spin_box` compose a text field and step
+buttons;
+`spin_box` exposes integer range, value, and step properties, while
+`double_spin_box` adds floating-point values and `decimals`; `tab_bar` keeps
 its `tab_button` selection synchronized. `group_box` similarly exposes a
 content item, while `separator` is a non-interactive themed line.
 
@@ -1306,8 +1309,11 @@ member.
 The unambiguous corrections already applied are:
 
 - `text_field::text` replaces the former `value` property;
-- `abstract_button::toggled()` and `spin_box::value_modified()` have no payload,
-  and `toggled()` is emitted only for an interactive state transition;
+- `abstract_button::toggled()`, `spin_box::value_modified()`, and
+  `double_spin_box::value_modified()` have no payload, and `toggled()` is emitted
+  only for an interactive state transition;
+- integer `spin_box` and floating-point `double_spin_box` are separate types,
+  with their QML property types and defaults;
 - activation is reported by `menu_item::triggered()`, not by an indexed signal
   on `menu`;
 - `tool_tip` uses signed timing properties, QML defaults, and provides `show()`.
@@ -1366,14 +1372,7 @@ QML-compatible:
    `no_result` state; apply the QML modal, focus, close-policy, result, and button
    defaults together so intermediate behavior is not contradictory.
 
-7. **Integer and floating-point spin boxes.** The current `spin_box` stores
-   doubles and has `decimals`, so it models QML `DoubleSpinBox`, while the QML
-   `SpinBox` contract is integer-valued. Preserve the implementation as
-   `double_spin_box` and add an integer `spin_box`, sharing range, stepping, text
-   conversion, validator, and indicator plumbing. Apply each type defaults only
-   as part of this split.
-
-8. **Container and replaceable subcontrols.** Add a `container` base before
+7. **Container and replaceable subcontrols.** Add a `container` base before
    finalizing `tab_bar`; it must provide observable content/count/current-index
    state and add, insert, move, remove, take, and item-at operations. Define
    ownership rules for replaceable object-valued members before exposing
@@ -1398,5 +1397,5 @@ before the compatibility surface is declared stable.
 
 The default controls paint directly through Skia. They do not create hidden
 rectangle/text subtrees except where composition adds existing behavior
-(`text_field`, `password_field`, `spin_box`, `group_box`, and the overlay
-controls).
+(`text_field`, `password_field`, `spin_box`, `double_spin_box`, `group_box`,
+and the overlay controls).

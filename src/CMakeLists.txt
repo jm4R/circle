@@ -9,6 +9,7 @@ add_library(circle-core STATIC
     check_box.cpp
     control.cpp
     dialog.cpp
+    double_spin_box.cpp
     application.cpp
     color.cpp
     column.cpp
@@ -30,6 +31,7 @@ add_library(circle-core STATIC
     multi_effect.cpp
     private/effect_source_proxy.cpp
     private/control_paint.cpp
+    private/spin_box_control.cpp
     private/source_layer.cpp
     private/render_device.cpp
     private/texture_backend.hpp
@@ -80,6 +82,8 @@ add_library(circle-core STATIC
     ${circle_include_dir}/check_box.hpp
     ${circle_include_dir}/control.hpp
     ${circle_include_dir}/dialog.hpp
+    ${circle_include_dir}/detail/spin_box_control.hpp
+    ${circle_include_dir}/double_spin_box.hpp
     ${circle_include_dir}/animation_driver.hpp
     ${circle_include_dir}/behavior.hpp
     ${circle_include_dir}/application.hpp

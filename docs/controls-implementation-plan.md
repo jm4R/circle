@@ -89,7 +89,8 @@ Completed follow-up work:
 
 1. A window overlay with coordinate mapping through transforms and flickables.
 2. `popup`, `menu`, `menu_item`, `tool_tip`, and an overlay-backed `combo_box`.
-3. `spin_box` and `password_field`, including secure UTF-8 echo behavior.
+3. Integer `spin_box`, floating-point `double_spin_box`, and `password_field`,
+   including secure UTF-8 echo behavior.
 4. `tab_bar`, `tab_button`, `group_box`, and `separator`.
 5. A modal `dialog` with standard accept/reject actions and result roles.
 

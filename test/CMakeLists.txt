@@ -9,6 +9,7 @@ add_executable(circle-test
     behavior_test.cpp
     controls_test.cpp
     dialog_test.cpp
+    double_spin_box_test.cpp
     combo_box_test.cpp
     flickable_test.cpp
     glow_test.cpp

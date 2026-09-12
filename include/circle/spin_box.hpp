@@ -1,53 +1,28 @@
 #pragma once
 
-#include <circle/button.hpp>
-#include <circle/control.hpp>
-#include <circle/text_field.hpp>
+#include <circle/detail/spin_box_control.hpp>
 
 namespace circle {
 
-class spin_box : public control
+class spin_box : public detail::spin_box_control
 {
 public: /*properties*/
-    property<double> from{0.0};
-    property<double> to{100.0};
-    property<double> value{0.0};
-    property<double> step_size{1.0};
-    property<int> decimals{0};
-    property<bool> editable{true};
-    property<bool> wrap{false};
-
-public: /*signals*/
-    signal<> value_modified;
+    property<int> from{0};
+    property<int> to{99};
+    property<int> value{0};
+    property<int> step_size{1};
 
 public:
     spin_box();
 
-    void increase();
-    void decrease();
-    tracking_ptr<text_field> editor() const { return editor_; }
-    tracking_ptr<button> increase_button() const { return increase_button_; }
-    tracking_ptr<button> decrease_button() const { return decrease_button_; }
-
-protected:
-    void on_event(const event& ev) override;
-    void update_implicit_size() override;
-    void on_theme_changed() override;
-
 private:
-    void set_user_value(double candidate);
+    void step(bool increase) override;
+    void commit_editor() override;
+    void refresh_children() override;
+    void set_user_value(long long candidate);
     void normalize_value();
-    void commit_editor();
     void update_text();
-    void update_children();
-    void relayout();
 
-    ptr<text_field> editor_owner_;
-    ptr<button> increase_owner_;
-    ptr<button> decrease_owner_;
-    tracking_ptr<text_field> editor_;
-    tracking_ptr<button> increase_button_;
-    tracking_ptr<button> decrease_button_;
     bool updating_{};
 };
 
