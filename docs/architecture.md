@@ -134,6 +134,9 @@ explicitly assigned, mirroring QML. Items that know their natural size
   caller knows a neighbour but not an index — it does not depend on the
   internal indexing and tolerates not-yet-compacted null slots
 - `children()` — returns list of children (non-owning `tracking_ptr`)
+- `detach_child(child)` — protected operation for subclasses that separately
+  own a child; removes it from the visual tree without destroying the external
+  `ptr`. It rejects children owned by the base `add<T>()` storage.
 - Ownership is held in `owning_items_` (vector of `ptr<item>`)
 
 **Child notifications.** `item` reports what happened to its children and

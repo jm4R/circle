@@ -320,6 +320,43 @@ TEST_CASE("a child measured during polish is accounted for in the same pass")
     REQUIRE(r->height == 12);
 }
 
+TEST_CASE("a subclass can detach an externally owned child")
+{
+    class detachable_item : public item
+    {
+    public:
+        using item::detach_child;
+    };
+
+    auto parent = make_ptr<detachable_item>();
+    auto child = make_ptr<item>();
+    parent->add(child);
+    int changes = 0;
+    parent->children_changed.connect([&] { ++changes; });
+
+    REQUIRE(parent->detach_child(child));
+    REQUIRE(parent->children().empty());
+    REQUIRE(child);
+    REQUIRE_FALSE(child->parent);
+    REQUIRE(changes == 1);
+    REQUIRE_FALSE(parent->detach_child(child));
+}
+
+TEST_CASE("a subclass cannot detach a child owned by the base item")
+{
+    class detachable_item : public item
+    {
+    public:
+        using item::detach_child;
+    };
+
+    auto parent = make_ptr<detachable_item>();
+    auto child = parent->add<item>();
+
+    REQUIRE_FALSE(parent->detach_child(child));
+    REQUIRE(child->parent == parent.get());
+}
+
 TEST_CASE("map_to_window and map_to_local are inverse through transforms")
 {
     auto root = make_ptr<item>();

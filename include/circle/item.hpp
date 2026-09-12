@@ -174,6 +174,8 @@ protected:
     }
 
 protected:
+    // Detaches a non-owned child while leaving its external ptr alive.
+    bool detach_child(item_ptr child);
     void cleanup_children();
 
 private:

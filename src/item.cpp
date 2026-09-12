@@ -462,6 +462,31 @@ item* item::find_mouse_target(float parent_x, float parent_y)
     return nullptr;
 }
 
+bool item::detach_child(item_ptr child)
+{
+    if (!child || child->parent != this)
+        return false;
+
+    const auto owned = std::find_if(
+        owning_items_.begin(), owning_items_.end(), [&](const auto& entry) {
+            return entry.get() == child.get();
+        });
+    if (owned != owning_items_.end())
+        return false;
+
+    const auto position =
+        std::find_if(children_.begin(), children_.end(),
+                     [&](const auto& entry) { return entry == child; });
+    if (position == children_.end())
+        return false;
+
+    children_.erase(position);
+    child->parent = item_ptr{};
+    recalculate_children_rect();
+    children_changed.emit();
+    return true;
+}
+
 void item::cleanup_children()
 {
     if (children_dirty_)
