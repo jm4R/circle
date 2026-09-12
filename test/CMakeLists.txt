@@ -14,6 +14,7 @@ add_executable(circle-test
     flickable_test.cpp
     glow_test.cpp
     grid_test.cpp
+    flow_test.cpp
     item_test.cpp
     effects_test.cpp
     list_view_test.cpp

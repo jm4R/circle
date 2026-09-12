@@ -746,7 +746,29 @@ is the default flow and `top_to_bottom` is also supported. Invisible and
 zero-sized children do not consume cells. Grid alignment, RTL layout, and
 positioner transitions are not implemented yet.
 
-#### Writing a new positioner
+### `flow`
+
+`flow` adds the QML `flow` property with `left_to_right` as the default
+and `top_to_bottom` as the alternative. In the default direction it places
+children in rows and wraps at an explicitly assigned `width`; in the other
+direction it places children in columns and wraps at an explicitly assigned
+`height`. The widest or tallest child determines the extent of each completed
+line. Spacing and per-side padding participate in both placement and wrap
+decisions. Invisible and zero-sized children take no space.
+
+The public type is an alias of `flow_item`. This small implementation detail
+allows the C++ object to expose the QML-compatible member name `flow`, which
+would otherwise collide with a constructor named `flow`.
+
+Circle properties do not currently expose whether a binding or explicit value
+drives them. Consequently, `flow` recognizes a width or height constraint when
+that property changes to a value different from its implicit size. Assigning a
+constraint exactly equal to the current implicit size is indistinguishable from
+the implicit binding and does not enable wrapping. General binding introspection
+should eventually replace this narrow heuristic. RTL layout and positioner
+transitions are not implemented.
+
+### Writing a new positioner
 
 Subclassing `positioner` for a new arrangement (a `Flow`, say) means writing
 one `reposition()` override. Checklist, based on the contract above:
