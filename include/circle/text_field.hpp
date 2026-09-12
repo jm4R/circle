@@ -11,7 +11,7 @@ namespace circle {
 class text_field : public control
 {
 public: /*properties*/
-    property<std::string> value;
+    property<std::string> text;
     property<std::string> placeholder_text;
     property<bool> read_only{false};
 

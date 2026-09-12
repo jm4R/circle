@@ -22,7 +22,7 @@ TEST_CASE("text edit password echo masks Unicode code points")
 TEST_CASE("password field masks by default and can reveal its value")
 {
     password_field field;
-    field.value = "secret";
+    field.text = "secret";
 
     REQUIRE(field.editor()->echo_mode == text_edit::password_echo);
     REQUIRE(field.editor()->display_text() == "••••••");

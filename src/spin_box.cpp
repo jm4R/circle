@@ -180,8 +180,8 @@ void spin_box::commit_editor()
     try
     {
         std::size_t consumed = 0;
-        const double parsed = std::stod(*editor_->value, &consumed);
-        if (consumed == editor_->value->size() && std::isfinite(parsed))
+        const double parsed = std::stod(*editor_->text, &consumed);
+        if (consumed == editor_->text->size() && std::isfinite(parsed))
         {
             set_user_value(parsed);
             update_text();
@@ -201,7 +201,7 @@ void spin_box::update_text()
     std::ostringstream stream;
     stream << std::fixed << std::setprecision(std::clamp(*decimals, 0, 12))
            << *value;
-    editor_->value = stream.str();
+    editor_->text = stream.str();
 }
 
 void spin_box::update_children()

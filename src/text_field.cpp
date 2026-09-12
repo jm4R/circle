@@ -15,7 +15,7 @@ text_field::text_field()
     editor_ = add<text_edit>();
     editor_->cursor = "text";
 
-    value.value_changed() += [this](const std::string& updated) {
+    text.value_changed() += [this](const std::string& updated) {
         if (!syncing_ && editor_ && editor_->value != updated)
         {
             syncing_ = true;
@@ -25,10 +25,10 @@ text_field::text_field()
         redraw();
     };
     editor_->value.value_changed() += [this](const std::string& updated) {
-        if (!syncing_ && value != updated)
+        if (!syncing_ && text != updated)
         {
             syncing_ = true;
-            value = updated;
+            text = updated;
             syncing_ = false;
         }
         redraw();
@@ -116,7 +116,7 @@ void text_field::draw(gfx::context ctx)
         editing && active ? 2 : palette.border_width,
         editing && active ? palette.focus : palette.border);
 
-    if (value->empty() && !placeholder_text->empty() && !editing)
+    if (text->empty() && !placeholder_text->empty() && !editing)
     {
         detail::draw_left_text(ctx, *placeholder_text,
                                active ? palette.foreground_muted

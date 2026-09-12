@@ -4,14 +4,14 @@
 
 using namespace circle;
 
-TEST_CASE("text field synchronizes its public value with the editor")
+TEST_CASE("text field synchronizes its public text with the editor")
 {
     text_field field;
-    field.value = "Circle";
+    field.text = "Circle";
     REQUIRE(field.editor()->value == "Circle");
 
     field.editor()->value = "Skia";
-    REQUIRE(field.value == "Skia");
+    REQUIRE(field.text == "Skia");
 }
 
 TEST_CASE("text field forwards read-only state and editing signal")

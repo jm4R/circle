@@ -13,7 +13,7 @@ TEST_CASE("spin box normalizes range and formats its value")
     value.value = 12.345;
 
     REQUIRE(value.value == Approx(10.0));
-    REQUIRE(value.editor()->value == "10.00");
+    REQUIRE(value.editor()->text == "10.00");
     REQUIRE_FALSE(value.increase_button()->enabled);
 }
 
@@ -40,15 +40,15 @@ TEST_CASE("spin box commits valid editor text and repairs invalid text")
 {
     spin_box value;
     value.decimals = 1;
-    value.editor()->value = "42.26";
+    value.editor()->text = "42.26";
     value.editor()->editing_finished();
     REQUIRE(value.value == Approx(42.3));
-    REQUIRE(value.editor()->value == "42.3");
+    REQUIRE(value.editor()->text == "42.3");
 
-    value.editor()->value = "not a number";
+    value.editor()->text = "not a number";
     value.editor()->editing_finished();
     REQUIRE(value.value == Approx(42.3));
-    REQUIRE(value.editor()->value == "42.3");
+    REQUIRE(value.editor()->text == "42.3");
 }
 
 TEST_CASE("spin box editable state and bounds update its children")
