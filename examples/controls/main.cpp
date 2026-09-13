@@ -127,6 +127,7 @@ public:
             CHILD(row_layout, header)
             {
                 obj.layout().fill_width = true;
+                obj.layout().fill_height = false;
                 obj.layout().preferred_height = 42;
                 obj.spacing = 16;
                 CHILD(label, title)
@@ -186,6 +187,7 @@ public:
                     CHILD(row_layout, buttons)
                     {
                         obj.layout().fill_width = true;
+                        obj.layout().fill_height = false;
                         obj.spacing = 12;
                         CHILD(button, normal)
                         {
@@ -540,6 +542,7 @@ public:
                             CHILD(row_layout, stack_actions)
                             {
                                 obj.layout().fill_width = true;
+                                obj.layout().fill_height = false;
                                 obj.spacing = 12;
                                 CHILD(button, push_page)
                                 {
@@ -690,6 +693,7 @@ public:
                     CHILD(row_layout, stretch_demo)
                     {
                         obj.layout().fill_width = true;
+                        obj.layout().fill_height = false;
                         obj.spacing = 10;
                         CHILD(button, first)
                         {
