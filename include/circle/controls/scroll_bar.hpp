@@ -1,12 +1,11 @@
 #pragma once
 
-#include <circle/color.hpp>
-#include <circle/item.hpp>
+#include <circle/controls/control.hpp>
 #include <circle/reactive/property.hpp>
 
 namespace circle {
 
-class scroll_bar : public item
+class scroll_bar : public control
 {
 public:
     enum orientation_t
@@ -30,10 +29,6 @@ public: /*properties*/
     property<float> minimum_size{0.05f};
     property<bool> active{false};
     property<bool> interactive{true};
-    property<bool> pressed{false};
-
-    property<circle::color> bar_color{argb(0x80ffffff)};
-    property<circle::color> bar_color_active{argb(0xc8ffffff)};
     property<unit> thickness{8};
 
 public:
@@ -44,6 +39,7 @@ public:
 protected:
     void on_event(const event& ev) override;
     void draw(gfx::context ctx) override;
+    void update_implicit_size() override;
 
 private:
     float visual_size() const;

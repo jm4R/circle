@@ -14,35 +14,41 @@ namespace circle {
 
 scroll_bar::scroll_bar()
 {
+    cursor = "pointer";
+    update_implicit_size();
+
+    redraw_on(orientation, policy, position, size, minimum_size, active,
+              interactive, thickness);
+}
+
+void scroll_bar::update_implicit_size()
+{
     implicit_width =
         BIND((orientation, o), (thickness, t), o == vertical ? t : unit{0});
     implicit_height =
         BIND((orientation, o), (thickness, t), o == horizontal ? t : unit{0});
-
-    redraw_on(orientation, policy, position, size, minimum_size,
-              active, interactive, pressed, thickness);
-    bar_color.value_changed() += [this] { invalidate(); redraw(); };
-    bar_color_active.value_changed() += [this] { invalidate(); redraw(); };
 }
 
 bool scroll_bar::is_mouse_target() const
 {
-    return interactive && policy != always_off;
+    return interactive && policy != always_off &&
+           control::is_mouse_target();
 }
 
 float scroll_bar::visual_size() const
 {
-    return std::max(static_cast<float>(*minimum_size),
-                    static_cast<float>(*size));
+    const float logical = std::clamp(*size, 0.0f, 1.0f);
+    const float minimum = std::clamp(*minimum_size, 0.0f, 1.0f);
+    return std::max(logical, minimum);
 }
 
 float scroll_bar::visual_position() const
 {
-    const float raw_size = static_cast<float>(*size);
+    const float raw_size = std::clamp(*size, 0.0f, 1.0f);
     if (raw_size >= 1.0f)
         return 0.0f;
     const float vs = visual_size();
-    const float raw_pos = static_cast<float>(*position);
+    const float raw_pos = std::clamp(*position, 0.0f, 1.0f - raw_size);
     // Map position [0, 1-raw_size] to visual [0, 1-vs]
     const float scale = (1.0f - vs) / (1.0f - raw_size);
     return std::clamp(raw_pos * scale, 0.0f, 1.0f - vs);
@@ -50,12 +56,17 @@ float scroll_bar::visual_position() const
 
 void scroll_bar::on_event(const event& ev)
 {
-    if (ev.type != event_type::sdl || !interactive || policy == always_off)
+    if (ev.type != event_type::sdl)
+        return;
+
+    control::on_event(ev);
+    if (!effectively_enabled() || !interactive || policy == always_off)
         return;
 
     const bool is_vertical = (*orientation == vertical);
 
-    if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_DOWN)
+    if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+        ev.sdl->button.button == SDL_BUTTON_LEFT)
     {
         const float mx = ev.sdl->button.x;
         const float my = ev.sdl->button.y;
@@ -92,7 +103,8 @@ void scroll_bar::on_event(const event& ev)
         const float local = is_vertical ? ly : lx;
         update_position_from_thumb(local, track);
     }
-    else if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_UP)
+    else if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_UP &&
+             ev.sdl->button.button == SDL_BUTTON_LEFT)
     {
         pressed = false;
         active = false;
@@ -107,7 +119,7 @@ void scroll_bar::update_position_from_thumb(float local, float track)
     if (available <= 0.0f)
         return;
     const float normalized = (local - drag_offset_) / available;
-    const float raw_size = static_cast<float>(*size);
+    const float raw_size = std::clamp(*size, 0.0f, 1.0f);
     if (raw_size < 1.0f)
     {
         const float max_pos = 1.0f - raw_size;
@@ -147,8 +159,12 @@ void scroll_bar::draw(gfx::context ctx)
         thumb_rect = SkRect::MakeXYWH(thumb_start, ly, thumb_len, th);
     }
 
+    const auto palette = resolved_theme();
+    auto c = (*pressed || *active) ? palette.foreground
+                                   : palette.foreground_muted;
+    c.a = (*pressed || *active) ? 0xc8 : 0x80;
+
     SkPaint paint;
-    const auto c = (*pressed || *active) ? *bar_color_active : *bar_color;
     paint.setColor(SkColorSetARGB(gfx::apply_opacity(c.a, ctx.opacity),
                                   c.r, c.g, c.b));
     paint.setAntiAlias(true);

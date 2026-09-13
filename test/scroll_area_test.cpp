@@ -1,9 +1,14 @@
 #include <circle/controls/scroll_area.hpp>
 #include <circle/controls/scroll_bar.hpp>
+#include <circle/controls/control.hpp>
 
 #include <catch2/catch.hpp>
 
+#include <type_traits>
+
 using namespace circle;
+
+static_assert(std::is_base_of_v<control, scroll_bar>);
 
 TEST_CASE("scroll_bar publishes thickness as its cross-axis implicit size")
 {
@@ -39,4 +44,16 @@ TEST_CASE("scroll_area keeps its bars sized when thickness changes")
 
     h_bar->thickness = 16;
     REQUIRE(h_bar->height == 16);
+}
+
+TEST_CASE("scroll bar respects enabled state")
+{
+    auto bar = make_ptr<scroll_bar>();
+    REQUIRE(bar->is_mouse_target());
+
+    bar->enabled = false;
+    REQUIRE_FALSE(bar->is_mouse_target());
+
+    bar->enabled = true;
+    REQUIRE(bar->is_mouse_target());
 }

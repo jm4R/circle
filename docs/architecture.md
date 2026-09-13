@@ -97,7 +97,6 @@ object
 │   ├── flickable
 │   │   └── list_view_base
 │   │       └── list_view<T>
-│   ├── scroll_bar
 │   ├── scroll_area
 │   ├── repeater<T>
 │   ├── window_content_item
@@ -1414,7 +1413,7 @@ item
 │   │   └── tab_button
 │   ├── text_field
 │   │   └── password_field
-│   ├── slider / progress_bar / scroll_indicator
+│   ├── slider / progress_bar / scroll_indicator / scroll_bar
 │   ├── spin_box / double_spin_box / combo_box
 │   ├── separator / group_box / tab_bar / stack_view
 │   └── popup
@@ -1502,6 +1501,11 @@ than the logical size. The control paints directly through Skia using the
 window theme. QML attached `ScrollIndicator.horizontal` and
 `ScrollIndicator.vertical` remain missing: adding them requires a reusable
 attached-property ownership mechanism and observable Flickable movement state.
+
+The interactive scroll_bar counterpart derives from control. Its thumb uses
+the window theme's semantic foreground colors, becomes stronger while active
+or pressed, and remains customizable through the window theme. It deliberately
+paints no track, matching the minimal default style used by scroll_indicator.
 
 ### QML API compatibility and unresolved design decisions
 
