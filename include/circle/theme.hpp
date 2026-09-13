@@ -33,6 +33,13 @@ struct theme
     unit slider_thumb_size{18};
     unit popup_item_height{32};
     int control_font_size{14};
+
+    // Motion is part of the visual style, not the logical control state.
+    // Set animations_enabled to false for a reduced-motion theme.
+    bool animations_enabled{true};
+    int short_animation_duration{100};
+    int medium_animation_duration{180};
+    int progress_animation_duration{1000};
 };
 
 bool operator==(const theme& lhs, const theme& rhs) noexcept;
