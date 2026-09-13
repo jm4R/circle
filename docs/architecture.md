@@ -1379,6 +1379,7 @@ customized theme can be made without subclassing:
 auto compact = dark_theme();
 compact.control_height = 30;
 compact.accent = 0xe36a2e;
+compact.animations_enabled = false; // reduced-motion variant
 window.theme = compact;
 ```
 
@@ -1387,6 +1388,29 @@ frame. Adding or moving a subtree into a window sends the same notification,
 so controls update their implicit geometry and paint from the destination
 window. There is no process-global control theme; separate windows may use
 different themes.
+
+### Control motion
+
+Control animation is a style concern, matching Qt Quick Controls: logical
+state changes immediately, while the style may interpolate its visual
+representation. The window theme therefore carries `animations_enabled` and
+short, medium, and indeterminate-progress duration tokens. Both built-in
+themes enable motion by default. A custom reduced-motion theme sets
+`animations_enabled = false`; controls then settle directly at their target
+appearance and do not leave background animation timers running. Non-positive
+durations have the same effect for the corresponding transition.
+
+The default Circle style animates the Switch thumb, the CheckBox check mark,
+the RadioButton dot, and the indeterminate ProgressBar segment. Directly
+manipulated values (Slider and ScrollBar position) deliberately track the
+pointer without lag, and ordinary button/field hover and press colors remain
+immediate. This is consistent with QML's style-dependent model: for example,
+the Basic style minimizes transitions, while Material adds indicator color,
+scale, and ripple effects. Color interpolation and ripples remain outside the
+default style until Circle gains animation support for non-`unit` values and a
+reusable ripple primitive. Popup enter/exit and StackView page transitions are
+also deferred because they require transition-aware lifetime/navigation state,
+not merely a paint-time interpolation.
 
 ### Window scene and overlays
 

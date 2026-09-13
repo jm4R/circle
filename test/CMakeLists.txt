@@ -85,6 +85,14 @@ target_link_libraries(circle-animation-memory-test PRIVATE circle::core)
 add_test(NAME animation-memory COMMAND circle-animation-memory-test)
 set_tests_properties(animation-memory PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
 
+add_executable(circle-control-animation-window-test
+    control_animation_window_test.cpp)
+target_link_libraries(circle-control-animation-window-test PRIVATE circle::core)
+add_test(NAME control-animation-window COMMAND
+    circle-control-animation-window-test)
+set_tests_properties(control-animation-window PROPERTIES
+    ENVIRONMENT "CIRCLE_RENDERER=raster;SDL_VIDEODRIVER=dummy")
+
 # Explicit integration target: requires a working OpenGL display, not a dummy driver.
 add_executable(circle-gpu-test gpu_test.cpp main_test.cpp)
 target_include_directories(circle-gpu-test PRIVATE ${PROJECT_SOURCE_DIR}/src)

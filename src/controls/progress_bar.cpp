@@ -22,6 +22,7 @@ progress_bar::progress_bar()
     value.value_changed() += range_changed;
     indeterminate.value_changed() +=
         [this] { update_indeterminate_animation(); };
+    visible.value_changed() += [this] { update_indeterminate_animation(); };
     update_position();
     update_implicit_size();
 }
@@ -56,11 +57,16 @@ void progress_bar::update_position()
 
 void progress_bar::update_indeterminate_animation()
 {
-    if (!*indeterminate)
+    const auto palette = resolved_theme();
+    const bool animate = palette.animations_enabled &&
+                         palette.progress_animation_duration > 0;
+    if (!*indeterminate || !*visible || !animate)
     {
         if (animation_timer_)
             animation_timer_->stop();
-        animation_phase_ = 0;
+        // Keep a static centered segment in reduced-motion mode so the
+        // indeterminate state remains visually distinct without movement.
+        animation_phase_ = *indeterminate ? 0.5f : 0;
         redraw();
         return;
     }
@@ -77,12 +83,19 @@ void progress_bar::update_indeterminate_animation()
         animation_timer_->interval = 16;
         animation_timer_->repeat = true;
         animation_timer_->triggered.connect([this] {
-            if (!*indeterminate || !window())
+            const auto palette = resolved_theme();
+            if (!*indeterminate || !*visible || !window() ||
+                !palette.animations_enabled ||
+                palette.progress_animation_duration <= 0)
             {
                 animation_timer_->stop();
                 return;
             }
-            animation_phase_ = std::fmod(animation_phase_ + 0.016f, 1.0f);
+            animation_phase_ = std::fmod(
+                animation_phase_ +
+                    static_cast<unit>(*animation_timer_->interval) /
+                        palette.progress_animation_duration,
+                1.0f);
             redraw();
         });
     }

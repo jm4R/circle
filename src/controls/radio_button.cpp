@@ -1,5 +1,10 @@
 #include <circle/controls/radio_button.hpp>
 
+#include <circle/application.hpp>
+#include <circle/behavior.hpp>
+#include <circle/easing.hpp>
+#include <circle/number_animation.hpp>
+
 #include "private/control_paint.hpp"
 
 #include <include/core/SkCanvas.h>
@@ -12,11 +17,34 @@ namespace circle {
 radio_button::radio_button()
 {
     checkable = true;
+    auto animation = make_ptr<number_animation>();
+    animation->easing = easing::out_cubic;
+    indicator_behavior_ =
+        &behavior_on(indicator_progress_, std::move(animation));
+    update_motion();
     checked.value_changed() += [this](bool value) {
+        indicator_progress_ = value ? 1 : 0;
         if (value)
             enforce_exclusive();
     };
+    redraw_on(indicator_progress_);
     update_implicit_size();
+}
+
+void radio_button::update_motion()
+{
+    const auto palette = resolved_theme();
+    indicator_behavior_->animation().duration =
+        palette.short_animation_duration;
+    indicator_behavior_->enabled =
+        window() && app && palette.animations_enabled &&
+        palette.short_animation_duration > 0;
+}
+
+void radio_button::on_theme_changed()
+{
+    control::on_theme_changed();
+    update_motion();
 }
 
 bool radio_button::next_check_state() const
@@ -60,9 +88,10 @@ void radio_button::draw(gfx::context ctx)
     detail::stroke_rounded_rect(ctx, 0, y, size, size, size * 0.5f,
                                 focus && active ? 2 : palette.border_width,
                                 focus && active ? palette.focus : palette.border);
-    if (checked)
+    const float progress = std::clamp(*indicator_progress_, 0.0f, 1.0f);
+    if (progress > 0)
     {
-        const float dot = size * 0.48f;
+        const float dot = size * 0.48f * progress;
         detail::fill_rounded_rect(ctx, (size - dot) * 0.5f,
                                   y + (size - dot) * 0.5f, dot, dot,
                                   dot * 0.5f,

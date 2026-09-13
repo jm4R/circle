@@ -1,5 +1,10 @@
 #include <circle/controls/check_box.hpp>
 
+#include <circle/application.hpp>
+#include <circle/behavior.hpp>
+#include <circle/easing.hpp>
+#include <circle/number_animation.hpp>
+
 #include "private/control_paint.hpp"
 
 #include <include/core/SkCanvas.h>
@@ -13,7 +18,32 @@ namespace circle {
 check_box::check_box()
 {
     checkable = true;
+    auto animation = make_ptr<number_animation>();
+    animation->easing = easing::out_cubic;
+    indicator_behavior_ =
+        &behavior_on(indicator_progress_, std::move(animation));
+    update_motion();
+    checked.value_changed() += [this](bool value) {
+        indicator_progress_ = value ? 1 : 0;
+    };
+    redraw_on(indicator_progress_);
     update_implicit_size();
+}
+
+void check_box::update_motion()
+{
+    const auto palette = resolved_theme();
+    indicator_behavior_->animation().duration =
+        palette.short_animation_duration;
+    indicator_behavior_->enabled =
+        window() && app && palette.animations_enabled &&
+        palette.short_animation_duration > 0;
+}
+
+void check_box::on_theme_changed()
+{
+    control::on_theme_changed();
+    update_motion();
 }
 
 void check_box::update_implicit_size()
@@ -40,7 +70,8 @@ void check_box::draw(gfx::context ctx)
                                 focus && active ? 2 : palette.border_width,
                                 focus && active ? palette.focus : palette.border);
 
-    if (checked && ctx.canvas)
+    const float progress = std::clamp(*indicator_progress_, 0.0f, 1.0f);
+    if (progress > 0 && ctx.canvas)
     {
         SkPathBuilder builder;
         builder.moveTo(size * 0.22f, y + size * 0.52f);
@@ -55,7 +86,12 @@ void check_box::draw(gfx::context ctx)
         const auto ink = active ? color{0xffffff} : palette.foreground_disabled;
         paint.setColor(SkColorSetARGB(gfx::apply_opacity(ink.a, ctx.opacity),
                                       ink.r, ink.g, ink.b));
+        ctx.canvas->save();
+        ctx.canvas->translate(size * 0.5f, y + size * 0.5f);
+        ctx.canvas->scale(progress, progress);
+        ctx.canvas->translate(-size * 0.5f, -(y + size * 0.5f));
         ctx.canvas->drawPath(builder.detach(), paint);
+        ctx.canvas->restore();
     }
 
     detail::draw_left_text(
