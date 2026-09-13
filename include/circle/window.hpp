@@ -52,6 +52,10 @@ private:
     void on_mouse_press(const event& ev);
     void on_mouse_release(const event& ev);
     void on_mouse_wheel(const event& ev);
+    void begin_pointer_handlers(const event& ev, float scene_x,
+                                float scene_y);
+    void update_pointer_handlers(const event& ev, bool releasing);
+    bool request_exclusive(pointer_handler& candidate);
     void on_resized(int w, int h);
     void set_focus(item* new_focus);
     item* focused_item() { return focused_item_.get(); }
@@ -65,6 +69,8 @@ private:
     item_ptr focused_item_;
     item_ptr mouse_grab_;
     item_ptr hovered_mouse_area_;
+    std::vector<tracking_ptr<pointer_handler>> pointer_grabs_;
+    tracking_ptr<pointer_handler> exclusive_pointer_grab_;
 
     friend class ::circle::application;
     friend class ::circle::item;

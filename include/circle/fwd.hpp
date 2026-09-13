@@ -12,6 +12,7 @@ class shortcut;
 class rectangular_shadow;
 class window;
 class object;
+class pointer_handler;
 
 using unit = float;
 

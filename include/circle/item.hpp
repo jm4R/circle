@@ -17,6 +17,7 @@ class SkMatrix;
 namespace circle {
 
 class item;
+class pointer_handler;
 using item_ptr = tracking_ptr<item>;
 
 class item : public object
@@ -186,6 +187,7 @@ protected:
 private:
     friend class anchors;
     friend class item_layer;
+    friend class pointer_handler;
     friend class window;
     std::uint64_t visual_revision_{1};
     std::uint64_t content_revision_{1};
@@ -194,6 +196,7 @@ private:
     mutable std::unique_ptr<circle::layout_attached> layout_;
     std::vector<ptr<item>> owning_items_;
     std::vector<item_ptr> children_;
+    std::vector<tracking_ptr<pointer_handler>> pointer_handlers_;
     bool children_dirty_{false};
     bool polish_needed_{false};
 
@@ -201,6 +204,11 @@ private:
     std::pair<float, float> origin_offset() const;
     std::pair<float, float> to_local(float parent_x, float parent_y) const;
     bool contains_local(float local_x, float local_y) const;
+    void register_pointer_handler(pointer_handler* handler);
+    void unregister_pointer_handler(pointer_handler* handler);
+    void collect_pointer_handlers(
+        float parent_x, float parent_y,
+        std::vector<tracking_ptr<pointer_handler>>& handlers);
     void recalculate_children_rect();
     void notify_theme_changed();
     void polish_subtree();

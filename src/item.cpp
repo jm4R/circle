@@ -1,5 +1,7 @@
 #include <circle/item.hpp>
 
+#include <circle/pointer_handler.hpp>
+
 #include <circle/window.hpp>
 
 #include <include/core/SkCanvas.h>
@@ -437,6 +439,51 @@ bool item::contains_point(float abs_x, float abs_y) const
 bool item::is_mouse_target() const
 {
     return false;
+}
+
+void item::register_pointer_handler(pointer_handler* handler)
+{
+    pointer_handlers_.erase(
+        std::remove_if(pointer_handlers_.begin(), pointer_handlers_.end(),
+                       [](const auto& entry) { return !entry; }),
+        pointer_handlers_.end());
+    pointer_handlers_.push_back(pointer_handler::tracking_from(handler));
+}
+
+void item::unregister_pointer_handler(pointer_handler* handler)
+{
+    for (auto& entry : pointer_handlers_)
+    {
+        if (entry.get() == handler)
+            entry = {};
+    }
+}
+
+void item::collect_pointer_handlers(
+    float parent_x, float parent_y,
+    std::vector<tracking_ptr<pointer_handler>>& handlers)
+{
+    if (!visible)
+        return;
+
+    const auto [lx, ly] = to_local(parent_x, parent_y);
+    if (clip && !contains_local(lx, ly))
+        return;
+
+    ensure_polished();
+    cleanup_children();
+
+    const auto [cx, cy] = to_children_space(lx, ly);
+    for (auto it = children_.rbegin(); it != children_.rend(); ++it)
+        (*it)->collect_pointer_handlers(cx, cy, handlers);
+
+    const auto scene = map_to_window(lx, ly);
+    for (auto& handler : pointer_handlers_)
+    {
+        if (handler &&
+            handler->accepts_initial_point(scene.first, scene.second))
+            handlers.push_back(handler);
+    }
 }
 
 item* item::find_mouse_target(float parent_x, float parent_y)

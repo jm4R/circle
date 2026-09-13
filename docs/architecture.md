@@ -313,6 +313,32 @@ instead of walking accumulated absolute coordinates:
   single tree walk correctly accounts for every ancestor's scale, rotation, origin, and
   (for `flickable`) scroll offset.
 
+**Pointer handlers:**
+
+`pointer_handler` is a non-visual `object` attached to an immutable scope
+`item` passed to its constructor. This constructor is the native C++ equivalent
+of declaring a QML pointer handler inside an Item: read-only `parent` identifies
+the event scope, while writable `target` initially points at the same item and
+may later be reassigned independently.
+
+Pointer handlers do not participate in `find_mouse_target()`. On a press,
+`window` performs a separate transform-correct traversal and collects every
+enabled handler whose parent bounds (plus `margin`) contain the point. This
+keeps handlers on overlapping items observable and prevents a non-visual
+handler from blocking an existing `mouse_area` or control. Accepted handlers
+are retained as non-owning `tracking_ptr`s for the gesture, so motion and
+release continue outside the original bounds without extending handler
+lifetime.
+
+Passive grabs coexist with the classic item grab and with an exclusive handler.
+An exclusive handler can replace another exclusive handler only when its
+`grab_permissions` and the current handler's approval flags both allow it.
+`active` is read-only and true only for the exclusive grab; `grab_changed` and
+`canceled` expose transitions. Only SDL mouse events and one in-flight pointer
+sequence are normalized today; touch/multi-point routing, device and pointer
+type filters, cursor-shape overrides, and takeover from classic item grabs
+remain future extensions.
+
 ---
 
 ## 3. Visual Components

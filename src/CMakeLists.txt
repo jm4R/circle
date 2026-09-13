@@ -50,6 +50,7 @@ add_library(circle-core STATIC
     positioner.cpp
     progress_bar.cpp
     popup.cpp
+    pointer_handler.cpp
     rectangular_glow.cpp
     rectangular_shadow.cpp
     rectangle.cpp
@@ -137,6 +138,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/positioner.hpp
     ${circle_include_dir}/progress_bar.hpp
     ${circle_include_dir}/popup.hpp
+    ${circle_include_dir}/pointer_handler.hpp
     ${circle_include_dir}/rectangular_glow.hpp
     ${circle_include_dir}/rectangular_shadow.hpp
     ${circle_include_dir}/rectangle.hpp

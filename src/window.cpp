@@ -2,6 +2,7 @@
 
 #include <circle/application.hpp>
 #include <circle/reactive/bind.hpp>
+#include <circle/pointer_handler.hpp>
 
 #include "private/gfx.hpp"
 #include <circle/shader_effect_source.hpp>
@@ -341,6 +342,7 @@ void window::on_mouse_motion(const event& ev)
         cursor_name = new_hover->cursor.get().c_str();
     }
     set_cursor(cursor_name);
+    update_pointer_handlers(ev, false);
 }
 
 void window::on_mouse_press(const event& ev)
@@ -352,6 +354,7 @@ void window::on_mouse_press(const event& ev)
         target->on_event(ev);
         mouse_grab_ = item::tracking_from(target);
     }
+    begin_pointer_handlers(ev, ev.sdl->button.x, ev.sdl->button.y);
 }
 
 void window::on_mouse_release(const event& ev)
@@ -361,6 +364,116 @@ void window::on_mouse_release(const event& ev)
         mouse_grab_->on_event(ev);
         mouse_grab_ = {};
     }
+    update_pointer_handlers(ev, true);
+}
+
+void window::begin_pointer_handlers(const event& ev, float scene_x,
+                                    float scene_y)
+{
+    exclusive_pointer_grab_ = {};
+    if (!pointer_grabs_.empty())
+    {
+        for (auto& handler : pointer_grabs_)
+        {
+            if (handler)
+                handler->cancel_grab();
+        }
+        pointer_grabs_.clear();
+    }
+
+    std::vector<pointer_handler_ptr> candidates;
+    scene_item_->collect_pointer_handlers(scene_x, scene_y, candidates);
+    for (auto& handler : candidates)
+    {
+        if (!handler)
+            continue;
+
+        const auto result = handler->deliver(ev);
+        if (result == pointer_handler::event_result::grab_passive)
+        {
+            handler->set_grab(pointer_handler::grab_state::passive);
+            pointer_grabs_.push_back(handler);
+        }
+        else if (result ==
+                 pointer_handler::event_result::grab_exclusive)
+        {
+            if (request_exclusive(*handler))
+                pointer_grabs_.push_back(handler);
+        }
+    }
+}
+
+void window::update_pointer_handlers(const event& ev, bool releasing)
+{
+    std::vector<pointer_handler_ptr> survivors;
+
+    for (auto& handler : pointer_grabs_)
+    {
+        if (!handler ||
+            handler->grab_state_ == pointer_handler::grab_state::none)
+            continue;
+
+        const auto result = handler->deliver(ev);
+        if (releasing ||
+            result == pointer_handler::event_result::release)
+        {
+            handler->release_grab();
+            continue;
+        }
+        if (result == pointer_handler::event_result::grab_exclusive)
+            request_exclusive(*handler);
+
+        if (handler->grab_state_ != pointer_handler::grab_state::none)
+            survivors.push_back(handler);
+    }
+
+    survivors.erase(
+        std::remove_if(survivors.begin(), survivors.end(),
+                       [](const auto& handler) {
+                           return !handler ||
+                                  handler->grab_state_ ==
+                                      pointer_handler::grab_state::none;
+                       }),
+        survivors.end());
+    pointer_grabs_ = std::move(survivors);
+    if (releasing || !exclusive_pointer_grab_ ||
+        exclusive_pointer_grab_->grab_state_ ==
+            pointer_handler::grab_state::none)
+        exclusive_pointer_grab_ = {};
+}
+
+bool window::request_exclusive(pointer_handler& candidate)
+{
+    auto* current = exclusive_pointer_grab_.get();
+    if (!current)
+    {
+        candidate.set_grab(pointer_handler::grab_state::exclusive_grab);
+        exclusive_pointer_grab_ =
+            pointer_handler::tracking_from(&candidate);
+        return true;
+    }
+    if (current == &candidate)
+        return true;
+
+    const bool same_type = typeid(*current) == typeid(candidate);
+    const auto take_permission =
+        same_type
+            ? pointer_handler::can_take_over_from_handlers_of_same_type
+            : pointer_handler::can_take_over_from_handlers_of_different_type;
+    const auto approve_permission =
+        same_type
+            ? pointer_handler::approves_take_over_by_handlers_of_same_type
+            : pointer_handler::approves_take_over_by_handlers_of_different_type;
+
+    if ((*candidate.grab_permissions & take_permission) == 0 ||
+        (*current->grab_permissions & approve_permission) == 0)
+        return false;
+
+    current->cancel_grab();
+    candidate.set_grab(pointer_handler::grab_state::exclusive_grab);
+    exclusive_pointer_grab_ =
+        pointer_handler::tracking_from(&candidate);
+    return true;
 }
 
 void window::on_mouse_wheel(const event& ev)
