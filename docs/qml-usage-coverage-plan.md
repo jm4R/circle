@@ -55,7 +55,7 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 | ShaderEffect | none | **missing**; `shader_effect_source` only captures input and is not a programmable effect. |
 | Shortcut | `shortcut` | **partial**: window/application contexts, text chords, alternatives, auto-repeat and ambiguity work; StandardKey, multi-stroke sequences and native text translation are missing. |
 | TapHandler | `tap_handler` | **partial**: passive/exclusive gesture policies, mouse button and modifier filters, point/press/tap state, multi-tap and long press work; device filters, per-frame `time_held` and `exclusive_signals` are missing. |
-| DragHandler | none | **missing**: the independent pointer-handler foundation and grab arbitration exist, but no drag recognizer or target translation API does. |
+| DragHandler | `drag_handler` | **partial**: mouse threshold recognition, exclusive grabbing, target/null translations, axis constraints and snap modes work; multi-point/device filters, velocity and attached drag-and-drop remain missing. |
 
 ### QtQuick.Controls
 
@@ -120,11 +120,12 @@ to split it further.
 3. **Size-negotiating layouts (linear complete):** attached `item::layout()`
    metadata and the separate `row_layout` / `column_layout` engines are
    complete. A future `grid_layout` can consume the already-present grid fields.
-4. **Input routing (shortcut and tap core complete):** application/window
+4. **Input routing (shortcut and pointer core complete):** application/window
    `shortcut` dispatch and independent pointer-handler routing with explicit
    grab arbitration are implemented. `tap_handler` provides the ordinary
-   mouse gesture policies and signals. Add `drag_handler`; extend key routing
-   only after priority and forwarding semantics are defined.
+   mouse gesture policies and signals; `drag_handler` adds threshold-based
+   translation, target/null operation, axis constraints and snap modes. Extend
+   key routing only after priority and forwarding semantics are defined.
 5. **Missing platform/control surface:** the standalone non-interactive
    `scroll_indicator` and observable per-window `screen` information are
    complete; add attached Flickable integration and the remaining

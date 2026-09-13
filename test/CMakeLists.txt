@@ -50,6 +50,11 @@ target_link_libraries(circle-popup-window-test PRIVATE circle::core)
 add_test(NAME popup-window COMMAND circle-popup-window-test)
 set_tests_properties(popup-window PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
 
+add_executable(circle-drag-handler-window-test drag_handler_window_test.cpp)
+target_link_libraries(circle-drag-handler-window-test PRIVATE circle::core)
+add_test(NAME drag-handler-window COMMAND circle-drag-handler-window-test)
+set_tests_properties(drag-handler-window PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+
 add_executable(circle-tap-handler-window-test tap_handler_window_test.cpp)
 target_link_libraries(circle-tap-handler-window-test PRIVATE circle::core)
 add_test(NAME tap-handler-window COMMAND circle-tap-handler-window-test)

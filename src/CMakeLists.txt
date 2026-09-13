@@ -10,6 +10,7 @@ add_library(circle-core STATIC
     control.cpp
     dialog.cpp
     double_spin_box.cpp
+    drag_handler.cpp
     application.cpp
     color.cpp
     column.cpp
@@ -94,6 +95,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/dialog.hpp
     ${circle_include_dir}/detail/spin_box_control.hpp
     ${circle_include_dir}/double_spin_box.hpp
+    ${circle_include_dir}/drag_handler.hpp
     ${circle_include_dir}/animation_driver.hpp
     ${circle_include_dir}/behavior.hpp
     ${circle_include_dir}/application.hpp

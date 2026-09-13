@@ -351,6 +351,23 @@ and updates `time_held` on pointer delivery and the long-press timeout rather
 than once per rendered frame. Device/pointer-type filtering and Qt 6.5
 `exclusive_signals` remain missing.
 
+`drag_handler` begins with a passive grab and requests an exclusive grab after
+the enabled-axis distance exceeds `drag_threshold`. Its writable `target`
+defaults to the handler parent, may reference another item or be null, and is
+translated in the target parent coordinate system so ancestor transforms and
+flickable offsets do not distort pointer deltas. Read-only `centroid` and
+`active_translation`, writable `persistent_translation`, per-axis enable/range
+constraints and delta signals, and the four QML snap modes form the supported
+API subset. A null target leaves geometry unchanged while still accumulating
+translations. Persistent translation intentionally remains writable and moves
+the current target by the assigned delta.
+
+The handler currently recognizes one mouse point. Multi-point centroid and
+velocity calculation, accepted device/pointer-type filters, axis momentum, and
+the separate QML attached `Drag` data-transfer API are not implemented. The
+general "drag and drop" gap below refers to that data-transfer API, not to
+pointer-driven target translation.
+
 ---
 
 ## 3. Visual Components

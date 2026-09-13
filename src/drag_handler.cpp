@@ -1,0 +1,320 @@
+#include <circle/drag_handler.hpp>
+
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_mouse.h>
+
+#include <algorithm>
+#include <cmath>
+
+namespace circle {
+
+namespace {
+
+unit constrained(unit value, const drag_axis& axis)
+{
+    const auto lower = std::min(*axis.minimum, *axis.maximum);
+    const auto upper = std::max(*axis.minimum, *axis.maximum);
+    return std::clamp(value, lower, upper);
+}
+
+} // namespace
+
+void drag_axis::set_active_value(unit value)
+{
+    const auto delta = value - *active_value_;
+    if (delta == 0)
+        return;
+    active_value_ = value;
+    active_value_changed(delta);
+}
+
+drag_handler::drag_handler(item& parent_item) : pointer_handler{parent_item}
+{
+    active.value_changed().connect([this] {
+        if (*active && pressed_ && !dragging_)
+            begin_drag();
+    });
+    persistent_translation.value_changed().connect(
+        [this] { apply_external_persistent_change(); });
+    target.value_changed().connect(
+        [this] { applied_persistent_ = *persistent_translation; });
+}
+
+bool drag_handler::accepts_press(const event& ev) const
+{
+    if (ev.sdl->type != SDL_EVENT_MOUSE_BUTTON_DOWN)
+        return false;
+
+    const auto button_mask = SDL_BUTTON_MASK(ev.sdl->button.button);
+    if ((*accepted_buttons & button_mask) == 0)
+        return false;
+
+    if (*accepted_modifiers == any_modifier)
+        return true;
+    const auto modifiers =
+        static_cast<std::uint32_t>(SDL_GetModState());
+    return modifiers == *accepted_modifiers;
+}
+
+circle::point drag_handler::pointer_in_target_space(
+    circle::point scene) const
+{
+    const auto target_item = *target;
+    const item* coordinate_space = nullptr;
+    if (target_item && target_item->parent)
+        coordinate_space = target_item->parent.get();
+    else if (!target_item && parent)
+        coordinate_space = parent.get();
+
+    if (!coordinate_space)
+        return scene;
+
+    const auto local =
+        coordinate_space->map_to_local(scene.x, scene.y);
+    return {local.first, local.second};
+}
+
+bool drag_handler::target_is_descendant_of_parent() const
+{
+    const auto target_item = *target;
+    if (!target_item || !parent || target_item == parent)
+        return false;
+
+    for (auto* current = target_item->parent.get(); current;
+         current = current->parent.get())
+    {
+        if (current == parent.get())
+            return true;
+    }
+    return false;
+}
+
+bool drag_handler::should_snap() const
+{
+    if (!*target)
+        return false;
+
+    switch (*snap_mode)
+    {
+    case snap_mode_t::no_snap:
+        return false;
+    case snap_mode_t::snap_auto:
+        return press_was_outside_target_ &&
+               target_is_descendant_of_parent();
+    case snap_mode_t::snap_when_pressed_outside_target:
+        return press_was_outside_target_;
+    case snap_mode_t::snap_always:
+        return true;
+    }
+    return false;
+}
+
+void drag_handler::begin_press(const event& ev)
+{
+    pressed_ = true;
+    dragging_ = false;
+    pressed_button_ = ev.sdl->button.button;
+    press_scene_ = {ev.sdl->button.x, ev.sdl->button.y};
+    pending_point_ = make_point(ev, press_scene_);
+    centroid_ = pending_point_;
+    remember_point(pending_point_);
+
+    const auto target_item = *target;
+    press_was_outside_target_ =
+        target_item &&
+        !target_item->contains_point(press_scene_.x, press_scene_.y);
+}
+
+void drag_handler::begin_drag()
+{
+    dragging_ = true;
+    activation_position_ =
+        pointer_in_target_space(pending_point_.scene_position);
+    const auto target_item = *target;
+    target_start_ = target_item
+                        ? circle::point{*target_item->x, *target_item->y}
+                        : circle::point{};
+    persistent_start_ = *persistent_translation;
+    snap_translation_ = {};
+    x_axis.set_active_value(0);
+    y_axis.set_active_value(0);
+    active_translation_ = circle::point{};
+
+    if (should_snap())
+    {
+        auto desired = target_start_;
+        if (*x_axis.enabled)
+            desired.x =
+                activation_position_.x - *target_item->width / 2;
+        if (*y_axis.enabled)
+            desired.y =
+                activation_position_.y - *target_item->height / 2;
+        desired.x = *x_axis.enabled ? constrained(desired.x, x_axis)
+                                    : target_start_.x;
+        desired.y = *y_axis.enabled ? constrained(desired.y, y_axis)
+                                    : target_start_.y;
+        snap_translation_ = {desired.x - target_start_.x,
+                             desired.y - target_start_.y};
+        x_axis.set_active_value(snap_translation_.x);
+        y_axis.set_active_value(snap_translation_.y);
+        active_translation_ = snap_translation_;
+        update_persistent(
+            {persistent_start_.x + snap_translation_.x,
+             persistent_start_.y + snap_translation_.y});
+    }
+}
+
+void drag_handler::update_drag(const event& ev)
+{
+    const auto current_point = make_point(ev, press_scene_);
+    pending_point_ = current_point;
+    centroid_ = current_point;
+    remember_point(current_point);
+
+    const auto current =
+        pointer_in_target_space(current_point.scene_position);
+    const circle::point pointer_delta{
+        current.x - activation_position_.x,
+        current.y - activation_position_.y};
+
+    circle::point translation;
+    if (*target)
+    {
+        auto desired = target_start_;
+        if (*x_axis.enabled)
+            desired.x += snap_translation_.x + pointer_delta.x;
+        if (*y_axis.enabled)
+            desired.y += snap_translation_.y + pointer_delta.y;
+        desired.x = *x_axis.enabled ? constrained(desired.x, x_axis)
+                                    : target_start_.x;
+        desired.y = *y_axis.enabled ? constrained(desired.y, y_axis)
+                                    : target_start_.y;
+        translation = {desired.x - target_start_.x,
+                       desired.y - target_start_.y};
+    }
+    else
+    {
+        translation = {
+            *x_axis.enabled ? pointer_delta.x : unit{0},
+            *y_axis.enabled ? pointer_delta.y : unit{0}};
+    }
+
+    x_axis.set_active_value(translation.x);
+    y_axis.set_active_value(translation.y);
+    active_translation_ = translation;
+    update_persistent({persistent_start_.x + translation.x,
+                       persistent_start_.y + translation.y});
+}
+
+void drag_handler::finish_drag(const event& ev)
+{
+    if (dragging_)
+        update_drag(ev);
+    pressed_ = false;
+    dragging_ = false;
+    pressed_button_ = 0;
+    reset_centroid();
+}
+
+void drag_handler::update_persistent(circle::point value)
+{
+    const circle::point delta{
+        value.x - applied_persistent_.x,
+        value.y - applied_persistent_.y};
+
+    changing_persistent_ = true;
+    persistent_translation = value;
+    changing_persistent_ = false;
+    applied_persistent_ = value;
+
+    auto target_item = *target;
+    if (target_item)
+    {
+        target_item->x = *target_item->x + delta.x;
+        target_item->y = *target_item->y + delta.y;
+    }
+}
+
+void drag_handler::apply_external_persistent_change()
+{
+    if (changing_persistent_)
+        return;
+
+    const auto value = *persistent_translation;
+    const circle::point delta{
+        value.x - applied_persistent_.x,
+        value.y - applied_persistent_.y};
+    applied_persistent_ = value;
+
+    auto target_item = *target;
+    if (target_item)
+    {
+        target_item->x = *target_item->x + delta.x;
+        target_item->y = *target_item->y + delta.y;
+    }
+}
+
+void drag_handler::reset_centroid()
+{
+    centroid_ = handler_point{};
+    pending_point_ = {};
+}
+
+pointer_handler::event_result drag_handler::handle_pointer_event(
+    const event& ev, const handler_point&)
+{
+    switch (ev.sdl->type)
+    {
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        if (!accepts_press(ev))
+            return event_result::ignore;
+        begin_press(ev);
+        return event_result::grab_passive;
+
+    case SDL_EVENT_MOUSE_MOTION:
+    {
+        if (!pressed_)
+            return event_result::release;
+
+        pending_point_ = make_point(ev, press_scene_);
+        centroid_ = pending_point_;
+        remember_point(pending_point_);
+        if (*active)
+        {
+            update_drag(ev);
+            return event_result::grab_exclusive;
+        }
+
+        const auto dx = *x_axis.enabled
+                            ? pending_point_.scene_position.x -
+                                  press_scene_.x
+                            : 0.0f;
+        const auto dy = *y_axis.enabled
+                            ? pending_point_.scene_position.y -
+                                  press_scene_.y
+                            : 0.0f;
+        if (std::hypot(dx, dy) <= std::max(0, *drag_threshold))
+            return event_result::grab_passive;
+        return event_result::grab_exclusive;
+    }
+
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+        if (!pressed_ || ev.sdl->button.button != pressed_button_)
+            return event_result::release;
+        finish_drag(ev);
+        return event_result::release;
+
+    default:
+        return event_result::ignore;
+    }
+}
+
+void drag_handler::handle_grab_canceled(const handler_point&)
+{
+    pressed_ = false;
+    dragging_ = false;
+    pressed_button_ = 0;
+    reset_centroid();
+}
+
+} // namespace circle
