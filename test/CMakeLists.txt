@@ -45,6 +45,11 @@ target_link_libraries(circle-test PRIVATE
 
 catch_discover_tests(circle-test)
 
+add_executable(circle-progress-bar-window-test progress_bar_window_test.cpp)
+target_link_libraries(circle-progress-bar-window-test PRIVATE circle::core)
+add_test(NAME progress-bar-window COMMAND circle-progress-bar-window-test)
+set_tests_properties(progress-bar-window PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+
 add_executable(circle-popup-window-test popup_window_test.cpp)
 target_link_libraries(circle-popup-window-test PRIVATE circle::core)
 add_test(NAME popup-window COMMAND circle-popup-window-test)

@@ -64,11 +64,13 @@ TEST_CASE("progress bar clamps and normalizes its value")
     bar.from = 10;
     bar.to = 20;
     bar.value = 15;
-    REQUIRE(bar.position() == Approx(0.5f));
+    REQUIRE(*bar.position == Approx(0.5f));
+    REQUIRE(*bar.visual_position == Approx(0.5f));
+    REQUIRE_FALSE(*bar.indeterminate);
 
     bar.value = 30;
     REQUIRE(bar.value == 20.0f);
-    REQUIRE(bar.position() == Approx(1.0f));
+    REQUIRE(*bar.position == Approx(1.0f));
 }
 
 TEST_CASE("progress bar supports reversed and degenerate ranges")
@@ -77,10 +79,20 @@ TEST_CASE("progress bar supports reversed and degenerate ranges")
     bar.from = 100;
     bar.to = 0;
     bar.value = 25;
-    REQUIRE(bar.position() == Approx(0.75f));
+    REQUIRE(*bar.position == Approx(0.75f));
 
     bar.to = 100;
-    REQUIRE(bar.position() == Approx(0.0f));
+    REQUIRE(*bar.position == Approx(0.0f));
+
+    int position_changes = 0;
+    bar.position.value_changed().connect(
+        [&] { ++position_changes; });
+    bar.from = 0;
+    REQUIRE(*bar.position == Approx(1.0f));
+    REQUIRE(position_changes == 1);
+
+    bar.indeterminate = true;
+    REQUIRE(*bar.indeterminate);
 }
 
 TEST_CASE("slider click and drag update a stepped value")

@@ -1445,9 +1445,14 @@ uses `text_edit::password_echo`, which masks Unicode code points without
 changing source byte offsets and prevents copying plaintext selections.
 
 `slider` and `progress_bar` use `from`, `to`, and `value`, including reversed
-ranges. Both clamp values into the range. Slider pointer and keyboard edits
-respect `step_size` (zero selects a continuous pointer value and a default
-keyboard step) and emit `moved` only for user-originated changes.
+ranges. Both clamp values into the range. ProgressBar publishes read-only
+`position` and `visual_position`; they are currently equal because inherited
+right-to-left mirroring is not yet part of `control`. Its `indeterminate` mode
+animates a clipped themed segment with a timer that starts only after the bar
+enters a window and stops when the mode is disabled or the item is detached.
+Slider pointer and keyboard edits respect `step_size` (zero selects a continuous
+pointer value and a default keyboard step) and emit `moved` only for
+user-originated changes.
 
 `combo_box` accepts a `std::vector<std::string>` model and exposes
 `current_index`, `current_text`, `popup_open`, and `activated(index)`. Its
@@ -1521,9 +1526,9 @@ QML-compatible:
 
 1. **Read-only reactive properties.** `property<T>` is publicly assignable, while
    QML exposes such members as `Control.hovered`, `Slider.position`,
-   `ProgressBar.position`, `ComboBox.currentText`, and visual-position values as
-   read-only. `stack_view` and `scroll_indicator` currently expose private
-   properties through const observable references, which is safe but repeated.
+   `ComboBox.currentText`, and visual-position values as read-only. `stack_view`,
+   `scroll_indicator`, and `progress_bar` currently expose private properties
+   through const observable references, which is safe but repeated.
    Add a public observable `read_only_property<T>` or property view
    with a private writer token. Do not approximate this with ordinary getter
    methods because that loses declarative observation. Afterward, move transient
@@ -1584,7 +1589,7 @@ QML-compatible:
 After those foundations, fill the remaining ordinary subset gaps: Button
 `flat`/`highlighted`; CheckBox `check_state`/`tristate`/`next_check_state`;
 Switch dragging plus read-only position values; Slider live/snap and visual
-position; ProgressBar indeterminate and visual position; ComboBox display, edit,
+position; ComboBox display, edit,
 highlight and model-role members; GroupBox label metrics; and TabBar position
 and attached metadata. These are implementation work, not reasons to invent
 alternative public names.

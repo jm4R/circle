@@ -64,7 +64,7 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 | Label | `label` | **partial** because the underlying text naming and metrics API are incomplete. |
 | Popup | `popup` | **partial**: overlay, modality and focus restoration exist; close policy and QML signal/property collisions remain unresolved. |
 | Dialog | `dialog` | **partial**: modal content and accept/reject work; standard buttons, header/footer and final result contract remain planned. |
-| ProgressBar | `progress_bar` | **partial**: determinate value works; read-only positions and indeterminate mode are missing. |
+| ProgressBar | `progress_bar` | **partial**: determinate and animated indeterminate modes plus read-only logical/visual positions work; inherited RTL mirroring is missing. |
 | ScrollIndicator | `scroll_indicator` | **partial**: the standalone non-interactive control, QML properties, visual metrics and theming exist; attached Flickable properties and movement integration are missing. |
 | SpinBox | `spin_box` | **ready** for the implemented integer subset; `double_spin_box` separately covers Qt 6 DoubleSpinBox. |
 | Overlay | `window::overlay` | **ready** as the native per-window overlay target; no attached singleton wrapper. |
@@ -129,8 +129,8 @@ to split it further.
 5. **Missing platform/control surface:** the standalone non-interactive
    `scroll_indicator` and observable per-window `screen` information are
    complete; add attached Flickable integration and the remaining
-   ordinary gaps in `progress_bar`, `tab_bar`, `dialog`, `popup`, `text`, and
-   `text_edit`.
+   ordinary gaps in `tab_bar`, `dialog`, `popup`, `text`, and `text_edit`;
+   `progress_bar` now has read-only positions and animated indeterminate mode.
 6. **Animation foundation:** introduce a common animation/action interface and
    group scheduling, then `sequential_animation`, `parallel_animation`,
    `property_action`, animator variants and anchor animation.
