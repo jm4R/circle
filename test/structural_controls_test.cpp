@@ -1,5 +1,5 @@
-#include <circle/group_box.hpp>
-#include <circle/separator.hpp>
+#include <circle/controls/group_box.hpp>
+#include <circle/controls/separator.hpp>
 
 #include <catch2/catch.hpp>
 

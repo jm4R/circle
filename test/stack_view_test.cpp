@@ -1,5 +1,5 @@
 #include <circle/rectangle.hpp>
-#include <circle/stack_view.hpp>
+#include <circle/controls/stack_view.hpp>
 
 #include <catch2/catch.hpp>
 

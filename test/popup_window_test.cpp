@@ -1,7 +1,7 @@
 #include <circle/application.hpp>
-#include <circle/button.hpp>
-#include <circle/dialog.hpp>
-#include <circle/popup.hpp>
+#include <circle/controls/button.hpp>
+#include <circle/controls/dialog.hpp>
+#include <circle/controls/popup.hpp>
 #include <circle/text_edit.hpp>
 #include <circle/window.hpp>
 

@@ -1,4 +1,4 @@
-#include <circle/scroll_indicator.hpp>
+#include <circle/controls/scroll_indicator.hpp>
 #include <circle/theme.hpp>
 
 #include <catch2/catch.hpp>

@@ -1,5 +1,5 @@
-#include <circle/scroll_area.hpp>
-#include <circle/scroll_bar.hpp>
+#include <circle/controls/scroll_area.hpp>
+#include <circle/controls/scroll_bar.hpp>
 
 #include <catch2/catch.hpp>
 

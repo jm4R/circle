@@ -1,6 +1,6 @@
 #include <circle/application.hpp>
 #include <circle/item.hpp>
-#include <circle/progress_bar.hpp>
+#include <circle/controls/progress_bar.hpp>
 #include <circle/timer.hpp>
 #include <circle/window.hpp>
 

@@ -1,5 +1,5 @@
-#include <circle/menu.hpp>
-#include <circle/tool_tip.hpp>
+#include <circle/controls/menu.hpp>
+#include <circle/controls/tool_tip.hpp>
 
 #include <catch2/catch.hpp>
 

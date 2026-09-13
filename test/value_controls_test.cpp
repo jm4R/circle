@@ -1,5 +1,5 @@
-#include <circle/progress_bar.hpp>
-#include <circle/slider.hpp>
+#include <circle/controls/progress_bar.hpp>
+#include <circle/controls/slider.hpp>
 
 #include <catch2/catch.hpp>
 

@@ -1,4 +1,4 @@
-#include <circle/dialog.hpp>
+#include <circle/controls/dialog.hpp>
 
 #include <catch2/catch.hpp>
 

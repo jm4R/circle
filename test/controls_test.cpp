@@ -1,7 +1,7 @@
-#include <circle/button.hpp>
-#include <circle/check_box.hpp>
-#include <circle/radio_button.hpp>
-#include <circle/switch_control.hpp>
+#include <circle/controls/button.hpp>
+#include <circle/controls/check_box.hpp>
+#include <circle/controls/radio_button.hpp>
+#include <circle/controls/switch_control.hpp>
 
 #include <catch2/catch.hpp>
 

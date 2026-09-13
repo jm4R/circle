@@ -1,0 +1,27 @@
+#pragma once
+
+#include <circle/controls/control.hpp>
+
+namespace circle {
+
+class group_box : public control
+{
+public: /*properties*/
+    property<std::string> title;
+    ptr<item> content_item;
+
+public:
+    group_box();
+
+    bool is_mouse_target() const override { return false; }
+
+protected:
+    void draw(gfx::context ctx) override;
+    void update_implicit_size() override;
+    void on_theme_changed() override;
+
+private:
+    void relayout();
+};
+
+} // namespace circle

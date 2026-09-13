@@ -1,0 +1,46 @@
+#pragma once
+
+#include <circle/controls/control.hpp>
+#include <circle/reactive/signal.hpp>
+
+namespace circle {
+
+class slider : public control
+{
+public:
+    enum orientation_t
+    {
+        horizontal,
+        vertical
+    };
+
+public: /*properties*/
+    property<unit> from{0};
+    property<unit> to{1};
+    property<unit> value{0};
+    property<unit> step_size{0};
+    property<orientation_t> orientation{horizontal};
+
+public: /*signals*/
+    signal<> moved;
+
+public:
+    slider();
+
+    float position() const;
+
+protected:
+    void draw(gfx::context ctx) override;
+    void on_event(const event& ev) override;
+    void update_implicit_size() override;
+
+private:
+    unit bounded(unit candidate) const;
+    unit snapped(unit candidate) const;
+    void clamp_value();
+    void set_from_local(float x, float y, bool notify);
+    void adjust(int steps);
+    bool clamping_{};
+};
+
+} // namespace circle

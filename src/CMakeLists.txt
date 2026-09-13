@@ -4,17 +4,17 @@ add_library(circle-core STATIC
     anchors.cpp
     animation_driver.cpp
     behavior.cpp
-    abstract_button.cpp
-    button.cpp
-    check_box.cpp
-    control.cpp
-    dialog.cpp
-    double_spin_box.cpp
+    controls/abstract_button.cpp
+    controls/button.cpp
+    controls/check_box.cpp
+    controls/control.cpp
+    controls/dialog.cpp
+    controls/double_spin_box.cpp
     drag_handler.cpp
     application.cpp
     color.cpp
     column.cpp
-    combo_box.cpp
+    controls/combo_box.cpp
     number_animation.cpp
     event.cpp
     font.cpp
@@ -22,7 +22,7 @@ add_library(circle-core STATIC
     grid.cpp
     flow.cpp
     glow.cpp
-    group_box.cpp
+    controls/group_box.cpp
     image.cpp
     inner_shadow.cpp
     item.cpp
@@ -31,26 +31,26 @@ add_library(circle-core STATIC
     item_layer.cpp
     shader_effect_source.cpp
     shortcut.cpp
-    switch_control.cpp
-    tab_bar.cpp
-    tab_button.cpp
+    controls/switch_control.cpp
+    controls/tab_bar.cpp
+    controls/tab_button.cpp
     multi_effect.cpp
     private/effect_source_proxy.cpp
     private/control_paint.cpp
-    private/spin_box_control.cpp
+    controls/private/spin_box_control.cpp
     private/source_layer.cpp
     private/render_device.cpp
     private/texture_backend.hpp
     texture.cpp
     list_view.cpp
     mouse_area.cpp
-    menu.cpp
-    menu_item.cpp
+    controls/menu.cpp
+    controls/menu_item.cpp
     object.cpp
-    password_field.cpp
+    controls/password_field.cpp
     positioner.cpp
-    progress_bar.cpp
-    popup.cpp
+    controls/progress_bar.cpp
+    controls/popup.cpp
     pointer_handler.cpp
     tap_handler.cpp
     rectangular_glow.cpp
@@ -58,24 +58,24 @@ add_library(circle-core STATIC
     rectangle.cpp
     shape.cpp
     shape_path.cpp
-    slider.cpp
-    spin_box.cpp
-    stack_view.cpp
+    controls/slider.cpp
+    controls/spin_box.cpp
+    controls/stack_view.cpp
     row.cpp
-    radio_button.cpp
+    controls/radio_button.cpp
     flickable.cpp
-    scroll_bar.cpp
-    scroll_indicator.cpp
+    controls/scroll_bar.cpp
+    controls/scroll_indicator.cpp
     screen.cpp
-    scroll_area.cpp
-    separator.cpp
+    controls/scroll_area.cpp
+    controls/separator.cpp
     text.cpp
-    label.cpp
+    controls/label.cpp
     text_edit.cpp
-    text_field.cpp
+    controls/text_field.cpp
     theme.cpp
     timer.cpp
-    tool_tip.cpp
+    controls/tool_tip.cpp
     window.cpp
 
     utils/font_database.cpp
@@ -88,20 +88,20 @@ add_library(circle-core STATIC
     private/standard_fonts/standard_fonts.hpp
 
     ${circle_include_dir}/anchors.hpp
-    ${circle_include_dir}/abstract_button.hpp
-    ${circle_include_dir}/button.hpp
-    ${circle_include_dir}/check_box.hpp
-    ${circle_include_dir}/control.hpp
-    ${circle_include_dir}/dialog.hpp
-    ${circle_include_dir}/detail/spin_box_control.hpp
-    ${circle_include_dir}/double_spin_box.hpp
+    ${circle_include_dir}/controls/abstract_button.hpp
+    ${circle_include_dir}/controls/button.hpp
+    ${circle_include_dir}/controls/check_box.hpp
+    ${circle_include_dir}/controls/control.hpp
+    ${circle_include_dir}/controls/dialog.hpp
+    ${circle_include_dir}/controls/detail/spin_box_control.hpp
+    ${circle_include_dir}/controls/double_spin_box.hpp
     ${circle_include_dir}/drag_handler.hpp
     ${circle_include_dir}/animation_driver.hpp
     ${circle_include_dir}/behavior.hpp
     ${circle_include_dir}/application.hpp
     ${circle_include_dir}/color.hpp
     ${circle_include_dir}/column.hpp
-    ${circle_include_dir}/combo_box.hpp
+    ${circle_include_dir}/controls/combo_box.hpp
     ${circle_include_dir}/declarative.hpp
     ${circle_include_dir}/easing.hpp
     ${circle_include_dir}/event.hpp
@@ -113,7 +113,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/grid.hpp
     ${circle_include_dir}/flow.hpp
     ${circle_include_dir}/glow.hpp
-    ${circle_include_dir}/group_box.hpp
+    ${circle_include_dir}/controls/group_box.hpp
     ${circle_include_dir}/image.hpp
     ${circle_include_dir}/inner_shadow.hpp
     ${circle_include_dir}/item.hpp
@@ -124,23 +124,23 @@ add_library(circle-core STATIC
     ${circle_include_dir}/item_layer.hpp
     ${circle_include_dir}/shader_effect_source.hpp
     ${circle_include_dir}/shortcut.hpp
-    ${circle_include_dir}/switch_control.hpp
-    ${circle_include_dir}/tab_bar.hpp
-    ${circle_include_dir}/tab_button.hpp
+    ${circle_include_dir}/controls/switch_control.hpp
+    ${circle_include_dir}/controls/tab_bar.hpp
+    ${circle_include_dir}/controls/tab_button.hpp
     ${circle_include_dir}/multi_effect.hpp
     ${circle_include_dir}/geometry.hpp
     ${circle_include_dir}/texture.hpp
     ${circle_include_dir}/list_model.hpp
     ${circle_include_dir}/list_view.hpp
     ${circle_include_dir}/mouse_area.hpp
-    ${circle_include_dir}/menu.hpp
-    ${circle_include_dir}/menu_item.hpp
+    ${circle_include_dir}/controls/menu.hpp
+    ${circle_include_dir}/controls/menu_item.hpp
     ${circle_include_dir}/repeater.hpp
     ${circle_include_dir}/object.hpp
-    ${circle_include_dir}/password_field.hpp
+    ${circle_include_dir}/controls/password_field.hpp
     ${circle_include_dir}/positioner.hpp
-    ${circle_include_dir}/progress_bar.hpp
-    ${circle_include_dir}/popup.hpp
+    ${circle_include_dir}/controls/progress_bar.hpp
+    ${circle_include_dir}/controls/popup.hpp
     ${circle_include_dir}/pointer_handler.hpp
     ${circle_include_dir}/tap_handler.hpp
     ${circle_include_dir}/rectangular_glow.hpp
@@ -150,23 +150,23 @@ add_library(circle-core STATIC
     ${circle_include_dir}/path_line.hpp
     ${circle_include_dir}/shape.hpp
     ${circle_include_dir}/shape_path.hpp
-    ${circle_include_dir}/slider.hpp
-    ${circle_include_dir}/spin_box.hpp
-    ${circle_include_dir}/stack_view.hpp
+    ${circle_include_dir}/controls/slider.hpp
+    ${circle_include_dir}/controls/spin_box.hpp
+    ${circle_include_dir}/controls/stack_view.hpp
     ${circle_include_dir}/row.hpp
-    ${circle_include_dir}/radio_button.hpp
-    ${circle_include_dir}/scroll_area.hpp
-    ${circle_include_dir}/separator.hpp
-    ${circle_include_dir}/scroll_bar.hpp
-    ${circle_include_dir}/scroll_indicator.hpp
+    ${circle_include_dir}/controls/radio_button.hpp
+    ${circle_include_dir}/controls/scroll_area.hpp
+    ${circle_include_dir}/controls/separator.hpp
+    ${circle_include_dir}/controls/scroll_bar.hpp
+    ${circle_include_dir}/controls/scroll_indicator.hpp
     ${circle_include_dir}/screen.hpp
     ${circle_include_dir}/text.hpp
-    ${circle_include_dir}/label.hpp
+    ${circle_include_dir}/controls/label.hpp
     ${circle_include_dir}/text_edit.hpp
-    ${circle_include_dir}/text_field.hpp
+    ${circle_include_dir}/controls/text_field.hpp
     ${circle_include_dir}/theme.hpp
     ${circle_include_dir}/timer.hpp
-    ${circle_include_dir}/tool_tip.hpp
+    ${circle_include_dir}/controls/tool_tip.hpp
     ${circle_include_dir}/window.hpp
 
     ${circle_include_dir}/utils/font_database.hpp

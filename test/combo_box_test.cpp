@@ -1,5 +1,5 @@
-#include <circle/combo_box.hpp>
-#include <circle/popup.hpp>
+#include <circle/controls/combo_box.hpp>
+#include <circle/controls/popup.hpp>
 
 #include <catch2/catch.hpp>
 

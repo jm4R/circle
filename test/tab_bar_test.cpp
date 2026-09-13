@@ -1,4 +1,4 @@
-#include <circle/tab_bar.hpp>
+#include <circle/controls/tab_bar.hpp>
 
 #include <catch2/catch.hpp>
 

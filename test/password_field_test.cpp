@@ -1,4 +1,4 @@
-#include <circle/password_field.hpp>
+#include <circle/controls/password_field.hpp>
 
 #include <catch2/catch.hpp>
 

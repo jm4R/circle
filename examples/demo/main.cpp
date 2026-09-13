@@ -10,7 +10,7 @@
 #include <circle/rectangle.hpp>
 #include <circle/repeater.hpp>
 #include <circle/row.hpp>
-#include <circle/scroll_area.hpp>
+#include <circle/controls/scroll_area.hpp>
 #include <circle/text.hpp>
 #include <circle/text_edit.hpp>
 #include <circle/timer.hpp>

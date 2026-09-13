@@ -1,4 +1,4 @@
-#include <circle/double_spin_box.hpp>
+#include <circle/controls/double_spin_box.hpp>
 
 #include <catch2/catch.hpp>
 
