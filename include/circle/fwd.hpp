@@ -9,6 +9,7 @@ class item;
 class rectangular_glow;
 class shape;
 class shortcut;
+class tap_handler;
 class rectangular_shadow;
 class window;
 class object;

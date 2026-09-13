@@ -98,6 +98,10 @@ protected:
     handler_point make_point(const event& ev) const;
     handler_point make_point(const event& ev,
                              circle::point scene_press) const;
+    void remember_point(const handler_point& value)
+    {
+        last_point_ = value;
+    }
     virtual event_result handle_pointer_event(const event& ev,
                                               const handler_point& point) = 0;
     virtual void handle_grab_canceled(const handler_point&) {}

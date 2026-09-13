@@ -339,6 +339,18 @@ sequence are normalized today; touch/multi-point routing, device and pointer
 type filters, cursor-shape overrides, and takeover from classic item grabs
 remain future extensions.
 
+`tap_handler` implements the QML gesture-policy names and defaults to
+`drag_threshold`, therefore taking only a passive grab. Its read-only
+`point`, `pressed`, `tap_count`, and `time_held` properties are updated
+through the reactive property API. `within_bounds`,
+`release_within_bounds`, and `drag_within_bounds` request an exclusive grab.
+Mouse button masks and modifier requirements are configurable; tap,
+single-tap, double-tap, cancellation, and timer-backed long-press signals are
+available. The current implementation uses a fixed 400 ms multi-tap interval
+and updates `time_held` on pointer delivery and the long-press timeout rather
+than once per rendered frame. Device/pointer-type filtering and Qt 6.5
+`exclusive_signals` remain missing.
+
 ---
 
 ## 3. Visual Components

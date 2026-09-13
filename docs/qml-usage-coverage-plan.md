@@ -54,7 +54,8 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 | State, PropertyChanges, AnchorChanges, Transition | none | **missing**: requires a state/change/action model and transition selection engine. |
 | ShaderEffect | none | **missing**; `shader_effect_source` only captures input and is not a programmable effect. |
 | Shortcut | `shortcut` | **partial**: window/application contexts, text chords, alternatives, auto-repeat and ambiguity work; StandardKey, multi-stroke sequences and native text translation are missing. |
-| DragHandler, TapHandler | none | **missing**: current mouse handling is item-target based, without independent pointer handlers or grab arbitration. |
+| TapHandler | `tap_handler` | **partial**: passive/exclusive gesture policies, mouse button and modifier filters, point/press/tap state, multi-tap and long press work; device filters, per-frame `time_held` and `exclusive_signals` are missing. |
+| DragHandler | none | **missing**: the independent pointer-handler foundation and grab arbitration exist, but no drag recognizer or target translation API does. |
 
 ### QtQuick.Controls
 
@@ -119,10 +120,11 @@ to split it further.
 3. **Size-negotiating layouts (linear complete):** attached `item::layout()`
    metadata and the separate `row_layout` / `column_layout` engines are
    complete. A future `grid_layout` can consume the already-present grid fields.
-4. **Input routing (shortcut core complete):** application/window `shortcut`
-   dispatch is implemented. Add independent `tap_handler` and `drag_handler`
-   with explicit grab arbitration; extend key routing only after priority and
-   forwarding semantics are defined.
+4. **Input routing (shortcut and tap core complete):** application/window
+   `shortcut` dispatch and independent pointer-handler routing with explicit
+   grab arbitration are implemented. `tap_handler` provides the ordinary
+   mouse gesture policies and signals. Add `drag_handler`; extend key routing
+   only after priority and forwarding semantics are defined.
 5. **Missing platform/control surface:** the standalone non-interactive
    `scroll_indicator` and observable per-window `screen` information are
    complete; add attached Flickable integration and the remaining
@@ -161,7 +163,10 @@ changes, and forced polishing.
 - [Layout](https://doc.qt.io/qt-6/qml-qtquick-layouts-layout.html),
   [RowLayout](https://doc.qt.io/qt-6/qml-qtquick-layouts-rowlayout.html), and
   [ColumnLayout](https://doc.qt.io/qt-6/qml-qtquick-layouts-columnlayout.html)
-- [Shortcut](https://doc.qt.io/qt-6/qml-qtquick-shortcut.html) and
+- [Shortcut](https://doc.qt.io/qt-6/qml-qtquick-shortcut.html),
+  [PointerHandler](https://doc.qt.io/qt-6/qml-qtquick-pointerhandler.html),
+  [TapHandler](https://doc.qt.io/qt-6/qml-qtquick-taphandler.html),
+  [DragHandler](https://doc.qt.io/qt-6/qml-qtquick-draghandler.html), and
   [Screen](https://doc.qt.io/qt-6/qml-qtquick-window-screen.html)
 - [Qt Quick Effects](https://doc.qt.io/qt-6/qtquick-effects-qmlmodule.html) and
   [Qt 5 Compatibility Graphical Effects](https://doc.qt.io/qt-6/qt5compat-graphicaleffects.html)
