@@ -67,6 +67,7 @@ ptr<item> make_stack_page(std::string title, std::uint32_t background)
 COMPONENT(item, gallery)
 {
     property<bool> dark_theme;
+    property<bool> animations_enabled{true};
 
 private:
     ptr<tap_handler> gesture_tap;
@@ -74,6 +75,7 @@ private:
     ptr<shortcut> theme_shortcut;
 
     DECLARE(button, theme_toggle);
+    DECLARE(button, motion_toggle);
     DECLARE(label, gesture_status);
     DECLARE(label, shortcut_status);
     DECLARE(label, screen_status);
@@ -83,6 +85,13 @@ private:
     {
         dark_theme = !dark_theme;
         theme_toggle->text = dark_theme ? "Use light theme" : "Use dark theme";
+    }
+
+    void toggle_motion()
+    {
+        animations_enabled = !animations_enabled;
+        motion_toggle->text = animations_enabled ? "Disable animations"
+                                                 : "Enable animations";
     }
 
 public:
@@ -149,6 +158,15 @@ public:
                     obj.clicked += SLOT
                     {
                         root->toggle_theme();
+                    };
+                }
+                CHILD(button, motion_toggle)
+                {
+                    obj.width = 176;
+                    obj.text = "Disable animations";
+                    obj.clicked += SLOT
+                    {
+                        root->toggle_motion();
                     };
                 }
             }
@@ -802,7 +820,14 @@ int main()
     auto view = main_window.content_item->add<gallery>();
     view->anchors.fill(view->parent);
     view->dark_theme.value_changed() += [&](bool dark) {
-        main_window.theme = dark ? dark_theme() : light_theme();
+        auto selected = dark ? dark_theme() : light_theme();
+        selected.animations_enabled = *view->animations_enabled;
+        main_window.theme = selected;
+    };
+    view->animations_enabled.value_changed() += [&](bool enabled) {
+        auto selected = *view->dark_theme ? dark_theme() : light_theme();
+        selected.animations_enabled = enabled;
+        main_window.theme = selected;
     };
     view->install_window_features(main_window);
     main_window.show();
