@@ -1,17 +1,59 @@
 #include <circle/controls/tab_bar.hpp>
 
+#include <circle/application.hpp>
+#include <circle/behavior.hpp>
+#include <circle/easing.hpp>
+#include <circle/number_animation.hpp>
+#include <circle/reactive/bind.hpp>
+
+#include "private/control_paint.hpp"
+
 #include <SDL3/SDL_keycode.h>
 
 #include <algorithm>
 
 namespace circle {
 
+namespace {
+
+class tab_indicator : public control
+{
+public:
+    bool is_mouse_target() const override { return false; }
+
+protected:
+    void draw(gfx::context ctx) override
+    {
+        const auto palette = resolved_theme();
+        detail::fill_rounded_rect(
+            ctx, 0, 0, *width, *height, *height * 0.5f,
+            effectively_enabled() ? palette.accent
+                                  : palette.foreground_disabled);
+    }
+};
+
+} // namespace
+
 tab_bar::tab_bar()
 {
     cursor = "default";
+    indicator_ = add<tab_indicator>();
+    indicator_->height = 3;
+    indicator_->visible = false;
+    indicator_->z = 1;
+    indicator_->x = BIND_EQ(indicator_x_);
+    indicator_->y = BIND((height, bar_height),
+                         (indicator_->height, indicator_height),
+                         bar_height - indicator_height);
+    auto animation = make_ptr<number_animation>();
+    animation->easing = easing::in_out_cubic;
+    indicator_behavior_ =
+        &behavior_on(indicator_x_, std::move(animation));
+    update_motion();
     current_index.value_changed().connect([this] {
         repair_index();
         synchronize_tabs();
+        update_indicator();
     });
     spacing.value_changed().connect([this] { relayout(); });
     key_pressed.connect([this](key_event& ev) {
@@ -101,6 +143,45 @@ void tab_bar::relayout()
         next_x -= *spacing;
     implicit_width = std::max(unit{0}, next_x);
     implicit_height = tallest;
+    update_indicator();
+}
+
+void tab_bar::update_indicator()
+{
+    const auto current = tab_at(*current_index);
+    if (!current || !indicator_)
+    {
+        if (indicator_)
+            indicator_->visible = false;
+        return;
+    }
+
+    const auto palette = resolved_theme();
+    const unit padding = std::min(
+        palette.horizontal_padding, std::max(unit{0}, *current->width * 0.5f));
+    const unit target_x = *current->x + padding;
+    indicator_->width = std::max(unit{0}, *current->width - padding * 2);
+    indicator_->visible = true;
+
+    if (!indicator_initialized_)
+    {
+        indicator_behavior_->enabled = false;
+        indicator_x_ = target_x;
+        indicator_initialized_ = true;
+        update_motion();
+        return;
+    }
+    indicator_x_ = target_x;
+}
+
+void tab_bar::update_motion()
+{
+    const auto palette = resolved_theme();
+    indicator_behavior_->animation().duration =
+        palette.medium_animation_duration;
+    indicator_behavior_->enabled =
+        window() && app && palette.animations_enabled &&
+        palette.medium_animation_duration > 0;
 }
 
 void tab_bar::move_current(int direction)
@@ -135,6 +216,7 @@ void tab_bar::update_implicit_size()
 void tab_bar::on_theme_changed()
 {
     control::on_theme_changed();
+    update_motion();
     relayout();
 }
 

@@ -28,13 +28,20 @@ protected:
     void update_implicit_size() override;
     void on_theme_changed() override;
 
+    property<unit> indicator_x_{0};
+
 private:
     void repair_index();
     void synchronize_tabs();
     void relayout();
+    void update_indicator();
+    void update_motion();
     void move_current(int direction);
 
     std::vector<tracking_ptr<tab_button>> tabs_;
+    tracking_ptr<item> indicator_;
+    behavior* indicator_behavior_{};
+    bool indicator_initialized_{};
     bool repairing_{};
 };
 

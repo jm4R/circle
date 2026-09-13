@@ -3,6 +3,7 @@
 #include <circle/controls/check_box.hpp>
 #include <circle/controls/radio_button.hpp>
 #include <circle/controls/switch_control.hpp>
+#include <circle/controls/tab_bar.hpp>
 #include <circle/window.hpp>
 
 #include <cmath>
@@ -29,6 +30,12 @@ public:
     unit indicator_progress() const { return *this->indicator_progress_; }
 };
 
+class inspectable_tab_bar : public tab_bar
+{
+public:
+    unit indicator_x() const { return *indicator_x_; }
+};
+
 void require(bool condition, const char* message)
 {
     if (!condition)
@@ -53,10 +60,17 @@ int main()
     auto toggle = window.content_item->add<inspectable_selection<switch_control>>();
     auto check = window.content_item->add<inspectable_selection<check_box>>();
     auto radio = window.content_item->add<inspectable_selection<radio_button>>();
+    auto tabs = window.content_item->add<inspectable_tab_bar>();
+    auto first_tab = tabs->add_tab("One");
+    auto second_tab = tabs->add_tab("A much longer tab");
+    const unit first_indicator_x = tabs->indicator_x();
+    const unit second_indicator_x =
+        *second_tab->x + light_theme().horizontal_padding;
 
     toggle->checked = true;
     check->checked = true;
     radio->checked = true;
+    tabs->current_index = 1;
 
     require(*toggle->checked && *check->checked && *radio->checked,
             "logical selection state did not change immediately");
@@ -64,6 +78,11 @@ int main()
                 check->indicator_progress() == 0 &&
                 radio->indicator_progress() == 0,
             "visual state skipped the configured animation");
+    require(*tabs->current_index == 1 && second_tab->checked &&
+                !first_tab->checked,
+            "logical tab state did not change immediately");
+    require(tabs->indicator_x() == first_indicator_x,
+            "TabBar indicator skipped the configured animation");
 
     clock->advance(50);
     require_between(check->indicator_progress(), 0, 1,
@@ -72,12 +91,17 @@ int main()
                     "RadioButton indicator did not animate");
     require_between(toggle->indicator_progress(), 0, 1,
                     "Switch indicator did not animate");
+    require_between(tabs->indicator_x(), first_indicator_x,
+                    second_indicator_x,
+                    "TabBar indicator did not animate");
 
     clock->advance(130);
     require(std::abs(toggle->indicator_progress() - 1) < 0.0001f &&
                 std::abs(check->indicator_progress() - 1) < 0.0001f &&
                 std::abs(radio->indicator_progress() - 1) < 0.0001f,
             "selection animation did not reach its target");
+    require(std::abs(tabs->indicator_x() - second_indicator_x) < 0.0001f,
+            "TabBar animation did not reach its target");
 
     auto reduced_motion = light_theme();
     reduced_motion.animations_enabled = false;
@@ -85,10 +109,13 @@ int main()
     toggle->checked = false;
     check->checked = false;
     radio->checked = false;
+    tabs->current_index = 0;
     require(toggle->indicator_progress() == 0 &&
                 check->indicator_progress() == 0 &&
                 radio->indicator_progress() == 0,
             "reduced-motion theme did not settle visual state immediately");
+    require(tabs->indicator_x() == first_indicator_x,
+            "reduced-motion theme did not settle TabBar immediately");
 
     return 0;
 }

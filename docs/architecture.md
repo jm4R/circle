@@ -1401,7 +1401,10 @@ appearance and do not leave background animation timers running. Non-positive
 durations have the same effect for the corresponding transition.
 
 The default Circle style animates the Switch thumb, the CheckBox check mark,
-the RadioButton dot, and the indeterminate ProgressBar segment. Directly
+the RadioButton dot, the TabBar selection indicator, and the indeterminate
+ProgressBar segment. TabBar changes `current_index` and checked state
+immediately, animates only the indicator position, and snaps its width to the
+new tab, following the Material style's highlight behavior. Directly
 manipulated values (Slider and ScrollBar position) deliberately track the
 pointer without lag, and ordinary button/field hover and press colors remain
 immediate. This is consistent with QML's style-dependent model: for example,
