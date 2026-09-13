@@ -14,6 +14,7 @@ struct theme
     color border;
     color accent;
     color accent_hovered;
+    color foreground_on_accent;
     color foreground;
     color foreground_muted;
     color foreground_disabled;

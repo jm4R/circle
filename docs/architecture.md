@@ -1433,6 +1433,11 @@ with Space/Enter while focused. A release outside cancels activation.
 
 `abstract_button` exposes `text`, `checkable`, `checked`, `clicked`, and
 `toggled` (without a payload, and only after interactive state changes).
+`button` adds QML-compatible `flat` and `highlighted` flags. A flat button
+omits its surface and border at rest but retains hover, press, and focus
+feedback. A highlighted button uses the theme accent plus the semantic
+`foreground_on_accent` color, so custom and built-in light/dark themes can
+retain legible text without hard-coded foreground colors.
 `check_box` and `switch_control` are checkable by default.
 `radio_button` never toggles itself off and clears sibling radio buttons in
 the same `group`; the empty group is the default sibling group.
@@ -1586,8 +1591,8 @@ QML-compatible:
    header/footer. `tracking_ptr` is suitable for observation but does not by
    itself specify replacement ownership.
 
-After those foundations, fill the remaining ordinary subset gaps: Button
-`flat`/`highlighted`; CheckBox `check_state`/`tristate`/`next_check_state`;
+After those foundations, fill the remaining ordinary subset gaps: CheckBox
+`check_state`/`tristate`/`next_check_state`;
 Switch dragging plus read-only position values; Slider live/snap and visual
 position; ComboBox display, edit,
 highlight and model-role members; GroupBox label metrics; and TabBar position

@@ -8,6 +8,7 @@ namespace circle {
 
 button::button()
 {
+    redraw_on(flat, highlighted);
     update_implicit_size();
 }
 
@@ -24,22 +25,36 @@ void button::draw(gfx::context ctx)
 {
     const auto palette = resolved_theme();
     const bool active = effectively_enabled();
-    const color fill = !active       ? palette.surface
-                       : pressed     ? palette.surface_pressed
-                       : hovered     ? palette.surface_hovered
-                                     : palette.surface;
-    detail::fill_rounded_rect(ctx, 0, 0, *width, *height,
-                              palette.corner_radius, fill);
-    detail::stroke_rounded_rect(ctx, 0, 0, *width, *height,
-                                palette.corner_radius,
-                                palette.border_width, palette.border);
+    const bool emphasized = active && *highlighted;
+    const bool show_surface = !*flat || emphasized || *pressed || *hovered;
+    if (show_surface)
+    {
+        color fill = palette.surface;
+        if (active && emphasized)
+            fill = *pressed || *hovered ? palette.accent_hovered
+                                        : palette.accent;
+        else if (active && *pressed)
+            fill = palette.surface_pressed;
+        else if (active && *hovered)
+            fill = palette.surface_hovered;
+        detail::fill_rounded_rect(ctx, 0, 0, *width, *height,
+                                  palette.corner_radius, fill);
+    }
+    if (!*flat || emphasized)
+        detail::stroke_rounded_rect(
+            ctx, 0, 0, *width, *height, palette.corner_radius,
+            palette.border_width, emphasized ? palette.accent_hovered
+                                              : palette.border);
     if (focus && active)
         detail::stroke_rounded_rect(ctx, 2, 2, *width - 4, *height - 4,
                                     std::max(0.0f, palette.corner_radius - 2),
                                     2, palette.focus);
-    detail::draw_centered_text(
-        ctx, *text, active ? palette.foreground : palette.foreground_disabled,
-        palette.control_font_size, 0, 0, *width, *height);
+    const color ink =
+        !active ? palette.foreground_disabled
+        : emphasized ? palette.foreground_on_accent
+                     : palette.foreground;
+    detail::draw_centered_text(ctx, *text, ink, palette.control_font_size,
+                               0, 0, *width, *height);
 }
 
 } // namespace circle

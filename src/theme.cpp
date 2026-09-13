@@ -11,7 +11,8 @@ auto values(const theme& value)
     return std::tie(
         value.window_background, value.surface, value.surface_hovered,
         value.surface_pressed, value.border, value.accent,
-        value.accent_hovered, value.foreground, value.foreground_muted,
+        value.accent_hovered, value.foreground_on_accent, value.foreground,
+        value.foreground_muted,
         value.foreground_disabled, value.focus, value.selection,
         value.modal_scrim,
         value.control_height, value.small_control_height,
@@ -38,6 +39,7 @@ theme light_theme()
     result.border = 0xb7c0cc;
     result.accent = 0x1769e0;
     result.accent_hovered = 0x0b57c4;
+    result.foreground_on_accent = 0xffffff;
     result.foreground = 0x20242a;
     result.foreground_muted = 0x667080;
     result.foreground_disabled = 0x9aa2ad;
@@ -57,6 +59,7 @@ theme dark_theme()
     result.border = 0x4b5360;
     result.accent = 0x5b9cff;
     result.accent_hovered = 0x78adff;
+    result.foreground_on_accent = 0x101318;
     result.foreground = 0xf2f4f7;
     result.foreground_muted = 0xaeb6c2;
     result.foreground_disabled = 0x737b87;

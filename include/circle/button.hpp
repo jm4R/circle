@@ -6,6 +6,10 @@ namespace circle {
 
 class button : public abstract_button
 {
+public: /*properties*/
+    property<bool> flat{false};
+    property<bool> highlighted{false};
+
 public:
     button();
 

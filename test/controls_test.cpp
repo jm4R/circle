@@ -9,9 +9,29 @@
 #include <SDL3/SDL_keycode.h>
 #include <SDL3/SDL_mouse.h>
 
+#include <include/core/SkCanvas.h>
+#include <include/core/SkSurface.h>
+
 using namespace circle;
 
 namespace {
+
+SkColor center_pixel(button& value)
+{
+    auto surface =
+        SkSurfaces::Raster(SkImageInfo::MakeN32Premul(100, 40));
+    REQUIRE(surface);
+    surface->getCanvas()->clear(SK_ColorTRANSPARENT);
+    gfx::context context;
+    context.canvas = surface->getCanvas();
+    context.surface = surface.get();
+    value.render(context);
+
+    SkColor result{};
+    REQUIRE(surface->readPixels(SkImageInfo::MakeN32Premul(1, 1),
+                                &result, sizeof(result), 50, 18));
+    return result;
+}
 
 template <typename T>
 class driven : public T
@@ -76,6 +96,25 @@ TEST_CASE("button activates on a completed click")
 
     REQUIRE_FALSE(control->pressed);
     REQUIRE(clicks == 1);
+}
+
+TEST_CASE("button flat and highlighted states match the QML surface")
+{
+    button control;
+    control.width = 100;
+    control.height = 36;
+    REQUIRE_FALSE(*control.flat);
+    REQUIRE_FALSE(*control.highlighted);
+
+    const auto initial_revision = control.visual_revision();
+    control.flat = true;
+    REQUIRE(control.visual_revision() > initial_revision);
+    REQUIRE(center_pixel(control) == SK_ColorTRANSPARENT);
+
+    control.highlighted = true;
+    const auto accent = light_theme().accent;
+    REQUIRE(center_pixel(control) ==
+            SkColorSetARGB(accent.a, accent.r, accent.g, accent.b));
 }
 
 TEST_CASE("button cancels a click released outside")
