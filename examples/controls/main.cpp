@@ -2,22 +2,30 @@
 #include <circle/button.hpp>
 #include <circle/check_box.hpp>
 #include <circle/column.hpp>
+#include <circle/column_layout.hpp>
 #include <circle/combo_box.hpp>
 #include <circle/declarative.hpp>
 #include <circle/dialog.hpp>
+#include <circle/double_spin_box.hpp>
 #include <circle/drag_handler.hpp>
 #include <circle/group_box.hpp>
 #include <circle/label.hpp>
 #include <circle/menu.hpp>
 #include <circle/password_field.hpp>
+#include <circle/popup.hpp>
 #include <circle/progress_bar.hpp>
 #include <circle/radio_button.hpp>
 #include <circle/reactive/bind.hpp>
-#include <circle/row.hpp>
+#include <circle/rectangle.hpp>
+#include <circle/row_layout.hpp>
+#include <circle/scroll_area.hpp>
+#include <circle/scroll_bar.hpp>
+#include <circle/scroll_indicator.hpp>
 #include <circle/separator.hpp>
 #include <circle/shortcut.hpp>
 #include <circle/slider.hpp>
 #include <circle/spin_box.hpp>
+#include <circle/stack_view.hpp>
 #include <circle/switch_control.hpp>
 #include <circle/tab_bar.hpp>
 #include <circle/tap_handler.hpp>
@@ -25,12 +33,38 @@
 #include <circle/tool_tip.hpp>
 #include <circle/window.hpp>
 
+#include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace circle;
 
-COMPONENT(column, gallery)
+namespace {
+
+void fill_layout(item& value)
+{
+    value.layout().fill_width = true;
+    value.layout().fill_height = true;
+}
+
+ptr<item> make_stack_page(std::string title, std::uint32_t background)
+{
+    auto page = make_ptr<item>();
+    auto panel = page->add<rectangle>();
+    panel->anchors.fill(panel->parent);
+    panel->color = argb(background);
+    panel->radius = 8;
+    auto caption = page->add<label>();
+    caption->value = std::move(title);
+    caption->font.pixel_size = 22;
+    caption->anchors.center_in(caption->parent);
+    return page;
+}
+
+} // namespace
+
+COMPONENT(item, gallery)
 {
     property<bool> dark_theme;
 
@@ -43,6 +77,7 @@ private:
     DECLARE(label, gesture_status);
     DECLARE(label, shortcut_status);
     DECLARE(label, screen_status);
+    DECLARE(tab_bar, tabs);
 
     void toggle_theme()
     {
@@ -61,7 +96,7 @@ public:
                 return;
             self->toggle_theme();
             self->shortcut_status->value =
-                "Ctrl+D activated - theme changed";
+                "Shortcut: Ctrl+D activated - theme changed";
         });
 
         auto update_screen = [self, &owner]() mutable {
@@ -83,263 +118,674 @@ public:
 
     BODY(gallery)
     {
-        obj.padding = 24;
-        obj.spacing = 14;
-
-        CHILD(label, title)
+        CHILD(column_layout, shell)
         {
-            obj.value = "Circle controls";
-            obj.font.pixel_size = 24;
-        }
-
-        CHILD(row, top_buttons)
-        {
+            anchors.fill(parent);
+            anchors.margins = 20;
             obj.spacing = 12;
 
-            CHILD(button, primary)
+            CHILD(row_layout, header)
             {
-                obj.text = "Button";
-            }
-
-            CHILD(button, disabled)
-            {
-                obj.text = "Disabled";
-                obj.enabled = false;
-            }
-
-            CHILD(button, theme_toggle)
-            {
-                obj.width = 168;
-                obj.text = "Use dark theme";
-                obj.clicked += SLOT
+                obj.layout().fill_width = true;
+                obj.layout().preferred_height = 42;
+                obj.spacing = 16;
+                CHILD(label, title)
                 {
-                    root->toggle_theme();
-                };
-            }
-        }
-
-        CHILD(row, button_variants)
-        {
-            obj.spacing = 12;
-
-            CHILD(button, flat_button)
-            {
-                obj.width = 112;
-                obj.text = "Flat button";
-                obj.flat = true;
-            }
-
-            CHILD(button, highlighted_button)
-            {
-                obj.width = 132;
-                obj.text = "Highlighted";
-                obj.highlighted = true;
-            }
-        }
-
-        CHILD(check_box, check)
-        {
-            obj.text = "Check box";
-            obj.checked = true;
-        }
-
-        CHILD(row, radios)
-        {
-            obj.spacing = 12;
-
-            CHILD(radio_button, radio_one)
-            {
-                obj.text = "First choice";
-                obj.checked = true;
-            }
-
-            CHILD(radio_button, radio_two)
-            {
-                obj.text = "Second choice";
-            }
-        }
-
-        CHILD(switch_control, toggle)
-        {
-            obj.text = "Switch";
-        }
-
-        CHILD(text_field, field)
-        {
-            obj.width = 300;
-            obj.placeholder_text = "Type here";
-        }
-
-        CHILD(slider, range)
-        {
-            obj.width = 300;
-            obj.from = 0;
-            obj.to = 100;
-            obj.value = 42;
-        }
-
-        CHILD(progress_bar, progress)
-        {
-            obj.width = 300;
-            obj.from = 0;
-            obj.to = 100;
-            obj.value = BIND_EQ(range->value);
-        }
-
-        CHILD(progress_bar, busy_progress)
-        {
-            obj.width = 300;
-            obj.indeterminate = true;
-        }
-
-        CHILD(item, gesture_area)
-        {
-            obj.width = 300;
-            obj.height = 88;
-
-            CHILD(label, gesture_status)
-            {
-                obj.value = "Tap or drag the button";
-            }
-
-            CHILD(button, gesture_target)
-            {
-                obj.x = 0;
-                obj.y = 36;
-                obj.width = 136;
-                obj.text = "Tap or drag me";
-                obj.highlighted = true;
-            }
-
-            root->gesture_tap = make_ptr<tap_handler>(*gesture_target);
-            root->gesture_tap->tapped.connect([gesture_status]() mutable {
-                gesture_status->value = "TapHandler: tapped";
-            });
-
-            root->gesture_drag = make_ptr<drag_handler>(*gesture_target);
-            root->gesture_drag->x_axis.minimum = 0;
-            root->gesture_drag->x_axis.maximum = 164;
-            root->gesture_drag->y_axis.enabled = false;
-            root->gesture_drag->active.value_changed().connect(
-                [root, gesture_target]() mutable {
-                    if (!root || !gesture_target)
-                        return;
-                    if (*root->gesture_drag->active)
+                    obj.value = "Circle widget gallery";
+                    obj.font.pixel_size = 26;
+                    obj.layout().fill_width = true;
+                    obj.layout().alignment = align_vcenter;
+                }
+                CHILD(label, screen_status)
+                {
+                    obj.value = "Screen: waiting for window";
+                    obj.layout().alignment = align_vcenter;
+                }
+                CHILD(button, theme_toggle)
+                {
+                    obj.width = 168;
+                    obj.text = "Use dark theme";
+                    obj.clicked += SLOT
                     {
-                        root->gesture_status->value =
-                            "DragHandler: dragging";
-                        return;
+                        root->toggle_theme();
+                    };
+                }
+            }
+
+            CHILD(tab_bar, tabs)
+            {
+                obj.layout().fill_width = true;
+                obj.spacing = 4;
+                obj.add_tab("Buttons");
+                obj.add_tab("Inputs");
+                obj.add_tab("Feedback");
+                obj.add_tab("Navigation");
+                obj.add_tab("Layouts & events");
+            }
+            CHILD(separator, top_separator)
+            {
+                obj.layout().fill_width = true;
+            }
+
+            CHILD(item, page_host)
+            {
+                fill_layout(obj);
+                obj.clip = true;
+
+                CHILD(column_layout, buttons_page)
+                {
+                    anchors.fill(parent);
+                    obj.spacing = 14;
+                    obj.visible = BIND((root->tabs->current_index, selected),
+                                       selected == 0);
+                    CHILD(label, heading)
+                    {
+                        obj.value = "Buttons and selection controls";
+                        obj.font.pixel_size = 20;
                     }
-                    root->gesture_status->value =
-                        "DragHandler: x = " +
-                        std::to_string(
-                            static_cast<int>(*gesture_target->x));
-                });
-        }
+                    CHILD(row_layout, buttons)
+                    {
+                        obj.layout().fill_width = true;
+                        obj.spacing = 12;
+                        CHILD(button, normal)
+                        {
+                            obj.text = "Button";
+                        }
+                        CHILD(button, flat)
+                        {
+                            obj.text = "Flat";
+                            obj.flat = true;
+                        }
+                        CHILD(button, highlighted)
+                        {
+                            obj.text = "Highlighted";
+                            obj.highlighted = true;
+                        }
+                        CHILD(button, checkable)
+                        {
+                            obj.text = "Checkable";
+                            obj.checkable = true;
+                            obj.checked = true;
+                        }
+                        CHILD(button, disabled)
+                        {
+                            obj.text = "Disabled";
+                            obj.enabled = false;
+                        }
+                    }
+                    CHILD(separator, section_separator)
+                    {
+                        obj.layout().fill_width = true;
+                    }
+                    CHILD(row_layout, selection_groups)
+                    {
+                        fill_layout(obj);
+                        obj.spacing = 16;
+                        CHILD(group_box, choices)
+                        {
+                            obj.title = "CheckBox and RadioButton";
+                            fill_layout(obj);
+                            obj.layout().horizontal_stretch_factor = 1;
+                            auto content = obj.content_item->add<column>();
+                            content->anchors.fill(content->parent);
+                            content->spacing = 12;
+                            auto checked = content->add<check_box>();
+                            checked->text = "Checked option";
+                            checked->checked = true;
+                            auto unchecked = content->add<check_box>();
+                            unchecked->text = "Unchecked option";
+                            auto disabled = content->add<check_box>();
+                            disabled->text = "Disabled option";
+                            disabled->enabled = false;
+                            auto first = content->add<radio_button>();
+                            first->text = "First radio choice";
+                            first->group = "gallery-choice";
+                            first->checked = true;
+                            auto second = content->add<radio_button>();
+                            second->text = "Second radio choice";
+                            second->group = "gallery-choice";
+                        }
+                        CHILD(group_box, switches)
+                        {
+                            obj.title = "Switch";
+                            fill_layout(obj);
+                            obj.layout().horizontal_stretch_factor = 1;
+                            auto content = obj.content_item->add<column>();
+                            content->anchors.fill(content->parent);
+                            content->spacing = 14;
+                            auto off = content->add<switch_control>();
+                            off->text = "Off";
+                            auto on = content->add<switch_control>();
+                            on->text = "On";
+                            on->checked = true;
+                            auto disabled = content->add<switch_control>();
+                            disabled->text = "Disabled";
+                            disabled->enabled = false;
+                        }
+                    }
+                }
 
-        CHILD(label, shortcut_status)
-        {
-            obj.value = "Shortcut: Ctrl+D toggles theme";
-        }
+                CHILD(column_layout, inputs_page)
+                {
+                    anchors.fill(parent);
+                    obj.spacing = 14;
+                    obj.visible = BIND((root->tabs->current_index, selected),
+                                       selected == 1);
+                    CHILD(label, heading)
+                    {
+                        obj.value = "Text, numeric and range inputs";
+                        obj.font.pixel_size = 20;
+                    }
+                    CHILD(row_layout, input_columns)
+                    {
+                        fill_layout(obj);
+                        obj.spacing = 24;
+                        CHILD(column_layout, text_inputs)
+                        {
+                            fill_layout(obj);
+                            obj.layout().horizontal_stretch_factor = 1;
+                            obj.spacing = 12;
+                            CHILD(label, section)
+                            {
+                                obj.value = "Text fields";
+                                obj.font.bold = true;
+                            }
+                            CHILD(text_field, empty_field)
+                            {
+                                obj.placeholder_text = "TextField placeholder";
+                                obj.layout().fill_width = true;
+                            }
+                            CHILD(text_field, filled_field)
+                            {
+                                obj.text = "Editable text";
+                                obj.layout().fill_width = true;
+                            }
+                            CHILD(text_field, read_only_field)
+                            {
+                                obj.text = "Read-only text";
+                                obj.read_only = true;
+                                obj.layout().fill_width = true;
+                            }
+                            CHILD(password_field, password)
+                            {
+                                obj.placeholder_text = "PasswordField";
+                                obj.layout().fill_width = true;
+                            }
+                            CHILD(combo_box, combo)
+                            {
+                                obj.model = std::vector<std::string>{
+                                    "ComboBox", "Second option",
+                                    "Third option"};
+                                obj.layout().fill_width = true;
+                            }
+                        }
+                        CHILD(column_layout, numeric_inputs)
+                        {
+                            fill_layout(obj);
+                            obj.layout().horizontal_stretch_factor = 1;
+                            obj.spacing = 12;
+                            CHILD(label, section)
+                            {
+                                obj.value = "Spin boxes and sliders";
+                                obj.font.bold = true;
+                            }
+                            CHILD(spin_box, integer_spin)
+                            {
+                                obj.from = -20;
+                                obj.to = 20;
+                                obj.value = -3;
+                                obj.layout().fill_width = true;
+                            }
+                            CHILD(double_spin_box, floating_spin)
+                            {
+                                obj.from = -10.0;
+                                obj.to = 10.0;
+                                obj.value = 3.14;
+                                obj.step_size = 0.25;
+                                obj.decimals = 2;
+                                obj.layout().fill_width = true;
+                            }
+                            CHILD(slider, horizontal_slider)
+                            {
+                                obj.from = 0;
+                                obj.to = 100;
+                                obj.value = 42;
+                                obj.step_size = 1;
+                                obj.layout().fill_width = true;
+                            }
+                            CHILD(label, slider_value)
+                            {
+                                obj.value = BIND(
+                                    (horizontal_slider->value, value),
+                                    std::string{"Slider value: "} +
+                                        std::to_string(
+                                            static_cast<int>(value)));
+                            }
+                            CHILD(slider, vertical_slider)
+                            {
+                                obj.orientation = slider::vertical;
+                                obj.from = 0;
+                                obj.to = 10;
+                                obj.value = 6;
+                                obj.height = 150;
+                                obj.layout().alignment = align_hcenter;
+                            }
+                        }
+                    }
+                }
 
-        CHILD(label, screen_status)
-        {
-            obj.value = "Screen: waiting for window";
-        }
+                CHILD(column_layout, feedback_page)
+                {
+                    anchors.fill(parent);
+                    obj.spacing = 14;
+                    obj.visible = BIND((root->tabs->current_index, selected),
+                                       selected == 2);
+                    CHILD(label, heading)
+                    {
+                        obj.value = "Progress and scrolling";
+                        obj.font.pixel_size = 20;
+                    }
+                    CHILD(row_layout, feedback_columns)
+                    {
+                        fill_layout(obj);
+                        obj.spacing = 24;
+                        CHILD(column_layout, progress_column)
+                        {
+                            fill_layout(obj);
+                            obj.layout().horizontal_stretch_factor = 1;
+                            obj.spacing = 14;
+                            CHILD(label, progress_title)
+                            {
+                                obj.value = "ProgressBar";
+                                obj.font.bold = true;
+                            }
+                            CHILD(slider, progress_slider)
+                            {
+                                obj.from = 0;
+                                obj.to = 100;
+                                obj.value = 64;
+                                obj.layout().fill_width = true;
+                            }
+                            CHILD(progress_bar, progress)
+                            {
+                                obj.from = 0;
+                                obj.to = 100;
+                                obj.value = BIND_EQ(progress_slider->value);
+                                obj.layout().fill_width = true;
+                            }
+                            CHILD(progress_bar, busy)
+                            {
+                                obj.indeterminate = true;
+                                obj.layout().fill_width = true;
+                            }
+                            CHILD(label, indicator_title)
+                            {
+                                obj.value = "ScrollIndicator";
+                                obj.font.bold = true;
+                            }
+                            CHILD(scroll_indicator, horizontal_indicator)
+                            {
+                                obj.orientation =
+                                    scroll_indicator::orientation_t::horizontal;
+                                obj.position = 0.25f;
+                                obj.size = 0.35f;
+                                obj.minimum_size = 0.1f;
+                                obj.active = true;
+                                obj.height = 12;
+                                obj.layout().fill_width = true;
+                            }
+                            CHILD(row_layout, vertical_controls)
+                            {
+                                fill_layout(obj);
+                                obj.spacing = 24;
+                                CHILD(scroll_indicator, vertical_indicator)
+                                {
+                                    obj.position = 0.18f;
+                                    obj.size = 0.28f;
+                                    obj.active = true;
+                                    obj.width = 12;
+                                    obj.layout().fill_height = true;
+                                }
+                                CHILD(scroll_bar, standalone_bar)
+                                {
+                                    obj.orientation = scroll_bar::vertical;
+                                    obj.position = 0.4f;
+                                    obj.size = 0.3f;
+                                    obj.active = true;
+                                    obj.width = 14;
+                                    obj.layout().fill_height = true;
+                                }
+                                CHILD(label, hint)
+                                {
+                                    obj.value =
+                                        "Standalone vertical indicator\n"
+                                        "and interactive ScrollBar";
+                                    obj.layout().alignment = align_vcenter;
+                                }
+                            }
+                        }
+                        CHILD(column_layout, scrolling_column)
+                        {
+                            fill_layout(obj);
+                            obj.layout().horizontal_stretch_factor = 1;
+                            obj.spacing = 10;
+                            CHILD(label, scroll_title)
+                            {
+                                obj.value =
+                                    "ScrollArea (wheel or drag the bar)";
+                                obj.font.bold = true;
+                            }
+                            CHILD(scroll_area, scrolling)
+                            {
+                                fill_layout(obj);
+                                obj.content_width = 420;
+                                obj.content_height = 760;
+                                obj.vertical_scroll_bar_policy =
+                                    scroll_bar::always_on;
+                                auto content = obj.add_content<column>();
+                                content->width = 400;
+                                content->padding = 12;
+                                content->spacing = 16;
+                                for (int index = 1; index <= 14; ++index)
+                                {
+                                    auto entry = content->add<button>();
+                                    entry->width = 360;
+                                    entry->text = "Scrollable item " +
+                                                  std::to_string(index);
+                                    entry->flat = index % 2 == 0;
+                                }
+                            }
+                        }
+                    }
+                }
 
-        CHILD(combo_box, combo)
-        {
-            obj.width = 300;
-            obj.model = std::vector<std::string>{
-                "Combo box", "Second option", "Third option"};
-        }
+                CHILD(column_layout, navigation_page)
+                {
+                    anchors.fill(parent);
+                    obj.spacing = 14;
+                    obj.visible = BIND((root->tabs->current_index, selected),
+                                       selected == 3);
+                    CHILD(label, heading)
+                    {
+                        obj.value = "TabBar, StackView and overlay controls";
+                        obj.font.pixel_size = 20;
+                    }
+                    CHILD(row_layout, navigation_columns)
+                    {
+                        fill_layout(obj);
+                        obj.spacing = 24;
+                        CHILD(column_layout, stack_column)
+                        {
+                            fill_layout(obj);
+                            obj.layout().horizontal_stretch_factor = 1;
+                            obj.spacing = 12;
+                            CHILD(label, stack_title)
+                            {
+                                obj.value = "StackView";
+                                obj.font.bold = true;
+                            }
+                            CHILD(stack_view, pages)
+                            {
+                                fill_layout(obj);
+                                obj.push(make_stack_page("Stack page 1",
+                                                         0xff3f6f8f));
+                            }
+                            CHILD(label, stack_status)
+                            {
+                                obj.value = BIND(
+                                    (pages->depth, depth),
+                                    std::string{"Depth: "} +
+                                        std::to_string(depth));
+                            }
+                            CHILD(row_layout, stack_actions)
+                            {
+                                obj.layout().fill_width = true;
+                                obj.spacing = 12;
+                                CHILD(button, push_page)
+                                {
+                                    obj.text = "Push page";
+                                    obj.layout().fill_width = true;
+                                    obj.clicked += [pages]() mutable {
+                                        const int number = *pages->depth + 1;
+                                        const std::uint32_t color =
+                                            number % 2 == 0 ? 0xff7b536f
+                                                            : 0xff4b7652;
+                                        pages->push(make_stack_page(
+                                            "Stack page " +
+                                                std::to_string(number),
+                                            color));
+                                    };
+                                }
+                                CHILD(button, pop_page)
+                                {
+                                    obj.text = "Pop page";
+                                    obj.layout().fill_width = true;
+                                    obj.clicked += [pages]() mutable {
+                                        pages->pop();
+                                    };
+                                }
+                            }
+                        }
+                        CHILD(column_layout, overlay_column)
+                        {
+                            fill_layout(obj);
+                            obj.layout().horizontal_stretch_factor = 1;
+                            obj.spacing = 12;
+                            CHILD(label, overlay_title)
+                            {
+                                obj.value =
+                                    "Popup, Menu, Dialog and ToolTip";
+                                obj.font.bold = true;
+                            }
+                            CHILD(menu, sample_menu)
+                            {
+                                obj.add_item("New")->shortcut = "Ctrl+N";
+                                obj.add_item("Open")->shortcut = "Ctrl+O";
+                                obj.add_item("Save")->shortcut = "Ctrl+S";
+                            }
+                            CHILD(button, menu_button)
+                            {
+                                obj.text = "Open Menu";
+                                obj.layout().fill_width = true;
+                                obj.clicked +=
+                                    [sample_menu, menu_button]() mutable {
+                                        sample_menu->open_below(*menu_button);
+                                    };
+                            }
+                            CHILD(popup, sample_popup)
+                            {
+                                obj.width = 260;
+                                obj.height = 96;
+                                CHILD(label, popup_label)
+                                {
+                                    obj.value = "A plain Popup in Overlay";
+                                    obj.x = 16;
+                                    obj.y = 16;
+                                }
+                                CHILD(button, close_popup)
+                                {
+                                    obj.text = "Close";
+                                    obj.x = 16;
+                                    obj.y = 48;
+                                    obj.clicked +=
+                                        [sample_popup]() mutable {
+                                            sample_popup->close();
+                                        };
+                                }
+                            }
+                            CHILD(button, popup_button)
+                            {
+                                obj.text = "Open Popup";
+                                obj.layout().fill_width = true;
+                                obj.clicked +=
+                                    [sample_popup, popup_button]() mutable {
+                                        sample_popup->open_below(
+                                            *popup_button);
+                                    };
+                            }
+                            CHILD(dialog, sample_dialog)
+                            {
+                                obj.title = "Example dialog";
+                                auto dialog_label =
+                                    obj.content_item->add<label>();
+                                dialog_label->value =
+                                    "Dialog is centered in the window Overlay.";
+                                dialog_label->x = 8;
+                                dialog_label->y = 12;
+                            }
+                            CHILD(button, dialog_button)
+                            {
+                                obj.text = "Open Dialog";
+                                obj.layout().fill_width = true;
+                                obj.clicked += [sample_dialog]() mutable {
+                                    sample_dialog->open();
+                                };
+                            }
+                            CHILD(tool_tip, tip)
+                            {
+                                obj.delay = 0;
+                                obj.timeout = 2500;
+                            }
+                            CHILD(button, tip_button)
+                            {
+                                obj.text = "Show ToolTip";
+                                obj.layout().fill_width = true;
+                                obj.clicked += [tip, tip_button]() mutable {
+                                    tip->show_below("Overlay ToolTip",
+                                                    *tip_button);
+                                };
+                            }
+                            CHILD(separator, overlay_separator)
+                            {
+                                obj.layout().fill_width = true;
+                            }
+                            CHILD(label, tab_hint)
+                            {
+                                obj.value =
+                                    "The gallery itself is a working TabBar.\n"
+                                    "Each tab preserves its page state.";
+                            }
+                        }
+                    }
+                }
 
-        CHILD(password_field, password)
-        {
-            obj.width = 300;
-            obj.placeholder_text = "Password";
-        }
-
-        CHILD(spin_box, number)
-        {
-            obj.width = 180;
-            obj.from = 0;
-            obj.to = 10;
-            obj.value = 3;
-        }
-
-        CHILD(tab_bar, tabs)
-        {
-            obj.add_tab("General");
-            obj.add_tab("Advanced");
-        }
-
-        CHILD(separator, line)
-        {
-            obj.width = 300;
-        }
-
-        CHILD(group_box, group)
-        {
-            obj.width = 300;
-            obj.title = "Grouped settings";
-
-            auto grouped_check = obj.content_item->add<check_box>();
-            grouped_check->anchors.set_left(obj.content_item, anchors::left);
-            grouped_check->anchors.set_top(obj.content_item, anchors::top);
-            grouped_check->text = "Option inside GroupBox";
-        }
-
-        CHILD(row, popups)
-        {
-            obj.spacing = 12;
-
-            CHILD(menu, sample_menu)
-            {
-                obj.add_item("New")->shortcut = "Ctrl+N";
-                obj.add_item("Open")->shortcut = "Ctrl+O";
-                obj.add_item("Save")->shortcut = "Ctrl+S";
+                CHILD(column_layout, events_page)
+                {
+                    anchors.fill(parent);
+                    obj.spacing = 16;
+                    obj.visible = BIND((root->tabs->current_index, selected),
+                                       selected == 4);
+                    CHILD(label, heading)
+                    {
+                        obj.value =
+                            "RowLayout, ColumnLayout and input handlers";
+                        obj.font.pixel_size = 20;
+                    }
+                    CHILD(label, layout_hint)
+                    {
+                        obj.value =
+                            "The buttons fill available width in a 1:2:1 "
+                            "ratio.";
+                    }
+                    CHILD(row_layout, stretch_demo)
+                    {
+                        obj.layout().fill_width = true;
+                        obj.spacing = 10;
+                        CHILD(button, first)
+                        {
+                            obj.text = "1 part";
+                            obj.layout().fill_width = true;
+                            obj.layout().horizontal_stretch_factor = 1;
+                        }
+                        CHILD(button, second)
+                        {
+                            obj.text = "2 parts";
+                            obj.highlighted = true;
+                            obj.layout().fill_width = true;
+                            obj.layout().horizontal_stretch_factor = 2;
+                        }
+                        CHILD(button, third)
+                        {
+                            obj.text = "1 part";
+                            obj.layout().fill_width = true;
+                            obj.layout().horizontal_stretch_factor = 1;
+                        }
+                    }
+                    CHILD(separator, event_separator)
+                    {
+                        obj.layout().fill_width = true;
+                    }
+                    CHILD(label, gesture_status)
+                    {
+                        obj.value = "TapHandler: tap or drag the button";
+                    }
+                    CHILD(item, gesture_area)
+                    {
+                        obj.layout().fill_width = true;
+                        obj.layout().preferred_height = 110;
+                        CHILD(button, gesture_target)
+                        {
+                            obj.x = 0;
+                            obj.y = 12;
+                            obj.width = 150;
+                            obj.text = "Tap or drag me";
+                            obj.highlighted = true;
+                        }
+                        root->gesture_tap =
+                            make_ptr<tap_handler>(*gesture_target);
+                        root->gesture_tap->tapped.connect(
+                            [gesture_status]() mutable {
+                                gesture_status->value =
+                                    "TapHandler: tapped";
+                            });
+                        root->gesture_drag =
+                            make_ptr<drag_handler>(*gesture_target);
+                        root->gesture_drag->x_axis.minimum = 0;
+                        root->gesture_drag->x_axis.maximum = 700;
+                        root->gesture_drag->y_axis.enabled = false;
+                        root->gesture_drag->active.value_changed().connect(
+                            [root, gesture_target]() mutable {
+                                if (!root || !gesture_target)
+                                    return;
+                                if (*root->gesture_drag->active)
+                                {
+                                    root->gesture_status->value =
+                                        "DragHandler: dragging";
+                                    return;
+                                }
+                                root->gesture_status->value =
+                                    "DragHandler: x = " +
+                                    std::to_string(static_cast<int>(
+                                        *gesture_target->x));
+                            });
+                    }
+                    CHILD(group_box, feature_summary)
+                    {
+                        obj.title = "Window features";
+                        fill_layout(obj);
+                        auto content = obj.content_item->add<column>();
+                        content->anchors.fill(content->parent);
+                        content->spacing = 12;
+                        auto shortcut_note = content->add<label>();
+                        shortcut_note->value =
+                            "Shortcut: press Ctrl+D to toggle the window "
+                            "theme.";
+                        auto screen_note = content->add<label>();
+                        screen_note->value =
+                            "Screen: live display information is shown in "
+                            "the header.";
+                        auto layout_note = content->add<label>();
+                        layout_note->value =
+                            "Layout: this gallery uses RowLayout and "
+                            "ColumnLayout.";
+                    }
+                }
             }
 
-            CHILD(button, menu_button)
+            CHILD(label, shortcut_status)
             {
-                obj.width = 138;
-                obj.text = "Open menu";
-                obj.clicked += [sample_menu, menu_button]() mutable {
-                    sample_menu->open_below(*menu_button);
-                };
-            }
-
-            CHILD(dialog, sample_dialog)
-            {
-                obj.title = "Example dialog";
-
-                auto dialog_label = obj.content_item->add<label>();
-                dialog_label->value =
-                    "This dialog is rendered in the window overlay.";
-            }
-
-            CHILD(button, dialog_button)
-            {
-                obj.width = 138;
-                obj.text = "Open dialog";
-                obj.clicked += [sample_dialog, dialog_button]() mutable {
-                    sample_dialog->open_below(*dialog_button);
-                };
-            }
-
-            CHILD(tool_tip, tip)
-            {
-                obj.delay = 0;
-            }
-
-            CHILD(button, tip_button)
-            {
-                obj.width = 138;
-                obj.text = "Show tooltip";
-                obj.clicked += [tip, tip_button]() mutable {
-                    tip->show_below("Overlay tooltip", *tip_button);
-                };
+                obj.value = "Shortcut: Ctrl+D toggles the window theme";
+                obj.layout().fill_width = true;
             }
         }
     }
@@ -348,15 +794,13 @@ public:
 int main()
 {
     application application;
-    circle::window main_window{420, 1080};
-
+    circle::window main_window{980, 720};
     auto view = main_window.content_item->add<gallery>();
-
+    view->anchors.fill(view->parent);
     view->dark_theme.value_changed() += [&](bool dark) {
         main_window.theme = dark ? dark_theme() : light_theme();
     };
     view->install_window_features(main_window);
-
     main_window.show();
     return application.exec();
 }
