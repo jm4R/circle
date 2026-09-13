@@ -81,3 +81,5 @@ private:                                                                       \
         [root](type& obj, ::circle::property<int>& index,                       \
                ::circle::property<typename std::remove_reference_t<             \
                    decltype(model_ref)>::value_type>& model) mutable
+
+#define SLOT [root]() mutable

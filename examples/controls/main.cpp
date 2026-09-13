@@ -1,20 +1,26 @@
 #include <circle/application.hpp>
 #include <circle/button.hpp>
 #include <circle/check_box.hpp>
+#include <circle/column.hpp>
 #include <circle/combo_box.hpp>
+#include <circle/declarative.hpp>
 #include <circle/dialog.hpp>
+#include <circle/drag_handler.hpp>
 #include <circle/group_box.hpp>
 #include <circle/label.hpp>
 #include <circle/menu.hpp>
 #include <circle/password_field.hpp>
 #include <circle/progress_bar.hpp>
-#include <circle/reactive/bind.hpp>
 #include <circle/radio_button.hpp>
+#include <circle/reactive/bind.hpp>
+#include <circle/row.hpp>
 #include <circle/separator.hpp>
+#include <circle/shortcut.hpp>
 #include <circle/slider.hpp>
 #include <circle/spin_box.hpp>
 #include <circle/switch_control.hpp>
 #include <circle/tab_bar.hpp>
+#include <circle/tap_handler.hpp>
 #include <circle/text_field.hpp>
 #include <circle/tool_tip.hpp>
 #include <circle/window.hpp>
@@ -24,164 +30,333 @@
 
 using namespace circle;
 
+COMPONENT(column, gallery)
+{
+    property<bool> dark_theme;
+
+private:
+    ptr<tap_handler> gesture_tap;
+    ptr<drag_handler> gesture_drag;
+    ptr<shortcut> theme_shortcut;
+
+    DECLARE(button, theme_toggle);
+    DECLARE(label, gesture_status);
+    DECLARE(label, shortcut_status);
+    DECLARE(label, screen_status);
+
+    void toggle_theme()
+    {
+        dark_theme = !dark_theme;
+        theme_toggle->text = dark_theme ? "Use light theme" : "Use dark theme";
+    }
+
+public:
+    void install_window_features(circle::window& owner)
+    {
+        auto self = tracking_from_this<gallery>();
+        theme_shortcut = make_ptr<shortcut>(owner);
+        theme_shortcut->sequence = "Ctrl+D";
+        theme_shortcut->activated.connect([self]() mutable {
+            if (!self)
+                return;
+            self->toggle_theme();
+            self->shortcut_status->value =
+                "Ctrl+D activated - theme changed";
+        });
+
+        auto update_screen = [self, &owner]() mutable {
+            if (!self)
+                return;
+            const auto name = owner.screen.name->empty()
+                                  ? std::string{"unnamed display"}
+                                  : *owner.screen.name;
+            self->screen_status->value =
+                "Screen: " + name + " (" +
+                std::to_string(*owner.screen.width) + " x " +
+                std::to_string(*owner.screen.height) + ")";
+        };
+        owner.screen.name.value_changed().connect(update_screen);
+        owner.screen.width.value_changed().connect(update_screen);
+        owner.screen.height.value_changed().connect(update_screen);
+        update_screen();
+    }
+
+    BODY(gallery)
+    {
+        obj.padding = 24;
+        obj.spacing = 14;
+
+        CHILD(label, title)
+        {
+            obj.value = "Circle controls";
+            obj.font.pixel_size = 24;
+        }
+
+        CHILD(row, top_buttons)
+        {
+            obj.spacing = 12;
+
+            CHILD(button, primary)
+            {
+                obj.text = "Button";
+            }
+
+            CHILD(button, disabled)
+            {
+                obj.text = "Disabled";
+                obj.enabled = false;
+            }
+
+            CHILD(button, theme_toggle)
+            {
+                obj.width = 168;
+                obj.text = "Use dark theme";
+                obj.clicked += SLOT
+                {
+                    root->toggle_theme();
+                };
+            }
+        }
+
+        CHILD(row, button_variants)
+        {
+            obj.spacing = 12;
+
+            CHILD(button, flat_button)
+            {
+                obj.width = 112;
+                obj.text = "Flat button";
+                obj.flat = true;
+            }
+
+            CHILD(button, highlighted_button)
+            {
+                obj.width = 132;
+                obj.text = "Highlighted";
+                obj.highlighted = true;
+            }
+        }
+
+        CHILD(check_box, check)
+        {
+            obj.text = "Check box";
+            obj.checked = true;
+        }
+
+        CHILD(row, radios)
+        {
+            obj.spacing = 12;
+
+            CHILD(radio_button, radio_one)
+            {
+                obj.text = "First choice";
+                obj.checked = true;
+            }
+
+            CHILD(radio_button, radio_two)
+            {
+                obj.text = "Second choice";
+            }
+        }
+
+        CHILD(switch_control, toggle)
+        {
+            obj.text = "Switch";
+        }
+
+        CHILD(text_field, field)
+        {
+            obj.width = 300;
+            obj.placeholder_text = "Type here";
+        }
+
+        CHILD(slider, range)
+        {
+            obj.width = 300;
+            obj.from = 0;
+            obj.to = 100;
+            obj.value = 42;
+        }
+
+        CHILD(progress_bar, progress)
+        {
+            obj.width = 300;
+            obj.from = 0;
+            obj.to = 100;
+            obj.value = BIND_EQ(range->value);
+        }
+
+        CHILD(progress_bar, busy_progress)
+        {
+            obj.width = 300;
+            obj.indeterminate = true;
+        }
+
+        CHILD(item, gesture_area)
+        {
+            obj.width = 300;
+            obj.height = 88;
+
+            CHILD(label, gesture_status)
+            {
+                obj.value = "Tap or drag the button";
+            }
+
+            CHILD(button, gesture_target)
+            {
+                obj.x = 0;
+                obj.y = 36;
+                obj.width = 136;
+                obj.text = "Tap or drag me";
+                obj.highlighted = true;
+            }
+
+            root->gesture_tap = make_ptr<tap_handler>(*gesture_target);
+            root->gesture_tap->tapped.connect([gesture_status]() mutable {
+                gesture_status->value = "TapHandler: tapped";
+            });
+
+            root->gesture_drag = make_ptr<drag_handler>(*gesture_target);
+            root->gesture_drag->x_axis.minimum = 0;
+            root->gesture_drag->x_axis.maximum = 164;
+            root->gesture_drag->y_axis.enabled = false;
+            root->gesture_drag->active.value_changed().connect(
+                [root, gesture_target]() mutable {
+                    if (!root || !gesture_target)
+                        return;
+                    if (*root->gesture_drag->active)
+                    {
+                        root->gesture_status->value =
+                            "DragHandler: dragging";
+                        return;
+                    }
+                    root->gesture_status->value =
+                        "DragHandler: x = " +
+                        std::to_string(
+                            static_cast<int>(*gesture_target->x));
+                });
+        }
+
+        CHILD(label, shortcut_status)
+        {
+            obj.value = "Shortcut: Ctrl+D toggles theme";
+        }
+
+        CHILD(label, screen_status)
+        {
+            obj.value = "Screen: waiting for window";
+        }
+
+        CHILD(combo_box, combo)
+        {
+            obj.width = 300;
+            obj.model = std::vector<std::string>{
+                "Combo box", "Second option", "Third option"};
+        }
+
+        CHILD(password_field, password)
+        {
+            obj.width = 300;
+            obj.placeholder_text = "Password";
+        }
+
+        CHILD(spin_box, number)
+        {
+            obj.width = 180;
+            obj.from = 0;
+            obj.to = 10;
+            obj.value = 3;
+        }
+
+        CHILD(tab_bar, tabs)
+        {
+            obj.add_tab("General");
+            obj.add_tab("Advanced");
+        }
+
+        CHILD(separator, line)
+        {
+            obj.width = 300;
+        }
+
+        CHILD(group_box, group)
+        {
+            obj.width = 300;
+            obj.title = "Grouped settings";
+
+            auto grouped_check = obj.content_item->add<check_box>();
+            grouped_check->anchors.set_left(obj.content_item, anchors::left);
+            grouped_check->anchors.set_top(obj.content_item, anchors::top);
+            grouped_check->text = "Option inside GroupBox";
+        }
+
+        CHILD(row, popups)
+        {
+            obj.spacing = 12;
+
+            CHILD(menu, sample_menu)
+            {
+                obj.add_item("New")->shortcut = "Ctrl+N";
+                obj.add_item("Open")->shortcut = "Ctrl+O";
+                obj.add_item("Save")->shortcut = "Ctrl+S";
+            }
+
+            CHILD(button, menu_button)
+            {
+                obj.width = 138;
+                obj.text = "Open menu";
+                obj.clicked += [sample_menu, menu_button]() mutable {
+                    sample_menu->open_below(*menu_button);
+                };
+            }
+
+            CHILD(dialog, sample_dialog)
+            {
+                obj.title = "Example dialog";
+
+                auto dialog_label = obj.content_item->add<label>();
+                dialog_label->value =
+                    "This dialog is rendered in the window overlay.";
+            }
+
+            CHILD(button, dialog_button)
+            {
+                obj.width = 138;
+                obj.text = "Open dialog";
+                obj.clicked += [sample_dialog, dialog_button]() mutable {
+                    sample_dialog->open_below(*dialog_button);
+                };
+            }
+
+            CHILD(tool_tip, tip)
+            {
+                obj.delay = 0;
+            }
+
+            CHILD(button, tip_button)
+            {
+                obj.width = 138;
+                obj.text = "Show tooltip";
+                obj.clicked += [tip, tip_button]() mutable {
+                    tip->show_below("Overlay tooltip", *tip_button);
+                };
+            }
+        }
+    }
+};
+
 int main()
 {
     application application;
-    circle::window gallery{520, 820};
+    circle::window main_window{420, 1080};
 
-    auto title = gallery.content_item->add<label>();
-    title->x = 32;
-    title->y = 24;
-    title->value = "Circle controls";
-    title->font.pixel_size = 24;
+    auto view = main_window.content_item->add<gallery>();
 
-    auto theme_button = gallery.content_item->add<button>();
-    theme_button->x = 320;
-    theme_button->y = 20;
-    theme_button->width = 168;
-    theme_button->text = "Use dark theme";
-    theme_button->clicked += [&gallery, theme_button, dark = false]() mutable {
-        dark = !dark;
-        gallery.theme = dark ? dark_theme() : light_theme();
-        theme_button->text = dark ? "Use light theme" : "Use dark theme";
+    view->dark_theme.value_changed() += [&](bool dark) {
+        main_window.theme = dark ? dark_theme() : light_theme();
     };
+    view->install_window_features(main_window);
 
-    auto primary = gallery.content_item->add<button>();
-    primary->x = 32;
-    primary->y = 86;
-    primary->text = "Button";
-
-    auto disabled = gallery.content_item->add<button>();
-    disabled->x = 132;
-    disabled->y = 86;
-    disabled->text = "Disabled";
-    disabled->enabled = false;
-
-    auto check = gallery.content_item->add<check_box>();
-    check->x = 32;
-    check->y = 144;
-    check->text = "Check box";
-    check->checked = true;
-
-    auto radio_one = gallery.content_item->add<radio_button>();
-    radio_one->x = 32;
-    radio_one->y = 188;
-    radio_one->text = "First choice";
-    radio_one->checked = true;
-
-    auto radio_two = gallery.content_item->add<radio_button>();
-    radio_two->x = 180;
-    radio_two->y = 188;
-    radio_two->text = "Second choice";
-
-    auto toggle = gallery.content_item->add<switch_control>();
-    toggle->x = 32;
-    toggle->y = 232;
-    toggle->text = "Switch";
-
-    auto field = gallery.content_item->add<text_field>();
-    field->x = 32;
-    field->y = 282;
-    field->width = 300;
-    field->placeholder_text = "Type here";
-
-    auto range = gallery.content_item->add<slider>();
-    range->x = 32;
-    range->y = 350;
-    range->width = 300;
-    range->from = 0;
-    range->to = 100;
-    range->value = 42;
-
-    auto progress = gallery.content_item->add<progress_bar>();
-    progress->x = 32;
-    progress->y = 390;
-    progress->width = 300;
-    progress->from = 0;
-    progress->to = 100;
-    progress->value = BIND_EQ(range->value);
-
-    auto combo = gallery.content_item->add<combo_box>();
-    combo->x = 32;
-    combo->y = 430;
-    combo->width = 300;
-    combo->model = std::vector<std::string>{
-        "Combo box", "Second option", "Third option"};
-
-    auto password = gallery.content_item->add<password_field>();
-    password->x = 32;
-    password->y = 480;
-    password->width = 300;
-    password->placeholder_text = "Password";
-
-    auto number = gallery.content_item->add<spin_box>();
-    number->x = 32;
-    number->y = 530;
-    number->width = 180;
-    number->from = 0;
-    number->to = 10;
-    number->value = 3;
-
-    auto tabs = gallery.content_item->add<tab_bar>();
-    tabs->x = 32;
-    tabs->y = 580;
-    tabs->add_tab("General");
-    tabs->add_tab("Advanced");
-
-    auto line = gallery.content_item->add<separator>();
-    line->x = 32;
-    line->y = 628;
-    line->width = 456;
-
-    auto group = gallery.content_item->add<group_box>();
-    group->x = 32;
-    group->y = 650;
-    group->width = 456;
-    group->height = 130;
-    group->title = "Grouped settings";
-    auto grouped_check = group->content_item->add<check_box>();
-    grouped_check->x = 4;
-    grouped_check->y = 8;
-    grouped_check->text = "Option inside GroupBox";
-
-    auto menu_button = gallery.content_item->add<button>();
-    menu_button->x = 350;
-    menu_button->y = 86;
-    menu_button->width = 138;
-    menu_button->text = "Open menu";
-    auto sample_menu = gallery.content_item->add<menu>();
-    sample_menu->add_item("New")->shortcut = "Ctrl+N";
-    sample_menu->add_item("Open")->shortcut = "Ctrl+O";
-    sample_menu->add_item("Save")->shortcut = "Ctrl+S";
-    menu_button->clicked += [sample_menu, menu_button]() mutable {
-        sample_menu->open_below(*menu_button);
-    };
-
-    auto dialog_button = gallery.content_item->add<button>();
-    dialog_button->x = 350;
-    dialog_button->y = 144;
-    dialog_button->width = 138;
-    dialog_button->text = "Open dialog";
-    auto sample_dialog = gallery.content_item->add<dialog>();
-    sample_dialog->title = "Example dialog";
-    sample_dialog->anchors.center_in(gallery.overlay);
-    auto dialog_label = sample_dialog->content_item->add<label>();
-    dialog_label->value = "This dialog is rendered in the window overlay.";
-    dialog_button->clicked += [sample_dialog]() mutable {
-        sample_dialog->open();
-    };
-
-    auto tip_button = gallery.content_item->add<button>();
-    tip_button->x = 350;
-    tip_button->y = 202;
-    tip_button->width = 138;
-    tip_button->text = "Show tooltip";
-    auto tip = gallery.content_item->add<tool_tip>();
-    tip->delay = 0;
-    tip_button->clicked += [tip, tip_button]() mutable {
-        tip->show_below("Overlay tooltip", *tip_button);
-    };
-
-    gallery.show();
+    main_window.show();
     return application.exec();
 }
