@@ -5,6 +5,7 @@
 #include <catch2/catch.hpp>
 #include <chrono>
 #include <circle/application.hpp>
+#include <circle/border_image.hpp>
 #include <circle/glow.hpp>
 #include <circle/inner_shadow.hpp>
 #include <circle/multi_effect.hpp>
@@ -14,9 +15,14 @@
 #include <circle/text.hpp>
 #include <circle/window.hpp>
 #include <cstdlib>
+#include <filesystem>
 #include <include/core/SkBitmap.h>
 #include <include/core/SkCanvas.h>
+#include <include/core/SkPaint.h>
+#include <include/core/SkStream.h>
+#include <include/encode/SkPngEncoder.h>
 #include <iostream>
+#include <utility>
 
 using namespace circle;
 
@@ -27,6 +33,51 @@ struct test_window
     test_window() { gfx::window_init(ctx, 128, 96); }
     ~test_window() { gfx::window_destroy(ctx); }
 };
+
+struct temp_file
+{
+    std::filesystem::path path;
+
+    explicit temp_file(std::filesystem::path value) : path{std::move(value)} {}
+    temp_file(const temp_file&) = delete;
+    temp_file& operator=(const temp_file&) = delete;
+    temp_file(temp_file&& other) noexcept
+        : path{std::exchange(other.path, {})}
+    {
+    }
+
+    ~temp_file()
+    {
+        if (path.empty())
+            return;
+        std::error_code ec;
+        std::filesystem::remove(path, ec);
+    }
+};
+
+temp_file write_border_png()
+{
+    temp_file file{
+        std::filesystem::temp_directory_path() /
+        (std::string("circle-border-image-gpu-") +
+         std::to_string(
+             std::chrono::steady_clock::now().time_since_epoch().count()) +
+         ".png")};
+    const auto surface = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(5, 2));
+    REQUIRE(surface);
+    SkPaint paint;
+    for (int x = 0; x < 5; ++x)
+    {
+        paint.setColor(x == 1 || x == 4 ? SK_ColorRED : SK_ColorBLUE);
+        surface->getCanvas()->drawRect(SkRect::MakeXYWH(x, 0, 1, 2), paint);
+    }
+    const auto encoded =
+        SkPngEncoder::Encode(nullptr, surface->makeImageSnapshot().get(), {});
+    REQUIRE(encoded);
+    SkFILEWStream stream(file.path.string().c_str());
+    REQUIRE(stream.write(encoded->data(), encoded->size()));
+    return file;
+}
 
 SkColor pixel(const gfx::texture& texture, int x, int y)
 {
@@ -64,6 +115,22 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
     {
         REQUIRE(gfx::hardware_accelerated(first.ctx));
     }
+
+    const auto border_file = write_border_png();
+    border_image border;
+    border.source = border_file.path.string();
+    border.smooth = false;
+    border.border_left = 1;
+    border.border_right = 1;
+    border.horizontal_tile_mode = border_image::tile_mode_t::repeat;
+    border.width = 8;
+    border.height = 4;
+    const auto border_result = render(border, first.ctx, 8, 4);
+    REQUIRE(border_result.gpu_backed());
+    REQUIRE(pixel(border_result, 0, 2) == SK_ColorBLUE);
+    REQUIRE(pixel(border_result, 1, 2) == SK_ColorRED);
+    REQUIRE(pixel(border_result, 4, 2) == SK_ColorRED);
+    REQUIRE(pixel(border_result, 7, 2) == SK_ColorRED);
 
     auto source = make_ptr<rectangle>();
     source->width = source->height = 40.f;

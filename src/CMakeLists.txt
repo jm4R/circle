@@ -4,6 +4,7 @@ add_library(circle-core STATIC
     anchors.cpp
     animation_driver.cpp
     behavior.cpp
+    border_image.cpp
     controls/abstract_button.cpp
     controls/button.cpp
     controls/check_box.cpp
@@ -98,6 +99,7 @@ add_library(circle-core STATIC
     ${circle_include_dir}/drag_handler.hpp
     ${circle_include_dir}/animation_driver.hpp
     ${circle_include_dir}/behavior.hpp
+    ${circle_include_dir}/border_image.hpp
     ${circle_include_dir}/application.hpp
     ${circle_include_dir}/color.hpp
     ${circle_include_dir}/column.hpp

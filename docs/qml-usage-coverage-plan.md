@@ -28,6 +28,7 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 | Item | `item` | **partial**: core tree, geometry, anchors, focus, transforms and layer exist; many attached and read-only Qt properties do not. |
 | Rectangle | `rectangle` | **ready** for the used visual primitive subset. |
 | Image | `image` | **partial**: synchronous loading and a smaller fill/cache/status API. |
+| BorderImage | `border_image` | **partial**: nine-slice source, per-axis `stretch`/`repeat`/`round` tiling and synchronous loading exist; async/cache/mirror/status/progress do not, matching `image`'s gaps. |
 | Text | `text` | **partial**: rendering and wrapping exist, but the public property is still `value`, not QML `text`. |
 | TextInput | `text_edit` | **partial**: editing, selection, clipboard, undo and password echo exist; naming and the wider QML signal/input-method API remain incomplete. |
 | MouseArea | `mouse_area` | **partial**: click/hover/press basics exist; button masks, drag and richer pointer signals do not. |

@@ -7,6 +7,7 @@ include(Catch)
 add_executable(circle-test
     anchors_test.cpp
     behavior_test.cpp
+    border_image_test.cpp
     controls_test.cpp
     dialog_test.cpp
     double_spin_box_test.cpp

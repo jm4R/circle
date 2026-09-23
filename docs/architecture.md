@@ -93,6 +93,7 @@ object
 │   ├── text
 │   ├── text_edit
 │   ├── image
+│   ├── border_image
 │   ├── mouse_area
 │   ├── flickable
 │   │   └── list_view_base
@@ -506,6 +507,33 @@ After loading, the source dimensions are published as `implicit_width` /
 `implicit_height`, so an `image` with no explicit size renders at 1:1. Unlike
 `text`, decoding needs the render context, so it stays in `draw()` and the
 implicit size arrives one frame late.
+
+### `border_image`
+
+Nine-slice image, analogous to QML `BorderImage` / CSS `border-image`. Shares
+`image`'s file loading, `source_width`/`source_height`, and implicit-size
+publication.
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `source` | `string` | file path |
+| `border_left`, `border_top`, `border_right`, `border_bottom` | `int` | source-pixel slice positions (QML's grouped `border.*`, flattened like `rectangle`'s `border_color`/`border_width`) |
+| `horizontal_tile_mode` | `tile_mode_t` | `stretch` (default), `repeat`, or `round` — controls the top/bottom edges' and center's horizontal tiling |
+| `vertical_tile_mode` | `tile_mode_t` | same set — controls the left/right edges' and center's vertical tiling |
+| `smooth` | `bool` | linear filtering when scaled (`true` by default); `false` selects nearest-neighbor sampling |
+| `source_width`, `source_height` | `unit` | loaded image size (read after load) |
+
+The four border values cut the source image into a 3x3 grid and, unless the
+item is too small to hold them, place the four corners at that same pixel size
+in the destination — matching `SkCanvas::Lattice`'s "fixed entries" rule, which
+is also QML/CSS's default behavior. If the item is smaller than
+`border_left + border_right` (or the vertical pair), both sides of that axis
+scale down proportionally rather than overlapping. Corners are never tiled;
+`stretch` on both axes uses `drawImageNine`,
+while `repeat`/`round` on an edge or the center draws through an
+`SkImage::makeShader` tiled shader instead — `repeat` keeps the source's
+natural pixel length and clips the last tile, `round` shrinks the tile so a
+whole number of copies exactly fill the available length.
 
 ### `mouse_area`
 
