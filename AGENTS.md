@@ -1,0 +1,67 @@
+# AGENTS.md
+
+Circle is a C++17 2D UI library (Skia + SDL3) with an API modeled on Qt Quick/QML — see
+[README.md](README.md) for the project overview and [docs/architecture.md](docs/architecture.md)
+for the full architecture reference.
+
+## Subsystem guidance
+
+Use the relevant `circle-*` skill from [`.agents/skills/`](.agents/skills/) whenever its
+description matches the task. Consult [docs/architecture.md](docs/architecture.md) for
+cross-cutting design, known inconsistencies, and missing features.
+
+## Build
+
+Skia is not fetched automatically and must be built once:
+
+```bash
+./scripts/build_skia.sh
+```
+
+This is a real Skia build (clones `depot_tools` + Skia into `third_party/skia`); it takes a
+while the first time. `SKIA_VERSION`, `BUILD_TYPE`, `NUM_JOBS` env vars override its defaults.
+`reactive-cpp` and SDL3 are fetched automatically via CPM — no manual step for those.
+
+Then configure and build with a CMake preset (`debug`, `release`, `wasm-debug`, `wasm-release`,
+from `CMakePresets.json`):
+
+```bash
+cmake --preset debug
+cmake --build build/debug
+```
+
+## Test
+
+```bash
+ctest --test-dir build/debug
+```
+
+Tests use Catch2 and are headless by default. To run anything (tests or examples) without a
+display — over SSH, in CI, etc. — prefix with:
+
+```bash
+CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy
+```
+
+The display-dependent GPU integration test (`circle-gpu-test`) is opt-in: configure with
+`-DCIRCLE_GPU_TEST=ON` to register it with CTest.
+
+## Code style
+
+- C++17. Run `clang-format` on changed C++ files, or otherwise format them exactly according to
+  [`.clang-format`](.clang-format).
+- Add code comments only when they are especially justified by non-obvious behavior. Otherwise,
+  prefer self-explanatory code with precise names for variables (including local variables),
+  functions, and other symbols.
+- Naming mirrors Qt Quick/QML member names translated to `snake_case` (types, properties,
+  signals). If you're adding or renaming a public control/item member, check whether Qt Quick
+  already has that member and match its name/type/default/mutability/signal-signature — see the
+  "QML API compatibility" section of docs/architecture.md before inventing a new name, and check
+  its "unresolved design decisions" list before assuming a known gap is free to fill in casually.
+- Commit messages in this repo are short, imperative, unprefixed subject lines (`git log
+  --oneline` for examples) — not Conventional Commits style.
+
+## Repo hygiene
+
+- `build/*`, `/install`, and `third_party/` are gitignored — they're populated locally by
+  `scripts/build_skia.sh` and CMake, never commit into them.

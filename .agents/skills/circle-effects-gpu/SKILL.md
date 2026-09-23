@@ -1,0 +1,116 @@
+---
+name: circle-effects-gpu
+description: Reference for Circle's visual effects (item.layer, shader_effect_source, multi_effect, glow, rectangular_glow, inner_shadow, rectangular_shadow), the Skia Ganesh/OpenGL vs raster rendering backend (CIRCLE_RENDERER selection, texture/device lifetime, DPR, recovery), and the application/window render-loop modes (reactive vs continuous, request_continuous_render). Use this skill whenever you add a shadow/glow/blur/mask effect, capture an item into a texture or layer, touch anything under src/private/gfx.*, debug GPU vs raster rendering differences, investigate why a window keeps rendering every frame (or doesn't update at all), or work with window::snapshot()/CIRCLE_RENDERER/hardware acceleration.
+---
+
+# Circle effects, layers, and GPU rendering
+
+Full references: [docs/effects.md](../../../docs/effects.md) (public API, Qt correspondence,
+cache architecture), [docs/gpu-rendering.md](../../../docs/gpu-rendering.md) (backend selection,
+resource lifetime, recovery), [docs/rendering-architecture.md](../../../docs/rendering-architecture.md)
+(event loop / render-loop modes), and
+[docs/architecture.md §2 "Layers and source effects"](../../../docs/architecture.md) for how this
+connects to the base `item` render pipeline (`circle-item-tree`).
+
+## Which effect type to reach for
+
+Circle follows the Qt Quick split — **pick based on this table before adding a new one-off
+effect property to an unrelated component** (a shadow belongs to `multi_effect` or
+`rectangular_shadow`, never to invented `rectangle::shadow_*` properties):
+
+| Need | Use | Notes |
+|---|---|---|
+| Shadow on a plain rectangle/rounded-rect only | `rectangular_shadow` | Cheapest: no source capture, draws directly, doesn't participate in hit-testing, overflow doesn't affect layout bounds |
+| Shadow/blur/mask/color-adjust on arbitrary content (text, image, whole subtree) | `multi_effect` | Uses source alpha; composes blur + shadow + color + mask in one SkSL pass |
+| Glow on arbitrary source alpha | `glow` | Captures alpha, blurs+colorizes, composites original above the result |
+| Glow on a rectangle only, no source item | `rectangular_glow` | Cheaper, no capture — place below the rectangle and bind geometry |
+| Shadow drawn *inside* a shape using its alpha | `inner_shadow` | Composites a blurred inverse-alpha mask inside the source shape |
+| A controlled, separately-owned snapshot of an item | `shader_effect_source` | Explicit `source_item`/`source_rect`/`texture_size`, `hide_source`, `recursive` feedback |
+| "Just capture this subtree once and reuse the texture" | `item.layer.enabled` | Reuses the same internal `source_layer` capture as `shader_effect_source`; attach an effect via `layer.effect` (currently `multi_effect` only) |
+
+None of these effects are automatically hidden behind their result — `source` stays visible
+unless you explicitly set its `opacity = 0` (input still captures correctly), use
+`shader_effect_source.hide_source`, or attach through `layer.effect`. Forgetting this is the most
+common bug when wiring up a new glow/shadow/blur: you'll see two overlapping copies.
+
+## Layer/effect semantics that differ from plain rendering
+
+- Enabling `item.layer` captures the item's local content **and descendants** into a transparent
+  texture. Root position/rotation/scale/opacity/visibility are presentation state applied to the
+  *finished* texture, outside the capture — the root's opacity is applied once to the composed
+  result rather than per-descendant. This deliberately differs from ordinary (non-layered)
+  overlapping-children opacity behavior described in `circle-item-tree` — don't assume a layered
+  item's visual output is pixel-identical to the same tree unlayered when opacity < 1 and
+  children overlap.
+- `source_rect == rect{}` means "use the item's width/height"; an expanded rect captures overflow
+  unless the item clips it. `texture_size` is in *physical* pixels — leave components at zero to
+  use the logical capture size × `gfx::context::device_pixel_ratio`.
+- `live = false` freezes content after the first capture; call `schedule_update()` to force
+  another one. Changing source/bounds/resolution/DPR always forces a new snapshot even when
+  frozen — only *content* changes are what "frozen" suppresses.
+- `recursive = true` on a `shader_effect_source` samples the *previous completed* snapshot (first
+  feedback frame is transparent). Live recursive sources use a 16 ms application timer — this is
+  the one effect-related feature that keeps polling even when nothing else is animating; disable
+  `live`/`recursive` when a recursive source is no longer needed instead of leaving it running in
+  the background.
+- Attaching an effect via `layer.effect` composes against the **layer's raw texture** — the
+  attached effect's own `source`/geometry/visibility/opacity are ignored for that composition;
+  the layer owner's presentation applies instead. An external consumer of the layer owner
+  receives the raw layer texture, not the attached effect's result.
+- Keep an owning `ptr`/ownership for a `multi_effect` attached via `layer.effect` for exactly as
+  long as it should stay attached — the attachment is a `tracking_ptr`-style reference, not an
+  ownership transfer (see `circle-reactive-core` for the `tracking_ptr` rule this follows).
+
+## GPU backend
+
+Skia Ganesh/OpenGL is the default; raster is the explicit/headless fallback. Public item/effect
+APIs are identical on both — write effect code without branching on backend.
+
+- `CIRCLE_RENDERER` env var selects it before window creation: `auto` (try GL, log+fallback to
+  raster on failure — the default), `opengl` (required, failure is an error not a silent
+  fallback), `raster` (CPU surfaces, works with `SDL_VIDEODRIVER=dummy` for headless
+  tests/CI/experiments).
+- `window::renderer_name()`/`window::hardware_accelerated()` report what actually got selected.
+  **Known software GL implementations (llvmpipe, softpipe, SwiftShader, ...) are not reported as
+  hardware-accelerated** even though they satisfy `CIRCLE_RENDERER=opengl` — check the renderer
+  name, not just whether OpenGL initialized, when a test or diagnostic needs to assert real GPU
+  acceleration (`CIRCLE_REQUIRE_HARDWARE=1` does this for `circle-gpu-test`).
+- Layer/effect output caches include **device identity** — switching raster↔GPU or a lost/
+  recreated device invalidates snapshots even when `live == false`. If you see a frozen effect
+  unexpectedly recapture, check whether the device was replaced (context loss/recovery) before
+  assuming a caching bug.
+- Each offscreen allocation is capped at 16384 px/dimension and 16,777,216 px total; oversized
+  requests render empty rather than erroring loudly — validate effect geometry against this if a
+  new effect can produce very large capture rects (e.g. large blur padding on a large source).
+- `window::snapshot()` is the correct way to read back a frame for tests/screenshots — it
+  captures offscreen via the active backend rather than reading an undefined swapped-out back
+  buffer. Use `gfx::texture::read_pixels()` for a backend-neutral RGBA buffer. Don't call
+  `SDL_RenderReadPixels`/similar directly on a live-presentation window.
+
+## Render-loop modes (application/window)
+
+Relevant when an effect or animation might unexpectedly keep the app rendering every frame, or
+conversely when something doesn't update until the next unrelated event:
+
+```
+continuous_render_ > 0 (continuous)        continuous_render_ == 0 (reactive, default)
+poll all queued events                     event_wait (blocks — 0% CPU idle)
+before_frame() (delta) → tick animations   handle one event
+redraw() every window unconditionally      drain remaining queued events (coalesced)
+                                            render only windows with dirty_ == true
+```
+
+`request_continuous_render()`/`release_continuous_render()` are ref-counted — mode switches
+happen only at the 0↔1 transitions, so pairing every `request_` with a matching `release_` (RAII
+where possible) is essential; a leaked `request_continuous_render()` silently pins the whole
+application at continuous/vsync-driven full frame rate forever, burning CPU/GPU with nothing
+visibly wrong on screen. `vsync_driver` calls these automatically as animations start/stop — most
+effect code should never call them directly. If you're adding a new "keeps animating in the
+background" feature (like recursive live sources), make sure its request/release is tied to a
+destructor or an equally reliable disable path, not just a "stop" call that might be skipped.
+
+Property changes mark a window `dirty_` (`item::redraw()` → `window::request_update()`); no event
+is posted, so a batch of changes within one event-handling pass coalesces into a single render.
+`SDL_EVENT_WINDOW_EXPOSED` bypasses the dirty check and forces a `redraw()` directly — this is
+why an OS-triggered repaint after being uncovered always shows correct content even if nothing
+marked the window dirty.
