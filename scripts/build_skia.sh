@@ -84,7 +84,7 @@ generate_gn_args() {
     case "${PLATFORM}" in
         linux)
             args+='skia_use_gl=true '
-            args+='skia_use_vulkan=true '
+            args+='skia_use_vulkan=false '
             args+='skia_use_metal=false '
             args+='skia_use_direct3d=false '
             args+='skia_use_freetype=true '
@@ -105,7 +105,7 @@ generate_gn_args() {
             ;;
         windows)
             args+='skia_use_gl=true '
-            args+='skia_use_vulkan=true '
+            args+='skia_use_vulkan=false '
             args+='skia_use_metal=false '
             args+='skia_use_direct3d=true '
             args+='skia_use_freetype=true '
@@ -222,10 +222,6 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         fontconfig
         freetype
     )
-    find_package(Vulkan QUIET)
-    if(Vulkan_FOUND)
-        target_link_libraries(skia::skia INTERFACE Vulkan::Vulkan)
-    endif()
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     target_link_libraries(skia::skia INTERFACE
         "-framework CoreFoundation"

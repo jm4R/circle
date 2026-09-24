@@ -55,9 +55,28 @@ bool event_poll(event& ev)
     return SDL_PollEvent(&ev);
 }
 
-void event_push(event ev)
+bool event_push(event ev)
 {
-    SDL_PushEvent(&ev);
+    return SDL_PushEvent(&ev);
+}
+
+std::vector<std::uint32_t> window_ids()
+{
+    int count{};
+    auto** windows = SDL_GetWindows(&count);
+    if (!windows)
+    {
+        return {};
+    }
+
+    std::vector<std::uint32_t> result;
+    result.reserve(count);
+    for (int index = 0; index < count; ++index)
+    {
+        result.push_back(SDL_GetWindowID(windows[index]));
+    }
+    SDL_free(windows);
+    return result;
 }
 
 void set_vsync(window_context& ctx, bool enabled)
@@ -147,6 +166,16 @@ void window_resize(window_context& ctx, unsigned w, unsigned h)
     {
         SDL_SetWindowSize(ctx.window, w, h);
     }
+}
+
+bool window_sync(window_context& ctx)
+{
+    return SDL_SyncWindow(ctx.window);
+}
+
+bool window_size_in_pixels(window_context& ctx, int& width, int& height)
+{
+    return SDL_GetWindowSizeInPixels(ctx.window, &width, &height);
 }
 
 bool begin_frame(window_context& ctx)

@@ -3,6 +3,7 @@
 #include "private/texture_backend.hpp"
 #include <SDL3/SDL.h>
 #include <catch2/catch.hpp>
+#include <algorithm>
 #include <chrono>
 #include <circle/application.hpp>
 #include <circle/border_image.hpp>
@@ -229,10 +230,10 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
     REQUIRE(first.ctx.device->allocations() == allocations);
 
     gfx::window_resize(first.ctx, 256, 192);
-    REQUIRE(SDL_SyncWindow(first.ctx.window));
+    REQUIRE(gfx::window_sync(first.ctx));
     REQUIRE(gfx::begin_frame(first.ctx));
     int pw{}, ph{};
-    SDL_GetWindowSizeInPixels(first.ctx.window, &pw, &ph);
+    REQUIRE(gfx::window_size_in_pixels(first.ctx, pw, ph));
     REQUIRE(first.ctx.surface->width() == pw);
     REQUIRE(first.ctx.surface->height() == ph);
     REQUIRE(first.ctx.device_pixel_ratio == Approx(pw / 256.f));
@@ -290,20 +291,18 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
             using window::handle_event;
             using window::window;
         };
+        const auto previous_windows = gfx::window_ids();
         observable_window public_window(80, 60);
-        int count{};
-        auto** windows = SDL_GetWindows(&count);
+        const auto windows = gfx::window_ids();
         SDL_WindowID id{};
-        for (int i = 0; i < count; ++i)
+        for (const auto candidate : windows)
         {
-            int w{}, h{};
-            SDL_GetWindowSize(windows[i], &w, &h);
-            if (w == 80 && h == 60)
+            if (std::find(previous_windows.begin(), previous_windows.end(),
+                          candidate) == previous_windows.end())
             {
-                id = SDL_GetWindowID(windows[i]);
+                id = candidate;
             }
         }
-        SDL_free(windows);
         REQUIRE(id != 0);
         SDL_Event pixel_event{};
         pixel_event.type = SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED;

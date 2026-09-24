@@ -60,6 +60,9 @@ endif()
 # build-tree-only target is deliberately not linked by or exported with
 # circle::core.
 add_library(circle-backend-headers INTERFACE)
+target_include_directories(circle-backend-headers INTERFACE
+    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>
+)
 target_link_libraries(circle-backend-headers INTERFACE
     SDL3::Headers
     skia::skia

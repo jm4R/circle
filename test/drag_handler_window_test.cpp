@@ -4,6 +4,8 @@
 #include <circle/tap_handler.hpp>
 #include <circle/window.hpp>
 
+#include "private/gfx.hpp"
+
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_stdinc.h>
@@ -25,12 +27,9 @@ void require(bool condition, const char* message)
 
 SDL_WindowID only_window_id()
 {
-    int count{};
-    SDL_Window** windows = SDL_GetWindows(&count);
-    require(windows && count == 1, "Could not identify the SDL window");
-    const auto result = SDL_GetWindowID(windows[0]);
-    SDL_free(windows);
-    return result;
+    const auto windows = circle::gfx::window_ids();
+    require(windows.size() == 1, "Could not identify the SDL window");
+    return windows.front();
 }
 
 void post_button(SDL_WindowID window, Uint32 type, float x, float y)
@@ -41,7 +40,8 @@ void post_button(SDL_WindowID window, Uint32 type, float x, float y)
     value.button.button = SDL_BUTTON_LEFT;
     value.button.x = x;
     value.button.y = y;
-    require(SDL_PushEvent(&value), "Could not post a mouse button event");
+    require(circle::gfx::event_push(value),
+            "Could not post a mouse button event");
 }
 
 void post_motion(SDL_WindowID window, float x, float y)
@@ -52,7 +52,7 @@ void post_motion(SDL_WindowID window, float x, float y)
     value.motion.state = SDL_BUTTON_LMASK;
     value.motion.x = x;
     value.motion.y = y;
-    require(SDL_PushEvent(&value), "Could not post mouse motion");
+    require(circle::gfx::event_push(value), "Could not post mouse motion");
 }
 
 circle::ptr<circle::item> make_area(circle::window& window, float x,

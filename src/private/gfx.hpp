@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace circle::gfx {
 
@@ -21,13 +22,16 @@ void destroy_engine() noexcept;
 // events
 void event_wait(event& ev);
 bool event_poll(event& ev); // returns true if event was available
-void event_push(event ev);
+bool event_push(event ev);
+std::vector<std::uint32_t> window_ids();
 
 void set_vsync(window_context& ctx, bool enabled);
 
 // window
 void window_init(window_context& ctx, unsigned w, unsigned h);
 void window_resize(window_context& ctx, unsigned w, unsigned h);
+bool window_sync(window_context& ctx);
+bool window_size_in_pixels(window_context& ctx, int& width, int& height);
 bool begin_frame(window_context& ctx);
 std::string renderer_name(const window_context& ctx);
 bool hardware_accelerated(const window_context& ctx);

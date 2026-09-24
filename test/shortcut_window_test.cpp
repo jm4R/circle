@@ -3,6 +3,8 @@
 #include <circle/shortcut.hpp>
 #include <circle/window.hpp>
 
+#include "private/gfx.hpp"
+
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_video.h>
@@ -23,29 +25,23 @@ void require(bool condition, const char* message)
 
 SDL_WindowID only_window_id()
 {
-    int count{};
-    SDL_Window** windows = SDL_GetWindows(&count);
-    require(windows && count == 1, "Could not identify the first SDL window");
-    const auto result = SDL_GetWindowID(windows[0]);
-    SDL_free(windows);
-    return result;
+    const auto windows = circle::gfx::window_ids();
+    require(windows.size() == 1, "Could not identify the first SDL window");
+    return windows.front();
 }
 
 SDL_WindowID other_window_id(SDL_WindowID known)
 {
-    int count{};
-    SDL_Window** windows = SDL_GetWindows(&count);
-    require(windows && count == 2, "Could not identify both SDL windows");
+    const auto windows = circle::gfx::window_ids();
+    require(windows.size() == 2, "Could not identify both SDL windows");
     SDL_WindowID result{};
-    for (int index = 0; index < count; ++index)
+    for (const auto candidate : windows)
     {
-        const auto candidate = SDL_GetWindowID(windows[index]);
         if (candidate != known)
         {
             result = candidate;
         }
     }
-    SDL_free(windows);
     require(result != 0, "Could not identify the second SDL window");
     return result;
 }
@@ -59,7 +55,8 @@ void post_key(SDL_WindowID window, SDL_Keycode key, SDL_Keymod modifiers,
     value.key.key = key;
     value.key.mod = modifiers;
     value.key.repeat = repeat;
-    require(SDL_PushEvent(&value), "Could not post a keyboard event");
+    require(circle::gfx::event_push(value),
+            "Could not post a keyboard event");
 }
 
 } // namespace

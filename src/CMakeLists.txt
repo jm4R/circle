@@ -220,11 +220,24 @@ target_link_libraries(circle-core
         skia::skia
 )
 
+if (NOT EMSCRIPTEN)
+    include(CheckLinkerFlag)
+    check_linker_flag(CXX "LINKER:--exclude-libs,ALL"
+        CIRCLE_LINKER_SUPPORTS_EXCLUDE_LIBS_ALL
+    )
+    if (CIRCLE_LINKER_SUPPORTS_EXCLUDE_LIBS_ALL)
+        target_link_options(circle-core PRIVATE
+            "LINKER:--exclude-libs,ALL"
+        )
+    endif()
+endif()
+
 set_target_properties(circle-core PROPERTIES
     EXPORT_NAME core
     VERSION ${PROJECT_VERSION}
     SOVERSION ${PROJECT_VERSION_MAJOR}
     POSITION_INDEPENDENT_CODE ON
+    VISIBILITY_INLINES_HIDDEN YES
 )
 
 if (WIN32)
