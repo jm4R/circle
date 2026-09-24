@@ -1,3 +1,4 @@
+#include <catch2/catch.hpp>
 #include <circle/application.hpp>
 #include <circle/drag_handler.hpp>
 #include <circle/item.hpp>
@@ -11,18 +12,12 @@
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_video.h>
 
-#include <cstdio>
-#include <cstdlib>
-
 namespace {
 
 void require(bool condition, const char* message)
 {
-    if (!condition)
-    {
-        std::fprintf(stderr, "%s\n", message);
-        std::exit(1);
-    }
+    INFO(message);
+    REQUIRE(condition);
 }
 
 SDL_WindowID only_window_id()
@@ -75,7 +70,7 @@ bool same_point(circle::point value, float x, float y)
 
 } // namespace
 
-int main()
+TEST_CASE("Drag handler gesture routing and coordinate-space checks")
 {
     using namespace circle;
 
@@ -191,6 +186,4 @@ int main()
 
     require(*scaled_target->x == 20 && *scaled_target->y == 0,
             "Ancestor transform distorted the target-space drag delta");
-
-    std::puts("Drag handler checks passed");
 }

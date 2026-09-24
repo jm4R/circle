@@ -1,26 +1,21 @@
+#include <catch2/catch.hpp>
 #include <circle/application.hpp>
 #include <circle/item.hpp>
 #include <circle/controls/progress_bar.hpp>
 #include <circle/timer.hpp>
 #include <circle/window.hpp>
 
-#include <cstdio>
-#include <cstdlib>
-
 namespace {
 
 void require(bool condition, const char* message)
 {
-    if (!condition)
-    {
-        std::fprintf(stderr, "%s\n", message);
-        std::exit(1);
-    }
+    INFO(message);
+    REQUIRE(condition);
 }
 
 } // namespace
 
-int main()
+TEST_CASE("Indeterminate ProgressBar animates and settles when determinate")
 {
     using namespace circle;
 
@@ -52,6 +47,4 @@ int main()
             "Indeterminate ProgressBar animation did not advance");
     require(!*bar->indeterminate,
             "Indeterminate ProgressBar did not accept a false assignment");
-
-    std::puts("Progress bar animation checks passed");
 }

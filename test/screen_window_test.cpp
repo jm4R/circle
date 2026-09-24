@@ -1,23 +1,18 @@
+#include <catch2/catch.hpp>
 #include <circle/application.hpp>
 #include <circle/window.hpp>
-
-#include <cstdio>
-#include <cstdlib>
 
 namespace {
 
 void require(bool condition, const char* message)
 {
-    if (!condition)
-    {
-        std::fprintf(stderr, "%s\n", message);
-        std::exit(1);
-    }
+    INFO(message);
+    REQUIRE(condition);
 }
 
 } // namespace
 
-int main()
+TEST_CASE("Screen publishes usable geometry and density metrics")
 {
     using namespace circle;
 
@@ -37,6 +32,4 @@ int main()
                 *value.logical_pixel_density > 0.0f &&
                 *value.pixel_density > 0.0f,
             "Screen did not publish usable density metrics");
-
-    std::puts("Screen metrics checks passed");
 }

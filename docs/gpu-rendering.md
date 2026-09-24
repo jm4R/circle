@@ -114,7 +114,7 @@ CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy \
     build/codex-debug/examples/experiments/circle-experiments \
     --snapshot /tmp/circle-raster.png
 
-build/codex-debug/test/circle-test
+CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy build/codex-debug/test/circle-test
 CIRCLE_RENDERER=opengl CIRCLE_REQUIRE_HARDWARE=1 \
     build/codex-debug/test/circle-gpu-test
 ```

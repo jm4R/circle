@@ -23,13 +23,13 @@ protected:
 };
 struct fixture
 {
+    application app;
     manual_driver* clock;
     fixture()
     {
-        static application application;
         auto driver = std::make_unique<manual_driver>();
         clock = driver.get();
-        application.install_animation_driver(std::move(driver));
+        app.install_animation_driver(std::move(driver));
     }
     ptr<number_animation> animator(int duration = 100)
     {

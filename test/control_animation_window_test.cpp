@@ -1,3 +1,4 @@
+#include <catch2/catch.hpp>
 #include <circle/animation_driver.hpp>
 #include <circle/application.hpp>
 #include <circle/controls/check_box.hpp>
@@ -38,8 +39,8 @@ public:
 
 void require(bool condition, const char* message)
 {
-    if (!condition)
-        throw message;
+    INFO(message);
+    REQUIRE(condition);
 }
 
 void require_between(unit value, unit low, unit high, const char* message)
@@ -49,7 +50,7 @@ void require_between(unit value, unit low, unit high, const char* message)
 
 } // namespace
 
-int main()
+TEST_CASE("Control selection and TabBar indicator animation checks")
 {
     application application;
     auto driver = std::make_unique<manual_driver>();
@@ -116,6 +117,4 @@ int main()
             "reduced-motion theme did not settle visual state immediately");
     require(tabs->indicator_x() == first_indicator_x,
             "reduced-motion theme did not settle TabBar immediately");
-
-    return 0;
 }

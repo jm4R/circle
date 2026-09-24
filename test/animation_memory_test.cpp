@@ -1,7 +1,7 @@
+#include <catch2/catch.hpp>
 #include <circle/animation_driver.hpp>
 #include <circle/application.hpp>
 #include <circle/behavior.hpp>
-#include <cstdio>
 #include <cstdlib>
 #include <new>
 
@@ -20,11 +20,8 @@ private:
 };
 void require(bool condition, const char* message)
 {
-    if (!condition)
-    {
-        std::fprintf(stderr, "%s\n", message);
-        std::exit(1);
-    }
+    INFO(message);
+    REQUIRE(condition);
 }
 } // namespace
 
@@ -67,7 +64,7 @@ void operator delete[](void* p, std::size_t) noexcept
     std::free(p);
 }
 
-int main()
+TEST_CASE("Animation allocation and constructor rollback checks")
 {
     using namespace circle;
     application app;
@@ -128,5 +125,4 @@ int main()
     clock->advance(100);
     require(allocations == before_reuse && *target == 225.f,
             "Previously completed animator did not reuse its registration");
-    std::puts("Animation allocation and constructor rollback checks passed");
 }

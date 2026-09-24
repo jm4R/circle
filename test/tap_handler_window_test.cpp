@@ -1,3 +1,4 @@
+#include <catch2/catch.hpp>
 #include <circle/application.hpp>
 #include <circle/item.hpp>
 #include <circle/mouse_area.hpp>
@@ -12,18 +13,12 @@
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_video.h>
 
-#include <cstdio>
-#include <cstdlib>
-
 namespace {
 
 void require(bool condition, const char* message)
 {
-    if (!condition)
-    {
-        std::fprintf(stderr, "%s\n", message);
-        std::exit(1);
-    }
+    INFO(message);
+    REQUIRE(condition);
 }
 
 SDL_WindowID only_window_id()
@@ -70,7 +65,7 @@ circle::ptr<circle::item> make_area(circle::window& window, float x,
 
 } // namespace
 
-int main()
+TEST_CASE("Tap handler gesture, policy and coexistence checks")
 {
     using namespace circle;
 
@@ -183,6 +178,4 @@ int main()
             "Long press was not distinguished from a tap");
     require(!*held->pressed && *held->time_held < 0,
             "Long-press handler remained pressed after release");
-
-    std::puts("Tap handler checks passed");
 }

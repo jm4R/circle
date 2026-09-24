@@ -1,3 +1,4 @@
+#include <catch2/catch.hpp>
 #include <circle/application.hpp>
 #include <circle/controls/button.hpp>
 #include <circle/controls/dialog.hpp>
@@ -11,8 +12,6 @@
 #include <include/core/SkSurface.h>
 
 #include <algorithm>
-#include <cstdio>
-#include <cstdlib>
 #include <limits>
 #include <utility>
 #include <vector>
@@ -21,11 +20,8 @@ namespace {
 
 void require(bool condition, const char* message)
 {
-    if (!condition)
-    {
-        std::fprintf(stderr, "%s\n", message);
-        std::exit(1);
-    }
+    INFO(message);
+    REQUIRE(condition);
 }
 
 std::pair<int, int> rendered_text_bounds(circle::text_edit& value, int height)
@@ -68,7 +64,7 @@ std::pair<int, int> rendered_text_bounds(circle::text_edit& value, int height)
 
 } // namespace
 
-int main()
+TEST_CASE("Popup, dialog focus and text layout checks")
 {
     using namespace circle;
 
@@ -152,6 +148,4 @@ int main()
             "Text did not stay vertically centered when height changed");
     require(bottom_shift >= 19 && bottom_shift <= 21,
             "Text baseline did not follow vertical centering");
-
-    std::puts("Popup, focus and text layout checks passed");
 }

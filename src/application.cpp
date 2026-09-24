@@ -12,21 +12,33 @@
 
 namespace circle {
 
+namespace {
+bool& application_alive_guard()
+{
+    static bool guard{};
+    return guard;
+}
+} // namespace
+
 application_base::application_base()
 {
-    static bool once_guard{};
-
-    assert(!once_guard);
-    once_guard = true;
+    auto& guard = application_alive_guard();
+    assert(!guard);
 
     gfx::init_engine();
     if (!detail::register_circle_events())
+    {
+        gfx::destroy_engine();
         throw "Initialization error: unable to register events";
+    }
+
+    guard = true;
 }
 
 application_base::~application_base()
 {
     gfx::destroy_engine();
+    application_alive_guard() = false;
 }
 
 application::application()

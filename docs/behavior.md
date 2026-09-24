@@ -186,7 +186,7 @@ The first activation can allocate the tick record/callback and driver capacity.
 Steady-state full ticks and active restarts allocate nothing internally; stopped
 animators reuse their record on the next activation. User callbacks, bindings or
 other work triggered by samples may of course allocate independently.
-circle-animation-memory-test checks full ticks (including the first tick and
+test/animation_memory_test.cpp checks full ticks (including the first tick and
 completion), active restarts and reuse, and injects failures into each successive
 Behavior construction allocation to verify registration rollback.
 
