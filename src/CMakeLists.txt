@@ -1,6 +1,29 @@
 set(circle_include_dir ${circle_SOURCE_DIR}/include/circle)
 
-add_library(circle-core STATIC
+# reactive-cpp is header-only and is part of Circle's public headers. Keep a
+# Circle-owned interface target so the installed package can ship the exact
+# headers it was built against without requiring a second CMake package.
+add_library(circle-reactive-headers INTERFACE)
+
+target_include_directories(circle-reactive-headers INTERFACE
+    $<BUILD_INTERFACE:${reactive-cpp_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+)
+target_compile_features(circle-reactive-headers INTERFACE cxx_std_20)
+set_target_properties(circle-reactive-headers PROPERTIES
+    EXPORT_NAME reactive_headers
+)
+
+# WebAssembly does not have a native shared-library deployment model matching
+# DLLs, dylibs and ELF DSOs. Keep the regular Emscripten build static until
+# Circle gains a deliberate SIDE_MODULE/MAIN_MODULE packaging mode.
+if (EMSCRIPTEN)
+    set(circle_library_type STATIC)
+else()
+    set(circle_library_type SHARED)
+endif()
+
+add_library(circle-core ${circle_library_type}
     anchors.cpp
     animation_driver.cpp
     behavior.cpp
@@ -176,8 +199,9 @@ add_library(circle-core STATIC
     ${circle_include_dir}/utils/utf8.hpp
 )
 
-target_include_directories(circle-core SYSTEM PUBLIC
-    ${circle_SOURCE_DIR}/include
+target_include_directories(circle-core PUBLIC
+    $<BUILD_INTERFACE:${circle_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
 target_include_directories(circle-core PRIVATE
@@ -185,17 +209,58 @@ target_include_directories(circle-core PRIVATE
 )
 
 target_compile_features(circle-core PUBLIC
-    cxx_std_17
+    cxx_std_20
 )
 
-target_link_libraries(circle-core PUBLIC
-    circle::reactive
-    SDL3::SDL3
-    skia::skia
+target_link_libraries(circle-core
+    PUBLIC
+        circle-reactive-headers
+    PRIVATE
+        SDL3::SDL3-static
+        skia::skia
 )
+
+set_target_properties(circle-core PROPERTIES
+    EXPORT_NAME core
+    VERSION ${PROJECT_VERSION}
+    SOVERSION ${PROJECT_VERSION_MAJOR}
+    POSITION_INDEPENDENT_CODE ON
+)
+
+if (WIN32)
+    # TODO: replace automatic exports with an explicit CIRCLE_API annotation
+    # before committing to a stable Windows ABI.
+    set_target_properties(circle-core PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
+endif()
 
 if (EMSCRIPTEN)
     target_link_options(circle-core PUBLIC "-sASYNCIFY")
 endif()
 
 add_library(circle::core ALIAS circle-core)
+
+install(
+    TARGETS
+        circle-core
+        circle-reactive-headers
+    EXPORT circleTargets
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+)
+
+install(
+    DIRECTORY "${circle_SOURCE_DIR}/include/circle"
+    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+)
+
+install(
+    DIRECTORY "${reactive-cpp_SOURCE_DIR}/include/circle/reactive"
+    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/circle"
+)
+
+install(
+    FILES "${reactive-cpp_SOURCE_DIR}/LICENSE.txt"
+    DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/licenses/circle"
+    RENAME reactive-cpp-LICENSE
+)

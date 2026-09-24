@@ -8,7 +8,6 @@
 
 #include "private/control_paint.hpp"
 
-#include <SDL3/SDL_keycode.h>
 
 #include <algorithm>
 
@@ -59,9 +58,9 @@ tab_bar::tab_bar()
     key_pressed.connect([this](key_event& ev) {
         if (!effectively_enabled())
             return;
-        if (ev.key == SDLK_LEFT || ev.key == SDLK_RIGHT)
+        if (ev.key == key_code::left || ev.key == key_code::right)
         {
-            move_current(ev.key == SDLK_RIGHT ? 1 : -1);
+            move_current(ev.key == key_code::right ? 1 : -1);
             ev.accepted = true;
         }
     });

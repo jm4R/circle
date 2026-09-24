@@ -285,7 +285,9 @@ void window::render_if_dirty()
 
 void window::on_key_event(const SDL_KeyboardEvent& sev)
 {
-    key_event kev{sev.key, sev.scancode, sev.mod, sev.repeat, false};
+    key_event kev{static_cast<key_code>(sev.key),
+                  static_cast<scan_code>(sev.scancode),
+                  static_cast<key_modifiers>(sev.mod), sev.repeat, false};
     const bool is_down = sev.type == SDL_EVENT_KEY_DOWN;
     if (is_down && app->dispatch_shortcut(*this, kev))
     {

@@ -1,4 +1,3 @@
-#include <SDL3/SDL_keyboard.h>
 #include <circle/animation_driver.hpp>
 #include <circle/application.hpp>
 #include <circle/column.hpp>
@@ -125,12 +124,12 @@ int main(int argc, char* args[])
     focus_ma->clicked.connect([&] { focus_box->focus = true; });
 
     focus_box->key_pressed.connect([kl = key_label.get()](key_event& ev) {
-        if (ev.key == SDLK_ESCAPE)
+        if (ev.key == key_code::escape)
         {
             kl->value = "click to focus";
             return;
         }
-        kl->value = "key: " + std::string{SDL_GetKeyName(ev.key)};
+        kl->value = "key: " + key_name(ev.key);
         ev.accepted = true;
     });
 

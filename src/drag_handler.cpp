@@ -45,14 +45,14 @@ bool drag_handler::accepts_press(const event& ev) const
     if (ev.sdl->type != SDL_EVENT_MOUSE_BUTTON_DOWN)
         return false;
 
-    const auto button_mask = SDL_BUTTON_MASK(ev.sdl->button.button);
-    if ((*accepted_buttons & button_mask) == 0)
+    const auto button_mask = static_cast<mouse_buttons>(
+        SDL_BUTTON_MASK(ev.sdl->button.button));
+    if ((*accepted_buttons & button_mask) == mouse_buttons::none)
         return false;
 
     if (*accepted_modifiers == any_modifier)
         return true;
-    const auto modifiers =
-        static_cast<std::uint32_t>(SDL_GetModState());
+    const auto modifiers = static_cast<key_modifiers>(SDL_GetModState());
     return modifiers == *accepted_modifiers;
 }
 
@@ -113,7 +113,7 @@ void drag_handler::begin_press(const event& ev)
 {
     pressed_ = true;
     dragging_ = false;
-    pressed_button_ = ev.sdl->button.button;
+    pressed_button_ = static_cast<mouse_button>(ev.sdl->button.button);
     press_scene_ = {ev.sdl->button.x, ev.sdl->button.y};
     pending_point_ = make_point(ev, press_scene_);
     centroid_ = pending_point_;
@@ -212,7 +212,7 @@ void drag_handler::finish_drag(const event& ev)
         update_drag(ev);
     pressed_ = false;
     dragging_ = false;
-    pressed_button_ = 0;
+    pressed_button_ = mouse_button::none;
     reset_centroid();
 }
 
@@ -299,7 +299,8 @@ pointer_handler::event_result drag_handler::handle_pointer_event(
     }
 
     case SDL_EVENT_MOUSE_BUTTON_UP:
-        if (!pressed_ || ev.sdl->button.button != pressed_button_)
+        if (!pressed_ || static_cast<mouse_button>(ev.sdl->button.button) !=
+                             pressed_button_)
             return event_result::release;
         finish_drag(ev);
         return event_result::release;
@@ -313,7 +314,7 @@ void drag_handler::handle_grab_canceled(const handler_point&)
 {
     pressed_ = false;
     dragging_ = false;
-    pressed_button_ = 0;
+    pressed_button_ = mouse_button::none;
     reset_centroid();
 }
 

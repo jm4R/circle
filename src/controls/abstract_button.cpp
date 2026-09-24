@@ -1,7 +1,6 @@
 #include <circle/controls/abstract_button.hpp>
 
 #include <SDL3/SDL_events.h>
-#include <SDL3/SDL_keycode.h>
 #include <SDL3/SDL_mouse.h>
 
 namespace circle {
@@ -25,8 +24,9 @@ abstract_button::abstract_button()
     key_pressed += [this](key_event& ev) {
         if (!focus || !effectively_enabled() || ev.auto_repeat)
             return;
-        if (ev.key == SDLK_SPACE || ev.key == SDLK_RETURN ||
-            ev.key == SDLK_RETURN2 || ev.key == SDLK_KP_ENTER)
+        if (ev.key == key_code::space || ev.key == key_code::return_key ||
+            ev.key == key_code::return2 ||
+            ev.key == key_code::keypad_enter)
         {
             activate();
             ev.accepted = true;

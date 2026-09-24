@@ -1,8 +1,9 @@
 CPMAddPackage("gh:catchorg/Catch2@2.13.8")
 list(APPEND CMAKE_MODULE_PATH "${Catch2_SOURCE_DIR}/contrib")
 
-enable_testing()
 include(Catch)
+
+link_libraries(circle-backend-headers)
 
 add_executable(circle-test
     anchors_test.cpp

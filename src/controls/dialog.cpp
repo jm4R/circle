@@ -4,7 +4,6 @@
 
 #include "private/control_paint.hpp"
 
-#include <SDL3/SDL_keycode.h>
 
 #include <algorithm>
 
@@ -62,7 +61,7 @@ dialog::dialog()
         }
     });
     key_pressed.connect([this](key_event& ev) {
-        if (opened && ev.key == SDLK_ESCAPE)
+        if (opened && ev.key == key_code::escape)
         {
             reject();
             ev.accepted = true;

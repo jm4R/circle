@@ -35,7 +35,9 @@ TEST_CASE("popup closes on escape when enabled")
     popup value;
     value.open();
 
-    key_event ev{SDLK_ESCAPE, SDL_SCANCODE_ESCAPE, SDL_KMOD_NONE, false, false};
+    key_event ev{key_code::escape, SDL_SCANCODE_ESCAPE, key_modifiers::none,
+                 false,
+                 false};
     value.key_pressed(ev);
 
     REQUIRE(ev.accepted);
@@ -48,7 +50,9 @@ TEST_CASE("popup can ignore escape")
     value.close_on_escape = false;
     value.open();
 
-    key_event ev{SDLK_ESCAPE, SDL_SCANCODE_ESCAPE, SDL_KMOD_NONE, false, false};
+    key_event ev{key_code::escape, SDL_SCANCODE_ESCAPE, key_modifiers::none,
+                 false,
+                 false};
     value.key_pressed(ev);
 
     REQUIRE_FALSE(ev.accepted);

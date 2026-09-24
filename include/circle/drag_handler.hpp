@@ -2,8 +2,6 @@
 
 #include <circle/pointer_handler.hpp>
 
-#include <SDL3/SDL_mouse.h>
-
 #include <cstdint>
 #include <limits>
 
@@ -40,15 +38,15 @@ public:
         snap_always
     };
 
-    static constexpr std::uint32_t any_modifier = 0xffffffffU;
+    static constexpr auto any_modifier = key_modifiers::any;
 
 private:
     property<handler_point> centroid_;
     property<circle::point> active_translation_;
 
 public: /*properties*/
-    property<std::uint32_t> accepted_buttons{SDL_BUTTON_LMASK};
-    property<std::uint32_t> accepted_modifiers{any_modifier};
+    property<mouse_buttons> accepted_buttons{mouse_buttons::left};
+    property<key_modifiers> accepted_modifiers{any_modifier};
     property<circle::point> persistent_translation;
     property<snap_mode_t> snap_mode{snap_mode_t::snap_auto};
     drag_axis x_axis;
@@ -86,7 +84,7 @@ private:
     circle::point applied_persistent_;
     circle::point snap_translation_;
     handler_point pending_point_;
-    std::uint8_t pressed_button_{};
+    mouse_button pressed_button_{};
     bool pressed_{};
     bool changing_persistent_{};
     bool dragging_{};

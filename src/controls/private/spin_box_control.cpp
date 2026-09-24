@@ -1,7 +1,6 @@
 #include <circle/controls/detail/spin_box_control.hpp>
 
 #include <SDL3/SDL_events.h>
-#include <SDL3/SDL_keycode.h>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkColor.h>
@@ -84,12 +83,12 @@ spin_box_control::spin_box_control()
     key_pressed.connect([this](key_event& ev) {
         if (!effectively_enabled())
             return;
-        if (ev.key == SDLK_UP)
+        if (ev.key == key_code::up)
         {
             increase();
             ev.accepted = true;
         }
-        else if (ev.key == SDLK_DOWN)
+        else if (ev.key == key_code::down)
         {
             decrease();
             ev.accepted = true;

@@ -5,6 +5,7 @@ target_sources(circle-experiments PRIVATE
     main.cpp
 )
 
-target_link_libraries(circle-experiments PUBLIC
-    circle::core
+target_link_libraries(circle-experiments
+    PUBLIC circle::core
+    PRIVATE circle-backend-headers
 )

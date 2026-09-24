@@ -1,6 +1,8 @@
 #include <circle/event.hpp>
 #include <private/gfx.hpp>
 
+#include <SDL3/SDL_keyboard.h>
+
 namespace circle {
 
 constexpr static Uint32 INVALID_EVENT = 0xffffffff;
@@ -59,6 +61,11 @@ gfx::event to_sdl_event(const event& ev) noexcept
     }
 
     return res;
+}
+
+std::string key_name(key_code key)
+{
+    return SDL_GetKeyName(static_cast<SDL_Keycode>(key));
 }
 
 } // namespace circle

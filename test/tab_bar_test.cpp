@@ -45,7 +45,8 @@ TEST_CASE("tab keyboard navigation wraps and skips disabled tabs")
     disabled->enabled = false;
     first->focus = true;
 
-    key_event right{SDLK_RIGHT, SDL_SCANCODE_RIGHT, SDL_KMOD_NONE, false,
+    key_event right{key_code::right, SDL_SCANCODE_RIGHT, key_modifiers::none,
+                    false,
                     false};
     bar.key_pressed(right);
     REQUIRE(bar.current_index == 2);

@@ -1,6 +1,5 @@
 #include <circle/controls/menu.hpp>
 
-#include <SDL3/SDL_keycode.h>
 
 #include <algorithm>
 
@@ -16,9 +15,9 @@ menu::menu()
             focus_next(1);
     });
     key_pressed.connect([this](key_event& ev) {
-        if (ev.key == SDLK_DOWN || ev.key == SDLK_UP)
+        if (ev.key == key_code::down || ev.key == key_code::up)
         {
-            focus_next(ev.key == SDLK_DOWN ? 1 : -1);
+            focus_next(ev.key == key_code::down ? 1 : -1);
             ev.accepted = true;
         }
     });

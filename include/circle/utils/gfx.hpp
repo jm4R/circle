@@ -2,7 +2,6 @@
 
 #include <cstdint>
 #include <memory>
-#include <string>
 
 struct SDL_Window;
 struct SDL_Renderer;

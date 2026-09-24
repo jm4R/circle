@@ -4,7 +4,6 @@
 
 #include <chrono>
 #include <cstdint>
-#include <SDL3/SDL_mouse.h>
 #include <memory>
 
 namespace circle {
@@ -22,7 +21,7 @@ public:
         drag_within_bounds
     };
 
-    static constexpr std::uint32_t any_modifier = 0xffffffffU;
+    static constexpr auto any_modifier = key_modifiers::any;
 
 private:
     property<handler_point> point_;
@@ -31,8 +30,8 @@ private:
     property<unit> time_held_{-1.0f};
 
 public: /*properties*/
-    property<std::uint32_t> accepted_buttons{SDL_BUTTON_LMASK};
-    property<std::uint32_t> accepted_modifiers{any_modifier};
+    property<mouse_buttons> accepted_buttons{mouse_buttons::left};
+    property<key_modifiers> accepted_modifiers{any_modifier};
     property<gesture_policy_t> gesture_policy{
         gesture_policy_t::drag_threshold};
     property<unit> long_press_threshold{0.8f};
@@ -43,11 +42,11 @@ public: /*properties*/
     const property<unit>& time_held{time_held_};
 
 public: /*signals*/
-    signal<const handler_point&, std::uint8_t> double_tapped;
+    signal<const handler_point&, mouse_button> double_tapped;
     signal<> long_pressed;
-    signal<const handler_point&, std::uint8_t> single_tapped;
+    signal<const handler_point&, mouse_button> single_tapped;
     signal<> tap_count_changed;
-    signal<const handler_point&, std::uint8_t> tapped;
+    signal<const handler_point&, mouse_button> tapped;
 
 public:
     explicit tap_handler(item& parent_item);
@@ -72,8 +71,8 @@ private:
 
     circle::point press_scene_;
     circle::point last_tap_scene_;
-    std::uint8_t pressed_button_{};
-    std::uint8_t last_tap_button_{};
+    mouse_button pressed_button_{};
+    mouse_button last_tap_button_{};
     bool long_press_emitted_{};
     std::chrono::steady_clock::time_point press_time_;
     std::chrono::steady_clock::time_point last_tap_time_;

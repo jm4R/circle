@@ -6,8 +6,6 @@
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
 
-#include <SDL3/SDL_keycode.h>
-
 #include <cstdint>
 
 namespace circle {
@@ -21,8 +19,8 @@ struct handler_point
     circle::point scene_position;
     circle::point scene_press_position;
     circle::point velocity;
-    std::uint32_t pressed_buttons{};
-    SDL_Keymod modifiers{SDL_KMOD_NONE};
+    mouse_buttons pressed_buttons{mouse_buttons::none};
+    key_modifiers modifiers{key_modifiers::none};
     float pressure{};
     float rotation{};
 

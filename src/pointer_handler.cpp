@@ -23,13 +23,14 @@ circle::point scene_position(const event& ev)
     }
 }
 
-std::uint32_t pressed_buttons(const event& ev)
+mouse_buttons pressed_buttons(const event& ev)
 {
     if (ev.sdl->type == SDL_EVENT_MOUSE_MOTION)
-        return ev.sdl->motion.state;
+        return static_cast<mouse_buttons>(ev.sdl->motion.state);
     if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_DOWN)
-        return SDL_BUTTON_MASK(ev.sdl->button.button);
-    return 0;
+        return static_cast<mouse_buttons>(
+            SDL_BUTTON_MASK(ev.sdl->button.button));
+    return mouse_buttons::none;
 }
 
 } // namespace
@@ -108,8 +109,9 @@ handler_point pointer_handler::make_point(
         result.press_position = {local_press.first, local_press.second};
     }
     result.pressed_buttons = pressed_buttons(ev);
-    result.modifiers = SDL_GetModState();
-    result.pressure = result.pressed_buttons ? 1.0f : 0.0f;
+    result.modifiers = static_cast<key_modifiers>(SDL_GetModState());
+    result.pressure =
+        result.pressed_buttons != mouse_buttons::none ? 1.0f : 0.0f;
     return result;
 }
 

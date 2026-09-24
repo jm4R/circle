@@ -41,7 +41,7 @@ public:
     void release_continuous_render();
     void set_vsync(bool enabled);
     void install_animation_driver(std::unique_ptr<animation_driver> driver);
-    animation_driver& animation_driver();
+    circle::animation_driver& animation_driver();
 
 protected:
     void handle_event(const event& ev);

@@ -3,7 +3,6 @@
 #include "private/control_paint.hpp"
 
 #include <SDL3/SDL_events.h>
-#include <SDL3/SDL_keycode.h>
 #include <SDL3/SDL_mouse.h>
 
 #include <algorithm>
@@ -30,19 +29,19 @@ slider::slider()
             return;
         switch (ev.key)
         {
-        case SDLK_LEFT:
-        case SDLK_DOWN:
+        case key_code::left:
+        case key_code::down:
             adjust(-1);
             break;
-        case SDLK_RIGHT:
-        case SDLK_UP:
+        case key_code::right:
+        case key_code::up:
             adjust(1);
             break;
-        case SDLK_HOME:
+        case key_code::home:
             value = *from;
             moved();
             break;
-        case SDLK_END:
+        case key_code::end:
             value = *to;
             moved();
             break;

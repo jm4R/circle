@@ -49,9 +49,10 @@ public:
         on_event(ev);
     }
 
-    void key(SDL_Keycode code)
+    void key(key_code code)
     {
-        key_event ev{code, SDL_SCANCODE_UNKNOWN, SDL_KMOD_NONE, false, false};
+        key_event ev{code, SDL_SCANCODE_UNKNOWN, key_modifiers::none, false,
+                     false};
         key_pressed(ev);
     }
 };
@@ -138,13 +139,13 @@ TEST_CASE("slider keyboard interaction follows range direction")
     slider.step_size = 2;
     slider.focus = true;
 
-    slider.key(SDLK_RIGHT);
+    slider.key(key_code::right);
     REQUIRE(slider.value == 4.0f);
-    slider.key(SDLK_LEFT);
+    slider.key(key_code::left);
     REQUIRE(slider.value == 6.0f);
-    slider.key(SDLK_END);
+    slider.key(key_code::end);
     REQUIRE(slider.value == 0.0f);
-    slider.key(SDLK_HOME);
+    slider.key(key_code::home);
     REQUIRE(slider.value == 10.0f);
 }
 

@@ -112,16 +112,16 @@ std::optional<parsed_sequence> parse_sequence(std::string_view source)
     return has_key ? std::optional{result} : std::nullopt;
 }
 
-unsigned normalized_modifiers(SDL_Keymod modifiers)
+unsigned normalized_modifiers(key_modifiers modifiers)
 {
     unsigned result{};
-    if (modifiers & SDL_KMOD_CTRL)
+    if ((modifiers & key_modifiers::control) != key_modifiers::none)
         result |= modifier_ctrl;
-    if (modifiers & SDL_KMOD_SHIFT)
+    if ((modifiers & key_modifiers::shift) != key_modifiers::none)
         result |= modifier_shift;
-    if (modifiers & SDL_KMOD_ALT)
+    if ((modifiers & key_modifiers::alt) != key_modifiers::none)
         result |= modifier_alt;
-    if (modifiers & SDL_KMOD_GUI)
+    if ((modifiers & key_modifiers::meta) != key_modifiers::none)
         result |= modifier_meta;
     return result;
 }
@@ -129,7 +129,7 @@ unsigned normalized_modifiers(SDL_Keymod modifiers)
 bool sequence_matches(const std::string& value, const key_event& event)
 {
     const auto parsed = parse_sequence(value);
-    return parsed && parsed->key == event.key &&
+    return parsed && static_cast<key_code>(parsed->key) == event.key &&
            parsed->modifiers == normalized_modifiers(event.modifiers);
 }
 

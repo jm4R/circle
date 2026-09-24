@@ -243,12 +243,14 @@ void text_edit::on_event(const event& ev)
 
 bool text_edit::handle_key_press(key_event& ev)
 {
-    const bool shift = ev.modifiers & SDL_KMOD_SHIFT;
-    const bool ctrl = ev.modifiers & SDL_KMOD_CTRL;
+    const bool shift =
+        (ev.modifiers & key_modifiers::shift) != key_modifiers::none;
+    const bool ctrl =
+        (ev.modifiers & key_modifiers::control) != key_modifiers::none;
 
     switch (ev.key)
     {
-    case SDLK_LEFT:
+    case key_code::left:
         if (ctrl)
             move_word_left(shift);
         else if (!shift && has_selection())
@@ -263,7 +265,7 @@ bool text_edit::handle_key_press(key_event& ev)
         }
         return true;
 
-    case SDLK_RIGHT:
+    case key_code::right:
         if (ctrl)
             move_word_right(shift);
         else if (!shift && has_selection())
@@ -278,15 +280,15 @@ bool text_edit::handle_key_press(key_event& ev)
         }
         return true;
 
-    case SDLK_HOME:
+    case key_code::home:
         move_cursor(0, shift);
         return true;
 
-    case SDLK_END:
+    case key_code::end:
         move_cursor(static_cast<int>(value->size()), shift);
         return true;
 
-    case SDLK_BACKSPACE:
+    case key_code::backspace:
         if (read_only)
             return true;
         if (has_selection())
@@ -308,7 +310,7 @@ bool text_edit::handle_key_press(key_event& ev)
         }
         return true;
 
-    case SDLK_DELETE:
+    case key_code::delete_key:
         if (read_only)
             return true;
         if (has_selection())
@@ -327,13 +329,13 @@ bool text_edit::handle_key_press(key_event& ev)
         }
         return true;
 
-    case SDLK_RETURN:
-    case SDLK_RETURN2:
-    case SDLK_KP_ENTER:
+    case key_code::return_key:
+    case key_code::return2:
+    case key_code::keypad_enter:
         editing_finished();
         return true;
 
-    case SDLK_A:
+    case key_code::a:
         if (ctrl)
         {
             select_all();
@@ -341,7 +343,7 @@ bool text_edit::handle_key_press(key_event& ev)
         }
         break;
 
-    case SDLK_C:
+    case key_code::c:
         if (ctrl)
         {
             copy();
@@ -349,7 +351,7 @@ bool text_edit::handle_key_press(key_event& ev)
         }
         break;
 
-    case SDLK_X:
+    case key_code::x:
         if (ctrl)
         {
             cut();
@@ -357,7 +359,7 @@ bool text_edit::handle_key_press(key_event& ev)
         }
         break;
 
-    case SDLK_V:
+    case key_code::v:
         if (ctrl)
         {
             paste();
@@ -365,7 +367,7 @@ bool text_edit::handle_key_press(key_event& ev)
         }
         break;
 
-    case SDLK_Z:
+    case key_code::z:
         if (ctrl && shift)
         {
             redo();

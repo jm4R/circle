@@ -50,7 +50,8 @@ TEST_CASE("dialog escape rejects")
     value.rejected += [&] { ++rejected; };
     value.open();
 
-    key_event escape{SDLK_ESCAPE, SDL_SCANCODE_ESCAPE, SDL_KMOD_NONE, false,
+    key_event escape{key_code::escape, SDL_SCANCODE_ESCAPE,
+                     key_modifiers::none, false,
                      false};
     value.key_pressed(escape);
 

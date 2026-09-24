@@ -72,9 +72,10 @@ public:
         this->on_event(ev);
     }
 
-    void key(SDL_Keycode code)
+    void key(key_code code)
     {
-        key_event ev{code, SDL_SCANCODE_UNKNOWN, SDL_KMOD_NONE, false, false};
+        key_event ev{code, SDL_SCANCODE_UNKNOWN, key_modifiers::none, false,
+                     false};
         this->key_pressed(ev);
     }
 };
@@ -155,8 +156,8 @@ TEST_CASE("button supports keyboard activation")
     int clicks = 0;
     control.clicked += [&] { ++clicks; };
 
-    control.key(SDLK_SPACE);
-    control.key(SDLK_RETURN);
+    control.key(key_code::space);
+    control.key(key_code::return_key);
     REQUIRE(clicks == 2);
 }
 
@@ -171,7 +172,7 @@ TEST_CASE("check box and switch toggle on activation")
 
     driven<switch_control> toggle;
     toggle.focus = true;
-    toggle.key(SDLK_SPACE);
+    toggle.key(key_code::space);
     REQUIRE(toggle.checked);
 }
 

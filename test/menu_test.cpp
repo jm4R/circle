@@ -47,7 +47,8 @@ TEST_CASE("menu keyboard navigation skips disabled entries")
     value.open();
     REQUIRE(first->focus);
 
-    key_event down{SDLK_DOWN, SDL_SCANCODE_DOWN, SDL_KMOD_NONE, false, false};
+    key_event down{key_code::down, SDL_SCANCODE_DOWN, key_modifiers::none, false,
+                   false};
     value.key_pressed(down);
 
     REQUIRE(down.accepted);

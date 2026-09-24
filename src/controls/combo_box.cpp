@@ -4,7 +4,6 @@
 #include "private/control_paint.hpp"
 
 #include <SDL3/SDL_events.h>
-#include <SDL3/SDL_keycode.h>
 #include <SDL3/SDL_mouse.h>
 
 #include <include/core/SkCanvas.h>
@@ -100,23 +99,25 @@ combo_box::combo_box()
     key_pressed += [this](key_event& ev) {
         if (!focus || !effectively_enabled())
             return;
-        if (ev.key == SDLK_ESCAPE && popup_open)
+        if (ev.key == key_code::escape && popup_open)
         {
             popup_open = false;
         }
-        else if (ev.key == SDLK_SPACE || ev.key == SDLK_RETURN ||
-                 ev.key == SDLK_RETURN2 || ev.key == SDLK_KP_ENTER)
+        else if (ev.key == key_code::space ||
+                 ev.key == key_code::return_key ||
+                 ev.key == key_code::return2 ||
+                 ev.key == key_code::keypad_enter)
         {
             if (popup_open && highlighted_index_ >= 0)
                 select_item(highlighted_index_);
             else
                 toggle_popup();
         }
-        else if (ev.key == SDLK_DOWN || ev.key == SDLK_UP)
+        else if (ev.key == key_code::down || ev.key == key_code::up)
         {
             if (model->empty())
                 return;
-            const int direction = ev.key == SDLK_DOWN ? 1 : -1;
+            const int direction = ev.key == key_code::down ? 1 : -1;
             if (popup_open)
             {
                 const int start = highlighted_index_ < 0 ? 0 : highlighted_index_;

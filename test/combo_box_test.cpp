@@ -29,9 +29,10 @@ public:
         on_event(ev);
     }
 
-    void key(SDL_Keycode code)
+    void key(key_code code)
     {
-        key_event ev{code, SDL_SCANCODE_UNKNOWN, SDL_KMOD_NONE, false, false};
+        key_event ev{code, SDL_SCANCODE_UNKNOWN, key_modifiers::none, false,
+                     false};
         key_pressed(ev);
     }
 };
@@ -107,14 +108,14 @@ TEST_CASE("combo box keyboard navigation activates selections")
     int activated = -1;
     combo.activated += [&](int index) { activated = index; };
 
-    combo.key(SDLK_DOWN);
+    combo.key(key_code::down);
     REQUIRE(combo.current_index == 1);
     REQUIRE(activated == 1);
 
-    combo.key(SDLK_SPACE);
+    combo.key(key_code::space);
     REQUIRE(combo.popup_open);
-    combo.key(SDLK_DOWN);
-    combo.key(SDLK_RETURN);
+    combo.key(key_code::down);
+    combo.key(key_code::return_key);
     REQUIRE(combo.current_index == 2);
     REQUIRE(combo.current_text == "Three");
     REQUIRE(activated == 2);
@@ -126,8 +127,8 @@ TEST_CASE("combo box escape dismisses its popup")
     driven_combo_box combo;
     combo.model = std::vector<std::string>{"One"};
     combo.focus = true;
-    combo.key(SDLK_SPACE);
+    combo.key(key_code::space);
     REQUIRE(combo.popup_open);
-    combo.key(SDLK_ESCAPE);
+    combo.key(key_code::escape);
     REQUIRE_FALSE(combo.popup_open);
 }

@@ -31,14 +31,14 @@ bool tap_handler::accepts_press(const event& ev) const
     if (ev.sdl->type != SDL_EVENT_MOUSE_BUTTON_DOWN)
         return false;
 
-    const auto button_mask = SDL_BUTTON_MASK(ev.sdl->button.button);
-    if ((*accepted_buttons & button_mask) == 0)
+    const auto button_mask = static_cast<mouse_buttons>(
+        SDL_BUTTON_MASK(ev.sdl->button.button));
+    if ((*accepted_buttons & button_mask) == mouse_buttons::none)
         return false;
 
     if (*accepted_modifiers == any_modifier)
         return true;
-    const auto modifiers =
-        static_cast<std::uint32_t>(SDL_GetModState());
+    const auto modifiers = static_cast<key_modifiers>(SDL_GetModState());
     return modifiers == *accepted_modifiers;
 }
 
@@ -58,7 +58,7 @@ bool tap_handler::exceeds_drag_threshold(
 
 void tap_handler::begin_press(const event& ev)
 {
-    pressed_button_ = ev.sdl->button.button;
+    pressed_button_ = static_cast<mouse_button>(ev.sdl->button.button);
     press_scene_ = {ev.sdl->button.x, ev.sdl->button.y};
     press_time_ = std::chrono::steady_clock::now();
     long_press_emitted_ = false;
@@ -175,7 +175,7 @@ void tap_handler::stop_long_press_timer()
 void tap_handler::reset_point()
 {
     point_ = handler_point{};
-    pressed_button_ = 0;
+    pressed_button_ = mouse_button::none;
 }
 
 pointer_handler::event_result tap_handler::handle_pointer_event(
@@ -219,7 +219,8 @@ pointer_handler::event_result tap_handler::handle_pointer_event(
     }
 
     case SDL_EVENT_MOUSE_BUTTON_UP:
-        if (!pressed_ || ev.sdl->button.button != pressed_button_)
+        if (!pressed_ || static_cast<mouse_button>(ev.sdl->button.button) !=
+                             pressed_button_)
             return event_result::release;
         finish_press(ev);
         return event_result::release;

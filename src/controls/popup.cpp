@@ -5,7 +5,6 @@
 #include "private/control_paint.hpp"
 
 #include <SDL3/SDL_events.h>
-#include <SDL3/SDL_keycode.h>
 #include <SDL3/SDL_mouse.h>
 
 #include <algorithm>
@@ -60,7 +59,7 @@ popup::popup() : backdrop_{make_ptr<popup_backdrop>(*this)}
     });
     modal.value_changed().connect([this] { redraw(); });
     key_pressed.connect([this](key_event& ev) {
-        if (opened && close_on_escape && ev.key == SDLK_ESCAPE)
+        if (opened && close_on_escape && ev.key == key_code::escape)
         {
             close();
             ev.accepted = true;
