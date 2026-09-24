@@ -39,8 +39,8 @@ COMPONENT(rectangle, dice)
   error instead of a subtle bug. All component state goes through `root->`.
 - `CHILD(type, name)` adds a child of `type` to the *current* `obj` and opens a new scope where
   `obj`/`parent`/`anchors` are rebound to that child. Nesting `CHILD` inside `CHILD` builds the
-  tree exactly as it reads — see the `panel`/`area1`/`dices` nesting in
-  `examples/demo-declarative/main.cpp` for a multi-level real example.
+  tree exactly as it reads — see the `die`/`faceN`/`dotN` nesting in
+  `examples/demo-declarative/demo_declarative.cpp` for a multi-level real example.
 
 ## Scope variables — know which one to reach for
 

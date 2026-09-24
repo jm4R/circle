@@ -94,7 +94,7 @@ cmake -S . -B build/codex-debug \
   -DCPM_reactive-cpp_SOURCE=/absolute/path/to/reactive-cpp-behavior
 cmake --build build/codex-debug -j2
 SDL_VIDEODRIVER=dummy build/codex-debug/test/circle-test
-./build/codex-debug/examples/experiments/circle-experiments --behavior
+./build/codex-debug/examples/experiments/circle-experiments  # open the Behaviors tab
 ```
 
 Use the existing Skia configuration, or supply skia_DIR for a new build.

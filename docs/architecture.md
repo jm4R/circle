@@ -1149,7 +1149,7 @@ samples; ordinary assignments still remove the binding but retain Behavior.
 Behavior is stored separately from visual children. It uses reactive-cpp's
 property interception/publication capability and cancels on target destruction.
 See [Behavior](behavior.md) for API, lifetime rules, local dependency setup and
-the experiments `--behavior` demo.
+the experiments showcase's Behaviors tab.
 
 ---
 

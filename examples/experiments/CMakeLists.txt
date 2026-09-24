@@ -2,7 +2,7 @@ add_executable(circle-experiments)
 target_compile_features(circle-experiments PUBLIC cxx_std_17)
 
 target_sources(circle-experiments PRIVATE
-    main.cpp
+    experiments.cpp
 )
 
 target_link_libraries(circle-experiments

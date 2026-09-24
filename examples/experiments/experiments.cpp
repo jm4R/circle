@@ -1,5 +1,11 @@
+// A tabbed showcase of Circle's effects, shapes, behaviors and declarative
+// panels/shadows - four self-contained scenes selectable with a TabBar
+// instead of separate command-line flags. `--snapshot <path>` still renders
+// the default (first) tab offscreen and writes it to a PNG, which
+// docs/gpu-rendering.md uses to compare the GPU and raster backends.
 #include <circle/application.hpp>
 #include <circle/behavior.hpp>
+#include <circle/controls/tab_bar.hpp>
 #include <circle/declarative.hpp>
 #include <circle/glow.hpp>
 #include <circle/inner_shadow.hpp>
@@ -427,87 +433,139 @@ void populate_behaviors(item& root)
     };
 }
 
+void populate_panels_and_shadows(item& root)
+{
+    auto background = root.add<rectangle>();
+    background->anchors.fill(item::tracking_from(&root));
+    background->color = 0xf0f3f4;
+
+    auto header = root.add<panel>();
+    header->x = 0;
+    header->y = 0;
+    header->width = 800;
+    header->label = "MONDAY";
+
+    auto rotated = root.add<list_panel>();
+    rotated->x = 400;
+    rotated->y = 0;
+    rotated->height = 200;
+    rotated->radius = 10;
+    rotated->z = 2;
+
+    auto rotated_shadow = root.add<rectangular_shadow>();
+    rotated_shadow->anchors.fill(rotated);
+    rotated_shadow->radius = BIND_EQ(rotated->radius);
+    rotated_shadow->blur = 24;
+    rotated_shadow->spread = 4;
+    rotated_shadow->offset_y = 8;
+    rotated_shadow->color = argb(0x70000000);
+    rotated_shadow->z = 1;
+
+    auto add_shadow_card = [&](unit x, unit y, unit blur, unit spread,
+                               unit offset_y, const std::string& value) {
+        auto shadow = root.add<rectangular_shadow>();
+        shadow->x = x;
+        shadow->y = y;
+        shadow->width = 120;
+        shadow->height = 52;
+        shadow->radius = 12;
+        shadow->blur = blur;
+        shadow->spread = spread;
+        shadow->offset_y = offset_y;
+        shadow->color = argb(0x65000000);
+        shadow->z = 3;
+
+        auto card = root.add<rectangle>();
+        card->x = x;
+        card->y = y;
+        card->width = 120;
+        card->height = 52;
+        card->radius = 12;
+        card->color = 0xf7f7f7;
+        card->border_color = 0xd6d6d6;
+        card->border_width = 1;
+        card->z = 4;
+
+        auto label = card->add<text>();
+        label->anchors.center_in(card);
+        label->value = value;
+        label->color = 0x202020;
+        label->font.pixel_size = 14;
+    };
+
+    add_shadow_card(36, 312, 10, 0, 4, "small");
+    add_shadow_card(184, 312, 24, 3, 8, "soft");
+    add_shadow_card(332, 312, 36, 8, 14, "spread");
+}
+
+COMPONENT(item, showcase)
+{
+    DECLARE(tab_bar, tabs);
+
+    BODY(showcase)
+    {
+        CHILD(rectangle, chrome)
+        {
+            anchors.fill(parent);
+            obj.color = 0x11151c;
+        }
+
+        CHILD(tab_bar, tabs)
+        {
+            anchors.set_top(parent, anchors::top);
+            anchors.set_left(parent, anchors::left);
+            anchors.set_right(parent, anchors::right);
+            obj.add_tab("Effects");
+            obj.add_tab("Shapes");
+            obj.add_tab("Behaviors");
+            obj.add_tab("Panels & Shadows");
+        }
+
+        CHILD(item, page_host)
+        {
+            anchors.set_top(root->tabs, anchors::bottom);
+            anchors.set_left(parent, anchors::left);
+            anchors.set_right(parent, anchors::right);
+            anchors.set_bottom(parent, anchors::bottom);
+            obj.clip = true;
+
+            CHILD(item, effects_page)
+            {
+                anchors.fill(parent);
+                obj.visible = BIND((root->tabs->current_index, i), i == 0);
+                populate_effects(obj);
+            }
+            CHILD(item, shapes_page)
+            {
+                anchors.fill(parent);
+                obj.visible = BIND((root->tabs->current_index, i), i == 1);
+                populate_shapes(obj);
+            }
+            CHILD(item, behaviors_page)
+            {
+                anchors.fill(parent);
+                obj.visible = BIND((root->tabs->current_index, i), i == 2);
+                populate_behaviors(obj);
+            }
+            CHILD(item, panels_page)
+            {
+                anchors.fill(parent);
+                obj.visible = BIND((root->tabs->current_index, i), i == 3);
+                populate_panels_and_shadows(obj);
+            }
+        }
+    }
+};
+
 int main(int argc, char* args[])
 try
 {
-    using namespace circle;
-
     application app;
-    const bool legacy = argc > 1 && std::string_view(args[1]) == "--legacy";
-    const bool shapes = argc > 1 && std::string_view(args[1]) == "--shapes";
-    const bool behaviors = argc > 1 && std::string_view(args[1]) == "--behavior";
-    window window{legacy ? 800u : 960u, legacy ? 400u : 620u};
-    if (legacy)
-    {
-        auto r1 = window.content_item->add<panel>();
-        r1->anchors.fill(r1->parent);
-        r1->label = "MONDAY";
+    window window{1000, 680};
+    window.theme = dark_theme();
 
-        auto r2 = window.content_item->add<list_panel>();
-        r2->x = 400;
-        // r2->width = 300;
-        r2->height = 200;
-        r2->anchors.center_in(r2->parent);
-        r2->radius = 10;
-        r2->z = 2;
-
-        auto r2_shadow = window.content_item->add<rectangular_shadow>();
-        r2_shadow->anchors.fill(r2);
-        r2_shadow->radius = BIND_EQ(r2->radius);
-        r2_shadow->blur = 24;
-        r2_shadow->spread = 4;
-        r2_shadow->offset_y = 8;
-        r2_shadow->color = argb(0x70000000);
-        r2_shadow->z = 1;
-
-        auto add_shadow_card = [&](unit x, unit y, unit blur, unit spread,
-                                   unit offset_y, const std::string& label) {
-            auto shadow = window.content_item->add<rectangular_shadow>();
-            shadow->x = x;
-            shadow->y = y;
-            shadow->width = 120;
-            shadow->height = 52;
-            shadow->radius = 12;
-            shadow->blur = blur;
-            shadow->spread = spread;
-            shadow->offset_y = offset_y;
-            shadow->color = argb(0x65000000);
-            shadow->z = 3;
-
-            auto card = window.content_item->add<rectangle>();
-            card->x = x;
-            card->y = y;
-            card->width = 120;
-            card->height = 52;
-            card->radius = 12;
-            card->color = 0xf7f7f7;
-            card->border_color = 0xd6d6d6;
-            card->border_width = 1;
-            card->z = 4;
-
-            auto caption = card->add<text>();
-            caption->anchors.center_in(card);
-            caption->value = label;
-            caption->color = 0x202020;
-            caption->font.pixel_size = 14;
-        };
-
-        add_shadow_card(36, 312, 10, 0, 4, "small");
-        add_shadow_card(184, 312, 24, 3, 8, "soft");
-        add_shadow_card(332, 312, 36, 8, 14, "spread");
-    }
-    else if (shapes)
-    {
-        populate_shapes(*window.content_item);
-    }
-    else if (behaviors)
-    {
-        populate_behaviors(*window.content_item);
-    }
-    else
-    {
-        populate_effects(*window.content_item);
-    }
+    auto view = window.content_item->add<showcase>();
+    view->anchors.fill(view->parent);
 
     if (argc == 3 && std::string_view(args[1]) == "--snapshot")
     {

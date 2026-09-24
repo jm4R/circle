@@ -252,8 +252,9 @@ All scene/property access remains on the UI thread.
 `test/effects_test.cpp` covers pixel output, opacity, clipping, masks, padding,
 source replacement/destruction, reparenting, recursive snapshots, DPR, frozen
 updates, direct image providers, and source capture reuse. Tests require no
-window. The experiment opens an effects gallery by default; `--legacy` keeps
-the previous scene. A reproducible headless image can be generated with:
+window. The experiment opens a tabbed showcase with the effects gallery as
+its first tab. A reproducible headless image of that tab can be generated
+with:
 
 ```sh
 CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy build/codex-debug/examples/experiments/circle-experiments \
