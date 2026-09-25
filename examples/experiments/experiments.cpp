@@ -60,7 +60,7 @@ COMPONENT(rectangle, panel)
                 anchors.fill(parent);
                 mouse->clicked += [root]() mutable {
                     root->content_out->height =
-                        root->content_out->height == 0 ? 250 : 0;
+                        root->content_out->height == 0.f ? 250 : 0;
                 };
             }
         }

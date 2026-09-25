@@ -30,6 +30,13 @@ cmake --preset debug
 cmake --build build/debug
 ```
 
+The `wasm-*` presets need a separate Skia build, `SKIA_TARGET=wasm ./scripts/build_skia.sh`
+(into `third_party/skia/install-wasm`); it also installs the emsdk pinned by Skia, which the
+wasm toolchain file uses unless `EMSDK` is set. The Catch2 suite is not built for Emscripten;
+`ctest --test-dir build/wasm-debug` runs `test/wasm` (a headless-Chromium smoke test via `emrun`,
+registered when Chromium is found). For visual checks, serve `build/wasm-*/examples` over HTTP
+and open an example's `.html`.
+
 ## Test
 
 ```bash

@@ -27,6 +27,8 @@ public:
 
     application& operator=(application&&) = delete;
 
+    // On Emscripten, exec() hands the loop to the browser and never returns;
+    // quit() then stops the loop and exits the wasm program.
     int exec();
     void quit();
 
@@ -47,6 +49,7 @@ protected:
     void handle_event(const event& ev);
 
 private:
+    void process_frame(bool wait_for_event);
     void register_shortcut(tracking_ptr<shortcut> value);
     void unregister_shortcut(shortcut* value);
     bool dispatch_shortcut(window& owner, key_event& event);

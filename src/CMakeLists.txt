@@ -215,10 +215,21 @@ target_compile_features(circle-core PUBLIC
 target_link_libraries(circle-core
     PUBLIC
         circle-reactive-headers
-    PRIVATE
-        SDL3::SDL3-static
-        skia::skia
 )
+
+if (EMSCRIPTEN)
+    target_link_libraries(circle-core PRIVATE
+        $<BUILD_INTERFACE:SDL3::SDL3-static>
+        $<BUILD_INTERFACE:skia::skia>
+        $<INSTALL_INTERFACE:SDL3::SDL3-static>
+        $<INSTALL_INTERFACE:circle::wasm_skia>
+    )
+else()
+    target_link_libraries(circle-core PRIVATE
+        $<BUILD_INTERFACE:SDL3::SDL3-static>
+        $<BUILD_INTERFACE:skia::skia>
+    )
+endif()
 
 if (NOT EMSCRIPTEN)
     include(CheckLinkerFlag)
@@ -247,7 +258,17 @@ if (WIN32)
 endif()
 
 if (EMSCRIPTEN)
-    target_link_options(circle-core PUBLIC "-sASYNCIFY")
+    # Circle relies on catching C++ exceptions, which Emscripten disables by
+    # default. EXIT_RUNTIME lets application::quit() shut the runtime down
+    # (atexit handlers, static destructors, stdio flush) instead of only
+    # halting it.
+    target_compile_options(circle-core PUBLIC "-fexceptions")
+    target_link_options(circle-core PUBLIC
+        "-fexceptions"
+        "-sEXIT_RUNTIME=1"
+        "-sALLOW_MEMORY_GROWTH=1"
+        "-sSTACK_SIZE=1048576"
+    )
 endif()
 
 add_library(circle::core ALIAS circle-core)
@@ -277,3 +298,18 @@ install(
     DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/licenses/circle"
     RENAME reactive-cpp-LICENSE
 )
+
+if (EMSCRIPTEN)
+    get_target_property(circle_wasm_skia_archive
+        skia::skia IMPORTED_LOCATION
+    )
+    if (NOT circle_wasm_skia_archive)
+        message(FATAL_ERROR
+            "The Skia package does not expose skia::skia IMPORTED_LOCATION"
+        )
+    endif()
+    install(
+        FILES "${circle_wasm_skia_archive}"
+        DESTINATION "${circle_wasm_skia_install_dir}"
+    )
+endif()

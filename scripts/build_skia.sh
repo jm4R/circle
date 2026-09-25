@@ -6,15 +6,32 @@ PROJECT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 # --- Configuration ---
 SKIA_VERSION="${SKIA_VERSION:-chrome/m148}"
+# "native" builds for the host platform, "wasm" for Emscripten/WebAssembly.
+SKIA_TARGET="${SKIA_TARGET:-native}"
 SKIA_DIR="${PROJECT_DIR}/third_party/skia"
 SKIA_SOURCE="${SKIA_DIR}/source"
-SKIA_BUILD_DIR="${SKIA_DIR}/out"
-SKIA_INSTALL="${SKIA_DIR}/install"
+# Skia's DEPS pin an emsdk checkout; bin/activate-emsdk installs the matching
+# release into it. Circle's wasm toolchain reuses the same emsdk.
+SKIA_EMSDK="${SKIA_SOURCE}/third_party/externals/emsdk"
+if [ "${SKIA_TARGET}" = "wasm" ]; then
+    SKIA_BUILD_DIR="${SKIA_DIR}/out-wasm"
+    SKIA_INSTALL="${SKIA_DIR}/install-wasm"
+else
+    SKIA_BUILD_DIR="${SKIA_DIR}/out"
+    SKIA_INSTALL="${SKIA_DIR}/install"
+fi
 BUILD_TYPE="${BUILD_TYPE:-Release}"
 NUM_JOBS="${NUM_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
 
 # --- Platform detection ---
 detect_platform() {
+    if [ "${SKIA_TARGET}" = "wasm" ]; then
+        PLATFORM="wasm"
+        echo "==> Platform: ${PLATFORM}"
+        return
+    elif [ "${SKIA_TARGET}" != "native" ]; then
+        echo "ERROR: SKIA_TARGET must be native or wasm"; exit 1
+    fi
     case "$(uname -s)" in
         Linux*)  PLATFORM="linux" ;;
         Darwin*) PLATFORM="macos" ;;
@@ -48,6 +65,13 @@ setup_skia_source() {
     python3 tools/git-sync-deps
 }
 
+# --- emsdk ---
+setup_emsdk() {
+    echo "==> Activating emsdk..."
+    cd "${SKIA_SOURCE}"
+    python3 bin/activate-emsdk
+}
+
 # --- GN args ---
 generate_gn_args() {
     local args=""
@@ -57,6 +81,11 @@ generate_gn_args() {
         args+='is_official_build=true is_debug=false '
     else
         args+='is_official_build=false is_debug=true '
+    fi
+
+    if [ "${PLATFORM}" = "wasm" ]; then
+        generate_wasm_gn_args "${args}"
+        return
     fi
 
     # Core features (Flutter-like)
@@ -115,6 +144,52 @@ generate_gn_args() {
             ;;
     esac
 
+    echo "${args}"
+}
+
+# is_canvaskit=true selects Skia's single-threaded wasm configuration; the
+# default wasm configuration compiles with -pthread, which would force every
+# Circle application to be served with cross-origin isolation headers.
+generate_wasm_gn_args() {
+    local args="$1"
+    args+='target_cpu="wasm" '
+    args+="skia_emsdk_dir=\"${SKIA_EMSDK}\" "
+    args+='is_canvaskit=true '
+    args+='werror=false '
+    args+='skia_enable_ganesh=true '
+    args+='skia_enable_graphite=false '
+    args+='skia_use_gl=true '
+    args+='skia_use_webgl=true '
+    args+='skia_use_webgpu=false '
+    args+='skia_use_dawn=false '
+    args+='skia_use_angle=false '
+    args+='skia_use_vulkan=false '
+    args+='skia_enable_svg=true '
+    args+='skia_enable_pdf=false '
+    args+='skia_enable_skottie=false '
+    args+='skia_enable_tools=false '
+    args+='skia_use_expat=true '
+    args+='skia_use_freetype=true '
+    args+='skia_use_fontconfig=false '
+    args+='skia_enable_fontmgr_custom_embedded=true '
+    args+='skia_enable_fontmgr_custom_directory=false '
+    args+='skia_enable_fontmgr_custom_empty=false '
+    args+='skia_use_harfbuzz=false '
+    args+='skia_use_icu=false '
+    args+='skia_use_client_icu=false '
+    args+='skia_use_libgrapheme=false '
+    args+='skia_use_icu4x=false '
+    args+='skia_use_wuffs=true '
+    args+='skia_use_zlib=true '
+    args+='skia_use_dng_sdk=false '
+    args+='skia_use_piex=false '
+    args+='skia_use_lua=false '
+    args+='skia_use_system_expat=false '
+    args+='skia_use_system_freetype2=false '
+    args+='skia_use_system_libjpeg_turbo=false '
+    args+='skia_use_system_libpng=false '
+    args+='skia_use_system_libwebp=false '
+    args+='skia_use_system_zlib=false '
     echo "${args}"
 }
 
@@ -186,6 +261,21 @@ install_skia() {
     echo "    Use -Dskia_DIR=${SKIA_INSTALL}/lib/cmake/skia in CMake"
 }
 
+# Defines from Skia's *_public GN configs, plus SK_RELEASE/SK_DEBUG, which
+# otherwise follow the consumer's NDEBUG instead of Skia's build type.
+skia_public_defines() {
+    cd "${SKIA_SOURCE}"
+    bin/gn desc "${SKIA_BUILD_DIR}" //:skia defines --blame | awk '
+        /^From / { is_public = ($2 ~ /_public$/); next }
+        /^ +\(Added by/ { next }
+        is_public && NF { print $1 }'
+    if [ "${BUILD_TYPE}" = "Release" ]; then
+        echo SK_RELEASE
+    else
+        echo SK_DEBUG
+    fi
+}
+
 # --- CMake config generation ---
 generate_cmake_config() {
     cat > "${SKIA_INSTALL}/lib/cmake/skia/skiaConfig.cmake" << 'CMAKEOF'
@@ -201,6 +291,9 @@ set_target_properties(skia::skia PROPERTIES
     IMPORTED_LOCATION "${SKIA_INSTALL_DIR}/lib/libskia.a"
 )
 target_include_directories(skia::skia INTERFACE "${SKIA_INSTALL_DIR}")
+# Skia's headers change struct layouts and inline code depending on these, so
+# consumers must see the same values the library was built with.
+target_compile_definitions(skia::skia INTERFACE @SKIA_PUBLIC_DEFINES@)
 
 # SVG module (optional)
 if(EXISTS "${SKIA_INSTALL_DIR}/lib/libsvg.a")
@@ -213,6 +306,14 @@ if(EXISTS "${SKIA_INSTALL_DIR}/lib/libsvg.a")
 endif()
 
 # Platform-specific system dependencies
+if(EMSCRIPTEN)
+    target_link_options(skia::skia INTERFACE
+        "-sMIN_WEBGL_VERSION=2"
+        "-sMAX_WEBGL_VERSION=2"
+    )
+    return()
+endif()
+
 find_package(Threads REQUIRED)
 target_link_libraries(skia::skia INTERFACE Threads::Threads ${CMAKE_DL_LIBS})
 
@@ -244,6 +345,12 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     )
 endif()
 CMAKEOF
+
+    local defines
+    defines=$(skia_public_defines | tr '\n' ' ' | sed 's/ $//')
+    sed -i.bak "s|@SKIA_PUBLIC_DEFINES@|${defines}|" \
+        "${SKIA_INSTALL}/lib/cmake/skia/skiaConfig.cmake"
+    rm -f "${SKIA_INSTALL}/lib/cmake/skia/skiaConfig.cmake.bak"
 }
 
 # --- Main ---
@@ -251,12 +358,16 @@ main() {
     echo "============================================"
     echo " Building Skia for circle project"
     echo " Version: ${SKIA_VERSION}"
+    echo " Target: ${SKIA_TARGET}"
     echo " Build type: ${BUILD_TYPE}"
     echo "============================================"
 
     detect_platform
     setup_depot_tools
     setup_skia_source
+    if [ "${PLATFORM}" = "wasm" ]; then
+        setup_emsdk
+    fi
     build_skia
     install_skia
 

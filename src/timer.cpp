@@ -4,6 +4,8 @@
 #include <circle/event.hpp>
 #include <private/gfx.hpp>
 
+#include <utility>
+
 namespace circle {
 
 timer::timer()
@@ -46,7 +48,9 @@ void timer::on_event(const event& ev)
 
     if (!atomic_repeat_.load())
     {
-        id_ = {};
+        // SDL already dropped the expired timer; this only releases gfx's
+        // bookkeeping of it.
+        gfx::stop_timer(std::exchange(id_, {}));
         running = false;
     }
     triggered();

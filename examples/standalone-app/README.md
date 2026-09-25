@@ -33,3 +33,32 @@ For a headless smoke test on Linux:
 CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy \
     ./build/standalone-app/circle-standalone-app --smoke-test
 ```
+
+## WebAssembly
+
+The installed WebAssembly package contains Circle's static library and the
+exact `libskia.a` used to build it. SDL3 comes from the Emscripten system port,
+so the consumer must use the same Emscripten toolchain as Circle and Skia.
+
+Build and install Circle from the repository root:
+
+```sh
+SKIA_TARGET=wasm ./scripts/build_skia.sh
+cmake --preset wasm-release
+cmake --build build/wasm-release
+cmake --install build/wasm-release
+```
+
+Then configure the standalone consumer exclusively through the installed CMake
+package:
+
+```sh
+cd examples/standalone-app
+cmake --preset wasm-release
+cmake --build --preset wasm-release
+python3 -m http.server -d build/wasm-release
+```
+
+Open <http://localhost:8000/circle-standalone-app.html>. The build produces the
+HTML launcher, JavaScript glue, and WebAssembly module in
+`examples/standalone-app/build/wasm-release`.

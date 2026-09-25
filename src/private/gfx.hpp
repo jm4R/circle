@@ -55,5 +55,9 @@ using timer_clb = std::uint32_t (*)(void* param, SDL_TimerID id,
                                     std::uint32_t msec);
 SDL_TimerID start_timer(std::uint32_t msec, timer_clb clb, void* param);
 bool stop_timer(SDL_TimerID id);
+#ifdef __EMSCRIPTEN__
+// Pending browser timeouts would fire into an exited runtime.
+void stop_all_timers();
+#endif
 
 } // namespace circle::gfx

@@ -66,22 +66,19 @@
     {
       "name": "wasm-debug",
       "inherits": "base-debug",
-      "toolchainFile": "${sourceDir}/cmake/toolchain/wasm.cmake"
+      "toolchainFile": "${sourceDir}/cmake/toolchain/wasm.cmake",
+      "cacheVariables": {
+        "skia_DIR": "${sourceDir}/third_party/skia/install-wasm/lib/cmake/skia"
+      }
     },
     {
       "name": "wasm-release",
       "inherits": "base-release",
-      "toolchainFile": "${sourceDir}/cmake/toolchain/wasm.cmake"
-    },
-    {
-      "name": "wasm-standalone-debug",
-      "inherits": "base-debug",
-      "toolchainFile": "${sourceDir}/cmake/toolchain/wasm-standalone.cmake"
-    },
-    {
-      "name": "wasm-standalone-release",
-      "inherits": "base-release",
-      "toolchainFile": "${sourceDir}/cmake/toolchain/wasm-standalone.cmake"
+      "toolchainFile": "${sourceDir}/cmake/toolchain/wasm.cmake",
+      "cacheVariables": {
+        "CMAKE_INTERPROCEDURAL_OPTIMIZATION": "OFF",
+        "skia_DIR": "${sourceDir}/third_party/skia/install-wasm/lib/cmake/skia"
+      }
     }
   ]
 }

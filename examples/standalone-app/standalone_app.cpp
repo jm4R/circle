@@ -28,7 +28,7 @@ int main(int argc, char* argv[])
     label->anchors.center_in(label->parent);
     label->font.point_size = 24;
     label->color = color{0xffffff};
-    label->value = "Samodzielna aplikacja Circle";
+    label->value = "Standalone circle application;
 
     timer smoke_test_timer;
     if (argc > 1 && std::string_view{argv[1]} == "--smoke-test")

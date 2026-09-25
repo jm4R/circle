@@ -23,12 +23,19 @@ information. Known software GL implementations (including llvmpipe, softpipe,
 SwiftShader, and software rasterizers) are not reported as hardware. Requiring
 OpenGL alone does not guarantee a physical GPU: inspect the renderer name.
 
+Browsers mask WebGL's `GL_RENDERER` (e.g. `WebKit WebGL`). On Emscripten Circle
+enables `WEBGL_debug_renderer_info` and reports the unmasked renderer, which
+Chromium provides (e.g. `ANGLE (NVIDIA Corporation, NVIDIA GeForce ...)`). When
+the browser withholds it, `renderer_name()` returns the masked name and
+`hardware_accelerated()` is `false`, because the hardware cannot be confirmed.
+
 ```sh
 CIRCLE_RENDERER=opengl build/codex-debug/examples/experiments/circle-experiments
 CIRCLE_RENDERER=raster build/codex-debug/examples/experiments/circle-experiments
 ```
 
-The current implementation requests desktop OpenGL 3.3 core (3.2 on macOS).
+The current implementation requests desktop OpenGL 3.3 core (3.2 on macOS),
+or WebGL 2 (OpenGL ES 3.0) on Emscripten.
 The repository's Skia build script enables Ganesh and OpenGL. Vulkan/Metal
 presentation and native mobile contexts are not implemented. This backend
 has been verified on Linux/X11 with NVIDIA GeForce RTX 3060; other platform
@@ -38,7 +45,9 @@ and driver combinations need their own integration runs.
 
 1. SDL owns the native windows and supplies the GL function loader. Circle
    creates one shared GL context with a hidden resource window. Compatible
-   presentation windows share its single `GrDirectContext`.
+   presentation windows share its single `GrDirectContext`. A WebGL context
+   cannot move between canvases, so on Emscripten the context is created on
+   the (single) presentation window instead, and is shut down with it.
 2. `begin_frame()` makes that context current on the destination window,
    restores Ganesh's external GL state assumptions, and wraps the window's
    default framebuffer in an `SkSurface`. Pending work is submitted before
@@ -58,18 +67,21 @@ needed and caches GPU resources. This is distinct from uploading an entire
 rendered window every frame.
 
 `gfx::texture` is an opaque public handle retaining its backend storage and
-render device; no Skia type appears in its public API. Copies share
-the immutable pixels; destruction ensures the GL context is current before
-releasing GPU references. The resource window lets a snapshot outlive all
-presentation windows. Application shutdown abandons/releases devices before
-SDL shuts down, so surviving handles can be destroyed safely afterwards.
-They cannot be rendered or read back after device shutdown.
+render device; no Skia type appears in its public API. Copies share the
+immutable pixels; destruction ensures the GL context is current before
+releasing GPU references. On native platforms, the resource window lets a
+snapshot outlive all presentation windows. Under Emscripten, the WebGL device
+is anchored to the sole canvas-backed window and is shut down before that
+window. Application shutdown abandons/releases devices before SDL shuts down,
+so surviving handles can be destroyed safely afterwards. They cannot be
+rendered or read back after device shutdown.
 
 Layers and effect output caches include device identity. Switching between
 raster and GPU or replacing a lost device invalidates their snapshots, even
-when `live` is false. Multiple windows on the shared device can reuse source
-textures without cross-context copies. Changing only effect uniforms does
-not recapture unchanged source content.
+when `live` is false. Native windows on the shared device can reuse source
+textures without cross-context copies; Emscripten currently permits one
+presentation window per page. Changing only effect uniforms does not recapture
+unchanged source content.
 
 Ganesh's resource cache budget is 128 MiB. Each explicit offscreen allocation
 also retains the 16384-dimension / 16,777,216-pixel limit. These are not a hard
@@ -88,17 +100,18 @@ window's logical width/height with physical pixels.
 
 Programmatic resize is asynchronous in SDL. Normal rendering handles the
 resulting events; `window::snapshot()` synchronizes a pending resize before
-capturing. Vsync uses the swap interval for GPU presentation and SDL renderer
-vsync for raster presentation. The existing event-driven animation model is
-unchanged.
+capturing. On native platforms, vsync uses the swap interval for GPU
+presentation and SDL renderer vsync for raster presentation. Under Emscripten,
+browser RAF remains the scheduler regardless of the logical `vsync` property.
 
 When Ganesh reports abandonment or making the GL context current fails, the
-next frame creates a new shared device and framebuffer wrapper. Other windows
-join that new device on their next frame; capture caches refresh by device
-identity. Frozen captures lose their old GPU pixels and are regenerated from
-their source. If the context cannot be recreated, rendering reports an error.
-Recovery is tested with explicit device invalidation; physical driver resets
-and suspend/resume still require platform-specific testing.
+next frame creates a new shared device and framebuffer wrapper. Native windows
+join that new device on their next frame; Emscripten recovery is scoped to the
+single canvas-backed window. Capture caches refresh by device identity. Frozen
+captures lose their old GPU pixels and are regenerated from their source. If
+the context cannot be recreated, rendering reports an error. Recovery is tested
+with explicit device invalidation; physical driver resets and suspend/resume
+still require platform-specific testing.
 
 ## Screenshots and Tests
 

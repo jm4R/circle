@@ -1279,6 +1279,7 @@ sequences, and platform-specific native-text translation remain future work.
 [User input / SDL events]
         ↓
 application::exec() — polls or waits for events
+  (Emscripten: one poll per requestAnimationFrame, never waits)
         ↓
 handle_event() → window::handle_event() → item::on_event() / key_pressed signal
         ↓

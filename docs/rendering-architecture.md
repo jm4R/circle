@@ -2,34 +2,36 @@
 
 ## Overview
 
-Circle uses an event-driven architecture with two rendering modes: **reactive** (default)
-and **continuous** (vsync-driven). The design follows Qt's model: idle state consumes 0% CPU,
-rendering happens only when needed, and animation timing is decoupled from the render pipeline
-via a replaceable `animation_driver` singleton.
+Circle uses an event-driven architecture with two rendering modes: **reactive**
+(default) and **continuous**. On native platforms a clean reactive loop blocks
+and consumes 0% CPU. Under Emscripten the browser still invokes the application
+callback once per animation frame, but a clean reactive frame does no drawing.
+Animation timing is decoupled from the render pipeline via a replaceable
+`animation_driver` singleton.
 
 ```
-┌─────────────────────────────────────────────────────┐
-│                  application::exec()                │
-│                                                     │
-│  ┌─────────────────┐     ┌────────────────────────┐ │
-│  │  Reactive mode   │     │  Continuous mode        │ │
-│  │  (default)       │     │  (vsync animations)     │ │
-│  │                  │     │                          │ │
-│  │  WaitEvent       │     │  PollEvent               │ │
-│  │  ↓               │     │  ↓                       │ │
-│  │  handle events   │     │  handle events           │ │
-│  │  ↓               │     │  ↓                       │ │
-│  │  poll remaining  │     │  before_frame(delta)     │ │
-│  │  ↓               │     │  ↓                       │ │
-│  │  render if dirty │     │  render if dirty         │ │
-│  └─────────────────┘     └────────────────────────┘ │
-└─────────────────────────────────────────────────────┘
+Native `application::exec()`
+  │
+  ├─ reactive: SDL_WaitEvent ──▶ render dirty windows
+  │
+  └─ continuous: poll events ──▶ before_frame() ──▶ redraw every window
+
+Browser RAF
+  │
+  └─ process_frame(false) ──▶ poll SDL events
+                                  │
+                    ┌─────────────┴─────────────┐
+                    ▼                           ▼
+              reactive: draw dirty       continuous: before_frame
+              window if needed           + redraw the sole window
 ```
 
 ## Event Loop
 
-The event loop lives in `application::exec()`. It operates in one of two modes depending on
-whether any subsystem has requested continuous rendering.
+The per-frame work lives in `application::process_frame(bool wait_for_event)`.
+`application::exec()` chooses how that work is scheduled. On native platforms
+it owns a blocking loop with one of two modes, depending on whether any
+subsystem has requested continuous rendering.
 
 ### Reactive mode (`continuous_render_ == 0`)
 
@@ -43,7 +45,7 @@ handle_event(ev)              // may set dirty_ = true on windows
 while (PollEvent(ev))         // drain remaining queued events
     handle_event(ev)          // coalesces multiple changes
 for (w : windows)
-    w->render_if_needed()     // renders only if dirty_ == true
+    w->render_if_dirty()      // renders only if dirty_ == true
 ```
 
 **Event coalescing**: if multiple timers fire within the same period (e.g. during a render),
@@ -53,22 +55,40 @@ Qt's `QEvent::UpdateRequest` coalescing.
 ### Continuous mode (`continuous_render_ > 0`)
 
 Active when at least one subsystem (e.g. vsync animation driver) has called
-`request_continuous_render()`. The loop never blocks — it polls events, emits `before_frame`
-with the elapsed delta, then renders dirty windows. GPU buffer swap (or raster `SDL_RenderPresent`) with vsync enabled
-provides natural frame pacing.
+`request_continuous_render()`. The loop never blocks — it polls events, emits
+`before_frame`, then redraws every window. The animation driver measures its
+own elapsed delta. GPU buffer
+swap (or raster `SDL_RenderPresent`) with vsync enabled provides natural frame
+pacing on native platforms.
 
 ```
 while (PollEvent(ev))         // non-blocking drain
     handle_event(ev)          // skip render events to avoid redundancy
-delta = (now_ns - last_ns) / 1'000'000
-before_frame(delta)           // tick animations, physics, etc.
+before_frame()                // animation driver measures delta and ticks
 for (w : windows)
-    w->render_if_needed()     // GPU swap / SDL_RenderPresent blocks on vsync
+    w->redraw()               // GPU swap / SDL_RenderPresent may block on vsync
 ```
 
 **Reference counting**: `request_continuous_render()` increments a counter,
 `release_continuous_render()` decrements it. The loop switches to continuous mode when the
 counter goes from 0 → 1, and back to reactive when it returns to 0.
+
+### Emscripten scheduler
+
+Under Emscripten, `exec()` registers `process_frame(false)` with
+`emscripten_set_main_loop_arg()` and does not return. The browser owns
+scheduling:
+
+- every RAF callback polls SDL events;
+- reactive mode renders only if the window is dirty;
+- continuous mode emits `before_frame` and redraws the window every callback;
+- changing the logical `vsync` property does not replace RAF scheduling;
+- `quit()` cancels the browser loop, stops timers, and schedules a forced
+  runtime exit.
+
+The browser backend permits one SDL presentation window per page. This
+scheduler is an internal compatibility adapter, not yet a public host-driven
+rendering API.
 
 ## Rendering Pipeline
 
@@ -84,11 +104,11 @@ property change → item::redraw() → window::request_update() → dirty_ = tru
 
 ### Window rendering
 
-`window::render_if_needed()` (private, called by `application::exec()`) checks `dirty_` and
+`window::render_if_dirty()` (private, called by `application::exec()`) checks `dirty_` and
 calls `redraw()` if set:
 
 ```
-render_if_needed()
+render_if_dirty()
     if (!dirty_) return
     redraw()
         clear background
@@ -184,21 +204,26 @@ tick()     → compute delta from steady_clock → advance(delta)
 
 ### vsync_driver
 
-Synchronizes animation ticks with the display refresh rate via GPU buffer swap or raster `SDL_RenderPresent` blocking.
-Handles vsync, continuous rendering, and animation ticking as a single concern — no separate
-configuration needed.
+Synchronizes animation ticks with the application's frame scheduler. On native
+platforms, GPU buffer swap or raster `SDL_RenderPresent` blocking normally
+provides display pacing. Under Emscripten, browser RAF provides pacing instead.
+The driver handles logical vsync state, continuous rendering, and animation
+ticking as a single concern.
 
 ```
 started()  → app->set_vsync(true) + app->request_continuous_render()
 stopped()  → app->release_continuous_render() + app->set_vsync(false)
-tick       → connected to app->before_frame(delta) signal
+tick       → connected to app->before_frame() signal; computes elapsed delta
 ```
 
 **Characteristics:**
-- Activates continuous mode and vsync automatically — single line to enable
-- FPS matches display refresh rate (e.g. 120 Hz, 60 Hz)
+- Activates continuous mode and logical vsync automatically — single line to
+  enable
+- FPS normally matches display refresh rate (e.g. 120 Hz, 60 Hz)
 - Zero event coalescing — tick and render happen in the same iteration
-- When animations finish, automatically returns to reactive mode (0% CPU)
+- When animations finish, automatically returns to reactive mode; native
+  platforms block at 0% idle CPU, while the Emscripten callback remains
+  RAF-driven without drawing clean frames
 
 ### Usage
 
@@ -250,7 +275,7 @@ if (elapsed >= duration)
 
 | Aspect                  | Circle                | Qt Quick            | Flutter              |
 |-------------------------|-----------------------|---------------------|----------------------|
-| Idle CPU                | 0% (WaitEvent)        | 0% (WaitEvent)      | 0% (no frame cb)     |
+| Idle CPU                | Native: 0%; web: RAF callback, no draw | 0% (WaitEvent) | 0% (no frame cb) |
 | Event coalescing        | drain + render once   | UpdateRequest merge  | markNeedsPaint       |
 | Default anim timing     | 16ms timer            | 16ms timer          | platform vsync       |
 | Vsync anim timing       | vsync_driver          | QSGRenderLoop       | always-on            |
@@ -264,7 +289,7 @@ if (elapsed >= duration)
 | Signal                           | Emitted when                              | Typical use                |
 |----------------------------------|-------------------------------------------|----------------------------|
 | `window::frame_rendered`         | After every `redraw()` completes          | FPS counter                |
-| `application::before_frame(int)` | Each iteration in continuous mode (delta)  | vsync animation ticking    |
+| `application::before_frame`      | Each iteration in continuous mode          | vsync animation ticking    |
 
 ## File Map
 
@@ -277,6 +302,6 @@ if (elapsed >= duration)
 | `include/circle/application.hpp`      | Event loop, before_frame, continuous render |
 | `src/application.cpp`                 | exec() with reactive/continuous modes       |
 | `include/circle/window.hpp`           | dirty flag, vsync property, frame_rendered  |
-| `src/window.cpp`                      | request_update, render_if_needed, redraw    |
+| `src/window.cpp`                      | request_update, render_if_dirty, redraw     |
 | `src/private/gfx.hpp`                | SDL wrappers: events, vsync, timers         |
 | `src/private/gfx.cpp`                | SDL implementation                          |

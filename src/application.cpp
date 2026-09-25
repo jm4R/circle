@@ -10,6 +10,10 @@
 #include <algorithm>
 #include <cassert>
 
+#ifdef __EMSCRIPTEN__
+#    include <emscripten/emscripten.h>
+#endif
+
 namespace circle {
 
 namespace {
@@ -59,33 +63,73 @@ application::~application()
 
 int application::exec()
 {
+#ifdef __EMSCRIPTEN__
+    // The browser owns the event loop: frames run from requestAnimationFrame
+    // and this call never returns. Unwinding out of main() leaves its locals
+    // (this application and its windows) alive, without destroying them.
+    emscripten_set_main_loop_arg(
+        [](void* instance) {
+            auto& self = *static_cast<application*>(instance);
+            self.process_frame(false);
+
+            // SDL maps a swap interval of 0 (SDL_CreateRenderer's default,
+            // applied on the first event pump) to setTimeout scheduling.
+            int mode{}, value{};
+            emscripten_get_main_loop_timing(&mode, &value);
+            if (mode != EM_TIMING_RAF || value != 1)
+            {
+                emscripten_set_main_loop_timing(EM_TIMING_RAF, 1);
+            }
+
+            if (self.quit_)
+            {
+                emscripten_cancel_main_loop();
+                gfx::stop_all_timers();
+                // The main loop runner balances its runtime keepalive after
+                // this iteration returns, so exiting must happen afterwards.
+                emscripten_async_call([](void*) { emscripten_force_exit(0); },
+                                      nullptr, 0);
+            }
+        },
+        this, 0, true);
+#else
     while (!quit_)
     {
-        if (continuous_render_ > 0)
+        process_frame(true);
+    }
+#endif
+    return 0;
+}
+
+void application::process_frame(bool wait_for_event)
+{
+    const bool continuous = continuous_render_ > 0;
+    gfx::event ev;
+    if (!continuous && wait_for_event)
+    {
+        gfx::event_wait(ev);
+        handle_event(to_circle_event(ev));
+    }
+    while (gfx::event_poll(ev))
+    {
+        handle_event(to_circle_event(ev));
+    }
+
+    if (continuous)
+    {
+        before_frame();
+        for (auto* w : windows_)
         {
-            gfx::event ev;
-            while (gfx::event_poll(ev))
-                handle_event(to_circle_event(ev));
-
-            before_frame();
-
-            for (auto* w : windows_)
-                w->redraw();
-        }
-        else
-        {
-            gfx::event ev;
-            gfx::event_wait(ev);
-            handle_event(to_circle_event(ev));
-
-            while (gfx::event_poll(ev))
-                handle_event(to_circle_event(ev));
-
-            for (auto* w : windows_)
-                w->render_if_dirty();
+            w->redraw();
         }
     }
-    return 0;
+    else
+    {
+        for (auto* w : windows_)
+        {
+            w->render_if_dirty();
+        }
+    }
 }
 
 void application::quit()

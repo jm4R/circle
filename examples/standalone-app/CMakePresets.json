@@ -37,6 +37,39 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
       }
+    },
+    {
+      "name": "wasm-base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "toolchainFile": "${sourceDir}/../../cmake/toolchain/wasm.cmake",
+      "cacheVariables": {
+        "CMAKE_PREFIX_PATH": {
+          "type": "PATH",
+          "value": "${sourceDir}/../../install/${presetName}"
+        },
+        "circle_DIR": {
+          "type": "PATH",
+          "value": "${sourceDir}/../../install/${presetName}/lib/cmake/circle"
+        }
+      }
+    },
+    {
+      "name": "wasm-debug",
+      "displayName": "WebAssembly Debug (installed Circle)",
+      "inherits": "wasm-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "wasm-release",
+      "displayName": "WebAssembly Release (installed Circle)",
+      "inherits": "wasm-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
     }
   ],
   "buildPresets": [
@@ -47,6 +80,14 @@
     {
       "name": "release",
       "configurePreset": "release"
+    },
+    {
+      "name": "wasm-debug",
+      "configurePreset": "wasm-debug"
+    },
+    {
+      "name": "wasm-release",
+      "configurePreset": "wasm-release"
     }
   ]
 }

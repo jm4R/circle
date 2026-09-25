@@ -1,6 +1,6 @@
 ---
 name: circle-effects-gpu
-description: Reference for Circle's visual effects (item.layer, shader_effect_source, multi_effect, glow, rectangular_glow, inner_shadow, rectangular_shadow), the Skia Ganesh/OpenGL vs raster rendering backend (CIRCLE_RENDERER selection, texture/device lifetime, DPR, recovery), and the application/window render-loop modes (reactive vs continuous, request_continuous_render). Use this skill whenever you add a shadow/glow/blur/mask effect, capture an item into a texture or layer, touch anything under src/private/gfx.*, debug GPU vs raster rendering differences, investigate why a window keeps rendering every frame (or doesn't update at all), or work with window::snapshot()/CIRCLE_RENDERER/hardware acceleration.
+description: Reference for Circle's visual effects (item.layer, shader_effect_source, multi_effect, glow, rectangular_glow, inner_shadow, rectangular_shadow), the Skia Ganesh/OpenGL/WebGL vs raster rendering backend (CIRCLE_RENDERER selection, texture/device lifetime, DPR, recovery), and the application/window render-loop modes (reactive vs continuous, request_continuous_render). Use this skill whenever you add a shadow/glow/blur/mask effect, capture an item into a texture or layer, touch anything under src/private/gfx.*, debug GPU vs raster rendering differences, investigate why a window keeps rendering every frame (or doesn't update at all), or work with window::snapshot()/CIRCLE_RENDERER/hardware acceleration.
 ---
 
 # Circle effects, layers, and GPU rendering
@@ -74,7 +74,9 @@ APIs are identical on both — write effect code without branching on backend.
   **Known software GL implementations (llvmpipe, softpipe, SwiftShader, ...) are not reported as
   hardware-accelerated** even though they satisfy `CIRCLE_RENDERER=opengl` — check the renderer
   name, not just whether OpenGL initialized, when a test or diagnostic needs to assert real GPU
-  acceleration (`CIRCLE_REQUIRE_HARDWARE=1` does this for `circle-gpu-test`).
+  acceleration (`CIRCLE_REQUIRE_HARDWARE=1` does this for `circle-gpu-test`). On Emscripten the
+  name comes from `WEBGL_debug_renderer_info`; a browser that withholds it yields the masked
+  name (`WebKit WebGL`) and `hardware_accelerated() == false` (unconfirmed, not "software").
 - Layer/effect output caches include **device identity** — switching raster↔GPU or a lost/
   recreated device invalidates snapshots even when `live == false`. If you see a frozen effect
   unexpectedly recapture, check whether the device was replaced (context loss/recovery) before
@@ -86,6 +88,10 @@ APIs are identical on both — write effect code without branching on backend.
   captures offscreen via the active backend rather than reading an undefined swapped-out back
   buffer. Use `gfx::texture::read_pixels()` for a backend-neutral RGBA buffer. Don't call
   `SDL_RenderReadPixels`/similar directly on a live-presentation window.
+- On native GPU mode, the shared `render_device` owns a hidden SDL resource window, so snapshots
+  can outlive presentation windows until device shutdown. Under Emscripten there is no hidden
+  resource window: the WebGL device is anchored to the sole canvas-backed window and is shut down
+  before that window.
 
 ## Render-loop modes (application/window)
 
@@ -95,7 +101,7 @@ conversely when something doesn't update until the next unrelated event:
 ```
 continuous_render_ > 0 (continuous)        continuous_render_ == 0 (reactive, default)
 poll all queued events                     event_wait (blocks — 0% CPU idle)
-before_frame() (delta) → tick animations   handle one event
+before_frame() → driver computes delta     handle one event
 redraw() every window unconditionally      drain remaining queued events (coalesced)
                                             render only windows with dirty_ == true
 ```
@@ -108,6 +114,12 @@ visibly wrong on screen. `vsync_driver` calls these automatically as animations 
 effect code should never call them directly. If you're adding a new "keeps animating in the
 background" feature (like recursive live sources), make sure its request/release is tied to a
 destructor or an equally reliable disable path, not just a "stop" call that might be skipped.
+
+The diagram above describes the native scheduler. Under Emscripten, `exec()` registers a browser
+RAF callback and does not return. Every RAF polls SDL; reactive mode draws only the dirty window,
+while continuous mode emits `before_frame` and redraws the sole window. Browser RAF remains the
+scheduler even with `set_vsync(false)`. `quit()` cancels the loop, stops timers, and schedules a
+forced runtime exit.
 
 Property changes mark a window `dirty_` (`item::redraw()` → `window::request_update()`); no event
 is posted, so a batch of changes within one event-handling pass coalesces into a single render.

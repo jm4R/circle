@@ -8,10 +8,3 @@ target_sources(circle-demo-declarative PRIVATE
 target_link_libraries(circle-demo-declarative PUBLIC
     circle::core
 )
-
-if (EMSCRIPTEN)
-    set_target_properties(circle-demo-declarative
-        PROPERTIES
-            SUFFIX ".html"
-    )
-endif()

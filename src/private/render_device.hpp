@@ -8,10 +8,12 @@
 namespace circle::gfx {
 
 // One Ganesh context per GL context, shared by compatible SDL windows.
+// A WebGL context belongs to a single canvas, so on Emscripten the device is
+// created on (and limited to) the window passed to acquire().
 class render_device
 {
 public:
-    static std::shared_ptr<render_device> acquire();
+    static std::shared_ptr<render_device> acquire(SDL_Window* window = nullptr);
     static void shutdown_all();
     ~render_device();
     bool activate(SDL_Window* window = nullptr);
@@ -28,7 +30,7 @@ public:
     std::uint64_t allocations() const;
 
 private:
-    render_device();
+    explicit render_device(SDL_Window* window);
     struct impl;
     std::unique_ptr<impl> impl_;
 };
