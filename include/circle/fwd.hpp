@@ -12,6 +12,8 @@ class shape;
 class shortcut;
 class tap_handler;
 class rectangular_shadow;
+class render_target;
+class scene;
 class window;
 class object;
 class pointer_handler;

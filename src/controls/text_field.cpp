@@ -2,8 +2,6 @@
 
 #include "private/control_paint.hpp"
 
-#include <SDL3/SDL_events.h>
-#include <SDL3/SDL_mouse.h>
 
 #include <algorithm>
 
@@ -93,9 +91,9 @@ void text_field::on_theme_changed()
 void text_field::on_event(const event& ev)
 {
     control::on_event(ev);
-    if (ev.type == event_type::sdl &&
-        ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
-        ev.sdl->button.button == SDL_BUTTON_LEFT && hovered && editor_)
+    if (ev.type == event_type::pointer &&
+        ev.pointer.type == pointer_event_type::press &&
+        ev.pointer.button == mouse_button::left && hovered && editor_)
     {
         editor_->focus = true;
     }

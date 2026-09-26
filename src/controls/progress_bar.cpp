@@ -71,7 +71,7 @@ void progress_bar::update_indeterminate_animation()
         return;
     }
 
-    if (!window() || !circle::app)
+    if (!scene() || !circle::app)
     {
         redraw();
         return;
@@ -84,7 +84,7 @@ void progress_bar::update_indeterminate_animation()
         animation_timer_->repeat = true;
         animation_timer_->triggered.connect([this] {
             const auto palette = resolved_theme();
-            if (!*indeterminate || !*visible || !window() ||
+            if (!*indeterminate || !*visible || !scene() ||
                 !palette.animations_enabled ||
                 palette.progress_animation_duration <= 0)
             {

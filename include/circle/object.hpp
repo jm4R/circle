@@ -40,6 +40,7 @@ protected:
 private:
     std::vector<std::unique_ptr<behavior>> behaviors_;
     friend class application;
+    friend class scene;
     friend class window;
 };
 

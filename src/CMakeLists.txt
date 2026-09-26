@@ -100,6 +100,8 @@ add_library(circle-core ${circle_library_type}
     theme.cpp
     timer.cpp
     controls/tool_tip.cpp
+    scene.cpp
+    render_target.cpp
     window.cpp
 
     utils/font_database.cpp
@@ -192,6 +194,9 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/theme.hpp
     ${circle_include_dir}/timer.hpp
     ${circle_include_dir}/controls/tool_tip.hpp
+    ${circle_include_dir}/render_target.hpp
+    ${circle_include_dir}/scene.hpp
+    ${circle_include_dir}/sdl_input_adapter.hpp
     ${circle_include_dir}/window.hpp
 
     ${circle_include_dir}/utils/font_database.hpp

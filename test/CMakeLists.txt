@@ -19,6 +19,7 @@ add_executable(circle-test
     flickable_test.cpp
     glow_test.cpp
     grid_test.cpp
+    input_event_test.cpp
     flow_test.cpp
     item_test.cpp
     layout_test.cpp
@@ -35,6 +36,7 @@ add_executable(circle-test
     rectangular_shadow_test.cpp
     screen_window_test.cpp
     scroll_area_test.cpp
+    scene_test.cpp
     scroll_indicator_test.cpp
     shape_test.cpp
     shortcut_window_test.cpp

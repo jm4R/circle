@@ -8,6 +8,9 @@ add_subdirectory(controls)
 add_subdirectory(demo)
 add_subdirectory(demo-declarative)
 add_subdirectory(experiments)
+if (NOT EMSCRIPTEN)
+    add_subdirectory(offscreen)
+endif()
 
 if (EMSCRIPTEN)
     foreach(example IN ITEMS

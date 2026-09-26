@@ -78,8 +78,11 @@ public:
     void insert(item_ptr child, std::size_t index);
     // Inserts after sibling, or at the end if sibling is not a child.
     void insert_after(const item_ptr& sibling, item_ptr child);
-    virtual circle::window* window();
-    virtual const circle::window* window() const;
+    virtual circle::scene* scene();
+    virtual const circle::scene* scene() const;
+    // The SDL window hosting this item's scene, if any.
+    circle::window* window();
+    const circle::window* window() const;
 
     circle::layout_attached& layout();
     const circle::layout_attached& layout() const;
@@ -119,15 +122,20 @@ public:
     virtual bool is_mouse_target() const;
     item* find_mouse_target(float abs_x, float abs_y);
 
-    // Maps a point from device/window space into this item's local
+    // Maps a point from scene space into this item's local
     // (0,0..width,height) space, accounting for every ancestor's
     // translation, rotation, and scale. Used by items that need actual local
     // coordinates (e.g. click position), not just a hit-test boolean.
-    std::pair<float, float> map_to_local(float device_x, float device_y) const;
+    std::pair<float, float> map_to_local(float scene_x, float scene_y) const;
 
-    // Maps a local point into device/window coordinates. This is the inverse
-    // of map_to_local(), including transformed and scrolled ancestors.
-    std::pair<float, float> map_to_window(float local_x, float local_y) const;
+    // Maps a local point into logical scene coordinates. This is the inverse
+    // of map_to_local(), including transformed and scrolled ancestors. Target
+    // pixels are these coordinates times the target's device pixel ratio.
+    std::pair<float, float> map_to_scene(float local_x, float local_y) const;
+    std::pair<float, float> map_to_window(float local_x, float local_y) const
+    {
+        return map_to_scene(local_x, local_y);
+    }
 
 protected:
     // Applies x/y and the visual transform around transform_origin. Callers
@@ -141,7 +149,7 @@ protected:
                                                       float local_y) const;
 
     // Inverse of to_children_space(), used while mapping a descendant back
-    // into window coordinates.
+    // into scene coordinates.
     virtual std::pair<float, float> from_children_space(float child_x,
                                                         float child_y) const;
 
@@ -155,8 +163,12 @@ protected:
 
     virtual void polish() {}
 
-    // Propagated after entering a window and when its theme changes.
+    // Propagated after entering a scene and when its theme changes.
     virtual void on_theme_changed() {}
+
+    // Clears transient hover/press state when this item leaves a scene while
+    // participating in that scene's pointer routing.
+    virtual void cancel_pointer_state() {}
 
     // Requests polish() before the next render. Deferring matters when
     // reacting to a child being destroyed: before_destroyed fires while the
@@ -188,7 +200,7 @@ private:
     friend class anchors;
     friend class item_layer;
     friend class pointer_handler;
-    friend class window;
+    friend class scene;
     std::uint64_t visual_revision_{1};
     std::uint64_t content_revision_{1};
     unsigned hidden_source_refs_{};
@@ -213,18 +225,6 @@ private:
     void notify_theme_changed();
     void polish_subtree();
     static void drain_polish_queue();
-};
-
-class window_content_item : public item
-{
-public:
-    window_content_item(circle::window& win) : window_{win} {}
-
-    circle::window* window() override { return &window_; }
-    const circle::window* window() const override { return &window_; }
-
-private:
-    circle::window& window_;
 };
 
 } // namespace circle

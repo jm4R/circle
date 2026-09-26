@@ -1,13 +1,12 @@
 #include <circle/application.hpp>
+#include <circle/scene.hpp>
 #include <circle/text_edit.hpp>
 #include <circle/utils/utf8.hpp>
-#include <circle/window.hpp>
 
 #include "private/control_paint.hpp"
 #include <private/gfx.hpp>
 
 #include <SDL3/SDL_clipboard.h>
-#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_keycode.h>
 
 #include <include/core/SkCanvas.h>
@@ -56,7 +55,7 @@ text_edit::text_edit()
         redraw();
     });
     focus.value_changed().connect([this](bool focused) {
-        if (auto* w = this->window())
+        if (auto* w = this->scene())
         {
             if (focused)
                 w->start_text_input();
@@ -187,20 +186,21 @@ void text_edit::draw(gfx::context ctx)
 
 void text_edit::on_event(const event& ev)
 {
-    if (ev.type != event_type::sdl || !enabled)
+    if (!enabled)
         return;
 
-    if (ev.sdl->type == SDL_EVENT_TEXT_INPUT)
+    if (ev.type == event_type::text_input)
     {
-        if (focus && !read_only && ev.sdl->text.text)
-            insert_text(ev.sdl->text.text);
+        if (focus && !read_only)
+            insert_text(ev.text_input.text);
         return;
     }
 
-    if (ev.sdl->type != SDL_EVENT_MOUSE_BUTTON_DOWN)
+    if (ev.type != event_type::pointer ||
+        ev.pointer.type != pointer_event_type::press)
         return;
 
-    if (!contains_point(ev.sdl->button.x, ev.sdl->button.y))
+    if (!contains_point(ev.pointer.position.x, ev.pointer.position.y))
         return;
 
     focus = true;
@@ -213,7 +213,7 @@ void text_edit::on_event(const event& ev)
     if (f.typeface && !text.empty())
     {
         const float click_x =
-            map_to_local(ev.sdl->button.x, ev.sdl->button.y).first;
+            map_to_local(ev.pointer.position.x, ev.pointer.position.y).first;
         std::size_t best = 0;
         float best_dist = std::abs(click_x);
         for (std::size_t i = utf8::next_codepoint(text, 0);

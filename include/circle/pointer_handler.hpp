@@ -123,7 +123,7 @@ private:
     handler_point last_point_;
 
     friend class item;
-    friend class window;
+    friend class scene;
 };
 
 using pointer_handler_ptr = tracking_ptr<pointer_handler>;

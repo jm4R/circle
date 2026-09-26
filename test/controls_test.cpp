@@ -5,9 +5,6 @@
 
 #include <catch2/catch.hpp>
 
-#include <SDL3/SDL_events.h>
-#include <SDL3/SDL_keycode.h>
-#include <SDL3/SDL_mouse.h>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkSurface.h>
@@ -39,44 +36,37 @@ class driven : public T
 public:
     void move(float x, float y)
     {
-        SDL_Event source{};
-        source.type = SDL_EVENT_MOUSE_MOTION;
-        source.motion.x = x;
-        source.motion.y = y;
-        event ev{event_type::sdl};
-        ev.sdl = &source;
-        this->on_event(ev);
+        send_pointer(pointer_event_type::move, x, y);
     }
 
     void press(float x, float y)
     {
-        SDL_Event source{};
-        source.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
-        source.button.button = SDL_BUTTON_LEFT;
-        source.button.x = x;
-        source.button.y = y;
-        event ev{event_type::sdl};
-        ev.sdl = &source;
-        this->on_event(ev);
+        send_pointer(pointer_event_type::press, x, y);
     }
 
     void release(float x, float y)
     {
-        SDL_Event source{};
-        source.type = SDL_EVENT_MOUSE_BUTTON_UP;
-        source.button.button = SDL_BUTTON_LEFT;
-        source.button.x = x;
-        source.button.y = y;
-        event ev{event_type::sdl};
-        ev.sdl = &source;
-        this->on_event(ev);
+        send_pointer(pointer_event_type::release, x, y);
     }
 
     void key(key_code code)
     {
-        key_event ev{code, SDL_SCANCODE_UNKNOWN, key_modifiers::none, false,
-                     false};
+        key_event ev{code};
         this->key_pressed(ev);
+    }
+
+private:
+    void send_pointer(pointer_event_type type, float x, float y)
+    {
+        event ev;
+        ev.type = event_type::pointer;
+        ev.pointer.type = type;
+        ev.pointer.position = {x, y};
+        ev.pointer.button = mouse_button::left;
+        ev.pointer.buttons = type == pointer_event_type::release
+                                 ? mouse_buttons::none
+                                 : mouse_buttons::left;
+        this->on_event(ev);
     }
 };
 

@@ -1,6 +1,7 @@
 #include <circle/application.hpp>
 
 #include <circle/animation_driver.hpp>
+#include <circle/sdl_input_adapter.hpp>
 #include <circle/window.hpp>
 #include <circle/shortcut.hpp>
 
@@ -108,11 +109,11 @@ void application::process_frame(bool wait_for_event)
     if (!continuous && wait_for_event)
     {
         gfx::event_wait(ev);
-        handle_event(to_circle_event(ev));
+        handle_sdl_event(ev);
     }
     while (gfx::event_poll(ev))
     {
-        handle_event(to_circle_event(ev));
+        handle_sdl_event(ev);
     }
 
     if (continuous)
@@ -183,7 +184,7 @@ void application::unregister_shortcut(shortcut* value)
     }
 }
 
-bool application::dispatch_shortcut(window& owner, key_event& event)
+bool application::dispatch_shortcut(scene& owner, key_event& event)
 {
     std::vector<shortcut*> matches;
     for (auto& candidate : shortcuts_)
@@ -213,7 +214,7 @@ bool application::dispatch_shortcut(window& owner, key_event& event)
     return true;
 }
 
-void application::detach_shortcuts(window& owner)
+void application::detach_shortcuts(scene& owner)
 {
     for (auto& candidate : shortcuts_)
     {
@@ -256,24 +257,26 @@ circle::animation_driver& application::animation_driver()
     return *animation_driver_;
 }
 
+void application::handle_sdl_event(const gfx::event& ev)
+{
+    if (ev.type == SDL_EVENT_QUIT)
+        quit_ = true;
+
+    for (auto* window : windows_)
+        window->handle_sdl_event(ev);
+
+    auto translated = to_circle_event(ev);
+    if (translated.type == event_type::timer ||
+        translated.type == event_type::user)
+        handle_event(translated);
+}
+
 void application::handle_event(const event& ev)
 {
-    if (ev.type == event_type::sdl && ev.sdl->type == SDL_EVENT_QUIT)
-    {
-        quit_ = true;
-    }
-
-    for (auto* w : windows_)
-    {
-        w->handle_event(ev);
-    }
-
     for (auto& obj : event_handlers_)
     {
         if (obj)
-        {
             obj->on_event(ev);
-        }
     }
 }
 

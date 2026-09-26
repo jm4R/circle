@@ -4,7 +4,6 @@
 
 #include <catch2/catch.hpp>
 
-#include <SDL3/SDL_events.h>
 
 using namespace circle;
 
@@ -15,55 +14,38 @@ class test_flickable : public flickable
 public:
     void press(float x, float y)
     {
-        SDL_Event sev{};
-        sev.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
-        sev.button.button = SDL_BUTTON_LEFT;
-        sev.button.x = x;
-        sev.button.y = y;
-
-        event ev{};
-        ev.type = event_type::sdl;
-        ev.sdl = &sev;
-        on_event(ev);
+        send_pointer(pointer_event_type::press, x, y);
     }
 
     void move(float x, float y)
     {
-        SDL_Event sev{};
-        sev.type = SDL_EVENT_MOUSE_MOTION;
-        sev.motion.x = x;
-        sev.motion.y = y;
-
-        event ev{};
-        ev.type = event_type::sdl;
-        ev.sdl = &sev;
-        on_event(ev);
+        send_pointer(pointer_event_type::move, x, y);
     }
 
     void release()
     {
-        SDL_Event sev{};
-        sev.type = SDL_EVENT_MOUSE_BUTTON_UP;
-        sev.button.button = SDL_BUTTON_LEFT;
-        sev.button.x = 0.0f;
-        sev.button.y = 0.0f;
-
-        event ev{};
-        ev.type = event_type::sdl;
-        ev.sdl = &sev;
-        on_event(ev);
+        send_pointer(pointer_event_type::release, 0, 0);
     }
 
     void wheel(float x, float y)
     {
-        SDL_Event sev{};
-        sev.type = SDL_EVENT_MOUSE_WHEEL;
-        sev.wheel.x = x;
-        sev.wheel.y = y;
+        event ev;
+        ev.type = event_type::wheel;
+        ev.wheel.angle_delta = {x, y};
+        on_event(ev);
+    }
 
-        event ev{};
-        ev.type = event_type::sdl;
-        ev.sdl = &sev;
+private:
+    void send_pointer(pointer_event_type type, float x, float y)
+    {
+        event ev;
+        ev.type = event_type::pointer;
+        ev.pointer.type = type;
+        ev.pointer.position = {x, y};
+        ev.pointer.button = mouse_button::left;
+        ev.pointer.buttons = type == pointer_event_type::release
+                                 ? mouse_buttons::none
+                                 : mouse_buttons::left;
         on_event(ev);
     }
 };

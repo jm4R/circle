@@ -100,7 +100,7 @@ object
 │   │       └── list_view<T>
 │   ├── scroll_area
 │   ├── repeater<T>
-│   ├── window_content_item
+│   ├── scene_content_item (alias: window_content_item)
 │   └── positioner    — arranges children (see §4)
 │       ├── row
 │       └── column
@@ -1049,12 +1049,98 @@ for each window: redraw()        poll remaining queued events
 - `set_vsync(bool)` — applies to first window only
 - `post_event(event)` / `register_event_handler(obj)`
 
+### `scene`
+
+Logical host of an item tree, independent of any platform window
+(`include/circle/scene.hpp`). It owns:
+
+- `width`, `height`, `theme`, `content_item` and `overlay`
+  (`ptr<scene_content_item>`), plus a private root rendering both;
+- focus, hover, item mouse grab and pointer-handler grab state, with input
+  routing reachable through focused `send_pointer_event()`, `send_wheel_event()`,
+  `send_key_event()`, `send_text_input_event()`, and
+  `send_input_method_event()` entry points using native-free payloads;
+- invalidation: `request_update()` ends here, `update_pending()` reports it and
+  `update_requested` fires once per up-to-date → pending transition;
+- the frame algorithm: `render(target, options)` polishes, clears the pending
+  flag, then asks the `render_target` for a frame, clears to the theme
+  background (or transparent / preserved), renders the root and ends the frame.
+  `render_if_needed()` skips clean scenes. A target that cannot begin a frame
+  or an exception leaves the scene pending; a nested render returns `busy`;
+  changes made while painting keep the scene pending for the next frame;
+- virtual `set_cursor()`, `start_text_input()` and `stop_text_input()` hooks,
+  no-ops unless a host overrides them.
+
+Items find their scene through the parent chain (`item::scene()`);
+`item::window()` returns `scene()->as_window()` and is `nullptr` offscreen.
+Moving or detaching a subtree clears focus, hover, item grabs and pointer-handler
+grabs still registered in the old scene.
+
+```mermaid
+classDiagram
+    direction LR
+
+    class object
+    class item
+    class scene_content_item
+    class pointer_handler
+    class tap_handler
+    class scene
+    class window
+    class render_target {
+        <<abstract>>
+        +begin_frame(context) bool
+        +end_frame(context)
+        +abort_frame(context)
+    }
+    class raster_target
+    class texture_target
+    class window_sdl_target {
+        <<private>>
+    }
+
+    object <|-- item
+    object <|-- pointer_handler
+    item <|-- scene_content_item
+    pointer_handler <|-- tap_handler
+    scene <|-- window
+    render_target <|-- raster_target
+    render_target <|-- texture_target
+    render_target <|-- window_sdl_target
+
+    item o-- item : visual children
+    item o-- pointer_handler : attached handlers
+    scene *-- scene_content_item : root / content / overlay
+    scene ..> render_target : render(target)
+    window *-- window_sdl_target : presentation target
+```
+
+For the currently supported embedding path and its limitations, see
+[Integrating Circle with an external framework](external-framework-integration.md).
+
+### `render_target`
+
+A destination for scene frames (`include/circle/render_target.hpp`). Its
+protected `begin_frame(gfx::context&)`, `end_frame()` and `abort_frame()`
+are called only by `scene`. `abort_frame()` balances a successful begin when
+painting or submission fails. Public implementations:
+
+- `raster_target` — CPU pixels in `rgba8888_premultiplied` layout, either owned
+  (`logical size × DPR`, resizable) or wrapping caller memory with explicit
+  row-bytes (never freed, not resizable); `pixels()`, `read_pixels()` and
+  `texture()` expose the result;
+- `texture_target` — a GPU surface on the shared `gfx::render_device`;
+  `texture()` stays GPU-backed. Construction throws when no GPU device exists
+  rather than falling back to the CPU.
+
+`window` renders through an internal SDL target that wraps the existing
+`gfx::window_context` begin/flush/present path.
+
 ### `window`
 
-Wraps an SDL3 window + Skia rendering context.
-
-**Properties:** `width`, `height`, `theme`, `screen`, `content_item` and
-`overlay` (the last two are `ptr<window_content_item>`)
+A `scene` presented in an SDL3 window and scheduled by `application`. It adds
+`screen`, renderer diagnostics, `snapshot()`, vsync and SDL cursor/text-input
+services; `width`/`height` also drive the native window size.
 
 ### `screen`
 
@@ -1247,14 +1333,25 @@ a compile error. All component state is accessed explicitly through `root->`.
 ## 10. Event System
 
 ```
-event_type::sdl    — raw SDL event (keyboard, mouse, window lifecycle)
-event_type::timer  — timer fired
-event_type::user   — custom user-posted event (void* data1, data2)
+event_type::pointer       — mouse, touch, or pen transition
+event_type::wheel         — logical position plus pixel/step delta
+event_type::key           — logical key, scan code, modifiers, repeat state
+event_type::text_input    — owned committed UTF-8 text
+event_type::input_method  — owned UTF-8 composition and selected range
+event_type::timer         — timer fired
+event_type::user          — custom user-posted event (void* data1, data2)
 ```
 
-`to_circle_event()` converts SDL events to `circle::event`. Events are
-dispatched to all windows and registered `object` event handlers by
-`application::handle_event()`.
+The types in `circle/event.hpp` contain no SDL structures. A host normally
+calls the matching `scene::send_*_event()` method. Pointer and wheel positions
+are logical scene coordinates; routing performs hit testing, grabs, bubbling,
+focus delivery, and shortcut matching.
+
+`circle/sdl_input_adapter.hpp` is the platform-boundary adapter used by
+`window`. It copies SDL mouse, touch, pen, wheel, key, text, and editing
+events into Circle values. SDL window lifecycle stays in `window`, while
+Circle timer/user events are delivered to registered `object` handlers by
+`application`.
 
 Keyboard presses first pass through the application shortcut registry, before
 they bubble from the focused item through its visual parents. `shortcut` is a
@@ -1265,7 +1362,7 @@ non-visual `object` with QML-shaped `sequence`, `sequences`, `enabled`,
 collision emits `activated_ambiguously` on every matching shortcut and consumes
 the press.
 
-Construction deliberately takes a `window&`: Circle has no parent tree for
+Construction deliberately takes a `scene&`: Circle has no parent tree for
 non-visual `object` instances, so the owner cannot be inferred as it is from a
 QML declaration. The current parser accepts one portable text chord such as
 `Ctrl+Shift+S` (or a list of such chords). Standard-key enums, multi-stroke
@@ -1276,20 +1373,24 @@ sequences, and platform-specific native-text translation remain future work.
 ## 11. Data Flow Summary
 
 ```
-[User input / SDL events]
-        ↓
-application::exec() — polls or waits for events
-  (Emscripten: one poll per requestAnimationFrame, never waits)
-        ↓
-handle_event() → window::handle_event() → item::on_event() / key_pressed signal
+[Native Circle window]                   [External host]
+SDL input                                Qt/Godot/native input
+  ↓                                        ↓
+application::handle_sdl_event()          host event adapter
+  ↓                                        ↓
+window::handle_sdl_event() → SDL adapter   │
+                         └─────┬────────────┘
+                               ↓
+scene::send_*_event() → item::on_event() / key signal
         ↓
 property mutations → value_changed signals → bindings recalculate →
-  further property mutations → item::redraw() → window::request_update() → dirty=true
+  further property mutations → item::redraw() → scene::request_update() →
+  update_pending (+ update_requested on the first change)
         ↓
 [Continuous mode]                    [Reactive mode]
 before_frame() →                     (after event batch)
 animation_driver::tick() →           render_if_dirty()
-  advance() →                          └── redraw()
+  advance() →                          └── scene::render_if_needed()
   property mutations →                      └── SDL_RenderPresent (+ vsync block)
 redraw() (unconditional) →
   SDL_RenderPresent (vsync block)
@@ -1379,6 +1480,12 @@ redraw() (unconditional) →
 
 - **Drag and drop** — not implemented.
 
+- **Host-driven scenes** — offscreen scenes render without a window, but
+  animations, timers and fonts still assume a Circle `application`. The input
+  contract is platform-neutral, although built-in IME preedit UI is incomplete.
+  See docs/external-rendering-review.md for the remaining host-clock and borrowed
+  GL-device work.
+
 - **Attached tooltips** — the standalone `tool_tip` control exists, but the
   shared QML-style attached `ToolTip` API is not implemented.
 
@@ -1444,18 +1551,19 @@ reusable ripple primitive. Popup enter/exit and StackView page transitions are
 also deferred because they require transition-aware lifetime/navigation state,
 not merely a paint-time interpolation.
 
-### Window scene and overlays
+### Scene and overlays
 
-A window renders a private scene root with two full-size children.
-`content_item` contains normal application content; `overlay` is rendered last
-and hit-tested first. `item::map_to_window()` is the inverse of
+A scene (and therefore every window) renders a private root with two
+full-size children. `content_item` contains normal application content;
+`overlay` is rendered last and hit-tested first. `item::map_to_scene()`
+(`map_to_window()` is a forwarding alias) is the inverse of
 `map_to_local()` and includes ancestor transforms and flickable scroll offsets,
 so a popup can leave a clipped subtree without changing its visual anchor.
 
 `popup` moves itself to the overlay when opened. Its backdrop implements
 outside-click dismissal and modal input blocking, while the popup saves and
-restores the window focus item. `open_at()` and `open_below()` constrain popup
-geometry to the window and flip an anchored popup above its anchor when there
+restores the scene focus item. `open_at()` and `open_below()` constrain popup
+geometry to the scene and flip an anchored popup above its anchor when there
 is insufficient space below.
 
 ### Control hierarchy

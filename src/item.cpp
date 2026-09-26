@@ -2,7 +2,7 @@
 
 #include <circle/pointer_handler.hpp>
 
-#include <circle/window.hpp>
+#include <circle/scene.hpp>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkMatrix.h>
@@ -51,18 +51,18 @@ item::item() : anchors{tracking_from(this)}, layer{*this}
         }
     });
     focus.value_changed().connect([this](bool value) {
-        auto* wnd = window();
-        if (!wnd)
+        auto* owner = scene();
+        if (!owner)
         {
             return;
         }
         if (value)
         {
-            wnd->set_focus(this);
+            owner->set_focus(this);
         }
-        else if (wnd->focused_item() == this)
+        else if (owner->focused_item() == this)
         {
-            wnd->set_focus(nullptr);
+            owner->set_focus(nullptr);
         }
     });
 }
@@ -103,6 +103,12 @@ void item::insert(item_ptr child, std::size_t index)
             return;
         }
     }
+    auto* old_scene = child->scene();
+    auto* new_scene = scene();
+    if (old_scene && old_scene != new_scene)
+    {
+        old_scene->detach_subtree(*child);
+    }
     // Moving a source between trees must invalidate both cached ancestors.
     if (auto* old = child->parent.get())
     {
@@ -122,15 +128,21 @@ void item::insert(item_ptr child, std::size_t index)
     }
     child->parent = tracking_from(this);
     child->notify_theme_changed();
-    child.before_destroyed().connect([self = tracking_from(this)]() mutable {
-        if (!self)
-        {
-            return;
-        }
-        self->children_dirty_ = true;
-        self->recalculate_children_rect();
-        self->children_changed.emit();
-    });
+    auto* child_ptr = child.get();
+    child.before_destroyed().connect(
+        [self = tracking_from(this), child_ptr]() mutable {
+            if (!self || child_ptr->parent != self)
+            {
+                return;
+            }
+            if (auto* owner = child_ptr->scene())
+            {
+                owner->detach_subtree(*child_ptr);
+            }
+            self->children_dirty_ = true;
+            self->recalculate_children_rect();
+            self->children_changed.emit();
+        });
     auto geom_changed = [self = tracking_from(this), child]() mutable {
         if (!self || !child || child->parent != self)
         {
@@ -243,14 +255,26 @@ bool item::accepts_external_anchor_target(const item&) const
     return false;
 }
 
+scene* item::scene()
+{
+    return parent ? parent->scene() : nullptr;
+}
+
+const scene* item::scene() const
+{
+    return parent ? parent->scene() : nullptr;
+}
+
 window* item::window()
 {
-    return parent ? parent->window() : nullptr;
+    auto* owner = scene();
+    return owner ? owner->as_window() : nullptr;
 }
 
 const window* item::window() const
 {
-    return parent ? parent->window() : nullptr;
+    const auto* owner = scene();
+    return owner ? owner->as_window() : nullptr;
 }
 
 SkMatrix item::transform_matrix() const
@@ -400,18 +424,18 @@ std::pair<float, float> item::from_children_space(float child_x,
     return {child_x, child_y};
 }
 
-std::pair<float, float> item::map_to_local(float device_x, float device_y) const
+std::pair<float, float> item::map_to_local(float scene_x, float scene_y) const
 {
     if (!parent)
     {
-        return to_local(device_x, device_y);
+        return to_local(scene_x, scene_y);
     }
-    const auto [plx, ply] = parent->map_to_local(device_x, device_y);
+    const auto [plx, ply] = parent->map_to_local(scene_x, scene_y);
     const auto [cx, cy] = parent->to_children_space(plx, ply);
     return to_local(cx, cy);
 }
 
-std::pair<float, float> item::map_to_window(float local_x, float local_y) const
+std::pair<float, float> item::map_to_scene(float local_x, float local_y) const
 {
     const SkPoint mapped = transform_matrix().mapPoint({local_x, local_y});
     if (!parent)
@@ -420,7 +444,7 @@ std::pair<float, float> item::map_to_window(float local_x, float local_y) const
     }
     const auto [px, py] =
         parent->from_children_space(mapped.x(), mapped.y());
-    return parent->map_to_window(px, py);
+    return parent->map_to_scene(px, py);
 }
 
 bool item::contains_local(float local_x, float local_y) const
@@ -477,12 +501,14 @@ void item::collect_pointer_handlers(
     for (auto it = children_.rbegin(); it != children_.rend(); ++it)
         (*it)->collect_pointer_handlers(cx, cy, handlers);
 
-    const auto scene = map_to_window(lx, ly);
+    const auto scene_point = map_to_scene(lx, ly);
     for (auto& handler : pointer_handlers_)
     {
-        if (handler &&
-            handler->accepts_initial_point(scene.first, scene.second))
+        if (handler && handler->accepts_initial_point(scene_point.first,
+                                                      scene_point.second))
+        {
             handlers.push_back(handler);
+        }
     }
 }
 
@@ -538,6 +564,10 @@ bool item::detach_child(item_ptr child)
     if (position == children_.end())
         return false;
 
+    if (auto* owner = child->scene())
+    {
+        owner->detach_subtree(*child);
+    }
     children_.erase(position);
     child->parent = item_ptr{};
     recalculate_children_rect();
@@ -633,9 +663,9 @@ void item::redraw_presentation()
     {
         parent->redraw();
     }
-    else if (auto* wnd = window())
+    else if (auto* owner = scene())
     {
-        wnd->request_update();
+        owner->request_update();
     }
     notifying_visual_ = false;
 }

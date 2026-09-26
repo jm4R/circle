@@ -35,9 +35,9 @@ void check_box::update_motion()
     const auto palette = resolved_theme();
     indicator_behavior_->animation().duration =
         palette.short_animation_duration;
-    indicator_behavior_->enabled =
-        window() && app && palette.animations_enabled &&
-        palette.short_animation_duration > 0;
+    indicator_behavior_->enabled = scene() && app &&
+                                   palette.animations_enabled &&
+                                   palette.short_animation_duration > 0;
 }
 
 void check_box::on_theme_changed()

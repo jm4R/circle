@@ -31,9 +31,9 @@ void switch_control::update_motion()
     const auto palette = resolved_theme();
     indicator_behavior_->animation().duration =
         palette.medium_animation_duration;
-    indicator_behavior_->enabled =
-        window() && app && palette.animations_enabled &&
-        palette.medium_animation_duration > 0;
+    indicator_behavior_->enabled = scene() && app &&
+                                   palette.animations_enabled &&
+                                   palette.medium_animation_duration > 0;
 }
 
 void switch_control::on_theme_changed()

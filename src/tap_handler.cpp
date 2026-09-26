@@ -3,8 +3,6 @@
 #include <circle/application.hpp>
 #include <circle/timer.hpp>
 
-#include <SDL3/SDL_events.h>
-#include <SDL3/SDL_mouse.h>
 
 #include <algorithm>
 #include <cmath>
@@ -28,17 +26,16 @@ tap_handler::~tap_handler() = default;
 
 bool tap_handler::accepts_press(const event& ev) const
 {
-    if (ev.sdl->type != SDL_EVENT_MOUSE_BUTTON_DOWN)
+    if (ev.pointer.type != pointer_event_type::press)
         return false;
 
-    const auto button_mask = static_cast<mouse_buttons>(
-        SDL_BUTTON_MASK(ev.sdl->button.button));
+    const auto button_mask = ev.pointer.buttons;
     if ((*accepted_buttons & button_mask) == mouse_buttons::none)
         return false;
 
     if (*accepted_modifiers == any_modifier)
         return true;
-    const auto modifiers = static_cast<key_modifiers>(SDL_GetModState());
+    const auto modifiers = ev.pointer.modifiers;
     return modifiers == *accepted_modifiers;
 }
 
@@ -58,8 +55,8 @@ bool tap_handler::exceeds_drag_threshold(
 
 void tap_handler::begin_press(const event& ev)
 {
-    pressed_button_ = static_cast<mouse_button>(ev.sdl->button.button);
-    press_scene_ = {ev.sdl->button.x, ev.sdl->button.y};
+    pressed_button_ = ev.pointer.button;
+    press_scene_ = {ev.pointer.position.x, ev.pointer.position.y};
     press_time_ = std::chrono::steady_clock::now();
     long_press_emitted_ = false;
     pressed_ = true;
@@ -181,9 +178,9 @@ void tap_handler::reset_point()
 pointer_handler::event_result tap_handler::handle_pointer_event(
     const event& ev, const handler_point&)
 {
-    switch (ev.sdl->type)
+    switch (ev.pointer.type)
     {
-    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case pointer_event_type::press:
         if (!accepts_press(ev))
             return event_result::ignore;
         begin_press(ev);
@@ -191,7 +188,7 @@ pointer_handler::event_result tap_handler::handle_pointer_event(
                    ? event_result::grab_passive
                    : event_result::grab_exclusive;
 
-    case SDL_EVENT_MOUSE_MOTION:
+    case pointer_event_type::move:
     {
         if (!pressed_)
             return event_result::release;
@@ -218,8 +215,8 @@ pointer_handler::event_result tap_handler::handle_pointer_event(
                    : event_result::grab_exclusive;
     }
 
-    case SDL_EVENT_MOUSE_BUTTON_UP:
-        if (!pressed_ || static_cast<mouse_button>(ev.sdl->button.button) !=
+    case pointer_event_type::release:
+        if (!pressed_ || ev.pointer.button !=
                              pressed_button_)
             return event_result::release;
         finish_press(ev);

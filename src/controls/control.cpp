@@ -1,9 +1,7 @@
 #include <circle/controls/control.hpp>
 
-#include <circle/window.hpp>
+#include <circle/scene.hpp>
 
-#include <SDL3/SDL_events.h>
-#include <SDL3/SDL_mouse.h>
 
 namespace circle {
 
@@ -31,8 +29,10 @@ bool control::is_mouse_target() const
 
 circle::theme control::resolved_theme() const
 {
-    if (auto* owner = const_cast<control*>(this)->window())
+    if (auto* owner = const_cast<control*>(this)->scene())
+    {
         return *owner->theme;
+    }
     return light_theme();
 }
 
@@ -47,9 +47,15 @@ void control::on_theme_changed()
     redraw();
 }
 
+void control::cancel_pointer_state()
+{
+    hovered = false;
+    pressed = false;
+}
+
 void control::on_event(const event& ev)
 {
-    if (ev.type != event_type::sdl)
+    if (ev.type != event_type::pointer)
         return;
 
     if (!effectively_enabled())
@@ -59,24 +65,24 @@ void control::on_event(const event& ev)
         return;
     }
 
-    switch (ev.sdl->type)
+    switch (ev.pointer.type)
     {
-    case SDL_EVENT_MOUSE_MOTION:
-        hovered = contains_point(ev.sdl->motion.x, ev.sdl->motion.y);
+    case pointer_event_type::move:
+        hovered = contains_point(ev.pointer.position.x, ev.pointer.position.y);
         break;
-    case SDL_EVENT_MOUSE_BUTTON_DOWN:
-        if (ev.sdl->button.button == SDL_BUTTON_LEFT &&
-            contains_point(ev.sdl->button.x, ev.sdl->button.y))
+    case pointer_event_type::press:
+        if (ev.pointer.button == mouse_button::left &&
+            contains_point(ev.pointer.position.x, ev.pointer.position.y))
         {
             hovered = true;
             pressed = true;
             focus = true;
         }
         break;
-    case SDL_EVENT_MOUSE_BUTTON_UP:
-        if (ev.sdl->button.button == SDL_BUTTON_LEFT)
+    case pointer_event_type::release:
+        if (ev.pointer.button == mouse_button::left)
         {
-            hovered = contains_point(ev.sdl->button.x, ev.sdl->button.y);
+            hovered = contains_point(ev.pointer.position.x, ev.pointer.position.y);
             pressed = false;
         }
         break;

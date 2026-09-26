@@ -50,10 +50,11 @@ protected:
 
 private:
     void process_frame(bool wait_for_event);
+    void handle_sdl_event(const gfx::event& event);
     void register_shortcut(tracking_ptr<shortcut> value);
     void unregister_shortcut(shortcut* value);
-    bool dispatch_shortcut(window& owner, key_event& event);
-    void detach_shortcuts(window& owner);
+    bool dispatch_shortcut(scene& owner, key_event& event);
+    void detach_shortcuts(scene& owner);
 
 private:
     font_database fonts_;
@@ -65,6 +66,7 @@ private:
     std::unique_ptr<class animation_driver> animation_driver_;
 
 private:
+    friend class scene;
     friend class window;
     friend class shortcut;
 };

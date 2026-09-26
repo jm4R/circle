@@ -1,15 +1,11 @@
 #pragma once
 
-#include <circle/utils/gfx.hpp>
+#include <circle/geometry.hpp>
 
 #include <cstdint>
 #include <string>
 
 namespace circle {
-
-namespace detail {
-bool register_circle_events();
-}
 
 using scan_code = std::uint32_t;
 
@@ -80,6 +76,8 @@ enum class mouse_button : std::uint8_t
     left = 1,
     middle = 2,
     right = 3,
+    x1 = 4,
+    x2 = 5,
 };
 
 enum class mouse_buttons : std::uint32_t
@@ -88,6 +86,8 @@ enum class mouse_buttons : std::uint32_t
     left = 1u << 0u,
     middle = 1u << 1u,
     right = 1u << 2u,
+    x1 = 1u << 3u,
+    x2 = 1u << 4u,
 };
 
 constexpr mouse_buttons operator|(mouse_buttons lhs,
@@ -110,11 +110,59 @@ constexpr mouse_buttons& operator|=(mouse_buttons& lhs,
     return lhs = lhs | rhs;
 }
 
-enum class event_type : std::uint32_t
+enum class pointer_event_type : std::uint8_t
 {
-    sdl,
-    timer,
-    user = 1000
+    move,
+    press,
+    release,
+    cancel,
+};
+
+enum class pointer_device_type : std::uint8_t
+{
+    mouse,
+    touch,
+    pen,
+};
+
+struct pointer_event
+{
+    pointer_event_type type{};
+    pointer_device_type device{pointer_device_type::mouse};
+    std::uint64_t id{};
+    point position{};
+    mouse_button button{};
+    mouse_buttons buttons{};
+    key_modifiers modifiers{};
+    float pressure{};
+    std::uint64_t timestamp{};
+    bool accepted{};
+};
+
+enum class wheel_phase : std::uint8_t
+{
+    none,
+    begin,
+    update,
+    end,
+    momentum,
+};
+
+struct wheel_event
+{
+    point position{};
+    point pixel_delta{};
+    point angle_delta{};
+    key_modifiers modifiers{};
+    wheel_phase phase{};
+    std::uint64_t timestamp{};
+    bool accepted{};
+};
+
+enum class key_event_type : std::uint8_t
+{
+    press,
+    release,
 };
 
 struct key_event
@@ -124,11 +172,29 @@ struct key_event
     key_modifiers modifiers{};
     bool auto_repeat{};
     bool accepted{};
+    key_event_type type{};
+    std::uint64_t timestamp{};
+};
+
+struct text_input_event
+{
+    std::string text;
+    std::uint64_t timestamp{};
+    bool accepted{};
+};
+
+struct input_method_event
+{
+    std::string composition;
+    int selection_start{-1};
+    int selection_length{-1};
+    std::uint64_t timestamp{};
+    bool accepted{};
 };
 
 struct timer_event
 {
-    gfx::timer_id id{};
+    std::uint32_t id{};
 };
 
 struct user_event
@@ -137,19 +203,30 @@ struct user_event
     void* data2{};
 };
 
+enum class event_type : std::uint32_t
+{
+    none,
+    pointer,
+    wheel,
+    key,
+    text_input,
+    input_method,
+    timer,
+    user = 1000,
+};
+
 struct event
 {
     event_type type{};
-    union
-    {
-        const gfx::event* sdl{};
-        timer_event timer;
-        user_event user_data;
-    };
+    pointer_event pointer;
+    wheel_event wheel;
+    key_event key;
+    text_input_event text_input;
+    input_method_event input_method;
+    timer_event timer;
+    user_event user_data;
 };
 
-event to_circle_event(const gfx::event& ev) noexcept;
-gfx::event to_sdl_event(const event& ev) noexcept;
 std::string key_name(key_code key);
 
 } // namespace circle

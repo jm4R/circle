@@ -19,6 +19,7 @@ public:
     bool is_mouse_target() const override;
 
 protected:
+    void cancel_pointer_state() override;
     void on_event(const event& ev) override;
 
 private:

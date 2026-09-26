@@ -3,7 +3,6 @@
 #include <include/core/SkCanvas.h>
 #include <include/core/SkRect.h>
 
-#include <SDL3/SDL_events.h>
 
 #include <algorithm>
 
@@ -47,64 +46,77 @@ bool flickable::is_mouse_target() const
 
 void flickable::on_event(const event& ev)
 {
-    if (ev.type != event_type::sdl)
+    if (ev.type == event_type::pointer)
     {
+        const auto local =
+            map_to_local(ev.pointer.position.x, ev.pointer.position.y);
+        switch (ev.pointer.type)
+        {
+        case pointer_event_type::press:
+            if (ev.pointer.button == mouse_button::left)
+            {
+                dragging_ = true;
+                drag_last_x_ = local.first;
+                drag_last_y_ = local.second;
+            }
+            break;
+
+        case pointer_event_type::release:
+        case pointer_event_type::cancel:
+            if (ev.pointer.button == mouse_button::left ||
+                ev.pointer.type == pointer_event_type::cancel)
+                dragging_ = false;
+            break;
+
+        case pointer_event_type::move:
+            if (dragging_)
+            {
+                const float dx = local.first - drag_last_x_;
+                const float dy = local.second - drag_last_y_;
+
+                content_x = *content_x - static_cast<unit>(dx);
+                content_y = *content_y - static_cast<unit>(dy);
+                clamp_content_position();
+
+                drag_last_x_ = local.first;
+                drag_last_y_ = local.second;
+            }
+            break;
+        }
         return;
     }
 
-    switch (ev.sdl->type)
+    if (ev.type != event_type::wheel)
+        return;
+
+    constexpr float scroll_speed = 40.0f;
+    float scene_dx = ev.wheel.pixel_delta.x;
+    float scene_dy = ev.wheel.pixel_delta.y;
+    if (scene_dx == 0.0f && scene_dy == 0.0f)
     {
-    case SDL_EVENT_MOUSE_BUTTON_DOWN:
-        if (ev.sdl->button.button == SDL_BUTTON_LEFT)
-        {
-            dragging_ = true;
-            drag_last_x_ = ev.sdl->button.x;
-            drag_last_y_ = ev.sdl->button.y;
-        }
-        break;
+        scene_dx = ev.wheel.angle_delta.x * scroll_speed;
+        scene_dy = ev.wheel.angle_delta.y * scroll_speed;
+    }
 
-    case SDL_EVENT_MOUSE_BUTTON_UP:
-        if (ev.sdl->button.button == SDL_BUTTON_LEFT)
-        {
-            dragging_ = false;
-        }
-        break;
+    const auto local_origin =
+        map_to_local(ev.wheel.position.x, ev.wheel.position.y);
+    const auto local_delta_end =
+        map_to_local(ev.wheel.position.x + scene_dx,
+                     ev.wheel.position.y + scene_dy);
+    float dx = local_delta_end.first - local_origin.first;
+    float dy = local_delta_end.second - local_origin.second;
 
-    case SDL_EVENT_MOUSE_MOTION:
-        if (dragging_)
-        {
-            const float dx = ev.sdl->motion.x - drag_last_x_;
-            const float dy = ev.sdl->motion.y - drag_last_y_;
-
-            content_x = *content_x - static_cast<unit>(dx);
-            content_y = *content_y - static_cast<unit>(dy);
-            clamp_content_position();
-
-            drag_last_x_ = ev.sdl->motion.x;
-            drag_last_y_ = ev.sdl->motion.y;
-        }
-        break;
-
-    case SDL_EVENT_MOUSE_WHEEL:
+    // A plain wheel only reports the vertical axis, so drive the horizontal
+    // one with it when that is the only axis that can scroll.
+    if (dx == 0.0f && can_scroll_horizontally() && !can_scroll_vertically())
     {
-        constexpr float scroll_speed = 40.0f;
-        float dx = ev.sdl->wheel.x * scroll_speed;
-        float dy = ev.sdl->wheel.y * scroll_speed;
-
-        // A plain wheel only reports the vertical axis, so drive the
-        // horizontal one with it when that is the only axis that can scroll.
-        if (dx == 0.0f && can_scroll_horizontally() && !can_scroll_vertically())
-        {
-            dx = dy;
-            dy = 0.0f;
-        }
-
-        content_x = *content_x - dx;
-        content_y = *content_y - dy;
-        clamp_content_position();
-        break;
+        dx = dy;
+        dy = 0.0f;
     }
-    }
+
+    content_x = *content_x - dx;
+    content_y = *content_y - dy;
+    clamp_content_position();
 }
 
 void flickable::draw(gfx::context ctx)

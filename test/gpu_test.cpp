@@ -2,8 +2,8 @@
 #include "private/render_device.hpp"
 #include "private/texture_backend.hpp"
 #include <SDL3/SDL.h>
-#include <catch2/catch.hpp>
 #include <algorithm>
+#include <catch2/catch.hpp>
 #include <chrono>
 #include <circle/application.hpp>
 #include <circle/border_image.hpp>
@@ -12,6 +12,8 @@
 #include <circle/multi_effect.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/rectangular_glow.hpp>
+#include <circle/render_target.hpp>
+#include <circle/scene.hpp>
 #include <circle/shader_effect_source.hpp>
 #include <circle/text.hpp>
 #include <circle/window.hpp>
@@ -288,7 +290,7 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
     {
         struct observable_window : window
         {
-            using window::handle_event;
+            using window::handle_sdl_event;
             using window::window;
         };
         const auto previous_windows = gfx::window_ids();
@@ -309,7 +311,7 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
         pixel_event.window.windowID = id;
         pixel_event.window.data1 = 160;
         pixel_event.window.data2 = 120;
-        public_window.handle_event(to_circle_event(pixel_event));
+        public_window.handle_sdl_event(pixel_event);
         REQUIRE(*public_window.width == 80.f);
         REQUIRE(*public_window.height == 60.f);
         public_window.width = 120.f;
@@ -370,4 +372,35 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
     gfx::window_destroy(second.ctx);
     // All presentation windows are gone; the snapshot keeps its device alive.
     REQUIRE(pixel(survivor, 10, 10) == SK_ColorRED);
+}
+
+TEST_CASE("Scene renders into a GPU texture target", "[gpu]")
+{
+    application app;
+    scene view{64, 32};
+    auto panel = view.content_item->add<rectangle>();
+    panel->width = 32;
+    panel->height = 32;
+    panel->color = color{0, 0, 0xff};
+    auto halo = view.content_item->add<rectangular_glow>();
+    halo->x = 44;
+    halo->y = 8;
+    halo->width = halo->height = 12;
+    halo->glow_radius = 4;
+    halo->color = color{0, 0xff, 0};
+
+    texture_target target{64, 32, 2.0f};
+    REQUIRE(target.pixel_width() == 128);
+    REQUIRE(view.render(target, {render_background::transparent}) ==
+            render_result::rendered);
+    const auto frame = target.texture();
+    REQUIRE(frame.gpu_backed());
+    REQUIRE(frame.bounds.width == 64.f);
+    REQUIRE(pixel(frame, 20, 20) == SK_ColorBLUE);
+    REQUIRE(SkColorGetA(pixel(frame, 100, 4)) == 0);
+    REQUIRE(SkColorGetG(pixel(frame, 100, 28)) > 0);
+
+    target.resize(32, 16);
+    REQUIRE(view.render(target) == render_result::rendered);
+    REQUIRE(target.texture().width() == 32);
 }

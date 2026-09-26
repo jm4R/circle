@@ -6,7 +6,6 @@
 #include <include/core/SkPaint.h>
 #include <include/core/SkRRect.h>
 
-#include <SDL3/SDL_events.h>
 
 #include <algorithm>
 
@@ -56,7 +55,7 @@ float scroll_bar::visual_position() const
 
 void scroll_bar::on_event(const event& ev)
 {
-    if (ev.type != event_type::sdl)
+    if (ev.type != event_type::pointer)
         return;
 
     control::on_event(ev);
@@ -65,11 +64,11 @@ void scroll_bar::on_event(const event& ev)
 
     const bool is_vertical = (*orientation == vertical);
 
-    if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
-        ev.sdl->button.button == SDL_BUTTON_LEFT)
+    if (ev.pointer.type == pointer_event_type::press &&
+        ev.pointer.button == mouse_button::left)
     {
-        const float mx = ev.sdl->button.x;
-        const float my = ev.sdl->button.y;
+        const float mx = ev.pointer.position.x;
+        const float my = ev.pointer.position.y;
 
         if (!contains_point(mx, my))
             return;
@@ -95,16 +94,16 @@ void scroll_bar::on_event(const event& ev)
         pressed = true;
         active = true;
     }
-    else if (ev.sdl->type == SDL_EVENT_MOUSE_MOTION && pressed)
+    else if (ev.pointer.type == pointer_event_type::move && pressed)
     {
-        const auto [lx, ly] = map_to_local(ev.sdl->motion.x, ev.sdl->motion.y);
+        const auto [lx, ly] = map_to_local(ev.pointer.position.x, ev.pointer.position.y);
         const float track = is_vertical ? static_cast<float>(*height)
                                         : static_cast<float>(*width);
         const float local = is_vertical ? ly : lx;
         update_position_from_thumb(local, track);
     }
-    else if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_UP &&
-             ev.sdl->button.button == SDL_BUTTON_LEFT)
+    else if (ev.pointer.type == pointer_event_type::release &&
+             ev.pointer.button == mouse_button::left)
     {
         pressed = false;
         active = false;

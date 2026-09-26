@@ -3,9 +3,6 @@
 
 #include <catch2/catch.hpp>
 
-#include <SDL3/SDL_events.h>
-#include <SDL3/SDL_keycode.h>
-#include <SDL3/SDL_mouse.h>
 
 using namespace circle;
 
@@ -16,23 +13,22 @@ class driven_combo_box : public combo_box
 public:
     void click(float x, float y)
     {
-        SDL_Event source{};
-        source.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
-        source.button.button = SDL_BUTTON_LEFT;
-        source.button.x = x;
-        source.button.y = y;
-        event ev{event_type::sdl};
-        ev.sdl = &source;
+        event ev;
+        ev.type = event_type::pointer;
+        ev.pointer.type = pointer_event_type::press;
+        ev.pointer.position = {x, y};
+        ev.pointer.button = mouse_button::left;
+        ev.pointer.buttons = mouse_buttons::left;
         on_event(ev);
 
-        source.type = SDL_EVENT_MOUSE_BUTTON_UP;
+        ev.pointer.type = pointer_event_type::release;
+        ev.pointer.buttons = mouse_buttons::none;
         on_event(ev);
     }
 
     void key(key_code code)
     {
-        key_event ev{code, SDL_SCANCODE_UNKNOWN, key_modifiers::none, false,
-                     false};
+        key_event ev{code};
         key_pressed(ev);
     }
 };

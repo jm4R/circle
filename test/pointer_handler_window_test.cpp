@@ -73,19 +73,19 @@ protected:
     event_result handle_pointer_event(
         const circle::event& ev, const circle::handler_point&) override
     {
-        if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_DOWN)
+        if (ev.pointer.type == circle::pointer_event_type::press)
         {
             ++presses;
             return event_result::grab_passive;
         }
-        if (ev.sdl->type == SDL_EVENT_MOUSE_MOTION)
+        if (ev.pointer.type == circle::pointer_event_type::move)
         {
             ++motions;
             return behavior_ == behavior::exclusive_on_motion
                        ? event_result::grab_exclusive
                        : event_result::grab_passive;
         }
-        if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_UP)
+        if (ev.pointer.type == circle::pointer_event_type::release)
         {
             ++releases;
             return event_result::release;
