@@ -295,6 +295,8 @@ install(
 install(
     DIRECTORY "${circle_SOURCE_DIR}/include/circle"
     DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+    FILES_MATCHING
+    PATTERN "*.hpp"
 )
 
 install(

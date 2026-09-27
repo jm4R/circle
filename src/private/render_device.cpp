@@ -67,11 +67,19 @@ struct render_device::impl
     {
         if (borrowed)
         {
-            bool current = !invalidated;
-            if (current && external.is_valid)
-                current = external.is_valid(external.user_data);
-            if (current)
-                current = external.make_current(external.user_data);
+            bool current{};
+            try
+            {
+                current = !invalidated;
+                if (current && external.is_valid)
+                    current = external.is_valid(external.user_data);
+                if (current)
+                    current = external.make_current(external.user_data);
+            }
+            catch (...)
+            {
+                current = false;
+            }
             if (context)
             {
                 if (current)
@@ -81,7 +89,15 @@ struct render_device::impl
                 context.reset();
             }
             if (current && external.clear_current)
-                external.clear_current(external.user_data);
+            {
+                try
+                {
+                    external.clear_current(external.user_data);
+                }
+                catch (...)
+                {
+                }
+            }
             return;
         }
         const bool current = gl && anchor && SDL_GL_MakeCurrent(anchor, gl);

@@ -8,8 +8,10 @@
 
 namespace circle {
 
-// Experimental native OpenGL integration. The host owns the context, its
-// drawable, every framebuffer and presentation for their entire lifetime.
+// Native OpenGL integration for host-owned contexts and framebuffers. All
+// callbacks run synchronously on the device construction thread and must not
+// throw. The host keeps user_data and every referenced native object alive
+// until all targets are destroyed and the device is invalidated or destroyed.
 enum class external_opengl_api
 {
     desktop,
@@ -37,6 +39,8 @@ struct external_opengl_context_descriptor
     bool (*is_valid)(void* user_data){};
     void (*clear_current)(void* user_data){};
     void (*submit)(void* user_data){};
+    // Optional paired callbacks. They bracket every render/readback operation
+    // so the host can preserve the GL state on which its own renderer relies.
     void (*save_state)(void* user_data){};
     void (*restore_state)(void* user_data){};
     external_opengl_api api{external_opengl_api::desktop};
@@ -70,7 +74,9 @@ public:
     external_opengl_device(external_opengl_device&&) noexcept;
     external_opengl_device& operator=(external_opengl_device&&) noexcept;
 
+    // All operations are thread-affine to the construction thread.
     bool valid() const;
+    // Call before destroying or replacing the host context. Idempotent.
     void invalidate();
     std::uint64_t identity() const;
     const std::string& renderer_name() const;
@@ -90,7 +96,8 @@ public:
 
     external_opengl_target(const external_opengl_target&) = delete;
     external_opengl_target& operator=(const external_opengl_target&) = delete;
-
+    // Replace the host FBO metadata after resize, DPR or attachment changes.
+    // The framebuffer and its attachments remain owned by the host.
     void set_framebuffer(external_opengl_framebuffer framebuffer);
     external_opengl_framebuffer framebuffer() const;
     bool available() const;

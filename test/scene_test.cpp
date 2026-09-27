@@ -203,6 +203,32 @@ TEST_CASE("Scene renders into owned raster targets without a window", "[scene]")
     REQUIRE(transparent.pixel_width() == 30);
 }
 
+TEST_CASE("Scene snapshot uses the frame path, DPR and background options",
+          "[scene]")
+{
+    runtime host_runtime;
+    scene view{10, 6};
+    auto red = view.content_item->add<rectangle>();
+    red->x = 5;
+    red->width = 5;
+    red->height = 6;
+    red->color = color{0xff, 0, 0};
+
+    const auto snapshot =
+        view.snapshot(2.0f, {render_background::transparent});
+    REQUIRE(snapshot);
+    REQUIRE(snapshot.width() == 20);
+    REQUIRE(snapshot.height() == 12);
+    REQUIRE(snapshot.bounds.width == 10.0f);
+    REQUIRE_FALSE(snapshot.gpu_backed());
+
+    const auto pixels = snapshot.read_pixels();
+    REQUIRE(pixels);
+    REQUIRE(pixel_at(pixels.data.data(), pixels.row_bytes, 2, 2).a == 0);
+    REQUIRE(pixel_at(pixels.data.data(), pixels.row_bytes, 12, 2) ==
+            rgba{0xff, 0, 0, 0xff});
+}
+
 TEST_CASE("Raster targets borrow caller memory and validate descriptors",
           "[scene]")
 {

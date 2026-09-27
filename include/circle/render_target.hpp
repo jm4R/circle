@@ -24,6 +24,9 @@ public:
 protected:
     render_target() = default;
 
+    // Internal rendering SPI for target implementations. Integrators should
+    // normally use raster_target, texture_target or external_opengl_target;
+    // gfx::context is deliberately not a stable public backend abstraction.
     // Fills ctx with a canvas scaled from logical to pixel coordinates.
     // Returning false (zero-sized, minimized, lost) leaves the scene pending.
     virtual bool begin_frame(gfx::context& ctx) = 0;
