@@ -1,6 +1,5 @@
 #include <circle/controls/tab_bar.hpp>
 
-#include <circle/application.hpp>
 #include <circle/behavior.hpp>
 #include <circle/easing.hpp>
 #include <circle/number_animation.hpp>
@@ -178,7 +177,7 @@ void tab_bar::update_motion()
     const auto palette = resolved_theme();
     indicator_behavior_->animation().duration =
         palette.medium_animation_duration;
-    indicator_behavior_->enabled = scene() && app &&
+    indicator_behavior_->enabled = scene() &&
                                    palette.animations_enabled &&
                                    palette.medium_animation_duration > 0;
 }

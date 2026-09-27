@@ -1,6 +1,5 @@
 #include <circle/controls/radio_button.hpp>
 
-#include <circle/application.hpp>
 #include <circle/behavior.hpp>
 #include <circle/easing.hpp>
 #include <circle/number_animation.hpp>
@@ -36,7 +35,7 @@ void radio_button::update_motion()
     const auto palette = resolved_theme();
     indicator_behavior_->animation().duration =
         palette.short_animation_duration;
-    indicator_behavior_->enabled = scene() && app &&
+    indicator_behavior_->enabled = scene() &&
                                    palette.animations_enabled &&
                                    palette.short_animation_duration > 0;
 }

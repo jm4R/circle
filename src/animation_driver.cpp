@@ -2,10 +2,13 @@
 
 #include <circle/application.hpp>
 #include <circle/number_animation.hpp>
+#include <circle/runtime.hpp>
 #include <circle/timer.hpp>
 
 #include <algorithm>
 #include <chrono>
+#include <limits>
+#include <stdexcept>
 
 namespace circle {
 
@@ -21,8 +24,7 @@ animation_driver::~animation_driver()
 
 animation_driver& animation_driver::instance()
 {
-    assert(app);
-    return app->animation_driver();
+    return runtime::current_required().animation_driver();
 }
 
 void animation_driver::advance(int delta_ms)
@@ -67,6 +69,7 @@ void animation_driver::add(const std::shared_ptr<animation_tick>& tick)
     if (was_empty)
     {
         started();
+        running_changed(true);
     }
 }
 
@@ -82,6 +85,7 @@ void animation_driver::remove(const std::shared_ptr<animation_tick>& tick)
     if (!running())
     {
         stopped();
+        running_changed(false);
     }
 }
 
@@ -100,6 +104,13 @@ void animation_driver::compact()
             animations_.end());
     }
 }
+void manual_animation_driver::tick(std::chrono::milliseconds delta)
+{
+    const auto count = std::clamp<std::int64_t>(
+        delta.count(), 0, std::numeric_limits<int>::max());
+    advance(static_cast<int>(count));
+}
+
 
 // --- timer_driver ---
 
@@ -154,24 +165,27 @@ namespace {
 class vsync_driver : public animation_driver
 {
 public:
-    vsync_driver()
+    vsync_driver() : application_{application::current()}
     {
-        assert(app);
-        app->before_frame.connect([this] { tick(); });
+        if (!application_)
+        {
+            throw std::logic_error("vsync driver requires circle::application");
+        }
+        application_->before_frame.connect([this] { tick(); });
     }
 
 protected:
     void started() override
     {
         last_tick_ = std::chrono::steady_clock::now();
-        app->set_vsync(true);
-        app->request_continuous_render();
+        application_->set_vsync(true);
+        application_->request_continuous_render();
     }
 
     void stopped() override
     {
-        app->release_continuous_render();
-        app->set_vsync(false);
+        application_->release_continuous_render();
+        application_->set_vsync(false);
     }
 
 private:
@@ -191,6 +205,7 @@ private:
     }
 
     std::chrono::steady_clock::time_point last_tick_;
+    application* application_{};
 };
 
 } // namespace

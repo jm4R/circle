@@ -1,6 +1,6 @@
 #include <circle/tap_handler.hpp>
 
-#include <circle/application.hpp>
+#include <circle/scene.hpp>
 #include <circle/timer.hpp>
 
 
@@ -140,12 +140,13 @@ void tap_handler::finish_press(const event& ev)
 void tap_handler::start_long_press_timer()
 {
     stop_long_press_timer();
-    if (*long_press_threshold <= 0 || !app)
+    auto* owner_scene = parent ? parent->scene() : nullptr;
+    if (*long_press_threshold <= 0 || !owner_scene)
         return;
 
     if (!long_press_timer_)
     {
-        long_press_timer_ = std::make_unique<timer>();
+        long_press_timer_ = std::make_unique<timer>(owner_scene->runtime_service());
         long_press_timer_->repeat = false;
         long_press_timer_->triggered.connect([this] {
             if (!pressed_)

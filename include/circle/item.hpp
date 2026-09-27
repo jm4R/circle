@@ -224,7 +224,7 @@ private:
     void recalculate_children_rect();
     void notify_theme_changed();
     void polish_subtree();
-    static void drain_polish_queue();
+    bool has_pending_polish() const;
 };
 
 } // namespace circle

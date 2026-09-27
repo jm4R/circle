@@ -1,6 +1,6 @@
 #include <circle/controls/progress_bar.hpp>
 
-#include <circle/application.hpp>
+#include <circle/scene.hpp>
 #include <circle/timer.hpp>
 
 #include "private/control_paint.hpp"
@@ -71,7 +71,7 @@ void progress_bar::update_indeterminate_animation()
         return;
     }
 
-    if (!scene() || !circle::app)
+    if (!scene())
     {
         redraw();
         return;
@@ -79,7 +79,7 @@ void progress_bar::update_indeterminate_animation()
 
     if (!animation_timer_)
     {
-        animation_timer_ = std::make_unique<timer>();
+        animation_timer_ = std::make_unique<timer>(scene()->runtime_service());
         animation_timer_->interval = 16;
         animation_timer_->repeat = true;
         animation_timer_->triggered.connect([this] {

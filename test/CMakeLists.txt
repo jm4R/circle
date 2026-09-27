@@ -37,6 +37,7 @@ add_executable(circle-test
     screen_window_test.cpp
     scroll_area_test.cpp
     scene_test.cpp
+    runtime_test.cpp
     scroll_indicator_test.cpp
     shape_test.cpp
     shortcut_window_test.cpp
@@ -62,9 +63,17 @@ catch_discover_tests(circle-test
     PROPERTIES ENVIRONMENT "CIRCLE_RENDERER=raster;SDL_VIDEODRIVER=dummy")
 
 # Explicit integration target: requires a working OpenGL display, not a dummy driver.
-add_executable(circle-gpu-test gpu_test.cpp main_test.cpp)
+add_executable(circle-gpu-test
+    gpu_test.cpp
+    external_opengl_test.cpp
+    main_test.cpp
+)
 target_include_directories(circle-gpu-test PRIVATE ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(circle-gpu-test PRIVATE circle::core Catch2::Catch2)
+target_link_libraries(circle-gpu-test PRIVATE
+    circle::core
+    Catch2::Catch2
+    SDL3::SDL3-static
+)
 option(CIRCLE_GPU_TEST "Register display-dependent GPU tests with CTest" OFF)
 if (CIRCLE_GPU_TEST)
     add_test(NAME circle-gpu COMMAND circle-gpu-test)

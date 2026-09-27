@@ -5,6 +5,7 @@
 #include <circle/mouse_area.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/render_target.hpp>
+#include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <circle/shortcut.hpp>
 #include <circle/tap_handler.hpp>
@@ -153,6 +154,7 @@ event motion_event(float x, float y)
 
 TEST_CASE("Scene renders into owned raster targets without a window", "[scene]")
 {
+    runtime host_runtime;
     scene view{40, 20};
     auto red = view.content_item->add<rectangle>();
     red->x = 20;
@@ -204,6 +206,7 @@ TEST_CASE("Scene renders into owned raster targets without a window", "[scene]")
 TEST_CASE("Raster targets borrow caller memory and validate descriptors",
           "[scene]")
 {
+    runtime host_runtime;
     constexpr std::uint32_t width = 6;
     constexpr std::uint32_t height = 4;
     constexpr std::size_t row_bytes = (width + 2) * 4;
@@ -248,6 +251,7 @@ TEST_CASE("Raster targets borrow caller memory and validate descriptors",
 TEST_CASE("Scene coalesces update requests and keeps changes made mid-frame",
           "[scene]")
 {
+    runtime host_runtime;
     scene view{20, 20};
     raster_target target{20, 20};
     int requests = 0;
@@ -291,9 +295,40 @@ TEST_CASE("Scene coalesces update requests and keeps changes made mid-frame",
     REQUIRE_FALSE(view.update_pending());
 }
 
+TEST_CASE("Polish work is isolated per scene and drains unattached trees",
+          "[scene]")
+{
+    runtime host_runtime;
+    scene first{20, 20};
+    scene second{20, 20};
+    raster_target target{20, 20};
+
+    auto first_hook = first.content_item->add<draw_hook>();
+    auto second_hook = second.content_item->add<draw_hook>();
+    int second_polishes = 0;
+    second_hook->on_polish = [&] { ++second_polishes; };
+    second_hook->request_polish();
+
+    REQUIRE(first.render(target) == render_result::rendered);
+    REQUIRE(second_polishes == 0);
+    REQUIRE(second.render(target) == render_result::rendered);
+    REQUIRE(second_polishes == 1);
+
+    auto unattached = make_ptr<item>();
+    auto earlier = unattached->add<draw_hook>();
+    auto later = unattached->add<draw_hook>();
+    int earlier_polishes = 0;
+    earlier->on_polish = [&] { ++earlier_polishes; };
+    later->on_polish = [&] { earlier->request_polish(); };
+    later->request_polish();
+    unattached->polish_tree();
+    REQUIRE(earlier_polishes == 1);
+}
+
 TEST_CASE("Unavailable targets and reentrant renders keep the scene pending",
           "[scene]")
 {
+    runtime host_runtime;
     scene view{10, 10};
     raster_target target{10, 10};
     REQUIRE(view.render(target) == render_result::rendered);

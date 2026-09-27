@@ -47,8 +47,9 @@ private:
     void update_text();
 
     circle::scene* owner_{};
+    circle::runtime* runtime_{};
 
-    friend class application;
+    friend class runtime;
 };
 
 } // namespace circle

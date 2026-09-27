@@ -2,7 +2,6 @@
 
 #include <circle/application.hpp>
 #include <circle/sdl_input_adapter.hpp>
-#include <circle/shader_effect_source.hpp>
 
 #include "private/gfx.hpp"
 
@@ -10,7 +9,8 @@
 #include <SDL3/SDL_mouse.h>
 
 #include <algorithm>
-#include <cassert>
+#include <cmath>
+#include <stdexcept>
 #include <unordered_map>
 #include <utility>
 
@@ -48,7 +48,11 @@ window::window(unsigned w, unsigned h)
       screen{},
       target_{std::make_unique<sdl_target>(*this)}
 {
-    assert(app);
+    application_ = application::current();
+    if (!application_)
+    {
+        throw std::logic_error("circle::window requires circle::application");
+    }
 
     window_ = this;
     gfx::window_init(ctx_, w, h);
@@ -56,14 +60,14 @@ window::window(unsigned w, unsigned h)
     width.value_changed() += [this]() { resized_ = true; };
     height.value_changed() += [this]() { resized_ = true; };
 
-    app->windows_.push_back(this);
+    application_->windows_.push_back(this);
 }
 
 window::~window()
 {
-    app->windows_.erase(
-        std::remove(app->windows_.begin(), app->windows_.end(), this),
-        app->windows_.end());
+    application_->windows_.erase(
+        std::remove(application_->windows_.begin(), application_->windows_.end(), this),
+        application_->windows_.end());
     gfx::window_destroy(ctx_);
 }
 
@@ -83,15 +87,25 @@ gfx::texture window::snapshot()
         gfx::window_resize(ctx_, width, height);
         SDL_SyncWindow(ctx_.window);
     }
-    if (!gfx::begin_frame(ctx_))
-    {
+    int pixel_width{};
+    int pixel_height{};
+    if (!gfx::window_size_in_pixels(ctx_, pixel_width, pixel_height) ||
+        width <= 0.0f || height <= 0.0f)
         return {};
+
+    const auto ratio =
+        static_cast<float>(pixel_width) / static_cast<float>(*width);
+    if (ctx_.device)
+    {
+        texture_target target{static_cast<unsigned>(std::ceil(*width)),
+                              static_cast<unsigned>(std::ceil(*height)), ratio};
+        render(target);
+        return target.texture();
     }
-    root().polish_tree();
-    // Offscreen capture avoids undefined reads from a swapped back buffer.
-    shader_effect_source capture;
-    capture.source_item = item::tracking_from(&root());
-    return capture.texture(ctx_);
+    raster_target target{static_cast<unsigned>(std::ceil(*width)),
+                         static_cast<unsigned>(std::ceil(*height)), ratio};
+    render(target);
+    return target.texture();
 }
 
 void window::show()
@@ -107,6 +121,15 @@ void window::start_text_input()
 void window::stop_text_input()
 {
     SDL_StopTextInput(ctx_.window);
+}
+
+void window::set_text_input_area(rect area)
+{
+    SDL_Rect native{static_cast<int>(std::floor(area.x)),
+                    static_cast<int>(std::floor(area.y)),
+                    std::max(1, static_cast<int>(std::ceil(area.width))),
+                    std::max(1, static_cast<int>(std::ceil(area.height)))};
+    SDL_SetTextInputArea(ctx_.window, &native, 0);
 }
 
 void window::set_cursor(const char* cursor_name)

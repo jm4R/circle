@@ -1,5 +1,8 @@
 #include <circle/scene.hpp>
+#include <circle/runtime.hpp>
 #include <circle/sdl_input_adapter.hpp>
+#include <circle/render_target.hpp>
+#include <circle/text_edit.hpp>
 
 #include <catch2/catch.hpp>
 
@@ -45,11 +48,26 @@ protected:
         }
     }
 };
+class input_service_scene : public scene
+{
+public:
+    using scene::scene;
+
+    int starts{};
+    int stops{};
+    rect input_area;
+
+    void start_text_input() override { ++starts; }
+    void stop_text_input() override { ++stops; }
+    void set_text_input_area(rect area) override { input_area = area; }
+};
+
 
 } // namespace
 
 TEST_CASE("Scene accepts platform-neutral input", "[input][scene]")
 {
+    runtime host_runtime;
     scene view{200, 100};
     auto probe = view.content_item->add<input_probe>();
     probe->width = 200;
@@ -93,6 +111,39 @@ TEST_CASE("Scene accepts platform-neutral input", "[input][scene]")
     REQUIRE(probe->input_method_events == 1);
     REQUIRE(probe->last_event.input_method.composition == "ź");
     REQUIRE(probe->last_event.input_method.selection_length == 1);
+}
+
+TEST_CASE("Text edit displays preedit and publishes the IME candidate area",
+          "[input][ime]")
+{
+    runtime host_runtime;
+    input_service_scene view{200, 100};
+    raster_target target{200, 100};
+    auto editor = view.content_item->add<text_edit>();
+    editor->x = 10;
+    editor->y = 20;
+    editor->width = 150;
+    editor->height = 32;
+    editor->value = "ab";
+    editor->cursor_position = 1;
+    editor->focus = true;
+    REQUIRE(view.starts == 1);
+
+    input_method_event composition{"żą", 1, 1};
+    view.send_input_method_event(composition);
+    REQUIRE(editor->preedit_text() == "żą");
+    REQUIRE(editor->input_method_composing());
+    REQUIRE(view.render(target) == render_result::rendered);
+    REQUIRE(view.input_area.x > 10.0f);
+    REQUIRE(view.input_area.y >= 20.0f);
+    REQUIRE(view.input_area.height > 0.0f);
+
+    text_input_event committed{"ż"};
+    view.send_text_input_event(committed);
+    REQUIRE(editor->value == "ażb");
+    REQUIRE_FALSE(editor->input_method_composing());
+    editor->focus = false;
+    REQUIRE(view.stops == 1);
 }
 
 TEST_CASE("SDL adapter copies and normalizes input payloads", "[input][sdl]")

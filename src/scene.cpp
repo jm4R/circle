@@ -1,6 +1,6 @@
 #include <circle/scene.hpp>
 
-#include <circle/application.hpp>
+#include <circle/runtime.hpp>
 #include <circle/pointer_handler.hpp>
 #include <circle/render_target.hpp>
 
@@ -27,14 +27,22 @@ bool belongs_to_subtree(const item* candidate, const item& subtree)
     return false;
 }
 
+constexpr int max_polish_iterations = 1000;
+
 } // namespace
 
 scene::scene(unit w, unit h)
+    : scene{runtime::current_required(), w, h}
+{
+}
+
+scene::scene(circle::runtime& runtime, unit w, unit h)
     : width{w},
       height{h},
       content_item{make_ptr<scene_content_item>(*this)},
       overlay{make_ptr<scene_content_item>(*this)},
-      root_{make_ptr<scene_content_item>(*this)}
+      root_{make_ptr<scene_content_item>(*this)},
+      runtime_{&runtime}
 {
     root_->width = BIND_EQ(width);
     root_->height = BIND_EQ(height);
@@ -50,23 +58,24 @@ scene::scene(unit w, unit h)
         root_->notify_theme_changed();
         request_update();
     };
+    runtime_->notify_wake();
 }
 
 scene::~scene()
 {
-    if (app)
-    {
-        app->detach_shortcuts(*this);
-    }
+    runtime_->require_owner_thread();
+    runtime_->detach_shortcuts(*this);
     detach_subtree(*root_);
 }
 
 void scene::request_update()
 {
+    runtime_->require_owner_thread();
     if (!update_pending_)
     {
         update_pending_ = true;
         update_requested();
+        runtime_->notify_wake();
     }
 }
 
@@ -93,6 +102,7 @@ void scene::abort_frame(render_target& target, gfx::context& ctx) noexcept
 
 render_result scene::render(render_target& target, render_options options)
 {
+    runtime_->require_owner_thread();
     if (rendering_)
     {
         return render_result::busy;
@@ -184,6 +194,20 @@ render_result scene::render_if_needed(render_target& target,
     return render(target, options);
 }
 
+gfx::texture scene::snapshot(float device_pixel_ratio,
+                             render_options options)
+{
+    runtime_->require_owner_thread();
+    if (width <= 0.0f || height <= 0.0f)
+        return {};
+    raster_target target{
+        static_cast<unsigned>(std::ceil(static_cast<float>(*width))),
+        static_cast<unsigned>(std::ceil(static_cast<float>(*height))),
+        device_pixel_ratio};
+    render(target, options);
+    return target.texture();
+}
+
 void scene::send_pointer_event(pointer_event& value)
 {
     event wrapped;
@@ -204,6 +228,7 @@ void scene::send_wheel_event(wheel_event& value)
 
 void scene::send_key_event(key_event& value)
 {
+    runtime_->require_owner_thread();
     on_key_event(value);
 }
 
@@ -227,6 +252,7 @@ void scene::send_input_method_event(input_method_event& value)
 
 void scene::send_event(const event& ev)
 {
+    runtime_->require_owner_thread();
     switch (ev.type)
     {
     case event_type::pointer:
@@ -268,7 +294,7 @@ void scene::send_event(const event& ev)
 void scene::on_key_event(key_event& ev)
 {
     const bool is_down = ev.type == key_event_type::press;
-    if (is_down && app && app->dispatch_shortcut(*this, ev))
+    if (is_down && runtime_->dispatch_shortcut(*this, ev))
         return;
     if (!focused_item_)
         return;
@@ -533,6 +559,27 @@ void scene::detach_subtree(item& subtree)
         hovered_mouse_area_->cancel_pointer_state();
         hovered_mouse_area_ = {};
         set_cursor("default");
+    }
+}
+
+void scene::enqueue_polish(item& value)
+{
+    polish_queue_.push_back(item::tracking_from(&value));
+}
+
+void scene::drain_polish_queue()
+{
+    for (int iteration = 0; !polish_queue_.empty(); ++iteration)
+    {
+        auto next = std::move(polish_queue_.back());
+        polish_queue_.pop_back();
+        if (next && next->scene() == this)
+            next->ensure_polished();
+        if (iteration >= max_polish_iterations)
+        {
+            polish_queue_.clear();
+            break;
+        }
     }
 }
 

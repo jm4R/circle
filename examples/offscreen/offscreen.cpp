@@ -1,7 +1,7 @@
 // Renders a controls scene into a CPU framebuffer without opening a window
 // and writes it as a binary PPM image: circle-offscreen [output.ppm]
 
-#include <circle/application.hpp>
+#include <circle/runtime.hpp>
 #include <circle/column.hpp>
 #include <circle/controls/button.hpp>
 #include <circle/controls/check_box.hpp>
@@ -42,14 +42,9 @@ try
 {
     const char* path = argc > 1 ? argv[1] : "offscreen.ppm";
 
-    application app;
-    scene view{320, 180};
-    // Nothing advances animations without application::exec(), so show the
-    // settled control states directly.
-    auto palette = dark_theme();
-    palette.animations_enabled = false;
-    view.theme = palette;
-
+    runtime host;
+    scene view{host, 320, 180};
+    view.theme = dark_theme();
     auto layout = view.content_item->add<column>();
     layout->padding = 16;
     layout->spacing = 12;

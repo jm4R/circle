@@ -28,6 +28,7 @@ public:
     void show();
     void start_text_input() override;
     void stop_text_input() override;
+    void set_text_input_area(rect area) override;
     void set_cursor(const char* cursor_name) override;
 
 protected:
@@ -45,6 +46,7 @@ private:
     gfx::window_context ctx_;
     std::unique_ptr<sdl_target> target_;
     bool resized_{};
+    circle::application* application_{};
 
     friend class ::circle::application;
 };

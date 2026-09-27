@@ -1,15 +1,13 @@
 #include <circle/application.hpp>
 
-#include <circle/animation_driver.hpp>
 #include <circle/sdl_input_adapter.hpp>
 #include <circle/window.hpp>
-#include <circle/shortcut.hpp>
 
 #include "private/gfx.hpp"
-#include "private/standard_fonts/standard_fonts.hpp"
 
 #include <algorithm>
 #include <cassert>
+#include <limits>
 
 #ifdef __EMSCRIPTEN__
 #    include <emscripten/emscripten.h>
@@ -25,15 +23,16 @@ bool& application_alive_guard()
 }
 } // namespace
 
-application_base::application_base()
+application_base::application_base(application_options options)
+    : owns_sdl_{options.sdl == sdl_ownership::initialize_and_quit}
 {
     auto& guard = application_alive_guard();
     assert(!guard);
 
-    gfx::init_engine();
+    gfx::init_engine(owns_sdl_);
     if (!detail::register_circle_events())
     {
-        gfx::destroy_engine();
+        gfx::destroy_engine(owns_sdl_);
         throw "Initialization error: unable to register events";
     }
 
@@ -42,24 +41,35 @@ application_base::application_base()
 
 application_base::~application_base()
 {
-    gfx::destroy_engine();
+    gfx::destroy_engine(owns_sdl_);
     application_alive_guard() = false;
 }
 
-application::application()
+application::application(application_options options)
+    : application_base{options}, runtime{}
 {
-    fonts_.add_memory(reinterpret_cast<std::byte*>(Roboto_Regular_ttf),
-                      Roboto_Regular_ttf_len);
-    app = this;
-    animation_driver_ = make_timer_driver();
+    wake_connection_ = wake_requested.connect([this] {
+        event wake;
+        wake.type = event_type::user;
+        post_event(std::move(wake));
+    });
+    continuous_connection_ =
+        continuous_render_changed.connect([this](bool enabled) {
+            set_vsync(enabled);
+        });
+    last_step_ = std::chrono::steady_clock::now();
 }
 
 application::~application()
 {
-    animation_driver_.reset();
-    shortcuts_.clear();
-    event_handlers_.clear();
-    app = nullptr;
+    wake_connection_.disconnect();
+    continuous_connection_.disconnect();
+    legacy_continuous_tokens_.clear();
+}
+
+application* application::current()
+{
+    return dynamic_cast<application*>(runtime::current());
 }
 
 int application::exec()
@@ -85,9 +95,6 @@ int application::exec()
             if (self.quit_)
             {
                 emscripten_cancel_main_loop();
-                gfx::stop_all_timers();
-                // The main loop runner balances its runtime keepalive after
-                // this iteration returns, so exiting must happen afterwards.
                 emscripten_async_call([](void*) { emscripten_force_exit(0); },
                                       nullptr, 0);
             }
@@ -104,31 +111,50 @@ int application::exec()
 
 void application::process_frame(bool wait_for_event)
 {
-    const bool continuous = continuous_render_ > 0;
+    auto runtime_state = state();
     gfx::event ev;
-    if (!continuous && wait_for_event)
+    if (!runtime_state.continuous_frames && wait_for_event)
     {
-        gfx::event_wait(ev);
-        handle_sdl_event(ev);
+        if (runtime_state.next_timer)
+        {
+            const auto timeout = std::clamp<std::int64_t>(
+                runtime_state.next_timer->count(), 0,
+                std::numeric_limits<int>::max());
+            if (gfx::event_wait_timeout(ev, static_cast<int>(timeout)))
+            {
+                handle_sdl_event(ev);
+            }
+        }
+        else
+        {
+            gfx::event_wait(ev);
+            handle_sdl_event(ev);
+        }
     }
     while (gfx::event_poll(ev))
     {
         handle_sdl_event(ev);
     }
 
-    if (continuous)
+    const auto now = std::chrono::steady_clock::now();
+    const auto elapsed =
+        std::chrono::duration_cast<std::chrono::milliseconds>(now - last_step_);
+    last_step_ = now;
+    runtime_state = advance(elapsed);
+
+    if (runtime_state.continuous_frames)
     {
         before_frame();
-        for (auto* w : windows_)
+        for (auto* window : windows_)
         {
-            w->redraw();
+            window->redraw();
         }
     }
     else
     {
-        for (auto* w : windows_)
+        for (auto* window : windows_)
         {
-            w->render_if_dirty();
+            window->render_if_dirty();
         }
     }
 }
@@ -140,143 +166,43 @@ void application::quit()
     gfx::event_push(ev);
 }
 
-void application::register_event_handler(object_tracking obj)
-{
-    event_handlers_.erase(
-        std::remove_if(event_handlers_.begin(), event_handlers_.end(),
-                       [](const auto& entry) { return !entry; }),
-        event_handlers_.end());
-    event_handlers_.push_back(std::move(obj));
-}
-
-void application::unregister_event_handler(object* obj)
-{
-    for (auto& entry : event_handlers_)
-    {
-        if (entry.get() == obj)
-            entry = {};
-    }
-}
-
 bool application::post_event(event ev)
 {
     auto sdl_ev = to_sdl_event(ev);
     return SDL_PushEvent(&sdl_ev);
 }
 
-void application::register_shortcut(tracking_ptr<shortcut> value)
-{
-    shortcuts_.erase(
-        std::remove_if(shortcuts_.begin(), shortcuts_.end(),
-                       [](const auto& entry) { return !entry; }),
-        shortcuts_.end());
-    shortcuts_.push_back(std::move(value));
-}
-
-void application::unregister_shortcut(shortcut* value)
-{
-    for (auto& entry : shortcuts_)
-    {
-        if (entry.get() == value)
-        {
-            entry = {};
-        }
-    }
-}
-
-bool application::dispatch_shortcut(scene& owner, key_event& event)
-{
-    std::vector<shortcut*> matches;
-    for (auto& candidate : shortcuts_)
-    {
-        if (candidate && candidate->matches(owner, event))
-        {
-            matches.push_back(candidate.get());
-        }
-    }
-    if (matches.empty())
-    {
-        return false;
-    }
-
-    event.accepted = true;
-    if (matches.size() == 1)
-    {
-        matches.front()->activated();
-    }
-    else
-    {
-        for (auto* candidate : matches)
-        {
-            candidate->activated_ambiguously();
-        }
-    }
-    return true;
-}
-
-void application::detach_shortcuts(scene& owner)
-{
-    for (auto& candidate : shortcuts_)
-    {
-        if (candidate && candidate->owner_ == &owner)
-        {
-            candidate->owner_ = nullptr;
-        }
-    }
-}
-
-font_database& application::fonts()
-{
-    return fonts_;
-}
-
 void application::request_continuous_render()
 {
-    ++continuous_render_;
+    legacy_continuous_tokens_.push_back(request_continuous_frames());
 }
 
 void application::release_continuous_render()
 {
-    if (continuous_render_ > 0)
-        --continuous_render_;
+    if (!legacy_continuous_tokens_.empty())
+    {
+        legacy_continuous_tokens_.pop_back();
+    }
 }
 
 void application::set_vsync(bool enabled)
 {
     if (!windows_.empty())
+    {
         windows_.front()->set_vsync(enabled);
-}
-
-void application::install_animation_driver(std::unique_ptr<class animation_driver> driver)
-{
-    animation_driver_ = std::move(driver);
-}
-
-circle::animation_driver& application::animation_driver()
-{
-    return *animation_driver_;
+    }
 }
 
 void application::handle_sdl_event(const gfx::event& ev)
 {
     if (ev.type == SDL_EVENT_QUIT)
+    {
         quit_ = true;
+    }
 
     for (auto* window : windows_)
-        window->handle_sdl_event(ev);
-
-    auto translated = to_circle_event(ev);
-    if (translated.type == event_type::timer ||
-        translated.type == event_type::user)
-        handle_event(translated);
-}
-
-void application::handle_event(const event& ev)
-{
-    for (auto& obj : event_handlers_)
     {
-        if (obj)
-            obj->on_event(ev);
+        window->handle_sdl_event(ev);
     }
 }
 

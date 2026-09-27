@@ -1,4 +1,4 @@
-#include <circle/application.hpp>
+#include <circle/runtime.hpp>
 #include <circle/text.hpp>
 #include <private/gfx.hpp>
 
@@ -52,10 +52,10 @@ text::text()
 
 void text::draw(gfx::context ctx)
 {
-    if (!app || !ctx.canvas || text_width_ == 0 || text_height_ == 0)
+    if (!runtime::current() || !ctx.canvas || text_width_ == 0 || text_height_ == 0)
         return;
 
-    gfx::font_context f = app->fonts().get(font);
+    gfx::font_context f = runtime::current()->fonts().get(font);
     if (!f.typeface)
         return;
 
@@ -105,7 +105,7 @@ void text::draw(gfx::context ctx)
 
 void text::recalculate_size()
 {
-    if (!app)
+    if (!runtime::current())
     {
         text_width_ = text_height_ = {};
         implicit_width = implicit_height = {};
@@ -121,7 +121,7 @@ void text::recalculate_size()
     }
     recalculating_ = true;
 
-    gfx::font_context f = app->fonts().get(font);
+    gfx::font_context f = runtime::current()->fonts().get(font);
     if (!f.typeface)
     {
         text_width_ = text_height_ = {};

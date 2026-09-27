@@ -12,17 +12,7 @@
 
 namespace circle {
 
-namespace {
-
-std::vector<item_ptr>& polish_queue()
-{
-    static std::vector<item_ptr> queue;
-    return queue;
-}
-
 constexpr int max_polish_iterations = 1000;
-
-} // namespace
 
 item::item() : anchors{tracking_from(this)}, layer{*this}
 {
@@ -194,7 +184,8 @@ void item::set_polish_needed()
     if (!polish_needed_)
     {
         polish_needed_ = true;
-        polish_queue().push_back(tracking_from(this));
+        if (auto* owner = scene())
+            owner->enqueue_polish(*this);
     }
     redraw();
 }
@@ -213,7 +204,17 @@ void item::ensure_polished()
 void item::polish_tree()
 {
     polish_subtree();
-    drain_polish_queue();
+    if (auto* owner = scene())
+    {
+        owner->drain_polish_queue();
+        return;
+    }
+    for (int iteration = 0;
+         has_pending_polish() && iteration < max_polish_iterations;
+         ++iteration)
+    {
+        polish_subtree();
+    }
 }
 
 void item::polish_subtree()
@@ -230,24 +231,16 @@ void item::polish_subtree()
     ensure_polished();
 }
 
-void item::drain_polish_queue()
+bool item::has_pending_polish() const
 {
-    auto& queue = polish_queue();
-    for (int i = 0; !queue.empty(); ++i)
+    if (polish_needed_)
+        return true;
+    for (const auto& child : children_)
     {
-        item_ptr next = std::move(queue.back());
-        queue.pop_back();
-        if (!next)
-        {
-            continue;
-        }
-        next->ensure_polished();
-        if (i > max_polish_iterations)
-        {
-            queue.clear();
-            break;
-        }
+        if (child && child->has_pending_polish())
+            return true;
     }
+    return false;
 }
 
 bool item::accepts_external_anchor_target(const item&) const

@@ -30,6 +30,7 @@ add_library(circle-core ${circle_library_type}
     border_image.cpp
     controls/abstract_button.cpp
     controls/button.cpp
+    opengl.cpp
     controls/check_box.cpp
     controls/control.cpp
     controls/dialog.cpp
@@ -99,6 +100,7 @@ add_library(circle-core ${circle_library_type}
     controls/text_field.cpp
     theme.cpp
     timer.cpp
+    runtime.cpp
     controls/tool_tip.cpp
     scene.cpp
     render_target.cpp
@@ -124,6 +126,7 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/drag_handler.hpp
     ${circle_include_dir}/animation_driver.hpp
     ${circle_include_dir}/behavior.hpp
+    ${circle_include_dir}/opengl.hpp
     ${circle_include_dir}/border_image.hpp
     ${circle_include_dir}/application.hpp
     ${circle_include_dir}/color.hpp
@@ -195,6 +198,7 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/timer.hpp
     ${circle_include_dir}/controls/tool_tip.hpp
     ${circle_include_dir}/render_target.hpp
+    ${circle_include_dir}/runtime.hpp
     ${circle_include_dir}/scene.hpp
     ${circle_include_dir}/sdl_input_adapter.hpp
     ${circle_include_dir}/window.hpp

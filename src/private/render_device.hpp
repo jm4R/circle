@@ -5,6 +5,11 @@
 #include <memory>
 #include <string>
 
+namespace circle {
+struct external_opengl_context_descriptor;
+enum class external_opengl_origin;
+}
+
 namespace circle::gfx {
 
 // One Ganesh context per GL context, shared by compatible SDL windows.
@@ -13,6 +18,8 @@ namespace circle::gfx {
 class render_device
 {
 public:
+    static std::shared_ptr<render_device>
+        adopt(const external_opengl_context_descriptor& descriptor);
     static std::shared_ptr<render_device> acquire(SDL_Window* window = nullptr);
     static void shutdown_all();
     ~render_device();
@@ -22,6 +29,9 @@ public:
     void reset_state();
     void submit(bool wait = false);
     void set_vsync(bool enabled);
+    sk_sp<SkSurface> framebuffer(std::uint32_t id, int width, int height,
+                                 int samples, int stencil_bits,
+                                 external_opengl_origin origin);
     sk_sp<SkSurface> target(int width, int height);
     sk_sp<SkSurface> framebuffer(int width, int height);
     GrDirectContext* ganesh() const;
@@ -31,6 +41,7 @@ public:
 
 private:
     explicit render_device(SDL_Window* window);
+    explicit render_device(const external_opengl_context_descriptor& descriptor);
     struct impl;
     std::unique_ptr<impl> impl_;
 };

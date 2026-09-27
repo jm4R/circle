@@ -1,4 +1,5 @@
 #include "render_device.hpp"
+#include <circle/opengl.hpp>
 
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -18,6 +19,7 @@
 #    include <emscripten/html5_webgl.h>
 #    include <include/gpu/ganesh/gl/GrGLMakeWebGLInterface.h>
 #endif
+#include <thread>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -50,14 +52,38 @@ struct render_device::impl
 {
     SDL_Window* anchor{};
     bool owns_anchor{true};
+    bool borrowed{};
+    bool invalidated{};
+    external_opengl_context_descriptor external;
+    std::thread::id owner_thread{std::this_thread::get_id()};
     SDL_GLContext gl{};
     sk_sp<const GrGLInterface> interface;
     sk_sp<GrDirectContext> context;
     std::string name;
     bool hardware{};
     std::uint64_t allocations{};
+
     ~impl()
     {
+        if (borrowed)
+        {
+            bool current = !invalidated;
+            if (current && external.is_valid)
+                current = external.is_valid(external.user_data);
+            if (current)
+                current = external.make_current(external.user_data);
+            if (context)
+            {
+                if (current)
+                    context->releaseResourcesAndAbandonContext();
+                else
+                    context->abandonContext();
+                context.reset();
+            }
+            if (current && external.clear_current)
+                external.clear_current(external.user_data);
+            return;
+        }
         const bool current = gl && anchor && SDL_GL_MakeCurrent(anchor, gl);
         if (context)
         {
@@ -174,7 +200,69 @@ render_device::render_device([[maybe_unused]] SDL_Window* window)
                       lower.find("swiftshader") == std::string::npos;
 }
 
+render_device::render_device(
+    const external_opengl_context_descriptor& descriptor)
+    : impl_(std::make_unique<impl>())
+{
+#ifdef __EMSCRIPTEN__
+    throw std::runtime_error(
+        "external_opengl_device: borrowed WebGL contexts are unsupported");
+#else
+    if (!descriptor.make_current || !descriptor.get_proc_address)
+        throw std::invalid_argument(
+            "external_opengl_device: make_current and get_proc_address are required");
+    if ((descriptor.save_state == nullptr) !=
+        (descriptor.restore_state == nullptr))
+        throw std::invalid_argument(
+            "external_opengl_device: save_state and restore_state must be paired");
+
+    impl_->borrowed = true;
+    impl_->external = descriptor;
+    if (!descriptor.make_current(descriptor.user_data))
+        throw std::runtime_error(
+            "external_opengl_device: cannot make host context current");
+    if (descriptor.is_valid && !descriptor.is_valid(descriptor.user_data))
+        throw std::runtime_error(
+            "external_opengl_device: host context is invalid");
+
+    const auto load = [](void* context, const char* name) {
+        auto* external =
+            static_cast<external_opengl_context_descriptor*>(context);
+        if (std::string_view(name).substr(0, 2) != "gl")
+            return static_cast<GrGLFuncPtr>(nullptr);
+        return reinterpret_cast<GrGLFuncPtr>(
+            external->get_proc_address(external->user_data, name));
+    };
+    impl_->interface =
+        descriptor.api == external_opengl_api::es
+            ? GrGLMakeAssembledGLESInterface(&impl_->external, load)
+            : GrGLMakeAssembledGLInterface(&impl_->external, load);
+    if (!impl_->interface ||
+        !(impl_->context = GrDirectContexts::MakeGL(impl_->interface)))
+        throw std::runtime_error(
+            "external_opengl_device: Skia Ganesh initialization failed");
+    impl_->context->setResourceCacheLimit(128 * 1024 * 1024);
+    impl_->name = descriptor.renderer_name ? descriptor.renderer_name
+                                           : "external OpenGL renderer";
+    auto lower = impl_->name;
+    std::transform(
+        lower.begin(), lower.end(), lower.begin(),
+        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    impl_->hardware = lower.find("llvmpipe") == std::string::npos &&
+                      lower.find("softpipe") == std::string::npos &&
+                      lower.find("swrast") == std::string::npos &&
+                      lower.find("software") == std::string::npos &&
+                      lower.find("swiftshader") == std::string::npos;
+#endif
+}
+
 render_device::~render_device() = default;
+
+std::shared_ptr<render_device> render_device::adopt(
+    const external_opengl_context_descriptor& descriptor)
+{
+    return std::shared_ptr<render_device>(new render_device(descriptor));
+}
 
 std::shared_ptr<render_device> render_device::acquire(SDL_Window* window)
 {
@@ -207,11 +295,28 @@ void render_device::shutdown_all()
 
 bool render_device::valid() const
 {
+    if (impl_->invalidated)
+        return false;
+    if (impl_->borrowed && impl_->external.is_valid &&
+        !impl_->external.is_valid(impl_->external.user_data))
+        return false;
     return impl_->context && !impl_->context->abandoned();
 }
 
 bool render_device::activate(SDL_Window* window)
 {
+    if (std::this_thread::get_id() != impl_->owner_thread)
+        throw std::logic_error("render_device: operation on the wrong thread");
+    if (impl_->borrowed)
+    {
+        if (!valid())
+        {
+            if (impl_->context)
+                impl_->context->abandonContext();
+            return false;
+        }
+        return impl_->external.make_current(impl_->external.user_data);
+    }
     if (!valid())
     {
         return false;
@@ -235,6 +340,25 @@ bool render_device::activate(SDL_Window* window)
 
 void render_device::shutdown()
 {
+    if (std::this_thread::get_id() != impl_->owner_thread)
+        throw std::logic_error("render_device: operation on the wrong thread");
+    if (impl_->borrowed)
+    {
+        if (!impl_->context)
+            return;
+        const bool current = valid() &&
+                             impl_->external.make_current(
+                                 impl_->external.user_data);
+        if (current)
+            impl_->context->releaseResourcesAndAbandonContext();
+        else
+            impl_->context->abandonContext();
+        impl_->context.reset();
+        impl_->invalidated = true;
+        if (current && impl_->external.clear_current)
+            impl_->external.clear_current(impl_->external.user_data);
+        return;
+    }
     if (!impl_->gl)
     {
         return;
@@ -265,6 +389,8 @@ void render_device::submit(bool wait)
     if (activate())
     {
         impl_->context->flushAndSubmit(wait ? GrSyncCpu::kYes : GrSyncCpu::kNo);
+        if (impl_->borrowed && impl_->external.submit)
+            impl_->external.submit(impl_->external.user_data);
     }
 }
 void render_device::set_vsync([[maybe_unused]] bool enabled)
@@ -310,12 +436,25 @@ sk_sp<SkSurface> render_device::target(int w, int h)
 
 sk_sp<SkSurface> render_device::framebuffer(int w, int h)
 {
-    GrGLFramebufferInfo info{0, 0x8058}; // Default framebuffer, GL_RGBA8.
     int stencil{};
     SDL_GL_GetAttribute(SDL_GL_STENCIL_SIZE, &stencil);
-    auto target = GrBackendRenderTargets::MakeGL(w, h, 0, stencil, info);
+    return framebuffer(0, w, h, 0, stencil,
+                       external_opengl_origin::bottom_left);
+}
+
+sk_sp<SkSurface> render_device::framebuffer(
+    std::uint32_t id, int w, int h, int samples, int stencil_bits,
+    external_opengl_origin origin)
+{
+    if (!activate())
+        return nullptr;
+    GrGLFramebufferInfo info{id, 0x8058}; // GL_RGBA8.
+    auto target =
+        GrBackendRenderTargets::MakeGL(w, h, samples, stencil_bits, info);
     return SkSurfaces::WrapBackendRenderTarget(
-        impl_->context.get(), target, kBottomLeft_GrSurfaceOrigin,
+        impl_->context.get(), target,
+        origin == external_opengl_origin::top_left
+            ? kTopLeft_GrSurfaceOrigin : kBottomLeft_GrSurfaceOrigin,
         kRGBA_8888_SkColorType, nullptr, nullptr);
 }
 

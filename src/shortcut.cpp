@@ -1,6 +1,6 @@
 #include <circle/shortcut.hpp>
 
-#include <circle/application.hpp>
+#include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 
 #include <SDL3/SDL_keyboard.h>
@@ -135,20 +135,17 @@ bool sequence_matches(const std::string& value, const key_event& event)
 
 } // namespace
 
-shortcut::shortcut(circle::scene& owner) : owner_{&owner}
+shortcut::shortcut(circle::scene& owner)
+    : owner_{&owner}, runtime_{&owner.runtime_service()}
 {
-    assert(circle::app);
-    circle::app->register_shortcut(tracking_from_this<shortcut>());
+    runtime_->register_shortcut(tracking_from_this<shortcut>());
     sequence.value_changed().connect([this] { update_text(); });
     update_text();
 }
 
 shortcut::~shortcut()
 {
-    if (circle::app)
-    {
-        circle::app->unregister_shortcut(this);
-    }
+    runtime_->unregister_shortcut(this);
 }
 
 bool shortcut::matches(const circle::scene& event_scene,

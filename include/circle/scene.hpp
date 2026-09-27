@@ -68,6 +68,7 @@ public: /*signals*/
 
 public:
     explicit scene(unit width = 0, unit height = 0);
+    scene(circle::runtime& runtime, unit width, unit height);
     virtual ~scene();
 
     scene(const scene&) = delete;
@@ -76,6 +77,7 @@ public:
     // The SDL window hosting this scene, or nullptr for offscreen and
     // externally hosted scenes.
     circle::window* as_window() const { return window_; }
+    circle::runtime& runtime_service() const { return *runtime_; }
 
     bool update_pending() const { return update_pending_; }
     void request_update();
@@ -85,6 +87,10 @@ public:
     render_result render(render_target& target, render_options options = {});
     render_result render_if_needed(render_target& target,
                                    render_options options = {});
+    // Captures through the same top-level frame path into a CPU-backed
+    // texture. GPU hosts can render directly into a texture or FBO target.
+    gfx::texture snapshot(float device_pixel_ratio = 1.0f,
+                          render_options options = {});
 
     // Positions and pixel deltas use logical scene coordinates.
     void send_pointer_event(pointer_event& event);
@@ -101,6 +107,7 @@ public:
     // Platform services; no-ops for scenes without a native host.
     virtual void start_text_input() {}
     virtual void stop_text_input() {}
+    virtual void set_text_input_area(rect /*area*/) {}
     virtual void set_cursor(const char* /*cursor_name*/) {}
 
 protected:
@@ -122,10 +129,13 @@ private:
     void abort_frame(render_target& target, gfx::context& ctx) noexcept;
     void detach_subtree(item& subtree);
     void set_focus(item* new_focus);
+    void enqueue_polish(item& value);
+    void drain_polish_queue();
     item* focused_item() { return focused_item_.get(); }
 
 private:
     ptr<scene_content_item> root_;
+    circle::runtime* runtime_{};
     bool update_pending_{true};
     bool rendering_{};
     item_ptr focused_item_;
@@ -133,6 +143,7 @@ private:
     item_ptr hovered_mouse_area_;
     std::vector<tracking_ptr<pointer_handler>> pointer_grabs_;
     tracking_ptr<pointer_handler> exclusive_pointer_grab_;
+    std::vector<tracking_ptr<item>> polish_queue_;
 
     friend class item;
 };
