@@ -157,28 +157,29 @@ This is what keeps positioning out of `item`: the base class has no
 Qt's `polish()` / `updatePolish()`:
 
 - `set_polish_needed()` — request `polish()` to run before the next render;
-  also arms the item on a shared worklist (mirrors Qt Quick's
-  `QQuickWindowPrivate::itemsToPolish`)
+  attached items enter their scene's worklist, while unattached items retain
+  their local pending flag
 - `polish()` — protected virtual hook, runs at most once per request
 - `ensure_polished()` — flush now; also compacts the child list, so `polish()`
   always sees a list without null slots
 - `polish_tree()` — flush a whole subtree **children-first**, then drain the
   worklist
 
-`window::redraw()` calls `content_item->polish_tree()` before rendering.
-`polish_tree()` first walks the subtree bottom-up (`polish_subtree()`): a child
-publishes its size before the parent that derives its own size from it runs.
-That deterministic order handles every case in this codebase — positioners and
-their descendants — in a single pass.
+`scene::render()` calls `polish_tree()` on its private root before acquiring a
+target. `polish_tree()` first walks the subtree bottom-up (`polish_subtree()`):
+a child publishes its size before the parent that derives its own size from it
+runs. That deterministic order handles positioners and their descendants in a
+single pass.
 
-The worklist exists for what tree order *can't* express: an item's `polish()`
-rescheduling something other than an ancestor still being walked (a sibling
-reacting to a sibling, for instance). `set_polish_needed()` pushes onto it
-unconditionally; `polish_tree()` drains whatever is left once the sweep
-finishes, calling `ensure_polished()` on each entry — which may itself
-reschedule more — until empty or a hardcoded iteration cap gives up, the same
-fallback Qt's polish loop detector uses. The worklist is process-wide, not
-per-window (see *Known Inconsistencies*).
+The scene-local worklist covers what tree order *can't* express: an item's
+`polish()` rescheduling something other than an ancestor still being walked (a
+sibling reacting to a sibling, for instance). `set_polish_needed()` queues an
+attached item in its owning scene; `polish_tree()` then calls
+`ensure_polished()` on queued tracking references until empty or a hardcoded
+iteration cap gives up, the same fallback Qt's polish loop detector uses.
+Items moved to another scene and destroyed items are filtered safely. An
+unattached tree has no shared queue, so `polish_tree()` repeats its own subtree
+sweep while local pending work remains.
 
 `render()` and `find_mouse_target()` still call `ensure_polished()` as a safety
 net for items reached outside a `polish_tree()` pass. Call either explicitly
@@ -459,7 +460,7 @@ Text measures itself from font metrics and publishes the result as
 `implicit_width` / `implicit_height`. Measuring is **synchronous**: it runs
 immediately from the `value` / `font` / `wrap_mode` change handlers (and from
 `width`'s, when `wrap_mode == word_wrap`), not deferred to `polish()`. It only
-needs `application::fonts()`, not the render context, so there is nothing to
+needs the current `runtime::fonts()`, not the render context, so there is nothing to
 gain from deferring it, and the size is always current when read back.
 
 `word_wrap` packs whole words onto a line against the current `width`,
@@ -812,7 +813,7 @@ Two guards protect that contract from itself:
 `children_width`/`children_height` into `implicit_width`/`implicit_height`
 rather than binding to them reactively. `text`/`text_edit` measure
 synchronously instead (see their sections above) — deferring bought them
-nothing, since measuring only needs `application::fonts()`, not the render
+nothing, since measuring only needs the current `runtime::fonts()`, not the render
 context.
 
 Why `positioner` can't just bind: `children_width` is recalculated
@@ -1018,37 +1019,42 @@ Available families: `linear`, `in/out_quad`, `in/out_cubic`, `in/out_quart`,
 
 ## 6. Application and Window
 
+### `runtime`
+
+Thread-affine, platform-neutral lifetime and clock for one Circle object graph.
+It owns the font database, shortcut registry, deterministic timers and current
+animation driver. Construction installs `manual_animation_driver` and does not
+initialize SDL.
+
+**Host-loop API:**
+
+- `advance(milliseconds)` advances timers and manual animations;
+- `state()` reports continuous-frame demand and the next timer deadline;
+- `wake_requested` tells a sleeping host that scheduling changed;
+- `continuous_render_changed(bool)` reports paced-frame transitions;
+- `request_continuous_frames()` returns a balanced RAII token;
+- `install_animation_driver()` replaces the driver.
+
+Only one runtime may be current on a thread. Circle objects must not outlive it.
+
 ### `application`
 
-Top-level singleton. Sets global `app` pointer in constructor.
-
-**Key responsibilities:**
-- Owns the SDL event loop (`exec()`)
-- Owns all windows (via raw pointer vector `windows_`)
-- Owns the `animation_driver`
-- Manages `continuous_render_` reference counter
-- Provides `before_frame` signal (emitted each frame in continuous mode)
-- Owns `font_database` (Roboto Regular loaded by default)
-
-**Render loop modes:**
+SDL-backed convenience runtime. It derives from `runtime`, optionally owns SDL
+initialization/shutdown, owns the native SDL event loop in `exec()`, and
+schedules its non-owning `windows_` registry. `before_frame` remains the
+native continuous-frame hook. Legacy request/release methods retain compatibility
+by storing `continuous_render_token` instances.
 
 ```
-continuous_render_ > 0          continuous_render_ == 0
-(animation active)               (idle / reactive)
-─────────────────────────────   ──────────────────────────────
-poll all queued events           event_wait (blocking)
-before_frame()                   handle event
-for each window: redraw()        poll remaining queued events
-                                 for each window: render_if_dirty()
+continuous requested                 reactive / idle
+─────────────────────────────────   ──────────────────────────────
+poll all queued events              wait for event or timer deadline
+advance runtime clock               drain queued events
+before_frame()                      advance runtime clock
+for each window: redraw()           for each window: render_if_dirty()
 ```
 
-**API:**
-- `install_animation_driver(unique_ptr<animation_driver>)` — replaces driver
-- `get_animation_driver()` — returns current driver
-- `request_continuous_render()` / `release_continuous_render()` — ref-counted
-- `set_vsync(bool)` — applies to first window only
-- `post_event(event)` / `register_event_handler(obj)`
-
+External hosts use `runtime` directly and never call `application::exec()`.
 ### `scene`
 
 Logical host of an item tree, independent of any platform window
@@ -1068,8 +1074,9 @@ Logical host of an item tree, independent of any platform window
   `render_if_needed()` skips clean scenes. A target that cannot begin a frame
   or an exception leaves the scene pending; a nested render returns `busy`;
   changes made while painting keep the scene pending for the next frame;
-- virtual `set_cursor()`, `start_text_input()` and `stop_text_input()` hooks,
-  no-ops unless a host overrides them.
+- virtual `set_cursor()`, `start_text_input()`, `stop_text_input()` and
+  `set_text_input_area()` hooks, no-ops unless a host overrides them. Built-in
+  text editing uses the last hook for the IME candidate rectangle.
 
 Items find their scene through the parent chain (`item::scene()`);
 `item::window()` returns `scene()->as_window()` and is `nullptr` offscreen.
@@ -1085,34 +1092,48 @@ classDiagram
     class scene_content_item
     class pointer_handler
     class tap_handler
+    class runtime
+    class application
     class scene
     class window
+    class host_scene
     class render_target {
         <<abstract>>
-        +begin_frame(context) bool
-        +end_frame(context)
-        +abort_frame(context)
+        #begin_frame(context) bool
+        #end_frame(context)
+        #abort_frame(context)
     }
     class raster_target
     class texture_target
+    class external_opengl_target
+    class external_opengl_device
     class window_sdl_target {
         <<private>>
     }
+    class HostFramework
 
     object <|-- item
     object <|-- pointer_handler
     item <|-- scene_content_item
     pointer_handler <|-- tap_handler
+    runtime <|-- application
     scene <|-- window
+    scene <|-- host_scene
     render_target <|-- raster_target
     render_target <|-- texture_target
+    render_target <|-- external_opengl_target
     render_target <|-- window_sdl_target
 
     item o-- item : visual children
     item o-- pointer_handler : attached handlers
-    scene *-- scene_content_item : root / content / overlay
+    scene *-- scene_content_item : root/content/overlay
+    scene ..> runtime : timers/fonts/animation
     scene ..> render_target : render(target)
-    window *-- window_sdl_target : presentation target
+    window *-- window_sdl_target : SDL presentation
+    external_opengl_target o-- external_opengl_device : borrowed GL device
+    HostFramework *-- host_scene
+    HostFramework *-- external_opengl_device : owns context
+    HostFramework *-- external_opengl_target : supplies FBO
 ```
 
 For the currently supported embedding path and its limitations, see
@@ -1125,16 +1146,16 @@ protected `begin_frame(gfx::context&)`, `end_frame()` and `abort_frame()`
 are called only by `scene`. `abort_frame()` balances a successful begin when
 painting or submission fails. Public implementations:
 
-- `raster_target` — CPU pixels in `rgba8888_premultiplied` layout, either owned
-  (`logical size × DPR`, resizable) or wrapping caller memory with explicit
-  row-bytes (never freed, not resizable); `pixels()`, `read_pixels()` and
-  `texture()` expose the result;
-- `texture_target` — a GPU surface on the shared `gfx::render_device`;
-  `texture()` stays GPU-backed. Construction throws when no GPU device exists
-  rather than falling back to the CPU.
+- `raster_target` — CPU pixels in `rgba8888_premultiplied` layout, either
+  owned (logical size × DPR) or wrapping caller memory with explicit row bytes;
+- `texture_target` — a GPU surface on Circle's owned render device, with an
+  opaque texture result and explicit readback;
+- `external_opengl_target` — FBO 0 or a nonzero host-owned native
+  OpenGL/OpenGL ES framebuffer on an `external_opengl_device`, with explicit
+  pixel size, DPR, samples, stencil, origin, state callbacks and invalidation.
 
-`window` renders through an internal SDL target that wraps the existing
-`gfx::window_context` begin/flush/present path.
+`window` renders through a private SDL target that wraps native acquire,
+submit and presentation. External targets submit Circle work but never present.
 
 ### `window`
 
@@ -1177,33 +1198,31 @@ resource lifetime, DPR, recovery, and hardware integration tests.
 
 ### `animation_driver`
 
-Abstract base class owned by `application`. Manages cancellable animation
-registrations. Each tick visits the initial range without copying the vector;
-removals are deferred until iteration ends. Callbacks can start, stop or destroy
-animations safely. An epoch defers registrations added or restarted during a
-tick until the next tick. Active restarts reuse their registration and keep the
-driver running.
+Abstract runtime-owned base managing cancellable animation registrations. Each
+tick visits the initial range safely: removals are deferred, and animations
+created/restarted during a callback become eligible on the next tick.
 
-**Subclasses:**
+**Implementations:**
 
-| Driver | Tick source | When to use |
-|--------|-------------|-------------|
-| `timer_driver` | SDL timer (16 ms) | default; no vsync needed |
-| `vsync_driver` | `application::before_frame` | smooth animations tied to display |
+| Driver | Tick source | Use |
+| --- | --- | --- |
+| `manual_animation_driver` | `runtime::advance(delta)` | default; native and foreign loops |
+| `timer_driver` | a runtime `timer` | optional fixed-period ticking |
+| `vsync_driver` | `application::before_frame` | optional SDL-window pacing |
 
-`vsync_driver` calls `request_continuous_render()` / `release_continuous_render()`
-and `set_vsync(true/false)` as animations are added/removed.
+`animation_driver::instance()` resolves through
+`runtime::current_required().animation_driver()`. A running driver contributes
+to `runtime::continuous_frames_requested()`, so external hosts know when to
+schedule paced ticks.
 
-Both drivers measure their own delta time using `std::chrono::steady_clock`.
-
-**Access:** `animation_driver::instance()` → `app->get_animation_driver()`
-
-**Install:**
 ```cpp
-app.install_animation_driver(make_vsync_driver());
+circle::runtime runtime;
+runtime.advance(frame_delta); // advances the default manual driver
 ```
 
-Default driver installed in `application::application()`: `timer_driver`.
+`application` uses the same default manual clock and advances it from its SDL
+loop. `vsync_driver` is application-only because it controls native window
+vsync and the `before_frame` signal.
 
 ### `number_animation`
 
@@ -1373,27 +1392,26 @@ sequences, and platform-specific native-text translation remain future work.
 ## 11. Data Flow Summary
 
 ```
-[Native Circle window]                   [External host]
-SDL input                                Qt/Godot/native input
-  ↓                                        ↓
-application::handle_sdl_event()          host event adapter
-  ↓                                        ↓
-window::handle_sdl_event() → SDL adapter   │
-                         └─────┬────────────┘
-                               ↓
-scene::send_*_event() → item::on_event() / key signal
-        ↓
-property mutations → value_changed signals → bindings recalculate →
-  further property mutations → item::redraw() → scene::request_update() →
-  update_pending (+ update_requested on the first change)
-        ↓
-[Continuous mode]                    [Reactive mode]
-before_frame() →                     (after event batch)
-animation_driver::tick() →           render_if_dirty()
-  advance() →                          └── scene::render_if_needed()
-  property mutations →                      └── SDL_RenderPresent (+ vsync block)
-redraw() (unconditional) →
-  SDL_RenderPresent (vsync block)
+[Circle SDL application]                    [External framework]
+SDL events                                  Qt/Godot/SDL/custom events
+  ↓                                           ↓
+application/window SDL adapter              host input adapter
+  └──────────────────────┬────────────────────┘
+                         ↓
+scene::send_*_event() → item routing / focus / pointer handlers
+                         ↓
+property changes → item::redraw() → scene::request_update()
+                         ↓ update_requested
+              ┌──────────┴──────────┐
+              ↓                     ↓
+application::exec()              host event loop
+runtime::advance(delta)          runtime::advance(delta)
+window::render_if_dirty()        scene::render_if_needed(target)
+              └──────────┬──────────┘
+                         ↓
+       shared scene polish + item/layer/effect render path
+                         ↓
+      SDL target presents      external target submits; host presents
 ```
 
 ---
@@ -1430,35 +1448,17 @@ redraw() (unconditional) →
 - **Single-window vsync** — `set_vsync` applies only to `windows_.front()`.
   Multi-window rendering with vsync is not correctly handled.
 
-- **The `polish` worklist is process-wide** — `item`'s polish worklist (see
-  §3) is one shared vector, not one per window. `window_a->redraw()` draining
-  it can therefore run a `polish()` scheduled by an item that belongs to
-  `window_b` before `window_b` itself renders. Same single-window-first
-  posture as the vsync issue above; not a problem for a single window.
-
 - **`item` has two child vectors** — `owning_items_` (vector of `ptr<item>`)
   and `children_` (vector of `tracking_ptr<item>`). Children added via
   `add(item_ptr)` do not land in `owning_items_` and must be kept alive by the
   caller. Children added via `add<T>()` go into `owning_items_` and are
   auto-managed.
 
-- **`app` is a raw global pointer** — documented with FIXME. Using circle as a
-  static library with dynamically loaded plugins will result in each binary
-  having its own copy of `app` and `animation_driver`.
-
 - **`insert_after()` is a linear scan** — inserting *n* children one by one
   costs O(n²) pointer comparisons. Cheap per step, but a positioner filled
   from a large model pays for it. The anchor rebuild itself is *not* affected:
   deferred polishing coalesces a batch of insertions into a single O(n)
   `reposition()` pass.
-
-- **`flickable`'s drag/wheel delta ignores item transforms** — `flickable::on_event()`
-  computes panning deltas directly in device pixels
-  (`ev.sdl->motion.x - drag_last_x_`), not through `map_to_local()`. If the
-  flickable itself or an ancestor is scaled or rotated, dragging moves
-  `content_x`/`content_y` at the wrong rate relative to what's on screen.
-  Hit-testing and click/drag *position* (via `map_to_local`) are already
-  transform-correct — only this delta computation is not.
 
 ---
 
@@ -1480,11 +1480,6 @@ redraw() (unconditional) →
 
 - **Drag and drop** — not implemented.
 
-- **Host-driven scenes** — offscreen scenes render without a window, but
-  animations, timers and fonts still assume a Circle `application`. The input
-  contract is platform-neutral, although built-in IME preedit UI is incomplete.
-  See docs/external-rendering-review.md for the remaining host-clock and borrowed
-  GL-device work.
 
 - **Attached tooltips** — the standalone `tool_tip` control exists, but the
   shared QML-style attached `ToolTip` API is not implemented.

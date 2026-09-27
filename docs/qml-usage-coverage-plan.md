@@ -103,7 +103,7 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 
 | QML type | Circle equivalent | Status and important gap |
 |---|---|---|
-| InputContext | none | **missing**: SDL text input currently provides committed text only. A public input-method context needs preedit, surrounding text, cursor/selection updates, keyboard visibility and focus integration. |
+| InputContext | scene text-input hooks + neutral composition events | **partial**: committed text, preedit text/range and the candidate-area rectangle cross the host boundary. Surrounding-text queries, selection updates and keyboard visibility remain missing. |
 
 ## Delivery plan
 

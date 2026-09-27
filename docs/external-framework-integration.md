@@ -1,287 +1,362 @@
 # Integrating Circle with an external framework
 
-This document describes the integration surface that exists today and the
-remaining work required for a complete Qt, Godot, or custom-engine adapter.
+Circle can now be embedded without creating a `circle::window` and without
+letting `circle::application` own the event loop. The host may render a scene
+into CPU memory or directly into a host-owned native OpenGL/OpenGL ES
+framebuffer.
 
-## Support status
+The complete buildable reference is
+[`examples/external-sdl-host`](../examples/external-sdl-host/README.md). SDL is
+only the example host; Qt, Godot and custom engines use the same Circle
+contracts and replace the SDL-specific adapter code.
 
-Circle currently supports an externally scheduled, offscreen scene when the
-host consumes a CPU framebuffer. It does not yet support adopting a host-owned
-window, OpenGL context, framebuffer object, or texture.
-
-| Integration capability | Status |
-| --- | --- |
-| Host owns the event loop and decides when to render | Supported with the limitations below |
-| Render into Circle-owned CPU memory | Supported |
-| Render into host-owned CPU memory | Supported |
-| Inject pointer, wheel, key, and committed-text events | Supported through platform-neutral events |
-| Inject IME preedit/composition | Routable; built-in text editing does not render preedit yet |
-| Host cursor and text-input services | Supported by subclassing `scene` |
-| Animated controls and timers in a non-SDL event loop | Not yet a supported end-to-end path |
-| Adopt a host-native window | Not supported |
-| Adopt a host-owned OpenGL/OpenGL ES context or FBO | Not supported |
-| Export a native GL texture from `texture_target` | Not supported |
-
-The current public boundary is therefore useful for CPU compositing, tests,
-server-side rendering, screenshots, and hosts that can upload an RGBA buffer.
-It is not yet a zero-copy GPU embedding API.
-
-## Current architecture
+## Architecture and class relationships
 
 ```mermaid
-flowchart LR
-    HostLoop[Host event loop]
-    HostEvents[Qt / Godot / native input]
-    Adapter[Host event adapter]
-    Scene[Circle scene]
-    Raster[raster_target]
-    Buffer[Host or Circle CPU buffer]
-    HostWindow[Host window / compositor]
-
-    HostEvents --> Adapter -->|neutral Circle events| Scene
-    Scene -- update_requested --> HostLoop
-    HostLoop -- render_if_needed --> Scene
-    Scene --> Raster --> Buffer --> HostWindow
-```
-
-The host owns scheduling and presentation. Circle owns the item tree, focus,
-input routing, theme, popup overlay, and dirty state. `render_target` owns the
-per-frame rendering destination, but only its raster implementations currently
-have a complete public interoperability contract.
-
-## Runtime lifetime
-
-Create one `circle::application` before scenes and destroy it after all Circle
-objects. An embedded application does not call `application::exec()`; the host
-continues to own its event loop.
-
-```cpp
-circle::application circle_runtime;
-circle::scene ui{logical_width, logical_height};
-
-// Build the item tree here.
-```
-
-This is currently more than a lightweight runtime token:
-
-- construction initializes SDL video and the font database;
-- it installs the default SDL-timer-based animation driver;
-- destruction shuts down Circle graphics devices and calls `SDL_Quit()`;
-- text rendering, timers, shortcuts, and animations refer to the global
-  `circle::app` singleton.
-
-Consequently, the embedding host must coordinate SDL lifetime with Circle.
-Multiple independent Circle runtimes in one process are not supported. A host
-that cannot allow Circle to initialize and shut down SDL needs a future
-runtime/services split before it can use this path safely.
-
-## Driving raster rendering from the host loop
-
-The host can let `raster_target` own the pixels:
-
-```cpp
-circle::raster_target target{logical_width, logical_height, dpr};
-```
-
-Alternatively, it can provide writable memory. The buffer must remain alive
-for at least as long as the target and use premultiplied RGBA8888 pixels:
-
-```cpp
-const auto pixel_width = static_cast<std::uint32_t>(
-    std::ceil(logical_width * dpr));
-const auto pixel_height = static_cast<std::uint32_t>(
-    std::ceil(logical_height * dpr));
-const std::size_t row_bytes = std::size_t{pixel_width} * 4;
-
-std::vector<std::byte> pixels(row_bytes * pixel_height);
-circle::raster_target target{pixels.data(), pixel_width, pixel_height,
-                             row_bytes, dpr};
-```
-
-Connect scene invalidation to the host's redraw request. Schedule the initial
-frame explicitly because a newly constructed scene starts pending:
-
-```cpp
-ui.update_requested += [&host] { host.request_frame(); };
-host.request_frame();
-```
-
-Render only from the host's render callback, on the same thread that owns the
-scene:
-
-```cpp
-void host_render_callback()
-{
-    const auto result = ui.render_if_needed(target);
-    if (result == circle::render_result::rendered)
-    {
-        host.upload_premultiplied_rgba(target.pixels(), target.pixel_width(),
-                                       target.pixel_height(),
-                                       target.row_bytes());
-        host.present();
+classDiagram
+    class runtime {
+        +advance(delta)
+        +state()
+        +wake_requested
+        +continuous_render_changed
     }
-}
+    class application
+    class scene {
+        +content_item
+        +overlay
+        +update_requested
+        +render_if_needed(target)
+        +send_*_event(event)
+    }
+    class window
+    class item
+    class scene_content_item
+    class render_target
+    class raster_target
+    class texture_target
+    class external_opengl_target
+    class external_opengl_device
+    class host_scene
+    class HostFramework
+
+    runtime <|-- application
+    scene <|-- window
+    scene <|-- host_scene
+    item <|-- scene_content_item
+    render_target <|-- raster_target
+    render_target <|-- texture_target
+    render_target <|-- external_opengl_target
+
+    scene *-- scene_content_item : root/content/overlay
+    scene ..> runtime : uses
+    scene ..> render_target : renders into
+    external_opengl_target o-- external_opengl_device : same GL device
+    HostFramework *-- host_scene
+    HostFramework *-- external_opengl_device : owns native context
+    HostFramework *-- external_opengl_target : supplies FBO
 ```
 
-`update_requested` is coalesced: it is emitted only on a clean-to-pending
-transition. A failed target leaves the scene pending. `render()` forces a frame,
-while `render_if_needed()` returns `up_to_date` for a clean scene.
+`application` and `window` remain the convenience path for an ordinary
+Circle application. Embedded code uses `runtime`, `scene`, and one of the
+render targets. A host-specific scene subclass only forwards cursor and text
+input services; rendering and input routing remain in `scene`.
 
-The host is responsible for updating `scene::width`, `scene::height`, target
-size, and DPR together when its drawable changes.
+The frame flow is:
 
-## Input integration available today
+```mermaid
+sequenceDiagram
+    participant H as Host event loop
+    participant R as circle::runtime
+    participant S as circle::scene
+    participant T as render_target
+    participant G as Host GL/CPU target
 
-Scene routing and its public event payloads are independent of SDL. A host
-adapter translates native coordinates and state directly into Circle values:
+    S-->>H: update_requested
+    R-->>H: wake_requested / continuous demand
+    H->>R: advance(elapsed)
+    H->>S: send_*_event(...)
+    H->>S: render_if_needed(T)
+    S->>T: begin_frame()
+    T->>G: activate and acquire
+    S->>T: draw one shared item/effect path
+    T->>G: submit
+    T-->>S: end_frame()
+    H->>G: present (host-owned)
+```
+
+## Choose the integration mode
+
+| Mode | Target | Copies | Host responsibilities |
+| --- | --- | --- | --- |
+| CPU | `raster_target` | host may upload/copy pixels | buffer lifetime and presentation |
+| Circle-owned GPU | `texture_target` | opaque Circle texture | normally useful inside Circle |
+| Host GPU | `external_opengl_target` | direct render to host FBO | context/FBO/presentation/state/loss |
+
+Direct GPU embedding currently supports native desktop OpenGL and OpenGL ES.
+Borrowed WebGL contexts, Vulkan, Metal and Direct3D are not supported.
+
+## 1. Create the runtime and scene
+
+Create exactly one runtime on the thread that will mutate, feed and render the
+Circle object graph. It initializes Circle fonts, timers and the manual
+animation driver, but it does not initialize SDL and does not own a native
+event loop.
 
 ```cpp
-circle::pointer_event pointer;
-pointer.type = circle::pointer_event_type::move;
-pointer.device = circle::pointer_device_type::mouse;
-pointer.id = 0;
-pointer.position = {logical_x, logical_y};
-pointer.buttons = left_pressed ? circle::mouse_buttons::left
-                               : circle::mouse_buttons::none;
-pointer.modifiers = shift_pressed ? circle::key_modifiers::shift
-                                  : circle::key_modifiers::none;
-ui.send_pointer_event(pointer);
+circle::runtime runtime;
+circle::scene scene{runtime, logical_width, logical_height};
 ```
 
-Use `press`, `release`, and `cancel` for the other pointer transitions.
-`button` is the button changed by the event; `buttons` is the complete set
-pressed after the transition. Pointer IDs remain stable during a gesture.
-Mouse, touch, and pen share the same entry point.
+Circle objects must be destroyed before their runtime. Operations on the scene,
+runtime and external GL device are thread-affine and reject calls from another
+thread.
 
-Wheel, key, committed text, and IME composition have focused entry points:
-
-```cpp
-circle::wheel_event wheel;
-wheel.position = {logical_x, logical_y};
-wheel.pixel_delta = {0, pixel_delta_y};
-wheel.angle_delta = {0, step_delta_y};
-ui.send_wheel_event(wheel);
-
-circle::key_event key;
-key.type = circle::key_event_type::press;
-key.key = circle::key_code::return_key;
-key.scancode = native_scan_code;
-key.modifiers = circle::key_modifiers::control;
-ui.send_key_event(key);
-
-circle::text_input_event committed{"Zażółć"};
-ui.send_text_input_event(committed);
-
-circle::input_method_event preedit{"ź", selection_start, selection_length};
-ui.send_input_method_event(preedit);
-```
-
-Coordinates and pixel deltas use logical scene units, not physical framebuffer
-pixels. `angle_delta` uses wheel steps; a Qt adapter divides
-`QWheelEvent::angleDelta()` by 120. Text and preedit payloads are owned UTF-8
-strings. Built-in `text_edit` consumes committed text but currently ignores
-preedit; a custom focused item can handle the composition event.
-
-`send_key_event()` copies shortcut or bubbling consumption back through
-`key.accepted`. Pointer controls communicate consumption through grab state.
-
-An SDL-based external host can reuse the optional adapter:
-
-```cpp
-#include <circle/sdl_input_adapter.hpp>
-
-circle::send_sdl_input_event(ui, native_sdl_event);
-```
-
-It translates mouse, touch, pen, wheel, key, committed-text, and SDL
-text-editing events. `sdl_input_window_id()` helps with multiple SDL windows.
-Foreign frameworks need neither this header nor SDL event structures.
-
-## Cursor and text-input services
-
-An external host can subclass `scene` and forward platform requests:
+A host which needs platform services subclasses `scene`:
 
 ```cpp
 class host_scene final : public circle::scene
 {
 public:
-    host_scene(host_services& host, circle::unit width, circle::unit height)
-        : scene{width, height}, host_{host}
-    {
-    }
+    host_scene(circle::runtime& runtime, host_services& host,
+               circle::unit width, circle::unit height)
+        : scene{runtime, width, height}, host_{host} {}
 
+    void set_cursor(const char* name) override { host_.set_cursor(name); }
     void start_text_input() override { host_.start_text_input(); }
     void stop_text_input() override { host_.stop_text_input(); }
-    void set_cursor(const char* name) override { host_.set_cursor(name); }
+    void set_text_input_area(circle::rect area) override
+    {
+        host_.set_ime_candidate_area(area);
+    }
 
 private:
     host_services& host_;
 };
 ```
 
-The host owns the referenced service and must keep it alive longer than the
-scene. `start_text_input()` and `stop_text_input()` tell the host when its IME
-should be active. Composition events can be delivered through the neutral API,
-but built-in preedit visualization and candidate-rectangle communication are
-not implemented yet.
+The text-input area is in logical scene coordinates. Built-in `text_edit`
+renders UTF-8 preedit text, its selection and composing caret, and updates this
+area for the host IME.
 
-## Animations and timers
+## 2. Drive Circle from the host loop
 
-Do not claim full interactive embedding yet.
+Three notifications matter:
 
-`animation_driver::advance()` is protected, so a custom driver can expose a
-host tick and can be installed with `application::install_animation_driver()`.
-However, Circle does not yet expose a complete public contract for continuous
-frame demand. `timer` also posts private timer events into SDL's event queue,
-and the default animation driver depends on that queue being dispatched by
-`application::exec()`.
+- `scene::update_requested`: coalesced clean-to-dirty transition;
+- `runtime::wake_requested`: a timer or animation changed the next deadline;
+- `runtime::continuous_render_changed`: start or stop frame-paced ticking.
 
-For the currently supported raster integration, either:
+Advance the runtime with the real elapsed duration. `state().next_timer`
+tells a blocking host loop how long it may sleep. `continuous_frames` means
+the host should tick at its display cadence.
 
-- use a static scene; or
-- disable theme animations and avoid features backed by `circle::timer`.
+```cpp
+bool frame_requested = true;
 
-The offscreen example uses the second approach. Polling and forwarding Circle's
-private SDL timer events from another framework is possible as an application-
-specific workaround, but it is not a stable public integration API.
+scene.update_requested.connect([&] { frame_requested = true; });
+runtime.wake_requested.connect([&] { host.wake_event_loop(); });
+runtime.continuous_render_changed.connect(
+    [&](bool active) { host.set_frame_callback_enabled(active); });
 
-## Why `texture_target` is not external GPU integration
+void host_tick(std::chrono::milliseconds elapsed)
+{
+    const auto state = runtime.advance(elapsed);
+    if (state.continuous_frames)
+        frame_requested = true;
 
-`texture_target` allocates a GPU surface on Circle's own `gfx::render_device`.
-Its result is an opaque `gfx::texture`; the public API supports Circle drawing
-and synchronous `read_pixels()`, but does not expose a native texture ID or a
-host-device sharing contract.
+    if (frame_requested)
+    {
+        frame_requested = false;
+        if (scene.render_if_needed(target) == circle::render_result::rendered)
+            host.present();
+    }
 
-A custom `render_target` can populate `gfx::context` with a host-created Skia
-surface, but this is not sufficient for supported GPU embedding:
+    host.set_next_timeout(runtime.state().next_timer);
+}
+```
 
-- `gfx::render_device` and device-aware texture access are private;
-- effect and layer intermediates cannot adopt the host's Ganesh device;
-- context activation, framebuffer binding, state restoration, submission,
-  device loss, and shutdown ownership have no public descriptor;
-- `gfx::context` is an internal drawing structure, not a stabilized native
-  integration contract.
+`render_if_needed()` skips a clean scene. `render()` forces a frame.
+Unavailable targets and failed frame acquisition leave the scene dirty.
+Mutations during a frame schedule another frame. Presentation is never
+performed by an external target.
 
-Treat such a custom target as experimental application-local code, not as a
-portable Circle adapter.
+Animations created under this runtime use its manual driver automatically.
+Circle timers are deterministic runtime deadlines and do not post private SDL
+events. Features that need unconditional frames can retain the RAII token from
+`runtime::request_continuous_frames()`.
 
-## Missing pieces for complete framework integration
+## 3. Deliver input
 
-The following work is required before a Qt/Godot/custom-engine guide can offer
-windowed, animated, zero-copy GPU embedding:
+Framework adapters translate native events into Circle-owned payloads and call:
 
-1. A host-driven animation/timer API with observable continuous-frame demand.
-2. Runtime and font services that do not require Circle to own SDL lifetime.
-3. Complete IME preedit rendering and candidate-rectangle services.
-4. An external OpenGL/OpenGL ES device descriptor covering context activation,
-   procedure lookup, identity, loss, submission, and ownership.
-5. An external FBO/texture target with size, DPR, format, samples, stencil,
-   origin, clear policy, and GL-state restoration metadata.
-6. A public zero-copy result or direct-to-host-target path.
-7. A real adapter example and tests for resize, input, effects, device loss,
-   and every supported shutdown order.
+- `send_pointer_event()` for mouse, touch and pen;
+- `send_wheel_event()`;
+- `send_key_event()`;
+- `send_text_input_event()` for committed UTF-8;
+- `send_input_method_event()` for UTF-8 preedit/composition.
 
-These correspond primarily to Phases 6-8 of the
-[external rendering implementation plan](external-rendering-implementation-plan.md).
-Until they land, the supported external path is host-scheduled raster
-rendering, not adoption of a foreign window or GPU context.
+Positions and pixel wheel deltas use logical scene units. `pointer_event::button`
+is the changed button and `buttons` is the complete post-event state. Pointer
+IDs must remain stable for a gesture. The accepted flag is copied back through
+the non-const event argument.
+
+```cpp
+circle::pointer_event event;
+event.type = circle::pointer_event_type::press;
+event.device = circle::pointer_device_type::mouse;
+event.position = {logical_x, logical_y};
+event.button = circle::mouse_button::left;
+event.buttons = circle::mouse_buttons::left;
+scene.send_pointer_event(event);
+```
+
+An SDL host may include the optional
+`<circle/sdl_input_adapter.hpp>` and call
+`send_sdl_input_event(scene, event)`. Other frameworks do not need SDL
+headers. Resize, expose and display-scale events remain host lifecycle events;
+the input adapter deliberately does not resize targets.
+
+## 4. CPU framebuffer integration
+
+Circle may own the CPU pixels:
+
+```cpp
+circle::raster_target target{logical_width, logical_height, dpr};
+```
+
+or wrap host-owned writable memory:
+
+```cpp
+std::vector<std::byte> pixels(row_bytes * pixel_height);
+circle::raster_target target{pixels.data(), pixel_width, pixel_height,
+                             row_bytes, dpr};
+```
+
+The format is premultiplied RGBA8888. The buffer must stay alive until the
+target is destroyed. On resize, recreate an owned target or update the host
+buffer and its wrapping target as documented by the API. The host uploads or
+presents the pixels only after a `rendered` result.
+
+## 5. Host-owned OpenGL framebuffer
+
+The host creates and owns its native window/drawable, GL context, framebuffer
+attachments and swapchain. It then describes context operations:
+
+```cpp
+circle::external_opengl_context_descriptor context;
+context.user_data = &host;
+context.make_current = &make_current;
+context.get_proc_address = &get_proc_address;
+context.is_valid = &context_is_valid;       // optional
+context.clear_current = &clear_current;     // optional
+context.submit = &flush_circle_work;        // optional
+context.save_state = &save_host_gl_state;   // optional, paired
+context.restore_state = &restore_host_gl_state;
+context.api = circle::external_opengl_api::desktop; // or es
+context.identity = stable_context_identity;
+context.renderer_name = "host renderer";
+
+circle::external_opengl_device device{context};
+```
+
+`make_current` and `get_proc_address` are required. Save and restore must
+either both be present or both be absent. Callbacks run synchronously on the
+owner thread and must not throw. Circle never destroys the host context and
+does not swap host buffers.
+
+Describe the current draw framebuffer separately:
+
+```cpp
+circle::external_opengl_framebuffer framebuffer;
+framebuffer.framebuffer = host_fbo;
+framebuffer.pixel_width = pixel_width;
+framebuffer.pixel_height = pixel_height;
+framebuffer.device_pixel_ratio = dpr;
+framebuffer.sample_count = samples;
+framebuffer.stencil_bits = stencil_bits;
+framebuffer.origin = circle::external_opengl_origin::bottom_left;
+
+circle::external_opengl_target target{device, framebuffer};
+```
+
+The initial contract accepts RGBA8. Dimensions and DPR are validated; unsupported
+metadata fails explicitly instead of falling back to raster. FBO 0 and nonzero
+FBOs are both supported. Layers, source captures and effects allocate compatible
+Ganesh intermediates on this same borrowed device.
+
+Before Circle draws, the target makes the context current, calls
+`save_state`, resets Ganesh's GL assumptions and binds/wraps the supplied FBO.
+After submission it resets Ganesh state, calls `restore_state`, and optionally
+clears the current context. The host's callbacks must preserve every GL state
+value its own renderer relies on. The reference adapter demonstrates
+framebuffer, viewport, scissor, blend, scissor-test and stencil-test state; a
+larger renderer may have a wider state contract.
+
+The explicit synchronous `target.read_pixels()` is for diagnostics/export.
+Normal presentation does not read pixels back.
+
+## Resize and DPR changes
+
+The host is the source of truth. On a drawable change, update all three values
+together before the next frame:
+
+```cpp
+scene.width = logical_width;
+scene.height = logical_height;
+target.set_framebuffer({fbo, pixel_width, pixel_height, dpr,
+                        samples, stencil_bits});
+scene.request_update();
+```
+
+Do not put physical pixel dimensions into the scene. Input and IME geometry
+remain logical; the target DPR applies the logical-to-physical transform.
+
+## Context loss and shutdown
+
+When the host knows the context is lost or is about to destroy it:
+
+```cpp
+device.invalidate();
+```
+
+After invalidation, targets report unavailable and rendering leaves the scene
+pending. Recreate the external device and target for a replacement native
+context; the new device identity prevents reuse of incompatible layer/effect
+caches.
+
+The supported shutdown order is:
+
+1. stop host callbacks and input delivery;
+2. destroy animations/timers and the scene/item tree;
+3. destroy external targets and any Circle textures using the device;
+4. call `device.invalidate()` while the host context can still be current;
+5. destroy the Circle device wrapper;
+6. destroy the host FBO/context/window;
+7. destroy the Circle runtime.
+
+The reference example follows this order through declaration order and an
+explicit invalidation. A host-first shutdown is supported only after
+`invalidate()`; Circle will abandon rather than destroy the foreign context.
+
+## Public boundary and current limitations
+
+Adapters use installed public headers and the exported `circle::core` target.
+The SDL input helper is optional. A custom subclass of `render_target` still
+sees `gfx::context` in protected frame hooks; that hook is Circle's internal
+SPI and is not the supported way to adopt another GPU backend. Use
+`raster_target` or `external_opengl_target`.
+
+Current deliberate limits:
+
+- one runtime/object graph per thread;
+- single-threaded mutation, input, rendering and GPU destruction;
+- native OpenGL/OpenGL ES only for borrowed GPU contexts;
+- direct rendering to a host FBO, but no exported native Circle texture handle;
+- no adoption of an existing native window object by `circle::window`;
+- no Circle-owned presentation for external targets;
+- no borrowed browser WebGL context;
+- no Vulkan, Metal or Direct3D adapter.
+
+These limits do not block an external framework integration: the framework
+keeps its window and event loop, supplies either CPU memory or an FBO, forwards
+events/services, advances `runtime`, and presents the completed frame.

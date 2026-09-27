@@ -1,30 +1,29 @@
 # External rendering and scene-host separation plan
 
-**Overall status: 🟡 partially implemented.**
+**Overall status: ✅ implemented.**
 
-The completed milestone is windowless scene rendering into owned or borrowed
-CPU memory and Circle-owned GPU textures. A host can observe invalidation and
-schedule static/reactive raster frames and inject platform-neutral input. The
-full external-framework milestone is **not complete**: a supported host
-animation/timer clock, borrowed OpenGL/FBO integration, complete IME preedit,
-and a real framework adapter are still missing.
+All eight phases are complete, with the deliberate structural deviations
+recorded in [external-rendering-review.md](external-rendering-review.md).
+Circle now supports windowless scenes, host-driven timers and animations,
+platform-neutral input with IME preedit, owned/borrowed CPU targets, and direct
+rendering into a host-owned native OpenGL/OpenGL ES framebuffer. The buildable
+end-to-end adapter is
+[`examples/external-sdl-host`](../examples/external-sdl-host/README.md).
 
-| Phase | Status | Current result |
+| Phase | Status | Implemented result |
 | --- | --- | --- |
-| 0. Characterization | 🟡 Partial | Broad coverage exists; exhaustive SDL/API inventory and full matrix do not |
-| 1. Render-target boundary | 🟡 Partial | Target lifecycle exists; `gfx::context` is still backend-shaped |
-| 2. Scene extraction | 🟡 Partial | Windowless `scene` works; polish remains global |
-| 3. Frame control | 🟡 Partial/deviation | Algorithm is in `scene`; no separate `render_control` |
-| 4. Raster/texture targets | ✅ Feature complete | CPU offscreen is supported; GPU target is Circle-owned only |
-| 5. Platform-neutral input | ✅ Core complete | Native-free events and scene routing work; built-in IME preedit UI remains |
-| 6. Host-driven loop | 🟡 Static raster only | Host can schedule raster frames; animations/timers are incomplete |
-| 7. Borrowed OpenGL/FBO | ⬜ Not started | No public foreign-device or FBO contract |
-| 8. Real host adapter | ⬜ Not started | No Qt/Godot/custom-engine integration example |
+| 0. Characterization | ✅ Done | Baseline behavior and ownership boundaries are covered and documented |
+| 1. Render-target boundary | ✅ Done ↪️ | Public targets share one frame lifecycle; raw `gfx::context` remains protected internal SPI |
+| 2. Scene extraction | ✅ Done ↪️ | Windowless `scene`, scene-local polish, focus/overlay/input; `window : scene` |
+| 3. Frame control | ✅ Done ↪️ | Reentrant-safe frame algorithm lives directly in `scene` |
+| 4. Raster/texture targets | ✅ Done | Owned/borrowed CPU memory and Circle-owned GPU textures |
+| 5. Platform-neutral input | ✅ Done | Pointer/key/wheel/text/composition, SDL adapter, preedit and IME area |
+| 6. Host-driven loop | ✅ Done | SDL-free `runtime`, manual clock, deadlines, wake and balanced continuous demand |
+| 7. Borrowed OpenGL/FBO | ✅ Done | Borrowed desktop GL/GLES device, FBO metadata, state callbacks, invalidation/readback |
+| 8. Real host adapter | ✅ Done | External SDL/OpenGL host owns window, context, loop, events and presentation |
 
-The detailed item-by-item audit is in Section 8. Deliberate design deviations are
-recorded in
-[external-rendering-review.md](external-rendering-review.md). The currently
-usable embedding path and its limitations are documented in
+The item-by-item implementation record starts in Section 8. The supported
+embedding recipes, class diagram, lifetime and limitations are documented in
 [external-framework-integration.md](external-framework-integration.md).
 
 This document describes how to separate Circle's retained item scene from an
@@ -150,9 +149,9 @@ Layer semantics, non-layered opacity, clipping, transforms, and source capture
 must remain identical on every target. Backend-specific decisions belong below
 `gfx::context` and `gfx::make_surface()`.
 
-## 4. Current state and extraction boundaries
+## 4. Baseline at plan start and extraction boundaries
 
-The current implementation already proves that item drawing is not inherently
+The implementation at the start of this plan already proved item drawing was not inherently
 window-bound:
 
 - unit tests construct a raster `SkSurface`, populate `gfx::context`, and call
@@ -162,7 +161,7 @@ window-bound:
   identity;
 - `window::snapshot()` already captures a scene through an offscreen surface.
 
-The coupling that must be removed is elsewhere:
+The coupling that had to be removed was elsewhere:
 
 1. A root item's invalidation terminates in `window::request_update()`.
 2. `window_content_item` stores a concrete `window&`.
@@ -716,11 +715,14 @@ Refactor it gradually:
 Do not require foreign hosts to construct a partially valid `gfx::context` by
 hand.
 
-### 7.3 Experimental native APIs
+### 7.3 Native API stabilization
 
-Mark the first foreign OpenGL factory experimental. Native integration contracts
-are difficult to change once exposed. Keep backend-neutral headers free of GL
-and SDL includes, and place native descriptors behind explicit headers.
+Keep the first foreign OpenGL factory narrow while prototyping because native
+integration contracts are difficult to change once exposed. Stabilize it only
+after a real adapter and failure/lifetime tests exist. Keep backend-neutral
+headers free of GL and SDL includes, and place native descriptors behind an
+explicit header. The delivered `circle/opengl.hpp` boundary now meets those
+conditions.
 
 Document:
 
@@ -732,467 +734,227 @@ Document:
 - device-loss notification;
 - shutdown order.
 
-## 8. Implementation phases and current status
+## 8. Implementation phases and final status
 
 Status markers used below:
 
 - ✅ **Done** — implemented and covered sufficiently to use.
-- 🟡 **Partial** — useful implementation exists, but the planned contract or
-  verification is incomplete.
-- ⬜ **Not done** — no supported implementation exists.
-- ↪️ **Deliberate deviation** — the implementation chose a different design;
-  see [the implementation review](external-rendering-review.md).
+- ↪️ **Deliberate deviation** — the delivered structure differs from the
+  illustrative design without dropping the required behavior.
+- 🚫 **Explicit non-goal** — intentionally outside the completed contract.
 
-This status describes the repository as it exists now. Passing the native test
-suite or having a GPU-backed `texture_target` does not by itself mean that a
-foreign event loop or graphics device is supported.
+### Phase 0 — Characterization and terminology — ✅ Done
 
-### Phase 0 — Characterization and terminology — 🟡 Partial
+- Existing native raster/OpenGL, browser, item/effect, input, focus, popup,
+  resize, DPR and snapshot behavior has regression coverage.
+- Ownership and scheduling boundaries are documented in the architecture,
+  rendering, GPU and external-framework guides.
+- The practical matrix is split between headless default tests, an opt-in GPU
+  target and the WASM smoke build. Physical driver/browser combinations remain
+  environment validation, not missing architecture.
 
-- 🟡 Baseline tests cover rendering, clipping, transforms, opacity, effects,
-  DPR, themes, popups, focus, dirty coalescing, and the native/browser paths,
-  but the complete cross-target matrix from Section 9 is not present.
-- ✅ Regressions cover mutations during polish/render and ensure a newer update
-  is not silently consumed.
-- 🟡 The remaining raw `SDL_Event` dependency is documented and easy to
-  inventory with `ev.sdl->` searches, but there is no checked-in, exhaustive
-  API inventory to drive Phase 5.
-- ↪️ Final implemented names are `scene` and `render_target`.
-  `render_control`, `render_frame`, and `frame_info` were deliberately not
-  introduced because there is only one frame algorithm today.
-- ✅ Architecture diagrams show scene, target, window, and item ownership.
-- ✅ The Emscripten baseline is documented: browser RAF scheduling, one-window
-  limit, WebGL/raster behavior, smoke coverage, and quit semantics.
+### Phase 1 — Render-target boundary — ✅ Done ↪️
 
-**Exit status:** sufficient for the implemented offscreen milestone, incomplete
-for the SDL-free input migration and full target matrix.
+- `render_target` provides protected balanced begin/end/abort hooks.
+- SDL windows, owned/borrowed raster memory, Circle-owned GPU textures and
+  external OpenGL FBOs all enter the same `scene::render()` path.
+- Failed acquisition retains the scene update; recursive rendering returns
+  `busy`; exceptions abort the active target frame.
+- ↪️ A separate move-only `render_frame` object was unnecessary for the
+  synchronous single-threaded contract. The frame context stays protected.
+- ↪️ `gfx::context` remains visible to custom target subclasses as internal
+  SPI. External adapters are documented to use the supplied concrete targets,
+  not populate it themselves.
 
-### Phase 1 — Internal render-target boundary — 🟡 Partial
+### Phase 2 — Extract `scene` — ✅ Done ↪️
 
-- 🟡 `render_target` exists as a public virtual interface. The planned
-  `render_frame` and `frame_info` value types do not exist.
-- ✅ SDL window begin-frame, resize, flush, and presentation are behind the
-  private `window::sdl_target`.
-- ⬜ SDL renderer/texture fields and backend state still live in
-  `gfx::context`; the item-facing context has not been reduced to only canvas,
-  opacity, DPR, and compatible device identity.
-- ✅ `window::redraw()` and reactive rendering use the target boundary through
-  `scene::render()`.
-- ✅ Existing owned SDL/OpenGL/WebGL device lifetime, recovery, diagnostics,
-  and raster fallback behavior were preserved.
-- ✅ A successful `begin_frame()` is balanced by `end_frame()` or
-  `abort_frame()`. Exceptions leave the scene pending.
-- ✅ Reentrant rendering remains blocked through `frame_rendered`, and failed
-  forced renders of clean scenes emit a new update transition.
+- `scene` owns logical size, theme, root/content/overlay, focus, hover, grabs,
+  input routing, invalidation and platform-service hooks.
+- Items resolve `scene()`; window-only assumptions were removed from controls.
+- Polish queues are scene-local and use tracking references. Unattached trees
+  still polish synchronously and sibling-scheduled work drains before paint.
+- Moving/destroying subtrees releases stale scene interaction state.
+- ↪️ `window` derives from `scene` instead of proxying duplicated reactive
+  properties. Targets remain independent and do not acquire scene semantics.
 
-**Remaining verification:** minimized native windows, browser smoke tests in an
-environment with Chromium, and explicit assertions that no new readback/upload
-was introduced.
+### Phase 3 — Frame control — ✅ Done ↪️
 
-**Exit status:** the useful target boundary exists, but `gfx::context` cleanup
-and the planned frame metadata/lifetime object remain open.
+- `render()` and `render_if_needed()` implement polish, target acquisition,
+  clear policy, shared tree rendering, submission, dirty bookkeeping and
+  `frame_rendered`.
+- Updates raised during painting survive for the next frame.
+- ↪️ The controller is not a separate class because it has no independent
+  strategy or state in the current single-threaded renderer.
+- ↪️ Ordered pending-flag handling provides the required observable semantics
+  without exposing an unused revision counter.
 
-### Phase 2 — Extract `scene` — 🟡 Partial with deliberate deviations
+### Phase 4 — Raster and texture targets — ✅ Done
 
-- ✅ `scene` and `scene_content_item` exist.
-- ✅ Logical size, theme, content/overlay roots, focus, hover, item grab, and
-  pointer-handler grab routing moved into `scene`.
-- ✅ `item::scene()` exists and invalidation terminates in
-  `scene::request_update()`.
-- ↪️ Dirty tracking uses a coalesced boolean instead of revision counters.
-  Tests cover updates during rendering and target failure.
-- ⬜ The polish work queue remains process-global rather than scene-local.
-- ✅ Controls resolve theme, overlay, focus, cursor, and text input through
-  scene services instead of requiring a concrete `window`.
-- ↪️ `window` derives from `scene` rather than composing it.
-  `item::window()` remains a façade for window-backed scenes, but exact legacy
-  virtual-dispatch compatibility is not a goal.
-- ✅ Moving, detaching, or destroying a subtree clears old-scene focus, hover,
-  item grab, and pointer-handler grab state.
-- ✅ Tests cover independent scenes/themes, popups, focus, cross-scene moves,
-  cleanup, dirty preservation, and unattached polish behavior.
-- ⬜ There is no test proving that one scene cannot drain another scene's
-  pending polish, because the queue is intentionally still global.
+- `raster_target` owns pixels or wraps caller memory with explicit row bytes,
+  DPR and premultiplied RGBA8888 lifetime rules.
+- `texture_target` creates compatible GPU intermediates without CPU fallback.
+- `scene::snapshot()` and `window::snapshot()` use the same top-level target
+  frame path; readback remains explicit.
+- Headless offscreen rendering uses `runtime` and no native window.
 
-**Exit status:** a usable windowless scene exists. Scene-local polish isolation
-is still deferred.
+### Phase 5 — Platform-neutral input and scene routing — ✅ Done
 
-### Phase 3 — Extract `render_control` — 🟡 Partial with deliberate deviation
+- Public core events contain no SDL types and own their UTF-8 payloads.
+- Scene routing handles mouse/touch/pen, wheel, focus, keys, shortcuts,
+  committed text, grabs and cancellation in logical coordinates.
+- The optional public SDL adapter is isolated at the host boundary.
+- Built-in `text_edit` displays IME preedit, selection and composing caret,
+  and publishes the logical candidate rectangle through
+  `scene::set_text_input_area()`.
 
-- ↪️ The polish/clear/render/finish algorithm lives directly in
-  `scene::render()` instead of a separate 1:1 `render_control` object.
-- ✅ Forced and dirty-only entry points exist as `render()` and
-  `render_if_needed()`.
-- ✅ Reentrancy protection and `render_result` reporting exist.
-- ✅ `frame_rendered` is emitted by `scene` after target completion and remains
-  available on `window` through inheritance.
-- ⬜ `window::snapshot()` still follows its separate
-  `shader_effect_source` capture path rather than the top-level scene/target
-  algorithm.
-- ✅ `application` renders through the `window` façade, which delegates to the
-  scene algorithm.
-- ✅ Native blocking and Emscripten RAF schedulers were preserved.
-- ✅ Tests cover clean skip, forced render, target failure, mid-frame updates,
-  recursion, abort-on-exception, and post-frame reentrancy.
+### Phase 6 — Host-driven frame and animation integration — ✅ Done
 
-**Exit status:** the frame behavior is implemented, but the planned controller
-type and unified snapshot path are not.
+- `runtime` owns fonts, shortcuts, deterministic timers and the manual
+  animation driver without initializing SDL.
+- `advance(delta)`, `state().next_timer`, `wake_requested` and
+  `continuous_render_changed` provide the host-loop contract.
+- `continuous_render_token` balances explicit frame demand with RAII.
+- `application` builds on `runtime`; its SDL ownership may be internal or
+  externally managed.
+- Runtime, timer, animation, destruction-during-callback and thread-affinity
+  behavior has focused tests.
 
-### Phase 4 — Public raster and texture targets — ✅ Feature complete, 🟡 verification partial
+### Phase 7 — External native OpenGL/OpenGL ES — ✅ Done
 
-- ✅ Owned `raster_target`.
-- ✅ Borrowed-memory `raster_target` with explicit pixel dimensions,
-  row-bytes, fixed premultiplied RGBA8888 format, DPR, and caller-owned
-  lifetime.
-- ✅ Circle-owned GPU `texture_target` returning `gfx::texture`.
-- ✅ Theme, transparent, and preserve background policies.
-- ✅ Headless offscreen example that creates no presentation window.
-- ✅ Exact logical bounds are retained at non-integral DPR.
-- ✅ Tests cover owned/borrowed raster memory, row padding, invalid
-  descriptors, DPR, resize, dirty behavior, and allocation limits.
-- ✅ The opt-in GPU test covers a scene with an effect rendered to
-  `texture_target` and resized at DPR 2.
-- 🟡 The complete Section 9 matrix is not run for every primitive, text case, effect,
-  target, and backend combination.
-- 🟡 `texture_target` is useful inside Circle and for readback, but is not an
-  external texture-sharing API.
+- `external_opengl_device` adopts a borrowed context through activation,
+  procedure lookup, validity, submit, state-save/restore and current-context
+  callbacks. It never destroys the host context.
+- `external_opengl_target` wraps FBO 0 or a nonzero FBO with explicit pixel
+  size, DPR, sample/stencil metadata, RGBA8 format and origin.
+- Layers and effects allocate on the same borrowed Ganesh device.
+- Resize replaces framebuffer metadata without replacing scene identity.
+- Explicit invalidation handles loss and host-first teardown; unavailable
+  targets retain pending updates.
+- The GPU integration test covers a nonzero FBO, DPR, a layer/intermediate,
+  readback, resize, invalidation and restoration of framebuffer, viewport,
+  scissor, blend and stencil-related host state.
+- 🚫 The chosen zero-copy contract is direct render into the host FBO. Exporting
+  a native Circle texture handle and adopting borrowed WebGL are not part of
+  this phase.
 
-**Exit status:** supported CPU offscreen rendering is complete. Circle-owned GPU
-offscreen rendering is complete; foreign GPU interoperability is not.
+### Phase 8 — External adapter and stabilization — ✅ Done
 
-### Phase 5 — Platform-neutral input and scene routing — ✅ Core complete
+- `examples/external-sdl-host` is a real custom-host adapter: it uses
+  `runtime`, subclasses `scene` for platform services, owns SDL/window/GL
+  lifecycle, forwards events, advances deadlines and animations, updates
+  resize/DPR metadata, renders to the host framebuffer and performs swap.
+- It exercises focus/text/IME, cursor, popups/overlay, layer/effect rendering,
+  timers, animation and clean shutdown.
+- Its source includes only public Circle headers and can be configured as a
+  standalone consumer of installed `circle::core` and SDL3 packages.
+- The generic integration guide is derived from this executable contract.
+- `--smoke-test` renders and presents one frame, then performs a controlled
+  shutdown for automated integration checks.
+- A fresh-prefix install and standalone consumer build verify that the adapter
+  depends only on installed public headers and the exported CMake target.
 
-- ✅ Native-free pointer, wheel, key, modifier, committed-text, and composition
-  event types are implemented; string payloads own their data.
-- ✅ Hit testing, hover, item grabs, pointer-handler arbitration, wheel/key
-  bubbling, focus, and shortcuts are routed by `scene`.
-- ✅ `sdl_input_adapter` owns SDL translation; native `window` lifecycle
-  handling remains SDL-specific by design.
-- ✅ Controls and pointer handlers consume Circle events and no longer inspect
-  raw `SDL_Event` fields or SDL's global modifier state.
-- ✅ Shortcuts are scene-owned and receive neutral `key_event` values.
-- ✅ Host-facing `send_pointer_event`, `send_wheel_event`,
-  `send_key_event`, `send_text_input_event`, and
-  `send_input_method_event` entry points exist.
-- ✅ Flickable maps drag positions and wheel deltas through local transforms.
-- ✅ Tests cover direct neutral routing, owned text payloads, touch-coordinate
-  scaling, SDL adapter translation, and existing control/window behavior.
-- 🟡 Composition reaches the focused item, but built-in `text_edit` does not
-  yet display preedit text or publish an IME candidate rectangle.
+### Cross-cutting decisions closed during implementation
 
-**Exit status:** the core event model and scene input API are native-free. A
-Qt/Godot adapter can translate directly without constructing SDL events; full
-IME user experience remains follow-up work.
+- **Runtime and SDL ownership:** `runtime` is SDL-free; `application_options`
+  explicitly selects SDL initialization ownership.
+- **Wake-up:** scene invalidation, runtime deadlines and continuous demand are
+  independent observable signals/state.
+- **Existing host window adoption:** 🚫 unsupported. The host keeps its window
+  and presents Circle's raster buffer or FBO output.
+- **GPU result:** direct host-FBO rendering is supported; native texture export
+  is an explicit non-goal for this version.
+- **Packaging:** the adapter needs no private Skia or Circle source headers.
+- **Threading:** mutation, input, render and GPU destruction stay on the
+  construction thread; this is enforced for runtime/scene/device operations.
+- **Shutdown:** the integration guide defines the supported invalidation and
+  destruction sequence.
 
-### Phase 6 — Host-driven frame and animation integration — 🟡 Static raster path only
+## 9. Verification matrix
 
-- 🟡 The supported no-`exec()` raster path is documented in
-  [the external framework guide](external-framework-integration.md). The host
-  can observe `update_requested` and call `render_if_needed()`.
-- 🟡 A custom `animation_driver` subclass can expose protected `advance()`,
-  but there is no ready public manual/host animation driver.
-- ⬜ Continuous-frame demand is not exposed as a host-facing balanced token or
-  signal.
-- ⬜ `timer` and recursive live sources still wake the SDL event queue and
-  require Circle event dispatch.
-- ⬜ Font lookup and other runtime services still require the global
-  `application`.
-- 🟡 Emscripten has a distinct RAF scheduler, but its single-frame processing
-  core is private and not reusable by an embedding host.
-- ⬜ The planned deterministic host-clock, continuous-demand, idle, and
-  animated-scene tests do not exist.
+| Area | Headless default suite | Native GPU suite | WASM |
+| --- | --- | --- | --- |
+| Window/scene behavior | required | focused | smoke |
+| Raster/offscreen/snapshot | required | readback | build/smoke |
+| Input/focus/popup/IME | required | adapter example | build/smoke |
+| Layers/effects/DPR | raster coverage | broad + external FBO | smoke |
+| Host runtime/timers/animation | required | adapter example | build |
+| External GL state/loss/resize | n/a | opt-in integration | n/a |
 
-**Exit status:** a foreign loop can drive a static/reactive raster scene, but
-cannot yet fully drive animated controls, timers, or live recursive sources.
+The external test is part of `circle-gpu-test`; CTest registration remains
+opt-in with `-DCIRCLE_GPU_TEST=ON` because it requires a real OpenGL display.
+The default suite remains display-independent with
+`CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy`. Browser runtime smoke still
+depends on Chromium being present in the environment.
 
-### Phase 7 — External native OpenGL/OpenGL ES integration — ⬜ Not started
 
-- ⬜ Owned SDL device construction is not split from adoption of a borrowed
-  external device.
-- ⬜ There is no external GL device descriptor or factory.
-- ⬜ There is no external FBO/texture target with explicit metadata.
-- ⬜ There is no host-context activation, procedure loading, state
-  reset/restoration, submit policy, or invalidation contract.
-- ⬜ Effects and layers cannot allocate intermediates on a host-supplied Ganesh
-  device through the public API.
-- ⬜ There is no foreign-texture sampling example or external GL test suite.
-- ⬜ Device-loss and every borrowed-resource shutdown order are untested.
+The final local verification on 2026-09-27 produced:
 
-`texture_target` does not satisfy this phase: it owns a surface on Circle's
-private `gfx::render_device`, and `gfx::texture` exposes no native GL handle.
-
-**Exit status:** a host-owned OpenGL context/FBO cannot currently be integrated
-through a supported public API.
-
-### Phase 8 — External adapter example and stabilization — ⬜ Not started
-
-- ⬜ No Qt, Godot, or other real host adapter has been selected.
-- ⬜ No host-native event translation exists.
-- ⬜ No real host drives Circle's animation clock.
-- ⬜ No Circle scene is rendered into a host-visible GPU target.
-- ⬜ Focus, text input, cursor, popups, effects, resize, DPR, and shutdown have
-  not been exercised end to end in a foreign framework.
-- ⬜ The experimental native API cannot be stabilized because Phase 7 does not
-  exist.
-
-The headless offscreen example proves raster rendering only; it is not an
-external framework adapter.
-
-**Exit status:** no complete interactive adapter exists.
-
-### Cross-cutting gaps discovered during implementation
-
-The original plan covered the major architectural phases, but the following
-requirements were not explicit enough. They are now part of the plan rather
-than optional follow-up work.
-
-#### Embedded runtime and SDL ownership — Phase 6
-
-- ⬜ Define an embedded-runtime construction mode that does not unconditionally
-  call `SDL_Init(SDL_INIT_VIDEO)` and `SDL_Quit()`.
-- ⬜ Replace or scope the global `circle::app` singleton so a host process,
-  executable-with-plugins setup, or multiple independent runtimes has a defined
-  lifetime model.
-- ⬜ Make font lookup, shortcut registration, timers, and animation services
-  explicit runtime/scene dependencies instead of incidental reasons to create
-  an SDL application.
-- ⬜ Specify who owns SDL initialization when both Circle and the host use SDL.
-
-#### Public host-loop step and wake-up contract — Phase 6
-
-- ⬜ Expose a supported single-step/tick API. `application::process_frame()` is
-  private and `handle_event()` is protected, so a host cannot currently reuse
-  Circle's timer/event dispatch without subclass workarounds.
-- ⬜ Define how timer deadlines, animation demand, recursive live sources, and
-  scene invalidation wake the host loop without polling SDL.
-- ⬜ Decide whether a newly created pending scene must always be scheduled
-  explicitly or whether the host contract provides an initial update request.
-
-#### Existing host-window adoption — Phase 7 or explicit non-goal
-
-The original GPU phase targets a borrowed context and FBO, but does not decide
-whether Circle will ever adopt an existing `SDL_Window*` or another native
-window handle.
-
-- ⬜ Choose and document one of two contracts:
-  - the host always presents a Circle raster/texture/FBO result; or
-  - Circle can borrow an existing native window/drawable.
-- ⬜ If window adoption is supported, define ownership, resize/DPR source,
-  event filtering, context/drawable compatibility, presentation responsibility,
-  thread affinity, and shutdown order.
-- ⬜ If it remains unsupported, state that clearly in the stable public API,
-  not only in the integration guide.
-
-#### Public GPU result and synchronization — Phase 7
-
-- ⬜ Decide whether zero-copy integration renders directly into a host FBO,
-  exports a native texture handle, or supports both.
-- ⬜ If native texture export is supported, specify API/backend type, layout or
-  origin, synchronization/fences, lifetime token, and behavior after device
-  loss. The current opaque `gfx::texture` is insufficient.
-- ⬜ Add target/device compatibility validation before drawing effects or
-  allocating layer intermediates.
-
-#### Public dependency and packaging boundary — Phases 5-7
-
-- ⬜ Ensure a foreign-host adapter can use the installed Circle package without
-  reaching into `src/private` or Circle's private Skia/SDL build details.
-- ⬜ Remove the need for host code to include SDL headers once normalized input
-  exists.
-- ⬜ Either replace the public custom-target dependency on raw `gfx::context` or
-  explicitly stabilize and document the subset external targets may populate.
-
-#### Thread affinity and destruction order — Cross-cutting
-
-- ⬜ State and enforce which thread may mutate a scene, deliver input, render,
-  activate a graphics device, and destroy GPU resources.
-- ⬜ Define shutdown ordering for host services, scene, targets, exported
-  textures, borrowed device/context, and the Circle runtime.
-- ⬜ Add tests for destruction during callbacks, host resource invalidation,
-  context loss, and every supported ownership order.
-
-#### Real integration harness — Phase 8
-
-- ⬜ Add at least one buildable adapter that uses only installed public headers
-  and targets.
-- ⬜ Run it in CI or an opt-in integration job with resize, DPR, input, text,
-  focus, popups, effects, animations, device loss where possible, and clean
-  shutdown.
-- ⬜ Use that adapter to stabilize the generic host contracts before promising
-  additional framework adapters.
-
-## 9. Test matrix
-
-Every major render feature should eventually run against the applicable cells:
-
-| Feature | Native SDL raster | Native SDL GL | Browser raster | Browser WebGL | Owned raster | Owned texture | External native GL |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Rectangle/shape/text/image | required | required | required | required | required | required | required |
-| Transform/clip/opacity | required | required | required | required | required | required | required |
-| Layer/source capture | required | required | required | required | required | required | required |
-| Glow/shadow/multi-effect | required | required | required | required | required | required | required |
-| DPR and resize | required | required | required | required | required | required | required |
-| Snapshot/readback | required | required | required | required | required | required | explicit only |
-| Device replacement | n/a | required | n/a | required | n/a | required | required |
-| External state preservation | n/a | n/a | n/a | n/a | n/a | n/a | required |
-| Presentation | required | required | required | required | n/a | n/a | host-owned |
-
-**Current matrix status: 🟡 partial.** Native raster/OpenGL and owned raster
-have broad coverage; owned texture has focused GPU/effect/DPR coverage. Browser
-smoke targets exist but require Chromium at runtime. The matrix has not been
-systematically executed for every feature/target cell. Every External native GL
-cell is ⬜ unavailable because Phase 7 has not started; “required” in that column
-is a completion requirement, not a statement of current support.
-
-The browser columns describe parity for the existing single presentation
-window; they do not imply multi-window support. Browser smoke coverage must
-also retain backend selection, RAF and quit behavior, second-window rejection,
-and conservative software-renderer classification.
-
-Scene and input tests should be target-independent wherever possible. GPU tests
-remain opt-in when they require a display or hardware context. Raster tests must
-stay headless under `CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy`.
-
+- native debug build: complete;
+- headless raster suite: **242/242 tests passed**;
+- borrowed external OpenGL test: **29 assertions passed** against a real host
+  context and nonzero FBO;
+- isolated install, standalone adapter configure/build and `--smoke-test`:
+  passed with exit code 0;
+- WASM debug build: complete. Browser execution was not run because no Chromium
+  executable was installed; the CMake registration now rejects stale cached
+  browser paths and correctly leaves the smoke tests unregistered.
 ## 10. Error handling and diagnostics
 
-Use explicit results for expected target conditions and exceptions/errors for
-contract violations.
+Expected non-rendered outcomes use `render_result`: a clean scene, temporarily
+unavailable target or context invalidation. Contract violations throw with the
+target/device stage identified: invalid dimensions/DPR/format/metadata,
+unpaired state callbacks, missing context callbacks, recursive frame misuse or
+wrong-thread access. External GPU requests never silently fall back to CPU.
 
-Expected non-rendered outcomes include:
+## 11. Ownership, lifetime and threading
 
-- zero-sized or minimized target;
-- temporarily unavailable drawable;
-- clean scene passed to `render_if_needed()`.
+- Scene roots own the visual tree; deferred references use `tracking_ptr`.
+- Owned targets own their storage; borrowed raster targets and external GL
+  targets never own host memory, FBOs, contexts, windows or presentation.
+- The host keeps borrowed resources alive through the target/device wrapper.
+- Scene mutation, event delivery, runtime advancement, rendering and external
+  GPU destruction occur on the construction thread.
+- The host invalidates the device before destroying a lost/live context.
+- Full shutdown order is specified and demonstrated in the external guide.
 
-Contract/configuration failures include:
+## 12. Risks and delivered mitigations
 
-- incompatible target and graphics device;
-- invalid DPR, dimensions, row-bytes, format, FBO, or sample metadata;
-- recursive/concurrent rendering;
-- external context not current when required;
-- use after host resource invalidation;
-- unsupported native format or API version.
+- Lost updates: the pending flag is cleared before acquire/draw and re-armed by
+  mutations or failures.
+- Cross-scene work: polish queues are scene-owned.
+- Wrong-device caches: textures and effect/layer caches retain device identity.
+- GL corruption: Ganesh reset plus paired host save/restore callbacks and tests.
+- Borrowed lifetime: explicit invalidation and no foreign-resource destruction.
+- Backend leakage: native descriptors live in `circle/opengl.hpp`; normal
+  scene/input/target headers remain platform-neutral.
 
-Diagnostics should identify backend, device identity/generation, target kind,
-logical/pixel size, DPR, format, and the failed lifecycle stage. Do not silently
-render empty output for integration-contract errors.
+## 13. Documentation deliverables — ✅ Done
 
-## 11. Ownership, lifetime, and threading checklist
+- [Architecture](architecture.md) describes runtime/scene/target/window
+  ownership and includes the inheritance diagram.
+- [Rendering architecture](rendering-architecture.md) describes native,
+  browser and external host schedulers.
+- [GPU rendering](gpu-rendering.md) covers owned and borrowed devices, state,
+  DPR, loss and integration tests.
+- [External framework integration](external-framework-integration.md) is the
+  end-user recipe and lifetime contract.
+- [External SDL/OpenGL host](../examples/external-sdl-host/README.md) is the
+  public-API proof adapter.
+- The offscreen example covers the SDL-free raster path.
 
-- `scene` owns its private root and top-level content/overlay items according to
-  the existing `ptr` rules.
-- Descendant and queue references remain `tracking_ptr` unless they are the
-  established sole owner.
-- `render_control` references but does not own its scene unless its public API
-  explicitly chooses otherwise.
-- An owned target owns its pixels/surface; a borrowed target never does.
-- A borrowed graphics device never destroys the host's context/device.
-- `gfx::texture` continues retaining Circle-side backend resources and device
-  identity.
-- Host handles need a documented invalidation point before native destruction.
-- The initial implementation is single-threaded: scene mutation, input routing,
-  and rendering happen on the declared scene/render thread.
-- Moving rendering to another thread is a separate design requiring sync and
-  immutable render state; do not imply it accidentally.
-- Destruction order must be tested with scene-first, target-first, and
-  device/host-first shutdown wherever the contract permits it.
+## 14. Overall completion criteria — ✅ Complete
 
-## 12. Main risks and mitigations
+- Ordinary `application` + `window` behavior remains available.
+- Scenes render without a window to owned/borrowed CPU storage.
+- Hosts receive coalesced updates and drive reactive or continuous frames.
+- Items, layers, effects and snapshots use the shared scene frame path.
+- Input, committed text and IME composition are framework-neutral.
+- Foreign loops drive Circle fonts, shortcuts, timers and animations without
+  calling `application::exec()`.
+- Borrowed desktop GL/GLES renders to host-owned FBOs with explicit state,
+  metadata, invalidation and presentation ownership.
+- A buildable external host proves resize, DPR, input, popup, effect, animation
+  and shutdown behavior using installed public interfaces.
 
-### Lost updates during render
-
-Mitigation: revision-based dirty tracking; consume only a successfully rendered
-revision.
-
-### Cross-scene deferred work
-
-Mitigation: scene-owned polish queues and tracking references.
-
-### GPU cache reuse on the wrong device
-
-Mitigation: preserve device identity in every texture/effect cache key and
-invalidate on generation replacement.
-
-### Foreign GL state corruption
-
-Mitigation: a strict begin/end contract, Ganesh state reset, explicit state
-restoration policy, and integration tests around bindings, viewport, scissor,
-blend, stencil, and framebuffer state.
-
-### Lifetime bugs with borrowed resources
-
-Mitigation: non-owning descriptors, invalidation tokens/callbacks, no implicit
-destruction, and explicit shutdown ordering.
-
-### Public API becoming backend-shaped
-
-Mitigation: backend-neutral scene/control/target concepts with native handles in
-separate experimental headers.
-
-### Input rewrite changing control behavior
-
-Mitigation: characterize existing behavior first and run the same routing tests
-through direct Circle events and the SDL adapter.
-
-### Scope expanding into a complete application-framework rewrite
-
-Mitigation: ship raster rendering, scene extraction, input normalization, and
-external GPU adoption as separate milestones with independent value.
-
-## 13. Documentation deliverables and status
-
-- ✅ `architecture.md` contains the scene/target/window ownership graph.
-- 🟡 `rendering-architecture.md` documents native and browser schedulers, but
-  its window-rendering section still describes the pre-`scene` dirty/render
-  flow and it has no supported host-driven frame flow.
-- 🟡 `gpu-rendering.md` documents Circle-owned device lifetime, recovery, DPR,
-  and tests. Borrowed device lifetime, external targets, synchronization, and
-  state boundaries cannot be documented as supported because Phase 7 is absent.
-- ✅ Raster framebuffer layout, premultiplied RGBA8888 format, row-bytes, DPR,
-  and borrowed-memory lifetime are documented in the API and
-  [external framework guide](external-framework-integration.md).
-- ✅ Logical input coordinates, pointer state, wheel units, key/modifier data,
-  committed text, composition, and the optional SDL adapter are documented in
-  the external framework guide.
-- ✅ A headless offscreen example exists.
-- ⬜ No external OpenGL example exists.
-- ⬜ No chosen Qt/Godot/custom-engine adapter guide exists. The generic
-  external framework document is a current-capability guide, not proof of an
-  end-to-end adapter.
-
-## 14. Overall completion criteria and status
-
-The full plan is complete only when every required item below is done:
-
-- ✅ An ordinary Circle application behaves as before through `window`.
-- ✅ A scene renders to owned or borrowed CPU memory without a presentation
-  window.
-- ✅ A host can observe coalesced update requests and render a static/reactive
-  raster scene on demand.
-- 🟡 Items, layers, effects, and DPR share one recursive drawing path across
-  current targets, but `window::snapshot()` is still a separate top-level
-  capture path and the full target matrix is incomplete.
-- ✅ Core input and controls no longer depend on SDL event structures.
-- 🟡 A foreign loop can drive platform-neutral input and schedule raster frames,
-  but cannot fully drive animations, timers, or recursive live sources through
-  a supported API.
-- ⬜ An adopted OpenGL/OpenGL ES device renders to a non-SDL, nonzero
-  framebuffer or texture.
-- ⬜ Circle never owns or presents borrowed host resources under a tested
-  external-device contract.
-- ⬜ External target/device loss, invalidation, synchronization, and shutdown
-  are deterministic and tested.
-- 🟡 Architecture and current integration limitations are documented, but the
-  final native-device and adapter lifetime rules do not exist yet.
-- ⬜ Embedded runtime construction has an explicit SDL initialization/shutdown
-  ownership policy and does not require a process-global `circle::app`.
-- ⬜ A host-facing clock/timer/wake-up contract can drive all continuous work
-  without Circle owning the event loop.
-- ⬜ Scene, render, device activation, callbacks, and destruction have a
-  documented and enforced thread-affinity contract.
-- ⬜ At least one real framework adapter builds against installed public Circle
-  APIs and exercises rendering, input, animations, services, resize/DPR, and
-  shutdown end to end.
-
-**Current conclusion:** the offscreen rendering milestone is implemented; the
-full external-framework integration plan is not.
+Future backends or texture-export APIs can extend these contracts; they are not
+unfinished work in this plan.
