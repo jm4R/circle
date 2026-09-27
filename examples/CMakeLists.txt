@@ -10,6 +10,7 @@ add_subdirectory(demo-declarative)
 add_subdirectory(experiments)
 if (NOT EMSCRIPTEN)
     add_subdirectory(offscreen)
+    add_subdirectory(external-sdl-host)
 endif()
 
 if (EMSCRIPTEN)
