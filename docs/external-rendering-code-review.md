@@ -259,3 +259,21 @@ Host dostaje ruch jako nieskonsumowany w trakcie przeciągania kontrolki.
 7. **Stan sekwencji wskaźnika w trzech luźnych polach**; wystarczy `std::optional`.
 8. **Typowane `send_*_event` kopiują payload do dużego `event` i z powrotem**; typowane metody
    mogą być rdzeniem, a `send_event` tylko dispatcherem.
+
+## Rozwiązanie rundy 2
+
+| Punkt | Commit |
+|---|---|
+| `accepted` nadpisywane w trakcie przeciągania; akceptacja liczona centralnie | Accept whole consumed pointer sequences |
+| Stan sekwencji wskaźnika jako jedna wartość | Track the active pointer sequence as one value |
+| Ryzyko 1: zablokowana sekwencja (`scene::cancel_pointer_sequence()`, anulowanie przy utracie fokusu) | Let hosts cancel a lost pointer sequence |
+| Ryzyko 2: wyjątek w destruktorze urządzenia GL | Never throw from external GL device destruction |
+| IME pobierane przez scenę, jedna geometria preedit, wysyłka tylko przy zmianie | Let the scene pull the IME cursor area |
+| Reszta milisekund w `runtime::advance()` | Keep sub-millisecond clock remainder in runtime |
+| Enum zamiast dwóch flag w `render_frame` | Replace frame flags with a frame kind |
+| Jedna obsługa błędów snapshotu | Share snapshot failure handling |
+| Jedna tabela nazw klawiszy | Share one key name table |
+| Testy GPU pod prefiksem headless | Run GPU tests under the headless test prefix |
+
+Punkt 8 (odwrócenie `send_*_event`) pominięty: itemy konsumują pełny `event&`, więc opakowanie
+powstaje niezależnie od kierunku wywołań i zmiana nie usuwa kopii.
