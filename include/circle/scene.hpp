@@ -103,6 +103,9 @@ public:
     // Generic neutral-event entry point used by adapters.
     void send_event(event& ev);
     void send_event(event&& ev) { send_event(ev); }
+    // Ends the active pointer sequence whatever its ID. Call it when the host
+    // loses a gesture, e.g. on focus loss, so later presses are not rejected.
+    void cancel_pointer_sequence();
 
     item_ptr active_focus_item() const { return focused_item_; }
 

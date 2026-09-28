@@ -230,7 +230,9 @@ is an optional host physical-key identifier and Circle does not interpret it.
 Circle currently routes one active pointer sequence per scene. Keep its ID and
 device stable from press through release/cancel. A simultaneous second press
 is rejected with `accepted == false`; deliver it elsewhere in the host or wait
-until the first sequence ends. All mutable send methods copy `accepted` back to
+until the first sequence ends. If the host can lose the end of a gesture (focus
+loss, a dropped release), call `scene::cancel_pointer_sequence()`; otherwise
+every later press from another pointer ID stays rejected. All mutable send methods copy `accepted` back to
 the caller. A grabbed pointer handler counts as consumption, and wheel routing
 stops at the first accepting item.
 

@@ -207,6 +207,12 @@ void window::handle_sdl_event(const gfx::event& ev)
         if (ctx_.id == ev.window.windowID)
             on_resized(ev.window.data1, ev.window.data2);
         break;
+    case SDL_EVENT_WINDOW_FOCUS_LOST:
+        if (ctx_.id == ev.window.windowID)
+        {
+            cancel_pointer_sequence();
+        }
+        break;
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
     case SDL_EVENT_WINDOW_RESTORED:
         if (ctx_.id == ev.window.windowID)

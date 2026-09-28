@@ -186,6 +186,37 @@ TEST_CASE("Scene stops accepted wheel events and rejects a second pointer",
     REQUIRE(child->pointer_events == 3);
 }
 
+TEST_CASE("A lost pointer sequence can be cancelled by the host",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{100, 100};
+    auto probe = view.content_item->add<input_probe>();
+    probe->width = 100;
+    probe->height = 100;
+    probe->accept_events = true;
+
+    pointer_event touch;
+    touch.type = pointer_event_type::press;
+    touch.device = pointer_device_type::touch;
+    touch.id = 1;
+    touch.position = {20, 20};
+    touch.button = mouse_button::left;
+    touch.buttons = mouse_buttons::left;
+    view.send_pointer_event(touch);
+    REQUIRE(touch.accepted);
+
+    auto next = touch;
+    next.id = 2;
+    next.accepted = false;
+    view.send_pointer_event(next);
+    REQUIRE_FALSE(next.accepted);
+
+    view.cancel_pointer_sequence();
+    view.send_pointer_event(next);
+    REQUIRE(next.accepted);
+}
+
 TEST_CASE("Pointer handlers accept grabbed sequences", "[input][scene]")
 {
     runtime host_runtime;

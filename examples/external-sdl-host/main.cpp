@@ -457,6 +457,12 @@ try
                 return;
             }
 
+            if (native.type == SDL_EVENT_WINDOW_FOCUS_LOST &&
+                native.window.windowID == host.window_id())
+            {
+                ui.cancel_pointer_sequence();
+            }
+
             if ((native.type == SDL_EVENT_WINDOW_RESIZED ||
                  native.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED ||
                  native.type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED ||

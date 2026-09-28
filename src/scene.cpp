@@ -422,6 +422,13 @@ void scene::on_mouse_release(event& ev)
     update_pointer_handlers(ev, true);
 }
 
+void scene::cancel_pointer_sequence()
+{
+    runtime_->require_owner_thread();
+    on_pointer_cancel();
+    pointer_sequence_.reset();
+}
+
 void scene::on_pointer_cancel()
 {
     if (mouse_grab_)
