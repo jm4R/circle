@@ -553,4 +553,24 @@ TEST_CASE("Scenes route injected pointer and key events", "[scene]")
     view.send_key_event(key);
     REQUIRE(saves == 1);
     REQUIRE(keys == 1);
+
+    shortcut close{view};
+    close.sequence = "Shift+esc";
+    int closes = 0;
+    close.activated.connect([&] { ++closes; });
+    key.key = key_code::escape;
+    key.modifiers = key_modifiers::left_shift;
+    key.accepted = false;
+    view.send_key_event(key);
+    REQUIRE(closes == 1);
+
+    shortcut help{view};
+    help.sequence = "F12";
+    int helps = 0;
+    help.activated.connect([&] { ++helps; });
+    key.key = key_code::f12;
+    key.modifiers = key_modifiers::none;
+    key.accepted = false;
+    view.send_key_event(key);
+    REQUIRE(helps == 1);
 }

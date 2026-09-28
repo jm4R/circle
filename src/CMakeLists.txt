@@ -66,6 +66,7 @@ add_library(circle-core ${circle_library_type}
     private/source_layer.cpp
     private/render_device.cpp
     private/texture_backend.hpp
+    private/key_names.hpp
     texture.cpp
     list_view.cpp
     mouse_area.cpp

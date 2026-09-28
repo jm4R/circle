@@ -3,6 +3,8 @@
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 
+#include "private/key_names.hpp"
+
 #include <algorithm>
 #include <cassert>
 #include <cctype>
@@ -42,44 +44,26 @@ std::string trim(std::string_view value)
     return std::string{value};
 }
 
-key_code named_key(const std::string& value)
+bool equals_ignoring_case(std::string_view lower_value, std::string_view name)
 {
-    if (value == "backspace")
-        return key_code::backspace;
-    if (value == "tab")
-        return key_code::tab;
-    if (value == "return" || value == "enter")
-        return key_code::return_key;
-    if (value == "escape" || value == "esc")
-        return key_code::escape;
-    if (value == "space")
-        return key_code::space;
-    if (value == "delete" || value == "del")
-        return key_code::delete_key;
-    if (value == "home")
-        return key_code::home;
-    if (value == "end")
-        return key_code::end;
-    if (value == "left")
-        return key_code::left;
-    if (value == "right")
-        return key_code::right;
-    if (value == "up")
-        return key_code::up;
-    if (value == "down")
-        return key_code::down;
-    if (value.size() >= 2 && value[0] == 'f')
+    return lower_value.size() == name.size() &&
+           std::equal(name.begin(), name.end(), lower_value.begin(),
+                      [](char a, char b) {
+                          return std::tolower(static_cast<unsigned char>(a)) ==
+                                 b;
+                      });
+}
+
+key_code named_key(std::string_view lower_value)
+{
+    for (const auto& entry : detail::named_keys)
     {
-        int number{};
-        for (std::size_t index = 1; index < value.size(); ++index)
+        if (equals_ignoring_case(lower_value, entry.name) ||
+            (!entry.alias.empty() &&
+             equals_ignoring_case(lower_value, entry.alias)))
         {
-            if (!std::isdigit(static_cast<unsigned char>(value[index])))
-                return key_code::unknown;
-            number = number * 10 + (value[index] - '0');
+            return entry.key;
         }
-        if (number >= 1 && number <= 12)
-            return static_cast<key_code>(
-                static_cast<std::uint32_t>(key_code::f1) + number - 1);
     }
     return key_code::unknown;
 }

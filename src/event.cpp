@@ -3,6 +3,7 @@
 #include <circle/scene.hpp>
 
 #include <private/gfx.hpp>
+#include <private/key_names.hpp>
 
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_keyboard.h>
@@ -369,54 +370,14 @@ std::string key_name(key_code key)
         const auto character = static_cast<unsigned char>(value);
         return {static_cast<char>(std::toupper(character))};
     }
-    switch (key)
+    for (const auto& entry : detail::named_keys)
     {
-    case key_code::backspace:
-        return "Backspace";
-    case key_code::tab:
-        return "Tab";
-    case key_code::return_key:
-        return "Return";
-    case key_code::escape:
-        return "Escape";
-    case key_code::space:
-        return "Space";
-    case key_code::delete_key:
-        return "Delete";
-    case key_code::home:
-        return "Home";
-    case key_code::end:
-        return "End";
-    case key_code::right:
-        return "Right";
-    case key_code::left:
-        return "Left";
-    case key_code::down:
-        return "Down";
-    case key_code::up:
-        return "Up";
-    case key_code::keypad_enter:
-        return "Keypad Enter";
-    case key_code::return2:
-        return "Return 2";
-    case key_code::f1:
-    case key_code::f2:
-    case key_code::f3:
-    case key_code::f4:
-    case key_code::f5:
-    case key_code::f6:
-    case key_code::f7:
-    case key_code::f8:
-    case key_code::f9:
-    case key_code::f10:
-    case key_code::f11:
-    case key_code::f12:
-        return "F" + std::to_string(value -
-                                     static_cast<std::uint32_t>(key_code::f1) +
-                                     1);
-    default:
-        return {};
+        if (entry.key == key)
+        {
+            return std::string{entry.name};
+        }
     }
+    return {};
 }
 
 } // namespace circle
