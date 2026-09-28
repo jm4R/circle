@@ -158,7 +158,8 @@ Three notifications matter:
 - `runtime::wake_requested`: a timer or animation changed the next deadline;
 - `runtime::continuous_render_changed`: start or stop frame-paced ticking.
 
-Advance the runtime with the real elapsed duration. `state().next_timer`
+Advance the runtime with the real elapsed duration at any clock precision;
+the runtime keeps the sub-millisecond remainder itself. `state().next_timer`
 tells a blocking host loop how long it may sleep. `continuous_frames` means
 the host should tick at its display cadence.
 
@@ -170,7 +171,7 @@ runtime.wake_requested.connect([&] { host.wake_event_loop(); });
 runtime.continuous_render_changed.connect(
     [&](bool active) { host.set_frame_callback_enabled(active); });
 
-void host_tick(std::chrono::milliseconds elapsed)
+void host_tick(std::chrono::steady_clock::duration elapsed)
 {
     const auto state = runtime.advance(elapsed);
     if (state.continuous_frames)
@@ -185,17 +186,6 @@ void host_tick(std::chrono::milliseconds elapsed)
 
     host.set_next_timeout(runtime.state().next_timer);
 }
-```
-
-If the host derives `elapsed` from a higher-resolution clock, retain the
-sub-millisecond remainder:
-
-```cpp
-const auto now = std::chrono::steady_clock::now();
-const auto elapsed =
-    std::chrono::duration_cast<std::chrono::milliseconds>(now - previous);
-previous += elapsed; // do not assign now after the truncating cast
-host_tick(elapsed);
 ```
 
 `render_if_needed()` skips a clean scene. `render()` forces a frame.

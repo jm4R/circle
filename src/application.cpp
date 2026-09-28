@@ -3,7 +3,6 @@
 #include <circle/sdl_input_adapter.hpp>
 #include <circle/window.hpp>
 
-#include "private/elapsed_clock.hpp"
 #include "private/gfx.hpp"
 
 #include <algorithm>
@@ -138,8 +137,8 @@ void application::process_frame(bool wait_for_event)
     }
 
     const auto now = std::chrono::steady_clock::now();
-    const auto elapsed = detail::elapsed_milliseconds(last_step_, now);
-    runtime_state = advance(elapsed);
+    runtime_state = advance(now - last_step_);
+    last_step_ = now;
 
     if (runtime_state.continuous_frames)
     {

@@ -5,8 +5,6 @@
 
 #include <catch2/catch.hpp>
 
-#include "private/elapsed_clock.hpp"
-
 #include <chrono>
 #include <memory>
 #include <thread>
@@ -15,21 +13,26 @@
 using namespace circle;
 using namespace std::chrono_literals;
 
-TEST_CASE("Application clock preserves sub-millisecond remainder",
+TEST_CASE("Runtime clock preserves sub-millisecond remainder",
           "[runtime][clock]")
 {
-    using clock = std::chrono::steady_clock;
-    clock::time_point previous{};
+    runtime host;
+    timer tick{host};
+    tick.interval = 1;
+    tick.repeat = true;
+    int triggers = 0;
+    tick.triggered.connect([&] { ++triggers; });
+    tick.start();
 
-    REQUIRE(detail::elapsed_milliseconds(previous,
-                                         clock::time_point{600us}) == 0ms);
-    REQUIRE(detail::elapsed_milliseconds(previous,
-                                         clock::time_point{1200us}) == 1ms);
-    REQUIRE(detail::elapsed_milliseconds(previous,
-                                         clock::time_point{1800us}) == 0ms);
-    REQUIRE(detail::elapsed_milliseconds(previous,
-                                         clock::time_point{2400us}) == 1ms);
-    REQUIRE(previous == clock::time_point{2ms});
+    host.advance(600us);
+    REQUIRE(triggers == 0);
+    host.advance(600us);
+    REQUIRE(triggers == 1);
+    host.advance(-5ms);
+    host.advance(400us);
+    REQUIRE(triggers == 1);
+    host.advance(400us);
+    REQUIRE(triggers == 2);
 }
 
 TEST_CASE("Host runtime advances timers without SDL", "[runtime][timer]")

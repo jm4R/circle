@@ -59,7 +59,9 @@ public:
     void install_animation_driver(std::unique_ptr<animation_driver> driver);
     circle::animation_driver& animation_driver();
 
-    runtime_step_result advance(std::chrono::milliseconds delta);
+    // Accepts any precision; sub-millisecond remainders carry over to the
+    // next call, so hosts can pass raw clock differences.
+    runtime_step_result advance(std::chrono::nanoseconds delta);
     runtime_step_result state() const;
 
     continuous_render_token request_continuous_frames();

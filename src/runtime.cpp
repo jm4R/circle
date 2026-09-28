@@ -38,6 +38,7 @@ struct runtime::impl
     std::vector<tracking_ptr<shortcut>> shortcuts;
     std::vector<timer_record> timers;
     std::uint64_t clock_ms{};
+    std::chrono::nanoseconds clock_remainder{};
     std::uint64_t next_timer_id{1};
     unsigned continuous_tokens{};
     bool animation_continuous{};
@@ -173,11 +174,14 @@ circle::animation_driver& runtime::animation_driver()
     return *impl_->animation_driver;
 }
 
-runtime_step_result runtime::advance(std::chrono::milliseconds delta)
+runtime_step_result runtime::advance(std::chrono::nanoseconds delta)
 {
     require_owner_thread();
-    const auto raw_delta = std::max<std::int64_t>(0, delta.count());
-    const auto bounded_delta = static_cast<std::uint64_t>(raw_delta);
+    impl_->clock_remainder += std::max(delta, std::chrono::nanoseconds{});
+    const auto whole = std::chrono::duration_cast<std::chrono::milliseconds>(
+        impl_->clock_remainder);
+    impl_->clock_remainder -= whole;
+    const auto bounded_delta = static_cast<std::uint64_t>(whole.count());
     if (bounded_delta >
         std::numeric_limits<std::uint64_t>::max() - impl_->clock_ms)
     {
@@ -222,7 +226,7 @@ runtime_step_result runtime::advance(std::chrono::milliseconds delta)
     if (auto* manual = dynamic_cast<manual_animation_driver*>(
             impl_->animation_driver.get()))
     {
-        manual->tick(std::chrono::milliseconds{raw_delta});
+        manual->tick(whole);
     }
     return state();
 }
