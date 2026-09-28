@@ -105,7 +105,12 @@ come from the borrowed device, so no cross-device texture reuse occurs.
 
 The host calls `external_opengl_device::invalidate()` before destroying or
 replacing a context. Subsequent target acquisition reports unavailable and
-leaves the scene pending. Borrowed resources are thread-affine. Native texture
+leaves the scene pending. Destruction or move-assignment of the wrapper also
+invalidates the shared internal device, preventing retained targets/cached
+textures from invoking host callbacks later. Borrowed resources and their
+destruction are thread-affine, and callback data must outlive the wrapper.
+When the descriptor omits a renderer name, Circle queries `GL_RENDERER`; an
+unavailable name is classified as unknown rather than hardware. Native texture
 export and borrowed WebGL are not part of this contract; the zero-copy path is
 direct rendering into the host FBO.
 
@@ -139,11 +144,11 @@ still require platform-specific testing.
 
 ## Screenshots and Tests
 
-
 The same binary also tests the external-GL boundary with a host-owned nonzero
 FBO: output/readback, DPR, layer intermediates, resize, invalidation and
 restoration of framebuffer, viewport, scissor, blend, scissor-test and
-stencil-test state.
+stencil-test state. A separate lifetime case retains a target/layer cache past
+device-wrapper destruction and verifies that it is safely unavailable.
 `window::snapshot()` captures the scene offscreen using the active backend,
 avoiding reads from an undefined swapped back buffer. Call `gfx::texture::read_pixels()` explicitly for a backend-neutral RGBA
 `pixel_buffer` used in CPU export. This readback is not

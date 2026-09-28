@@ -1074,9 +1074,9 @@ Logical host of an item tree, independent of any platform window
   `render_if_needed()` skips clean scenes. A target that cannot begin a frame
   or an exception leaves the scene pending; a nested render returns `busy`;
   changes made while painting keep the scene pending for the next frame;
-- virtual `set_cursor()`, `start_text_input()`, `stop_text_input()` and
-  `set_text_input_area()` hooks, no-ops unless a host overrides them. Built-in
-  text editing uses the last hook for the IME candidate rectangle.
+- virtual cursor, text-input-area and clipboard hooks, no-ops unless a host
+  overrides them. Built-in text editing uses these services without depending
+  on SDL.
 
 Items find their scene through the parent chain (`item::scene()`);
 `item::window()` returns `scene()->as_window()` and is `nullptr` offscreen.
@@ -1177,14 +1177,15 @@ DPI queries. Those identification strings therefore remain empty, while
 `pixel_density` currently uses the same 96-DPI-scaled estimate as
 `logical_pixel_density`; this limitation is visible in the public contract.
 
-**Signal:** `frame_rendered` — emitted after frame presentation (GPU swap or raster `SDL_RenderPresent`).
+**Signal:** `frame_rendered` — emitted after a non-snapshot frame has been
+submitted (the window target also presents it).
 
 The default renderer uses Ganesh/OpenGL for the window, layers, and effects,
 with raster fallback. See [GPU Rendering](gpu-rendering.md) for backend selection,
 resource lifetime, DPR, recovery, and hardware integration tests.
 (equivalent to Qt's `QQuickWindow::frameSwapped`)
 
-**Internal state:** `dirty_` flag, `resized_` flag
+**Internal state:** inherited `update_pending_` scene state, `resized_` flag
 
 **Private methods (framework-internal):**
 - `render_if_dirty()` — renders only if dirty (reactive mode)

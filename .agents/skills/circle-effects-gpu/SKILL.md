@@ -99,21 +99,17 @@ Relevant when an effect or animation might unexpectedly keep the app rendering e
 conversely when something doesn't update until the next unrelated event:
 
 ```
-continuous_render_ > 0 (continuous)        continuous_render_ == 0 (reactive, default)
-poll all queued events                     event_wait (blocks — 0% CPU idle)
-before_frame() → driver computes delta     handle one event
-redraw() every window unconditionally      drain remaining queued events (coalesced)
-                                            render only windows with dirty_ == true
+continuous_frames_requested()              reactive (default)
+poll all queued events                     wait for event/timer deadline
+advance runtime + before_frame()            drain queued events (coalesced)
+redraw every window unconditionally         render windows with update_pending()
 ```
 
-`request_continuous_render()`/`release_continuous_render()` are ref-counted — mode switches
-happen only at the 0↔1 transitions, so pairing every `request_` with a matching `release_` (RAII
-where possible) is essential; a leaked `request_continuous_render()` silently pins the whole
-application at continuous/vsync-driven full frame rate forever, burning CPU/GPU with nothing
-visibly wrong on screen. `vsync_driver` calls these automatically as animations start/stop — most
-effect code should never call them directly. If you're adding a new "keeps animating in the
-background" feature (like recursive live sources), make sure its request/release is tied to a
-destructor or an equally reliable disable path, not just a "stop" call that might be skipped.
+`runtime::request_continuous_frames()` returns a move-only RAII token. The legacy
+`application::request_continuous_render()`/`release_continuous_render()` pair stores equivalent
+tokens for compatibility. A leaked request pins the scheduler at paced full frame rate. The
+default `manual_animation_driver` changes continuous demand automatically while animations run;
+effect code should retain its own token only for work that needs frames without property changes.
 
 The diagram above describes the native scheduler. Under Emscripten, `exec()` registers a browser
 RAF callback and does not return. Every RAF polls SDL; reactive mode draws only the dirty window,
@@ -121,8 +117,12 @@ while continuous mode emits `before_frame` and redraws the sole window. Browser 
 scheduler even with `set_vsync(false)`. `quit()` cancels the loop, stops timers, and schedules a
 forced runtime exit.
 
-Property changes mark a window `dirty_` (`item::redraw()` → `window::request_update()`); no event
-is posted, so a batch of changes within one event-handling pass coalesces into a single render.
+Property changes mark the scene pending (`item::redraw()` → `scene::request_update()`, which
+emits `update_requested` once per clean → pending transition), so a batch of changes coalesces
+into a single render. A bare `runtime`/`scene` posts no platform event; native `application`
+translates its coalesced wake notification into an SDL event so a blocking wait resumes.
+`scene::render()` renders into any `render_target` (`raster_target`, `texture_target`, or the
+window's internal SDL target).
 `SDL_EVENT_WINDOW_EXPOSED` bypasses the dirty check and forces a `redraw()` directly — this is
 why an OS-triggered repaint after being uncovered always shows correct content even if nothing
 marked the window dirty.

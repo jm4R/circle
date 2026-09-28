@@ -128,6 +128,14 @@ public:
     {
         host_.set_ime_candidate_area(area);
     }
+    std::string clipboard_text() const override
+    {
+        return host_.clipboard_text();
+    }
+    void set_clipboard_text(const std::string& text) override
+    {
+        host_.set_clipboard_text(text);
+    }
 
 private:
     host_services& host_;
@@ -135,8 +143,10 @@ private:
 ```
 
 The text-input area is in logical scene coordinates. Built-in `text_edit`
-renders UTF-8 preedit text, its selection and composing caret, and updates this
-area for the host IME.
+renders UTF-8 preedit text, its selection and composing caret, and publishes
+this area after polish on a presentation frame. Snapshot and layer/source
+capture do not call host IME services. Override the clipboard hooks as well if
+copy and paste must work without an SDL window.
 
 ## 2. Drive Circle from the host loop
 
@@ -175,6 +185,17 @@ void host_tick(std::chrono::milliseconds elapsed)
 }
 ```
 
+If the host derives `elapsed` from a higher-resolution clock, retain the
+sub-millisecond remainder:
+
+```cpp
+const auto now = std::chrono::steady_clock::now();
+const auto elapsed =
+    std::chrono::duration_cast<std::chrono::milliseconds>(now - previous);
+previous += elapsed; // do not assign now after the truncating cast
+host_tick(elapsed);
+```
+
 `render_if_needed()` skips a clean scene. `render()` forces a frame.
 Unavailable targets and failed frame acquisition leave the scene dirty.
 Mutations during a frame schedule another frame. Presentation is never
@@ -195,10 +216,23 @@ Framework adapters translate native events into Circle-owned payloads and call:
 - `send_text_input_event()` for committed UTF-8;
 - `send_input_method_event()` for UTF-8 preedit/composition.
 
-Positions and pixel wheel deltas use logical scene units. `pointer_event::button`
-is the changed button and `buttons` is the complete post-event state. Pointer
-IDs must remain stable for a gesture. The accepted flag is copied back through
-the non-const event argument.
+Positions and `wheel_event::pixel_delta` use logical scene units.
+`wheel_event::angle_delta` is a count of platform-independent scroll steps,
+not degrees and not Qt's 1/8-degree `angleDelta`; leave `pixel_delta` at zero
+when the platform does not provide precise scrolling. Event timestamps are
+monotonic nanoseconds in the host clock domain, or zero when unavailable.
+
+`pointer_event::button` is the changed button and `buttons` is the complete
+post-event state. Map host key values to the named `key_code` members; the
+numeric representation is not a cross-framework casting contract. `scancode`
+is an optional host physical-key identifier and Circle does not interpret it.
+
+Circle currently routes one active pointer sequence per scene. Keep its ID and
+device stable from press through release/cancel. A simultaneous second press
+is rejected with `accepted == false`; deliver it elsewhere in the host or wait
+until the first sequence ends. All mutable send methods copy `accepted` back to
+the caller. A grabbed pointer handler counts as consumption, and wheel routing
+stops at the first accepting item.
 
 ```cpp
 circle::pointer_event event;
@@ -212,9 +246,12 @@ scene.send_pointer_event(event);
 
 An SDL host may include the optional
 `<circle/sdl_input_adapter.hpp>` and call
-`send_sdl_input_event(scene, event)`. Other frameworks do not need SDL
-headers. Resize, expose and display-scale events remain host lifecycle events;
-the input adapter deliberately does not resize targets.
+`send_sdl_input_event(scene, event)`; its result says whether Circle consumed
+the translated event. Other frameworks do not need SDL headers or SDL
+initialization. The SDL adapter drops synthetic mouse events
+generated from touch and pen input so that one physical action is delivered
+once. Resize, expose and display-scale events remain host lifecycle events; the
+input adapter deliberately does not resize targets.
 
 ## 4. CPU framebuffer integration
 
@@ -236,6 +273,18 @@ The format is premultiplied RGBA8888. The buffer must stay alive until the
 target is destroyed. On resize, recreate an owned target or update the host
 buffer and its wrapping target as documented by the API. The host uploads or
 presents the pixels only after a `rendered` result.
+
+`texture_target` is different: it creates a GPU surface using Circle's owned
+SDL/OpenGL device and therefore requires the SDL video subsystem to have been
+initialized (normally by `application`). In a windowless non-SDL host, use
+`raster_target` or `external_opengl_target`. Construction fails with a clear
+exception when SDL video is unavailable; it never silently falls back to CPU.
+
+`scene::snapshot()` produces a CPU-backed texture through the same drawing
+path, but it is observational: it neither consumes a pending presentation nor
+emits `frame_rendered`. `window::snapshot()` follows the same rule. A busy
+recursive snapshot throws. Fractional logical scene dimensions are rounded up
+for the snapshot's logical allocation before DPR is applied.
 
 ## 5. Host-owned OpenGL framebuffer
 
@@ -263,6 +312,10 @@ circle::external_opengl_device device{context};
 either both be present or both be absent. Callbacks run synchronously on the
 owner thread and must not throw. Circle never destroys the host context and
 does not swap host buffers.
+
+`renderer_name` is optional. When omitted Circle queries `GL_RENDERER` through
+`get_proc_address`; if no reliable name is available, hardware acceleration is
+reported as unknown/false instead of guessed true.
 
 Describe the current draw framebuffer separately:
 
@@ -322,15 +375,18 @@ device.invalidate();
 After invalidation, targets report unavailable and rendering leaves the scene
 pending. Recreate the external device and target for a replacement native
 context; the new device identity prevents reuse of incompatible layer/effect
-caches.
+caches. Destroying or move-assigning the device wrapper also invalidates its
+shared internal device, so targets and cached textures cannot invoke host
+callbacks later. The wrapper itself must still be destroyed on its owner
+thread while its callback `user_data` is alive.
 
 The supported shutdown order is:
 
 1. stop host callbacks and input delivery;
 2. destroy animations/timers and the scene/item tree;
-3. destroy external targets and any Circle textures using the device;
-4. call `device.invalidate()` while the host context can still be current;
-5. destroy the Circle device wrapper;
+3. call `device.invalidate()` while the host context can still be current;
+4. destroy external targets and any Circle textures using the device;
+5. destroy the Circle device wrapper (its invalidation is idempotent);
 6. destroy the host FBO/context/window;
 7. destroy the Circle runtime.
 
@@ -350,6 +406,7 @@ Current deliberate limits:
 
 - one runtime/object graph per thread;
 - single-threaded mutation, input, rendering and GPU destruction;
+- one active pointer sequence per scene; simultaneous multi-touch is rejected;
 - native OpenGL/OpenGL ES only for borrowed GPU contexts;
 - direct rendering to a host FBO, but no exported native Circle texture handle;
 - no adoption of an existing native window object by `circle::window`;

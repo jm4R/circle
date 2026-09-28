@@ -45,7 +45,9 @@ releases its request.
 
 A scheduler must advance and render on the runtime/scene construction thread.
 Long elapsed durations are allowed; repeating timer backlog is coalesced rather
-than replayed without bound.
+than replayed without bound. A scheduler that truncates a high-resolution
+clock to milliseconds must advance its previous timestamp by the truncated
+duration, preserving the remainder instead of assigning the current timestamp.
 
 ## Native application scheduler
 
@@ -156,7 +158,9 @@ Logical scene size is independent of physical target size. DPR is applied at
 frame acquisition. Input, layout and IME rectangles remain logical.
 
 `scene::snapshot()` and `window::snapshot()` render through these same
-top-level targets. CPU export is an explicit readback.
+top-level targets. Snapshot rendering is observational: it polishes and draws
+without consuming `update_pending()` or emitting `frame_rendered`, so a pending
+presentation cannot be lost. CPU export is an explicit readback.
 
 ## Scene-local polish
 
@@ -220,7 +224,7 @@ to `scene::render()` or re-arm with `request_update()`.
 | Signal | Meaning |
 | --- | --- |
 | `scene::update_requested` | first pending update since the last completed frame |
-| `scene::frame_rendered` | target submission completed |
+| `scene::frame_rendered` | non-snapshot target submission completed |
 | `runtime::wake_requested` | host wait/deadline state changed |
 | `runtime::continuous_render_changed` | paced-frame demand transition |
 | `application::before_frame` | native application continuous iteration |

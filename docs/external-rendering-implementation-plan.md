@@ -561,8 +561,9 @@ Route top-level snapshots through the same scene/render-control machinery rather
 than maintaining a second top-level traversal.
 
 - `window::snapshot()` keeps its current behavior and return type.
-- A general scene snapshot renders into a `texture_target` on the selected
-  device.
+- A general windowless scene snapshot renders into a CPU-backed target because
+  a bare `scene` has no selected GPU device. `window::snapshot()` uses its
+  active backend; an external GPU host renders directly to its supplied target.
 - CPU export remains the explicit `gfx::texture::read_pixels()` path.
 - Do not read an already swapped default framebuffer.
 - Item-local `shader_effect_source` and `item.layer` continue using
@@ -794,7 +795,10 @@ Status markers used below:
   DPR and premultiplied RGBA8888 lifetime rules.
 - `texture_target` creates compatible GPU intermediates without CPU fallback.
 - `scene::snapshot()` and `window::snapshot()` use the same top-level target
-  frame path; readback remains explicit.
+  frame path without consuming a pending presentation or publishing a false
+  `frame_rendered`; readback remains explicit.
+- ↪️ A bare `scene::snapshot()` is CPU-backed rather than selecting an implicit
+  GPU device. External hosts already have an explicit render target/device.
 - Headless offscreen rendering uses `runtime` and no native window.
 
 ### Phase 5 — Platform-neutral input and scene routing — ✅ Done
@@ -802,10 +806,15 @@ Status markers used below:
 - Public core events contain no SDL types and own their UTF-8 payloads.
 - Scene routing handles mouse/touch/pen, wheel, focus, keys, shortcuts,
   committed text, grabs and cancellation in logical coordinates.
+- Consumption is returned through `accepted`; wheel bubbling stops when
+  accepted. The current single-active-pointer limitation is enforced and
+  documented instead of allowing one pointer to overwrite another's grab.
 - The optional public SDL adapter is isolated at the host boundary.
+- Synthetic SDL mouse events generated from touch/pen are filtered.
 - Built-in `text_edit` displays IME preedit, selection and composing caret,
   and publishes the logical candidate rectangle through
-  `scene::set_text_input_area()`.
+  `scene::set_text_input_area()` outside drawing. Clipboard access is a scene
+  platform service.
 
 ### Phase 6 — Host-driven frame and animation integration — ✅ Done
 
@@ -852,6 +861,29 @@ Status markers used below:
   shutdown for automated integration checks.
 - A fresh-prefix install and standalone consumer build verify that the adapter
   depends only on installed public headers and the exported CMake target.
+- The offscreen executable is a default CTest smoke test; the external host is
+  registered together with the opt-in GPU suite.
+
+### Post-review hardening — ✅ Done
+
+The findings in `external-rendering-code-review.md` were addressed after the
+initial eight phases:
+
+- snapshots preserve presentation state, report busy/unavailable failures and
+  retain both `window::snapshot()` overload families;
+- native and example host clocks preserve truncated sub-millisecond remainder;
+- external GL wrapper destruction invalidates shared cached device state, and
+  borrowed renderer detection queries `GL_RENDERER` when needed;
+- neutral input has working acceptance, deterministic single-pointer behavior,
+  SDL synthetic-event filtering, named Tab/F1–F12/digit/A–Z keys and documented
+  wheel/timestamp units;
+- text editing uses host clipboard hooks and publishes IME geometry outside
+  draw/snapshot paths;
+- `texture_target` diagnoses missing SDL video initialization;
+- shortcut ambiguity dispatch uses tracking references, and dead per-object
+  window storage was removed;
+- snapshot, input, IME, clipboard, shortcut and external-device lifetime
+  regressions have focused tests.
 
 ### Cross-cutting decisions closed during implementation
 
@@ -886,18 +918,16 @@ The default suite remains display-independent with
 `CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy`. Browser runtime smoke still
 depends on Chromium being present in the environment.
 
-
-The final local verification on 2026-09-27 produced:
+The post-review local verification on 2026-09-28 produced:
 
 - native debug build: complete;
-- headless raster suite: **242/242 tests passed**;
-- borrowed external OpenGL test: **29 assertions passed** against a real host
-  context and nonzero FBO;
-- isolated install, standalone adapter configure/build and `--smoke-test`:
-  passed with exit code 0;
-- WASM debug build: complete. Browser execution was not run because no Chromium
-  executable was installed; the CMake registration now rejects stale cached
-  browser paths and correctly leaves the smoke tests unregistered.
+- headless raster/default CTest suite, including the offscreen smoke test:
+  **250/250 passed**;
+- native GPU binary on an NVIDIA RTX 3060: **152 assertions in 4 test cases**;
+- GPU-labeled CTest, including external SDL host smoke: **2/2 passed**;
+- the earlier WASM debug build remains the browser verification for this plan;
+  browser execution was not available because Chromium was not installed.
+
 ## 10. Error handling and diagnostics
 
 Expected non-rendered outcomes use `render_result`: a clean scene, temporarily
@@ -949,6 +979,7 @@ wrong-thread access. External GPU requests never silently fall back to CPU.
 - Hosts receive coalesced updates and drive reactive or continuous frames.
 - Items, layers, effects and snapshots use the shared scene frame path.
 - Input, committed text and IME composition are framework-neutral.
+- Cursor, IME and clipboard behavior are supplied through scene host services.
 - Foreign loops drive Circle fonts, shortcuts, timers and animations without
   calling `application::exec()`.
 - Borrowed desktop GL/GLES renders to host-owned FBOs with explicit state,
