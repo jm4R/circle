@@ -182,3 +182,80 @@ wystarczy. Tak nie jest. Najprościej: `~external_opengl_device()` powinien woł
 | Faza 6: runtime/host loop | ⚠️ Kontrakt OK. Błąd zegara nr 2 |
 | Faza 7: borrowed GL | ✅ Solidne. Do poprawy: ryzyko nr 4 i heurystyka `hardware()` |
 | Faza 8: adapter | ✅ Działa. Powiela błąd zegara i nie jest w CTest |
+
+---
+
+# Runda 2: weryfikacja poprawek (`cedd1ea..d5a1fd1`)
+
+**Data:** 2026-09-28
+
+## Weryfikacja
+
+Build HEAD `d5a1fd1` w świeżym katalogu:
+
+- testy headless: **250/250**, łącznie ze smoke testem przykładu offscreen;
+- `circle-gpu-test` na prawdziwym GL: **152 asercje w 4 test case'ach**;
+- `ctest -L gpu`: **2/2**, łącznie ze smoke testem `external-sdl-host`.
+
+Przy `-DCIRCLE_GPU_TEST=ON` i prefiksie `SDL_VIDEODRIVER=dummy` z AGENTS.md test
+`circle-external-sdl-host-smoke` pada, bo dziedziczy sterownik dummy.
+
+## Status punktów z rundy 1
+
+| # | Punkt | Status |
+|---|---|---|
+| 1 | Snapshot „zjadał” pending update | ✅ Naprawione, jest test |
+| 2 | Obcinanie końcówek milisekund | ✅ Naprawione w `application` i przykładzie, jest test |
+| 3 | Syntetyczne zdarzenia myszy z dotyku i pióra | ✅ Odfiltrowane, jest test |
+| 4 | Destruktor urządzenia GL | ✅ Woła `shutdown()`, jest test GPU |
+| 5 | Flaga `accepted` | ⚠️ Działa częściowo (patrz niżej) |
+| 6 | Wiele wskaźników | ✅ Jawne ograniczenie do jednego wskaźnika. ⚠️ Nowe ryzyko |
+| 7 | Schowek i nazwy klawiszy przez SDL | ✅ Schowek to usługa sceny, `key_name` i skróty bez SDL |
+| 8 | `texture_target` bez SDL | ✅ Czytelny wyjątek |
+| 9 | Obszar IME z `draw()` | ✅ Poza rysowaniem. ⚠️ Przekomplikowane |
+| 10–11 | Klawisze, jednostki, `hardware()` | ✅ |
+| Drobne | Skróty, martwy `object::window_`, `<cmath>`, dokumentacja | ✅ |
+
+## 🔴 Nowy błąd: `accepted` nadpisywane na `false` w trakcie przeciągania
+
+Potwierdzone programem:
+
+```
+drag from A onto B accepted: 0  (A pressed=1)
+button press accepted: 1, drag while pressed accepted: 0
+```
+
+- Przeciąganie między dwoma `mouse_area`: `scene::on_mouse_motion` dostarcza ruch do starego,
+  a potem do nowego elementu pod kursorem. `mouse_area` ustawia `accepted = pressed`, więc
+  nienaciśnięty element B nadpisuje `true` od elementu A, który trzyma grab.
+- Przeciąganie naciśniętego `button`: `control::on_event` nie akceptuje ruchu.
+
+Host dostaje ruch jako nieskonsumowany w trakcie przeciągania kontrolki.
+
+## 🟠 Nowe ryzyka
+
+1. **Zablokowana sekwencja wskaźnika.** Jeśli host zgubi release/cancel dla dotyku,
+   `pointer_sequence_active_` zostaje na zawsze. Kolejne dotyki mają nowe `fingerID`, więc są
+   odrzucane do końca życia sceny. `window` nie wysyła `cancel` przy utracie fokusu, a
+   dokumentacja nie wymaga tego od hosta.
+2. **Wyjątek w destruktorze.** `~external_opengl_device` woła `shutdown()`, które rzuca
+   `logic_error` z niewłaściwego wątku, co kończy się `std::terminate`.
+
+## ✂️ Możliwe uproszczenia
+
+1. **IME: pobieranie przez scenę zamiast wysyłania z kontrolki.** `publish_input_method_area()`
+   jest wołane z czterech miejsc; wystarczy wywołanie w klatce. Host dostaje
+   `set_text_input_area` w każdej klatce. Metoda wirtualna na `object` wciąga sprawę edycji tekstu
+   do bazy całej hierarchii. `input_method_caret_x()` powiela geometrię preedit z `draw()`.
+2. **`accepted` liczone centralnie.** Zdarzenie w trakcie aktywnego grabu jest skonsumowane;
+   itemy decydują tylko przy naciśnięciu i tylko ustawiają `true`.
+3. **Zegar w `runtime`.** `advance()` może przyjmować dokładny `duration` i sam trzymać resztę,
+   zamiast uczyć każdego hosta triku z `previous += elapsed`.
+4. **`render_frame(..., bool consume_update, bool notify_frame)`**: flagi zawsze występują
+   razem; wystarczy jeden enum.
+5. **Obsługa wyniku snapshotu skopiowana trzy razy**, z różnymi warunkami.
+6. **Nazwy klawiszy w trzech miejscach** (enum, `key_name()`, `named_key()`); wystarczy jedna
+   tabela.
+7. **Stan sekwencji wskaźnika w trzech luźnych polach**; wystarczy `std::optional`.
+8. **Typowane `send_*_event` kopiują payload do dużego `event` i z powrotem**; typowane metody
+   mogą być rdzeniem, a `send_event` tylko dispatcherem.
