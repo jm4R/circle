@@ -96,25 +96,13 @@ gfx::texture window::snapshot()
 
     const auto ratio =
         static_cast<float>(pixel_width) / static_cast<float>(*width);
-    if (ctx_.device)
+    if (!ctx_.device)
     {
-        texture_target target{static_cast<unsigned>(std::ceil(*width)),
-                              static_cast<unsigned>(std::ceil(*height)), ratio};
-        const auto result = render_snapshot(target);
-        if (result == render_result::busy)
-            throw std::logic_error(
-                "window::snapshot cannot run during rendering");
-        if (result == render_result::target_unavailable)
-            throw std::runtime_error("window::snapshot target is unavailable");
-        return target.texture();
+        return scene::snapshot(ratio);
     }
-    raster_target target{static_cast<unsigned>(std::ceil(*width)),
-                         static_cast<unsigned>(std::ceil(*height)), ratio};
-    const auto result = render_snapshot(target);
-    if (result == render_result::busy)
-        throw std::logic_error("window::snapshot cannot run during rendering");
-    if (result == render_result::target_unavailable)
-        throw std::runtime_error("window::snapshot target is unavailable");
+    texture_target target{static_cast<unsigned>(std::ceil(*width)),
+                          static_cast<unsigned>(std::ceil(*height)), ratio};
+    render_snapshot(target);
     return target.texture();
 }
 

@@ -218,10 +218,17 @@ render_result scene::render_if_needed(render_target& target,
     return render(target, options);
 }
 
-render_result scene::render_snapshot(render_target& target,
-                                     render_options options)
+void scene::render_snapshot(render_target& target, render_options options)
 {
-    return render_frame(target, options, frame_kind::snapshot);
+    switch (render_frame(target, options, frame_kind::snapshot))
+    {
+    case render_result::busy:
+        throw std::logic_error("scene snapshot cannot run during rendering");
+    case render_result::target_unavailable:
+        throw std::runtime_error("scene snapshot target is unavailable");
+    default:
+        break;
+    }
 }
 
 gfx::texture scene::snapshot(float device_pixel_ratio,
@@ -234,11 +241,7 @@ gfx::texture scene::snapshot(float device_pixel_ratio,
         static_cast<unsigned>(std::ceil(static_cast<float>(*width))),
         static_cast<unsigned>(std::ceil(static_cast<float>(*height))),
         device_pixel_ratio};
-    const auto result = render_snapshot(target, options);
-    if (result == render_result::busy)
-        throw std::logic_error("scene::snapshot cannot run during rendering");
-    if (result != render_result::rendered)
-        throw std::runtime_error("scene::snapshot target is unavailable");
+    render_snapshot(target, options);
     return target.texture();
 }
 

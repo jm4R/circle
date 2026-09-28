@@ -119,8 +119,9 @@ public:
 
 protected:
     item& root() { return *root_; }
-    render_result render_snapshot(render_target& target,
-                                  render_options options = {});
+    // Renders without consuming a pending update or emitting
+    // frame_rendered; throws when the frame cannot be produced.
+    void render_snapshot(render_target& target, render_options options = {});
 
     circle::window* window_{};
 
