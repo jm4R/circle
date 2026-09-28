@@ -64,12 +64,10 @@ void flickable::on_event(event& ev)
 
         case pointer_event_type::release:
         case pointer_event_type::cancel:
-            if (dragging_ &&
-                (ev.pointer.button == mouse_button::left ||
-                 ev.pointer.type == pointer_event_type::cancel))
+            if (ev.pointer.button == mouse_button::left ||
+                ev.pointer.type == pointer_event_type::cancel)
             {
                 dragging_ = false;
-                ev.pointer.accepted = true;
             }
             break;
 
@@ -85,7 +83,6 @@ void flickable::on_event(event& ev)
 
                 drag_last_x_ = local.first;
                 drag_last_y_ = local.second;
-                ev.pointer.accepted = true;
             }
             break;
         }

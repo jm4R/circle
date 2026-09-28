@@ -1,3 +1,5 @@
+#include <circle/controls/button.hpp>
+#include <circle/mouse_area.hpp>
 #include <circle/render_target.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
@@ -206,6 +208,50 @@ TEST_CASE("Pointer handlers accept grabbed sequences", "[input][scene]")
     pointer.accepted = false;
     view.send_pointer_event(pointer);
     REQUIRE(pointer.accepted);
+}
+
+TEST_CASE("Consumed pointer sequences stay accepted while dragging",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{200, 60};
+    auto first = view.content_item->add<mouse_area>();
+    first->width = 100;
+    first->height = 20;
+    auto second = view.content_item->add<mouse_area>();
+    second->x = 100;
+    second->width = 100;
+    second->height = 20;
+    auto control = view.content_item->add<button>();
+    control->y = 20;
+    control->width = 100;
+    control->height = 40;
+
+    const auto send = [&](pointer_event_type type, point position,
+                          mouse_buttons buttons) {
+        pointer_event pointer;
+        pointer.type = type;
+        pointer.position = position;
+        pointer.button = mouse_button::left;
+        pointer.buttons = buttons;
+        view.send_pointer_event(pointer);
+        return pointer.accepted;
+    };
+
+    REQUIRE_FALSE(
+        send(pointer_event_type::move, {10, 10}, mouse_buttons::none));
+    REQUIRE(send(pointer_event_type::press, {10, 10}, mouse_buttons::left));
+    REQUIRE(send(pointer_event_type::move, {150, 10}, mouse_buttons::left));
+    REQUIRE(send(pointer_event_type::release, {150, 10}, mouse_buttons::none));
+
+    REQUIRE(send(pointer_event_type::press, {10, 30}, mouse_buttons::left));
+    REQUIRE(send(pointer_event_type::move, {50, 30}, mouse_buttons::left));
+    REQUIRE(send(pointer_event_type::release, {50, 30}, mouse_buttons::none));
+
+    REQUIRE_FALSE(
+        send(pointer_event_type::press, {150, 50}, mouse_buttons::left));
+    REQUIRE_FALSE(
+        send(pointer_event_type::move, {10, 10}, mouse_buttons::left));
 }
 
 TEST_CASE("Text edit displays preedit and publishes the IME candidate area",

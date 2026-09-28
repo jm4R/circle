@@ -31,13 +31,17 @@ protected:
 
     void on_event(event& ev) override
     {
-        if (ev.type == event_type::pointer &&
-            ev.pointer.type == pointer_event_type::press &&
-            ev.pointer.button == mouse_button::left &&
+        if (ev.type != event_type::pointer ||
+            ev.pointer.type != pointer_event_type::press)
+        {
+            return;
+        }
+        // A visible backdrop blocks the content below it.
+        ev.pointer.accepted = true;
+        if (ev.pointer.button == mouse_button::left &&
             owner_.close_on_press_outside)
         {
             owner_.close();
-            ev.pointer.accepted = true;
         }
     }
 

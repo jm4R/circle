@@ -146,6 +146,7 @@ private:
     bool update_pending_{true};
     bool rendering_{};
     bool pointer_sequence_active_{};
+    bool pointer_sequence_consumed_{};
     pointer_device_type active_pointer_device_{};
     std::uint64_t active_pointer_id_{};
     item_ptr focused_item_;

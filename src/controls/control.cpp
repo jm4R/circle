@@ -83,10 +83,8 @@ void control::on_event(event& ev)
     case pointer_event_type::release:
         if (ev.pointer.button == mouse_button::left)
         {
-            const bool handled = pressed;
             hovered = contains_point(ev.pointer.position.x, ev.pointer.position.y);
             pressed = false;
-            ev.pointer.accepted = handled;
         }
         break;
     default:

@@ -309,16 +309,28 @@ void scene::send_event(event& ev)
             break;
         case pointer_event_type::press:
             on_mouse_press(ev);
+            pointer_sequence_consumed_ =
+                (active_pointer && pointer_sequence_consumed_) ||
+                ev.pointer.accepted;
             break;
         case pointer_event_type::release:
             on_mouse_release(ev);
-            if (ev.pointer.buttons == mouse_buttons::none)
-                pointer_sequence_active_ = false;
             break;
         case pointer_event_type::cancel:
             on_pointer_cancel(ev);
-            pointer_sequence_active_ = false;
             break;
+        }
+        // Items only decide on press; the rest of a consumed sequence
+        // belongs to Circle regardless of which item it passes over.
+        if (active_pointer && pointer_sequence_consumed_)
+        {
+            ev.pointer.accepted = true;
+        }
+        if (ev.pointer.type == pointer_event_type::cancel ||
+            (ev.pointer.type == pointer_event_type::release &&
+             ev.pointer.buttons == mouse_buttons::none))
+        {
+            pointer_sequence_active_ = false;
         }
         break;
     }
@@ -428,7 +440,6 @@ void scene::on_pointer_cancel(event& ev)
     }
     pointer_grabs_.clear();
     exclusive_pointer_grab_ = {};
-    ev.pointer.accepted = true;
 }
 
 void scene::begin_pointer_handlers(event& ev, float scene_x, float scene_y)
@@ -486,7 +497,6 @@ void scene::update_pointer_handlers(event& ev, bool releasing)
         }
 
         const auto result = handler->deliver(ev);
-        ev.pointer.accepted = true;
         if (releasing || result == pointer_handler::event_result::release)
         {
             handler->release_grab();

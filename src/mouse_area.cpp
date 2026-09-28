@@ -47,7 +47,6 @@ void mouse_area::on_event(event& ev)
     {
         update_contains();
         contains_press = contains_mouse && pressed;
-        ev.pointer.accepted = pressed;
     }
     else if (ev.pointer.type == pointer_event_type::press)
     {
@@ -68,7 +67,6 @@ void mouse_area::on_event(event& ev)
         press_inside_ = false;
         pressed = false;
         contains_press = false;
-        ev.pointer.accepted = true;
         if (contains_mouse)
         {
             clicked();
