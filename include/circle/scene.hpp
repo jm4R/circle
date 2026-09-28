@@ -132,8 +132,14 @@ private:
         bool consumed{};
     };
 
+    // Snapshots render the same tree but leave presentation state alone.
+    enum class frame_kind
+    {
+        presentation,
+        snapshot
+    };
     render_result render_frame(render_target& target, render_options options,
-                               bool consume_update, bool notify_frame);
+                               frame_kind kind);
     void route_pointer_event(event& ev);
     void update_input_method_area();
     void on_key_event(key_event& ev);

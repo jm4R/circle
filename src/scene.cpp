@@ -103,18 +103,18 @@ void scene::abort_frame(render_target& target, gfx::context& ctx) noexcept
 
 render_result scene::render(render_target& target, render_options options)
 {
-    return render_frame(target, options, true, true);
+    return render_frame(target, options, frame_kind::presentation);
 }
 
-render_result scene::render_frame(render_target& target,
-                                  render_options options,
-                                  bool consume_update, bool notify_frame)
+render_result scene::render_frame(render_target& target, render_options options,
+                                  frame_kind kind)
 {
     runtime_->require_owner_thread();
     if (rendering_)
     {
         return render_result::busy;
     }
+    const bool presentation = kind == frame_kind::presentation;
     rendering_ = true;
     const bool pending_on_entry = update_pending_;
     struct rendering_guard
@@ -130,18 +130,19 @@ render_result scene::render_frame(render_target& target,
     {
         // Changes made while polishing belong to this frame.
         root_->polish_tree();
-        if (notify_frame)
+        if (presentation)
         {
             update_input_method_area();
-        }
-        if (consume_update)
             update_pending_ = false;
+        }
 
         gfx::context ctx;
         if (!target.begin_frame(ctx))
         {
-            if (consume_update)
+            if (presentation)
+            {
                 restore_update_after_failed_render(pending_on_entry);
+            }
             return render_result::target_unavailable;
         }
         struct frame_guard
@@ -162,8 +163,10 @@ render_result scene::render_frame(render_target& target,
 
         if (!ctx.canvas)
         {
-            if (consume_update)
+            if (presentation)
+            {
                 restore_update_after_failed_render(pending_on_entry);
+            }
             return render_result::target_unavailable;
         }
 
@@ -191,13 +194,17 @@ render_result scene::render_frame(render_target& target,
     }
     catch (...)
     {
-        if (consume_update)
+        if (presentation)
+        {
             restore_update_after_failed_render(pending_on_entry);
+        }
         throw;
     }
 
-    if (notify_frame)
+    if (presentation)
+    {
         frame_rendered();
+    }
     return render_result::rendered;
 }
 
@@ -214,7 +221,7 @@ render_result scene::render_if_needed(render_target& target,
 render_result scene::render_snapshot(render_target& target,
                                      render_options options)
 {
-    return render_frame(target, options, false, false);
+    return render_frame(target, options, frame_kind::snapshot);
 }
 
 gfx::texture scene::snapshot(float device_pixel_ratio,
