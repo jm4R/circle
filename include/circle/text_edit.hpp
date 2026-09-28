@@ -50,7 +50,8 @@ public:
 
 protected:
     void draw(gfx::context ctx) override;
-    void on_event(const event& ev) override;
+    void on_event(event& ev) override;
+    void publish_input_method_area() override;
 
 private:
     void recalculate_size();
@@ -62,6 +63,7 @@ private:
     void clear_preedit();
     std::string display_preedit() const;
     void update_input_method_area(unit caret_x, unit text_height);
+    unit input_method_caret_x() const;
 
     void cut();
     void copy();

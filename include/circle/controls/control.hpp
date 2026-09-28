@@ -22,7 +22,7 @@ protected:
     virtual void update_implicit_size();
     void on_theme_changed() override;
     void cancel_pointer_state() override;
-    void on_event(const event& ev) override;
+    void on_event(event& ev) override;
 };
 
 } // namespace circle

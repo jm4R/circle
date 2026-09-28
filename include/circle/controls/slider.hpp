@@ -31,7 +31,7 @@ public:
 
 protected:
     void draw(gfx::context ctx) override;
-    void on_event(const event& ev) override;
+    void on_event(event& ev) override;
     void update_implicit_size() override;
 
 private:

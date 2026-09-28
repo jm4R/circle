@@ -19,7 +19,7 @@ void mouse_area::cancel_pointer_state()
     press_inside_ = false;
 }
 
-void mouse_area::on_event(const event& ev)
+void mouse_area::on_event(event& ev)
 {
     if (ev.type != event_type::pointer || !enabled)
     {
@@ -47,6 +47,7 @@ void mouse_area::on_event(const event& ev)
     {
         update_contains();
         contains_press = contains_mouse && pressed;
+        ev.pointer.accepted = pressed;
     }
     else if (ev.pointer.type == pointer_event_type::press)
     {
@@ -56,6 +57,7 @@ void mouse_area::on_event(const event& ev)
         press_inside_ = true;
         pressed = true;
         contains_press = true;
+        ev.pointer.accepted = true;
     }
     else if (ev.pointer.type == pointer_event_type::release)
     {
@@ -66,6 +68,7 @@ void mouse_area::on_event(const event& ev)
         press_inside_ = false;
         pressed = false;
         contains_press = false;
+        ev.pointer.accepted = true;
         if (contains_mouse)
         {
             clicked();

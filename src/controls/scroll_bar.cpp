@@ -53,7 +53,7 @@ float scroll_bar::visual_position() const
     return std::clamp(raw_pos * scale, 0.0f, 1.0f - vs);
 }
 
-void scroll_bar::on_event(const event& ev)
+void scroll_bar::on_event(event& ev)
 {
     if (ev.type != event_type::pointer)
         return;

@@ -37,7 +37,7 @@ public:
     bool is_mouse_target() const override;
 
 protected:
-    void on_event(const event& ev) override;
+    void on_event(event& ev) override;
     void draw(gfx::context ctx) override;
     void update_implicit_size() override;
 

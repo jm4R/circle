@@ -9,6 +9,8 @@
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_pen.h>
 
+#include <cctype>
+
 namespace circle {
 
 namespace {
@@ -341,19 +343,19 @@ bool send_sdl_input_event(scene& target, const SDL_Event& source)
     {
     case event_type::pointer:
         target.send_pointer_event(translated.pointer);
-        return true;
+        return translated.pointer.accepted;
     case event_type::wheel:
         target.send_wheel_event(translated.wheel);
-        return true;
+        return translated.wheel.accepted;
     case event_type::key:
         target.send_key_event(translated.key);
-        return true;
+        return translated.key.accepted;
     case event_type::text_input:
         target.send_text_input_event(translated.text_input);
-        return true;
+        return translated.text_input.accepted;
     case event_type::input_method:
         target.send_input_method_event(translated.input_method);
-        return true;
+        return translated.input_method.accepted;
     default:
         return false;
     }
@@ -361,7 +363,60 @@ bool send_sdl_input_event(scene& target, const SDL_Event& source)
 
 std::string key_name(key_code key)
 {
-    return SDL_GetKeyName(static_cast<SDL_Keycode>(key));
+    const auto value = static_cast<std::uint32_t>(key);
+    if (value >= 0x21u && value <= 0x7eu)
+    {
+        const auto character = static_cast<unsigned char>(value);
+        return {static_cast<char>(std::toupper(character))};
+    }
+    switch (key)
+    {
+    case key_code::backspace:
+        return "Backspace";
+    case key_code::tab:
+        return "Tab";
+    case key_code::return_key:
+        return "Return";
+    case key_code::escape:
+        return "Escape";
+    case key_code::space:
+        return "Space";
+    case key_code::delete_key:
+        return "Delete";
+    case key_code::home:
+        return "Home";
+    case key_code::end:
+        return "End";
+    case key_code::right:
+        return "Right";
+    case key_code::left:
+        return "Left";
+    case key_code::down:
+        return "Down";
+    case key_code::up:
+        return "Up";
+    case key_code::keypad_enter:
+        return "Keypad Enter";
+    case key_code::return2:
+        return "Return 2";
+    case key_code::f1:
+    case key_code::f2:
+    case key_code::f3:
+    case key_code::f4:
+    case key_code::f5:
+    case key_code::f6:
+    case key_code::f7:
+    case key_code::f8:
+    case key_code::f9:
+    case key_code::f10:
+    case key_code::f11:
+    case key_code::f12:
+        return "F" + std::to_string(value -
+                                     static_cast<std::uint32_t>(key_code::f1) +
+                                     1);
+    default:
+        return {};
+    }
 }
 
 } // namespace circle

@@ -53,7 +53,7 @@ void control::cancel_pointer_state()
     pressed = false;
 }
 
-void control::on_event(const event& ev)
+void control::on_event(event& ev)
 {
     if (ev.type != event_type::pointer)
         return;
@@ -77,13 +77,16 @@ void control::on_event(const event& ev)
             hovered = true;
             pressed = true;
             focus = true;
+            ev.pointer.accepted = true;
         }
         break;
     case pointer_event_type::release:
         if (ev.pointer.button == mouse_button::left)
         {
+            const bool handled = pressed;
             hovered = contains_point(ev.pointer.position.x, ev.pointer.position.y);
             pressed = false;
+            ev.pointer.accepted = handled;
         }
         break;
     default:

@@ -3,8 +3,6 @@
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 
-#include <SDL3/SDL_keyboard.h>
-
 #include <algorithm>
 #include <cassert>
 #include <cctype>
@@ -25,7 +23,7 @@ enum modifier_flag : unsigned
 
 struct parsed_sequence
 {
-    SDL_Keycode key{SDLK_UNKNOWN};
+    key_code key{key_code::unknown};
     unsigned modifiers{};
 };
 
@@ -42,6 +40,48 @@ std::string trim(std::string_view value)
         value.remove_suffix(1);
     }
     return std::string{value};
+}
+
+key_code named_key(const std::string& value)
+{
+    if (value == "backspace")
+        return key_code::backspace;
+    if (value == "tab")
+        return key_code::tab;
+    if (value == "return" || value == "enter")
+        return key_code::return_key;
+    if (value == "escape" || value == "esc")
+        return key_code::escape;
+    if (value == "space")
+        return key_code::space;
+    if (value == "delete" || value == "del")
+        return key_code::delete_key;
+    if (value == "home")
+        return key_code::home;
+    if (value == "end")
+        return key_code::end;
+    if (value == "left")
+        return key_code::left;
+    if (value == "right")
+        return key_code::right;
+    if (value == "up")
+        return key_code::up;
+    if (value == "down")
+        return key_code::down;
+    if (value.size() >= 2 && value[0] == 'f')
+    {
+        int number{};
+        for (std::size_t index = 1; index < value.size(); ++index)
+        {
+            if (!std::isdigit(static_cast<unsigned char>(value[index])))
+                return key_code::unknown;
+            number = number * 10 + (value[index] - '0');
+        }
+        if (number >= 1 && number <= 12)
+            return static_cast<key_code>(
+                static_cast<std::uint32_t>(key_code::f1) + number - 1);
+    }
+    return key_code::unknown;
 }
 
 std::string lower(std::string value)
@@ -88,14 +128,14 @@ std::optional<parsed_sequence> parse_sequence(std::string_view source)
         {
             if (token.size() == 1)
             {
-                result.key = static_cast<SDL_Keycode>(
+                result.key = static_cast<key_code>(
                     std::tolower(static_cast<unsigned char>(token.front())));
             }
             else
             {
-                result.key = SDL_GetKeyFromName(token.c_str());
+                result.key = named_key(normalized);
             }
-            has_key = result.key != SDLK_UNKNOWN;
+            has_key = result.key != key_code::unknown;
         }
         else
         {
@@ -129,7 +169,7 @@ unsigned normalized_modifiers(key_modifiers modifiers)
 bool sequence_matches(const std::string& value, const key_event& event)
 {
     const auto parsed = parse_sequence(value);
-    return parsed && static_cast<key_code>(parsed->key) == event.key &&
+    return parsed && parsed->key == event.key &&
            parsed->modifiers == normalized_modifiers(event.modifiers);
 }
 

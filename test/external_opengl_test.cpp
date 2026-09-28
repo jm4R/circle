@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <stdexcept>
 #include <string>
 
@@ -308,5 +309,33 @@ TEST_CASE("External OpenGL renders to a borrowed nonzero framebuffer",
     view.request_update();
     REQUIRE(view.render_if_needed(target) ==
             render_result::target_unavailable);
+    REQUIRE(host.alive);
+}
+
+TEST_CASE("Destroying an external OpenGL device invalidates retained targets",
+          "[gpu][external-opengl]")
+{
+    application app;
+    gl_host host;
+    gl_attachment attachment{host, 64, 48};
+    scene view{app, 64, 48};
+    auto box = view.content_item->add<rectangle>();
+    box->width = 32;
+    box->height = 24;
+    box->layer.enabled = true;
+    std::unique_ptr<external_opengl_target> target;
+
+    {
+        external_opengl_device device{device_descriptor(host)};
+        target = std::make_unique<external_opengl_target>(
+            device, attachment.descriptor());
+        REQUIRE(view.render(*target) == render_result::rendered);
+    }
+
+    REQUIRE_FALSE(target->available());
+    view.request_update();
+    REQUIRE(view.render_if_needed(*target) ==
+            render_result::target_unavailable);
+    target.reset();
     REQUIRE(host.alive);
 }

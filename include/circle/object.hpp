@@ -10,7 +10,6 @@
 
 namespace circle {
 
-class window;
 class behavior;
 class number_animation;
 
@@ -31,17 +30,13 @@ public:
     virtual bool drawable() const;
 
 protected:
-    void set_window(window* win);
-    virtual void on_event(const event& ev);
-
-protected:
-    window* window_{};
+    virtual void on_event(event& ev);
+    virtual void publish_input_method_area() {}
 
 private:
     std::vector<std::unique_ptr<behavior>> behaviors_;
     friend class application;
     friend class scene;
-    friend class window;
 };
 
 using object_ptr = circle::ptr<object>;

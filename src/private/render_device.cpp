@@ -258,13 +258,27 @@ render_device::render_device(
         throw std::runtime_error(
             "external_opengl_device: Skia Ganesh initialization failed");
     impl_->context->setResourceCacheLimit(128 * 1024 * 1024);
-    impl_->name = descriptor.renderer_name ? descriptor.renderer_name
-                                           : "external OpenGL renderer";
+    bool renderer_known = descriptor.renderer_name &&
+                          descriptor.renderer_name[0] != '\0';
+    if (renderer_known)
+    {
+        impl_->name = descriptor.renderer_name;
+    }
+    else
+    {
+        const auto get_string = reinterpret_cast<GrGLGetStringFn*>(
+            descriptor.get_proc_address(descriptor.user_data, "glGetString"));
+        const auto* name = get_string ? get_string(0x1F01) : nullptr;
+        renderer_known = name != nullptr;
+        impl_->name = name ? reinterpret_cast<const char*>(name)
+                           : "unknown external OpenGL renderer";
+    }
     auto lower = impl_->name;
     std::transform(
         lower.begin(), lower.end(), lower.begin(),
         [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    impl_->hardware = lower.find("llvmpipe") == std::string::npos &&
+    impl_->hardware = renderer_known &&
+                      lower.find("llvmpipe") == std::string::npos &&
                       lower.find("softpipe") == std::string::npos &&
                       lower.find("swrast") == std::string::npos &&
                       lower.find("software") == std::string::npos &&
@@ -285,6 +299,12 @@ std::shared_ptr<render_device> render_device::acquire(SDL_Window* window)
     if (auto device = shared_device.lock(); device && device->valid())
     {
         return device;
+    }
+    if (!window && (SDL_WasInit(SDL_INIT_VIDEO) & SDL_INIT_VIDEO) == 0)
+    {
+        throw std::runtime_error(
+            "texture_target: SDL video is not initialized; initialize SDL "
+            "or use raster_target/external_opengl_target");
     }
     auto device = std::shared_ptr<render_device>(new render_device(window));
     shared_device = device;

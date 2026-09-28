@@ -88,7 +88,7 @@ void text_field::on_theme_changed()
     layout_editor();
 }
 
-void text_field::on_event(const event& ev)
+void text_field::on_event(event& ev)
 {
     control::on_event(ev);
     if (ev.type == event_type::pointer &&

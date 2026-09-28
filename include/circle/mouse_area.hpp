@@ -20,7 +20,7 @@ public:
 
 protected:
     void cancel_pointer_state() override;
-    void on_event(const event& ev) override;
+    void on_event(event& ev) override;
 
 private:
     bool press_inside_{};

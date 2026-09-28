@@ -341,12 +341,12 @@ void runtime::unregister_shortcut(shortcut* value)
 bool runtime::dispatch_shortcut(scene& owner, key_event& event)
 {
     require_owner_thread();
-    std::vector<shortcut*> matches;
+    std::vector<tracking_ptr<shortcut>> matches;
     for (auto& candidate : impl_->shortcuts)
     {
         if (candidate && candidate->matches(owner, event))
         {
-            matches.push_back(candidate.get());
+            matches.push_back(candidate);
         }
     }
     if (matches.empty())
@@ -357,13 +357,15 @@ bool runtime::dispatch_shortcut(scene& owner, key_event& event)
     event.accepted = true;
     if (matches.size() == 1)
     {
-        matches.front()->activated();
+        if (matches.front())
+            matches.front()->activated();
     }
     else
     {
-        for (auto* candidate : matches)
+        for (auto& candidate : matches)
         {
-            candidate->activated_ambiguously();
+            if (candidate)
+                candidate->activated_ambiguously();
         }
     }
     return true;

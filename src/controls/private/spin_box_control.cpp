@@ -141,7 +141,7 @@ void spin_box_control::relayout()
     increase_button_->height = *height;
 }
 
-void spin_box_control::on_event(const event& ev)
+void spin_box_control::on_event(event& ev)
 {
     control::on_event(ev);
     if (!effectively_enabled() || ev.type != event_type::wheel)
@@ -150,9 +150,15 @@ void spin_box_control::on_event(const event& ev)
                             ? ev.wheel.pixel_delta.y
                             : ev.wheel.angle_delta.y;
     if (delta > 0)
+    {
         increase();
+        ev.wheel.accepted = true;
+    }
     else if (delta < 0)
+    {
         decrease();
+        ev.wheel.accepted = true;
+    }
 }
 
 void spin_box_control::update_implicit_size()

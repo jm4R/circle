@@ -100,7 +100,8 @@ public:
     void send_input_method_event(input_method_event& event);
 
     // Generic neutral-event entry point used by adapters.
-    void send_event(const event& ev);
+    void send_event(event& ev);
+    void send_event(event&& ev) { send_event(ev); }
 
     item_ptr active_focus_item() const { return focused_item_; }
 
@@ -109,9 +110,13 @@ public:
     virtual void stop_text_input() {}
     virtual void set_text_input_area(rect /*area*/) {}
     virtual void set_cursor(const char* /*cursor_name*/) {}
+    virtual std::string clipboard_text() const { return {}; }
+    virtual void set_clipboard_text(const std::string& /*text*/) {}
 
 protected:
     item& root() { return *root_; }
+    render_result render_snapshot(render_target& target,
+                                  render_options options = {});
 
     circle::window* window_{};
 
@@ -119,13 +124,13 @@ private:
     render_result render_frame(render_target& target, render_options options,
                                bool consume_update, bool notify_frame);
     void on_key_event(key_event& ev);
-    void on_mouse_motion(const event& ev);
-    void on_mouse_press(const event& ev);
-    void on_mouse_release(const event& ev);
-    void on_pointer_cancel();
-    void on_mouse_wheel(const event& ev);
-    void begin_pointer_handlers(const event& ev, float scene_x, float scene_y);
-    void update_pointer_handlers(const event& ev, bool releasing);
+    void on_mouse_motion(event& ev);
+    void on_mouse_press(event& ev);
+    void on_mouse_release(event& ev);
+    void on_pointer_cancel(event& ev);
+    void on_mouse_wheel(event& ev);
+    void begin_pointer_handlers(event& ev, float scene_x, float scene_y);
+    void update_pointer_handlers(event& ev, bool releasing);
     bool request_exclusive(pointer_handler& candidate);
     void restore_update_after_failed_render(bool was_pending);
     void abort_frame(render_target& target, gfx::context& ctx) noexcept;
@@ -140,6 +145,9 @@ private:
     circle::runtime* runtime_{};
     bool update_pending_{true};
     bool rendering_{};
+    bool pointer_sequence_active_{};
+    pointer_device_type active_pointer_device_{};
+    std::uint64_t active_pointer_id_{};
     item_ptr focused_item_;
     item_ptr mouse_grab_;
     item_ptr hovered_mouse_area_;

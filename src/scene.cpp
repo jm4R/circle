@@ -130,6 +130,8 @@ render_result scene::render_frame(render_target& target,
     {
         // Changes made while polishing belong to this frame.
         root_->polish_tree();
+        if (notify_frame && focused_item_)
+            focused_item_->publish_input_method_area();
         if (consume_update)
             update_pending_ = false;
 
@@ -207,6 +209,12 @@ render_result scene::render_if_needed(render_target& target,
     return render(target, options);
 }
 
+render_result scene::render_snapshot(render_target& target,
+                                     render_options options)
+{
+    return render_frame(target, options, false, false);
+}
+
 gfx::texture scene::snapshot(float device_pixel_ratio,
                              render_options options)
 {
@@ -217,7 +225,7 @@ gfx::texture scene::snapshot(float device_pixel_ratio,
         static_cast<unsigned>(std::ceil(static_cast<float>(*width))),
         static_cast<unsigned>(std::ceil(static_cast<float>(*height))),
         device_pixel_ratio};
-    const auto result = render_frame(target, options, false, false);
+    const auto result = render_snapshot(target, options);
     if (result == render_result::busy)
         throw std::logic_error("scene::snapshot cannot run during rendering");
     if (result != render_result::rendered)
@@ -267,12 +275,33 @@ void scene::send_input_method_event(input_method_event& value)
     value.accepted = wrapped.input_method.accepted;
 }
 
-void scene::send_event(const event& ev)
+void scene::send_event(event& ev)
 {
     runtime_->require_owner_thread();
     switch (ev.type)
     {
     case event_type::pointer:
+    {
+        const bool active_pointer =
+            pointer_sequence_active_ &&
+            active_pointer_device_ == ev.pointer.device &&
+            active_pointer_id_ == ev.pointer.id;
+        if (ev.pointer.type == pointer_event_type::press)
+        {
+            if (pointer_sequence_active_ && !active_pointer)
+            {
+                ev.pointer.accepted = false;
+                return;
+            }
+            pointer_sequence_active_ = true;
+            active_pointer_device_ = ev.pointer.device;
+            active_pointer_id_ = ev.pointer.id;
+        }
+        else if (pointer_sequence_active_ && !active_pointer)
+        {
+            return;
+        }
+
         switch (ev.pointer.type)
         {
         case pointer_event_type::move:
@@ -283,21 +312,22 @@ void scene::send_event(const event& ev)
             break;
         case pointer_event_type::release:
             on_mouse_release(ev);
+            if (ev.pointer.buttons == mouse_buttons::none)
+                pointer_sequence_active_ = false;
             break;
         case pointer_event_type::cancel:
-            on_pointer_cancel();
+            on_pointer_cancel(ev);
+            pointer_sequence_active_ = false;
             break;
         }
         break;
+    }
     case event_type::wheel:
         on_mouse_wheel(ev);
         break;
     case event_type::key:
-    {
-        auto value = ev.key;
-        on_key_event(value);
+        on_key_event(ev.key);
         break;
-    }
     case event_type::text_input:
     case event_type::input_method:
         if (focused_item_)
@@ -327,7 +357,7 @@ void scene::on_key_event(key_event& ev)
     }
 }
 
-void scene::on_mouse_motion(const event& ev)
+void scene::on_mouse_motion(event& ev)
 {
     if (ev.pointer.device == pointer_device_type::touch)
     {
@@ -364,7 +394,7 @@ void scene::on_mouse_motion(const event& ev)
     update_pointer_handlers(ev, false);
 }
 
-void scene::on_mouse_press(const event& ev)
+void scene::on_mouse_press(event& ev)
 {
     item* target = root_->find_mouse_target(ev.pointer.position.x, ev.pointer.position.y);
     if (target)
@@ -375,7 +405,7 @@ void scene::on_mouse_press(const event& ev)
     begin_pointer_handlers(ev, ev.pointer.position.x, ev.pointer.position.y);
 }
 
-void scene::on_mouse_release(const event& ev)
+void scene::on_mouse_release(event& ev)
 {
     if (mouse_grab_)
     {
@@ -385,7 +415,7 @@ void scene::on_mouse_release(const event& ev)
     update_pointer_handlers(ev, true);
 }
 
-void scene::on_pointer_cancel()
+void scene::on_pointer_cancel(event& ev)
 {
     if (mouse_grab_)
         mouse_grab_->cancel_pointer_state();
@@ -398,10 +428,10 @@ void scene::on_pointer_cancel()
     }
     pointer_grabs_.clear();
     exclusive_pointer_grab_ = {};
+    ev.pointer.accepted = true;
 }
 
-void scene::begin_pointer_handlers(const event& ev, float scene_x,
-                                   float scene_y)
+void scene::begin_pointer_handlers(event& ev, float scene_x, float scene_y)
 {
     exclusive_pointer_grab_ = {};
     if (!pointer_grabs_.empty())
@@ -430,18 +460,20 @@ void scene::begin_pointer_handlers(const event& ev, float scene_x,
         {
             handler->set_grab(pointer_handler::grab_state::passive);
             pointer_grabs_.push_back(handler);
+            ev.pointer.accepted = true;
         }
         else if (result == pointer_handler::event_result::grab_exclusive)
         {
             if (request_exclusive(*handler))
             {
                 pointer_grabs_.push_back(handler);
+                ev.pointer.accepted = true;
             }
         }
     }
 }
 
-void scene::update_pointer_handlers(const event& ev, bool releasing)
+void scene::update_pointer_handlers(event& ev, bool releasing)
 {
     std::vector<pointer_handler_ptr> survivors;
 
@@ -454,6 +486,7 @@ void scene::update_pointer_handlers(const event& ev, bool releasing)
         }
 
         const auto result = handler->deliver(ev);
+        ev.pointer.accepted = true;
         if (releasing || result == pointer_handler::event_result::release)
         {
             handler->release_grab();
@@ -523,12 +556,13 @@ bool scene::request_exclusive(pointer_handler& candidate)
     return true;
 }
 
-void scene::on_mouse_wheel(const event& ev)
+void scene::on_mouse_wheel(event& ev)
 {
     const float mx = ev.wheel.position.x;
     const float my = ev.wheel.position.y;
     item* target = root_->find_mouse_target(mx, my);
-    for (item* cur = target; cur; cur = cur->parent.get())
+    for (item* cur = target; cur && !ev.wheel.accepted;
+         cur = cur->parent.get())
     {
         cur->on_event(ev);
     }

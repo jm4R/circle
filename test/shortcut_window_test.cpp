@@ -104,6 +104,18 @@ TEST_CASE("Shortcut dispatch, scope and ambiguity checks")
     ambiguous_two->activated_ambiguously.connect(
         [&] { ++ambiguous_count; });
 
+    auto destructive_one = make_ptr<shortcut>(first_window);
+    auto destructive_two = make_ptr<shortcut>(first_window);
+    destructive_one->sequence = "Alt+D";
+    destructive_two->sequence = "Alt+D";
+    int destructive_count{};
+    destructive_one->activated_ambiguously.connect([&] {
+        ++destructive_count;
+        destructive_two = {};
+    });
+    destructive_two->activated_ambiguously.connect(
+        [&] { ++destructive_count; });
+
     require(*first_save->portable_text == "Ctrl+S" &&
                 *first_save->native_text == "Ctrl+S",
             "Shortcut text properties did not follow sequence");
@@ -113,6 +125,7 @@ TEST_CASE("Shortcut dispatch, scope and ambiguity checks")
     post_key(first_id, SDLK_Q, SDL_KMOD_LCTRL);
     post_key(first_id, SDLK_R, SDL_KMOD_LCTRL, true);
     post_key(first_id, SDLK_A, SDL_KMOD_LALT);
+    post_key(first_id, SDLK_D, SDL_KMOD_LALT);
     application.quit();
     application.exec();
 
@@ -123,6 +136,8 @@ TEST_CASE("Shortcut dispatch, scope and ambiguity checks")
     require(repeat_count == 0, "auto_repeat=false accepted a repeated key");
     require(ambiguous_count == 2,
             "Ambiguous shortcuts did not report ambiguity");
+    require(destructive_count == 1 && !destructive_two,
+            "Ambiguous dispatch used a shortcut destroyed by a callback");
     require(focused_keys == 1,
             "Shortcut dispatch did not consume matched key presses");
 }

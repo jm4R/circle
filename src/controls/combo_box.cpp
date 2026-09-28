@@ -29,7 +29,7 @@ public:
 protected:
     void draw(gfx::context ctx) override { owner_.draw_popup(ctx); }
 
-    void on_event(const event& ev) override
+    void on_event(event& ev) override
     {
         popup::on_event(ev);
         if (ev.type != event_type::pointer || !visible)
@@ -231,7 +231,7 @@ void combo_box::on_theme_changed()
     layout_popup();
 }
 
-void combo_box::on_event(const event& ev)
+void combo_box::on_event(event& ev)
 {
     const bool was_pressed = *pressed;
     control::on_event(ev);

@@ -74,9 +74,9 @@ private:
     std::unique_ptr<impl> impl_;
 };
 
-// GPU-backed offscreen surface on Circle's shared graphics device. Throws
-// std::runtime_error when no GPU device is available instead of silently
-// falling back to the CPU.
+// GPU-backed offscreen surface on Circle's shared SDL/OpenGL device. SDL's
+// video subsystem must already be initialized. Throws std::runtime_error when
+// no GPU device is available instead of silently falling back to the CPU.
 class texture_target : public render_target
 {
 public:

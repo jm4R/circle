@@ -29,7 +29,7 @@ protected:
         }
     }
 
-    void on_event(const event& ev) override
+    void on_event(event& ev) override
     {
         if (ev.type == event_type::pointer &&
             ev.pointer.type == pointer_event_type::press &&
@@ -37,6 +37,7 @@ protected:
             owner_.close_on_press_outside)
         {
             owner_.close();
+            ev.pointer.accepted = true;
         }
     }
 

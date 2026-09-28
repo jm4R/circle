@@ -44,7 +44,7 @@ bool flickable::is_mouse_target() const
     return true;
 }
 
-void flickable::on_event(const event& ev)
+void flickable::on_event(event& ev)
 {
     if (ev.type == event_type::pointer)
     {
@@ -58,14 +58,19 @@ void flickable::on_event(const event& ev)
                 dragging_ = true;
                 drag_last_x_ = local.first;
                 drag_last_y_ = local.second;
+                ev.pointer.accepted = true;
             }
             break;
 
         case pointer_event_type::release:
         case pointer_event_type::cancel:
-            if (ev.pointer.button == mouse_button::left ||
-                ev.pointer.type == pointer_event_type::cancel)
+            if (dragging_ &&
+                (ev.pointer.button == mouse_button::left ||
+                 ev.pointer.type == pointer_event_type::cancel))
+            {
                 dragging_ = false;
+                ev.pointer.accepted = true;
+            }
             break;
 
         case pointer_event_type::move:
@@ -80,6 +85,7 @@ void flickable::on_event(const event& ev)
 
                 drag_last_x_ = local.first;
                 drag_last_y_ = local.second;
+                ev.pointer.accepted = true;
             }
             break;
         }
@@ -114,9 +120,12 @@ void flickable::on_event(const event& ev)
         dy = 0.0f;
     }
 
-    content_x = *content_x - dx;
-    content_y = *content_y - dy;
+    const auto old_x = *content_x;
+    const auto old_y = *content_y;
+    content_x = old_x - dx;
+    content_y = old_y - dy;
     clamp_content_position();
+    ev.wheel.accepted = *content_x != old_x || *content_y != old_y;
 }
 
 void flickable::draw(gfx::context ctx)

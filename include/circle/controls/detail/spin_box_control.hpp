@@ -25,7 +25,7 @@ public:
 protected:
     spin_box_control();
 
-    void on_event(const event& ev) override;
+    void on_event(event& ev) override;
     void update_implicit_size() override;
     void on_theme_changed() override;
 

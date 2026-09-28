@@ -5,6 +5,8 @@
 
 #include <catch2/catch.hpp>
 
+#include "private/elapsed_clock.hpp"
+
 #include <chrono>
 #include <memory>
 #include <thread>
@@ -12,6 +14,23 @@
 
 using namespace circle;
 using namespace std::chrono_literals;
+
+TEST_CASE("Application clock preserves sub-millisecond remainder",
+          "[runtime][clock]")
+{
+    using clock = std::chrono::steady_clock;
+    clock::time_point previous{};
+
+    REQUIRE(detail::elapsed_milliseconds(previous,
+                                         clock::time_point{600us}) == 0ms);
+    REQUIRE(detail::elapsed_milliseconds(previous,
+                                         clock::time_point{1200us}) == 1ms);
+    REQUIRE(detail::elapsed_milliseconds(previous,
+                                         clock::time_point{1800us}) == 0ms);
+    REQUIRE(detail::elapsed_milliseconds(previous,
+                                         clock::time_point{2400us}) == 1ms);
+    REQUIRE(previous == clock::time_point{2ms});
+}
 
 TEST_CASE("Host runtime advances timers without SDL", "[runtime][timer]")
 {

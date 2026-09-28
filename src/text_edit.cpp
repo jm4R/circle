@@ -6,9 +6,6 @@
 #include "private/control_paint.hpp"
 #include <private/gfx.hpp>
 
-#include <SDL3/SDL_clipboard.h>
-#include <SDL3/SDL_keycode.h>
-
 #include <include/core/SkCanvas.h>
 #include <include/core/SkFont.h>
 #include <include/core/SkFontMetrics.h>
@@ -67,13 +64,17 @@ text_edit::text_edit()
         }
         caret_dirty_ = true;
         show_caret_ = true;
+        publish_input_method_area();
         redraw();
     });
     focus.value_changed().connect([this](bool focused) {
         if (auto* w = this->scene())
         {
             if (focused)
+            {
                 w->start_text_input();
+                publish_input_method_area();
+            }
             else
                 w->stop_text_input();
         }
@@ -244,7 +245,6 @@ void text_edit::draw(gfx::context ctx)
                                    skFont, text_paint);
     }
 
-    update_input_method_area(draw_caret_x, layout.height);
     if (focus && !read_only && show_caret_)
     {
         const float top = layout.top + 2.0f;
@@ -261,7 +261,7 @@ void text_edit::draw(gfx::context ctx)
     }
 }
 
-void text_edit::on_event(const event& ev)
+void text_edit::on_event(event& ev)
 {
     if (!enabled)
         return;
@@ -269,7 +269,10 @@ void text_edit::on_event(const event& ev)
     if (ev.type == event_type::input_method)
     {
         if (focus && !read_only)
+        {
             set_preedit(ev.input_method);
+            ev.input_method.accepted = true;
+        }
         return;
     }
 
@@ -279,6 +282,7 @@ void text_edit::on_event(const event& ev)
         {
             clear_preedit();
             insert_text(ev.text_input.text);
+            ev.text_input.accepted = true;
         }
         return;
     }
@@ -291,6 +295,7 @@ void text_edit::on_event(const event& ev)
         return;
 
     focus = true;
+    ev.pointer.accepted = true;
     if (!runtime::current())
         return;
 
@@ -544,18 +549,18 @@ void text_edit::copy()
     const auto& text = *value;
     std::string sel = text.substr(static_cast<std::size_t>(lo),
                                   static_cast<std::size_t>(hi - lo));
-    SDL_SetClipboardText(sel.c_str());
+    if (auto* owner = scene())
+        owner->set_clipboard_text(sel);
 }
 
 void text_edit::paste()
 {
-    if (read_only || !SDL_HasClipboardText())
+    if (read_only)
         return;
-    char* clip = SDL_GetClipboardText();
-    if (!clip)
+    auto* owner = scene();
+    if (!owner)
         return;
-    std::string text = clip;
-    SDL_free(clip);
+    std::string text = owner->clipboard_text();
     if (text.empty())
         return;
     // strip newlines for single-line input
@@ -722,6 +727,45 @@ void text_edit::update_input_method_area(unit caret_x, unit text_height)
     }
 }
 
+unit text_edit::input_method_caret_x() const
+{
+    if (preedit_text_.empty())
+        return caret_x_;
+
+    const auto cursor = std::min(*cursor_position, value->size());
+    std::string composition = preedit_text_;
+    if (echo_mode == password_echo)
+    {
+        const auto full = display_preedit();
+        const auto committed = display_text();
+        const auto prefix = display_to(cursor);
+        composition = full.substr(prefix.size(),
+                                  full.size() - committed.size());
+    }
+    const auto selection_byte = byte_offset_for_codepoint(
+        composition, preedit_selection_start_);
+    const auto selected_prefix = composition.substr(0, selection_byte);
+    if (selected_prefix.empty() || !runtime::current())
+        return static_cast<unit>(measure_to(cursor));
+    const auto font_context = runtime::current()->fonts().get(font);
+    if (!font_context.typeface)
+        return static_cast<unit>(measure_to(cursor));
+    SkFont sk_font(sk_ref_sp(font_context.typeface), font_context.size);
+    return static_cast<unit>(
+        measure_to(cursor) +
+        sk_font.measureText(selected_prefix.c_str(), selected_prefix.size(),
+                            SkTextEncoding::kUTF8));
+}
+
+void text_edit::publish_input_method_area()
+{
+    if (!focus)
+        return;
+    if (caret_dirty_)
+        recalculate_caret();
+    update_input_method_area(input_method_caret_x(), text_height_);
+}
+
 std::string text_edit::display_to(std::size_t source_bytes) const
 {
     const auto& source = *value;
@@ -802,6 +846,7 @@ void text_edit::recalculate_size()
     caret_x_ = static_cast<unit>(measure_to(
         std::min(*cursor_position, value->size())));
     caret_dirty_ = false;
+    publish_input_method_area();
     redraw();
 }
 

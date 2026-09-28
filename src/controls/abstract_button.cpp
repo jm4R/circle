@@ -32,7 +32,7 @@ abstract_button::abstract_button()
     };
 }
 
-void abstract_button::on_event(const event& ev)
+void abstract_button::on_event(event& ev)
 {
     const bool was_pressed = *pressed;
     control::on_event(ev);

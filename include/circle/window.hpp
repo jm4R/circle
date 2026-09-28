@@ -31,6 +31,8 @@ public:
     void stop_text_input() override;
     void set_text_input_area(rect area) override;
     void set_cursor(const char* cursor_name) override;
+    std::string clipboard_text() const override;
+    void set_clipboard_text(const std::string& text) override;
 
 protected:
     void handle_sdl_event(const gfx::event& event);

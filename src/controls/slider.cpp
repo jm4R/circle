@@ -124,7 +124,7 @@ void slider::adjust(int steps)
     }
 }
 
-void slider::on_event(const event& ev)
+void slider::on_event(event& ev)
 {
     const bool was_pressed = *pressed;
     control::on_event(ev);

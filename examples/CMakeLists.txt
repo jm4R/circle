@@ -11,6 +11,22 @@ add_subdirectory(experiments)
 if (NOT EMSCRIPTEN)
     add_subdirectory(offscreen)
     add_subdirectory(external-sdl-host)
+
+    if (CIRCLE_TEST)
+        add_test(NAME circle-offscreen-smoke
+            COMMAND circle-offscreen
+                    "${CMAKE_CURRENT_BINARY_DIR}/offscreen-smoke.ppm")
+        set_tests_properties(circle-offscreen-smoke PROPERTIES
+            LABELS integration
+            ENVIRONMENT "CIRCLE_RENDERER=raster;SDL_VIDEODRIVER=dummy")
+
+        if (CIRCLE_GPU_TEST)
+            add_test(NAME circle-external-sdl-host-smoke
+                COMMAND circle-external-sdl-host --smoke-test)
+            set_tests_properties(circle-external-sdl-host-smoke PROPERTIES
+                LABELS "gpu;integration")
+        endif()
+    endif()
 endif()
 
 if (EMSCRIPTEN)

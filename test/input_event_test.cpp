@@ -1,7 +1,8 @@
-#include <circle/scene.hpp>
-#include <circle/runtime.hpp>
-#include <circle/sdl_input_adapter.hpp>
 #include <circle/render_target.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
+#include <circle/sdl_input_adapter.hpp>
+#include <circle/tap_handler.hpp>
 #include <circle/text_edit.hpp>
 
 #include <catch2/catch.hpp>
@@ -22,26 +23,31 @@ public:
     int text_events{};
     int input_method_events{};
     event last_event;
+    bool accept_events{};
 
     bool is_mouse_target() const override { return true; }
 
 protected:
-    void on_event(const event& value) override
+    void on_event(event& value) override
     {
         last_event = value;
         switch (value.type)
         {
         case event_type::pointer:
             ++pointer_events;
+            value.pointer.accepted = accept_events;
             break;
         case event_type::wheel:
             ++wheel_events;
+            value.wheel.accepted = accept_events;
             break;
         case event_type::text_input:
             ++text_events;
+            value.text_input.accepted = accept_events;
             break;
         case event_type::input_method:
             ++input_method_events;
+            value.input_method.accepted = accept_events;
             break;
         default:
             break;
@@ -55,11 +61,22 @@ public:
 
     int starts{};
     int stops{};
+    int area_updates{};
     rect input_area;
+    std::string clipboard;
 
     void start_text_input() override { ++starts; }
     void stop_text_input() override { ++stops; }
-    void set_text_input_area(rect area) override { input_area = area; }
+    void set_text_input_area(rect area) override
+    {
+        input_area = area;
+        ++area_updates;
+    }
+    std::string clipboard_text() const override { return clipboard; }
+    void set_clipboard_text(const std::string& text) override
+    {
+        clipboard = text;
+    }
 };
 
 
@@ -73,6 +90,7 @@ TEST_CASE("Scene accepts platform-neutral input", "[input][scene]")
     probe->width = 200;
     probe->height = 100;
     probe->focus = true;
+    probe->accept_events = true;
 
     pointer_event pointer;
     pointer.type = pointer_event_type::press;
@@ -85,6 +103,7 @@ TEST_CASE("Scene accepts platform-neutral input", "[input][scene]")
     pointer.pressure = 0.75f;
     pointer.timestamp = 123;
     view.send_pointer_event(pointer);
+    REQUIRE(pointer.accepted);
 
     REQUIRE(probe->pointer_events == 1);
     REQUIRE(probe->last_event.pointer.id == 17);
@@ -98,19 +117,95 @@ TEST_CASE("Scene accepts platform-neutral input", "[input][scene]")
     wheel.pixel_delta = {4, -8};
     wheel.phase = wheel_phase::update;
     view.send_wheel_event(wheel);
+    REQUIRE(wheel.accepted);
     REQUIRE(probe->wheel_events == 1);
     REQUIRE(probe->last_event.wheel.pixel_delta == (point{4, -8}));
 
     text_input_event text{"Zażółć"};
     view.send_text_input_event(text);
+    REQUIRE(text.accepted);
     REQUIRE(probe->text_events == 1);
     REQUIRE(probe->last_event.text_input.text == "Zażółć");
 
     input_method_event composition{"ź", 0, 1};
     view.send_input_method_event(composition);
+    REQUIRE(composition.accepted);
     REQUIRE(probe->input_method_events == 1);
     REQUIRE(probe->last_event.input_method.composition == "ź");
     REQUIRE(probe->last_event.input_method.selection_length == 1);
+}
+
+TEST_CASE("Scene stops accepted wheel events and rejects a second pointer",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{200, 100};
+    auto parent = view.content_item->add<input_probe>();
+    parent->width = 200;
+    parent->height = 100;
+    auto child = parent->add<input_probe>();
+    child->width = 100;
+    child->height = 100;
+    child->accept_events = true;
+
+    wheel_event wheel;
+    wheel.position = {20, 20};
+    wheel.angle_delta = {0, 1};
+    view.send_wheel_event(wheel);
+    REQUIRE(wheel.accepted);
+    REQUIRE(child->wheel_events == 1);
+    REQUIRE(parent->wheel_events == 0);
+
+    pointer_event first;
+    first.type = pointer_event_type::press;
+    first.device = pointer_device_type::touch;
+    first.id = 1;
+    first.position = {20, 20};
+    first.button = mouse_button::left;
+    first.buttons = mouse_buttons::left;
+    view.send_pointer_event(first);
+    REQUIRE(first.accepted);
+
+    pointer_event second = first;
+    second.id = 2;
+    second.accepted = false;
+    view.send_pointer_event(second);
+    REQUIRE_FALSE(second.accepted);
+    REQUIRE(child->pointer_events == 1);
+
+    first.type = pointer_event_type::release;
+    first.buttons = mouse_buttons::none;
+    first.accepted = false;
+    view.send_pointer_event(first);
+    REQUIRE(first.accepted);
+
+    view.send_pointer_event(second);
+    REQUIRE(second.accepted);
+    REQUIRE(child->pointer_events == 3);
+}
+
+TEST_CASE("Pointer handlers accept grabbed sequences", "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{200, 100};
+    auto area = view.content_item->add<item>();
+    area->width = 100;
+    area->height = 100;
+    auto handler = make_ptr<tap_handler>(*area);
+
+    pointer_event pointer;
+    pointer.type = pointer_event_type::press;
+    pointer.position = {20, 20};
+    pointer.button = mouse_button::left;
+    pointer.buttons = mouse_buttons::left;
+    view.send_pointer_event(pointer);
+    REQUIRE(pointer.accepted);
+
+    pointer.type = pointer_event_type::release;
+    pointer.buttons = mouse_buttons::none;
+    pointer.accepted = false;
+    view.send_pointer_event(pointer);
+    REQUIRE(pointer.accepted);
 }
 
 TEST_CASE("Text edit displays preedit and publishes the IME candidate area",
@@ -128,6 +223,7 @@ TEST_CASE("Text edit displays preedit and publishes the IME candidate area",
     editor->cursor_position = 1;
     editor->focus = true;
     REQUIRE(view.starts == 1);
+    REQUIRE(view.input_area.x > 10.0f);
 
     input_method_event composition{"żą", 1, 1};
     view.send_input_method_event(composition);
@@ -138,12 +234,50 @@ TEST_CASE("Text edit displays preedit and publishes the IME candidate area",
     REQUIRE(view.input_area.y >= 20.0f);
     REQUIRE(view.input_area.height > 0.0f);
 
+    const auto previous_area = view.input_area;
+    const auto previous_updates = view.area_updates;
+    editor->x = 40;
+    REQUIRE(view.snapshot());
+    REQUIRE(view.area_updates == previous_updates);
+    REQUIRE(view.input_area.x == previous_area.x);
+    REQUIRE(view.render(target) == render_result::rendered);
+    REQUIRE(view.input_area.x > previous_area.x);
+
     text_input_event committed{"ż"};
     view.send_text_input_event(committed);
     REQUIRE(editor->value == "ażb");
     REQUIRE_FALSE(editor->input_method_composing());
     editor->focus = false;
     REQUIRE(view.stops == 1);
+}
+
+TEST_CASE("Text edit uses scene clipboard services", "[input][clipboard]")
+{
+    runtime host_runtime;
+    input_service_scene view{200, 100};
+    auto editor = view.content_item->add<text_edit>();
+    editor->width = 150;
+    editor->height = 32;
+    editor->value = "copy me";
+    editor->focus = true;
+    editor->select_all();
+
+    key_event copy;
+    copy.type = key_event_type::press;
+    copy.key = key_code::c;
+    copy.modifiers = key_modifiers::control;
+    view.send_key_event(copy);
+    REQUIRE(copy.accepted);
+    REQUIRE(view.clipboard == "copy me");
+
+    editor->value = "";
+    key_event paste;
+    paste.type = key_event_type::press;
+    paste.key = key_code::v;
+    paste.modifiers = key_modifiers::control;
+    view.send_key_event(paste);
+    REQUIRE(paste.accepted);
+    REQUIRE(editor->value == "copy me");
 }
 
 TEST_CASE("SDL adapter copies and normalizes input payloads", "[input][sdl]")
@@ -216,4 +350,26 @@ TEST_CASE("SDL adapter copies and normalizes input payloads", "[input][sdl]")
     REQUIRE(translated.pointer.id == 19);
     REQUIRE(translated.pointer.position == (point{7, 9}));
     REQUIRE(translated.pointer.pressure == Approx(0.6f));
+
+    runtime host_runtime;
+    scene view{100, 100};
+    auto probe = view.content_item->add<input_probe>();
+    probe->width = 100;
+    probe->height = 100;
+    source = {};
+    source.type = SDL_EVENT_MOUSE_MOTION;
+    source.motion.x = 20;
+    source.motion.y = 20;
+    probe->accept_events = true;
+    REQUIRE(send_sdl_input_event(view, source));
+    probe->accept_events = false;
+    REQUIRE_FALSE(send_sdl_input_event(view, source));
+}
+
+TEST_CASE("Neutral key names do not require an SDL host", "[input][key]")
+{
+    REQUIRE(key_name(key_code::a) == "A");
+    REQUIRE(key_name(key_code::tab) == "Tab");
+    REQUIRE(key_name(key_code::f12) == "F12");
+    REQUIRE(key_name(key_code::unknown).empty());
 }

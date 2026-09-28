@@ -6,6 +6,7 @@
 #include "private/gfx.hpp"
 
 #include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_clipboard.h>
 #include <SDL3/SDL_mouse.h>
 
 #include <algorithm>
@@ -99,12 +100,21 @@ gfx::texture window::snapshot()
     {
         texture_target target{static_cast<unsigned>(std::ceil(*width)),
                               static_cast<unsigned>(std::ceil(*height)), ratio};
-        render(target);
+        const auto result = render_snapshot(target);
+        if (result == render_result::busy)
+            throw std::logic_error(
+                "window::snapshot cannot run during rendering");
+        if (result == render_result::target_unavailable)
+            throw std::runtime_error("window::snapshot target is unavailable");
         return target.texture();
     }
     raster_target target{static_cast<unsigned>(std::ceil(*width)),
                          static_cast<unsigned>(std::ceil(*height)), ratio};
-    render(target);
+    const auto result = render_snapshot(target);
+    if (result == render_result::busy)
+        throw std::logic_error("window::snapshot cannot run during rendering");
+    if (result == render_result::target_unavailable)
+        throw std::runtime_error("window::snapshot target is unavailable");
     return target.texture();
 }
 
@@ -172,6 +182,21 @@ void window::set_cursor(const char* cursor_name)
     {
         SDL_SetCursor(cursor);
     }
+}
+
+std::string window::clipboard_text() const
+{
+    char* value = SDL_GetClipboardText();
+    if (!value)
+        return {};
+    std::string result{value};
+    SDL_free(value);
+    return result;
+}
+
+void window::set_clipboard_text(const std::string& text)
+{
+    SDL_SetClipboardText(text.c_str());
 }
 
 void window::handle_sdl_event(const gfx::event& ev)
