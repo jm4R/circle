@@ -26,6 +26,8 @@ public:
     bool activate(SDL_Window* window = nullptr);
     bool valid() const;
     void shutdown();
+    // Drops Ganesh state without host callbacks or GL calls.
+    void abandon() noexcept;
     void reset_state();
     void submit(bool wait = false);
     void set_vsync(bool enabled);

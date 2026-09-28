@@ -82,6 +82,8 @@ public:
     const std::string& renderer_name() const;
 
 private:
+    void release() noexcept;
+
     struct impl;
     std::shared_ptr<impl> impl_;
     friend class external_opengl_target;

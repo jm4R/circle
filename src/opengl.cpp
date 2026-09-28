@@ -70,8 +70,7 @@ external_opengl_device::external_opengl_device(
 
 external_opengl_device::~external_opengl_device()
 {
-    if (impl_ && impl_->device)
-        impl_->device->shutdown();
+    release();
 }
 external_opengl_device::external_opengl_device(
     external_opengl_device&&) noexcept = default;
@@ -80,11 +79,28 @@ external_opengl_device::operator=(external_opengl_device&& other) noexcept
 {
     if (this != &other)
     {
-        if (impl_ && impl_->device)
-            impl_->device->shutdown();
+        release();
         impl_ = std::move(other.impl_);
     }
     return *this;
+}
+
+void external_opengl_device::release() noexcept
+{
+    if (!impl_ || !impl_->device)
+    {
+        return;
+    }
+    try
+    {
+        impl_->device->shutdown();
+    }
+    catch (...)
+    {
+        // Wrong-thread destruction must not terminate; drop Circle's state
+        // without touching the host context instead.
+        impl_->device->abandon();
+    }
 }
 
 bool external_opengl_device::valid() const

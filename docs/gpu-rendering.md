@@ -107,8 +107,11 @@ The host calls `external_opengl_device::invalidate()` before destroying or
 replacing a context. Subsequent target acquisition reports unavailable and
 leaves the scene pending. Destruction or move-assignment of the wrapper also
 invalidates the shared internal device, preventing retained targets/cached
-textures from invoking host callbacks later. Borrowed resources and their
-destruction are thread-affine, and callback data must outlive the wrapper.
+textures from invoking host callbacks later. Borrowed resources are
+thread-affine and callback data must outlive the wrapper. Destroying the
+wrapper on another thread never throws; it abandons Circle's GPU state without
+calling back into the host, so GPU resources are released only on the owner
+thread.
 When the descriptor omits a renderer name, Circle queries `GL_RENDERER`; an
 unavailable name is classified as unknown rather than hardware. Native texture
 export and borrowed WebGL are not part of this contract; the zero-copy path is

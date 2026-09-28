@@ -379,8 +379,9 @@ pending. Recreate the external device and target for a replacement native
 context; the new device identity prevents reuse of incompatible layer/effect
 caches. Destroying or move-assigning the device wrapper also invalidates its
 shared internal device, so targets and cached textures cannot invoke host
-callbacks later. The wrapper itself must still be destroyed on its owner
-thread while its callback `user_data` is alive.
+callbacks later. Destroy the wrapper on its owner thread while its callback
+`user_data` is alive; destruction elsewhere does not throw but only abandons
+Circle's GPU state without releasing it through the host context.
 
 The supported shutdown order is:
 
