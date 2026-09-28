@@ -143,9 +143,11 @@ private:
 ```
 
 The text-input area is in logical scene coordinates. Built-in `text_edit`
-renders UTF-8 preedit text, its selection and composing caret, and publishes
-this area after polish on a presentation frame. Snapshot and layer/source
-capture do not call host IME services. Override the clipboard hooks as well if
+renders UTF-8 preedit text, its selection and composing caret. After polish on
+each presentation frame the scene reads the focused item's
+`item::input_method_area()` and calls `set_text_input_area()` only when the
+rectangle changed. Snapshot and layer/source capture do not call host IME
+services. Override the clipboard hooks as well if
 copy and paste must work without an SDL window.
 
 ## 2. Drive Circle from the host loop

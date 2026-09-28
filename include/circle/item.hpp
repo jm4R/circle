@@ -10,6 +10,7 @@
 #include <circle/utils/gfx.hpp>
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 class SkMatrix;
@@ -165,6 +166,10 @@ protected:
 
     // Propagated after entering a scene and when its theme changes.
     virtual void on_theme_changed() {}
+
+    // Scene-space cursor rectangle for the host IME while this item edits
+    // text with focus.
+    virtual std::optional<rect> input_method_area() const { return {}; }
 
     // Clears transient hover/press state when this item leaves a scene while
     // participating in that scene's pointer routing.

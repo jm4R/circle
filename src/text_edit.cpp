@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace circle {
 namespace {
@@ -64,7 +65,6 @@ text_edit::text_edit()
         }
         caret_dirty_ = true;
         show_caret_ = true;
-        publish_input_method_area();
         redraw();
     });
     focus.value_changed().connect([this](bool focused) {
@@ -73,7 +73,6 @@ text_edit::text_edit()
             if (focused)
             {
                 w->start_text_input();
-                publish_input_method_area();
             }
             else
                 w->stop_text_input();
@@ -153,13 +152,6 @@ void text_edit::draw(gfx::context ctx)
     skFont.getMetrics(&metrics);
     const auto layout = detail::center_text_vertically(
         metrics.fAscent, metrics.fDescent, 0, *height);
-    const auto measure = [&](const std::string& text) {
-        return text.empty()
-                   ? 0.0f
-                   : skFont.measureText(text.c_str(), text.size(),
-                                        SkTextEncoding::kUTF8);
-    };
-
     if (has_selection())
     {
         const int lo = std::min(select_start_, select_end_);
@@ -177,33 +169,8 @@ void text_edit::draw(gfx::context ctx)
             sel_paint);
     }
 
-    const auto cursor = std::min(*cursor_position, value->size());
-    const auto displayed_prefix = display_to(cursor);
-    std::string displayed_composition = preedit_text_;
-    if (echo_mode == password_echo)
-    {
-        const auto full = display_preedit();
-        const auto committed = display_text();
-        displayed_composition =
-            full.substr(displayed_prefix.size(),
-                        full.size() - committed.size());
-    }
-    const float preedit_left = measure(displayed_prefix);
-    const auto selection_byte =
-        byte_offset_for_codepoint(displayed_composition,
-                                  preedit_selection_start_);
-    const auto selection_end_byte =
-        byte_offset_for_codepoint(
-            displayed_composition,
-            preedit_selection_start_ + preedit_selection_length_);
-    const float preedit_selection_left =
-        preedit_left + measure(displayed_composition.substr(0, selection_byte));
-    const float preedit_selection_right =
-        preedit_left +
-        measure(displayed_composition.substr(0, selection_end_byte));
-    const float draw_caret_x = preedit_text_.empty()
-                                   ? static_cast<float>(caret_x_)
-                                   : preedit_selection_left;
+    const auto preedit = layout_preedit(caret_x_);
+    const float draw_caret_x = preedit.selection_left;
 
     if (!preedit_text_.empty())
     {
@@ -213,10 +180,9 @@ void text_edit::draw(gfx::context ctx)
                            c.r, c.g, c.b));
         preedit_paint.setAntiAlias(false);
         preedit_paint.setStrokeWidth(1.0f);
-        ctx.canvas->drawLine(
-            preedit_left, layout.top + layout.height,
-            preedit_left + measure(displayed_composition),
-            layout.top + layout.height, preedit_paint);
+        ctx.canvas->drawLine(preedit.left, layout.top + layout.height,
+                             preedit.right, layout.top + layout.height,
+                             preedit_paint);
 
         if (preedit_selection_length_ > 0)
         {
@@ -225,11 +191,11 @@ void text_edit::draw(gfx::context ctx)
                 SkColorSetARGB(gfx::apply_opacity(100, ctx.opacity),
                                74, 159, 255));
             selection_paint.setAntiAlias(false);
-            ctx.canvas->drawRect(
-                SkRect::MakeLTRB(preedit_selection_left, layout.top,
-                                 preedit_selection_right,
-                                 layout.top + layout.height),
-                selection_paint);
+            ctx.canvas->drawRect(SkRect::MakeLTRB(preedit.selection_left,
+                                                  layout.top,
+                                                  preedit.selection_right,
+                                                  layout.top + layout.height),
+                                 selection_paint);
         }
     }
 
@@ -712,58 +678,60 @@ std::string text_edit::display_preedit() const
     return prefix + composition + committed.substr(prefix.size());
 }
 
-void text_edit::update_input_method_area(unit caret_x, unit text_height)
+text_edit::preedit_layout text_edit::layout_preedit(float left) const
 {
-    const auto local_y = std::max(
-        0.0f,
-        (static_cast<float>(*height) - static_cast<float>(text_height)) / 2.0f);
-    const auto position = map_to_scene(caret_x, local_y);
-    input_method_area_ = {position.first, position.second, 1.0f,
-                          std::max(1.0f, static_cast<float>(text_height))};
-    if (focus)
+    preedit_layout result{left, left, left, left};
+    auto* services = runtime::current();
+    if (preedit_text_.empty() || !services)
     {
-        if (auto* owner = scene())
-            owner->set_text_input_area(input_method_area_);
+        return result;
     }
-}
+    const auto font_context = services->fonts().get(font);
+    if (!font_context.typeface)
+    {
+        return result;
+    }
 
-unit text_edit::input_method_caret_x() const
-{
-    if (preedit_text_.empty())
-        return caret_x_;
-
-    const auto cursor = std::min(*cursor_position, value->size());
     std::string composition = preedit_text_;
     if (echo_mode == password_echo)
     {
+        const auto cursor = std::min(*cursor_position, value->size());
         const auto full = display_preedit();
-        const auto committed = display_text();
-        const auto prefix = display_to(cursor);
-        composition = full.substr(prefix.size(),
-                                  full.size() - committed.size());
+        composition = full.substr(display_to(cursor).size(),
+                                  full.size() - display_text().size());
     }
-    const auto selection_byte = byte_offset_for_codepoint(
-        composition, preedit_selection_start_);
-    const auto selected_prefix = composition.substr(0, selection_byte);
-    if (selected_prefix.empty() || !runtime::current())
-        return static_cast<unit>(measure_to(cursor));
-    const auto font_context = runtime::current()->fonts().get(font);
-    if (!font_context.typeface)
-        return static_cast<unit>(measure_to(cursor));
-    SkFont sk_font(sk_ref_sp(font_context.typeface), font_context.size);
-    return static_cast<unit>(
-        measure_to(cursor) +
-        sk_font.measureText(selected_prefix.c_str(), selected_prefix.size(),
-                            SkTextEncoding::kUTF8));
+    const SkFont sk_font(sk_ref_sp(font_context.typeface), font_context.size);
+    const auto width_to = [&](int codepoints) {
+        const auto bytes = byte_offset_for_codepoint(composition, codepoints);
+        return bytes == 0
+                   ? left
+                   : left + sk_font.measureText(composition.c_str(), bytes,
+                                                SkTextEncoding::kUTF8);
+    };
+    result.selection_left = width_to(preedit_selection_start_);
+    result.selection_right =
+        width_to(preedit_selection_start_ + preedit_selection_length_);
+    result.right = width_to(std::numeric_limits<int>::max());
+    return result;
 }
 
-void text_edit::publish_input_method_area()
+rect text_edit::input_method_cursor_rectangle() const
+{
+    const auto cursor = std::min(*cursor_position, value->size());
+    const auto caret_x = layout_preedit(measure_to(cursor)).selection_left;
+    const auto top = std::max(
+        0.0f, (static_cast<float>(*height) - static_cast<float>(text_height_)) /
+                  2.0f);
+    const auto position = map_to_scene(caret_x, top);
+    return {position.first, position.second, 1.0f,
+            std::max(1.0f, static_cast<float>(text_height_))};
+}
+
+std::optional<rect> text_edit::input_method_area() const
 {
     if (!focus)
-        return;
-    if (caret_dirty_)
-        recalculate_caret();
-    update_input_method_area(input_method_caret_x(), text_height_);
+        return {};
+    return input_method_cursor_rectangle();
 }
 
 std::string text_edit::display_to(std::size_t source_bytes) const
@@ -846,7 +814,6 @@ void text_edit::recalculate_size()
     caret_x_ = static_cast<unit>(measure_to(
         std::min(*cursor_position, value->size())));
     caret_dirty_ = false;
-    publish_input_method_area();
     redraw();
 }
 

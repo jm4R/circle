@@ -46,12 +46,12 @@ public:
     std::string display_text() const;
     const std::string& preedit_text() const { return preedit_text_; }
     bool input_method_composing() const { return !preedit_text_.empty(); }
-    rect input_method_cursor_rectangle() const { return input_method_area_; }
+    rect input_method_cursor_rectangle() const;
 
 protected:
     void draw(gfx::context ctx) override;
     void on_event(event& ev) override;
-    void publish_input_method_area() override;
+    std::optional<rect> input_method_area() const override;
 
 private:
     void recalculate_size();
@@ -62,8 +62,16 @@ private:
     void set_preedit(const input_method_event& event);
     void clear_preedit();
     std::string display_preedit() const;
-    void update_input_method_area(unit caret_x, unit text_height);
-    unit input_method_caret_x() const;
+
+    // Horizontal preedit geometry in local coordinates.
+    struct preedit_layout
+    {
+        float left{};
+        float right{};
+        float selection_left{};
+        float selection_right{};
+    };
+    preedit_layout layout_preedit(float left) const;
 
     void cut();
     void copy();
@@ -103,7 +111,6 @@ private:
     std::string preedit_text_;
     int preedit_selection_start_{};
     int preedit_selection_length_{};
-    rect input_method_area_;
     std::vector<undo_state> undo_stack_;
     std::vector<undo_state> redo_stack_;
 

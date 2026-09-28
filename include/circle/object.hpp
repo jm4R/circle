@@ -31,7 +31,6 @@ public:
 
 protected:
     virtual void on_event(event& ev);
-    virtual void publish_input_method_area() {}
 
 private:
     std::vector<std::unique_ptr<behavior>> behaviors_;

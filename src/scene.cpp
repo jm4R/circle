@@ -130,8 +130,10 @@ render_result scene::render_frame(render_target& target,
     {
         // Changes made while polishing belong to this frame.
         root_->polish_tree();
-        if (notify_frame && focused_item_)
-            focused_item_->publish_input_method_area();
+        if (notify_frame)
+        {
+            update_input_method_area();
+        }
         if (consume_update)
             update_pending_ = false;
 
@@ -420,6 +422,20 @@ void scene::on_mouse_release(event& ev)
         mouse_grab_ = {};
     }
     update_pointer_handlers(ev, true);
+}
+
+void scene::update_input_method_area()
+{
+    std::optional<rect> area;
+    if (focused_item_)
+    {
+        area = focused_item_->input_method_area();
+    }
+    if (area && !(area == input_method_area_))
+    {
+        set_text_input_area(*area);
+    }
+    input_method_area_ = area;
 }
 
 void scene::cancel_pointer_sequence()

@@ -135,6 +135,7 @@ private:
     render_result render_frame(render_target& target, render_options options,
                                bool consume_update, bool notify_frame);
     void route_pointer_event(event& ev);
+    void update_input_method_area();
     void on_key_event(key_event& ev);
     void on_mouse_motion(event& ev);
     void on_mouse_press(event& ev);
@@ -158,6 +159,7 @@ private:
     bool update_pending_{true};
     bool rendering_{};
     std::optional<pointer_sequence> pointer_sequence_;
+    std::optional<rect> input_method_area_;
     item_ptr focused_item_;
     item_ptr mouse_grab_;
     item_ptr hovered_mouse_area_;

@@ -300,7 +300,11 @@ TEST_CASE("Text edit displays preedit and publishes the IME candidate area",
     editor->cursor_position = 1;
     editor->focus = true;
     REQUIRE(view.starts == 1);
+    REQUIRE(view.area_updates == 0);
+    REQUIRE(view.render(target) == render_result::rendered);
     REQUIRE(view.input_area.x > 10.0f);
+    REQUIRE(view.render(target) == render_result::rendered);
+    REQUIRE(view.area_updates == 1);
 
     input_method_event composition{"żą", 1, 1};
     view.send_input_method_event(composition);
