@@ -68,11 +68,24 @@ external_opengl_device::external_opengl_device(
     impl_->renderer_name = impl_->device->name();
 }
 
-external_opengl_device::~external_opengl_device() = default;
+external_opengl_device::~external_opengl_device()
+{
+    if (impl_ && impl_->device)
+        impl_->device->shutdown();
+}
 external_opengl_device::external_opengl_device(
     external_opengl_device&&) noexcept = default;
 external_opengl_device&
-external_opengl_device::operator=(external_opengl_device&&) noexcept = default;
+external_opengl_device::operator=(external_opengl_device&& other) noexcept
+{
+    if (this != &other)
+    {
+        if (impl_ && impl_->device)
+            impl_->device->shutdown();
+        impl_ = std::move(other.impl_);
+    }
+    return *this;
+}
 
 bool external_opengl_device::valid() const
 {

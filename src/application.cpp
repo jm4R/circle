@@ -139,7 +139,7 @@ void application::process_frame(bool wait_for_event)
     const auto now = std::chrono::steady_clock::now();
     const auto elapsed =
         std::chrono::duration_cast<std::chrono::milliseconds>(now - last_step_);
-    last_step_ = now;
+    last_step_ += elapsed;
     runtime_state = advance(elapsed);
 
     if (runtime_state.continuous_frames)

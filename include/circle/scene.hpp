@@ -116,6 +116,8 @@ protected:
     circle::window* window_{};
 
 private:
+    render_result render_frame(render_target& target, render_options options,
+                               bool consume_update, bool notify_frame);
     void on_key_event(key_event& ev);
     void on_mouse_motion(const event& ev);
     void on_mouse_press(const event& ev);

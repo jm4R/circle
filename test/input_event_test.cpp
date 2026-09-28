@@ -167,6 +167,13 @@ TEST_CASE("SDL adapter copies and normalizes input payloads", "[input][sdl]")
     REQUIRE(translated.pointer.timestamp == 99);
     REQUIRE(sdl_input_window_id(source) == 42);
 
+    source.motion.which = SDL_TOUCH_MOUSEID;
+    source.type = SDL_EVENT_MOUSE_MOTION;
+    REQUIRE(to_circle_event(source).type == event_type::none);
+    source.button.which = SDL_PEN_MOUSEID;
+    source.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    REQUIRE(to_circle_event(source).type == event_type::none);
+
     char committed[] = "abc";
     source = {};
     source.type = SDL_EVENT_TEXT_INPUT;

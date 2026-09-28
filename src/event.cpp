@@ -164,6 +164,17 @@ event to_circle_event(const SDL_Event& source, size touch_extent)
 {
     event result;
 
+    if ((source.type == SDL_EVENT_MOUSE_MOTION &&
+         (source.motion.which == SDL_TOUCH_MOUSEID ||
+          source.motion.which == SDL_PEN_MOUSEID)) ||
+        ((source.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
+          source.type == SDL_EVENT_MOUSE_BUTTON_UP) &&
+         (source.button.which == SDL_TOUCH_MOUSEID ||
+          source.button.which == SDL_PEN_MOUSEID)))
+    {
+        return result;
+    }
+
     if (source.type == sdl_circle_event)
     {
         result.type = static_cast<event_type>(source.user.code);

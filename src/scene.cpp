@@ -7,8 +7,9 @@
 #include <include/core/SkCanvas.h>
 #include <include/core/SkColor.h>
 
-
 #include <algorithm>
+#include <cmath>
+#include <stdexcept>
 #include <utility>
 
 namespace circle {
@@ -102,6 +103,13 @@ void scene::abort_frame(render_target& target, gfx::context& ctx) noexcept
 
 render_result scene::render(render_target& target, render_options options)
 {
+    return render_frame(target, options, true, true);
+}
+
+render_result scene::render_frame(render_target& target,
+                                  render_options options,
+                                  bool consume_update, bool notify_frame)
+{
     runtime_->require_owner_thread();
     if (rendering_)
     {
@@ -122,12 +130,14 @@ render_result scene::render(render_target& target, render_options options)
     {
         // Changes made while polishing belong to this frame.
         root_->polish_tree();
-        update_pending_ = false;
+        if (consume_update)
+            update_pending_ = false;
 
         gfx::context ctx;
         if (!target.begin_frame(ctx))
         {
-            restore_update_after_failed_render(pending_on_entry);
+            if (consume_update)
+                restore_update_after_failed_render(pending_on_entry);
             return render_result::target_unavailable;
         }
         struct frame_guard
@@ -148,7 +158,8 @@ render_result scene::render(render_target& target, render_options options)
 
         if (!ctx.canvas)
         {
-            restore_update_after_failed_render(pending_on_entry);
+            if (consume_update)
+                restore_update_after_failed_render(pending_on_entry);
             return render_result::target_unavailable;
         }
 
@@ -176,11 +187,13 @@ render_result scene::render(render_target& target, render_options options)
     }
     catch (...)
     {
-        restore_update_after_failed_render(pending_on_entry);
+        if (consume_update)
+            restore_update_after_failed_render(pending_on_entry);
         throw;
     }
 
-    frame_rendered();
+    if (notify_frame)
+        frame_rendered();
     return render_result::rendered;
 }
 
@@ -204,7 +217,11 @@ gfx::texture scene::snapshot(float device_pixel_ratio,
         static_cast<unsigned>(std::ceil(static_cast<float>(*width))),
         static_cast<unsigned>(std::ceil(static_cast<float>(*height))),
         device_pixel_ratio};
-    render(target, options);
+    const auto result = render_frame(target, options, false, false);
+    if (result == render_result::busy)
+        throw std::logic_error("scene::snapshot cannot run during rendering");
+    if (result != render_result::rendered)
+        throw std::runtime_error("scene::snapshot target is unavailable");
     return target.texture();
 }
 

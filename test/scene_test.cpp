@@ -229,6 +229,27 @@ TEST_CASE("Scene snapshot uses the frame path, DPR and background options",
             rgba{0xff, 0, 0, 0xff});
 }
 
+TEST_CASE("Scene snapshot preserves pending presentation state", "[scene]")
+{
+    runtime host_runtime;
+    scene view{10, 6};
+    raster_target presentation{10, 6};
+    int presented_frames{};
+    view.frame_rendered.connect([&] { ++presented_frames; });
+
+    REQUIRE(view.update_pending());
+    REQUIRE(view.snapshot());
+    REQUIRE(view.update_pending());
+    REQUIRE(presented_frames == 0);
+    REQUIRE(view.render_if_needed(presentation) == render_result::rendered);
+    REQUIRE_FALSE(view.update_pending());
+    REQUIRE(presented_frames == 1);
+
+    REQUIRE(view.snapshot());
+    REQUIRE_FALSE(view.update_pending());
+    REQUIRE(presented_frames == 1);
+}
+
 TEST_CASE("Raster targets borrow caller memory and validate descriptors",
           "[scene]")
 {

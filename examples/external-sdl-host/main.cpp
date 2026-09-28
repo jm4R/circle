@@ -481,10 +481,11 @@ try
             dispatch(event);
 
         const auto now = clock_type::now();
-        circle_runtime.advance(
+        const auto elapsed =
             std::chrono::duration_cast<std::chrono::milliseconds>(
-                now - previous));
-        previous = now;
+                now - previous);
+        circle_runtime.advance(elapsed);
+        previous += elapsed;
 
         if (circle_runtime.continuous_frames_requested())
             frame_requested = true;
