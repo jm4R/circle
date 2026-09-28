@@ -24,7 +24,8 @@ if (NOT EMSCRIPTEN)
             add_test(NAME circle-external-sdl-host-smoke
                 COMMAND circle-external-sdl-host --smoke-test)
             set_tests_properties(circle-external-sdl-host-smoke PROPERTIES
-                LABELS "gpu;integration")
+                LABELS "gpu;integration"
+                ENVIRONMENT "SDL_VIDEODRIVER=")
         endif()
     endif()
 endif()

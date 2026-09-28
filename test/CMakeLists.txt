@@ -77,8 +77,9 @@ target_link_libraries(circle-gpu-test PRIVATE
 option(CIRCLE_GPU_TEST "Register display-dependent GPU tests with CTest" OFF)
 if (CIRCLE_GPU_TEST)
     add_test(NAME circle-gpu COMMAND circle-gpu-test)
+    # An empty driver overrides the headless SDL_VIDEODRIVER=dummy prefix.
     set_tests_properties(circle-gpu PROPERTIES LABELS gpu
-        ENVIRONMENT "CIRCLE_RENDERER=opengl")
+        ENVIRONMENT "CIRCLE_RENDERER=opengl;SDL_VIDEODRIVER=")
 endif()
 
 if (REACTIVE_CPP_COVERAGE)
