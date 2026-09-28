@@ -5,6 +5,7 @@
 #include <circle/reactive/signal.hpp>
 #include <circle/theme.hpp>
 
+#include <optional>
 #include <vector>
 
 namespace circle {
@@ -121,13 +122,21 @@ protected:
     circle::window* window_{};
 
 private:
+    struct pointer_sequence
+    {
+        pointer_device_type device{};
+        std::uint64_t id{};
+        bool consumed{};
+    };
+
     render_result render_frame(render_target& target, render_options options,
                                bool consume_update, bool notify_frame);
+    void route_pointer_event(event& ev);
     void on_key_event(key_event& ev);
     void on_mouse_motion(event& ev);
     void on_mouse_press(event& ev);
     void on_mouse_release(event& ev);
-    void on_pointer_cancel(event& ev);
+    void on_pointer_cancel();
     void on_mouse_wheel(event& ev);
     void begin_pointer_handlers(event& ev, float scene_x, float scene_y);
     void update_pointer_handlers(event& ev, bool releasing);
@@ -145,10 +154,7 @@ private:
     circle::runtime* runtime_{};
     bool update_pending_{true};
     bool rendering_{};
-    bool pointer_sequence_active_{};
-    bool pointer_sequence_consumed_{};
-    pointer_device_type active_pointer_device_{};
-    std::uint64_t active_pointer_id_{};
+    std::optional<pointer_sequence> pointer_sequence_;
     item_ptr focused_item_;
     item_ptr mouse_grab_;
     item_ptr hovered_mouse_area_;
