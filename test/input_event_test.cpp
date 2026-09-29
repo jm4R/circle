@@ -1,4 +1,5 @@
 #include <circle/controls/button.hpp>
+#include <circle/drag_handler.hpp>
 #include <circle/mouse_area.hpp>
 #include <circle/render_target.hpp>
 #include <circle/runtime.hpp>
@@ -296,6 +297,47 @@ TEST_CASE("Mouse area stays pressed until every button is released",
     send(pointer_event_type::release, mouse_button::left, mouse_buttons::none);
     REQUIRE_FALSE(*area->pressed);
     REQUIRE(clicks == 1);
+}
+
+TEST_CASE("Drag handler ignores releasing another held button",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{300, 100};
+    auto area = view.content_item->add<item>();
+    area->width = 100;
+    area->height = 100;
+    auto drag = make_ptr<drag_handler>(*area);
+
+    const auto send = [&](pointer_event_type type, float x,
+                          mouse_button changed, mouse_buttons held) {
+        pointer_event pointer;
+        pointer.type = type;
+        pointer.position = {x, 20};
+        pointer.button = changed;
+        pointer.buttons = held;
+        view.send_pointer_event(pointer);
+    };
+
+    send(pointer_event_type::press, 20, mouse_button::left,
+         mouse_buttons::left);
+    send(pointer_event_type::move, 60, mouse_button::none, mouse_buttons::left);
+    REQUIRE(*drag->active);
+    send(pointer_event_type::move, 70, mouse_button::none, mouse_buttons::left);
+    const auto dragged_x = drag->active_translation->x;
+    REQUIRE(dragged_x > 0.0f);
+
+    send(pointer_event_type::press, 60, mouse_button::right,
+         mouse_buttons::left | mouse_buttons::right);
+    send(pointer_event_type::release, 60, mouse_button::right,
+         mouse_buttons::left);
+    REQUIRE(*drag->active);
+
+    send(pointer_event_type::move, 90, mouse_button::none, mouse_buttons::left);
+    REQUIRE(drag->active_translation->x > dragged_x);
+    send(pointer_event_type::release, 90, mouse_button::left,
+         mouse_buttons::none);
+    REQUIRE_FALSE(*drag->active);
 }
 
 TEST_CASE("A lost pointer sequence can be cancelled by the host",
