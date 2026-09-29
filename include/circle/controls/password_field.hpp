@@ -24,7 +24,7 @@ protected:
 
 private:
     void update_echo_mode();
-    void relayout();
+    void layout_reveal_button();
 
     tracking_ptr<button> reveal_button_;
 };

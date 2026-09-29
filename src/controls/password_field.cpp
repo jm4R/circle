@@ -17,22 +17,22 @@ password_field::password_field()
     });
     reveal_button_visible.value_changed().connect([this](bool visible) {
         reveal_button_->visible = visible;
-        relayout();
+        layout_reveal_button();
     });
     reveal_text.value_changed().connect([this] {
         update_echo_mode();
-        relayout();
+        layout_reveal_button();
     });
     conceal_text.value_changed().connect([this] {
         update_echo_mode();
-        relayout();
+        layout_reveal_button();
     });
-    width.value_changed().connect([this] { relayout(); });
-    height.value_changed().connect([this] { relayout(); });
+    width.value_changed().connect([this] { layout_reveal_button(); });
+    height.value_changed().connect([this] { layout_reveal_button(); });
 
     update_implicit_size();
     update_echo_mode();
-    relayout();
+    layout_reveal_button();
 }
 
 void password_field::update_echo_mode()
@@ -41,7 +41,7 @@ void password_field::update_echo_mode()
     reveal_button_->text = password_visible ? *conceal_text : *reveal_text;
 }
 
-void password_field::relayout()
+void password_field::layout_reveal_button()
 {
     const auto palette = resolved_theme();
     const unit padding = palette.horizontal_padding;
@@ -63,7 +63,7 @@ void password_field::relayout()
 void password_field::on_theme_changed()
 {
     text_field::on_theme_changed();
-    relayout();
+    layout_reveal_button();
 }
 
 } // namespace circle

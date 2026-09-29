@@ -3,6 +3,8 @@
 #include <circle/text.hpp>
 #include <private/gfx.hpp>
 
+#include "private/text_layout.hpp"
+
 #include <include/core/SkCanvas.h>
 #include <include/core/SkFont.h>
 #include <include/core/SkFontMetrics.h>
@@ -10,12 +12,13 @@
 #include <include/core/SkRefCnt.h>
 
 #include <cmath>
-#include <cstring>
+#include <limits>
 
 namespace circle {
 
 namespace {
 
+<<<<<<< HEAD
 runtime* owner_runtime(text& value)
 {
     if (auto* owner = value.scene())
@@ -25,19 +28,22 @@ runtime* owner_runtime(text& value)
 
 template <typename F>
 void for_each_line(const std::string& str, F&& f)
+=======
+detail::text_wrap to_text_wrap(text::wrap_mode_t mode)
+>>>>>>> 85abb82 (Add multi-line text_edit sharing the editing model with text_input)
 {
-    if (str.empty())
-        return;
-    std::size_t start = 0;
-    while (start <= str.size())
+    switch (mode)
     {
-        const auto end = str.find('\n', start);
-        const auto line_end = (end == std::string::npos) ? str.size() : end;
-        f(str.c_str() + start, line_end - start);
-        if (end == std::string::npos)
-            break;
-        start = end + 1;
+    case text::word_wrap:
+        return detail::text_wrap::word;
+    case text::wrap_anywhere:
+        return detail::text_wrap::anywhere;
+    case text::wrap:
+        return detail::text_wrap::word_or_anywhere;
+    case text::no_wrap:
+        break;
     }
+    return detail::text_wrap::none;
 }
 
 } // namespace
@@ -60,14 +66,23 @@ text::text()
 
 void text::draw(gfx::context ctx)
 {
+<<<<<<< HEAD
     auto* runtime = ctx.runtime_service ? ctx.runtime_service
                                         : owner_runtime(*this);
     if (!runtime || !ctx.canvas || text_width_ == 0 || text_height_ == 0)
+=======
+    if (!runtime::current() || !ctx.canvas || text_width_ == 0 ||
+        text_height_ == 0)
+    {
+>>>>>>> 85abb82 (Add multi-line text_edit sharing the editing model with text_input)
         return;
+    }
 
     gfx::font_context f = runtime->fonts().get(font);
     if (!f.typeface)
+    {
         return;
+    }
 
     const circle::color c = color;
     SkFont skFont(sk_ref_sp(f.typeface), f.size);
@@ -78,8 +93,8 @@ void text::draw(gfx::context ctx)
     const float baseline = -metrics.fAscent;
 
     SkPaint paint;
-    paint.setColor(SkColorSetARGB(gfx::apply_opacity(c.a, ctx.opacity),
-                                  c.r, c.g, c.b));
+    paint.setColor(
+        SkColorSetARGB(gfx::apply_opacity(c.a, ctx.opacity), c.r, c.g, c.b));
     paint.setAntiAlias(true);
 
     const auto& str = *value;
@@ -102,11 +117,15 @@ void text::draw(gfx::context ctx)
                     SkRect::MakeLTRB(0, top, lw, top + thickness), paint);
             };
             if (font.underline)
+            {
                 draw_decoration(y + metrics.fUnderlinePosition,
                                 metrics.fUnderlineThickness);
+            }
             if (font.strikeout)
+            {
                 draw_decoration(y + metrics.fStrikeoutPosition,
                                 metrics.fStrikeoutThickness);
+            }
         }
 
         y += line_height;
@@ -149,76 +168,22 @@ void text::recalculate_size()
         metrics.fDescent - metrics.fAscent + metrics.fLeading;
     const float cap_height = metrics.fDescent - metrics.fAscent;
 
-    const auto& str = *value;
-    const bool wrapping = wrap_mode != no_wrap;
-    const float wrap_width = static_cast<float>(*width);
-
     lines_.clear();
     unit natural_w{};
-
-    for_each_line(str, [&](const char* l, std::size_t len) {
-        const auto line_start = static_cast<std::size_t>(l - str.c_str());
-        const float full_w = skFont.measureText(l, len, SkTextEncoding::kUTF8);
-        if (static_cast<unit>(full_w) > natural_w)
+    if (!value->empty())
+    {
+        detail::text_layout layout;
+        const bool wrapping = wrap_mode != no_wrap;
+        layout.layout(*value, skFont, to_text_wrap(*wrap_mode),
+                      wrapping ? static_cast<float>(*width)
+                               : std::numeric_limits<float>::infinity(),
+                      0);
+        for (const auto& line : layout.lines())
         {
-            natural_w = static_cast<unit>(full_w);
+            lines_.push_back({line.start, line.end - line.start});
         }
-
-        if (!wrapping || full_w <= wrap_width)
-        {
-            lines_.push_back({line_start, len});
-            return;
-        }
-
-        // Greedy word-wrap: pack whole words onto a line, breaking only at
-        // spaces. A single word wider than wrap_width is not split further
-        // and is left to overflow, matching Qt Quick's WordWrap.
-        struct word_span
-        {
-            std::size_t start;
-            std::size_t length;
-        };
-        std::vector<word_span> words;
-        std::size_t i = 0;
-        while (i < len)
-        {
-            while (i < len && l[i] == ' ')
-            {
-                ++i;
-            }
-            const std::size_t start = i;
-            while (i < len && l[i] != ' ')
-            {
-                ++i;
-            }
-            if (i > start)
-            {
-                words.push_back({start, i - start});
-            }
-        }
-        if (words.empty())
-        {
-            lines_.push_back({line_start, len});
-            return;
-        }
-
-        std::size_t cur_start = words.front().start;
-        std::size_t cur_end = cur_start + words.front().length;
-        for (std::size_t w = 1; w < words.size(); ++w)
-        {
-            const std::size_t candidate_end = words[w].start + words[w].length;
-            const float candidate_w =
-                skFont.measureText(l + cur_start, candidate_end - cur_start,
-                                   SkTextEncoding::kUTF8);
-            if (candidate_w > wrap_width)
-            {
-                lines_.push_back({line_start + cur_start, cur_end - cur_start});
-                cur_start = words[w].start;
-            }
-            cur_end = candidate_end;
-        }
-        lines_.push_back({line_start + cur_start, cur_end - cur_start});
-    });
+        natural_w = static_cast<unit>(layout.natural_width());
+    }
 
     text_width_ = natural_w;
     text_height_ =

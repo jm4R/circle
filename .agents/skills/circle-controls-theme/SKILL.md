@@ -23,7 +23,8 @@ item
 │   ├── separator / group_box / tab_bar
 │   └── popup → menu / tool_tip / dialog
 ├── text → label
-└── text_input → text_field → password_field   (QML TextInput → TextField)
+├── text_input → text_field → password_field   (QML TextInput → TextField)
+└── text_edit                                  (QML TextEdit)
 ```
 
 `control::hovered`/`control::pressed` are reactive presentation state. A control is a mouse
@@ -89,10 +90,11 @@ extensions (e.g. `password_field`, `separator`, `open_at()`/`open_below()`,
 
 Corrections already applied and worth knowing as prior art for the same category of fix:
 - `text_field::text` (not `value`) — matches QML naming.
-- The single-line editor is `text_input` (QML TextInput), not `text_edit` — `text_edit` is reserved
-  for a future multi-line QML TextEdit. Its positions are `int` UTF-16 code units like QML, its
-  derived state is read-only observable (`const property<T>&` over a private property), and it
-  has `accepted`/`editing_finished`/`text_edited`.
+- The single-line editor is `text_input` (QML TextInput) and the multi-line one `text_edit` (QML
+  TextEdit, plain text). Both derive from `detail::text_editor`, which owns the shared QML members
+  and editing model; positions are `int` UTF-16 code units like QML and derived state is read-only
+  observable (`const property<T>&` over a private property). Beware that a derived class method
+  named like one of its virtual hooks (`relayout()`, `byte_at()`, ...) silently overrides it.
 - `abstract_button::toggled()`/`spin_box::value_modified()` have no payload; `toggled()` fires
   only for an *interactive* state transition (not a programmatic `checked = true`).
 - Activation is `menu_item::triggered()`, not an indexed signal on `menu`.

@@ -1,0 +1,223 @@
+#pragma once
+
+#include <circle/color.hpp>
+#include <circle/font.hpp>
+#include <circle/geometry.hpp>
+#include <circle/item.hpp>
+#include <circle/reactive/signal.hpp>
+#include <circle/timer.hpp>
+
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace circle::detail {
+
+// Editing model shared by text_input (QML TextInput) and text_edit (QML
+// TextEdit): the members both QML types have, their selection, undo,
+// clipboard, input-method and pointer behavior. Text positions count UTF-16
+// code units like QML; the text itself stays UTF-8. Derived items provide
+// the geometry and painting.
+class text_editor : public item
+{
+public:
+    enum h_alignment_t
+    {
+        align_left,
+        align_right,
+        align_hcenter
+    };
+
+    enum v_alignment_t
+    {
+        align_top,
+        align_bottom,
+        align_vcenter
+    };
+
+    enum selection_mode_t
+    {
+        select_characters,
+        select_words
+    };
+
+public: /*properties*/
+    circle::font font;
+    property<circle::color> color{circle::color{0x000000}};
+    property<circle::color> selection_color{circle::color{0x308cc6}};
+    property<circle::color> selected_text_color{circle::color{0xffffff}};
+    property<std::string> text;
+    property<int> cursor_position{0};
+    property<bool> cursor_visible{false};
+    property<bool> read_only{false};
+    property<h_alignment_t> horizontal_alignment{align_left};
+    property<v_alignment_t> vertical_alignment{align_top};
+    property<bool> select_by_mouse{true};
+    property<selection_mode_t> mouse_selection_mode{select_characters};
+    property<bool> persistent_selection{false};
+    property<bool> active_focus_on_press{true};
+    property<unit> padding{0};
+    property<unit> top_padding{0};
+    property<unit> left_padding{0};
+    property<unit> right_padding{0};
+    property<unit> bottom_padding{0};
+
+    const property<int>& length{length_};
+    const property<int>& selection_start{selection_start_};
+    const property<int>& selection_end{selection_end_};
+    const property<std::string>& selected_text{selected_text_};
+    const property<rect>& cursor_rectangle{cursor_rectangle_};
+    const property<unit>& content_width{content_width_};
+    const property<unit>& content_height{content_height_};
+    const property<bool>& can_undo{can_undo_};
+    const property<bool>& can_redo{can_redo_};
+    // Refreshed when the editor gains focus and after its own clipboard
+    // writes; Circle has no clipboard change notification.
+    const property<bool>& can_paste{can_paste_};
+    const property<bool>& input_method_composing{input_method_composing_};
+    const property<std::string>& preedit_text{preedit_text_};
+
+public: /*signals*/
+    signal<> editing_finished;
+
+public:
+    bool is_mouse_target() const override;
+
+    void clear();
+    void copy();
+    void cut();
+    void paste();
+    void undo();
+    void redo();
+    void deselect();
+    void select(int start, int end);
+    void select_all();
+    void select_word();
+    std::string get_text(int start, int end) const;
+    void insert(int position, const std::string& value);
+    void remove(int start, int end);
+    void move_cursor_selection(int position,
+                               selection_mode_t mode = select_characters);
+    int position_at(float x, float y) const;
+    rect position_to_rectangle(int position) const;
+
+protected:
+    text_editor();
+
+    void on_event(event& ev) override;
+    std::optional<rect> input_method_area() const override;
+
+    // Geometry of the derived item. relayout() measures the content and
+    // publishes content and implicit sizes; the rectangles are local.
+    virtual void invalidate_layout() {}
+    virtual void relayout() = 0;
+    virtual rect caret_rectangle() const = 0;
+    virtual rect byte_rectangle(std::size_t byte) const = 0;
+    virtual std::size_t byte_at(float x, float y) const = 0;
+
+    // Text policy of the derived QML type.
+    virtual std::string normalize_assigned_text(std::string value) const;
+    virtual std::string prepare_insertion(std::string value,
+                                          std::size_t replaced_bytes) const;
+    virtual std::size_t cursor_after_assignment() const;
+    virtual bool reveals_text() const { return true; }
+    virtual bool keyboard_selection_enabled() const { return true; }
+    virtual void select_block_at(std::size_t byte);
+    virtual void before_user_insertion() {}
+    virtual void after_user_edit() {}
+    virtual void on_focus_lost() {}
+
+    // Handles keys common to both editors; returns whether it is accepted.
+    virtual bool handle_key_press(key_event& ev);
+
+    // Layout, cursor rectangle, observable state and repaint, in that order.
+    void refresh();
+    // Cursor rectangle and repaint only, for scrolling without relayout.
+    void refresh_cursor();
+    void insert_user_text(const std::string& value);
+
+    const std::string& current_text() const { return *text; }
+    std::size_t cursor_byte() const { return cursor_; }
+    std::size_t selection_low() const { return std::min(cursor_, anchor_); }
+    std::size_t selection_high() const { return std::max(cursor_, anchor_); }
+    bool has_selection() const { return cursor_ != anchor_; }
+    // Byte offset of the input-method caret inside the preedit text.
+    std::size_t preedit_caret_bytes() const;
+    // Byte range of the selected part of the preedit text.
+    std::pair<std::size_t, std::size_t> preedit_selection_bytes() const;
+    bool caret_painted() const;
+
+    void set_cursor_bytes(std::size_t cursor, std::size_t anchor);
+    void move_cursor(std::size_t cursor, bool extend_selection);
+    std::size_t to_bytes(int position) const;
+    int to_position(std::size_t bytes) const;
+    std::size_t word_start(std::size_t bytes) const;
+    std::size_t word_end(std::size_t bytes) const;
+    std::size_t previous_word(std::size_t bytes) const;
+    std::size_t next_word(std::size_t bytes) const;
+
+private:
+    struct undo_state
+    {
+        std::string text;
+        std::size_t cursor;
+        std::size_t anchor;
+    };
+
+    void on_text_changed();
+    void on_focus_changed(bool focused);
+    void handle_pointer_event(pointer_event& ev);
+    void handle_text_input(const std::string& value);
+
+    void assign_text(std::string value, std::size_t cursor, std::size_t anchor);
+    void replace_bytes(std::size_t start, std::size_t end,
+                       const std::string& value);
+    void remove_selection();
+    void push_undo();
+    void restore(std::vector<undo_state>& from, std::vector<undo_state>& to);
+
+    void set_preedit(const input_method_event& event);
+    void clear_preedit();
+    void sync_state();
+    void refresh_can_paste();
+    void start_caret_blink();
+    void stop_caret_blink();
+
+    property<int> length_{0};
+    property<int> selection_start_{0};
+    property<int> selection_end_{0};
+    property<std::string> selected_text_;
+    property<rect> cursor_rectangle_;
+    property<bool> can_undo_{false};
+    property<bool> can_redo_{false};
+    property<bool> can_paste_{false};
+    property<bool> input_method_composing_{false};
+    property<std::string> preedit_text_;
+
+protected:
+    property<unit> content_width_{0};
+    property<unit> content_height_{0};
+
+private:
+    std::size_t cursor_{0};
+    std::size_t anchor_{0};
+    bool show_caret_{true};
+    bool changing_text_{false};
+    bool syncing_state_{false};
+
+    bool selecting_with_mouse_{false};
+    selection_mode_t drag_mode_{select_characters};
+    std::size_t drag_origin_start_{0};
+    std::size_t drag_origin_end_{0};
+
+    int preedit_selection_start_{};
+    int preedit_selection_length_{};
+    std::vector<undo_state> undo_stack_;
+    std::vector<undo_state> redo_stack_;
+
+    std::unique_ptr<timer> caret_timer_;
+};
+
+} // namespace circle::detail

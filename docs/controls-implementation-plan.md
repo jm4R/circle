@@ -95,7 +95,7 @@ Completed follow-up work:
 
 The next controls remain prioritized as follows:
 
-1. Multi-line `text_edit`/`text_area` (see
+1. Multi-line `text_area` on top of `text_edit` (see
    [text-area-implementation-plan.md](text-area-implementation-plan.md)) and
    validation/error presentation.
 2. Toolbar, message-dialog convenience API, and richer standard button roles.

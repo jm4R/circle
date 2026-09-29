@@ -92,6 +92,7 @@ object
 │   ├── inner_shadow
 │   ├── text
 │   ├── text_input
+│   ├── text_edit
 │   ├── image
 │   ├── border_image
 │   ├── mouse_area
@@ -120,8 +121,8 @@ QML-shaped attached metadata accessor `layout()`
 
 `width` / `height` fall back to `implicit_width` / `implicit_height` when not
 explicitly assigned, mirroring QML. Items that know their natural size
-(`text`, `text_input`, `image`, positioners) set the implicit size; assigning
-`width` / `height` explicitly breaks the fallback.
+(`text`, `text_input`, `text_edit`, `image`, positioners) set the implicit
+size; assigning `width` / `height` explicitly breaks the fallback.
 
 **Signals:** `key_pressed(key_event&)`, `key_released(key_event&)`,
 `visual_changed()` (subtree presentation/content changes, used by effect sources).
@@ -454,75 +455,99 @@ Text label. `\n` in `value` starts a new line regardless of `wrap_mode`.
 | `value` | `string` | text content |
 | `color` | `color` | text color |
 | `font` | `font` | font settings |
-| `wrap_mode` | `wrap_mode_t` | `no_wrap` (default) or `word_wrap` |
+| `wrap_mode` | `wrap_mode_t` | `no_wrap` (default), `word_wrap`, `wrap_anywhere` or `wrap` |
 
 Text measures itself from font metrics and publishes the result as
 `implicit_width` / `implicit_height`. Measuring is **synchronous**: it runs
 immediately from the `value` / `font` / `wrap_mode` change handlers (and from
-`width`'s, when `wrap_mode == word_wrap`), not deferred to `polish()`. It only
+`width`'s, when wrapping), not deferred to `polish()`. It only
 needs the current `runtime::fonts()`, not the render context, so there is nothing to
 gain from deferring it, and the size is always current when read back.
 
 `word_wrap` packs whole words onto a line against the current `width`,
-breaking only at spaces; a single word wider than `width` overflows rather
-than being split (matching Qt Quick's `Text.WordWrap`). `width` itself
+breaking after spaces and tabs; a single word wider than `width` overflows
+rather than being split (matching Qt Quick's `Text.WordWrap`).
+`wrap_anywhere` breaks at any code point, and `wrap` prefers word boundaries
+but splits a word that does not fit on its own line. Line breaking is shared
+with `text_edit` (`src/private/text_layout.*`) and positions glyphs with their
+font advances, exactly as `drawSimpleText` does. `width` itself
 defaults to `implicit_width` (the unwrapped natural width), so wrapping only
 takes effect once something constrains `width` below that — an anchor or an
 explicit assignment.
 
-### `text_input`
+### Editable text: `text_input` and `text_edit`
 
-Single-line editable plain text modeled on QML `TextInput` (the QML
-`TextEdit` counterpart, a multi-line editor, does not exist yet). All text
+`text_input` (QML `TextInput`) is a single-line editor and `text_edit` (QML
+`TextEdit`, plain text only) a multi-line one. Both derive from
+`detail::text_editor`, which holds the members the two QML types share and
+the whole editing model — selection, undo/redo, clipboard, input-method
+preedit, caret blinking and pointer selection. The derived items provide the
+layout, hit-testing and painting through protected virtual hooks. All text
 positions — `cursor_position`, `selection_start`/`selection_end`, `length`
 and the position arguments of the methods — count UTF-16 code units like
 QML; internally the text stays UTF-8 and positions inside a code point snap
 to its start.
 
+Shared properties:
+
 | Property | Type | Description |
 |----------|------|-------------|
-| `text` | `string` | content; assigning it clears undo history and moves the cursor to the end |
+| `text` | `string` | content; assigning it clears undo history |
 | `color`, `selection_color`, `selected_text_color` | `color` | QML defaults: black, highlight blue, white |
 | `font` | `font` | font settings |
 | `cursor_position` | `int` | assigning it clears the selection |
 | `cursor_visible` | `bool` | follows focus unless read-only |
 | `read_only` | `bool` | forbids user edits; selection and copying still work |
-| `echo_mode` | `echo_mode_t` | `normal`, `no_echo`, `password`, `password_echo_on_edit` |
-| `password_character` | `string` | first character masks each code point |
-| `maximum_length` | `int` | `32767`; truncates assigned and typed text |
 | `horizontal_alignment`, `vertical_alignment` | enums | `align_left`, `align_top` by default |
-| `auto_scroll` | `bool` | keeps the cursor visible and clips overflowing text |
 | `select_by_mouse`, `mouse_selection_mode` | `bool`, enum | drag selection by characters or words |
 | `persistent_selection` | `bool` | keeps the selection after focus loss |
 | `active_focus_on_press` | `bool` | a press gives focus |
 | `padding`, `top/left/right/bottom_padding` | `unit` | `padding` assigns all four sides |
 
-Read-only observable properties: `length`, `display_text` (including preedit),
-`selection_start`, `selection_end`, `selected_text`, `cursor_rectangle`
-(local coordinates), `content_width`, `content_height`, `can_undo`,
-`can_redo`, `can_paste` (refreshed on focus and after own clipboard writes,
-because Circle has no clipboard change notification),
-`input_method_composing` and `preedit_text`.
+Shared read-only observable properties: `length`, `selection_start`,
+`selection_end`, `selected_text`, `cursor_rectangle` (local coordinates),
+`content_width`, `content_height`, `can_undo`, `can_redo`, `can_paste`
+(refreshed on focus and after own clipboard writes, because Circle has no
+clipboard change notification), `input_method_composing` and
+`preedit_text`.
 
-**Signals:** `accepted` and `editing_finished` on Enter (the key event itself
-stays unaccepted and propagates to ancestors, as in QML), `editing_finished`
-also on focus loss, and `text_edited` only for user edits (typing, deleting,
-cut/paste/undo keys), never for property assignment or editing methods.
-
-**Methods:** `clear`, `copy`, `cut`, `paste`, `undo`, `redo`, `deselect`,
+Shared methods: `clear`, `copy`, `cut`, `paste`, `undo`, `redo`, `deselect`,
 `select`, `select_all`, `select_word`, `get_text`, `insert`, `remove`,
-`move_cursor_selection`, `ensure_visible`, `position_at` and
-`position_to_rectangle`.
+`move_cursor_selection`, `position_at` and `position_to_rectangle`.
+`editing_finished` is emitted on focus loss. `text_edited`, where present, is
+only emitted for user edits (typing, deleting, cut/paste/undo keys), never
+for property assignment or editing methods.
 
 A press positions the cursor; with `select_by_mouse` a drag selects, Shift
 extends, and `pointer_event::click_count` (the platform's double-click
-detection) selects a word on a double press and everything on a triple press.
-Masked text cannot be copied or cut and word navigation treats it as a single
-word. Validators, input masks, `wrap_mode`, overwrite mode, cursor delegates
-and input-method hints are not implemented.
+detection) selects a word on a double press. Both publish their measured size
+(content plus padding) as `implicit_width` / `implicit_height` synchronously
+from their change handlers.
 
-Like `text`, it publishes its measured size (content plus padding) as
-`implicit_width` / `implicit_height` synchronously from its change handlers.
+`text_input` adds `echo_mode` (`normal`, `no_echo`, `password`,
+`password_echo_on_edit`), `password_character` (its first character masks
+each code point), `maximum_length` (`32767`; truncates assigned and typed
+text), `auto_scroll` (keeps the cursor visible and clips overflowing text),
+read-only `display_text` (including preedit), `ensure_visible()`, and the
+`accepted` and `text_edited` signals. Enter emits `accepted` and
+`editing_finished`; the key event itself stays unaccepted and propagates to
+ancestors, as in QML. Assigning `text` moves the cursor to the end, a triple
+press selects everything, and masked text cannot be copied or cut; word
+navigation treats it as a single word. Validators, input masks, `wrap_mode`,
+overwrite mode, cursor delegates and input-method hints are not implemented.
+
+`text_edit` adds `wrap_mode` (`no_wrap` by default, `word_wrap`,
+`wrap_anywhere`, `wrap`), `tab_stop_distance` (`80`), `select_by_keyboard`
+(`true`), read-only `line_count` and `append()`. Enter inserts a line break
+and Tab a tab character unless read-only; Up/Down keep the preferred column,
+Page Up/Down move by the visible height, Home/End work on the visual line and
+with Ctrl on the whole text. Assigning `text` moves the cursor to the start
+and normalizes CR/CRLF line breaks, and a triple press selects the paragraph.
+`implicit_width` is the unwrapped natural width; wrapping follows `width`
+minus the horizontal padding. Rich text (`text_format`, links, HTML),
+`text_margin`, overwrite mode, cursor delegates and QML `TextEdit.flickable`
+integration are not implemented; scroll a `text_edit` by placing it in a
+`flickable` or `scroll_area`.
 
 ### `image`
 
@@ -842,8 +867,8 @@ Two guards protect that contract from itself:
 
 `positioner` is the one item type that measures itself in `polish()`, copying
 `children_width`/`children_height` into `implicit_width`/`implicit_height`
-rather than binding to them reactively. `text`/`text_input` measure
-synchronously instead (see their sections above) — deferring bought them
+rather than binding to them reactively. `text`/`text_input`/`text_edit`
+measure synchronously instead (see their sections above) — deferring bought them
 nothing, since measuring only needs the current `runtime::fonts()`, not the render
 context.
 
@@ -856,8 +881,8 @@ overflows. Copying once per polish pass, after `cleanup_children()`, breaks
 both problems at the frame boundary instead.
 
 Either way, a positioner still sees its children's *final* size before it
-runs: synchronous measurers (`text`, `text_input`) are already final by the
-time anything polishes at all, and `polish_tree()` walks children before
+runs: synchronous measurers (`text`, `text_input`, `text_edit`) are already
+final by the time anything polishes at all, and `polish_tree()` walks children before
 parents — so a *nested* positioner's own `polish()` (and thus its implicit
 size) is settled before the outer one reads `children_width`/
 `children_height`, regardless of nesting depth.
@@ -1634,9 +1659,10 @@ item
 │       └── dialog
 ├── text
 │   └── label
-└── text_input
-    └── text_field
-        └── password_field
+├── text_input
+│   └── text_field
+│       └── password_field
+└── text_edit
 ```
 
 `control::hovered` and `control::pressed` are reactive presentation states.
@@ -1742,7 +1768,8 @@ The unambiguous corrections already applied are:
 - the former single-line `text_edit` is `text_input`, with the QML TextInput
   member names, UTF-16 positions, read-only observable state and the
   `accepted`, `editing_finished` and `text_edited` signals; `text_field`
-  derives from it instead of wrapping it;
+  derives from it instead of wrapping it, and `text_edit` is now the
+  multi-line QML TextEdit counterpart;
 - `abstract_button::toggled()`, `spin_box::value_modified()`, and
   `double_spin_box::value_modified()` have no payload, and `toggled()` is emitted
   only for an interactive state transition;

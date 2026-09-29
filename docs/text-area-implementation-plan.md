@@ -232,8 +232,9 @@ Zmiana łamie API, stąd osobny PR.
 
 ## 5. Stan
 
-- **Zrobione:** etap 0 (`text_edit` → `text_input`), etap 2 (API `TextInput`) i etap 7
-  (`text_field : text_input`, `password_field` bez `editor()`), a z etapu 1 `page_up`/`page_down`
-  w `key_code`.
-- **Do zrobienia:** reszta etapu 1 (`text_layout`, wydzielenie wspólnej logiki edycji z
-  `text_input`) oraz etapy 3–6.
+- **Zrobione:** etapy 0, 1, 2, 3 i 7.
+  - Wspólna logika edycji trafiła do bazowej klasy `detail::text_editor` (zamiast kompozycji z
+    etapu 1.2), bo razem z nią wspólne są publiczne składowe QML; `text_input` i `text_edit`
+    implementują tylko układ, rysowanie i klawisze specyficzne dla siebie.
+  - `src/private/text_layout.*` łamie linie dla `text` i `text_edit` i mierzy advance'y glifów.
+- **Do zrobienia:** etapy 4–6 (`text_area`, przewijanie, przykład i dokumentacja).

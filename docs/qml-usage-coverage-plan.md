@@ -29,9 +29,9 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 | Rectangle | `rectangle` | **ready** for the used visual primitive subset. |
 | Image | `image` | **partial**: synchronous loading and a smaller fill/cache/status API. |
 | BorderImage | `border_image` | **partial**: nine-slice source, per-axis `stretch`/`repeat`/`round` tiling and synchronous loading exist; async/cache/mirror/status/progress do not, matching `image`'s gaps. |
-| Text | `text` | **partial**: rendering and wrapping exist, but the public property is still `value`, not QML `text`. |
+| Text | `text` | **partial**: rendering and the four wrap modes exist, but the public property is still `value`, not QML `text`. |
 | TextInput | `text_input` | **partial**: QML member names and UTF-16 positions, selection, mouse/word selection, clipboard, undo, all echo modes, maximum length, alignment, padding, auto-scroll and the `accepted`/`editing_finished`/`text_edited` signals exist; validators, input masks, `wrap_mode`, overwrite mode and cursor delegates do not. |
-| TextEdit | — | **missing**: multi-line plain-text editor; planned in [text-area-implementation-plan.md](text-area-implementation-plan.md). |
+| TextEdit | `text_edit` | **partial**: plain-text multi-line editing shares the TextInput editing model and adds the four wrap modes, tab stops, line navigation, `line_count`, `select_by_keyboard` and `append()`; rich text, `text_margin`, overwrite mode, cursor delegates and `TextEdit.flickable` do not exist. |
 | MouseArea | `mouse_area` | **partial**: click/hover/press basics exist; button masks, drag and richer pointer signals do not. |
 | Flickable | `flickable` | **partial**: scrolling and clipping exist; bounds behavior, velocity/flick physics and transform-correct deltas remain gaps. |
 | Row, Column | `row`, `column` | **ready** for basic positioner behavior; transition and RTL APIs are missing. |
