@@ -1,6 +1,6 @@
 ---
 name: circle-effects-gpu
-description: Reference for Circle's visual effects (item.layer, shader_effect_source, multi_effect, glow, rectangular_glow, inner_shadow, rectangular_shadow), the Skia Ganesh/OpenGL/WebGL vs raster rendering backend (CIRCLE_RENDERER selection, texture/device lifetime, DPR, recovery), and the application/window render-loop modes (reactive vs continuous, request_continuous_render). Use this skill whenever you add a shadow/glow/blur/mask effect, capture an item into a texture or layer, touch anything under src/private/gfx.*, debug GPU vs raster rendering differences, investigate why a window keeps rendering every frame (or doesn't update at all), or work with window::snapshot()/CIRCLE_RENDERER/hardware acceleration.
+description: Reference for Circle's visual effects, layer/source capture, Skia Ganesh/OpenGL/WebGL versus raster backends, GPU resource lifetime, DPR/recovery, snapshots and application/window render-loop modes. Use this skill for effects, `item.layer`, `shader_effect_source`, GPU/raster differences, `src/private/gfx.*`, `window::snapshot()`, `CIRCLE_RENDERER`, hardware diagnostics or browser/native frame scheduling. For embedding Circle in a foreign loop or borrowed context, also use `circle-external-hosting`.
 ---
 
 # Circle effects, layers, and GPU rendering
@@ -8,7 +8,9 @@ description: Reference for Circle's visual effects (item.layer, shader_effect_so
 Full references: [docs/effects.md](../../../docs/effects.md) (public API, Qt correspondence,
 cache architecture), [docs/gpu-rendering.md](../../../docs/gpu-rendering.md) (backend selection,
 resource lifetime, recovery), [docs/rendering-architecture.md](../../../docs/rendering-architecture.md)
-(event loop / render-loop modes), and
+(event loop / render-loop modes),
+[docs/external-framework-integration.md](../../../docs/external-framework-integration.md)
+(borrowed contexts and host ownership), and
 [docs/architecture.md §2 "Layers and source effects"](../../../docs/architecture.md) for how this
 connects to the base `item` render pipeline (`circle-item-tree`).
 
@@ -84,14 +86,20 @@ APIs are identical on both — write effect code without branching on backend.
 - Each offscreen allocation is capped at 16384 px/dimension and 16,777,216 px total; oversized
   requests render empty rather than erroring loudly — validate effect geometry against this if a
   new effect can produce very large capture rects (e.g. large blur padding on a large source).
-- `window::snapshot()` is the correct way to read back a frame for tests/screenshots — it
-  captures offscreen via the active backend rather than reading an undefined swapped-out back
-  buffer. Use `gfx::texture::read_pixels()` for a backend-neutral RGBA buffer. Don't call
-  `SDL_RenderReadPixels`/similar directly on a live-presentation window.
+- Zero-argument `window::snapshot()` is the correct backend-aware frame capture for
+  tests/screenshots. The explicit `snapshot(dpr, options)` overload delegates to the CPU-backed
+  `scene::snapshot()` contract. Both are observational: they do not consume a pending
+  presentation or emit `frame_rendered`. Use `gfx::texture::read_pixels()` for a backend-neutral
+  RGBA buffer; do not read an undefined swapped-out presentation buffer directly.
 - On native GPU mode, the shared `render_device` owns a hidden SDL resource window, so snapshots
   can outlive presentation windows until device shutdown. Under Emscripten there is no hidden
   resource window: the WebGL device is anchored to the sole canvas-backed window and is shut down
   before that window.
+- A foreign native GL/GLES context uses `external_opengl_device` and
+  `external_opengl_target`; it never goes through `CIRCLE_RENDERER` fallback. Device identity is
+  part of every layer/effect cache key. Invalidate and destroy the wrapper on its construction
+  thread before the host context and callback data disappear. Use `circle-external-hosting` for
+  the full host-loop and shutdown contract.
 
 ## Render-loop modes (application/window)
 
@@ -116,6 +124,11 @@ RAF callback and does not return. Every RAF polls SDL; reactive mode draws only 
 while continuous mode emits `before_frame` and redraws the sole window. Browser RAF remains the
 scheduler even with `set_vsync(false)`. `quit()` cancels the loop, stops timers, and schedules a
 forced runtime exit.
+
+Keep RAF restoration immediately after SDL event polling and before `runtime::advance()`. SDL's
+raster initialization can switch Emscripten to `setTimeout`; a deterministic runtime callback may
+run in that same frame, so restoring RAF later lets the callback observe and preserve the wrong
+scheduler.
 
 Property changes mark the scene pending (`item::redraw()` → `scene::request_update()`, which
 emits `update_requested` once per clean → pending transition), so a batch of changes coalesces

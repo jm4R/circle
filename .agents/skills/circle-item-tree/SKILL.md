@@ -1,6 +1,6 @@
 ---
 name: circle-item-tree
-description: Reference for Circle's `item` base class — the visual tree node every UI element derives from — covering tree management (add/insert/insert_after), child-notification signals, the deferred `polish()`/`set_polish_needed()` work-scheduling contract, the render pipeline (render/render_content/render_source/draw/texture), transform math (scale/rotation/transform_origin), opacity compositing, and hit-testing (to_local/to_children_space/map_to_local/find_mouse_target). Use this skill whenever you subclass `item`, add children to the visual tree, implement or override `draw()`/`render_content()`, need geometry to be current before it would naturally settle, or debug why a change isn't reflected on screen until the next frame.
+description: Reference for Circle's `item` base class — the visual tree node every UI element derives from — covering tree and scene association, ownership, scene-local deferred `polish()` work, invalidation, rendering, transforms, opacity and hit-testing. Use this skill whenever you subclass `item`, add or move children, implement `draw()`/`render_content()`, schedule polish, depend on `item::scene()`/`window()`, or debug stale geometry or repaint behavior.
 ---
 
 # Circle item tree
@@ -34,6 +34,19 @@ interpret what happened:
 This is why layout logic lives in `positioner` (see `circle-layout`) rather than in `item`
 itself: `item` has no `reposition()` and no opinion about what `visible` means to anyone.
 
+## Scene association and invalidation
+
+- `item::scene()` follows the parent chain to a `scene_content_item`. It is the canonical host
+  association for focus, overlay, polish and invalidation.
+- `item::window()` is only a convenience query for an SDL-backed scene. It returns `nullptr` for
+  unattached, offscreen and externally hosted trees; core item/control behavior must use
+  `scene()` instead of treating a window as proof that the item is active.
+- Moving a subtree between scenes detaches scene-owned focus, hover, pointer grabs and queued
+  polish from the old scene. Do not cache a scene or window pointer across reparenting.
+- `redraw()` increments the content revision and propagates visual invalidation through parents.
+  At the scene root it calls `scene::request_update()`, whose clean-to-pending signal is
+  coalesced for the host scheduler.
+
 ## Deferred work: `polish()`
 
 A generic once-per-frame hook (Qt's `polish()`/`updatePolish()` equivalent). **Reach for this
@@ -41,18 +54,18 @@ instead of doing expensive or order-sensitive work synchronously from a property
 handler** whenever the work needs the *final* state of a subtree for the frame, not a
 mid-cascade intermediate value.
 
-- `set_polish_needed()` — arms `polish()` to run before the next render, via a shared,
-  process-wide worklist.
+- `set_polish_needed()` — arms `polish()` to run before the next render. An attached item is
+  queued only in its owning scene; an unattached tree keeps the flag locally until explicit
+  `polish_tree()` or later attachment.
 - `polish()` — protected virtual, runs at most once per request.
 - `ensure_polished()` — flush *now*, compacting the child list first (so `polish()` never sees
   null slots). `render()` and `find_mouse_target()` already call this as a safety net for items
   reached outside a normal `polish_tree()` pass. Call it explicitly only when you need geometry
   that must be correct *right now*, without waiting for a render — as tests do.
-- `polish_tree()` — flushes a whole subtree **children-first** (`window::redraw()` calls
-  `content_item->polish_tree()` before rendering), so a child's size is published before a parent
-  that derives its own size from it runs. Whatever is still armed after that sweep (a sibling
-  rescheduling a sibling, not an ancestor still being walked) drains from the worklist, calling
-  `ensure_polished()` on each entry until empty or an iteration cap gives up.
+- `polish_tree()` — flushes a whole subtree **children-first**, so a child's size is published
+  before a parent that derives its own size from it runs. `scene::render()` invokes it on the
+  private scene root and then drains only that scene's tracked queue. For an unattached tree it
+  repeats local sweeps until settled or an iteration cap gives up.
 
 **Why deferral matters for destruction handling:** `before_destroyed` fires while the dying
 child is still present and non-null in `children_` — acting immediately would mean anchoring to
@@ -80,7 +93,7 @@ you'll likely also need if your `polish()` itself changes children's geometry.
 - `draw(ctx)` — the real per-item paint hook; no-op in base `item`, override this for a new
   visual leaf type.
 - `invalidate()` — clears cached render state; `redraw()` bumps the content revision, emits
-  `visual_changed`, and propagates to ancestors/window. Call `redraw_on(props...)` in a
+  `visual_changed`, and propagates to ancestors/scene. Call `redraw_on(props...)` in a
   constructor to wire "these properties changing should invalidate + redraw" without writing the
   boilerplate by hand.
 
@@ -115,9 +128,9 @@ extra bookkeeping:
   item's box into the space its children's `x`/`y` live in. Override this (as `flickable` does,
   adding `content_x`/`content_y`) if your item offsets its children's visual position without
   changing their stored `x`/`y` — otherwise hit-testing and rendering will disagree.
-- `map_to_local(device_x, device_y)` (public) — walks the `parent` chain composing the two
-  primitives above; use this instead of manual pixel arithmetic whenever you need to convert a
-  raw device/window point into an item's local coordinates (as `text_edit` does for click→cursor
+- `map_to_local(scene_x, scene_y)` (public) — walks the `parent` chain composing the two
+  primitives above; use this instead of manual arithmetic whenever you need to convert a
+  scene-space point into an item's local coordinates (as `text_edit` does for click→cursor
   and `scroll_bar` does for thumb dragging).
 - `find_mouse_target()` — top-down recursion using the same two primitives.
 

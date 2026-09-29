@@ -60,8 +60,10 @@ windows or assume `app`-level global state for styling.
 
 ## Overlay and popups
 
-A window renders a private scene root with two full-size children: `content_item` (normal
-application content) and `overlay` (rendered last, hit-tested first). `item::map_to_window()` is
+A `scene` (every `window` is one) renders a private root with two full-size children:
+`content_item` (normal application content) and `overlay` (rendered last, hit-tested first).
+Controls must reach theme, overlay, focus and text input through `item::scene()`, never
+`item::window()`, which is `nullptr` for offscreen scenes. `item::map_to_scene()` is
 the inverse of `map_to_local()`, including ancestor transforms and flickable scroll offsets — use
 it when a popup needs to leave a clipped subtree without changing its visual anchor point.
 
