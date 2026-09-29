@@ -930,8 +930,11 @@ audit on 2026-09-29, produced:
 - full WASM debug build: complete, including the WASM smoke executable and all
   examples. The final audit also removed a Clang/Emscripten overload ambiguity
   between `window::snapshot()` and `scene::snapshot()`;
-- browser execution was not available because Chromium was not installed, so
-  no WASM test is registered with CTest in this environment.
+- browser smoke tests in headless Chromium: **2/2 passed** (`opengl` and
+  `raster`) after reconfiguring a build cache that predated the Chromium
+  install. The first run exposed a raster-mode regression: a runtime timer could
+  fire in the first frame while SDL had switched the main loop to `setTimeout`;
+  `process_frame()` now restores RAF timing before runtime callbacks.
 
 ## 10. Error handling and diagnostics
 

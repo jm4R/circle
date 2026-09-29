@@ -11,8 +11,8 @@ Wszystkie znaleziska z pięciu rund review są rozwiązane. Zestaw testów przec
 (**259/259**, łącznie z oboma testami GPU i smoke testami przykładów `offscreen` i
 `external-sdl-host`). Zmiany zachowania mają testy regresyjne z jednym wyjątkiem: zakończenie
 procesu przy niszczeniu `external_opengl_device` na obcym wątku nie ma testu (wymagałoby
-osobnego procesu z kontekstem GL). Pełny build WASM przechodzi, łącznie z kompilacją smoke
-testu i przykładów; test przeglądarkowy nie jest zarejestrowany bez Chromium.
+osobnego procesu z kontekstem GL). Pełny build WASM przechodzi, a oba przeglądarkowe smoke
+testy (`opengl` i `raster`) przechodzą w headless Chromium.
 
 ## Runda 1: regresje i luki w kontrakcie hosta
 
@@ -77,8 +77,19 @@ Deklaracja o pełnym pokryciu testami została skorygowana (patrz „Stan końco
 | `29d6d06` Disambiguate window snapshot overloads | Usunięta niejednoznaczność Clanga/Emscripten między `window::snapshot()` i odziedziczonym `scene::snapshot()` z argumentami domyślnymi. `window` jawnie deklaruje oba warianty, a overload z DPR/opcjami deleguje do sceny. Test okna sprawdza oba wywołania i zachowanie oczekującej prezentacji. |
 
 Końcowa weryfikacja obejmuje natywny build debug, **257/257** testów bez etykiety GPU,
-**2/2** testy z etykietą GPU oraz pełny build `wasm-debug`. Przeglądarkowy smoke test nie
-został uruchomiony, ponieważ w środowisku nie ma Chromium.
+**2/2** testy z etykietą GPU oraz pełny build `wasm-debug`.
+
+## Runda 6: test przeglądarkowy
+
+Chromium był zainstalowany, ale cache `build/wasm-debug` pochodził z konfiguracji, w której go
+nie znaleziono (`CIRCLE_WASM_TEST_BROWSER-NOTFOUND`), więc CTest nie rejestrował testów.
+Rekonfiguracja je zarejestrowała, a pierwszy przebieg wykrył regresję:
+
+| Commit | Zmiana |
+|---|---|
+| `4e30dfd` Restore RAF timing before runtime callbacks | W trybie raster SDL przy pierwszym pobraniu zdarzeń przełącza pętlę Emscripten na `setTimeout`. Wcześniej timery SDL przychodziły asynchronicznie, więc nie mogły działać w tej klatce. Deterministyczny runtime może wywołać timer już w pierwszej klatce, zanim `exec()` przywracało RAF. Przywracanie RAF przeniesiono do `process_frame()`, zaraz po pobraniu zdarzeń, przed `advance()`. |
+
+Oba smoke testy przeglądarkowe przechodzą (5 kolejnych przebiegów), natywny zestaw 259/259.
 
 ## Zmiany kontraktu dla integratorów
 
@@ -106,3 +117,4 @@ został uruchomiony, ponieważ w środowisku nie ma Chromium.
 - Tylko natywny OpenGL/OpenGL ES; bez borrowed WebGL, Vulkan, Metal, Direct3D i eksportu
   natywnych tekstur.
 - Testy GPU i przeglądarkowe pozostają opcjonalne tam, gdzie brakuje wyświetlacza lub Chromium.
+  Po instalacji Chromium trzeba zrekonfigurować `build/wasm-*`, bo `ctest` nie odświeża cache.
