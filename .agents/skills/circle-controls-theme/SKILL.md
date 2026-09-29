@@ -19,11 +19,11 @@ item
 │   │   ├── button / check_box / radio_button / switch_control
 │   │   ├── menu_item
 │   │   └── tab_button
-│   ├── text_field → password_field
 │   ├── slider / progress_bar / spin_box / combo_box
 │   ├── separator / group_box / tab_bar
 │   └── popup → menu / tool_tip / dialog
-└── text → label
+├── text → label
+└── text_input → text_field → password_field   (QML TextInput → TextField)
 ```
 
 `control::hovered`/`control::pressed` are reactive presentation state. A control is a mouse
@@ -34,8 +34,11 @@ release *inside* the control, or Space/Enter while focused; a release outside ca
 this pattern rather than inventing new activation semantics for a new control.
 
 The default controls paint directly through Skia; they don't build hidden rectangle/text
-subtrees except where composition genuinely adds behavior (`text_field`, `password_field`,
-`spin_box`, `group_box`, and the overlay controls own real child items). Don't reach for a hidden
+subtrees except where composition genuinely adds behavior (`password_field`, `spin_box`,
+`group_box`, and the overlay controls own real child items). `text_field` is not a `control`: like
+QML, it inherits `text_input` and paints its background before the inherited text, so its
+theme-derived defaults (color, padding, font size) are tracked so explicit assignments survive
+theme changes. Don't reach for a hidden
 `rectangle` child to render a new control's background if a direct `draw()` override is enough —
 that's the established pattern here.
 
@@ -86,6 +89,10 @@ extensions (e.g. `password_field`, `separator`, `open_at()`/`open_below()`,
 
 Corrections already applied and worth knowing as prior art for the same category of fix:
 - `text_field::text` (not `value`) — matches QML naming.
+- The single-line editor is `text_input` (QML TextInput), not `text_edit` — `text_edit` is reserved
+  for a future multi-line QML TextEdit. Its positions are `int` UTF-16 code units like QML, its
+  derived state is read-only observable (`const property<T>&` over a private property), and it
+  has `accepted`/`editing_finished`/`text_edited`.
 - `abstract_button::toggled()`/`spin_box::value_modified()` have no payload; `toggled()` fires
   only for an *interactive* state transition (not a programmatic `checked = true`).
 - Activation is `menu_item::triggered()`, not an indexed signal on `menu`.
@@ -97,15 +104,15 @@ Corrections already applied and worth knowing as prior art for the same category
 If you're touching one of these areas, read the corresponding numbered item in architecture.md
 §"QML API compatibility and unresolved design decisions" *before* changing the public surface —
 each has an architectural prerequisite that must land first (a `read_only_property<T>` type,
-`text_item`/`text_edit_item` renames to free up the `text` member name, a `close_policy` bitmask,
+a `text_item` rename to free up the `text` member name, a `close_policy` bitmask,
 a `container` base for `tab_bar`, etc.). Don't casually rename e.g. `radio_button::group` or add
 ad-hoc read-only-looking properties without checking whether this list already specifies the
 intended replacement shape:
 
 1. `property<T>` is publicly assignable everywhere, but QML exposes members like
    `Control.hovered`, `Slider.position`, `ComboBox.currentText` as read-only.
-2. `text::value`/`text_edit::value`/`label` are known incompatibilities (QML wants `text`, but
-   C++ can't declare a member with the class's own name yet).
+2. `text::value`/`label` are known incompatibilities (QML wants `text`, but C++ can't declare a
+   member with the class's own name yet). Other classes can and do use `text`.
 3. Properties and signals sharing a QML name (`Popup.opened` property + `opened()` signal,
    `AbstractButton.pressed` state + `pressed()` signal) have no native spelling decided yet.
 4. `radio_button::group` (string-based) is provisional pending a real `button_group` object.

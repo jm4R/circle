@@ -50,6 +50,7 @@ add_executable(circle-test
     theme_test.cpp
     value_controls_test.cpp
     text_field_test.cpp
+    text_input_test.cpp
     main_test.cpp
 )
 

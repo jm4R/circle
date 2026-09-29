@@ -64,6 +64,7 @@ pointer_event pointer_from_mouse_button(const SDL_MouseButtonEvent& source)
     result.buttons = static_cast<mouse_buttons>(pressed);
     result.modifiers = current_modifiers();
     result.pressure = result.type == pointer_event_type::press ? 1.0f : 0.0f;
+    result.click_count = source.clicks;
     result.timestamp = source.timestamp;
     return result;
 }

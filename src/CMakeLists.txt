@@ -100,7 +100,7 @@ add_library(circle-core ${circle_library_type}
     controls/separator.cpp
     text.cpp
     controls/label.cpp
-    text_edit.cpp
+    text_input.cpp
     controls/text_field.cpp
     theme.cpp
     timer.cpp
@@ -197,7 +197,7 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/screen.hpp
     ${circle_include_dir}/text.hpp
     ${circle_include_dir}/controls/label.hpp
-    ${circle_include_dir}/text_edit.hpp
+    ${circle_include_dir}/text_input.hpp
     ${circle_include_dir}/controls/text_field.hpp
     ${circle_include_dir}/theme.hpp
     ${circle_include_dir}/timer.hpp

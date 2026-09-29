@@ -313,7 +313,7 @@ TEST_CASE("a child measured during polish is accounted for in the same pass")
     r->add(a);
 
     // polish_tree() polishes a before r, so the size a discovers about itself
-    // (as text and text_edit do) is already visible to the row.
+    // (as text and text_input do) is already visible to the row.
     r->polish_tree();
     REQUIRE(a->width == 50);
     REQUIRE(r->width == 50);

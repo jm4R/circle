@@ -22,8 +22,8 @@ compose existing items for complex content.
   copy either value, change selected fields, and assign it to a window.
 - `control` provides the common hovered, pressed, focus, enabled, and theme
   plumbing. `abstract_button` adds activation and checked-state behavior.
-- Default controls paint with Skia. `text_field` composes the existing
-  `text_edit`, preserving its selection, undo, clipboard, and UTF-8 behavior.
+- Default controls paint with Skia. `text_field` derives from `text_input`,
+  as QML `TextField` derives from `TextInput`.
 - Theme lookup is dynamic. A control moved between windows immediately adopts
   its new window's theme.
 
@@ -53,9 +53,8 @@ global theme so independent windows can have different appearances.
 
 ### 2. Text input
 
-1. Add a themed `text_field` that embeds `text_edit`.
-2. Expose value, placeholder, read-only state, and `editing_finished` while
-   keeping the underlying editor available for advanced selection operations.
+1. Add a themed `text_field` on top of `text_input`.
+2. Expose the TextInput surface directly, plus placeholder and hover state.
 3. Test value synchronization, placeholder state, focus delegation, read-only
    behavior, and theme geometry.
 
@@ -96,7 +95,9 @@ Completed follow-up work:
 
 The next controls remain prioritized as follows:
 
-1. Multi-line `text_area` and validation/error presentation.
+1. Multi-line `text_edit`/`text_area` (see
+   [text-area-implementation-plan.md](text-area-implementation-plan.md)) and
+   validation/error presentation.
 2. Toolbar, message-dialog convenience API, and richer standard button roles.
 3. Accessibility roles/actions, mnemonic labels, and full Tab/Shift+Tab focus
    traversal.

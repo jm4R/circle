@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL_stdinc.h>
 
+#include <algorithm>
 #include <cctype>
 
 namespace circle::utf8 {
@@ -67,6 +68,41 @@ std::string sanitize(const std::string& input)
         }
     }
     return out;
+}
+
+int utf16_length(const std::string& s, std::size_t byte_end)
+{
+    byte_end = std::min(byte_end, s.size());
+    int units{};
+    for (std::size_t offset{}; offset < byte_end;)
+    {
+        const auto next = next_codepoint(s, offset);
+        if (next > byte_end)
+            break;
+        units += decode_codepoint(s, offset) > 0xffff ? 2 : 1;
+        offset = next;
+    }
+    return units;
+}
+
+int utf16_length(const std::string& s)
+{
+    return utf16_length(s, s.size());
+}
+
+std::size_t byte_offset_for_utf16(const std::string& s, int position)
+{
+    std::size_t offset{};
+    int units{};
+    while (offset < s.size())
+    {
+        const int width = decode_codepoint(s, offset) > 0xffff ? 2 : 1;
+        if (units + width > position)
+            break;
+        units += width;
+        offset = next_codepoint(s, offset);
+    }
+    return offset;
 }
 
 } // namespace circle::utf8

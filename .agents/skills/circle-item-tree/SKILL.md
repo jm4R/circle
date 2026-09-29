@@ -130,7 +130,7 @@ extra bookkeeping:
   changing their stored `x`/`y` — otherwise hit-testing and rendering will disagree.
 - `map_to_local(scene_x, scene_y)` (public) — walks the `parent` chain composing the two
   primitives above; use this instead of manual arithmetic whenever you need to convert a
-  scene-space point into an item's local coordinates (as `text_edit` does for click→cursor
+  scene-space point into an item's local coordinates (as `text_input` does for click→cursor
   and `scroll_bar` does for thumb dragging).
 - `find_mouse_target()` — top-down recursion using the same two primitives.
 

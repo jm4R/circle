@@ -37,8 +37,7 @@ password_field::password_field()
 
 void password_field::update_echo_mode()
 {
-    editor()->echo_mode = password_visible ? text_edit::normal_echo
-                                           : text_edit::password_echo;
+    echo_mode = password_visible ? normal : password;
     reveal_button_->text = password_visible ? *conceal_text : *reveal_text;
 }
 
@@ -48,7 +47,7 @@ void password_field::relayout()
     const unit padding = palette.horizontal_padding;
     if (!reveal_button_visible)
     {
-        editor()->width = std::max(unit{0}, *width - padding * 2);
+        right_padding = padding;
         return;
     }
 
@@ -58,15 +57,7 @@ void password_field::relayout()
     reveal_button_->y = 2;
     reveal_button_->width = button_width;
     reveal_button_->height = std::max(unit{0}, *height - 4);
-    editor()->width = std::max(
-        unit{0}, *width - button_width - padding * 2 - palette.item_spacing);
-}
-
-void password_field::update_implicit_size()
-{
-    const auto palette = resolved_theme();
-    implicit_width = 220;
-    implicit_height = palette.control_height;
+    right_padding = button_width + padding + palette.item_spacing;
 }
 
 void password_field::on_theme_changed()

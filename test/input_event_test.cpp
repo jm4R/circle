@@ -6,7 +6,7 @@
 #include <circle/scene.hpp>
 #include <circle/sdl_input_adapter.hpp>
 #include <circle/tap_handler.hpp>
-#include <circle/text_edit.hpp>
+#include <circle/text_input.hpp>
 
 #include <catch2/catch.hpp>
 
@@ -439,18 +439,18 @@ TEST_CASE("Consumed pointer sequences stay accepted while dragging",
         send(pointer_event_type::move, {10, 10}, mouse_buttons::left));
 }
 
-TEST_CASE("Text edit displays preedit and publishes the IME candidate area",
+TEST_CASE("Text input displays preedit and publishes the IME candidate area",
           "[input][ime]")
 {
     runtime host_runtime;
     input_service_scene view{200, 100};
     raster_target target{200, 100};
-    auto editor = view.content_item->add<text_edit>();
+    auto editor = view.content_item->add<text_input>();
     editor->x = 10;
     editor->y = 20;
     editor->width = 150;
     editor->height = 32;
-    editor->value = "ab";
+    editor->text = "ab";
     editor->cursor_position = 1;
     editor->focus = true;
     REQUIRE(view.starts == 1);
@@ -462,8 +462,8 @@ TEST_CASE("Text edit displays preedit and publishes the IME candidate area",
 
     input_method_event composition{"żą", 1, 1};
     view.send_input_method_event(composition);
-    REQUIRE(editor->preedit_text() == "żą");
-    REQUIRE(editor->input_method_composing());
+    REQUIRE(editor->preedit_text == "żą");
+    REQUIRE(editor->input_method_composing);
     REQUIRE(view.render(target) == render_result::rendered);
     REQUIRE(view.input_area.x > 10.0f);
     REQUIRE(view.input_area.y >= 20.0f);
@@ -480,8 +480,8 @@ TEST_CASE("Text edit displays preedit and publishes the IME candidate area",
 
     text_input_event committed{"ż"};
     view.send_text_input_event(committed);
-    REQUIRE(editor->value == "ażb");
-    REQUIRE_FALSE(editor->input_method_composing());
+    REQUIRE(editor->text == "ażb");
+    REQUIRE_FALSE(editor->input_method_composing);
     editor->focus = false;
     REQUIRE(view.stops == 1);
 }
@@ -492,8 +492,8 @@ TEST_CASE("A new text-input session republishes an unchanged IME area",
     runtime host_runtime;
     input_service_scene view{200, 100};
     raster_target target{200, 100};
-    auto first = view.content_item->add<text_edit>();
-    auto second = view.content_item->add<text_edit>();
+    auto first = view.content_item->add<text_input>();
+    auto second = view.content_item->add<text_input>();
     for (auto* editor : {first.get(), second.get()})
     {
         editor->width = 150;
@@ -511,14 +511,14 @@ TEST_CASE("A new text-input session republishes an unchanged IME area",
     REQUIRE(view.area_updates == 2);
 }
 
-TEST_CASE("Text edit uses scene clipboard services", "[input][clipboard]")
+TEST_CASE("Text input uses scene clipboard services", "[input][clipboard]")
 {
     runtime host_runtime;
     input_service_scene view{200, 100};
-    auto editor = view.content_item->add<text_edit>();
+    auto editor = view.content_item->add<text_input>();
     editor->width = 150;
     editor->height = 32;
-    editor->value = "copy me";
+    editor->text = "copy me";
     editor->focus = true;
     editor->select_all();
 
@@ -530,14 +530,14 @@ TEST_CASE("Text edit uses scene clipboard services", "[input][clipboard]")
     REQUIRE(copy.accepted);
     REQUIRE(view.clipboard == "copy me");
 
-    editor->value = "";
+    editor->text = "";
     key_event paste;
     paste.type = key_event_type::press;
     paste.key = key_code::v;
     paste.modifiers = key_modifiers::control;
     view.send_key_event(paste);
     REQUIRE(paste.accepted);
-    REQUIRE(editor->value == "copy me");
+    REQUIRE(editor->text == "copy me");
 }
 
 TEST_CASE("SDL adapter copies and normalizes input payloads", "[input][sdl]")
@@ -549,6 +549,7 @@ TEST_CASE("SDL adapter copies and normalizes input payloads", "[input][sdl]")
     source.button.button = SDL_BUTTON_LEFT;
     source.button.x = 12.5f;
     source.button.y = 18.0f;
+    source.button.clicks = 2;
     source.button.timestamp = 99;
 
     auto translated = to_circle_event(source);
@@ -558,6 +559,7 @@ TEST_CASE("SDL adapter copies and normalizes input payloads", "[input][sdl]")
     REQUIRE(translated.pointer.position == (point{12.5f, 18.0f}));
     REQUIRE(translated.pointer.button == mouse_button::left);
     REQUIRE(translated.pointer.buttons == mouse_buttons::left);
+    REQUIRE(translated.pointer.click_count == 2);
     REQUIRE(translated.pointer.timestamp == 99);
     REQUIRE(sdl_input_window_id(source) == 42);
 
