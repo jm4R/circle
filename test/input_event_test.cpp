@@ -365,6 +365,31 @@ TEST_CASE("Text edit displays preedit and publishes the IME candidate area",
     REQUIRE(view.stops == 1);
 }
 
+TEST_CASE("A new text-input session republishes an unchanged IME area",
+          "[input][ime]")
+{
+    runtime host_runtime;
+    input_service_scene view{200, 100};
+    raster_target target{200, 100};
+    auto first = view.content_item->add<text_edit>();
+    auto second = view.content_item->add<text_edit>();
+    for (auto* editor : {first.get(), second.get()})
+    {
+        editor->width = 150;
+        editor->height = 32;
+    }
+
+    first->focus = true;
+    REQUIRE(view.render(target) == render_result::rendered);
+    REQUIRE(view.area_updates == 1);
+
+    second->focus = true;
+    REQUIRE(view.render(target) == render_result::rendered);
+    REQUIRE(view.area_updates == 2);
+    REQUIRE(view.render(target) == render_result::rendered);
+    REQUIRE(view.area_updates == 2);
+}
+
 TEST_CASE("Text edit uses scene clipboard services", "[input][clipboard]")
 {
     runtime host_runtime;

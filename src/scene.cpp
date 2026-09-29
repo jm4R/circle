@@ -685,6 +685,8 @@ void scene::set_focus(item* new_focus)
     }
     auto old = std::exchange(
         focused_item_, new_focus ? item::tracking_from(new_focus) : item_ptr{});
+    // A new text-input session must receive its area even if unchanged.
+    input_method_area_.reset();
     if (old)
     {
         old->focus = false;
