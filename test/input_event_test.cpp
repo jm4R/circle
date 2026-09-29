@@ -186,6 +186,39 @@ TEST_CASE("Scene stops accepted wheel events and rejects a second pointer",
     REQUIRE(child->pointer_events == 3);
 }
 
+TEST_CASE("Releasing one of several mouse buttons keeps the grab",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{200, 60};
+    auto control = view.content_item->add<button>();
+    control->width = 100;
+    control->height = 40;
+
+    const auto send = [&](pointer_event_type type, float x,
+                          mouse_button changed, mouse_buttons held) {
+        pointer_event pointer;
+        pointer.type = type;
+        pointer.position = {x, 10};
+        pointer.button = changed;
+        pointer.buttons = held;
+        view.send_pointer_event(pointer);
+    };
+
+    send(pointer_event_type::press, 10, mouse_button::left,
+         mouse_buttons::left);
+    send(pointer_event_type::press, 10, mouse_button::right,
+         mouse_buttons::left | mouse_buttons::right);
+    send(pointer_event_type::release, 10, mouse_button::right,
+         mouse_buttons::left);
+    REQUIRE(*control->pressed);
+    send(pointer_event_type::move, 150, mouse_button::none,
+         mouse_buttons::left);
+    send(pointer_event_type::release, 150, mouse_button::left,
+         mouse_buttons::none);
+    REQUIRE_FALSE(*control->pressed);
+}
+
 TEST_CASE("A lost pointer sequence can be cancelled by the host",
           "[input][scene]")
 {

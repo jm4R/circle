@@ -426,12 +426,17 @@ void scene::on_mouse_press(event& ev)
 
 void scene::on_mouse_release(event& ev)
 {
+    // Releasing one of several held buttons keeps the grab for the rest.
+    const bool ends_sequence = ev.pointer.buttons == mouse_buttons::none;
     if (mouse_grab_)
     {
         mouse_grab_->on_event(ev);
-        mouse_grab_ = {};
+        if (ends_sequence)
+        {
+            mouse_grab_ = {};
+        }
     }
-    update_pointer_handlers(ev, true);
+    update_pointer_handlers(ev, ends_sequence);
 }
 
 void scene::update_input_method_area()
