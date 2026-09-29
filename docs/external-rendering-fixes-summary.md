@@ -1,17 +1,18 @@
 # Podsumowanie poprawek po review external rendering
 
-**Zakres:** `cedd1ea..0ace950` (poprawki po review gałęzi `rendering`)
+**Zakres:** `cedd1ea..29d6d06` (poprawki po review gałęzi `rendering`)
 **Źródła:** [external-rendering-code-review.md](external-rendering-code-review.md) (rundy 1 i 2),
 [external-rendering-follow-up-review.md](external-rendering-follow-up-review.md),
 [external-rendering-fixes-review.md](external-rendering-fixes-review.md)
 
 ## Stan końcowy
 
-Wszystkie znaleziska z czterech rund review są rozwiązane. Zestaw testów przechodzi w całości
+Wszystkie znaleziska z pięciu rund review są rozwiązane. Zestaw testów przechodzi w całości
 (**259/259**, łącznie z oboma testami GPU i smoke testami przykładów `offscreen` i
 `external-sdl-host`). Zmiany zachowania mają testy regresyjne z jednym wyjątkiem: zakończenie
 procesu przy niszczeniu `external_opengl_device` na obcym wątku nie ma testu (wymagałoby
-osobnego procesu z kontekstem GL). Build WASM nie był uruchamiany po poprawkach.
+osobnego procesu z kontekstem GL). Pełny build WASM przechodzi, łącznie z kompilacją smoke
+testu i przykładów; test przeglądarkowy nie jest zarejestrowany bez Chromium.
 
 ## Runda 1: regresje i luki w kontrakcie hosta
 
@@ -68,6 +69,16 @@ opakowanie powstaje niezależnie od kierunku wywołań i zmiana nie usunęłaby 
 | `0ace950` Test drag handler across button releases | Bezpośredni test gałęzi `drag_handler` ignorującej zwolnienie innego przycisku |
 
 Deklaracja o pełnym pokryciu testami została skorygowana (patrz „Stan końcowy”).
+
+## Runda 5: końcowy audyt planu
+
+| Commit | Zmiana |
+|---|---|
+| `29d6d06` Disambiguate window snapshot overloads | Usunięta niejednoznaczność Clanga/Emscripten między `window::snapshot()` i odziedziczonym `scene::snapshot()` z argumentami domyślnymi. `window` jawnie deklaruje oba warianty, a overload z DPR/opcjami deleguje do sceny. Test okna sprawdza oba wywołania i zachowanie oczekującej prezentacji. |
+
+Końcowa weryfikacja obejmuje natywny build debug, **257/257** testów bez etykiety GPU,
+**2/2** testy z etykietą GPU oraz pełny build `wasm-debug`. Przeglądarkowy smoke test nie
+został uruchomiony, ponieważ w środowisku nie ma Chromium.
 
 ## Zmiany kontraktu dla integratorów
 

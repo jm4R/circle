@@ -918,15 +918,20 @@ The default suite remains display-independent with
 `CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy`. Browser runtime smoke still
 depends on Chromium being present in the environment.
 
-The post-review local verification on 2026-09-28 produced:
+The post-review local verification on 2026-09-28, followed by the final plan
+audit on 2026-09-29, produced:
 
 - native debug build: complete;
-- headless raster/default CTest suite, including the offscreen smoke test:
-  **250/250 passed**;
+- headless raster/default CTest suite, excluding the GPU label and including
+  the offscreen smoke test: **257/257 passed**;
 - native GPU binary on an NVIDIA RTX 3060: **152 assertions in 4 test cases**;
-- GPU-labeled CTest, including external SDL host smoke: **2/2 passed**;
-- the earlier WASM debug build remains the browser verification for this plan;
-  browser execution was not available because Chromium was not installed.
+- GPU-labeled CTest under the documented headless prefix, including external
+  SDL host smoke: **2/2 passed**;
+- full WASM debug build: complete, including the WASM smoke executable and all
+  examples. The final audit also removed a Clang/Emscripten overload ambiguity
+  between `window::snapshot()` and `scene::snapshot()`;
+- browser execution was not available because Chromium was not installed, so
+  no WASM test is registered with CTest in this environment.
 
 ## 10. Error handling and diagnostics
 
