@@ -1,7 +1,82 @@
+#include <circle/controls/scroll_area.hpp>
 #include <circle/controls/text_area.hpp>
+
+#include <algorithm>
 
 namespace circle {
 
 text_area::text_area() : text_control(200, true) {}
+
+void text_area::attach_to(scroll_area& view)
+{
+    scroll_view_ = static_pointer_cast<scroll_area>(item::tracking_from(&view));
+    auto viewport = view.flickable_item();
+    width = BIND((viewport->width, viewport_width),
+                 (implicit_width, natural_width), (wrap_mode, wrapping),
+                 wrapping == no_wrap ? std::max(viewport_width, natural_width)
+                                     : viewport_width);
+    height = BIND((viewport->height, viewport_height),
+                  (implicit_height, natural_height),
+                  std::max(viewport_height, natural_height));
+
+    auto repaint = [this] { redraw(); };
+    scroll_view_connections_.emplace_back(
+        view.content_x.value_changed().connect(repaint));
+    scroll_view_connections_.emplace_back(
+        view.content_y.value_changed().connect(repaint));
+    scroll_view_connections_.emplace_back(
+        viewport->width.value_changed().connect(repaint));
+    scroll_view_connections_.emplace_back(
+        viewport->height.value_changed().connect(repaint));
+    cursor_rectangle.value_changed() += [this] { ensure_cursor_visible(); };
+}
+
+void text_area::ensure_cursor_visible()
+{
+    if (!scroll_view_)
+    {
+        return;
+    }
+    auto& view = *scroll_view_;
+    const auto viewport = view.flickable_item();
+    const auto caret = *cursor_rectangle;
+    const auto scroll_to = [](property<unit>& offset, unit start, unit extent,
+                              unit visible) {
+        if (start < *offset)
+        {
+            offset = start;
+        }
+        else if (start + extent > *offset + visible)
+        {
+            offset = start + extent - visible;
+        }
+    };
+    scroll_to(view.content_x, *x + caret.x, caret.width, *viewport->width);
+    scroll_to(view.content_y, *y + caret.y, caret.height, *viewport->height);
+}
+
+rect text_area::background_rectangle() const
+{
+    if (!scroll_view_)
+    {
+        return text_control::background_rectangle();
+    }
+    const auto& view = *scroll_view_;
+    const auto viewport = view.flickable_item();
+    const unit left = std::max(unit{0}, *view.content_x - *x);
+    const unit top = std::max(unit{0}, *view.content_y - *y);
+    return {left, top, std::min(*viewport->width, *width - left),
+            std::min(*viewport->height, *height - top)};
+}
+
+float text_area::visible_height() const
+{
+    if (!scroll_view_)
+    {
+        return text_control::visible_height();
+    }
+    return static_cast<float>(*scroll_view_->flickable_item()->height -
+                              *top_padding - *bottom_padding);
+}
 
 } // namespace circle

@@ -5,8 +5,6 @@
 
 #include <catch2/catch.hpp>
 
-#include <algorithm>
-
 using namespace circle;
 
 namespace {
@@ -63,7 +61,7 @@ TEST_CASE("text area grows with its lines and follows the window theme")
     REQUIRE(area->placeholder_text_color == dark_theme().foreground_muted);
 }
 
-TEST_CASE("text area in a scroll area keeps the cursor visible")
+TEST_CASE("text area in a scroll area behaves like a QML ScrollView child")
 {
     runtime host_runtime;
     scene view{400, 300};
@@ -72,27 +70,15 @@ TEST_CASE("text area in a scroll area keeps the cursor visible")
     scroll->height = 100;
     auto viewport = scroll->flickable_item();
     auto area = scroll->add_content<text_area>();
-    area->width = BIND((viewport->width, w), w);
-    area->height = BIND((viewport->height, h), (area->implicit_height, ih),
-                        std::max(h, ih));
-    area->cursor_rectangle.value_changed() += [&](const rect& caret) {
-        const unit top = *area->y + caret.y;
-        const unit bottom = top + caret.height;
-        if (top < *scroll->content_y)
-        {
-            scroll->content_y = top;
-        }
-        else if (bottom > *scroll->content_y + *viewport->height)
-        {
-            scroll->content_y = bottom - *viewport->height;
-        }
-    };
+    REQUIRE(area->width == viewport->width);
+    REQUIRE(area->height == viewport->height);
 
     area->focus = true;
     for (int line = 0; line < 12; ++line)
     {
         REQUIRE(press_key(view, key_code::return_key));
     }
+    REQUIRE(area->height == area->implicit_height);
     REQUIRE(area->height > scroll->height);
     REQUIRE(scroll->content_y > 0);
     const auto caret = *area->cursor_rectangle;
@@ -101,6 +87,12 @@ TEST_CASE("text area in a scroll area keeps the cursor visible")
             *scroll->content_y + *viewport->height + 0.5f);
 
     REQUIRE(press_key(view, key_code::page_up));
+    REQUIRE(area->cursor_position > 0);
     REQUIRE(area->cursor_position < 12);
     REQUIRE(area->cursor_rectangle->y >= *scroll->content_y);
+
+    area->text = std::string(200, 'x');
+    REQUIRE(area->width > viewport->width);
+    area->wrap_mode = text_edit::wrap_anywhere;
+    REQUIRE(area->width == viewport->width);
 }

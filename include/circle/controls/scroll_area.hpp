@@ -1,7 +1,7 @@
 #pragma once
 
-#include <circle/flickable.hpp>
 #include <circle/controls/scroll_bar.hpp>
+#include <circle/flickable.hpp>
 
 namespace circle {
 
@@ -25,10 +25,14 @@ public:
     tracking_ptr<scroll_bar> vertical_scroll_bar() const;
     tracking_ptr<scroll_bar> horizontal_scroll_bar() const;
 
+    // Adds content scrolled by this area. A text_area is attached to the
+    // area the way QML ScrollView attaches a TextArea.
     template <typename T>
     tracking_ptr<T> add_content()
     {
-        return flickable_->add<T>();
+        auto content = flickable_->add<T>();
+        adopt_content(*content);
+        return content;
     }
 
 private:
@@ -37,6 +41,7 @@ private:
     tracking_ptr<scroll_bar> h_bar_;
     bool syncing_{false};
 
+    void adopt_content(item& content);
     void sync_scroll_bars();
     void apply_bar_position_to_content();
 };

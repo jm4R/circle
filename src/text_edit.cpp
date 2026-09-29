@@ -337,9 +337,7 @@ bool text_edit::handle_key_press(key_event& ev)
         (ev.modifiers & key_modifiers::shift) != key_modifiers::none &&
         keyboard_selection_enabled();
     const auto page_lines = [&] {
-        const float visible =
-            static_cast<float>(*height - *top_padding - *bottom_padding);
-        return std::max(1, static_cast<int>(visible / line_height()));
+        return std::max(1, static_cast<int>(visible_height() / line_height()));
     };
 
     switch (ev.key)
@@ -401,6 +399,11 @@ bool text_edit::handle_key_press(key_event& ev)
     default:
         return text_editor::handle_key_press(ev);
     }
+}
+
+float text_edit::visible_height() const
+{
+    return static_cast<float>(*height - *top_padding - *bottom_padding);
 }
 
 void text_edit::move_vertically(int lines, bool extend_selection)

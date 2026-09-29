@@ -37,6 +37,9 @@ protected:
     void publish_implicit_size(unit content_width,
                                unit content_height) override;
 
+    // Local area the background is painted in.
+    virtual rect background_rectangle() const;
+
     circle::theme resolved_theme() const;
     bool effectively_enabled() const;
 

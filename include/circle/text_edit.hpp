@@ -51,6 +51,9 @@ protected:
     bool keyboard_selection_enabled() const override;
     void select_block_at(std::size_t byte) override;
     bool handle_key_press(key_event& ev) override;
+    // Height Page Up/Down move by; controls in a scrolling view use the
+    // viewport instead of the whole content.
+    virtual float visible_height() const;
 
 private:
     struct layout_state;

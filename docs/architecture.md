@@ -547,7 +547,8 @@ and normalizes CR/CRLF line breaks, and a triple press selects the paragraph.
 minus the horizontal padding. Rich text (`text_format`, links, HTML),
 `text_margin`, overwrite mode, cursor delegates and QML `TextEdit.flickable`
 integration are not implemented; scroll a `text_edit` by placing it in a
-`flickable` or `scroll_area`.
+`flickable` or `scroll_area`, or use `text_area`, which a `scroll_area` keeps
+scrolled to the cursor.
 
 ### `image`
 
@@ -1700,14 +1701,14 @@ vertically; `text_area` keeps QML's top alignment and adds the theme's
 `press_and_hold` signals, `focus_reason` and replaceable backgrounds are not
 implemented.
 
-QML attaches a scrolling TextArea to its `ScrollView` through
-`TextArea.flickable`. Circle has no attached properties yet, so a scrolling
-`text_area` is added with `scroll_area::add_content()`, its `width` bound to
-the viewport width, its `height` to the larger of the viewport height and its
-`implicit_height`, and a `cursor_rectangle` observer that moves
-`scroll_area::content_y` to keep the cursor visible (see the controls example).
-The background then scrolls with the text, and Page Up/Down move by the
-`text_area` height rather than the viewport height.
+A `text_area` added with `scroll_area::add_content()` is attached to the area
+the way a QML `ScrollView` attaches its `TextArea` through `TextArea.flickable`:
+its width follows the viewport (or its implicit width when not wrapping, so
+long lines scroll horizontally), its height is at least the viewport height,
+the scroll position follows `cursor_rectangle`, the background stays fixed
+over the viewport, and Page Up/Down move by the viewport height. Circle has no
+attached properties yet, so this only happens through `scroll_area`; a
+`text_area` inside a plain `flickable` is not attached.
 `password_field` adds a reveal action, switches `echo_mode` between `password`
 and `normal`, and reserves right padding for its button.
 

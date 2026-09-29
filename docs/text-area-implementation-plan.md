@@ -240,5 +240,7 @@ Zmiana łamie API, stąd osobny PR.
 - **Zrobione później:** etapy 4–6.
   - `text_area` i `text_field` dzielą szablon `detail::text_control<Editor>` (placeholder, hover,
     tło i domyślne wartości z motywu), więc nie powstał osobny helper `resolve_theme`.
-  - Przewijanie w `scroll_area` to wzorzec z przykładu `controls` i testu, bez nowego publicznego
-    API; różnice względem `TextArea.flickable` opisuje architecture.md.
+  - `scroll_area::add_content<text_area>()` podpina `text_area` tak jak QML `ScrollView` podpina
+    `TextArea.flickable`: szerokość i wysokość względem viewportu, kursor zawsze widoczny, tło
+    nieruchome, PageUp/PageDown o wysokość viewportu. Nie ma publicznego odpowiednika właściwości
+    dołączanej, więc zwykły `flickable` nie podpina kontrolki.

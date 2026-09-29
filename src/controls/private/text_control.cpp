@@ -71,6 +71,12 @@ bool text_control<Editor>::effectively_enabled() const
 }
 
 template <typename Editor>
+rect text_control<Editor>::background_rectangle() const
+{
+    return {0, 0, *this->width, *this->height};
+}
+
+template <typename Editor>
 circle::theme text_control<Editor>::resolved_theme() const
 {
     if (const auto* owner = this->scene())
@@ -177,14 +183,13 @@ void text_control<Editor>::draw(gfx::context ctx)
     const auto palette = resolved_theme();
     const bool active = effectively_enabled();
     const bool editing = this->focus && active;
-    const float control_width = *this->width;
-    const float control_height = *this->height;
+    const auto area = background_rectangle();
     const circle::color fill = pressed_   ? palette.surface_pressed
                                : hovered_ ? palette.surface_hovered
                                           : palette.surface;
-    fill_rounded_rect(ctx, 0, 0, control_width, control_height,
+    fill_rounded_rect(ctx, area.x, area.y, area.width, area.height,
                       palette.corner_radius, fill);
-    stroke_rounded_rect(ctx, 0, 0, control_width, control_height,
+    stroke_rounded_rect(ctx, area.x, area.y, area.width, area.height,
                         palette.corner_radius,
                         editing ? 2 : palette.border_width,
                         editing ? palette.focus : palette.border);
