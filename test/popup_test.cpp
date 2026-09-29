@@ -12,9 +12,12 @@ TEST_CASE("popup open and close keep visibility and signals in sync")
     REQUIRE_FALSE(value.opened);
     REQUIRE_FALSE(value.visible);
 
-    int shown = 0;
+    int opened = 0;
     int closed = 0;
-    value.shown += [&] { ++shown; };
+    value.opened.value_changed() += [&](bool now_opened) {
+        if (now_opened)
+            ++opened;
+    };
     value.closed += [&] { ++closed; };
 
     value.open_at(12, 34);
@@ -22,7 +25,7 @@ TEST_CASE("popup open and close keep visibility and signals in sync")
     REQUIRE(value.visible);
     REQUIRE(value.x == 12.0f);
     REQUIRE(value.y == 34.0f);
-    REQUIRE(shown == 1);
+    REQUIRE(opened == 1);
 
     value.close();
     REQUIRE_FALSE(value.opened);

@@ -137,7 +137,6 @@ void popup::show_popup()
     visible = true;
     if (take_focus)
         focus = true;
-    shown();
 }
 
 void popup::hide_popup()

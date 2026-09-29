@@ -17,7 +17,6 @@ public: /*properties*/
     property<bool> take_focus{true};
 
 public: /*signals*/
-    signal<> shown;
     signal<> closed;
 
 public:

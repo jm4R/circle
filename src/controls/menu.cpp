@@ -10,8 +10,8 @@ menu::menu()
     implicit_width = 160;
     implicit_height = 0;
 
-    shown.connect([this] {
-        if (!items_.empty())
+    opened.value_changed().connect([this](bool value) {
+        if (value && !items_.empty())
             focus_next(1);
     });
     key_pressed.connect([this](key_event& ev) {

@@ -49,7 +49,9 @@ dialog::dialog()
     width.value_changed().connect([this] { relayout(); });
     height.value_changed().connect([this] { relayout(); });
     title.value_changed().connect([this] { redraw(); });
-    shown.connect([this] {
+    opened.value_changed().connect([this](bool value) {
+        if (!value)
+            return;
         result = no_result;
         if (accept_button_visible)
         {

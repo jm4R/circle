@@ -45,7 +45,6 @@ public: /*signals*/
     signal<const handler_point&, mouse_button> double_tapped;
     signal<> long_pressed;
     signal<const handler_point&, mouse_button> single_tapped;
-    signal<> tap_count_changed;
     signal<const handler_point&, mouse_button> tapped;
 
 public:

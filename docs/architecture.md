@@ -1798,6 +1798,36 @@ The unambiguous corrections already applied are:
   on `menu`;
 - `tool_tip` uses signed timing properties, QML defaults, and provides `show()`.
 
+#### Signals that share a name with a property
+
+C++ cannot declare two members with the same name, so a QML signal named like
+a property of the same type needs a native rule. Circle applies two rules, in
+this order, and only where such a collision exists; every other signal keeps
+its QML name:
+
+1. **A signal equivalent to a property change is not added.** When the QML
+   signal is emitted exactly when a property changes (to a known value), the
+   property's `value_changed()` already is that signal, so no separate member
+   exists. The same holds for every QML `<name>Changed` notification signal: it
+   is always `<name>.value_changed()`.
+2. **Any other colliding signal gets the `_changed` suffix.** When the signal
+   carries information the property change does not (a payload, an
+   accept/ignore decision, or emission at a different moment), the property
+   keeps the QML name and the signal is named `<name>_changed`. Because of
+   rule 1, a `<name>_changed` member therefore always stands for the colliding
+   QML signal `<name>(...)`, never for the `<name>Changed` notification.
+
+| QML member | Circle | Rule |
+|---|---|---|
+| `Popup.opened` property + `opened()` | `popup::opened` and `opened.value_changed()` (true) | 1: `opened()` is emitted when `opened` becomes true; the former `popup::shown` signal was removed |
+| `AbstractButton.pressed` property + `pressed()` | `pressed` and `pressed.value_changed()` (true) | 1: the read-only `pressed` only changes on interactive presses |
+| `TapHandler.tapCount` + `tapCountChanged()` | `tap_handler::tap_count.value_changed()` | 1: the former `tap_count_changed` signal was removed |
+| `MouseArea.pressed` property + `pressed(MouseEvent)` | `mouse_area::pressed` and, once added, `pressed_changed(event)` | 2: the signal carries the event and its `accepted` flag |
+
+`popup::closed` stays: it is not a collision, and QML emits it after the exit
+transition rather than when `opened` changes. Circle has no popup transitions
+yet, so today it coincides with `opened` becoming false.
+
 The remaining differences are intentionally not frozen as API. They require the
 following architectural work before the affected controls can be called
 QML-compatible:
@@ -1822,16 +1852,13 @@ QML-compatible:
    incompatibilities. Other classes may declare a `text` member freely, as
    `text_input` and `text_field` do.
 
-3. **Properties and signals sharing a QML name.** QML Popup has both the
-   `opened` property and `opened()` signal; AbstractButton similarly combines
-   pressed state with `pressed()`. Native C++ data members cannot express both
-   names directly. Keep the native property observable through `value_changed()`
-   and let a future declarative adapter expose the matching QML handler, or
-   introduce one documented native suffix such as `_signal`. This convention
-   must be chosen once before renaming `popup::shown`. The same work should add
-   `about_to_show`, `about_to_hide`, button press/release/cancel, and the
-   TextField `pressed`/`released`/`press_and_hold` signals with their QML
-   emission semantics.
+3. **Remaining press and popup signals.** The naming of signals that collide
+   with properties is settled (see "Signals that share a name with a
+   property" above). Still missing are `about_to_show` and `about_to_hide`,
+   the button `released`, `canceled` and `press_and_hold` signals, and the
+   TextField/TextArea `pressed`, `released` and `press_and_hold` signals and
+   `mouse_area::pressed_changed`. The last group carries a QML `MouseEvent`, so it
+   waits for a native mouse event payload type.
 
 4. **Exclusive button groups.** Replace `radio_button::group` strings with
    `abstract_button::auto_exclusive` plus a non-visual `button_group` object.
