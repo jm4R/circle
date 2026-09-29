@@ -99,3 +99,15 @@ kończyły gest przy zwolnieniu innego przycisku; teraz je ignorują. Test regre
 drugi przycisk naciśnięty nad innym elementem oraz wariant z pointer handlerami na obu
 elementach. Dla kontraktu wątku urządzenia GL wybrano korektę dokumentu zamiast testu w
 podprocesie. Pełny zestaw: **257/257**.
+
+## Weryfikacja rozwiązania
+
+Ponowny przegląd `77d1f95` potwierdził poprawność zachowania pierwszego grabu i obsługi
+zwolnienia obcego przycisku w handlerach, ale wskazał dwa kolejne punkty:
+
+| Znalezisko | Commit |
+|---|---|
+| Medium: `mouse_area` kończyła stan (`pressed = false`, `clicked`) przy częściowym zwolnieniu, wbrew kontraktowi `pressed == any button is down` | `597277a` Keep mouse_area pressed until all buttons are released |
+| Low: brak bezpośredniego testu wieloprzyciskowego dla `drag_handler` | `0ace950` Test drag handler across button releases |
+
+Oba nowe testy zawodzą po cofnięciu odpowiedniej poprawki. Pełny zestaw: **259/259**.
