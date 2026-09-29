@@ -85,3 +85,17 @@ Nie należy jeszcze oznaczać wszystkich znalezisk jako całkowicie rozwiązanyc
 OpenGL są zamknięte, natomiast obsługa wielu przycisków wymaga zachowania pierwotnego grabu także
 przy kolejnym naciśnięciu nad innym elementem. Po naprawie tego przypadku i korekcie deklaracji
 o testach podsumowanie będzie odpowiadało stanowi implementacji.
+
+## Rozwiązanie
+
+| Znalezisko | Commit |
+|---|---|
+| 1. Kolejne naciśnięcie przenosiło grab | `77d1f95` Keep the first grabber for further button presses |
+| 2. Zbyt mocna deklaracja pokrycia testami | Korekta w `external-rendering-fixes-summary.md` |
+
+Kolejne naciśnięcie trwającej sekwencji trafia tylko do pierwotnego `mouse_grab_` i nie
+wywołuje `begin_pointer_handlers()`. Test ujawnił też, że `tap_handler` i `drag_handler`
+kończyły gest przy zwolnieniu innego przycisku; teraz je ignorują. Test regresyjny obejmuje
+drugi przycisk naciśnięty nad innym elementem oraz wariant z pointer handlerami na obu
+elementach. Dla kontraktu wątku urządzenia GL wybrano korektę dokumentu zamiast testu w
+podprocesie. Pełny zestaw: **257/257**.

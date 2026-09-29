@@ -1,15 +1,17 @@
 # Podsumowanie poprawek po review external rendering
 
-**Zakres:** `cedd1ea..51cf7f4` (poprawki po review gałęzi `rendering`)
+**Zakres:** `cedd1ea..77d1f95` (poprawki po review gałęzi `rendering`)
 **Źródła:** [external-rendering-code-review.md](external-rendering-code-review.md) (rundy 1 i 2),
-[external-rendering-follow-up-review.md](external-rendering-follow-up-review.md)
+[external-rendering-follow-up-review.md](external-rendering-follow-up-review.md),
+[external-rendering-fixes-review.md](external-rendering-fixes-review.md)
 
 ## Stan końcowy
 
-Wszystkie znaleziska z trzech rund review są rozwiązane. Zestaw testów przechodzi w całości
-(**256/256**, łącznie z oboma testami GPU i smoke testami przykładów `offscreen` i
-`external-sdl-host`). Każda zmiana zachowania ma test regresyjny. Build WASM nie był
-uruchamiany po poprawkach.
+Wszystkie znaleziska z czterech rund review są rozwiązane. Zestaw testów przechodzi w całości
+(**257/257**, łącznie z oboma testami GPU i smoke testami przykładów `offscreen` i
+`external-sdl-host`). Zmiany zachowania mają testy regresyjne z jednym wyjątkiem: zakończenie
+procesu przy niszczeniu `external_opengl_device` na obcym wątku nie ma testu (wymagałoby
+osobnego procesu z kontekstem GL). Build WASM nie był uruchamiany po poprawkach.
 
 ## Runda 1: regresje i luki w kontrakcie hosta
 
@@ -57,6 +59,14 @@ opakowanie powstaje niezależnie od kierunku wywołań i zmiana nie usunęłaby 
 | `9b6bcaa` Republish the IME area after a focus change | Zmiana fokusu czyści zapamiętany obszar IME, więc nowa sesja wprowadzania tekstu zawsze go dostaje |
 | `7764da2` Enforce owner-thread external GL destruction | Ścisły kontrakt wątku: unieważnienie i zniszczenie urządzenia GL tylko na wątku właściciela. Naruszenie kończy proces z komunikatem (jak zniszczenie joinable `std::thread`). Usunięte `render_device::abandon()` i test, który sprawdzał tylko brak awarii. |
 
+## Runda 4: review poprawek
+
+| Commit | Zmiana |
+|---|---|
+| `77d1f95` Keep the first grabber for further button presses | Kolejne naciśnięcie w trwającej sekwencji trafia do pierwotnego elementu i nie restartuje pointer handlerów. `tap_handler` i `drag_handler` ignorują zwolnienie innego przycisku zamiast kończyć gest. |
+
+Deklaracja o pełnym pokryciu testami została skorygowana (patrz „Stan końcowy”).
+
 ## Zmiany kontraktu dla integratorów
 
 - `scene::snapshot()` i `window::snapshot()` nie zmieniają stanu prezentacji i rzucają
@@ -64,6 +74,8 @@ opakowanie powstaje niezależnie od kierunku wywołań i zmiana nie usunęłaby 
 - `runtime::advance()` przyjmuje dowolny `duration`; nie trzeba ręcznie obcinać do milisekund.
 - Flaga `accepted` jest wiarygodna dla wszystkich zdarzeń; skonsumowane naciśnięcie oznacza
   skonsumowaną całą sekwencję aż do zwolnienia wszystkich przycisków lub `cancel`.
+- Grab ustala pierwsze naciśnięcie sekwencji; kolejne przyciski trafiają do tego samego
+  elementu.
 - Scena obsługuje jedną sekwencję wskaźnika. Host, który może zgubić koniec gestu, wywołuje
   `scene::cancel_pointer_sequence()`.
 - Hosty bez SDL nadpisują w scenie usługi schowka (`clipboard_text`, `set_clipboard_text`),
