@@ -60,7 +60,9 @@ void mouse_area::on_event(event& ev)
     }
     else if (ev.pointer.type == pointer_event_type::release)
     {
-        if (!press_inside_)
+        // pressed means any button is down, so the press ends with the last
+        // one.
+        if (!press_inside_ || ev.pointer.buttons != mouse_buttons::none)
         {
             return;
         }

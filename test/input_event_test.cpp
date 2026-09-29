@@ -266,6 +266,38 @@ TEST_CASE("A further button press keeps the original grabber", "[input][scene]")
     REQUIRE(first_taps == 1);
 }
 
+TEST_CASE("Mouse area stays pressed until every button is released",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{100, 100};
+    auto area = view.content_item->add<mouse_area>();
+    area->width = 100;
+    area->height = 100;
+    int clicks = 0;
+    area->clicked.connect([&] { ++clicks; });
+
+    const auto send = [&](pointer_event_type type, mouse_button changed,
+                          mouse_buttons held) {
+        pointer_event pointer;
+        pointer.type = type;
+        pointer.position = {20, 20};
+        pointer.button = changed;
+        pointer.buttons = held;
+        view.send_pointer_event(pointer);
+    };
+
+    send(pointer_event_type::press, mouse_button::left, mouse_buttons::left);
+    send(pointer_event_type::press, mouse_button::right,
+         mouse_buttons::left | mouse_buttons::right);
+    send(pointer_event_type::release, mouse_button::right, mouse_buttons::left);
+    REQUIRE(*area->pressed);
+    REQUIRE(clicks == 0);
+    send(pointer_event_type::release, mouse_button::left, mouse_buttons::none);
+    REQUIRE_FALSE(*area->pressed);
+    REQUIRE(clicks == 1);
+}
+
 TEST_CASE("A lost pointer sequence can be cancelled by the host",
           "[input][scene]")
 {
