@@ -45,9 +45,9 @@ releases its request.
 
 A scheduler must advance and render on the runtime/scene construction thread.
 Long elapsed durations are allowed; repeating timer backlog is coalesced rather
-than replayed without bound. A scheduler that truncates a high-resolution
-clock to milliseconds must advance its previous timestamp by the truncated
-duration, preserving the remainder instead of assigning the current timestamp.
+than replayed without bound. Pass the raw elapsed duration to
+`runtime::advance()`; the runtime converts it to its millisecond clock and
+preserves the sub-millisecond remainder between calls.
 
 ## Native application scheduler
 
@@ -76,6 +76,9 @@ Under Emscripten, `application::exec()` registers the same per-frame processing
 with browser RAF and does not return:
 
 - every RAF callback polls SDL;
+- after polling, Circle restores RAF timing before advancing timers and
+  animations because SDL raster initialization may temporarily select
+  `setTimeout` scheduling;
 - a clean reactive scene performs no draw;
 - continuous demand advances and redraws on RAF;
 - logical `window::vsync` does not replace the browser scheduler;

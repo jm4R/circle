@@ -224,9 +224,9 @@ device stable from press through release/cancel. A simultaneous second press
 is rejected with `accepted == false`; deliver it elsewhere in the host or wait
 until the first sequence ends. If the host can lose the end of a gesture (focus
 loss, a dropped release), call `scene::cancel_pointer_sequence()`; otherwise
-every later press from another pointer ID stays rejected. All mutable send methods copy `accepted` back to
-the caller. A grabbed pointer handler counts as consumption, and wheel routing
-stops at the first accepting item.
+every later press from another pointer ID stays rejected. All mutable send
+methods copy `accepted` back to the caller. A grabbed pointer handler counts as
+consumption, and wheel routing stops at the first accepting item.
 
 ```cpp
 circle::pointer_event event;
@@ -377,7 +377,7 @@ single-owner Ganesh context safely, so it terminates with a diagnostic.
 
 The supported shutdown order is:
 
-1. stop host callbacks and input delivery;
+1. stop the host from issuing new frame and input callbacks;
 2. destroy animations/timers and the scene/item tree;
 3. call `device.invalidate()` while the host context can still be current;
 4. destroy external targets and any Circle textures using the device;
@@ -402,8 +402,13 @@ Current deliberate limits:
 - one runtime/object graph per thread;
 - single-threaded mutation, input, rendering and GPU destruction;
 - one active pointer sequence per scene; simultaneous multi-touch is rejected;
+- Circle does not create the host frame callback, wake primitive or presentation
+  step; the external framework owns all three;
 - native OpenGL/OpenGL ES only for borrowed GPU contexts;
 - direct rendering to a host FBO, but no exported native Circle texture handle;
+- host GL-state preservation is defined by the supplied paired callbacks;
+- `texture_target` uses Circle's SDL/OpenGL device and is unavailable to a
+  windowless host that has not initialized SDL video;
 - no adoption of an existing native window object by `circle::window`;
 - no Circle-owned presentation for external targets;
 - no borrowed browser WebGL context;

@@ -1496,9 +1496,27 @@ window::render_if_dirty()        scene::render_if_needed(target)
 - **Animation for non-unit types** — only `property<unit>` can be animated.
   No `color_animation`, `string animation`, etc.
 
+- **External-host pointer concurrency** — a scene routes one active pointer
+  sequence at a time. A simultaneous second touch or pen sequence is rejected;
+  full multi-touch routing is not implemented.
+
+- **External rendering backends** — borrowed GPU rendering supports native
+  OpenGL/OpenGL ES and direct output to a host-owned FBO only. Borrowed WebGL,
+  Vulkan, Metal, Direct3D, exported native Circle textures and adoption of an
+  existing native window are not implemented.
+
+- **External-host threading and presentation** — one runtime/object graph is
+  bound to one thread. Scene mutation, input, rendering and external GL device
+  destruction are single-threaded. The host owns frame scheduling, wake-up,
+  presentation and the GL state covered by its save/restore callbacks.
+
+- **Windowless Circle-owned GPU targets** — `texture_target` uses Circle's
+  SDL/OpenGL device and requires the SDL video subsystem. A non-SDL host must
+  use `raster_target` or provide an `external_opengl_target`.
+
 ---
 
-## 13. Themes and GUI Controls
+## 14. Themes and GUI Controls
 
 ### Window themes
 
