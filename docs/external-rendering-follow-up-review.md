@@ -124,3 +124,18 @@ Fix the three findings above before treating the second review as fully
 resolved. No broader redesign is needed: the pointer and IME fixes are local,
 while the OpenGL fix mainly requires choosing and enforcing one honest owner-
 thread lifetime contract.
+
+## Resolution
+
+| Finding | Commit |
+|---|---|
+| 2. Multi-button release dropped the grab early | Keep the pointer grab until all buttons are released |
+| 3. IME area cache survived a new text-input session | Republish the IME area after a focus change |
+| 1. Wrong-thread external GL destruction touched Ganesh | Enforce owner-thread external GL destruction |
+
+The OpenGL fix chooses the strict contract: invalidation and destruction stay
+on the owner thread. Wrong-thread destruction no longer abandons Ganesh; it
+reports the violation and terminates, like destroying a joinable
+`std::thread`. The previous cross-thread test and `render_device::abandon()`
+were removed. Each behavioral fix has a regression test; the full suite,
+including both GPU tests, passes (256/256).
