@@ -217,9 +217,15 @@ pointer_handler::event_result tap_handler::handle_pointer_event(
     }
 
     case pointer_event_type::release:
-        if (!pressed_ || ev.pointer.button !=
-                             pressed_button_)
+        if (!pressed_)
+        {
             return event_result::release;
+        }
+        // Releasing another held button leaves this gesture running.
+        if (ev.pointer.button != pressed_button_)
+        {
+            return event_result::ignore;
+        }
         finish_press(ev);
         return event_result::release;
 

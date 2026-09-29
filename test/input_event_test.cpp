@@ -219,6 +219,53 @@ TEST_CASE("Releasing one of several mouse buttons keeps the grab",
     REQUIRE_FALSE(*control->pressed);
 }
 
+TEST_CASE("A further button press keeps the original grabber", "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{200, 40};
+    auto first = view.content_item->add<button>();
+    first->width = 100;
+    first->height = 40;
+    auto second = view.content_item->add<button>();
+    second->x = 100;
+    second->width = 100;
+    second->height = 40;
+    auto first_handler = make_ptr<tap_handler>(*first);
+    auto second_handler = make_ptr<tap_handler>(*second);
+    second_handler->accepted_buttons = mouse_buttons::right;
+    int first_taps = 0;
+    int second_taps = 0;
+    first_handler->tapped.connect(
+        [&](const auto&, mouse_button) { ++first_taps; });
+    second_handler->tapped.connect(
+        [&](const auto&, mouse_button) { ++second_taps; });
+
+    const auto send = [&](pointer_event_type type, float x,
+                          mouse_button changed, mouse_buttons held) {
+        pointer_event pointer;
+        pointer.type = type;
+        pointer.position = {x, 10};
+        pointer.button = changed;
+        pointer.buttons = held;
+        view.send_pointer_event(pointer);
+    };
+
+    send(pointer_event_type::press, 10, mouse_button::left,
+         mouse_buttons::left);
+    send(pointer_event_type::press, 150, mouse_button::right,
+         mouse_buttons::left | mouse_buttons::right);
+    REQUIRE(*first->pressed);
+    REQUIRE_FALSE(*second->pressed);
+    send(pointer_event_type::release, 150, mouse_button::right,
+         mouse_buttons::left);
+    send(pointer_event_type::release, 10, mouse_button::left,
+         mouse_buttons::none);
+    REQUIRE_FALSE(*first->pressed);
+    REQUIRE_FALSE(*second->pressed);
+    REQUIRE(second_taps == 0);
+    REQUIRE(first_taps == 1);
+}
+
 TEST_CASE("A lost pointer sequence can be cancelled by the host",
           "[input][scene]")
 {

@@ -329,7 +329,19 @@ void scene::route_pointer_event(event& ev)
         on_mouse_motion(ev);
         break;
     case pointer_event_type::press:
-        on_mouse_press(ev);
+        // Only the first press picks the grabber; further buttons of the
+        // same sequence go to it without restarting pointer handlers.
+        if (continues_sequence)
+        {
+            if (mouse_grab_)
+            {
+                mouse_grab_->on_event(ev);
+            }
+        }
+        else
+        {
+            on_mouse_press(ev);
+        }
         if (!pointer_sequence_)
         {
             pointer_sequence_ = pointer_sequence{pointer.device, pointer.id};
