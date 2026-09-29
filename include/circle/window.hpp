@@ -24,8 +24,9 @@ public:
     std::string renderer_name() const;
     bool hardware_accelerated() const;
     float device_pixel_ratio() const { return ctx_.device_pixel_ratio; }
-    using scene::snapshot;
     gfx::texture snapshot();
+    gfx::texture snapshot(float device_pixel_ratio,
+                          render_options options = {});
     void show();
     void start_text_input() override;
     void stop_text_input() override;

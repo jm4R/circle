@@ -25,6 +25,14 @@ TEST_CASE("Window snapshot preserves pending presentation state")
     REQUIRE(view.snapshot());
     REQUIRE(view.update_pending());
     REQUIRE(frames == 0);
+
+    const auto dense =
+        view.snapshot(2.0f, {render_background::transparent});
+    REQUIRE(dense.width() == 160);
+    REQUIRE(dense.height() == 120);
+    REQUIRE(view.update_pending());
+    REQUIRE(frames == 0);
+
     REQUIRE(view.render_if_needed(presentation) == render_result::rendered);
     REQUIRE(frames == 1);
 }

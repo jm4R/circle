@@ -106,6 +106,12 @@ gfx::texture window::snapshot()
     return target.texture();
 }
 
+gfx::texture window::snapshot(float device_pixel_ratio,
+                              render_options options)
+{
+    return scene::snapshot(device_pixel_ratio, options);
+}
+
 void window::show()
 {
     gfx::window_show(ctx_, true);
