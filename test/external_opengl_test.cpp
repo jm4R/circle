@@ -13,7 +13,6 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
-#include <thread>
 
 using namespace circle;
 
@@ -338,23 +337,5 @@ TEST_CASE("Destroying an external OpenGL device invalidates retained targets",
     REQUIRE(view.render_if_needed(*target) ==
             render_result::target_unavailable);
     target.reset();
-    REQUIRE(host.alive);
-}
-
-TEST_CASE("Destroying an external OpenGL device on another thread abandons it",
-          "[gpu][external-opengl]")
-{
-    application app;
-    gl_host host;
-    gl_attachment attachment{host, 64, 48};
-    scene view{app, 64, 48};
-    auto device =
-        std::make_unique<external_opengl_device>(device_descriptor(host));
-    external_opengl_target target{*device, attachment.descriptor()};
-    REQUIRE(view.render(target) == render_result::rendered);
-
-    std::thread{[&] { device.reset(); }}.join();
-
-    REQUIRE_FALSE(target.available());
     REQUIRE(host.alive);
 }

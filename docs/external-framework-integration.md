@@ -372,8 +372,8 @@ context; the new device identity prevents reuse of incompatible layer/effect
 caches. Destroying or move-assigning the device wrapper also invalidates its
 shared internal device, so targets and cached textures cannot invoke host
 callbacks later. Destroy the wrapper on its owner thread while its callback
-`user_data` is alive; destruction elsewhere does not throw but only abandons
-Circle's GPU state without releasing it through the host context.
+`user_data` is alive. Destruction on any other thread cannot touch the
+single-owner Ganesh context safely, so it terminates with a diagnostic.
 
 The supported shutdown order is:
 

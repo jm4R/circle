@@ -416,16 +416,6 @@ void render_device::shutdown()
     }
 }
 
-void render_device::abandon() noexcept
-{
-    if (impl_->context)
-    {
-        impl_->context->abandonContext();
-        impl_->context.reset();
-    }
-    impl_->invalidated = true;
-}
-
 void render_device::reset_state()
 {
     impl_->context->resetContext();

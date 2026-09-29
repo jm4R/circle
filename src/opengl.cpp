@@ -8,6 +8,8 @@
 
 #include <atomic>
 #include <cmath>
+#include <cstdio>
+#include <exception>
 #include <limits>
 #include <stdexcept>
 #include <thread>
@@ -91,16 +93,16 @@ void external_opengl_device::release() noexcept
     {
         return;
     }
-    try
+    if (std::this_thread::get_id() != impl_->owner_thread)
     {
-        impl_->device->shutdown();
+        // Ganesh is single-owner: releasing or abandoning it here is invalid
+        // and a silent leak would hide the lifetime bug.
+        std::fputs("circle: external_opengl_device destroyed outside its "
+                   "owner thread\n",
+                   stderr);
+        std::terminate();
     }
-    catch (...)
-    {
-        // Wrong-thread destruction must not terminate; drop Circle's state
-        // without touching the host context instead.
-        impl_->device->abandon();
-    }
+    impl_->device->shutdown();
 }
 
 bool external_opengl_device::valid() const

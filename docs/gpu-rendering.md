@@ -108,10 +108,10 @@ replacing a context. Subsequent target acquisition reports unavailable and
 leaves the scene pending. Destruction or move-assignment of the wrapper also
 invalidates the shared internal device, preventing retained targets/cached
 textures from invoking host callbacks later. Borrowed resources are
-thread-affine and callback data must outlive the wrapper. Destroying the
-wrapper on another thread never throws; it abandons Circle's GPU state without
-calling back into the host, so GPU resources are released only on the owner
-thread.
+thread-affine and callback data must outlive the wrapper. Ganesh contexts are
+single-owner, so the wrapper must be invalidated and destroyed on its owner
+thread; destroying it elsewhere is a contract violation that terminates the
+process with a diagnostic.
 When the descriptor omits a renderer name, Circle queries `GL_RENDERER`; an
 unavailable name is classified as unknown rather than hardware. Native texture
 export and borrowed WebGL are not part of this contract; the zero-copy path is
