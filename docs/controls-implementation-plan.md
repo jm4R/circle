@@ -95,9 +95,8 @@ Completed follow-up work:
 
 The next controls remain prioritized as follows:
 
-1. Multi-line `text_area` on top of `text_edit` (see
-   [text-area-implementation-plan.md](text-area-implementation-plan.md)) and
-   validation/error presentation.
+1. Validation/error presentation for text controls (`text_area` exists, see
+   [text-area-implementation-plan.md](text-area-implementation-plan.md)).
 2. Toolbar, message-dialog convenience API, and richer standard button roles.
 3. Accessibility roles/actions, mnemonic labels, and full Tab/Shift+Tab focus
    traversal.

@@ -1,0 +1,106 @@
+#include <circle/controls/scroll_area.hpp>
+#include <circle/controls/text_area.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
+
+#include <catch2/catch.hpp>
+
+#include <algorithm>
+
+using namespace circle;
+
+namespace {
+
+bool press_key(scene& view, key_code key)
+{
+    key_event ev;
+    ev.type = key_event_type::press;
+    ev.key = key;
+    view.send_key_event(ev);
+    return ev.accepted;
+}
+
+} // namespace
+
+TEST_CASE("text area is a text edit with themed padding")
+{
+    text_area area;
+    text_edit& edit = area;
+    edit.text = "Circle";
+    REQUIRE(area.length == 6);
+    REQUIRE(area.wrap_mode == text_edit::no_wrap);
+    REQUIRE(area.vertical_alignment == text_edit::align_top);
+    REQUIRE(area.left_padding == light_theme().horizontal_padding);
+    REQUIRE(area.right_padding == light_theme().horizontal_padding);
+    REQUIRE(area.top_padding == light_theme().item_spacing);
+    REQUIRE(area.bottom_padding == light_theme().item_spacing);
+    REQUIRE(area.implicit_width >= 200);
+    REQUIRE(area.implicit_height >= light_theme().control_height);
+    REQUIRE(area.color == light_theme().foreground);
+    REQUIRE(area.placeholder_text_color == light_theme().foreground_muted);
+    REQUIRE_FALSE(area.hovered);
+    REQUIRE(area.hover_enabled);
+}
+
+TEST_CASE("text area grows with its lines and follows the window theme")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto area = view.content_item->add<text_area>();
+    area->text = "one";
+    const auto single_line = *area->implicit_height;
+
+    area->text = "one\ntwo\nthree\nfour";
+    REQUIRE(area->line_count == 4);
+    REQUIRE(area->implicit_height > single_line);
+    REQUIRE(area->implicit_height ==
+            Approx(*area->content_height + 2 * light_theme().item_spacing));
+
+    area->color = 0x123456;
+    view.theme = dark_theme();
+    REQUIRE(area->color == circle::color{0x123456});
+    REQUIRE(area->selection_color == dark_theme().selection);
+    REQUIRE(area->placeholder_text_color == dark_theme().foreground_muted);
+}
+
+TEST_CASE("text area in a scroll area keeps the cursor visible")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto scroll = view.content_item->add<scroll_area>();
+    scroll->width = 200;
+    scroll->height = 100;
+    auto viewport = scroll->flickable_item();
+    auto area = scroll->add_content<text_area>();
+    area->width = BIND((viewport->width, w), w);
+    area->height = BIND((viewport->height, h), (area->implicit_height, ih),
+                        std::max(h, ih));
+    area->cursor_rectangle.value_changed() += [&](const rect& caret) {
+        const unit top = *area->y + caret.y;
+        const unit bottom = top + caret.height;
+        if (top < *scroll->content_y)
+        {
+            scroll->content_y = top;
+        }
+        else if (bottom > *scroll->content_y + *viewport->height)
+        {
+            scroll->content_y = bottom - *viewport->height;
+        }
+    };
+
+    area->focus = true;
+    for (int line = 0; line < 12; ++line)
+    {
+        REQUIRE(press_key(view, key_code::return_key));
+    }
+    REQUIRE(area->height > scroll->height);
+    REQUIRE(scroll->content_y > 0);
+    const auto caret = *area->cursor_rectangle;
+    REQUIRE(caret.y >= *scroll->content_y);
+    REQUIRE(caret.y + caret.height <=
+            *scroll->content_y + *viewport->height + 0.5f);
+
+    REQUIRE(press_key(view, key_code::page_up));
+    REQUIRE(area->cursor_position < 12);
+    REQUIRE(area->cursor_rectangle->y >= *scroll->content_y);
+}

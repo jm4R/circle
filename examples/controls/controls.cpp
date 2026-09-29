@@ -29,10 +29,12 @@
 #include <circle/controls/switch_control.hpp>
 #include <circle/controls/tab_bar.hpp>
 #include <circle/tap_handler.hpp>
+#include <circle/controls/text_area.hpp>
 #include <circle/controls/text_field.hpp>
 #include <circle/controls/tool_tip.hpp>
 #include <circle/window.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -337,6 +339,37 @@ public:
                                     "ComboBox", "Second option",
                                     "Third option"};
                                 obj.layout().fill_width = true;
+                            }
+                            CHILD(scroll_area, notes)
+                            {
+                                fill_layout(obj);
+                                obj.layout().minimum_height = 96;
+                                auto viewport = obj.flickable_item();
+                                auto area = obj.add_content<text_area>();
+                                area->placeholder_text = "TextArea placeholder";
+                                area->wrap_mode = text_edit::word_wrap;
+                                area->width = BIND((viewport->width, w), w);
+                                area->height = BIND((viewport->height, h),
+                                                    (area->implicit_height, ih),
+                                                    std::max(h, ih));
+                                // Keeps the cursor inside the viewport, which
+                                // QML does through TextArea.flickable.
+                                area->cursor_rectangle.value_changed() +=
+                                    [scroll = &obj, viewport,
+                                     area](const rect& caret) {
+                                        const unit top = *area->y + caret.y;
+                                        const unit bottom = top + caret.height;
+                                        if (top < *scroll->content_y)
+                                        {
+                                            scroll->content_y = top;
+                                        }
+                                        else if (bottom > *scroll->content_y +
+                                                              *viewport->height)
+                                        {
+                                            scroll->content_y =
+                                                bottom - *viewport->height;
+                                        }
+                                    };
                             }
                         }
                         CHILD(column_layout, numeric_inputs)

@@ -39,10 +39,6 @@ public:
 protected:
     void draw(gfx::context ctx) override;
 
-    // Publishes implicit_width/implicit_height after the content is
-    // measured; controls override it to add their background size.
-    virtual void update_implicit_size();
-
     void relayout() override;
     rect caret_rectangle() const override;
     rect byte_rectangle(std::size_t byte) const override;

@@ -237,4 +237,8 @@ Zmiana łamie API, stąd osobny PR.
     etapu 1.2), bo razem z nią wspólne są publiczne składowe QML; `text_input` i `text_edit`
     implementują tylko układ, rysowanie i klawisze specyficzne dla siebie.
   - `src/private/text_layout.*` łamie linie dla `text` i `text_edit` i mierzy advance'y glifów.
-- **Do zrobienia:** etapy 4–6 (`text_area`, przewijanie, przykład i dokumentacja).
+- **Zrobione później:** etapy 4–6.
+  - `text_area` i `text_field` dzielą szablon `detail::text_control<Editor>` (placeholder, hover,
+    tło i domyślne wartości z motywu), więc nie powstał osobny helper `resolve_theme`.
+  - Przewijanie w `scroll_area` to wzorzec z przykładu `controls` i testu, bez nowego publicznego
+    API; różnice względem `TextArea.flickable` opisuje architecture.md.

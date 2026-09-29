@@ -19,7 +19,6 @@ public:
     tracking_ptr<button> reveal_button() const { return reveal_button_; }
 
 protected:
-    unit implicit_background_width() const override { return 220; }
     void on_theme_changed() override;
 
 private:

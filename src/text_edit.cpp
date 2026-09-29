@@ -125,8 +125,8 @@ void text_edit::relayout()
                                   std::count(text->begin(), text->end(), '\n'));
             content_width_ = 0;
             content_height_ = 0;
-            implicit_width = *left_padding + *right_padding;
-            implicit_height = *top_padding + *bottom_padding;
+            publish_implicit_size(*left_padding + *right_padding,
+                                  *top_padding + *bottom_padding);
             continue;
         }
 
@@ -147,9 +147,9 @@ void text_edit::relayout()
         line_count_ = static_cast<int>(lines);
         content_width_ = static_cast<unit>(state.layout.content_width());
         content_height_ = static_cast<unit>(lines * state.line_height);
-        implicit_width = static_cast<unit>(state.layout.natural_width()) +
-                         *left_padding + *right_padding;
-        implicit_height = *content_height + *top_padding + *bottom_padding;
+        publish_implicit_size(static_cast<unit>(state.layout.natural_width()) +
+                                  *left_padding + *right_padding,
+                              *content_height + *top_padding + *bottom_padding);
     }
     state.in_progress = false;
 }

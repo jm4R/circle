@@ -1660,9 +1660,10 @@ item
 ├── text
 │   └── label
 ├── text_input
-│   └── text_field
+│   └── text_field            — through detail::text_control<text_input>
 │       └── password_field
 └── text_edit
+    └── text_area             — through detail::text_control<text_edit>
 ```
 
 `control::hovered` and `control::pressed` are reactive presentation states.
@@ -1682,14 +1683,31 @@ retain legible text without hard-coded foreground colors.
 `radio_button` never toggles itself off and clears sibling radio buttons in
 the same `group`; the empty group is the default sibling group.
 
-`text_field` derives from `text_input`, as QML `TextField` derives from
-`TextInput`, so the complete TextInput surface is available directly. It adds
-`placeholder_text`, `placeholder_text_color`, `hover_enabled` and read-only
-`hovered`, paints the themed background, and centers the text vertically. Its
-`color`, selection colors, placeholder color, font pixel size and horizontal
+`text_field` derives from `text_input` and `text_area` from `text_edit`, as
+QML `TextField` derives from `TextInput` and `TextArea` from `TextEdit`, so the
+complete editor surface is available directly. Both go through
+`detail::text_control<Editor>`, which adds the members the two controls
+share — `placeholder_text`, `placeholder_text_color`, `hover_enabled` and
+read-only `hovered` — and paints the themed background and the placeholder.
+The editor's `color`, selection colors, placeholder color, font pixel size and
 padding follow the window theme until they are assigned explicitly. The
-placeholder stays visible while focused, as in the QML Basic style. Its
-implicit size grows with the content beyond the background size.
+placeholder starts where the first character would and stays visible while
+focused, as in the QML Basic style. The implicit size is the larger of the
+background (180 or 220 × `control_height` for the fields, 200 × `control_height`
+for `text_area`) and the content plus padding. `text_field` centers its line
+vertically; `text_area` keeps QML's top alignment and adds the theme's
+`item_spacing` as vertical padding. The QML `pressed`, `released` and
+`press_and_hold` signals, `focus_reason` and replaceable backgrounds are not
+implemented.
+
+QML attaches a scrolling TextArea to its `ScrollView` through
+`TextArea.flickable`. Circle has no attached properties yet, so a scrolling
+`text_area` is added with `scroll_area::add_content()`, its `width` bound to
+the viewport width, its `height` to the larger of the viewport height and its
+`implicit_height`, and a `cursor_rectangle` observer that moves
+`scroll_area::content_y` to keep the cursor visible (see the controls example).
+The background then scrolls with the text, and Page Up/Down move by the
+`text_area` height rather than the viewport height.
 `password_field` adds a reveal action, switches `echo_mode` between `password`
 and `normal`, and reserves right padding for its button.
 
@@ -1865,5 +1883,5 @@ before the compatibility surface is declared stable.
 The default controls paint directly through Skia. They do not create hidden
 rectangle/text subtrees except where composition adds existing behavior
 (`password_field`, `spin_box`, `double_spin_box`, `group_box`, and the
-overlay controls). `text_field` paints its background directly and inherits
-its text rendering from `text_input`.
+overlay controls). `text_field` and `text_area` paint their background
+directly and inherit their text rendering from their editors.

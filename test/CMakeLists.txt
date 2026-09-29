@@ -49,6 +49,7 @@ add_executable(circle-test
     tap_handler_window_test.cpp
     theme_test.cpp
     value_controls_test.cpp
+    text_area_test.cpp
     text_edit_test.cpp
     text_field_test.cpp
     text_input_test.cpp

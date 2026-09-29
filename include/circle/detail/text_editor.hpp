@@ -113,6 +113,9 @@ protected:
     // publishes content and implicit sizes; the rectangles are local.
     virtual void invalidate_layout() {}
     virtual void relayout() = 0;
+    // Receives the measured content size including padding; controls
+    // override it to account for their background.
+    virtual void publish_implicit_size(unit content_width, unit content_height);
     virtual rect caret_rectangle() const = 0;
     virtual rect byte_rectangle(std::size_t byte) const = 0;
     virtual std::size_t byte_at(float x, float y) const = 0;

@@ -437,14 +437,9 @@ void text_input::relayout()
     display_text_ = display_with_preedit();
     content_width_ = static_cast<unit>(measure_display(*display_text_));
     content_height_ = static_cast<unit>(line_height());
-    update_implicit_size();
+    publish_implicit_size(*content_width + *left_padding + *right_padding,
+                          *content_height + *top_padding + *bottom_padding);
     update_scroll();
-}
-
-void text_input::update_implicit_size()
-{
-    implicit_width = *content_width + *left_padding + *right_padding;
-    implicit_height = *content_height + *top_padding + *bottom_padding;
 }
 
 void text_input::update_scroll()

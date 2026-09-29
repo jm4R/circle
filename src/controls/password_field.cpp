@@ -4,7 +4,7 @@
 
 namespace circle {
 
-password_field::password_field()
+password_field::password_field() : text_field(220)
 {
     reveal_button_ = add<button>();
     reveal_button_->checkable = true;
@@ -30,7 +30,6 @@ password_field::password_field()
     width.value_changed().connect([this] { layout_reveal_button(); });
     height.value_changed().connect([this] { layout_reveal_button(); });
 
-    update_implicit_size();
     update_echo_mode();
     layout_reveal_button();
 }

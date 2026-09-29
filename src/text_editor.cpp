@@ -676,6 +676,12 @@ std::optional<rect> text_editor::input_method_area() const
                 std::max(1.0f, area.height)};
 }
 
+void text_editor::publish_implicit_size(unit content_width, unit content_height)
+{
+    implicit_width = content_width;
+    implicit_height = content_height;
+}
+
 std::string text_editor::normalize_assigned_text(std::string value) const
 {
     return value;
