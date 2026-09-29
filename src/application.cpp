@@ -82,16 +82,6 @@ int application::exec()
         [](void* instance) {
             auto& self = *static_cast<application*>(instance);
             self.process_frame(false);
-
-            // SDL maps a swap interval of 0 (SDL_CreateRenderer's default,
-            // applied on the first event pump) to setTimeout scheduling.
-            int mode{}, value{};
-            emscripten_get_main_loop_timing(&mode, &value);
-            if (mode != EM_TIMING_RAF || value != 1)
-            {
-                emscripten_set_main_loop_timing(EM_TIMING_RAF, 1);
-            }
-
             if (self.quit_)
             {
                 emscripten_cancel_main_loop();
@@ -135,6 +125,18 @@ void application::process_frame(bool wait_for_event)
     {
         handle_sdl_event(ev);
     }
+#ifdef __EMSCRIPTEN__
+    // SDL maps a swap interval of 0 (SDL_CreateRenderer's default, applied on
+    // the first event pump) to setTimeout scheduling. Restore it before
+    // timers and animations run, since the runtime clock may fire them in
+    // the same frame.
+    int timing_mode{}, timing_value{};
+    emscripten_get_main_loop_timing(&timing_mode, &timing_value);
+    if (timing_mode != EM_TIMING_RAF || timing_value != 1)
+    {
+        emscripten_set_main_loop_timing(EM_TIMING_RAF, 1);
+    }
+#endif
 
     const auto now = std::chrono::steady_clock::now();
     runtime_state = advance(now - last_step_);
