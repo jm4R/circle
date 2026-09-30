@@ -118,10 +118,9 @@ intended replacement shape:
 3. Signals sharing a name with a property follow a settled rule (architecture.md "Signals that
    share a name with a property"): a signal equivalent to a property change is not added — use
    `value_changed()` (so `popup::opened.value_changed()`, no `shown`; QML `<name>Changed` is always
-   `<name>.value_changed()`) — and any other colliding signal is named `<name>_changed` (e.g. a
-   future `mouse_area::pressed_changed(event)` for QML `MouseArea.pressed(mouse)`). Apply the
-   suffix only on a collision. Press/popup signals carrying a QML `MouseEvent` still wait for a
-   native payload type.
+   `<name>.value_changed()`) — and any other colliding signal is named `<name>_changed` (e.g.
+   `mouse_area::pressed_changed(mouse_event&)` for QML `MouseArea.pressed(mouse)`). Apply the
+   suffix only on a collision. `mouse_event` in `circle/event.hpp` is the QML `MouseEvent` payload.
 4. `radio_button::group` (string-based) is provisional pending a real `button_group` object.
 5. Popup's two dismissal booleans are provisional pending a `close_policy` bitmask; `focus` vs.
    read-only active focus isn't separated yet.

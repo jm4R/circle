@@ -604,7 +604,17 @@ Invisible hit-testing overlay. Overlaps any item and captures mouse events.
 | `pressed` | `bool` | any button is down |
 | `contains_press` | `bool` | button was pressed inside and not yet released |
 
-**Signal:** `clicked` — emitted on button-up inside the area
+**Signals:**
+- `pressed_changed(mouse_event&)` — QML `MouseArea.pressed(mouse)`, renamed
+  because it collides with the `pressed` property (see "Signals that share a
+  name with a property"). It is emitted for a press inside the area before
+  `pressed` changes, with local coordinates; setting `accepted = false` leaves
+  the area unpressed and ignores the rest of that press, so no click follows.
+- `clicked` — emitted on button-up inside the area
+
+`mouse_event` (in `circle/event.hpp`) is the native QML `MouseEvent`: local
+`x`/`y`, `button`, `buttons`, `modifiers`, `was_held` and `accepted` (default
+`true`). QML's `flags` and deprecated `source` are not provided.
 
 ---
 
@@ -1826,7 +1836,7 @@ its QML name:
 | `Popup.opened` property + `opened()` | `popup::opened` and `opened.value_changed()` (true) | 1: `opened()` is emitted when `opened` becomes true; the former `popup::shown` signal was removed |
 | `AbstractButton.pressed` property + `pressed()` | `pressed` and `pressed.value_changed()` (true) | 1: the read-only `pressed` only changes on interactive presses |
 | `TapHandler.tapCount` + `tapCountChanged()` | `tap_handler::tap_count.value_changed()` | 1: the former `tap_count_changed` signal was removed |
-| `MouseArea.pressed` property + `pressed(MouseEvent)` | `mouse_area::pressed` and, once added, `pressed_changed(event)` | 2: the signal carries the event and its `accepted` flag |
+| `MouseArea.pressed` property + `pressed(MouseEvent)` | `mouse_area::pressed` and `pressed_changed(mouse_event&)` | 2: the signal carries the event and its `accepted` flag |
 
 `popup::closed` stays: it is not a collision, and QML emits it after the exit
 transition rather than when `opened` changes. Circle has no popup transitions
@@ -1860,9 +1870,9 @@ QML-compatible:
    with properties is settled (see "Signals that share a name with a
    property" above). Still missing are `about_to_show` and `about_to_hide`,
    the button `released`, `canceled` and `press_and_hold` signals, and the
-   TextField/TextArea `pressed`, `released` and `press_and_hold` signals and
-   `mouse_area::pressed_changed`. The last group carries a QML `MouseEvent`, so it
-   waits for a native mouse event payload type.
+   TextField/TextArea `pressed`, `released` and `press_and_hold` signals, which
+   carry a `mouse_event`, and the remaining MouseArea signals (`released`,
+   `press_and_hold`, `double_clicked`, the `mouse_event` payload of `clicked`).
 
 4. **Exclusive button groups.** Replace `radio_button::group` strings with
    `abstract_button::auto_exclusive` plus a non-visual `button_group` object.

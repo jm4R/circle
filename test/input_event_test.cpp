@@ -267,6 +267,56 @@ TEST_CASE("A further button press keeps the original grabber", "[input][scene]")
     REQUIRE(first_taps == 1);
 }
 
+TEST_CASE("Mouse area reports presses through pressed_changed",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{100, 100};
+    auto area = view.content_item->add<mouse_area>();
+    area->x = 10;
+    area->y = 20;
+    area->width = 50;
+    area->height = 50;
+    int clicks = 0;
+    area->clicked.connect([&] { ++clicks; });
+    mouse_event last;
+    bool reject = false;
+    area->pressed_changed += [&](mouse_event& mouse) {
+        last = mouse;
+        REQUIRE_FALSE(*area->pressed);
+        mouse.accepted = !reject;
+    };
+
+    const auto click = [&](key_modifiers modifiers) {
+        pointer_event pointer;
+        pointer.type = pointer_event_type::press;
+        pointer.position = {25, 45};
+        pointer.button = mouse_button::left;
+        pointer.buttons = mouse_buttons::left;
+        pointer.modifiers = modifiers;
+        view.send_pointer_event(pointer);
+        const bool accepted = pointer.accepted;
+        const bool pressed = *area->pressed;
+        pointer.type = pointer_event_type::release;
+        pointer.buttons = mouse_buttons::none;
+        view.send_pointer_event(pointer);
+        return std::pair{accepted, pressed};
+    };
+
+    REQUIRE(click(key_modifiers::shift) == std::pair{true, true});
+    REQUIRE(last.x == 15.0f);
+    REQUIRE(last.y == 25.0f);
+    REQUIRE(last.button == mouse_button::left);
+    REQUIRE(last.buttons == mouse_buttons::left);
+    REQUIRE(last.modifiers == key_modifiers::shift);
+    REQUIRE_FALSE(last.was_held);
+    REQUIRE(clicks == 1);
+
+    reject = true;
+    REQUIRE(click(key_modifiers::none) == std::pair{false, false});
+    REQUIRE(clicks == 1);
+}
+
 TEST_CASE("Mouse area stays pressed until every button is released",
           "[input][scene]")
 {

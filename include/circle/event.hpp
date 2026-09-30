@@ -232,6 +232,20 @@ struct key_event
     std::uint64_t timestamp{};
 };
 
+// QML MouseEvent: the payload of item-level mouse signals such as
+// mouse_area::pressed_changed, in the receiving item's local coordinates.
+struct mouse_event
+{
+    float x{};
+    float y{};
+    mouse_button button{};
+    mouse_buttons buttons{};
+    key_modifiers modifiers{};
+    bool was_held{};
+    // A handler sets it to false to reject the event, as in QML.
+    bool accepted{true};
+};
+
 struct text_input_event
 {
     std::string text;
