@@ -8,6 +8,18 @@
 namespace circle::detail {
 namespace {
 
+constexpr std::size_t utf16_block_size = 4096;
+
+int utf16_weight(char byte)
+{
+    const auto value = static_cast<unsigned char>(byte);
+    if ((value & 0xc0) == 0x80)
+    {
+        return 0;
+    }
+    return value >= 0xf0 ? 2 : 1;
+}
+
 std::size_t byte_offset_for_codepoint(const std::string& value, int index)
 {
     std::size_t offset{};
@@ -104,6 +116,7 @@ void text_editor::refresh_cursor()
 
 void text_editor::on_text_changed()
 {
+    utf16_index_valid_ = false;
     if (!changing_text_)
     {
         auto normalized = normalize_assigned_text(utf8::sanitize(*text));
@@ -345,8 +358,7 @@ bool text_editor::handle_key_press(key_event& ev)
         {
             const auto start = ctrl ? previous_word(cursor_)
                                     : utf8::prev_codepoint(*text, cursor_);
-            push_undo();
-            replace_bytes(start, cursor_, {});
+            edit_bytes(start, cursor_, {});
         }
         finish_user_edit();
         return true;
@@ -364,8 +376,7 @@ bool text_editor::handle_key_press(key_event& ev)
         {
             const auto end = ctrl ? next_word(cursor_)
                                   : utf8::next_codepoint(*text, cursor_);
-            push_undo();
-            replace_bytes(cursor_, end, {});
+            edit_bytes(cursor_, end, {});
         }
         finish_user_edit();
         return true;
@@ -443,8 +454,7 @@ void text_editor::handle_text_input(const std::string& value)
                                             selection_high() - selection_low());
     if (!inserted.empty())
     {
-        push_undo();
-        replace_bytes(selection_low(), selection_high(), inserted);
+        edit_bytes(selection_low(), selection_high(), inserted);
     }
     if (*text != before)
     {
@@ -464,8 +474,7 @@ void text_editor::insert_user_text(const std::string& value)
     {
         return;
     }
-    push_undo();
-    replace_bytes(selection_low(), selection_high(), inserted);
+    edit_bytes(selection_low(), selection_high(), inserted);
     after_user_edit();
 }
 
@@ -476,8 +485,7 @@ void text_editor::clear()
         return;
     }
     clear_preedit();
-    push_undo();
-    replace_bytes(0, text->size(), {});
+    edit_bytes(0, text->size(), {});
 }
 
 void text_editor::copy()
@@ -522,37 +530,39 @@ void text_editor::paste()
     {
         return;
     }
-    push_undo();
-    replace_bytes(selection_low(), selection_high(), pasted);
+    edit_bytes(selection_low(), selection_high(), pasted);
 }
 
 void text_editor::undo()
 {
-    if (!read_only)
+    if (read_only || undo_stack_.empty())
     {
-        restore(undo_stack_, redo_stack_);
+        return;
     }
+    auto step = std::move(undo_stack_.back());
+    undo_stack_.pop_back();
+    auto updated = *text;
+    updated.replace(step.start, step.inserted.size(), step.removed);
+    const auto cursor = step.cursor_before;
+    const auto anchor = step.anchor_before;
+    redo_stack_.push_back(std::move(step));
+    assign_text(std::move(updated), cursor, anchor);
 }
 
 void text_editor::redo()
 {
-    if (!read_only)
-    {
-        restore(redo_stack_, undo_stack_);
-    }
-}
-
-void text_editor::restore(std::vector<undo_state>& from,
-                          std::vector<undo_state>& to)
-{
-    if (from.empty())
+    if (read_only || redo_stack_.empty())
     {
         return;
     }
-    to.push_back({*text, cursor_, anchor_});
-    auto state = std::move(from.back());
-    from.pop_back();
-    assign_text(std::move(state.text), state.cursor, state.anchor);
+    auto step = std::move(redo_stack_.back());
+    redo_stack_.pop_back();
+    auto updated = *text;
+    updated.replace(step.start, step.removed.size(), step.inserted);
+    const auto cursor = step.cursor_after;
+    const auto anchor = step.anchor_after;
+    undo_stack_.push_back(std::move(step));
+    assign_text(std::move(updated), cursor, anchor);
 }
 
 void text_editor::deselect()
@@ -616,10 +626,7 @@ void text_editor::insert(int position, const std::string& value)
     const auto cursor = shifted(cursor_, true);
     const auto anchor = has_selection() ? shifted(anchor_, false) : cursor;
 
-    push_undo();
-    auto updated = *text;
-    updated.insert(at, inserted);
-    assign_text(std::move(updated), cursor, anchor);
+    edit_bytes(at, at, inserted, cursor, anchor);
 }
 
 void text_editor::remove(int start, int end)
@@ -639,10 +646,7 @@ void text_editor::remove(int start, int end)
         return offset <= first ? offset
                                : offset - (std::min(offset, last) - first);
     };
-    push_undo();
-    auto updated = *text;
-    updated.erase(first, last - first);
-    assign_text(std::move(updated), shifted(cursor_), shifted(anchor_));
+    edit_bytes(first, last, {}, shifted(cursor_), shifted(anchor_));
 }
 
 void text_editor::move_cursor_selection(int position, selection_mode_t mode)
@@ -740,13 +744,23 @@ void text_editor::assign_text(std::string value, std::size_t cursor,
     changing_text_ = false;
 }
 
-void text_editor::replace_bytes(std::size_t start, std::size_t end,
-                                const std::string& value)
+void text_editor::edit_bytes(std::size_t start, std::size_t end,
+                             const std::string& value)
 {
+    const auto cursor = start + value.size();
+    edit_bytes(start, end, value, cursor, cursor);
+}
+
+void text_editor::edit_bytes(std::size_t start, std::size_t end,
+                             const std::string& value, std::size_t cursor,
+                             std::size_t anchor)
+{
+    undo_stack_.push_back({start, text->substr(start, end - start), value,
+                           cursor_, anchor_, cursor, anchor});
+    redo_stack_.clear();
     auto updated = *text;
     updated.replace(start, end - start, value);
-    const auto cursor = start + value.size();
-    assign_text(std::move(updated), cursor, cursor);
+    assign_text(std::move(updated), cursor, anchor);
 }
 
 void text_editor::set_cursor_bytes(std::size_t cursor, std::size_t anchor)
@@ -768,18 +782,76 @@ void text_editor::remove_selection()
     {
         return;
     }
-    push_undo();
-    replace_bytes(selection_low(), selection_high(), {});
+    edit_bytes(selection_low(), selection_high(), {});
+}
+
+void text_editor::ensure_utf16_index() const
+{
+    if (utf16_index_valid_)
+    {
+        return;
+    }
+    const auto& value = *text;
+    utf16_blocks_.clear();
+    int units{};
+    for (std::size_t offset{}; offset < value.size(); ++offset)
+    {
+        if (offset % utf16_block_size == 0)
+        {
+            utf16_blocks_.push_back(units);
+        }
+        units += utf16_weight(value[offset]);
+    }
+    utf16_length_ = units;
+    utf16_index_valid_ = true;
 }
 
 std::size_t text_editor::to_bytes(int position) const
 {
-    return utf8::byte_offset_for_utf16(*text, position);
+    ensure_utf16_index();
+    const auto& value = *text;
+    if (position <= 0 || utf16_blocks_.empty())
+    {
+        return 0;
+    }
+    const auto block = static_cast<std::size_t>(
+        std::upper_bound(utf16_blocks_.begin(), utf16_blocks_.end(), position) -
+        utf16_blocks_.begin() - 1);
+    int units = utf16_blocks_[block];
+    for (auto offset = block * utf16_block_size; offset < value.size();
+         ++offset)
+    {
+        const int weight = utf16_weight(value[offset]);
+        if (weight > 0 && units + weight > position)
+        {
+            return offset;
+        }
+        units += weight;
+    }
+    return value.size();
 }
 
 int text_editor::to_position(std::size_t bytes) const
 {
-    return utf8::utf16_length(*text, bytes);
+    ensure_utf16_index();
+    const auto& value = *text;
+    bytes = std::min(bytes, value.size());
+    if (bytes == value.size())
+    {
+        return utf16_length_;
+    }
+    const auto block = bytes / utf16_block_size;
+    int units = utf16_blocks_[block];
+    for (auto offset = block * utf16_block_size; offset < bytes; ++offset)
+    {
+        units += utf16_weight(value[offset]);
+    }
+    // A code point cut by the offset does not count.
+    if ((static_cast<unsigned char>(value[bytes]) & 0xc0) == 0x80)
+    {
+        units -= utf16_weight(value[utf8::prev_codepoint(value, bytes)]);
+    }
+    return units;
 }
 
 std::size_t text_editor::word_start(std::size_t bytes) const
@@ -835,12 +907,6 @@ std::size_t text_editor::next_word(std::size_t bytes) const
     return bytes;
 }
 
-void text_editor::push_undo()
-{
-    undo_stack_.push_back({*text, cursor_, anchor_});
-    redo_stack_.clear();
-}
-
 void text_editor::set_preedit(const input_method_event& event)
 {
     const auto composition = utf8::sanitize(event.composition);
@@ -884,7 +950,7 @@ void text_editor::sync_state()
     syncing_state_ = true;
     cursor_ = std::min(cursor_, text->size());
     anchor_ = std::min(anchor_, text->size());
-    length_ = utf8::utf16_length(*text);
+    length_ = to_position(text->size());
     selection_start_ = to_position(selection_low());
     selection_end_ = to_position(selection_high());
     selected_text_ =

@@ -520,7 +520,14 @@ for property assignment or editing methods.
 
 A press positions the cursor; with `select_by_mouse` a drag selects, Shift
 extends, and `pointer_event::click_count` (the platform's double-click
-detection) selects a word on a double press. Both publish their measured size
+detection) selects a word on a double press. Undo and redo record each edit
+as the replaced byte range rather than a copy of the text, and UTF-16
+positions come from a lazily rebuilt per-4-KiB index, so neither grows with
+the document size per keystroke. Observers of `cursor_position` and the selection
+run on every pointer move while dragging a selection, so they should not scan
+the text: the selection length in UTF-16 units is
+`selection_end - selection_start`, and `get_text()` extracts a range without a
+full scan. Both publish their measured size
 (content plus padding) as `implicit_width` / `implicit_height` synchronously
 from their change handlers.
 
@@ -544,7 +551,12 @@ Page Up/Down move by the visible height, Home/End work on the visual line and
 with Ctrl on the whole text. Assigning `text` moves the cursor to the start
 and normalizes CR/CRLF line breaks, and a triple press selects the paragraph.
 `implicit_width` is the unwrapped natural width; wrapping follows `width`
-minus the horizontal padding. Rich text (`text_format`, links, HTML),
+minus the horizontal padding. The layout is kept per paragraph: after an edit
+`text_layout::update()` compares the new text with the previous one and lays
+out again only the paragraphs between the first and last changed byte, and
+painting skips the lines outside the canvas clip. With 1 MB of text in a
+`scroll_area`, a keystroke costs about a millisecond in a release build and a
+frame well under one. Rich text (`text_format`, links, HTML),
 `text_margin`, overwrite mode, cursor delegates and QML `TextEdit.flickable`
 integration are not implemented; scroll a `text_edit` by placing it in a
 `flickable` or `scroll_area`, or use `text_area`, which a `scroll_area` keeps

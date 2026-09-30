@@ -178,8 +178,9 @@ void text::recalculate_size()
                       wrapping ? static_cast<float>(*width)
                                : std::numeric_limits<float>::infinity(),
                       0);
-        for (const auto& line : layout.lines())
+        for (std::size_t index = 0; index < layout.line_count(); ++index)
         {
+            const auto line = layout.line(index);
             lines_.push_back({line.start, line.end - line.start});
         }
         natural_w = static_cast<unit>(layout.natural_width());

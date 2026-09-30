@@ -56,8 +56,9 @@ detail::text_wrap to_text_wrap(text_edit::wrap_mode_t mode)
 
 struct text_edit::layout_state
 {
+    // Lays out the text with the input-method preedit inserted at the
+    // cursor; text_layout keeps it as the display text.
     detail::text_layout layout;
-    std::string display;
     std::size_t display_cursor{};
     float line_height{};
     float ascent{};
@@ -113,9 +114,7 @@ void text_edit::relayout()
     while (state.dirty)
     {
         state.dirty = false;
-        state.display = *text;
         state.display_cursor = cursor_byte();
-        state.display.insert(state.display_cursor, *preedit_text);
 
         const auto sk_font = detail::make_sk_font(font);
         state.valid = static_cast<bool>(sk_font);
@@ -140,10 +139,13 @@ void text_edit::relayout()
                 ? std::numeric_limits<float>::infinity()
                 : std::max(0.0f, static_cast<float>(*width - *left_padding -
                                                     *right_padding));
-        state.layout.layout(state.display, *sk_font, to_text_wrap(*wrap_mode),
-                            wrap_width, static_cast<float>(*tab_stop_distance));
+        auto display = *text;
+        display.insert(state.display_cursor, *preedit_text);
+        state.layout.update(std::move(display), *sk_font,
+                            to_text_wrap(*wrap_mode), wrap_width,
+                            static_cast<float>(*tab_stop_distance));
 
-        const auto lines = state.layout.lines().size();
+        const auto lines = state.layout.line_count();
         line_count_ = static_cast<int>(lines);
         content_width_ = static_cast<unit>(state.layout.content_width());
         content_height_ = static_cast<unit>(lines * state.line_height);
@@ -163,7 +165,8 @@ void text_edit::draw(gfx::context ctx)
     }
     const auto& state = *layout_;
     const auto& layout = state.layout;
-    const auto& lines = layout.lines();
+    const auto& display = layout.text();
+    const auto line_count = layout.line_count();
     const float row_height = line_height();
 
     SkPaint text_paint;
@@ -180,9 +183,9 @@ void text_edit::draw(gfx::context ctx)
         const float baseline = line_top(line) + state.ascent;
         layout.for_each_run(
             line, [&](std::size_t start, std::size_t end, float x) {
-                ctx.canvas->drawSimpleText(state.display.c_str() + start,
-                                           end - start, SkTextEncoding::kUTF8,
-                                           left + x, baseline, *sk_font, paint);
+                ctx.canvas->drawSimpleText(display.c_str() + start, end - start,
+                                           SkTextEncoding::kUTF8, left + x,
+                                           baseline, *sk_font, paint);
             });
     };
     // Horizontal extent of the display range [first, last) on a line, if the
@@ -190,7 +193,7 @@ void text_edit::draw(gfx::context ctx)
     const auto span_on_line =
         [&](std::size_t line, std::size_t first,
             std::size_t last) -> std::optional<std::pair<float, float>> {
-        const auto& value = lines[line];
+        const auto value = layout.line(line);
         if (first > value.end || last < value.start)
         {
             return {};
@@ -198,7 +201,7 @@ void text_edit::draw(gfx::context ctx)
         const auto start = std::max(first, value.start);
         const auto end = std::min(last, value.end);
         const bool line_break_selected =
-            last > value.end && !value.wrapped && line + 1 < lines.size();
+            last > value.end && !value.wrapped && line + 1 < line_count;
         if (start == end && !line_break_selected)
         {
             return {};
@@ -217,7 +220,16 @@ void text_edit::draw(gfx::context ctx)
     const auto preedit_start = cursor_byte();
     const auto preedit_end = preedit_start + preedit_text->size();
     const auto preedit_selection = preedit_selection_bytes();
-    for (std::size_t line = 0; line < lines.size(); ++line)
+    // Only the lines inside the clip are painted, so long text costs
+    // nothing for the rows scrolled out of view.
+    const auto clip = ctx.canvas->getLocalClipBounds();
+    const auto row_at = [&](float y) {
+        return static_cast<std::size_t>(std::clamp(
+            static_cast<long long>(std::floor((y - line_top(0)) / row_height)),
+            0LL, static_cast<long long>(line_count) - 1));
+    };
+    const auto last_visible = row_at(clip.bottom());
+    for (auto line = row_at(clip.top()); line <= last_visible; ++line)
     {
         const float top = line_top(line);
         draw_runs(line, text_paint);
@@ -290,7 +302,7 @@ std::size_t text_edit::byte_at(float x, float y) const
         return 0;
     }
     const auto& layout = layout_->layout;
-    const auto last_line = static_cast<int>(layout.lines().size()) - 1;
+    const auto last_line = static_cast<int>(layout.line_count()) - 1;
     const auto line = static_cast<std::size_t>(std::clamp(
         static_cast<int>(std::floor((y - line_top(0)) / line_height())), 0,
         last_line));
@@ -367,12 +379,12 @@ bool text_edit::handle_key_press(key_event& ev)
             return true;
         }
         const auto& layout = layout_->layout;
-        const auto& line =
-            layout.lines()[layout.line_at(display_offset(cursor_byte()))];
+        const auto line =
+            layout.line(layout.line_at(display_offset(cursor_byte())));
         auto target = ev.key == key_code::home ? line.start : line.end;
         if (ev.key == key_code::end && line.wrapped && target > line.start)
         {
-            target = utf8::prev_codepoint(layout_->display, target);
+            target = utf8::prev_codepoint(layout.text(), target);
         }
         move_cursor(source_offset(target), extend);
         return true;
@@ -425,7 +437,7 @@ void text_edit::move_vertically(int lines, bool extend_selection)
     {
         target = 0;
     }
-    else if (target_line >= static_cast<long long>(layout.lines().size()))
+    else if (target_line >= static_cast<long long>(layout.line_count()))
     {
         target = text->size();
     }
@@ -481,7 +493,7 @@ float text_edit::line_left(std::size_t line) const
 {
     const float available =
         static_cast<float>(*width - *left_padding - *right_padding);
-    const float used = layout_->layout.lines()[line].width;
+    const float used = layout_->layout.line(line).width;
     float offset = 0;
     switch (*horizontal_alignment)
     {

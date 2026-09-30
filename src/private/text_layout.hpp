@@ -41,17 +41,25 @@ struct text_line
 // Breaks UTF-8 text into lines and positions every code point using the
 // font's glyph advances, the same metrics SkCanvas::drawSimpleText uses.
 // There is always at least one line; empty paragraphs produce empty lines.
+// The layout is kept per paragraph, so update() only lays out again the
+// paragraphs an edit touched.
 class text_layout
 {
 public:
     // A tab advances to the next multiple of tab_stop_distance; a
     // non-positive distance measures it like any other glyph.
-    void layout(const std::string& text, const SkFont& font, text_wrap wrap,
+    void layout(std::string text, const SkFont& font, text_wrap wrap,
+                float wrap_width, float tab_stop_distance);
+    // Like layout(), but when only the text changed it keeps the paragraphs
+    // outside the changed byte range.
+    void update(std::string text, const SkFont& font, text_wrap wrap,
                 float wrap_width, float tab_stop_distance);
 
-    const std::vector<text_line>& lines() const { return lines_; }
+    const std::string& text() const { return text_; }
+    std::size_t line_count() const { return line_count_; }
+    text_line line(std::size_t index) const;
     float natural_width() const { return natural_width_; }
-    float content_width() const;
+    float content_width() const { return content_width_; }
 
     // Line holding the caret at a code point boundary. A wrap position
     // belongs to the line it starts.
@@ -65,19 +73,21 @@ public:
     template <typename F>
     void for_each_run(std::size_t line, F&& f) const
     {
-        const auto& value = lines_[line];
-        auto first = index_of(value.start);
-        const auto last = index_of(value.end);
+        const auto& owner = paragraphs_[paragraph_of_line(line)];
+        const auto& value = owner.lines[line - owner.first_line];
+        auto first = index_of(owner, value.start);
+        const auto last = index_of(owner, value.end);
         for (auto current = first; current <= last; ++current)
         {
-            const bool at_tab = current < last &&
-                                codepoints_[current] == '\t' &&
-                                tab_stop_distance_ > 0;
+            const bool at_tab =
+                current < last && tab_stop_distance_ > 0 &&
+                text_[owner.start + owner.offsets[current]] == '\t';
             if (current == last || at_tab)
             {
                 if (current > first)
                 {
-                    f(offsets_[first], offsets_[current], x_[first]);
+                    f(owner.start + owner.offsets[first],
+                      owner.start + owner.offsets[current], owner.x[first]);
                 }
                 first = current + 1;
             }
@@ -85,19 +95,36 @@ public:
     }
 
 private:
-    std::size_t index_of(std::size_t byte) const;
-    void layout_paragraph(std::size_t first, std::size_t last, text_wrap wrap,
-                          float wrap_width);
-    float advance_at(std::size_t index, float x) const;
-    void add_line(std::size_t first, std::size_t last, bool wrapped);
+    struct paragraph
+    {
+        std::size_t start{};
+        std::size_t first_line{};
+        // Code point starts relative to start, followed by the length.
+        std::vector<std::uint32_t> offsets;
+        // Caret position of each offset within its line.
+        std::vector<float> x;
+        // Line ranges relative to start.
+        std::vector<text_line> lines;
+        float natural_width{};
+        float content_width{};
+    };
 
-    std::vector<std::size_t> offsets_;
-    std::vector<std::int32_t> codepoints_;
-    std::vector<float> advances_;
-    std::vector<float> x_;
-    std::vector<text_line> lines_;
-    float natural_width_{};
+    static std::size_t index_of(const paragraph& owner, std::size_t offset);
+    std::size_t paragraph_at(std::size_t byte) const;
+    std::size_t paragraph_of_line(std::size_t line) const;
+    paragraph layout_paragraph(std::size_t start, std::size_t end) const;
+    void update_totals();
+
+    std::string text_;
+    SkFont font_;
+    text_wrap wrap_{text_wrap::none};
+    float wrap_width_{};
     float tab_stop_distance_{};
+    bool valid_{};
+    std::vector<paragraph> paragraphs_;
+    std::size_t line_count_{};
+    float natural_width_{};
+    float content_width_{};
 };
 
 } // namespace circle::detail

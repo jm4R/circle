@@ -163,11 +163,17 @@ protected:
     std::size_t next_word(std::size_t bytes) const;
 
 private:
-    struct undo_state
+    // One edit as the replaced byte range, so history does not copy the
+    // whole text.
+    struct undo_step
     {
-        std::string text;
-        std::size_t cursor;
-        std::size_t anchor;
+        std::size_t start;
+        std::string removed;
+        std::string inserted;
+        std::size_t cursor_before;
+        std::size_t anchor_before;
+        std::size_t cursor_after;
+        std::size_t anchor_after;
     };
 
     void on_text_changed();
@@ -176,11 +182,15 @@ private:
     void handle_text_input(const std::string& value);
 
     void assign_text(std::string value, std::size_t cursor, std::size_t anchor);
-    void replace_bytes(std::size_t start, std::size_t end,
-                       const std::string& value);
+    // Records an undoable replacement of [start, end); without a cursor the
+    // caret follows the inserted text.
+    void edit_bytes(std::size_t start, std::size_t end,
+                    const std::string& value);
+    void edit_bytes(std::size_t start, std::size_t end,
+                    const std::string& value, std::size_t cursor,
+                    std::size_t anchor);
     void remove_selection();
-    void push_undo();
-    void restore(std::vector<undo_state>& from, std::vector<undo_state>& to);
+    void ensure_utf16_index() const;
 
     void set_preedit(const input_method_event& event);
     void clear_preedit();
@@ -218,8 +228,14 @@ private:
 
     int preedit_selection_start_{};
     int preedit_selection_length_{};
-    std::vector<undo_state> undo_stack_;
-    std::vector<undo_state> redo_stack_;
+    std::vector<undo_step> undo_stack_;
+    std::vector<undo_step> redo_stack_;
+
+    // UTF-16 units before every 4 KiB block of the text, rebuilt lazily after
+    // a change, so positions are found without scanning the whole text.
+    mutable std::vector<int> utf16_blocks_;
+    mutable int utf16_length_{};
+    mutable bool utf16_index_valid_{false};
 
     std::unique_ptr<timer> caret_timer_;
 };

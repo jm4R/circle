@@ -1,6 +1,7 @@
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <circle/text_input.hpp>
+#include <circle/utils/utf8.hpp>
 
 #include <catch2/catch.hpp>
 
@@ -103,6 +104,30 @@ TEST_CASE("text input positions count UTF-16 code units like QML")
     REQUIRE(input.selected_text == "ą🙂");
     REQUIRE(input.cursor_position == 4);
     REQUIRE(input.get_text(4, 1) == "ą🙂");
+}
+
+TEST_CASE("text input maps UTF-16 positions across long text")
+{
+    text_input input;
+    std::string text;
+    while (text.size() < 20000)
+    {
+        text += "ab🙂cą";
+    }
+    input.text = text;
+    REQUIRE(input.length == circle::utf8::utf16_length(text));
+
+    for (int position = 0; position <= *input.length; position += 37)
+    {
+        input.cursor_position = position;
+        const auto expected = circle::utf8::utf16_length(
+            text, circle::utf8::byte_offset_for_utf16(text, position));
+        REQUIRE(input.cursor_position == expected);
+        input.select(position, *input.length);
+        REQUIRE(
+            input.selected_text ==
+            text.substr(circle::utf8::byte_offset_for_utf16(text, position)));
+    }
 }
 
 TEST_CASE("text input programmatic text moves the cursor to the end")

@@ -19,6 +19,7 @@
 #include <circle/window.hpp>
 
 #include <algorithm>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -41,26 +42,32 @@ const char* const sample_text =
     "Positions count UTF-16 code units, like QML: zażółć gęślą jaźń.";
 
 // Line and column of the cursor, both one-based, in UTF-16 code units.
-std::string status_text(const std::string& text, int cursor, int lines,
-                        int length, const std::string& selected)
+// It runs on every cursor and selection change, so it avoids scanning the
+// whole document: get_text() maps positions through the editor's index and
+// only the text before the cursor is searched for line breaks.
+std::string status_text(const text_area& document)
 {
-    const auto cursor_bytes = utf8::byte_offset_for_utf16(text, cursor);
-    const auto line_start = cursor_bytes == 0
-                                ? std::string::npos
-                                : text.rfind('\n', cursor_bytes - 1);
-    const auto line =
-        1 + std::count(text.begin(), text.begin() + cursor_bytes, '\n');
-    const auto column =
-        cursor - (line_start == std::string::npos
-                      ? 0
-                      : utf8::utf16_length(text, line_start + 1));
-    auto result = "Line " + std::to_string(line) + ", column " +
-                  std::to_string(column + 1) + "  |  " + std::to_string(lines) +
-                  " lines, " + std::to_string(length) + " characters";
-    if (!selected.empty())
+    const auto before = document.get_text(0, *document.cursor_position);
+    std::size_t line = 1;
+    const char* next = before.data();
+    const char* const end = before.data() + before.size();
+    while ((next = static_cast<const char*>(
+                std::memchr(next, '\n', static_cast<std::size_t>(end - next)))))
     {
-        result += "  |  " + std::to_string(utf8::utf16_length(selected)) +
-                  " selected";
+        ++line;
+        ++next;
+    }
+    const auto line_start = before.rfind('\n');
+    const auto column = utf8::utf16_length(
+        before.substr(line_start == std::string::npos ? 0 : line_start + 1));
+    auto result = "Line " + std::to_string(line) + ", column " +
+                  std::to_string(column + 1) + "  |  " +
+                  std::to_string(*document.line_count) + " lines, " +
+                  std::to_string(*document.length) + " characters";
+    const int selected = *document.selection_end - *document.selection_start;
+    if (selected > 0)
+    {
+        result += "  |  " + std::to_string(selected) + " selected";
     }
     return result;
 }
@@ -304,11 +311,15 @@ public:
             BIND((document.selected_text, selected), (document.read_only, ro),
                  !selected.empty() && !ro);
         root->paste_button->enabled = BIND((document.can_paste, can), can);
-        root->status->value =
-            BIND((document.text, text), (document.cursor_position, cursor),
-                 (document.line_count, lines), (document.length, length),
-                 (document.selected_text, selected),
-                 status_text(text, cursor, lines, length, selected));
+        auto update_status = [root]() mutable {
+            root->status->value = status_text(*root->document);
+        };
+        document.cursor_position.value_changed() += update_status;
+        document.selection_start.value_changed() += update_status;
+        document.selection_end.value_changed() += update_status;
+        document.line_count.value_changed() += update_status;
+        document.length.value_changed() += update_status;
+        update_status();
         document.text.value_changed() +=
             [root]() mutable { root->modified_marker->value = "Modified"; };
         document.focus = true;
