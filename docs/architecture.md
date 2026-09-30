@@ -1138,7 +1138,11 @@ Logical host of an item tree, independent of any platform window
 Items find their scene through the parent chain (`item::scene()`);
 `item::window()` returns `scene()->as_window()` and is `nullptr` offscreen.
 Moving or detaching a subtree clears focus, hover, item grabs and pointer-handler
-grabs still registered in the old scene.
+grabs still registered in the old scene. Conversely, `focus = true` assigned
+while an item is outside any scene is adopted when its subtree enters one: the
+last such item in tree order becomes the scene's focus item and receives
+`item::on_focus_adopted()` (text editors start text input there), because
+`focus` itself does not change at that moment.
 
 ```mermaid
 classDiagram

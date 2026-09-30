@@ -71,6 +71,19 @@ struct editing_fixture
 
 } // namespace
 
+TEST_CASE("text input focused before entering a scene receives text input")
+{
+    runtime host_runtime;
+    clipboard_scene view{400, 100};
+    auto input = make_ptr<text_input>();
+    input->focus = true;
+    view.content_item->add(input);
+    REQUIRE(view.active_focus_item().get() == input.get());
+
+    type_text(view, "typed");
+    REQUIRE(input->text == "typed");
+}
+
 TEST_CASE("text input positions count UTF-16 code units like QML")
 {
     text_input input;

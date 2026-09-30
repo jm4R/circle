@@ -157,6 +157,15 @@ void text_editor::on_focus_changed(bool focused)
     editing_finished();
 }
 
+void text_editor::on_focus_adopted()
+{
+    if (auto* owner = scene())
+    {
+        owner->start_text_input();
+    }
+    refresh_can_paste();
+}
+
 void text_editor::on_event(event& ev)
 {
     if (!enabled)
