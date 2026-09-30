@@ -32,7 +32,7 @@ text_control<Editor>::text_control(unit implicit_background_width,
     applied_theme_.placeholder_text_color = *placeholder_text_color;
     applied_theme_.pixel_size = *this->font.pixel_size;
 
-    this->redraw_on(placeholder_text, placeholder_text_color, hovered_);
+    this->redraw_on(placeholder_text, placeholder_text_color);
     this->enabled.value_changed() += [this] {
         if (!effectively_enabled())
         {
@@ -131,8 +131,6 @@ template <typename Editor>
 void text_control<Editor>::cancel_pointer_state()
 {
     hovered_ = false;
-    pressed_ = false;
-    this->redraw();
 }
 
 template <typename Editor>
@@ -146,32 +144,15 @@ void text_control<Editor>::on_event(event& ev)
             return;
         }
         const auto& pointer = ev.pointer;
-        const bool inside =
-            this->contains_point(pointer.position.x, pointer.position.y);
-        switch (pointer.type)
+        if (pointer.type == pointer_event_type::cancel)
         {
-        case pointer_event_type::move:
-            hovered_ = hover_enabled && inside;
-            break;
-        case pointer_event_type::press:
-            if (pointer.button == mouse_button::left && inside)
-            {
-                hovered_ = *hover_enabled;
-                pressed_ = true;
-                this->redraw();
-            }
-            break;
-        case pointer_event_type::release:
-            if (pointer.button == mouse_button::left)
-            {
-                hovered_ = hover_enabled && inside;
-                pressed_ = false;
-                this->redraw();
-            }
-            break;
-        case pointer_event_type::cancel:
             cancel_pointer_state();
-            break;
+        }
+        else
+        {
+            hovered_ =
+                hover_enabled &&
+                this->contains_point(pointer.position.x, pointer.position.y);
         }
     }
     Editor::on_event(ev);
@@ -184,11 +165,8 @@ void text_control<Editor>::draw(gfx::context ctx)
     const bool active = effectively_enabled();
     const bool editing = this->focus && active;
     const auto area = background_rectangle();
-    const circle::color fill = pressed_   ? palette.surface_pressed
-                               : hovered_ ? palette.surface_hovered
-                                          : palette.surface;
     fill_rounded_rect(ctx, area.x, area.y, area.width, area.height,
-                      palette.corner_radius, fill);
+                      palette.corner_radius, palette.surface);
     stroke_rounded_rect(ctx, area.x, area.y, area.width, area.height,
                         palette.corner_radius,
                         editing ? 2 : palette.border_width,

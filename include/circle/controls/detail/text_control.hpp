@@ -62,7 +62,6 @@ private:
     };
 
     property<bool> hovered_{false};
-    bool pressed_{};
     unit implicit_background_width_;
     bool vertical_padding_;
     themed_defaults applied_theme_;

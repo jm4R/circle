@@ -1704,6 +1704,8 @@ complete editor surface is available directly. Both go through
 `detail::text_control<Editor>`, which adds the members the two controls
 share — `placeholder_text`, `placeholder_text_color`, `hover_enabled` and
 read-only `hovered` — and paints the themed background and the placeholder.
+As in the QML Basic style, the background keeps the theme's `surface` color
+on hover and press; only the border changes, to mark focus.
 The editor's `color`, selection colors, placeholder color, font pixel size and
 padding follow the window theme until they are assigned explicitly. The
 placeholder starts where the first character would and stays visible while

@@ -1,4 +1,6 @@
 #include <circle/controls/text_field.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
 
 #include <catch2/catch.hpp>
 
@@ -53,9 +55,27 @@ TEST_CASE("text field keeps explicitly assigned styling across state changes")
     REQUIRE(field.placeholder_text_color == light_theme().foreground_muted);
 }
 
-TEST_CASE("text field hover is read-only presentation state")
+TEST_CASE("text field tracks hover as read-only state")
 {
-    text_field field;
-    REQUIRE_FALSE(field.hovered);
-    REQUIRE(field.hover_enabled);
+    runtime host_runtime;
+    scene view{300, 100};
+    auto field = view.content_item->add<text_field>();
+    field->width = 200;
+    REQUIRE_FALSE(field->hovered);
+    REQUIRE(field->hover_enabled);
+
+    const auto move_to = [&](point position) {
+        pointer_event pointer;
+        pointer.type = pointer_event_type::move;
+        pointer.position = position;
+        view.send_pointer_event(pointer);
+    };
+    move_to({20, 10});
+    REQUIRE(field->hovered);
+    move_to({250, 10});
+    REQUIRE_FALSE(field->hovered);
+
+    field->hover_enabled = false;
+    move_to({20, 10});
+    REQUIRE_FALSE(field->hovered);
 }
