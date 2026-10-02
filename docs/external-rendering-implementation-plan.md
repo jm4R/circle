@@ -567,6 +567,12 @@ it must not silently add another mandatory host callback.
 
 ### Phase 0 - Prove the minimal graphics contract
 
+**Investigation note (2026-10-02):** the current Linux Skia package exports
+`GrGLInterfaces::MakeGLX()` but not `MakeEGL()`; `build_skia.sh` selects the
+X11/GLX native interface. Supporting automatic GLX-versus-EGL detection therefore
+requires changing the Skia build/package before the no-callback contract can pass.
+No mandatory host callback has been added as a workaround.
+
 - [ ] Build a throwaway current-context prototype without public API changes.
 - [ ] Create a Ganesh interface with `MakeWin()`, `MakeGLX()`, `MakeEGL()`
       and `MakeMac()` from a current host context without SDL window
