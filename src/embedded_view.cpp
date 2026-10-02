@@ -4,22 +4,73 @@
 #include "private/current_opengl.hpp"
 
 #include <cmath>
+#include <deque>
+#include <mutex>
 #include <stdexcept>
+#include <utility>
 
 namespace circle {
+class embedded_scene final : public scene
+{
+public:
+    embedded_scene(runtime& owner, embedded_platform_services& services)
+        : scene{owner, 0, 0}, services_{services}
+    {
+    }
+
+    void start_text_input() override
+    {
+        if (services_.set_text_input_active)
+            services_.set_text_input_active(true);
+    }
+    void stop_text_input() override
+    {
+        if (services_.set_text_input_active)
+            services_.set_text_input_active(false);
+    }
+    void set_text_input_area(rect area) override
+    {
+        if (services_.set_input_method_area)
+            services_.set_input_method_area(area);
+    }
+    void set_cursor(const char* name) override
+    {
+        if (services_.set_cursor)
+            services_.set_cursor(name);
+    }
+    std::string clipboard_text() const override
+    {
+        return services_.read_clipboard ? services_.read_clipboard()
+                                        : std::string{};
+    }
+    void set_clipboard_text(const std::string& value) override
+    {
+        if (services_.write_clipboard)
+            services_.write_clipboard(value);
+    }
+
+private:
+    embedded_platform_services& services_;
+};
+
 
 struct embedded_view::impl
 {
-    explicit impl(embedded_view_options value) : options{value}, view{owner, 0, 0}
+    explicit impl(embedded_view_options value)
+        : options{value}, view{owner, services}
     {
     }
 
     embedded_view_options options;
+    embedded_platform_services services;
     runtime owner;
-    scene view;
+    embedded_scene view;
     std::unique_ptr<render_target> target;
     std::unique_ptr<detail::current_opengl_session> opengl;
     float device_pixel_ratio{1};
+    std::mutex posted_mutex;
+    std::deque<event> posted_events;
+    bool accepting_posted_events{true};
 };
 
 embedded_view::embedded_view(embedded_view_options options)
@@ -29,6 +80,12 @@ embedded_view::embedded_view(embedded_view_options options)
 
 embedded_view::~embedded_view()
 {
+    {
+        std::lock_guard<std::mutex> lock{impl_->posted_mutex};
+        impl_->accepting_posted_events = false;
+        impl_->posted_events.clear();
+    }
+    impl_->services = {};
     runtime_activation activation{impl_->owner};
     impl_.reset();
 }
@@ -58,6 +115,14 @@ void embedded_view::set_size(int logical_width, int logical_height,
 
 void embedded_view::update(std::chrono::nanoseconds elapsed)
 {
+    std::deque<event> posted;
+    {
+        std::lock_guard<std::mutex> lock{impl_->posted_mutex};
+        posted.swap(impl_->posted_events);
+    }
+    runtime_activation activation{impl_->owner};
+    for (auto& value : posted)
+        impl_->view.send_event(value);
     impl_->owner.advance(elapsed);
 }
 
@@ -147,6 +212,34 @@ bool embedded_view::handle_event(event& value)
     default:
         return false;
     }
+}
+
+bool embedded_view::post_event(event value)
+{
+    switch (value.type)
+    {
+    case event_type::pointer:
+    case event_type::wheel:
+    case event_type::key:
+    case event_type::text_input:
+    case event_type::input_method:
+        break;
+    default:
+        return false;
+    }
+    std::lock_guard<std::mutex> lock{impl_->posted_mutex};
+    if (!impl_->accepting_posted_events ||
+        impl_->posted_events.size() >= impl_->options.posted_event_capacity)
+        return false;
+    impl_->posted_events.push_back(std::move(value));
+    return true;
+}
+
+void embedded_view::set_platform_services(
+    embedded_platform_services services)
+{
+    impl_->owner.require_owner_thread();
+    impl_->services = std::move(services);
 }
 
 void embedded_view::cancel_pointer_sequence()

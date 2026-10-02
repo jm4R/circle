@@ -672,12 +672,12 @@ host callback descriptor.
 
 ### Phase 4 - Complete input and services
 
-- [ ] Forward all neutral pointer, wheel, key, committed-text and IME events.
-- [ ] Preserve synchronous `accepted` propagation.
-- [ ] Add the owned, bounded per-view posted-event queue and overflow behavior.
-- [ ] Verify stable pointer routing and focus-loss cancellation.
-- [ ] Add optional cursor, clipboard and IME services with no-op defaults.
-- [ ] Ensure queued events targeting a destroyed view are discarded without
+- [x] Forward all neutral pointer, wheel, key, committed-text and IME events.
+- [x] Preserve synchronous `accepted` propagation.
+- [x] Add the owned, bounded per-view posted-event queue and overflow behavior.
+- [x] Verify stable pointer routing and focus-loss cancellation.
+- [x] Add optional cursor, clipboard and IME services with no-op defaults.
+- [x] Ensure queued events targeting a destroyed view are discarded without
       invoking plugin code.
 
 Exit criterion: two views receive interleaved input without cross-delivery, and
