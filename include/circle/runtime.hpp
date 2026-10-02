@@ -87,6 +87,7 @@ public:
     void require_owner_thread() const;
 
 private:
+    static runtime* set_current_for_test(runtime* value);
     struct impl;
     std::unique_ptr<impl> impl_;
 
@@ -104,6 +105,7 @@ private:
     friend class scene;
     friend class shortcut;
     friend class timer;
+    friend struct runtime_test_access;
 };
 
 } // namespace circle

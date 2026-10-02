@@ -612,7 +612,7 @@ policies behaving according to their documented contracts.
 - [x] Inventory every `runtime::current()` read in core, controls, text,
       timers and animations and classify it as construction fallback or
       associated-object behavior.
-- [ ] Remove ambient runtime lookup from all associated-object behavior; pass
+- [x] Remove ambient runtime lookup from all associated-object behavior; pass
       runtime and font services through scene ownership, frame state or a
       retained explicit reference.
 - [x] Add or complete explicit-owner constructors for timers, animations and
@@ -624,11 +624,11 @@ policies behaving according to their documented contracts.
       per-runtime mutable overlay without changing font lookup semantics.
 - [x] Add tests for two live runtimes on one thread, nested activation,
       exception restoration and arbitrary destruction order.
-- [ ] Mutate and evaluate objects belonging to view A while runtime B is active
+- [x] Mutate and evaluate objects belonging to view A while runtime B is active
       and while no activation exists; verify that A's runtime is always used.
-- [ ] Verify that plugin-local font registration does not leak to another
+- [x] Verify that plugin-local font registration does not leak to another
       runtime while shared system resources are reused.
-- [ ] Preserve the normal Circle-owned application workflow.
+- [x] Preserve the normal Circle-owned application workflow.
 
 Exit criterion: two scenes with separate runtimes can animate at different
 deltas on one thread without sharing timers, shortcuts or mutable font state,

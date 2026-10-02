@@ -1,17 +1,46 @@
+#include <circle/application.hpp>
 #include <circle/number_animation.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <circle/timer.hpp>
+#include <circle/text.hpp>
+#include "private/standard_fonts/standard_fonts.hpp"
 
 #include <catch2/catch.hpp>
 
 #include <chrono>
 #include <memory>
+#include <string>
 #include <thread>
 #include <vector>
 
 using namespace circle;
 using namespace std::chrono_literals;
+
+namespace circle {
+struct font_database_test_access
+{
+    static std::size_t custom_count(const font_database& value)
+    {
+        return value.custom_font_count_for_test();
+    }
+
+    static const std::string& emergency_family(const font_database& value)
+    {
+        return value.emergency_family_for_test();
+    }
+};
+} // namespace circle
+
+namespace circle {
+struct runtime_test_access
+{
+    static runtime* set_current(runtime* value)
+    {
+        return runtime::set_current_for_test(value);
+    }
+};
+} // namespace circle
 
 TEST_CASE("Runtime clock preserves sub-millisecond remainder",
           "[runtime][clock]")
@@ -170,6 +199,47 @@ TEST_CASE("Default animations retain the runtime active at construction",
     REQUIRE(*value == Approx(5.0f));
 }
 
+TEST_CASE("Attached text retains its scene runtime during foreign activation",
+          "[runtime][fonts]")
+{
+    runtime first;
+    runtime second;
+    scene first_scene{first, 100, 40};
+    auto label = first_scene.content_item->add<text>();
+
+    {
+        runtime_activation activate_second{second};
+        label->value = "owned by the first scene";
+        label->font.pixel_size = 20;
+    }
+
+    REQUIRE(label->scene() == &first_scene);
+    REQUIRE(*label->implicit_width > 0);
+    const auto width_with_foreign_activation = *label->implicit_width;
+    auto* previous = runtime_test_access::set_current(nullptr);
+    label->value = "still owned by the first scene";
+    const auto had_no_active_runtime = runtime::current() == nullptr;
+    const auto width_without_activation = *label->implicit_width;
+    runtime_test_access::set_current(previous);
+    REQUIRE(had_no_active_runtime);
+    REQUIRE(width_without_activation != width_with_foreign_activation);
+    REQUIRE(*label->implicit_height > 0);
+}
+
+TEST_CASE("Circle-owned application remains the compatibility runtime",
+          "[runtime][application]")
+{
+    application app;
+    REQUIRE(runtime::current() == &app);
+    property<unit> value{0};
+    auto animation = make_ptr<number_animation>(value);
+    animation->to = 10;
+    animation->duration = 100;
+    animation->start();
+    app.advance(50ms);
+    REQUIRE(*value == Approx(5));
+}
+
 #ifndef __EMSCRIPTEN__
 TEST_CASE("Runtimes share immutable system typefaces", "[runtime][fonts]")
 {
@@ -183,6 +253,22 @@ TEST_CASE("Runtimes share immutable system typefaces", "[runtime][fonts]")
     REQUIRE(first_font.typeface);
     REQUIRE(first_font.typeface == second_font.typeface);
 }
+TEST_CASE("Runtime font overlays do not leak", "[runtime][fonts]")
+{
+    runtime first;
+    runtime second;
+    first.fonts().add_memory(
+        reinterpret_cast<const std::byte*>(Roboto_Regular_ttf),
+        Roboto_Regular_ttf_len);
+    first.fonts().set_emergency_familly("Roboto");
+
+    REQUIRE(font_database_test_access::custom_count(first.fonts()) == 1);
+    REQUIRE(font_database_test_access::custom_count(second.fonts()) == 0);
+    REQUIRE(font_database_test_access::emergency_family(first.fonts()) ==
+            "roboto");
+    REQUIRE(font_database_test_access::emergency_family(second.fonts()).empty());
+}
+
 #endif
 
 TEST_CASE("Runtime wakes for an initial scene and enforces thread affinity",

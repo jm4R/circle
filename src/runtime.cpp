@@ -122,6 +122,11 @@ runtime* runtime::current()
     return active_runtime;
 }
 
+runtime* runtime::set_current_for_test(runtime* value)
+{
+    return std::exchange(active_runtime, value);
+}
+
 runtime& runtime::current_required()
 {
     if (!active_runtime)

@@ -31,10 +31,13 @@ public:
     gfx::font_context get(const font& f);
 
 private:
+    std::size_t custom_font_count_for_test() const;
+    const std::string& emergency_family_for_test() const;
     static void add_shared_memory(const std::byte* data, std::size_t length);
 
     std::unique_ptr<font_database_impl> impl_;
     friend class runtime;
+    friend struct font_database_test_access;
 };
 
 } // namespace circle

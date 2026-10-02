@@ -268,6 +268,16 @@ void font_database::set_emergency_familly(std::string name)
     impl_->emergency_family = std::move(name);
 }
 
+std::size_t font_database::custom_font_count_for_test() const
+{
+    return impl_->registered_data.size();
+}
+
+const std::string& font_database::emergency_family_for_test() const
+{
+    return impl_->emergency_family;
+}
+
 gfx::font_context font_database::get(const font& f)
 {
     auto family = *f.family;
