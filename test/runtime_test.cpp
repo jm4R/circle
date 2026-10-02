@@ -170,6 +170,21 @@ TEST_CASE("Default animations retain the runtime active at construction",
     REQUIRE(*value == Approx(5.0f));
 }
 
+#ifndef __EMSCRIPTEN__
+TEST_CASE("Runtimes share immutable system typefaces", "[runtime][fonts]")
+{
+    runtime first;
+    runtime second;
+    font descriptor;
+
+    const auto first_font = first.fonts().get(descriptor);
+    const auto second_font = second.fonts().get(descriptor);
+
+    REQUIRE(first_font.typeface);
+    REQUIRE(first_font.typeface == second_font.typeface);
+}
+#endif
+
 TEST_CASE("Runtime wakes for an initial scene and enforces thread affinity",
           "[runtime][scene]")
 {

@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -67,6 +68,46 @@ sk_sp<SkFontMgr> make_system_font_mgr()
 #endif
 }
 
+class shared_font_repository
+{
+public:
+    sk_sp<SkTypeface> match(const std::string& family,
+                             const SkFontStyle& style)
+    {
+        const typeface_key key{family, style.weight(),
+                               style.slant() != SkFontStyle::kUpright_Slant};
+        std::lock_guard<std::mutex> lock{mutex_};
+        if (const auto found = cache_.find(key); found != cache_.end())
+            return found->second;
+        if (!manager_)
+            manager_ = make_system_font_mgr();
+        sk_sp<SkTypeface> typeface;
+        if (manager_)
+        {
+            const char* name = family.empty() ? nullptr : family.c_str();
+            typeface = sk_sp<SkTypeface>(
+                manager_->matchFamilyStyle(name, style));
+            if (!typeface)
+                typeface = sk_sp<SkTypeface>(
+                    manager_->matchFamilyStyle(nullptr, style));
+        }
+        cache_.emplace(key, typeface);
+        return typeface;
+    }
+
+private:
+    std::mutex mutex_;
+    sk_sp<SkFontMgr> manager_;
+    std::unordered_map<typeface_key, sk_sp<SkTypeface>, typeface_key_hash>
+        cache_;
+};
+
+shared_font_repository& shared_fonts()
+{
+    static shared_font_repository value;
+    return value;
+}
+
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -76,7 +117,6 @@ struct font_database_impl
 {
     std::vector<sk_sp<SkData>> registered_data;
     sk_sp<SkFontMgr> custom_mgr; // bundled fonts (lazy)
-    sk_sp<SkFontMgr> system_mgr; // system fonts (lazy)
     std::string emergency_family;
     std::unordered_map<typeface_key, sk_sp<SkTypeface>, typeface_key_hash>
         typeface_cache;
@@ -87,13 +127,6 @@ struct font_database_impl
             custom_mgr = SkFontMgr_New_Custom_Data(
                 SkSpan(registered_data.data(), registered_data.size()));
         return *custom_mgr;
-    }
-
-    SkFontMgr* system()
-    {
-        if (!system_mgr)
-            system_mgr = make_system_font_mgr();
-        return system_mgr.get();
     }
 
     sk_sp<SkTypeface> try_mgr(SkFontMgr* mgr, const char* family,
@@ -118,15 +151,9 @@ struct font_database_impl
             if (auto tf = try_mgr(&custom(), emergency_family.c_str(), style))
                 return tf;
 
-        // 3. System fonts (by family name, or system default for empty family)
-        if (auto* sys = system())
-        {
-            if (auto tf = try_mgr(sys, fam, style))
-                return tf;
-            if (auto tf =
-                    sk_sp<SkTypeface>(sys->matchFamilyStyle(nullptr, style)))
-                return tf;
-        }
+        // 3. Shared immutable system repository.
+        if (auto tf = shared_fonts().match(family, style))
+            return tf;
 
         // 4. Any bundled font as last resort
         if (!registered_data.empty())
@@ -158,14 +185,22 @@ void font_database::add_file(const char* path)
 {
     auto data = SkData::MakeFromFileName(path);
     if (data)
+    {
         impl_->registered_data.push_back(std::move(data));
+        impl_->custom_mgr.reset();
+        impl_->typeface_cache.clear();
+    }
 }
 
 void font_database::add_memory(const std::byte* data, std::size_t length)
 {
     auto skData = SkData::MakeWithoutCopy(data, length);
     if (skData)
+    {
         impl_->registered_data.push_back(std::move(skData));
+        impl_->custom_mgr.reset();
+        impl_->typeface_cache.clear();
+    }
 }
 
 void font_database::set_emergency_familly(std::string name)
