@@ -112,6 +112,34 @@ TEST_CASE("Manual runtime clock exposes balanced continuous demand",
     REQUIRE_FALSE(host.continuous_frames_requested());
 }
 
+TEST_CASE("Animations retain their explicitly selected runtime",
+          "[runtime][animation]")
+{
+    runtime first;
+    runtime second;
+    property<unit> first_value{0};
+    property<unit> second_value{0};
+    number_animation first_animation{first, first_value};
+    number_animation second_animation{second, second_value};
+    first_animation.to = 10;
+    second_animation.to = 20;
+    first_animation.duration = 100;
+    second_animation.duration = 100;
+
+    {
+        runtime_activation activate_second{second};
+        first_animation.start();
+        second_animation.start();
+    }
+
+    first.advance(50ms);
+    REQUIRE(*first_value == Approx(5.0f));
+    REQUIRE(*second_value == Approx(0.0f));
+    second.advance(25ms);
+    REQUIRE(*first_value == Approx(5.0f));
+    REQUIRE(*second_value == Approx(5.0f));
+}
+
 TEST_CASE("Runtime wakes for an initial scene and enforces thread affinity",
           "[runtime][scene]")
 {

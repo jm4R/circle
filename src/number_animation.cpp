@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <circle/animation_driver.hpp>
 #include <circle/number_animation.hpp>
+#include <circle/runtime.hpp>
 #include <cstdint>
 #include <stdexcept>
 namespace circle {
@@ -19,8 +20,14 @@ struct number_animation::state
     long long elapsed{};
     int loop{};
 };
-number_animation::number_animation() : state_{std::make_shared<state>()}
+number_animation::number_animation()
+    : number_animation{runtime::current_required()}
 {
+}
+number_animation::number_animation(circle::runtime& owner)
+    : state_{std::make_shared<state>()}
+{
+    state_->driver = &owner.animation_driver();
     state_->owner = this;
     from.value_changed() += [s = state_] { s->from_set = true; };
     running.value_changed() += [s = state_] {
@@ -44,6 +51,12 @@ number_animation::number_animation() : state_{std::make_shared<state>()}
     };
 }
 number_animation::number_animation(property<unit>& target) : number_animation()
+{
+    set_target(target);
+}
+number_animation::number_animation(circle::runtime& owner,
+                                   property<unit>& target)
+    : number_animation{owner}
 {
     set_target(target);
 }
@@ -162,7 +175,6 @@ void number_animation::begin()
     }
     else
     {
-        s->driver = &animation_driver::instance();
         s->driver->add(s->tick);
     }
 }
