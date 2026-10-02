@@ -149,6 +149,27 @@ TEST_CASE("Animations retain their explicitly selected runtime",
     REQUIRE(*second_value == Approx(5.0f));
 }
 
+TEST_CASE("Default animations retain the runtime active at construction",
+          "[runtime][animation]")
+{
+    runtime first;
+    runtime second;
+    property<unit> value{0};
+    number_animation animation{value};
+    animation.to = 10;
+    animation.duration = 100;
+
+    {
+        runtime_activation activate_second{second};
+        animation.start();
+    }
+
+    second.advance(50ms);
+    REQUIRE(*value == Approx(0.0f));
+    first.advance(50ms);
+    REQUIRE(*value == Approx(5.0f));
+}
+
 TEST_CASE("Runtime wakes for an initial scene and enforces thread affinity",
           "[runtime][scene]")
 {

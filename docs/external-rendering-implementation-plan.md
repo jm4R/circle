@@ -607,11 +607,11 @@ policies behaving according to their documented contracts.
 - [ ] Remove ambient runtime lookup from all associated-object behavior; pass
       runtime and font services through scene ownership, frame state or a
       retained explicit reference.
-- [ ] Add or complete explicit-owner constructors for timers, animations and
+- [x] Add or complete explicit-owner constructors for timers, animations and
       any other standalone runtime-dependent object; ensure later operations
       never reselect a runtime from thread-local state.
-      Explicit animation constructors are implemented; legacy default-constructed
-      control animations still select on first start and require owner propagation.
+      Timers and animations retain the explicit or construction-time runtime;
+      starting them later never consults the active runtime.
 - [ ] Split font storage into a shared immutable/system repository and a
       per-runtime mutable overlay without changing font lookup semantics.
 - [x] Add tests for two live runtimes on one thread, nested activation,
