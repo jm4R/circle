@@ -138,12 +138,54 @@ TEST_CASE("Runtime wakes for an initial scene and enforces thread affinity",
     REQUIRE(rejected);
 }
 
-TEST_CASE("Only one runtime can be current on a thread", "[runtime]")
+TEST_CASE("Runtime activation is nested and restores after exceptions",
+          "[runtime]")
+{
+    runtime first;
+    runtime second;
+    REQUIRE(runtime::current() == &first);
+
+    {
+        runtime_activation activate_second{second};
+        REQUIRE(runtime::current() == &second);
+        {
+            runtime_activation activate_first{first};
+            REQUIRE(runtime::current() == &first);
+        }
+        REQUIRE(runtime::current() == &second);
+    }
+    REQUIRE(runtime::current() == &first);
+
+    try
+    {
+        runtime_activation activate_second{second};
+        throw std::runtime_error{"test"};
+    }
+    catch (const std::runtime_error&)
+    {
+    }
+    REQUIRE(runtime::current() == &first);
+}
+
+TEST_CASE("Runtimes may be destroyed in arbitrary order", "[runtime]")
+{
+    auto first = std::make_unique<runtime>();
+    auto second = std::make_unique<runtime>();
+    REQUIRE(runtime::current() == first.get());
+
+    first.reset();
+    REQUIRE(runtime::current() == second.get());
+
+    second.reset();
+    REQUIRE(runtime::current() == nullptr);
+}
+
+TEST_CASE("A replacement runtime becomes current after the first is destroyed",
+          "[runtime]")
 {
     {
         runtime first;
         REQUIRE(runtime::current() == &first);
-        REQUIRE_THROWS_AS(runtime{}, std::logic_error);
     }
 
     runtime replacement;

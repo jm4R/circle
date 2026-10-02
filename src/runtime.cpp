@@ -18,6 +18,7 @@
 namespace circle {
 namespace {
 thread_local runtime* active_runtime{};
+thread_local std::vector<runtime*> live_runtimes;
 }
 
 struct runtime::impl
@@ -47,6 +48,18 @@ struct runtime::impl
 continuous_render_token::continuous_render_token(runtime& owner)
     : owner_{&owner}
 {
+}
+
+runtime_activation::runtime_activation(circle::runtime& value)
+    : previous_{active_runtime}
+{
+    value.require_owner_thread();
+    active_runtime = &value;
+}
+
+runtime_activation::~runtime_activation()
+{
+    active_runtime = previous_;
 }
 
 continuous_render_token::continuous_render_token(
@@ -81,12 +94,9 @@ void continuous_render_token::reset()
 
 runtime::runtime() : impl_{std::make_unique<impl>()}
 {
-    if (active_runtime)
-    {
-        throw std::logic_error(
-            "circle::runtime: only one active runtime is allowed per thread");
-    }
-    active_runtime = this;
+    live_runtimes.push_back(this);
+    if (!active_runtime)
+        active_runtime = this;
     impl_->fonts.add_memory(reinterpret_cast<std::byte*>(Roboto_Regular_ttf),
                             Roboto_Regular_ttf_len);
     install_animation_driver(std::make_unique<manual_animation_driver>());
@@ -99,10 +109,11 @@ runtime::~runtime()
     impl_->animation_driver.reset();
     impl_->timers.clear();
     impl_->shortcuts.clear();
+    live_runtimes.erase(
+        std::remove(live_runtimes.begin(), live_runtimes.end(), this),
+        live_runtimes.end());
     if (active_runtime == this)
-    {
-        active_runtime = nullptr;
-    }
+        active_runtime = live_runtimes.empty() ? nullptr : live_runtimes.front();
 }
 
 runtime* runtime::current()

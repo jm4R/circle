@@ -12,6 +12,19 @@
 
 namespace circle {
 
+class runtime_activation
+{
+public:
+    explicit runtime_activation(circle::runtime& value);
+    ~runtime_activation();
+
+    runtime_activation(const runtime_activation&) = delete;
+    runtime_activation& operator=(const runtime_activation&) = delete;
+
+private:
+    circle::runtime* previous_{};
+};
+
 class continuous_render_token
 {
 public:
@@ -39,8 +52,9 @@ struct runtime_step_result
 };
 
 // Platform-neutral services and clock for one Circle object graph. A runtime
-// is bound to its construction thread and remains current there until it is
-// destroyed. Circle objects must not outlive their runtime.
+// is bound to its construction thread. Circle objects must not outlive their
+// runtime. Multiple runtimes may coexist; runtime_activation temporarily
+// selects the one used by compatibility construction APIs.
 class runtime
 {
 public:
@@ -86,6 +100,7 @@ private:
     void notify_wake();
 
     friend class continuous_render_token;
+    friend class runtime_activation;
     friend class scene;
     friend class shortcut;
     friend class timer;
