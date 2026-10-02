@@ -573,12 +573,12 @@ the native X11 interface and additionally compiles and links the EGL interface.
 Runtime GLX-versus-EGL detection remains Phase 0 work; no mandatory host callback
 has been added as a workaround.
 
-- [ ] Build a throwaway current-context prototype without public API changes.
-- [ ] Create a Ganesh interface with `MakeWin()`, `MakeGLX()`, `MakeEGL()`
+- [x] Build a throwaway current-context prototype without public API changes.
+- [x] Create a Ganesh interface with `MakeWin()`, `MakeGLX()`, `MakeEGL()`
       and `MakeMac()` from a current host context without SDL window
       ownership; define how GLX versus EGL is detected on Linux.
-- [ ] Query and wrap the current default and nonzero framebuffer.
-- [ ] Prove that the prototype can construct and refresh the existing
+- [x] Query and wrap the current default and nonzero framebuffer.
+- [x] Prove that the prototype can construct and refresh the existing
       `external_opengl_device` and `external_opengl_target` rather than
       introducing another target implementation.
 - [ ] Verify whether multiple views on one native context must share one
@@ -586,9 +586,9 @@ has been added as a workaround.
 - [ ] Enumerate and test the GL state changed by the existing render path.
 - [ ] Prototype both `preserve` and `host_resets`, measure preservation
       queries and document the exact contract of each policy.
-- [ ] Determine whether an offset viewport can be supported correctly; keep it
+- [x] Determine whether an offset viewport can be supported correctly; keep it
       an explicit limitation if attachment dimensions cannot be recovered.
-- [ ] Demonstrate context abandonment without calling into a dead context.
+- [x] Demonstrate context abandonment without calling into a dead context.
 
 Exit criterion: two independent prototype views render alternately into one
 host-owned context through the existing target/device layer, with both GL state

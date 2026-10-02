@@ -74,6 +74,9 @@ target_link_libraries(circle-gpu-test PRIVATE
     Catch2::Catch2
     SDL3::SDL3-static
 )
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(circle-gpu-test PRIVATE GL EGL)
+endif()
 option(CIRCLE_GPU_TEST "Register display-dependent GPU tests with CTest" OFF)
 if (CIRCLE_GPU_TEST)
     add_test(NAME circle-gpu COMMAND circle-gpu-test)
