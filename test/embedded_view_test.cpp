@@ -4,22 +4,12 @@
 #include <circle/mouse_area.hpp>
 #include <circle/number_animation.hpp>
 #include <circle/rectangle.hpp>
+#include "embedded_view_test_access.hpp"
 
 #include <chrono>
 
 using namespace circle;
 using namespace std::chrono_literals;
-
-namespace circle {
-struct embedded_view_test_access
-{
-    static void use_raster(embedded_view& view, unsigned width,
-                           unsigned height, float dpr = 1)
-    {
-        view.set_raster_target_for_test(width, height, dpr);
-    }
-};
-} // namespace circle
 
 TEST_CASE("Embedded view composes runtime scene input and raster rendering",
           "[embedded-view]")

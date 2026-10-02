@@ -32,6 +32,7 @@ public:
     embedded_view(const embedded_view&) = delete;
     embedded_view& operator=(const embedded_view&) = delete;
 
+    void initialize_opengl(void* context_identity);
     void set_size(int logical_width, int logical_height,
                   float device_pixel_ratio = 1.0f);
     void update(std::chrono::nanoseconds elapsed);
@@ -68,10 +69,14 @@ public:
     item& overlay();
     property<circle::theme>& theme();
 
+    void abandon_context() noexcept;
+
 private:
     runtime& runtime_service();
     void set_raster_target_for_test(unsigned width, unsigned height,
                                     float device_pixel_ratio);
+    const void* opengl_device_identity_for_test() const;
+    unsigned opengl_preservation_queries_for_test() const;
 
     struct impl;
     std::unique_ptr<impl> impl_;

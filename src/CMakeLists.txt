@@ -37,6 +37,8 @@ add_library(circle-core ${circle_library_type}
     controls/double_spin_box.cpp
     drag_handler.cpp
     embedded_view.cpp
+    private/current_opengl.cpp
+    private/current_opengl.hpp
     application.cpp
     color.cpp
     column.cpp

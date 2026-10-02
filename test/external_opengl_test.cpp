@@ -1,9 +1,11 @@
 #include <catch2/catch.hpp>
 
 #include <circle/application.hpp>
+#include <circle/embedded_view.hpp>
 #include <circle/opengl.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/scene.hpp>
+#include "embedded_view_test_access.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
@@ -25,6 +27,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 using namespace circle;
 
@@ -42,6 +45,15 @@ using PFNGLGENTEXTURESPROC = void(APIENTRY*)(GLsizei, GLuint*);
 using PFNGLDELETETEXTURESPROC = void(APIENTRY*)(GLsizei, const GLuint*);
 using PFNGLBINDTEXTUREPROC = void(APIENTRY*)(GLenum, GLuint);
 using PFNGLTEXPARAMETERIPROC = void(APIENTRY*)(GLenum, GLenum, GLint);
+using PFNGLGETFLOATVPROC = void(APIENTRY*)(GLenum, GLfloat*);
+using PFNGLACTIVETEXTUREPROC = void(APIENTRY*)(GLenum);
+using PFNGLPIXELSTOREIPROC = void(APIENTRY*)(GLenum, GLint);
+using PFNGLBLENDEQUATIONSEPARATEPROC = void(APIENTRY*)(GLenum, GLenum);
+using PFNGLBLENDFUNCSEPARATEPROC =
+    void(APIENTRY*)(GLenum, GLenum, GLenum, GLenum);
+using PFNGLBLENDCOLORPROC = void(APIENTRY*)(GLfloat, GLfloat, GLfloat, GLfloat);
+using PFNGLCOLORMASKPROC =
+    void(APIENTRY*)(GLboolean, GLboolean, GLboolean, GLboolean);
 using PFNGLTEXIMAGE2DPROC = void(APIENTRY*)(GLenum, GLint, GLint, GLsizei,
                                           GLsizei, GLint, GLenum, GLenum,
                                           const void*);
@@ -236,6 +248,46 @@ struct gl_attachment
     }
 };
 
+struct observed_gl_state
+{
+    std::vector<GLint> integers;
+    std::array<GLfloat, 4> blend_color{};
+};
+
+observed_gl_state observe_gl_state(gl_host& host)
+{
+    observed_gl_state result;
+    const std::array<GLenum, 33> scalar_names{
+        GL_DRAW_FRAMEBUFFER_BINDING, GL_READ_FRAMEBUFFER_BINDING, GL_ACTIVE_TEXTURE,
+        GL_CURRENT_PROGRAM, GL_VERTEX_ARRAY_BINDING, GL_PACK_ALIGNMENT,
+        GL_UNPACK_ALIGNMENT, GL_PACK_ROW_LENGTH, GL_UNPACK_ROW_LENGTH,
+        GL_PACK_SKIP_PIXELS, GL_UNPACK_SKIP_PIXELS, GL_PACK_SKIP_ROWS,
+        GL_UNPACK_SKIP_ROWS, GL_BLEND_EQUATION_RGB, GL_BLEND_EQUATION_ALPHA,
+        GL_BLEND_SRC_RGB, GL_BLEND_DST_RGB, GL_BLEND_SRC_ALPHA, GL_BLEND_DST_ALPHA,
+        GL_STENCIL_FUNC, GL_STENCIL_REF, GL_STENCIL_VALUE_MASK, GL_STENCIL_WRITEMASK,
+        GL_STENCIL_FAIL, GL_STENCIL_PASS_DEPTH_FAIL, GL_STENCIL_PASS_DEPTH_PASS,
+        GL_STENCIL_BACK_FUNC, GL_STENCIL_BACK_REF, GL_STENCIL_BACK_VALUE_MASK,
+        GL_STENCIL_BACK_WRITEMASK, GL_STENCIL_BACK_FAIL,
+        GL_STENCIL_BACK_PASS_DEPTH_FAIL, GL_STENCIL_BACK_PASS_DEPTH_PASS};
+    for (const auto name : scalar_names)
+    {
+        GLint value{};
+        host.get_integer(name, &value);
+        result.integers.push_back(value);
+    }
+    for (const auto name : {GL_VIEWPORT, GL_SCISSOR_BOX, GL_COLOR_WRITEMASK})
+    {
+        std::array<GLint, 4> values{};
+        host.get_integer(name, values.data());
+        result.integers.insert(result.integers.end(), values.begin(), values.end());
+    }
+    result.integers.push_back(host.is_enabled(GL_SCISSOR_TEST));
+    result.integers.push_back(host.is_enabled(GL_BLEND));
+    result.integers.push_back(host.is_enabled(GL_STENCIL_TEST));
+    load_gl<PFNGLGETFLOATVPROC>("glGetFloatv")(GL_BLEND_COLOR, result.blend_color.data());
+    return result;
+}
+
 external_opengl_context_descriptor device_descriptor(gl_host& host)
 {
     external_opengl_context_descriptor result;
@@ -352,6 +404,7 @@ TEST_CASE("Current-context prototype reuses the external OpenGL path",
         current_framebuffer(host, 2),
         "Current-context prototype does not support offset viewports");
 
+
     host.bind_framebuffer(GL_FRAMEBUFFER, 0);
     host.viewport(0, 0, 64, 48);
     const auto default_framebuffer = current_framebuffer(host);
@@ -393,6 +446,117 @@ TEST_CASE("Current-context prototype supports host-resets state policy",
     REQUIRE(host.submits == 1);
 }
 
+
+TEST_CASE("Embedded views share a current OpenGL context and follow its FBO",
+          "[gpu][external-opengl][embedded-view]")
+{
+    gl_host host;
+    gl_attachment first_attachment{host, 128, 96};
+    gl_attachment second_attachment{host, 64, 48};
+    embedded_view first;
+    embedded_view second{{embedded_gl_state_policy::host_resets}};
+
+    REQUIRE(host.make_current());
+    first.initialize_opengl(host.context);
+    second.initialize_opengl(host.context);
+    REQUIRE(embedded_view_test_access::opengl_device_identity(first));
+    REQUIRE(embedded_view_test_access::opengl_device_identity(first) ==
+            embedded_view_test_access::opengl_device_identity(second));
+    first.set_size(64, 48, 2);
+    second.set_size(64, 48);
+    auto first_box = first.make_content<rectangle>();
+    first_box->width = 64;
+    first_box->height = 48;
+    first_box->color = red;
+    first_box->layer.enabled = true;
+    auto second_box = second.make_content<rectangle>();
+    second_box->width = 64;
+    second_box->height = 48;
+    second_box->color = blue;
+
+    host.bind_framebuffer(GL_FRAMEBUFFER, first_attachment.framebuffer);
+    host.viewport(0, 0, 128, 96);
+    host.scissor(7, 9, 31, 27);
+    host.enable(GL_SCISSOR_TEST);
+    host.enable(GL_BLEND);
+    host.disable(GL_STENCIL_TEST);
+    load_gl<PFNGLACTIVETEXTUREPROC>("glActiveTexture")(GL_TEXTURE3);
+    const auto pixel_store = load_gl<PFNGLPIXELSTOREIPROC>("glPixelStorei");
+    pixel_store(GL_PACK_ALIGNMENT, 2);
+    pixel_store(GL_UNPACK_ALIGNMENT, 2);
+    pixel_store(GL_PACK_ROW_LENGTH, 17);
+    pixel_store(GL_UNPACK_ROW_LENGTH, 19);
+    pixel_store(GL_PACK_SKIP_PIXELS, 2);
+    pixel_store(GL_UNPACK_SKIP_PIXELS, 3);
+    pixel_store(GL_PACK_SKIP_ROWS, 4);
+    pixel_store(GL_UNPACK_SKIP_ROWS, 5);
+    load_gl<PFNGLBLENDEQUATIONSEPARATEPROC>("glBlendEquationSeparate")(
+        GL_FUNC_REVERSE_SUBTRACT, GL_FUNC_ADD);
+    load_gl<PFNGLBLENDFUNCSEPARATEPROC>("glBlendFuncSeparate")(
+        GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ZERO);
+    load_gl<PFNGLBLENDCOLORPROC>("glBlendColor")(0.125f, 0.25f, 0.5f,
+                                                  0.75f);
+    load_gl<PFNGLCOLORMASKPROC>("glColorMask")(GL_TRUE, GL_FALSE, GL_TRUE,
+                                                GL_FALSE);
+    const auto state_before = observe_gl_state(host);
+    REQUIRE(first.render({render_background::transparent}) ==
+            render_result::rendered);
+    const auto state_after = observe_gl_state(host);
+    REQUIRE(state_after.integers == state_before.integers);
+    REQUIRE(state_after.blend_color == state_before.blend_color);
+    REQUIRE(embedded_view_test_access::preservation_queries(first) >= 30);
+
+    host.bind_framebuffer(GL_FRAMEBUFFER, second_attachment.framebuffer);
+    host.viewport(0, 0, 64, 48);
+    const auto preserve_queries =
+        embedded_view_test_access::preservation_queries(second);
+    REQUIRE(second.render({render_background::transparent}) ==
+            render_result::rendered);
+    REQUIRE(embedded_view_test_access::preservation_queries(second) ==
+            preserve_queries);
+
+
+    first.set_size(32, 24, 2);
+    host.bind_framebuffer(GL_FRAMEBUFFER, second_attachment.framebuffer);
+    host.viewport(0, 0, 64, 48);
+    REQUIRE(first.render({render_background::transparent}) ==
+            render_result::rendered);
+    first.set_size(64, 48, 2);
+
+    host.bind_framebuffer(GL_FRAMEBUFFER, 0);
+    host.viewport(0, 0, 64, 48);
+    REQUIRE(second.render({render_background::transparent}) ==
+            render_result::rendered);
+
+    REQUIRE_THROWS_WITH(first.render(),
+                        "embedded_view: viewport size does not match logical size and DPR");
+    first.abandon_context();
+    REQUIRE(first.render() == render_result::target_unavailable);
+}
+TEST_CASE("Embedded view replaces a native context under a stable host identity",
+          "[gpu][external-opengl][embedded-view]")
+{
+    int stable_identity;
+    embedded_view view;
+    view.set_size(64, 48);
+    {
+        gl_host first_host;
+        REQUIRE(first_host.make_current());
+        view.initialize_opengl(&stable_identity);
+        first_host.bind_framebuffer(GL_FRAMEBUFFER, 0);
+        first_host.viewport(0, 0, 64, 48);
+        REQUIRE(view.render() == render_result::rendered);
+    }
+    {
+        gl_host replacement_host;
+        REQUIRE(replacement_host.make_current());
+        view.initialize_opengl(&stable_identity);
+        replacement_host.bind_framebuffer(GL_FRAMEBUFFER, 0);
+        replacement_host.viewport(0, 0, 64, 48);
+        REQUIRE(view.render() == render_result::rendered);
+    }
+}
+
 TEST_CASE("External OpenGL renders to a borrowed nonzero framebuffer",
           "[gpu][external-opengl]")
 {
@@ -420,6 +584,7 @@ TEST_CASE("External OpenGL renders to a borrowed nonzero framebuffer",
     host.enable(GL_BLEND);
     host.enable(GL_SCISSOR_TEST);
     host.disable(GL_STENCIL_TEST);
+
     host.bind_framebuffer(GL_FRAMEBUFFER, 0);
 
     REQUIRE(view.render(target, {render_background::transparent}) ==

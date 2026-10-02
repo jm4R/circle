@@ -286,12 +286,71 @@ render_device::render_device(
 #endif
 }
 
+
+render_device::render_device(
+    const external_opengl_context_descriptor& descriptor,
+    sk_sp<const GrGLInterface> interface)
+    : impl_(std::make_unique<impl>())
+{
+#ifdef __EMSCRIPTEN__
+    throw std::runtime_error(
+        "external_opengl_device: borrowed WebGL contexts are unsupported");
+#else
+    if (!descriptor.make_current || !descriptor.get_proc_address)
+        throw std::invalid_argument(
+            "external_opengl_device: make_current and get_proc_address are required");
+    if ((descriptor.save_state == nullptr) !=
+        (descriptor.restore_state == nullptr))
+        throw std::invalid_argument(
+            "external_opengl_device: save_state and restore_state must be paired");
+    if (!interface)
+        throw std::runtime_error(
+            "external_opengl_device: native OpenGL interface is unavailable");
+
+    impl_->borrowed = true;
+    impl_->external = descriptor;
+    if (!descriptor.make_current(descriptor.user_data))
+        throw std::runtime_error(
+            "external_opengl_device: supplied context is not current");
+    impl_->interface = std::move(interface);
+    impl_->context = GrDirectContexts::MakeGL(impl_->interface);
+    if (!impl_->context)
+        throw std::runtime_error(
+            "external_opengl_device: Skia Ganesh initialization failed");
+    impl_->context->setResourceCacheLimit(128 * 1024 * 1024);
+
+    const auto get_string = reinterpret_cast<GrGLGetStringFn*>(
+        descriptor.get_proc_address(descriptor.user_data, "glGetString"));
+    const auto* name = get_string ? get_string(0x1F01) : nullptr;
+    const bool renderer_known = name != nullptr;
+    impl_->name = name ? reinterpret_cast<const char*>(name)
+                       : "unknown external OpenGL renderer";
+    auto lower = impl_->name;
+    std::transform(
+        lower.begin(), lower.end(), lower.begin(),
+        [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
+    impl_->hardware = renderer_known &&
+                      lower.find("llvmpipe") == std::string::npos &&
+                      lower.find("softpipe") == std::string::npos &&
+                      lower.find("swrast") == std::string::npos &&
+                      lower.find("software") == std::string::npos &&
+                      lower.find("swiftshader") == std::string::npos;
+#endif
+}
 render_device::~render_device() = default;
 
 std::shared_ptr<render_device> render_device::adopt(
     const external_opengl_context_descriptor& descriptor)
 {
     return std::shared_ptr<render_device>(new render_device(descriptor));
+}
+
+std::shared_ptr<render_device> render_device::adopt(
+    const external_opengl_context_descriptor& descriptor,
+    sk_sp<const GrGLInterface> interface)
+{
+    return std::shared_ptr<render_device>(
+        new render_device(descriptor, std::move(interface)));
 }
 
 std::shared_ptr<render_device> render_device::acquire(SDL_Window* window)

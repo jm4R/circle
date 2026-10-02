@@ -1,6 +1,7 @@
 #include <circle/embedded_view.hpp>
 
 #include <circle/render_target.hpp>
+#include "private/current_opengl.hpp"
 
 #include <cmath>
 #include <stdexcept>
@@ -17,6 +18,7 @@ struct embedded_view::impl
     runtime owner;
     scene view;
     std::unique_ptr<render_target> target;
+    std::unique_ptr<detail::current_opengl_session> opengl;
     float device_pixel_ratio{1};
 };
 
@@ -29,6 +31,17 @@ embedded_view::~embedded_view()
 {
     runtime_activation activation{impl_->owner};
     impl_.reset();
+}
+
+void embedded_view::initialize_opengl(void* context_identity)
+{
+    runtime_activation activation{impl_->owner};
+    impl_->target.reset();
+    impl_->opengl = std::make_unique<detail::current_opengl_session>(
+        context_identity,
+        impl_->options.gl_state == embedded_gl_state_policy::preserve
+            ? detail::current_gl_state_policy::preserve
+            : detail::current_gl_state_policy::host_resets);
 }
 
 void embedded_view::set_size(int logical_width, int logical_height,
@@ -51,6 +64,30 @@ void embedded_view::update(std::chrono::nanoseconds elapsed)
 render_result embedded_view::render(render_options options)
 {
     runtime_activation activation{impl_->owner};
+    if (impl_->opengl)
+    {
+        const auto framebuffer = impl_->opengl->framebuffer(
+            static_cast<int>(*impl_->view.width),
+            static_cast<int>(*impl_->view.height),
+            impl_->device_pixel_ratio);
+        if (auto* target =
+                dynamic_cast<external_opengl_target*>(impl_->target.get()))
+        {
+            const auto current = target->framebuffer();
+            if (current.framebuffer != framebuffer.framebuffer ||
+                current.pixel_width != framebuffer.pixel_width ||
+                current.pixel_height != framebuffer.pixel_height ||
+                current.device_pixel_ratio != framebuffer.device_pixel_ratio ||
+                current.sample_count != framebuffer.sample_count ||
+                current.stencil_bits != framebuffer.stencil_bits ||
+                current.format != framebuffer.format ||
+                current.origin != framebuffer.origin)
+                target->set_framebuffer(framebuffer);
+        }
+        else
+            impl_->target = std::make_unique<external_opengl_target>(
+                impl_->opengl->device(), framebuffer);
+    }
     if (!impl_->target)
         return render_result::target_unavailable;
     return impl_->view.render(*impl_->target, options);
@@ -138,9 +175,29 @@ property<circle::theme>& embedded_view::theme()
     return impl_->view.theme;
 }
 
+void embedded_view::abandon_context() noexcept
+{
+    if (!impl_)
+        return;
+    impl_->target.reset();
+    if (impl_->opengl)
+        impl_->opengl->abandon();
+    impl_->opengl.reset();
+}
+
 runtime& embedded_view::runtime_service()
 {
     return impl_->owner;
+}
+
+const void* embedded_view::opengl_device_identity_for_test() const
+{
+    return impl_->opengl ? impl_->opengl->shared_device_identity() : nullptr;
+}
+
+unsigned embedded_view::opengl_preservation_queries_for_test() const
+{
+    return impl_->opengl ? impl_->opengl->preservation_query_count() : 0;
 }
 
 void embedded_view::set_raster_target_for_test(unsigned width, unsigned height,

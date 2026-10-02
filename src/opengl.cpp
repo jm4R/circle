@@ -49,6 +49,7 @@ struct external_opengl_device::impl
     std::thread::id owner_thread{std::this_thread::get_id()};
     std::uint64_t identity{};
     std::string renderer_name;
+    bool owns_device{true};
 
     void require_owner_thread() const
     {
@@ -67,6 +68,20 @@ external_opengl_device::external_opengl_device(
                           ? descriptor.identity
                           : next_external_identity.fetch_add(1);
     impl_->device = gfx::render_device::adopt(descriptor);
+    impl_->renderer_name = impl_->device->name();
+}
+
+external_opengl_device::external_opengl_device(
+    external_opengl_context_descriptor descriptor,
+    std::shared_ptr<gfx::render_device> device)
+    : impl_{std::make_shared<impl>()}
+{
+    impl_->descriptor = descriptor;
+    impl_->identity = descriptor.identity
+                          ? descriptor.identity
+                          : next_external_identity.fetch_add(1);
+    impl_->device = std::move(device);
+    impl_->owns_device = false;
     impl_->renderer_name = impl_->device->name();
 }
 
@@ -102,7 +117,8 @@ void external_opengl_device::release() noexcept
                    stderr);
         std::terminate();
     }
-    impl_->device->shutdown();
+    if (impl_->owns_device)
+        impl_->device->shutdown();
 }
 
 bool external_opengl_device::valid() const

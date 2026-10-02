@@ -483,18 +483,26 @@ error instead of stretching silently.
 
 The state policy is selected once in `embedded_view_options`:
 
-- `preserve` captures and restores the documented state even when rendering
-  throws. Phase 0 must enumerate the exact state modified by Skia and Circle's
-  framebuffer wrapper and measure the cost of the required `glGet*` calls.
+- `preserve` captures and restores draw/read framebuffer bindings, viewport,
+  scissor box and enable, blend enable/equations/functions/color, stencil
+  enable and separate front/back functions, references, value/write masks and
+  operations, the active texture unit, current program and vertex array,
+  pack/unpack alignment, row length and skipped rows/pixels, and the color
+  write mask. The guard restores this state even when rendering throws.
+  Capturing the contract performs 40 `glGet*`/`glIsEnabled` calls per render.
 - `host_resets` avoids the preservation queries. Circle resets Ganesh's own
   backend assumptions before drawing, but GL state after `render()` is
   intentionally unspecified. This mode is valid only when the host already
   rebuilds graphics state after plugin callbacks.
 
-At minimum, preservation tests cover framebuffer bindings, viewport, scissor,
-blend state, stencil state, active texture unit, program/VAO bindings and
-pixel-store state. The final documented set must be based on the prototype,
-not assumed from this list.
+The preservation test seeds non-default state, renders through the facade and
+compares every value in this contract. The fast-path test verifies that a
+`host_resets` view sharing the same device does not execute the preservation
+queries. Texture and sampler bindings are intentionally outside the preserved
+contract: hosts choosing `preserve` must bind resources needed by subsequent
+work after the callback, while hosts needing the lowest callback overhead use
+`host_resets` and rebuild all state. The measured query count is a deterministic
+API-call count, not a GPU timing claim; driver cost remains platform-specific.
 
 The implementation resets Ganesh's backend state before and after Circle work.
 It flushes/submits but never swaps buffers.
@@ -581,10 +589,10 @@ has been added as a workaround.
 - [x] Prove that the prototype can construct and refresh the existing
       `external_opengl_device` and `external_opengl_target` rather than
       introducing another target implementation.
-- [ ] Verify whether multiple views on one native context must share one
+- [x] Verify whether multiple views on one native context must share one
       `GrDirectContext`; implement the internal registry if required.
-- [ ] Enumerate and test the GL state changed by the existing render path.
-- [ ] Prototype both `preserve` and `host_resets`, measure preservation
+- [x] Enumerate and test the GL state changed by the existing render path.
+- [x] Prototype both `preserve` and `host_resets`, measure preservation
       queries and document the exact contract of each policy.
 - [x] Determine whether an offset viewport can be supported correctly; keep it
       an explicit limitation if attachment dimensions cannot be recovered.
@@ -646,17 +654,17 @@ internal raster test seam; no second scene or rendering path exists.
 
 ### Phase 3 - Add current-context OpenGL rendering
 
-- [ ] Implement the current-context convenience adapter proven in Phase 0 on
+- [x] Implement the current-context convenience adapter proven in Phase 0 on
       top of the existing external OpenGL device and target.
-- [ ] Implement native current-context detection and procedure resolution.
-- [ ] Add the internal per-context GPU-device registry if Phase 0 requires it.
-- [ ] Discover the bound framebuffer and validated frame metadata in
+- [x] Implement native current-context detection and procedure resolution.
+- [x] Add the internal per-context GPU-device registry if Phase 0 requires it.
+- [x] Discover the bound framebuffer and validated frame metadata in
       `render()`.
-- [ ] Implement the exception-safe `preserve` guard and the opt-in
+- [x] Implement the exception-safe `preserve` guard and the opt-in
       `host_resets` fast path.
-- [ ] Handle resize, DPR change, FBO replacement, context replacement and
+- [x] Handle resize, DPR change, FBO replacement, context replacement and
       abandonment behind the facade.
-- [ ] Keep presentation exclusively in the host.
+- [x] Keep presentation exclusively in the host.
 
 Exit criterion: the facade renders controls, text, layers and effects into
 framebuffer 0 and a nonzero host FBO without any public render-target object or

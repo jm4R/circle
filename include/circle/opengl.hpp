@@ -83,10 +83,13 @@ public:
 
 private:
     void release() noexcept;
+    external_opengl_device(external_opengl_context_descriptor descriptor,
+                           std::shared_ptr<gfx::render_device> device);
 
     struct impl;
     std::shared_ptr<impl> impl_;
     friend class external_opengl_target;
+    friend struct external_opengl_device_access;
 };
 
 class external_opengl_target : public render_target

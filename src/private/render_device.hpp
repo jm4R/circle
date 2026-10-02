@@ -4,6 +4,7 @@
 #include <include/core/SkSurface.h>
 #include <memory>
 #include <string>
+class GrGLInterface;
 
 namespace circle {
 struct external_opengl_context_descriptor;
@@ -20,6 +21,9 @@ class render_device
 public:
     static std::shared_ptr<render_device>
         adopt(const external_opengl_context_descriptor& descriptor);
+    static std::shared_ptr<render_device>
+        adopt(const external_opengl_context_descriptor& descriptor,
+              sk_sp<const GrGLInterface> interface);
     static std::shared_ptr<render_device> acquire(SDL_Window* window = nullptr);
     static void shutdown_all();
     ~render_device();
@@ -41,6 +45,8 @@ public:
 
 private:
     explicit render_device(SDL_Window* window);
+    render_device(const external_opengl_context_descriptor& descriptor,
+                  sk_sp<const GrGLInterface> interface);
     explicit render_device(const external_opengl_context_descriptor& descriptor);
     struct impl;
     std::unique_ptr<impl> impl_;
