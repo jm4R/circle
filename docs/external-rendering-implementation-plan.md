@@ -628,17 +628,17 @@ and attached-object correctness no longer depends on the active runtime.
 
 ### Phase 2 - Add the single-object facade
 
-- [ ] Add `circle/embedded_view.hpp` with a pimpl boundary.
-- [ ] Make the implementation compose the existing runtime and scene classes,
+- [x] Add `circle/embedded_view.hpp` with a pimpl boundary.
+- [x] Make the implementation compose the existing runtime and scene classes,
       owning them and posted events in a lifetime-safe declaration order.
-- [ ] Keep scene traversal, input routing, frame preparation and rendering in
+- [x] Keep scene traversal, input routing, frame preparation and rendering in
       their existing implementations; add no facade-specific equivalents.
-- [ ] Add `make_content()` and a scoped invocation mechanism for dynamic object
+- [x] Add `make_content()` and a scoped invocation mechanism for dynamic object
       construction.
-- [ ] Forward content, overlay, theme, focus cancellation and input methods
+- [x] Forward content, overlay, theme, focus cancellation and input methods
       without exposing the private scene.
-- [ ] Make `update(dt)` advance exactly one view runtime.
-- [ ] Make `render()` unconditional when requested by the host.
+- [x] Make `update(dt)` advance exactly one view runtime.
+- [x] Make `render()` unconditional when requested by the host.
 
 Exit criterion: a raster-backed unit test can build, update, input-test and
 render a view using only `embedded_view` and item/control headers through an

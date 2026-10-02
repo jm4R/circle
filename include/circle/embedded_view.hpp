@@ -1,0 +1,81 @@
+#pragma once
+
+#include <circle/event.hpp>
+#include <circle/item.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
+
+#include <chrono>
+#include <memory>
+#include <type_traits>
+#include <utility>
+
+namespace circle {
+
+enum class embedded_gl_state_policy
+{
+    preserve,
+    host_resets
+};
+
+struct embedded_view_options
+{
+    embedded_gl_state_policy gl_state{embedded_gl_state_policy::preserve};
+};
+
+class embedded_view
+{
+public:
+    explicit embedded_view(embedded_view_options options = {});
+    ~embedded_view();
+
+    embedded_view(const embedded_view&) = delete;
+    embedded_view& operator=(const embedded_view&) = delete;
+
+    void set_size(int logical_width, int logical_height,
+                  float device_pixel_ratio = 1.0f);
+    void update(std::chrono::nanoseconds elapsed);
+    render_result render(render_options options = {});
+
+    bool handle_event(pointer_event& value);
+    bool handle_event(wheel_event& value);
+    bool handle_event(key_event& value);
+    bool handle_event(text_input_event& value);
+    bool handle_event(input_method_event& value);
+    bool handle_event(event& value);
+
+    void cancel_pointer_sequence();
+    bool update_pending() const;
+
+    template <class Item, class... Args>
+    ptr<Item> make_content(Args&&... args)
+    {
+        return invoke([&] {
+            auto result = make_ptr<Item>(std::forward<Args>(args)...);
+            content_item().add(item::tracking_from(result.get()));
+            return result;
+        });
+    }
+
+    template <class Function>
+    decltype(auto) invoke(Function&& function)
+    {
+        runtime_activation activation{runtime_service()};
+        return std::forward<Function>(function)();
+    }
+
+    item& content_item();
+    item& overlay();
+    property<circle::theme>& theme();
+
+private:
+    runtime& runtime_service();
+    void set_raster_target_for_test(unsigned width, unsigned height,
+                                    float device_pixel_ratio);
+
+    struct impl;
+    std::unique_ptr<impl> impl_;
+    friend struct embedded_view_test_access;
+};
+
+} // namespace circle

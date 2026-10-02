@@ -15,6 +15,7 @@ add_executable(circle-test
     dialog_test.cpp
     double_spin_box_test.cpp
     combo_box_test.cpp
+    embedded_view_test.cpp
     drag_handler_window_test.cpp
     flickable_test.cpp
     glow_test.cpp

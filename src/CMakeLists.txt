@@ -36,6 +36,7 @@ add_library(circle-core ${circle_library_type}
     controls/dialog.cpp
     controls/double_spin_box.cpp
     drag_handler.cpp
+    embedded_view.cpp
     application.cpp
     color.cpp
     column.cpp
@@ -135,6 +136,7 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/controls/combo_box.hpp
     ${circle_include_dir}/declarative.hpp
     ${circle_include_dir}/easing.hpp
+    ${circle_include_dir}/embedded_view.hpp
     ${circle_include_dir}/event.hpp
     ${circle_include_dir}/flickable.hpp
     ${circle_include_dir}/font.hpp
