@@ -145,6 +145,7 @@ render_result scene::render_frame(render_target& target, render_options options,
             }
             return render_result::target_unavailable;
         }
+        ctx.runtime_service = runtime_;
         struct frame_guard
         {
             scene& owner;

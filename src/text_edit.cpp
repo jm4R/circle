@@ -19,6 +19,13 @@
 namespace circle {
 namespace {
 
+runtime* owner_runtime(const text_edit& value)
+{
+    if (auto* owner = value.scene())
+        return &owner->runtime_service();
+    return runtime::current();
+}
+
 std::size_t byte_offset_for_codepoint(const std::string& text, int index)
 {
     std::size_t offset{};
@@ -98,7 +105,7 @@ text_edit::text_edit()
             ev.accepted = true;
     });
 
-    if (runtime::current())
+    if (owner_runtime(*this))
     {
         caret_timer_ = std::make_unique<timer>();
         caret_timer_->interval = 500;
@@ -137,12 +144,12 @@ void text_edit::select_none()
 
 void text_edit::draw(gfx::context ctx)
 {
-    if (!runtime::current())
+    if (!owner_runtime(*this))
         return;
     if (caret_dirty_)
         recalculate_caret();
 
-    gfx::font_context f = runtime::current()->fonts().get(font);
+    gfx::font_context f = owner_runtime(*this)->fonts().get(font);
     if (!ctx.canvas || !f.typeface)
         return;
 
@@ -262,12 +269,12 @@ void text_edit::on_event(event& ev)
 
     focus = true;
     ev.pointer.accepted = true;
-    if (!runtime::current())
+    if (!owner_runtime(*this))
         return;
 
     // place cursor at click position
     const auto& text = *value;
-    gfx::font_context f = runtime::current()->fonts().get(font);
+    gfx::font_context f = owner_runtime(*this)->fonts().get(font);
     if (f.typeface && !text.empty())
     {
         const float click_x =
@@ -681,7 +688,7 @@ std::string text_edit::display_preedit() const
 text_edit::preedit_layout text_edit::layout_preedit(float left) const
 {
     preedit_layout result{left, left, left, left};
-    auto* services = runtime::current();
+    auto* services = owner_runtime(*this);
     if (preedit_text_.empty() || !services)
     {
         return result;
@@ -759,12 +766,12 @@ std::string text_edit::display_to(std::size_t source_bytes) const
 
 float text_edit::measure_to(std::size_t pos) const
 {
-    if (!runtime::current())
+    if (!owner_runtime(*this))
         return 0.0f;
     const auto str = display_to(pos);
     if (str.empty())
         return 0.0f;
-    gfx::font_context f = runtime::current()->fonts().get(font);
+    gfx::font_context f = owner_runtime(*this)->fonts().get(font);
     if (!f.typeface)
         return 0.0f;
     SkFont skFont(sk_ref_sp(f.typeface), f.size);
@@ -781,14 +788,14 @@ void text_edit::recalculate_caret()
 
 void text_edit::recalculate_size()
 {
-    if (!runtime::current())
+    if (!owner_runtime(*this))
     {
         text_width_ = text_height_ = caret_x_ = {};
         implicit_width = implicit_height = {};
         caret_dirty_ = false;
         return;
     }
-    gfx::font_context f = runtime::current()->fonts().get(font);
+    gfx::font_context f = owner_runtime(*this)->fonts().get(font);
     if (!f.typeface)
     {
         text_width_ = text_height_ = caret_x_ = {};

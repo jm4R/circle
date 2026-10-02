@@ -595,7 +595,7 @@ policies behaving according to their documented contracts.
 - [x] Keep runtime ownership and operations thread-affine.
 - [ ] Activate the correct runtime around timers, animations, input, polish,
       rendering and destruction.
-- [ ] Inventory every `runtime::current()` read in core, controls, text,
+- [x] Inventory every `runtime::current()` read in core, controls, text,
       timers and animations and classify it as construction fallback or
       associated-object behavior.
 - [ ] Remove ambient runtime lookup from all associated-object behavior; pass

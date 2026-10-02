@@ -33,12 +33,12 @@ void draw_text(gfx::context ctx, const std::string& value, color ink,
                int pixel_size, float x, float y, float width, float height,
                bool centered)
 {
-    if (!ctx.canvas || !runtime::current() || value.empty())
+    if (!ctx.canvas || !ctx.runtime_service || value.empty())
         return;
 
     circle::font descriptor;
     descriptor.pixel_size = pixel_size;
-    auto font_context = runtime::current()->fonts().get(descriptor);
+    auto font_context = ctx.runtime_service->fonts().get(descriptor);
     if (!font_context.typeface)
         return;
 
