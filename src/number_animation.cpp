@@ -20,14 +20,8 @@ struct number_animation::state
     long long elapsed{};
     int loop{};
 };
-number_animation::number_animation()
-    : number_animation{runtime::current_required()}
+number_animation::number_animation() : state_{std::make_shared<state>()}
 {
-}
-number_animation::number_animation(circle::runtime& owner)
-    : state_{std::make_shared<state>()}
-{
-    state_->driver = &owner.animation_driver();
     state_->owner = this;
     from.value_changed() += [s = state_] { s->from_set = true; };
     running.value_changed() += [s = state_] {
@@ -49,6 +43,10 @@ number_animation::number_animation(circle::runtime& owner)
             }
         }
     };
+}
+number_animation::number_animation(circle::runtime& owner) : number_animation()
+{
+    state_->driver = &owner.animation_driver();
 }
 number_animation::number_animation(property<unit>& target) : number_animation()
 {
@@ -175,6 +173,8 @@ void number_animation::begin()
     }
     else
     {
+        if (!s->driver)
+            s->driver = &animation_driver::instance();
         s->driver->add(s->tick);
     }
 }
