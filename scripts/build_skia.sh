@@ -65,6 +65,25 @@ setup_skia_source() {
     python3 tools/git-sync-deps
 }
 
+apply_circle_patches() {
+    if [ "${PLATFORM}" != "linux" ]; then
+        return
+    fi
+
+    local patch_file="${PROJECT_DIR}/scripts/patches/skia-linux-dual-gl.patch"
+    cd "${SKIA_SOURCE}"
+    if git apply --reverse --check "${patch_file}" 2>/dev/null; then
+        echo "==> Circle Linux GLX/EGL patch already applied"
+    elif git apply --check "${patch_file}"; then
+        echo "==> Enabling both GLX and EGL interface factories"
+        git apply "${patch_file}"
+    else
+        echo "ERROR: Circle Linux GLX/EGL patch does not apply to ${SKIA_VERSION}"
+        echo "       Update scripts/patches/skia-linux-dual-gl.patch for this Skia revision."
+        exit 1
+    fi
+}
+
 # --- emsdk ---
 setup_emsdk() {
     echo "==> Activating emsdk..."
@@ -219,6 +238,12 @@ install_skia() {
     # Copy main library
     cp "${SKIA_BUILD_DIR}/libskia.a" "${SKIA_INSTALL}/lib/"
 
+    if [ "${PLATFORM}" = "linux" ]; then
+        local installed_skia="${SKIA_INSTALL}/lib/libskia.a"
+        nm -g --defined-only "${installed_skia}" | grep GrGLMakeGLXInterface >/dev/null
+        nm -g --defined-only "${installed_skia}" | grep GrGLMakeEGLInterface >/dev/null
+    fi
+
     # Copy SVG module library if exists
     if [ -f "${SKIA_BUILD_DIR}/libsvg.a" ]; then
         cp "${SKIA_BUILD_DIR}/libsvg.a" "${SKIA_INSTALL}/lib/"
@@ -320,6 +345,8 @@ target_link_libraries(skia::skia INTERFACE Threads::Threads ${CMAKE_DL_LIBS})
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(skia::skia INTERFACE
         GL
+        EGL
+        GLESv2
         fontconfig
         freetype
     )
@@ -365,6 +392,7 @@ main() {
     detect_platform
     setup_depot_tools
     setup_skia_source
+    apply_circle_patches
     if [ "${PLATFORM}" = "wasm" ]; then
         setup_emsdk
     fi
