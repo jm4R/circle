@@ -38,22 +38,31 @@ TEST_CASE("Runtime clock preserves sub-millisecond remainder",
 TEST_CASE("Host runtime advances timers without SDL", "[runtime][timer]")
 {
     runtime host;
+    runtime other;
     int wakes = 0;
+    runtime* callback_runtime = nullptr;
     int triggers = 0;
     host.wake_requested.connect([&] { ++wakes; });
 
     timer timeout{host};
     timeout.interval = 10;
-    timeout.triggered.connect([&] { ++triggers; });
+    timeout.triggered.connect([&] {
+        ++triggers;
+        callback_runtime = runtime::current();
+    });
     timeout.start();
 
     REQUIRE(wakes == 1);
+    runtime_activation activate_other{other};
+    REQUIRE(runtime::current() == &other);
     REQUIRE(host.state().next_timer == 10ms);
     REQUIRE(host.advance(9ms).next_timer == 1ms);
     REQUIRE(triggers == 0);
     REQUIRE_FALSE(host.advance(1ms).next_timer);
     REQUIRE(triggers == 1);
     REQUIRE_FALSE(timeout.running);
+    REQUIRE(callback_runtime == &host);
+    REQUIRE(runtime::current() == &other);
 }
 
 TEST_CASE("Host runtime coalesces repeating timer backlog and permits destruction",

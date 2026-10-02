@@ -593,7 +593,7 @@ policies behaving according to their documented contracts.
 - [x] Replace the one-live-runtime-per-thread guard with a nestable activation
       mechanism.
 - [x] Keep runtime ownership and operations thread-affine.
-- [ ] Activate the correct runtime around timers, animations, input, polish,
+- [x] Activate the correct runtime around timers, animations, input, polish,
       rendering and destruction.
 - [x] Inventory every `runtime::current()` read in core, controls, text,
       timers and animations and classify it as construction fallback or

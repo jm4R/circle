@@ -65,6 +65,7 @@ scene::scene(circle::runtime& runtime, unit w, unit h)
 scene::~scene()
 {
     runtime_->require_owner_thread();
+    runtime_activation activation{*runtime_};
     runtime_->detach_shortcuts(*this);
     detach_subtree(*root_);
 }
@@ -110,6 +111,7 @@ render_result scene::render_frame(render_target& target, render_options options,
                                   frame_kind kind)
 {
     runtime_->require_owner_thread();
+    runtime_activation activation{*runtime_};
     if (rendering_)
     {
         return render_result::busy;
@@ -267,6 +269,7 @@ void scene::send_wheel_event(wheel_event& value)
 void scene::send_key_event(key_event& value)
 {
     runtime_->require_owner_thread();
+    runtime_activation activation{*runtime_};
     on_key_event(value);
 }
 
@@ -291,6 +294,7 @@ void scene::send_input_method_event(input_method_event& value)
 void scene::send_event(event& ev)
 {
     runtime_->require_owner_thread();
+    runtime_activation activation{*runtime_};
     switch (ev.type)
     {
     case event_type::pointer:

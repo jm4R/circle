@@ -188,6 +188,7 @@ circle::animation_driver& runtime::animation_driver()
 runtime_step_result runtime::advance(std::chrono::nanoseconds delta)
 {
     require_owner_thread();
+    runtime_activation activation{*this};
     impl_->clock_remainder += std::max(delta, std::chrono::nanoseconds{});
     const auto whole = std::chrono::duration_cast<std::chrono::milliseconds>(
         impl_->clock_remainder);
