@@ -612,7 +612,7 @@ policies behaving according to their documented contracts.
       never reselect a runtime from thread-local state.
       Timers and animations retain the explicit or construction-time runtime;
       starting them later never consults the active runtime.
-- [ ] Split font storage into a shared immutable/system repository and a
+- [x] Split font storage into a shared immutable/system repository and a
       per-runtime mutable overlay without changing font lookup semantics.
 - [x] Add tests for two live runtimes on one thread, nested activation,
       exception restoration and arbitrary destruction order.

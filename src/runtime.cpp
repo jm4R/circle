@@ -97,8 +97,9 @@ runtime::runtime() : impl_{std::make_unique<impl>()}
     live_runtimes.push_back(this);
     if (!active_runtime)
         active_runtime = this;
-    impl_->fonts.add_memory(reinterpret_cast<std::byte*>(Roboto_Regular_ttf),
-                            Roboto_Regular_ttf_len);
+    font_database::add_shared_memory(
+        reinterpret_cast<std::byte*>(Roboto_Regular_ttf),
+        Roboto_Regular_ttf_len);
     install_animation_driver(std::make_unique<manual_animation_driver>());
 }
 

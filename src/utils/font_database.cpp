@@ -53,6 +53,21 @@ struct typeface_key_hash
 
 namespace {
 
+bool has_family(SkFontMgr& manager, const std::string& family)
+{
+    for (int index = 0; index < manager.countFamilies(); ++index)
+    {
+        SkString candidate;
+        manager.getFamilyName(index, &candidate);
+        std::string normalized = candidate.c_str();
+        std::transform(normalized.begin(), normalized.end(), normalized.begin(),
+                       [](unsigned char value) { return std::tolower(value); });
+        if (normalized == family)
+            return true;
+    }
+    return false;
+}
+
 sk_sp<SkFontMgr> make_system_font_mgr()
 {
 #if defined(__ANDROID__)
@@ -71,6 +86,22 @@ sk_sp<SkFontMgr> make_system_font_mgr()
 class shared_font_repository
 {
 public:
+    void add_memory(const std::byte* data, std::size_t length)
+    {
+        std::lock_guard<std::mutex> lock{mutex_};
+        const auto duplicate = std::find_if(
+            registered_data_.begin(), registered_data_.end(),
+            [data](const auto& value) { return value->data() == data; });
+        if (duplicate != registered_data_.end())
+            return;
+        if (auto value = SkData::MakeWithoutCopy(data, length))
+        {
+            registered_data_.push_back(std::move(value));
+            custom_manager_.reset();
+            cache_.clear();
+        }
+    }
+
     sk_sp<SkTypeface> match(const std::string& family,
                              const SkFontStyle& style)
     {
@@ -82,7 +113,16 @@ public:
         if (!manager_)
             manager_ = make_system_font_mgr();
         sk_sp<SkTypeface> typeface;
-        if (manager_)
+        if (!registered_data_.empty())
+        {
+            if (!custom_manager_)
+                custom_manager_ = SkFontMgr_New_Custom_Data(
+                    SkSpan(registered_data_.data(), registered_data_.size()));
+            if (!family.empty() && has_family(*custom_manager_, family))
+                typeface = sk_sp<SkTypeface>(
+                    custom_manager_->matchFamilyStyle(family.c_str(), style));
+        }
+        if (!typeface && manager_)
         {
             const char* name = family.empty() ? nullptr : family.c_str();
             typeface = sk_sp<SkTypeface>(
@@ -91,12 +131,25 @@ public:
                 typeface = sk_sp<SkTypeface>(
                     manager_->matchFamilyStyle(nullptr, style));
         }
+        if (!typeface && custom_manager_)
+        {
+            const int count = custom_manager_->countFamilies();
+            if (count > 0)
+            {
+                SkString name;
+                custom_manager_->getFamilyName(0, &name);
+                typeface = sk_sp<SkTypeface>(
+                    custom_manager_->matchFamilyStyle(name.c_str(), style));
+            }
+        }
         cache_.emplace(key, typeface);
         return typeface;
     }
 
 private:
     std::mutex mutex_;
+    std::vector<sk_sp<SkData>> registered_data_;
+    sk_sp<SkFontMgr> custom_manager_;
     sk_sp<SkFontMgr> manager_;
     std::unordered_map<typeface_key, sk_sp<SkTypeface>, typeface_key_hash>
         cache_;
@@ -132,7 +185,7 @@ struct font_database_impl
     sk_sp<SkTypeface> try_mgr(SkFontMgr* mgr, const char* family,
                               const SkFontStyle& style)
     {
-        if (!mgr || !family)
+        if (!mgr || !family || !has_family(*mgr, family))
             return nullptr;
         return sk_sp<SkTypeface>(mgr->matchFamilyStyle(family, style));
     }
@@ -180,6 +233,11 @@ font_database::font_database() : impl_{std::make_unique<font_database_impl>()}
 }
 
 font_database::~font_database() = default;
+
+void font_database::add_shared_memory(const std::byte* data, std::size_t length)
+{
+    shared_fonts().add_memory(data, length);
+}
 
 void font_database::add_file(const char* path)
 {

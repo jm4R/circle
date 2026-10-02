@@ -9,6 +9,7 @@
 
 namespace circle {
 
+class runtime;
 struct font_database_impl;
 
 class font_database
@@ -30,7 +31,10 @@ public:
     gfx::font_context get(const font& f);
 
 private:
+    static void add_shared_memory(const std::byte* data, std::size_t length);
+
     std::unique_ptr<font_database_impl> impl_;
+    friend class runtime;
 };
 
 } // namespace circle
