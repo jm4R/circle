@@ -5,6 +5,11 @@
 #include <memory>
 
 namespace circle::detail {
+#if defined(__GNUC__)
+#    define CIRCLE_PRIVATE_SYMBOL __attribute__((visibility("hidden")))
+#else
+#    define CIRCLE_PRIVATE_SYMBOL
+#endif
 
 enum class current_gl_state_policy
 {
@@ -12,7 +17,7 @@ enum class current_gl_state_policy
     host_resets
 };
 
-class current_opengl_session
+class CIRCLE_PRIVATE_SYMBOL current_opengl_session
 {
 public:
     current_opengl_session(void* context_identity,
@@ -35,5 +40,7 @@ private:
     struct impl;
     std::unique_ptr<impl> impl_;
 };
+
+#undef CIRCLE_PRIVATE_SYMBOL
 
 } // namespace circle::detail

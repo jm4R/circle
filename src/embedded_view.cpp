@@ -10,6 +10,11 @@
 #include <utility>
 
 namespace circle {
+#if defined(__GNUC__)
+#    define CIRCLE_PRIVATE_IMPL __attribute__((visibility("hidden")))
+#else
+#    define CIRCLE_PRIVATE_IMPL
+#endif
 class embedded_scene final : public scene
 {
 public:
@@ -51,10 +56,10 @@ public:
 
 private:
     embedded_platform_services& services_;
+
 };
 
-
-struct embedded_view::impl
+struct CIRCLE_PRIVATE_IMPL embedded_view::impl
 {
     explicit impl(embedded_view_options value)
         : options{value}, view{owner, services}
@@ -72,6 +77,8 @@ struct embedded_view::impl
     std::deque<event> posted_events;
     bool accepting_posted_events{true};
 };
+
+#undef CIRCLE_PRIVATE_IMPL
 
 embedded_view::embedded_view(embedded_view_options options)
     : impl_{std::make_unique<impl>(options)}
