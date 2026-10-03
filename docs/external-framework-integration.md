@@ -1,16 +1,73 @@
 # Integrating Circle with an external framework
 
-Circle can now be embedded without creating a `circle::window` and without
-letting `circle::application` own the event loop. The host may render a scene
-into CPU memory or directly into a host-owned native OpenGL/OpenGL ES
-framebuffer.
+For a frame-driven native OpenGL/OpenGL ES host, the recommended API is one
+`circle::embedded_view` owned by each plugin view. The host keeps ownership of
+the window, current context, event loop, framebuffer and presentation. It does
+not create or schedule any Circle object.
 
-The complete buildable reference is
+The complete facade-first reference is
 [`examples/external-sdl-host`](../examples/external-sdl-host/README.md). SDL is
-only the example host; Qt, Godot and custom engines use the same Circle
-contracts and replace the SDL-specific adapter code.
+only the example host; Qt, Godot and custom engines use the same lifecycle.
 
-## Architecture and class relationships
+## Recommended frame-driven facade
+
+```cpp
+circle::embedded_view view;
+
+void init(void* current_context) {
+    view.initialize_opengl(current_context);
+    root = view.make_content<plugin_ui>();
+}
+void resize(int width, int height, float dpr) {
+    view.set_size(width, height, dpr);
+}
+void update(float seconds) {
+    view.update(std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::duration<float>{seconds}));
+}
+void render() { view.render(); } // host swaps or composites afterwards
+```
+
+All lifecycle calls, synchronous input and rendering are serialized on the
+view owner thread. The supplied context is current during initialization and
+rendering. Before `render()`, bind the destination FBO and a zero-origin
+viewport whose physical size equals logical size times DPR.
+
+`handle_event()` synchronously preserves `accepted`. `post_event()` owns the
+neutral event and drains it during the next `update()`; the per-view capacity
+defaults to 256 and overflow rejects the newest event. Optional
+`embedded_platform_services` bridge cursor, clipboard and IME operations;
+missing callbacks are harmless no-ops.
+
+### Which API should I use?
+
+| Host requirement | API |
+| --- | --- |
+| Current native GL/GLES context and frame callbacks | `embedded_view` (recommended) |
+| CPU framebuffer, snapshots or offscreen rendering | explicit `runtime` + `scene` + `raster_target` |
+| Custom GL loader/current-context callbacks or reactive scheduling | explicit `external_opengl_device` + target |
+| Circle owns the SDL window and loop | `application` + `window` |
+
+The default `preserve` GL policy restores framebuffer, viewport/scissor,
+blend/stencil, active texture, program/VAO, pixel-store and color-mask state.
+It performs 40 state queries per render. `host_resets` skips those queries and
+leaves GL state unspecified; use it only when the engine rebuilds all state.
+
+Each view owns mutable font registrations, timers, animations and queued input.
+System and built-in font resources are immutable and shared. Independently
+loaded plugins must resolve the same shared `circle-core` library image; do not
+statically embed a separate Circle copy into every plugin. Destroy a plugin
+view before unloading its module, and call `abandon_context()` when a context
+is lost before it can be made current again.
+
+## Advanced explicit integration
+
+The lower-level API remains supported for CPU, offscreen, custom-loader and
+reactive hosts. The reference below consolidates the stable architecture from
+the legacy implementation plan; its historical milestone journal is not part
+of the user contract.
+
+### Architecture and class relationships
 
 ```mermaid
 classDiagram
@@ -57,8 +114,8 @@ classDiagram
 ```
 
 `application` and `window` remain the convenience path for an ordinary
-Circle application. Embedded code uses `runtime`, `scene`, and one of the
-render targets. A host-specific scene subclass only forwards cursor and text
+Circle application. Advanced embedded code uses `runtime`, `scene`, and one of the
+render targets. A host-specific advanced scene subclass only forwards cursor and text
 input services; rendering and input routing remain in `scene`.
 
 The frame flow is:
@@ -84,7 +141,7 @@ sequenceDiagram
     H->>G: present (host-owned)
 ```
 
-## Choose the integration mode
+### Choose the explicit integration mode
 
 | Mode | Target | Copies | Host responsibilities |
 | --- | --- | --- | --- |

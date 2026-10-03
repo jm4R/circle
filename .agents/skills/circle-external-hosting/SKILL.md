@@ -105,3 +105,22 @@ simultaneous multi-touch, render on a worker thread, or provide Vulkan/Metal/Dir
 When changing this boundary, verify the headless native suite, the external SDL host smoke test,
 the external GL integration test when a display is available, and both raster/OpenGL WASM smoke
 tests when Chromium is available.
+
+## Default `embedded_view` integration
+
+Use one `embedded_view` per independently owned host/plugin view when the host already calls
+update and render every frame and makes a native GL/GLES context current. Forward logical size
+and DPR, call `update(delta)`, bind a zero-origin destination viewport, then call `render()`.
+The host presents afterwards. Do not construct a runtime, scene, target or scheduler for this path.
+
+Several views may share a native context: the internal registry shares only the Ganesh device;
+runtime, scene, mutable fonts, timers, event queue and clock remain per view. Plugins must resolve
+one shared `circle-core` image. Destroy the view before unloading plugin code. On context loss call
+`abandon_context()`; initialize again while the replacement context is current.
+
+`post_event()` is the bounded thread-safe producer path; direct `handle_event()` is owner-thread
+synchronous and preserves `accepted`. Install `embedded_platform_services` only for cursor,
+clipboard and IME operations the host actually exposes. Missing services are no-ops.
+
+Use the explicit runtime/scene/target sections below only for CPU buffers, offscreen snapshots,
+custom GL loaders/callbacks or reactive scheduling.

@@ -704,23 +704,23 @@ the host interacts with both plugins exclusively through `custom_view`.
 
 ### Phase 6 - Document both integration levels
 
-- [ ] Rewrite `examples/external-sdl-host` as a generic host example using only
+- [x] Rewrite `examples/external-sdl-host` as a generic host example using only
       `embedded_view`; SDL is merely the example host implementation.
-- [ ] Add a second minimal fake-host or Godot-style adapter example that
+- [x] Add a second minimal fake-host or Godot-style adapter example that
       demonstrates independent plugin ownership.
-- [ ] Make `embedded_view` the first and recommended API in external hosting
+- [x] Make `embedded_view` the first and recommended API in external hosting
       documentation.
-- [ ] Keep the low-level runtime, scene, raster target and external-device API
+- [x] Keep the low-level runtime, scene, raster target and external-device API
       documented as the advanced path for capabilities absent from the facade.
-- [ ] Add a decision table that directs frame-driven current-GL hosts to the
+- [x] Add a decision table that directs frame-driven current-GL hosts to the
       facade and reactive, CPU, offscreen or custom-loader hosts to the
       advanced API.
-- [ ] Document plugin-local versus shared font resources, dynamic linking,
+- [x] Document plugin-local versus shared font resources, dynamic linking,
       owner-thread rules and both GL state policies.
-- [ ] Convert the stable architectural content of the legacy implementation
+- [x] Convert the stable architectural content of the legacy implementation
       plan into an architecture/advanced-hosting reference and omit its
       historical status journal from the final user documentation.
-- [ ] Update the external-hosting and GPU skills to describe the facade and
+- [x] Update the external-hosting and GPU skills to describe the facade and
       multi-plugin lifetime rules.
 
 Exit criterion: the first complete documentation example contains no explicit

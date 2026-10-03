@@ -139,3 +139,17 @@ window's internal SDL target).
 `SDL_EVENT_WINDOW_EXPOSED` bypasses the dirty check and forces a `redraw()` directly — this is
 why an OS-triggered repaint after being uncovered always shows correct content even if nothing
 marked the window dirty.
+
+## Foreign current-context facade
+
+For a frame-driven foreign native GL/GLES host, prefer `embedded_view` over constructing an
+`external_opengl_device` directly. `initialize_opengl(identity)` detects GLX/EGL/Win/macOS,
+and `render()` queries the bound FBO, viewport, samples and stencil every frame. Offset viewports
+are rejected. Logical size times DPR must match the viewport.
+
+The default `preserve` policy saves/restores the documented framebuffer, viewport/scissor,
+blend/stencil, active texture, program/VAO, pixel-store and color-mask contract (40 queries).
+`host_resets` performs no preservation queries and leaves GL state unspecified. Both paths reset
+Ganesh backend assumptions and submit without presenting. Views on the same owner thread/context
+share one render device; context replacement creates a new generation so layer/effect caches cannot
+cross devices. Use `circle-external-hosting` for plugin lifetime and input/service rules.

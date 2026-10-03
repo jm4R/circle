@@ -1139,6 +1139,11 @@ classDiagram
 For the currently supported embedding path and its limitations, see
 [Integrating Circle with an external framework](external-framework-integration.md).
 
+
+`embedded_view` is the facade over this same graph for ordinary frame-driven
+native GL hosts. It privately owns one runtime and scene, discovers the current
+FBO, and delegates to `external_opengl_target`; the explicit types below remain
+public for advanced integrations.
 ### `render_target`
 
 A destination for scene frames (`include/circle/render_target.hpp`). Its

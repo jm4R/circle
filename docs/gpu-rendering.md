@@ -91,6 +91,12 @@ individual effect to the CPU.
 
 ## Borrowed native OpenGL/OpenGL ES
 
+For the common frame-driven case, prefer `embedded_view`: it detects the
+current native context, discovers the bound FBO each frame, shares the internal
+Ganesh device for views on the same context, and keeps presentation in the
+host. The explicit device/target API below remains the advanced path for custom
+loaders, CPU/offscreen work and reactive schedulers.
+
 An external framework can keep ownership of its GL context and framebuffer.
 `external_opengl_device` builds a Ganesh device from host callbacks for
 context activation, procedure lookup, validity, submission and optional paired
