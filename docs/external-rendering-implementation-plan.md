@@ -1,6 +1,6 @@
 # Embedded rendering redesign plan
 
-**Status: proposed; not implemented.**
+**Status: implemented.**
 
 This plan extends the existing external-rendering implementation with a
 single-object facade. It does not introduce a second renderer and does not
@@ -728,14 +728,14 @@ Exit criterion: the first complete documentation example contains no explicit
 
 ### Phase 7 - Stabilize and consolidate
 
-- [ ] Remove only duplicate facade-specific glue, examples or documentation
+- [x] Remove only duplicate facade-specific glue, examples or documentation
       made obsolete during implementation; do not remove the advanced API.
-- [ ] Verify that the facade and advanced API use the same scene/target/device
+- [x] Verify that the facade and advanced API use the same scene/target/device
       implementation and do not drift into parallel render paths.
-- [ ] Remove SDL event registration from windowless embedded initialization.
-- [ ] Audit exported symbols and headers so the facade exposes no accidental
+- [x] Remove SDL event registration from windowless embedded initialization.
+- [x] Audit exported symbols and headers so the facade exposes no accidental
       backend details while the deliberate advanced API remains available.
-- [ ] Record the new API, deployment rules and limitations in release notes;
+- [x] Record the new API, deployment rules and limitations in release notes;
       record breaking changes only if a separately approved change required
       them.
 
