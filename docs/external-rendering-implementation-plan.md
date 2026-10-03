@@ -685,18 +685,18 @@ destroying either view leaves the other fully functional.
 
 ### Phase 5 - Validate real multi-plugin deployment
 
-- [ ] Add a small host test executable that loads two actual SO/DLL plugins
+- [x] Add a small host test executable that loads two actual SO/DLL plugins
       through `dlopen`/`LoadLibrary`.
-- [ ] Have each plugin construct its own `embedded_view` on the same thread.
-- [ ] Render both views through the same native context and through separate
+- [x] Have each plugin construct its own `embedded_view` on the same thread.
+- [x] Render both views through the same native context and through separate
       FBOs.
-- [ ] Advance them with different deltas and verify independent animations and
+- [x] Advance them with different deltas and verify independent animations and
       timers.
-- [ ] Unload plugin A while plugin B continues rendering.
-- [ ] Reload plugin A and verify that no stale callbacks, queued events, device
+- [x] Unload plugin A while plugin B continues rendering.
+- [x] Reload plugin A and verify that no stale callbacks, queued events, device
       entries or layer caches survive.
-- [ ] Verify context replacement while both plugins remain loaded.
-- [ ] Add a packaging test proving both plugins resolve the same shared
+- [x] Verify context replacement while both plugins remain loaded.
+- [x] Add a packaging test proving both plugins resolve the same shared
       `circle-core` image.
 
 Exit criterion: no central Circle-aware host component exists in the test, and
