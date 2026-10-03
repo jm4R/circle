@@ -1,6 +1,6 @@
 ---
 name: circle-external-hosting
-description: Reference for embedding Circle in an external framework that owns the window, event loop, CPU framebuffer or native OpenGL/OpenGL ES context. Use this skill whenever you build or review a Qt/Godot/custom-engine adapter, drive `runtime` and `scene` without `application::exec()`, translate host events, implement cursor/IME/clipboard services, use `raster_target` or `external_opengl_target`, or handle external resize, context loss and shutdown. Do not use it for an ordinary Circle-owned `application` and `window` unless their host boundary is being changed.
+description: Reference for embedding Circle in an external framework that owns the window, event loop, CPU framebuffer or native OpenGL/OpenGL ES context. Use this skill whenever you build or review a Qt/Godot/custom-engine adapter, use `embedded_view`, drive `runtime` and `scene` without `application::exec()`, translate host events, implement cursor/IME/clipboard services, use `raster_target` or `external_opengl_target`, or handle external resize, context loss and shutdown. Do not use it for an ordinary Circle-owned `application` and `window` unless their host boundary is being changed.
 ---
 
 # Circle external hosting
@@ -11,7 +11,17 @@ reference adapter and [docs/rendering-architecture.md](../../../docs/rendering-a
 the scheduler and dirty-state contract. For layer/device cache internals, also use
 `circle-effects-gpu`.
 
-## Keep the ownership roles separate
+## Choose the integration level first
+
+For a frame-driven host with a current native GL/GLES context, start with one `embedded_view` per
+plugin view. It owns the runtime, scene and current-context target internally; the host only forwards
+size, elapsed time and translated events, calls `render()` with its destination FBO bound, and then
+presents. Do not assemble the explicit graph below for this common case.
+
+Use explicit `runtime`, `scene` and targets only when the host needs CPU/offscreen output, snapshots,
+reactive scheduling or custom GL loader/current-context callbacks.
+
+## Keep advanced ownership roles separate
 
 | Role | Circle type or owner |
 |---|---|
@@ -21,8 +31,8 @@ the scheduler and dirty-state contract. For layer/device cache internals, also u
 | Borrowed native GL/GLES destination | `external_opengl_device` + `external_opengl_target` |
 | Window, native events, scheduling, swap/presentation | external host |
 
-Do not create a `circle::window` merely to host an external scene. Construct one `runtime` on the
-thread that will mutate and render the object graph, then construct `scene(runtime, width, height)`.
+In the advanced path, do not create a `circle::window` merely to host an external scene.
+Construct one `runtime` on the thread that will mutate and render the object graph, then construct `scene(runtime, width, height)`.
 All Circle objects must die before that runtime. Runtime, scene, input, rendering and borrowed GPU
 device operations are thread-affine.
 
@@ -122,5 +132,5 @@ one shared `circle-core` image. Destroy the view before unloading plugin code. O
 synchronous and preserves `accepted`. Install `embedded_platform_services` only for cursor,
 clipboard and IME operations the host actually exposes. Missing services are no-ops.
 
-Use the explicit runtime/scene/target sections below only for CPU buffers, offscreen snapshots,
+Use the explicit runtime/scene/target sections above only for CPU buffers, offscreen snapshots,
 custom GL loaders/callbacks or reactive scheduling.
