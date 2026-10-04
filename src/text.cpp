@@ -18,7 +18,6 @@ namespace circle {
 
 namespace {
 
-<<<<<<< HEAD
 runtime* owner_runtime(text& value)
 {
     if (auto* owner = value.scene())
@@ -26,11 +25,7 @@ runtime* owner_runtime(text& value)
     return runtime::current();
 }
 
-template <typename F>
-void for_each_line(const std::string& str, F&& f)
-=======
 detail::text_wrap to_text_wrap(text::wrap_mode_t mode)
->>>>>>> 85abb82 (Add multi-line text_edit sharing the editing model with text_input)
 {
     switch (mode)
     {
@@ -66,15 +61,10 @@ text::text()
 
 void text::draw(gfx::context ctx)
 {
-<<<<<<< HEAD
     auto* runtime = ctx.runtime_service ? ctx.runtime_service
                                         : owner_runtime(*this);
     if (!runtime || !ctx.canvas || text_width_ == 0 || text_height_ == 0)
-=======
-    if (!runtime::current() || !ctx.canvas || text_width_ == 0 ||
-        text_height_ == 0)
     {
->>>>>>> 85abb82 (Add multi-line text_edit sharing the editing model with text_input)
         return;
     }
 
