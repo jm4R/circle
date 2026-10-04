@@ -1,5 +1,9 @@
 # QML usage coverage and implementation plan
 
+Cross-subsystem priorities and delivery gates are defined in
+[engine-roadmap.md](engine-roadmap.md). This document remains the detailed API
+coverage inventory; it does not override the roadmap's dependency order.
+
 ## Scope and compatibility rule
 
 This inventory is deduplicated from the application QML type list. The source
