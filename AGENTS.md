@@ -42,6 +42,10 @@ wasm toolchain file uses unless `EMSDK` is set. The Catch2 suite is not built fo
 registered when Chromium is found). For visual checks, serve `build/wasm-*/examples` over HTTP
 and open an example's `.html`.
 
+Platform-specific commands for Windows, macOS, and Android are documented in
+[docs/platform-builds.md](docs/platform-builds.md). Desktop Skia builds are native-only; Android
+is cross-compiled with the NDK and uses a separate `install-android-<abi>` tree.
+
 ## Test
 
 ```bash
