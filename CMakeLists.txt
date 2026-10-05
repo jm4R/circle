@@ -79,7 +79,7 @@ target_link_libraries(circle-backend-headers INTERFACE
 # The test suite needs an SDL video driver, which Emscripten only provides
 # inside a browser page.
 cmake_dependent_option(CIRCLE_TEST "Generate test target" ON
-    "${PROJECT_IS_TOP_LEVEL};NOT EMSCRIPTEN" OFF)
+    "${PROJECT_IS_TOP_LEVEL};NOT EMSCRIPTEN;NOT ANDROID" OFF)
 cmake_dependent_option(
     CIRCLE_BUILD_EXAMPLES
     "Build Circle examples"
