@@ -3,7 +3,10 @@
 #include "render_device.hpp"
 
 #include <include/gpu/ganesh/gl/GrGLInterface.h>
-#if defined(__linux__)
+#if defined(__ANDROID__)
+#    include <EGL/egl.h>
+#    include <include/gpu/ganesh/gl/egl/GrGLMakeEGLInterface.h>
+#elif defined(__linux__)
 #    include <EGL/egl.h>
 #    include <GL/glx.h>
 #    include <include/gpu/ganesh/gl/egl/GrGLMakeEGLInterface.h>
@@ -111,7 +114,10 @@ bool is_current(const native_context_state& state)
 {
     if (!state.alive || state.owner_thread != std::this_thread::get_id())
         return false;
-#if defined(__linux__)
+#if defined(__ANDROID__)
+    return reinterpret_cast<void*>(eglGetCurrentContext()) ==
+           state.native_context;
+#elif defined(__linux__)
     if (state.binding == native_binding::egl)
         return reinterpret_cast<void*>(eglGetCurrentContext()) ==
                state.native_context;
@@ -130,7 +136,9 @@ bool is_current(const native_context_state& state)
 
 opengl_proc resolve_proc(native_context_state& state, const char* name)
 {
-#if defined(__linux__)
+#if defined(__ANDROID__)
+    return reinterpret_cast<opengl_proc>(eglGetProcAddress(name));
+#elif defined(__linux__)
     if (state.binding == native_binding::egl)
         return reinterpret_cast<opengl_proc>(eglGetProcAddress(name));
     return reinterpret_cast<opengl_proc>(
@@ -354,7 +362,18 @@ discovered_context discover_context(void* public_identity)
     discovered_context result;
     result.state = std::make_shared<native_context_state>();
     result.state->public_identity = public_identity;
-#if defined(__linux__)
+#if defined(__ANDROID__)
+    if (const auto current = eglGetCurrentContext(); current != EGL_NO_CONTEXT)
+    {
+        result.state->binding = native_binding::egl;
+        result.state->native_context = reinterpret_cast<void*>(current);
+        result.interface = GrGLInterfaces::MakeEGL();
+    }
+    else
+    {
+        throw std::runtime_error("embedded_view: no current EGL context");
+    }
+#elif defined(__linux__)
     if (const auto current = eglGetCurrentContext(); current != EGL_NO_CONTEXT)
     {
         result.state->binding = native_binding::egl;
