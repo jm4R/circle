@@ -6,20 +6,30 @@ PROJECT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 # --- Configuration ---
 SKIA_VERSION="${SKIA_VERSION:-chrome/m148}"
-# "native" builds for the host platform, "wasm" for Emscripten/WebAssembly.
+# "native" selects the host. Desktop targets are intentionally native-only;
+# Android and wasm can be cross-compiled from Linux/macOS.
 SKIA_TARGET="${SKIA_TARGET:-native}"
+SKIA_ANDROID_ABI="${SKIA_ANDROID_ABI:-arm64-v8a}"
+SKIA_ANDROID_API="${SKIA_ANDROID_API:-26}"
 SKIA_DIR="${PROJECT_DIR}/third_party/skia"
 SKIA_SOURCE="${SKIA_DIR}/source"
 # Skia's DEPS pin an emsdk checkout; bin/activate-emsdk installs the matching
 # release into it. Circle's wasm toolchain reuses the same emsdk.
 SKIA_EMSDK="${SKIA_SOURCE}/third_party/externals/emsdk"
-if [ "${SKIA_TARGET}" = "wasm" ]; then
-    SKIA_BUILD_DIR="${SKIA_DIR}/out-wasm"
-    SKIA_INSTALL="${SKIA_DIR}/install-wasm"
-else
-    SKIA_BUILD_DIR="${SKIA_DIR}/out"
-    SKIA_INSTALL="${SKIA_DIR}/install"
-fi
+case "${SKIA_TARGET}" in
+    wasm)
+        SKIA_BUILD_DIR="${SKIA_DIR}/out-wasm"
+        SKIA_INSTALL="${SKIA_DIR}/install-wasm"
+        ;;
+    android)
+        SKIA_BUILD_DIR="${SKIA_DIR}/out-android-${SKIA_ANDROID_ABI}"
+        SKIA_INSTALL="${SKIA_DIR}/install-android-${SKIA_ANDROID_ABI}"
+        ;;
+    *)
+        SKIA_BUILD_DIR="${SKIA_DIR}/out"
+        SKIA_INSTALL="${SKIA_DIR}/install"
+        ;;
+esac
 BUILD_TYPE="${BUILD_TYPE:-Release}"
 # SKIA_INSTALL_ONLY=1 re-runs only the install step from an existing build
 # directory, without fetching sources or building.
@@ -28,20 +38,30 @@ NUM_JOBS="${NUM_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || ec
 
 # --- Platform detection ---
 detect_platform() {
-    if [ "${SKIA_TARGET}" = "wasm" ]; then
-        PLATFORM="wasm"
-        echo "==> Platform: ${PLATFORM}"
-        return
-    elif [ "${SKIA_TARGET}" != "native" ]; then
-        echo "ERROR: SKIA_TARGET must be native or wasm"; exit 1
-    fi
+    local host
     case "$(uname -s)" in
-        Linux*)  PLATFORM="linux" ;;
-        Darwin*) PLATFORM="macos" ;;
-        MINGW*|MSYS*|CYGWIN*) PLATFORM="windows" ;;
-        *) echo "ERROR: Unsupported platform: $(uname -s)"; exit 1 ;;
+        Linux*)  host="linux" ;;
+        Darwin*) host="macos" ;;
+        MINGW*|MSYS*|CYGWIN*) host="windows" ;;
+        *) echo "ERROR: Unsupported host platform: $(uname -s)"; exit 1 ;;
     esac
-    echo "==> Platform: ${PLATFORM}"
+
+    case "${SKIA_TARGET}" in
+        native) PLATFORM="${host}" ;;
+        linux|macos|windows)
+            if [ "${SKIA_TARGET}" != "${host}" ]; then
+                echo "ERROR: ${SKIA_TARGET} Skia builds require a ${SKIA_TARGET} host."
+                exit 1
+            fi
+            PLATFORM="${SKIA_TARGET}"
+            ;;
+        android|wasm) PLATFORM="${SKIA_TARGET}" ;;
+        *)
+            echo "ERROR: SKIA_TARGET must be native, linux, windows, macos, android, or wasm"
+            exit 1
+            ;;
+    esac
+    echo "==> Host: ${host}; platform: ${PLATFORM}"
 }
 
 # --- depot_tools ---
@@ -126,6 +146,9 @@ generate_gn_args() {
     if [ "${PLATFORM}" = "wasm" ]; then
         generate_wasm_gn_args "${args}"
         return
+    elif [ "${PLATFORM}" = "android" ]; then
+        generate_android_gn_args "${args}"
+        return
     fi
 
     # Core features (Flutter-like)
@@ -181,6 +204,57 @@ generate_gn_args() {
             ;;
     esac
 
+    echo "${args}"
+}
+
+generate_android_gn_args() {
+    local args="$1"
+    local ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
+    if [ -z "${ndk}" ] || [ ! -d "${ndk}/toolchains/llvm/prebuilt" ]; then
+        echo "ERROR: Set ANDROID_NDK_HOME (or ANDROID_NDK_ROOT) to an Android NDK." >&2
+        exit 1
+    fi
+
+    local target_cpu
+    case "${SKIA_ANDROID_ABI}" in
+        arm64-v8a) target_cpu="arm64" ;;
+        armeabi-v7a) target_cpu="arm" ;;
+        x86) target_cpu="x86" ;;
+        x86_64) target_cpu="x64" ;;
+        *) echo "ERROR: Unsupported SKIA_ANDROID_ABI: ${SKIA_ANDROID_ABI}" >&2; exit 1 ;;
+    esac
+
+    args+='target_os="android" '
+    args+="target_cpu=\"${target_cpu}\" "
+    args+="ndk=\"${ndk}\" "
+    args+="ndk_api=${SKIA_ANDROID_API} "
+    args+='werror=false '
+    args+='skia_enable_ganesh=true '
+    args+='skia_enable_graphite=false '
+    args+='skia_enable_svg=true '
+    args+='skia_enable_pdf=false '
+    args+='skia_enable_skottie=false '
+    args+='skia_enable_tools=false '
+    args+='skia_use_gl=true '
+    args+='skia_use_vulkan=false '
+    args+='skia_use_metal=false '
+    args+='skia_use_direct3d=false '
+    args+='skia_use_freetype=true '
+    args+='skia_use_fontconfig=false '
+    args+='skia_enable_fontmgr_android=true '
+    args+='skia_use_harfbuzz=true '
+    args+='skia_use_icu=true '
+    args+='skia_use_expat=true '
+    args+='skia_use_dng_sdk=false '
+    args+='skia_use_sfntly=false '
+    args+='skia_use_system_freetype2=false '
+    args+='skia_use_system_harfbuzz=false '
+    args+='skia_use_system_icu=false '
+    args+='skia_use_system_libjpeg_turbo=false '
+    args+='skia_use_system_libpng=false '
+    args+='skia_use_system_libwebp=false '
+    args+='skia_use_system_zlib=false '
+    args+='skia_use_system_expat=false '
     echo "${args}"
 }
 
@@ -262,8 +336,15 @@ install_skia() {
 
     cd "${SKIA_SOURCE}"
 
+    local skia_archive="libskia.a"
+    local svg_archive="libsvg.a"
+    if [ "${PLATFORM}" = "windows" ]; then
+        skia_archive="skia.lib"
+        svg_archive="svg.lib"
+    fi
+
     # Copy main library
-    cp "${SKIA_BUILD_DIR}/libskia.a" "${SKIA_INSTALL}/lib/"
+    cp "${SKIA_BUILD_DIR}/${skia_archive}" "${SKIA_INSTALL}/lib/"
 
     if [ "${PLATFORM}" = "linux" ]; then
         local installed_skia="${SKIA_INSTALL}/lib/libskia.a"
@@ -272,12 +353,12 @@ install_skia() {
     fi
 
     # Copy SVG module library if exists
-    if [ -f "${SKIA_BUILD_DIR}/libsvg.a" ]; then
-        cp "${SKIA_BUILD_DIR}/libsvg.a" "${SKIA_INSTALL}/lib/"
+    if [ -f "${SKIA_BUILD_DIR}/${svg_archive}" ]; then
+        cp "${SKIA_BUILD_DIR}/${svg_archive}" "${SKIA_INSTALL}/lib/"
     fi
-    # Alternative name
-    if [ -f "${SKIA_BUILD_DIR}/obj/modules/svg/libsvg.a" ]; then
-        cp "${SKIA_BUILD_DIR}/obj/modules/svg/libsvg.a" "${SKIA_INSTALL}/lib/"
+    # Alternative location used by some Skia revisions.
+    if [ -f "${SKIA_BUILD_DIR}/obj/modules/svg/${svg_archive}" ]; then
+        cp "${SKIA_BUILD_DIR}/obj/modules/svg/${svg_archive}" "${SKIA_INSTALL}/lib/"
     fi
 
     # Text shaping: SkShaper plus, where enabled, SkUnicode, HarfBuzz and ICU
@@ -377,7 +458,7 @@ get_filename_component(SKIA_INSTALL_DIR "${CMAKE_CURRENT_LIST_DIR}/../../.." ABS
 # Main skia library
 add_library(skia::skia STATIC IMPORTED)
 set_target_properties(skia::skia PROPERTIES
-    IMPORTED_LOCATION "${SKIA_INSTALL_DIR}/lib/libskia.a"
+    IMPORTED_LOCATION "${SKIA_INSTALL_DIR}/lib/@SKIA_ARCHIVE@"
 )
 target_include_directories(skia::skia INTERFACE "${SKIA_INSTALL_DIR}")
 # Skia's headers change struct layouts and inline code depending on these, so
@@ -385,10 +466,10 @@ target_include_directories(skia::skia INTERFACE "${SKIA_INSTALL_DIR}")
 target_compile_definitions(skia::skia INTERFACE @SKIA_PUBLIC_DEFINES@)
 
 # SVG module (optional)
-if(EXISTS "${SKIA_INSTALL_DIR}/lib/libsvg.a")
+if(EXISTS "${SKIA_INSTALL_DIR}/lib/@SVG_ARCHIVE@")
     add_library(skia::svg STATIC IMPORTED)
     set_target_properties(skia::svg PROPERTIES
-        IMPORTED_LOCATION "${SKIA_INSTALL_DIR}/lib/libsvg.a"
+        IMPORTED_LOCATION "${SKIA_INSTALL_DIR}/lib/@SVG_ARCHIVE@"
     )
     target_link_libraries(skia::svg INTERFACE skia::skia)
     target_include_directories(skia::svg INTERFACE "${SKIA_INSTALL_DIR}")
@@ -430,7 +511,14 @@ endif()
 find_package(Threads REQUIRED)
 target_link_libraries(skia::skia INTERFACE Threads::Threads ${CMAKE_DL_LIBS})
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(ANDROID)
+    target_link_libraries(skia::skia INTERFACE
+        android
+        EGL
+        GLESv2
+        log
+    )
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(skia::skia INTERFACE
         GL
         EGL
@@ -462,8 +550,17 @@ endif()
 CMAKEOF
 
     local defines
+    local skia_archive="libskia.a"
+    local svg_archive="libsvg.a"
+    if [ "${PLATFORM}" = "windows" ]; then
+        skia_archive="skia.lib"
+        svg_archive="svg.lib"
+    fi
     defines=$(skia_public_defines | tr '\n' ' ' | sed 's/ $//')
-    sed -i.bak "s|@SKIA_PUBLIC_DEFINES@|${defines}|" \
+    sed -i.bak \
+        -e "s|@SKIA_PUBLIC_DEFINES@|${defines}|" \
+        -e "s|@SKIA_ARCHIVE@|${skia_archive}|" \
+        -e "s|@SVG_ARCHIVE@|${svg_archive}|" \
         "${SKIA_INSTALL}/lib/cmake/skia/skiaConfig.cmake"
     local shaper_defines
     shaper_defines=$(skshaper_public_defines | tr '\n' ' ' | sed 's/ $//')
