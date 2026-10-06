@@ -12,6 +12,8 @@ on:
       - "scripts/build_skia.sh"
       - "scripts/patches/**"
       - "src/**"
+      - "test/**"
+      - "examples/**"
 
 env:
   SKIA_VERSION: chrome/m148
