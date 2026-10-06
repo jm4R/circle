@@ -394,7 +394,7 @@ else()
     )
 endif()
 
-if (NOT EMSCRIPTEN)
+if (NOT EMSCRIPTEN AND NOT ANDROID)
     include(CheckLinkerFlag)
     check_linker_flag(CXX "LINKER:--exclude-libs,ALL"
         CIRCLE_LINKER_SUPPORTS_EXCLUDE_LIBS_ALL
