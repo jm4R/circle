@@ -5,6 +5,7 @@
 #include <include/gpu/ganesh/gl/GrGLInterface.h>
 #if defined(__ANDROID__)
 #    include <EGL/egl.h>
+#    include <dlfcn.h>
 #    include <include/gpu/ganesh/gl/egl/GrGLMakeEGLInterface.h>
 #elif defined(__linux__)
 #    include <EGL/egl.h>
@@ -137,6 +138,8 @@ bool is_current(const native_context_state& state)
 opengl_proc resolve_proc(native_context_state& state, const char* name)
 {
 #if defined(__ANDROID__)
+    if (auto proc = dlsym(RTLD_DEFAULT, name))
+        return reinterpret_cast<opengl_proc>(proc);
     return reinterpret_cast<opengl_proc>(eglGetProcAddress(name));
 #elif defined(__linux__)
     if (state.binding == native_binding::egl)
