@@ -37,6 +37,8 @@ private:
     bool dragging_{false};
     float drag_last_x_{0.0f};
     float drag_last_y_{0.0f};
+
+    friend class scroll_area;
 };
 
 } // namespace circle

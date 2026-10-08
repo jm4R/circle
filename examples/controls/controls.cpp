@@ -1,13 +1,11 @@
 #include <circle/application.hpp>
-#include <circle/controls/button.hpp>
-#include <circle/controls/check_box.hpp>
 #include <circle/column.hpp>
 #include <circle/column_layout.hpp>
+#include <circle/controls/button.hpp>
+#include <circle/controls/check_box.hpp>
 #include <circle/controls/combo_box.hpp>
-#include <circle/declarative.hpp>
 #include <circle/controls/dialog.hpp>
 #include <circle/controls/double_spin_box.hpp>
-#include <circle/drag_handler.hpp>
 #include <circle/controls/group_box.hpp>
 #include <circle/controls/label.hpp>
 #include <circle/controls/menu.hpp>
@@ -15,23 +13,25 @@
 #include <circle/controls/popup.hpp>
 #include <circle/controls/progress_bar.hpp>
 #include <circle/controls/radio_button.hpp>
-#include <circle/reactive/bind.hpp>
-#include <circle/rectangle.hpp>
-#include <circle/row_layout.hpp>
 #include <circle/controls/scroll_area.hpp>
 #include <circle/controls/scroll_bar.hpp>
 #include <circle/controls/scroll_indicator.hpp>
 #include <circle/controls/separator.hpp>
-#include <circle/shortcut.hpp>
 #include <circle/controls/slider.hpp>
 #include <circle/controls/spin_box.hpp>
 #include <circle/controls/stack_view.hpp>
 #include <circle/controls/switch_control.hpp>
 #include <circle/controls/tab_bar.hpp>
-#include <circle/tap_handler.hpp>
 #include <circle/controls/text_area.hpp>
 #include <circle/controls/text_field.hpp>
 #include <circle/controls/tool_tip.hpp>
+#include <circle/declarative.hpp>
+#include <circle/drag_handler.hpp>
+#include <circle/reactive/bind.hpp>
+#include <circle/rectangle.hpp>
+#include <circle/row_layout.hpp>
+#include <circle/shortcut.hpp>
+#include <circle/tap_handler.hpp>
 #include <circle/window.hpp>
 
 #include <cstdint>
@@ -81,6 +81,9 @@ private:
     DECLARE(label, shortcut_status);
     DECLARE(label, screen_status);
     DECLARE(tab_bar, tabs);
+    DECLARE(scroll_indicator, feedback_indicator);
+    DECLARE(scroll_bar, feedback_bar);
+    DECLARE(scroll_area, feedback_scroll);
 
     void toggle_theme()
     {
@@ -91,8 +94,8 @@ private:
     void toggle_motion()
     {
         animations_enabled = !animations_enabled;
-        motion_toggle->text = animations_enabled ? "Disable animations"
-                                                 : "Enable animations";
+        motion_toggle->text =
+            animations_enabled ? "Disable animations" : "Enable animations";
     }
 
 public:
@@ -103,7 +106,9 @@ public:
         theme_shortcut->sequence = "Ctrl+D";
         theme_shortcut->activated.connect([self]() mutable {
             if (!self)
+            {
                 return;
+            }
             self->toggle_theme();
             self->shortcut_status->value =
                 "Shortcut: Ctrl+D activated - theme changed";
@@ -111,14 +116,15 @@ public:
 
         auto update_screen = [self, &owner]() mutable {
             if (!self)
+            {
                 return;
+            }
             const auto name = owner.screen.name->empty()
                                   ? std::string{"unnamed display"}
                                   : *owner.screen.name;
             self->screen_status->value =
-                "Screen: " + name + " (" +
-                std::to_string(*owner.screen.width) + " x " +
-                std::to_string(*owner.screen.height) + ")";
+                "Screen: " + name + " (" + std::to_string(*owner.screen.width) +
+                " x " + std::to_string(*owner.screen.height) + ")";
         };
         owner.screen.name.value_changed().connect(update_screen);
         owner.screen.width.value_changed().connect(update_screen);
@@ -384,11 +390,11 @@ public:
                             }
                             CHILD(label, slider_value)
                             {
-                                obj.value = BIND(
-                                    (horizontal_slider->value, value),
-                                    std::string{"Slider value: "} +
-                                        std::to_string(
-                                            static_cast<int>(value)));
+                                obj.value =
+                                    BIND((horizontal_slider->value, value),
+                                         std::string{"Slider value: "} +
+                                             std::to_string(
+                                                 static_cast<int>(value)));
                             }
                             CHILD(slider, vertical_slider)
                             {
@@ -460,35 +466,42 @@ public:
                                 obj.size = 0.35f;
                                 obj.minimum_size = 0.1f;
                                 obj.active = true;
-                                obj.height = 12;
                                 obj.layout().fill_width = true;
                             }
-                            CHILD(row_layout, vertical_controls)
+                            CHILD(row_layout, indicator_row)
                             {
                                 fill_layout(obj);
                                 obj.spacing = 24;
-                                CHILD(scroll_indicator, vertical_indicator)
+                                CHILD(scroll_indicator, feedback_indicator)
                                 {
-                                    obj.position = 0.18f;
-                                    obj.size = 0.28f;
                                     obj.active = true;
-                                    obj.width = 12;
                                     obj.layout().fill_height = true;
                                 }
-                                CHILD(scroll_bar, standalone_bar)
+                                CHILD(label, indicator_hint)
+                                {
+                                    obj.value = "Follows the ScrollArea;\n"
+                                                "shows position only";
+                                    obj.layout().alignment = align_vcenter;
+                                }
+                            }
+                            CHILD(label, bar_title)
+                            {
+                                obj.value = "ScrollBar";
+                                obj.font.bold = true;
+                            }
+                            CHILD(row_layout, bar_row)
+                            {
+                                fill_layout(obj);
+                                obj.spacing = 24;
+                                CHILD(scroll_bar, feedback_bar)
                                 {
                                     obj.orientation = scroll_bar::vertical;
-                                    obj.position = 0.4f;
-                                    obj.size = 0.3f;
-                                    obj.active = true;
-                                    obj.width = 14;
                                     obj.layout().fill_height = true;
                                 }
-                                CHILD(label, hint)
+                                CHILD(label, bar_hint)
                                 {
-                                    obj.value =
-                                        "Standalone vertical indicator\n"
-                                        "and interactive ScrollBar";
+                                    obj.value = "Follows the ScrollArea;\n"
+                                                "drag it to scroll the list";
                                     obj.layout().alignment = align_vcenter;
                                 }
                             }
@@ -504,7 +517,7 @@ public:
                                     "ScrollArea (wheel or drag the bar)";
                                 obj.font.bold = true;
                             }
-                            CHILD(scroll_area, scrolling)
+                            CHILD(scroll_area, feedback_scroll)
                             {
                                 fill_layout(obj);
                                 obj.content_width = 420;
@@ -523,6 +536,30 @@ public:
                                                   std::to_string(index);
                                     entry->flat = index % 2 == 0;
                                 }
+
+                                auto area_bar = obj.vertical_scroll_bar();
+                                root->feedback_indicator->position =
+                                    BIND_EQ(area_bar->position);
+                                root->feedback_indicator->size =
+                                    BIND_EQ(area_bar->size);
+                                root->feedback_bar->size =
+                                    BIND_EQ(area_bar->size);
+                                root->feedback_bar->position =
+                                    *area_bar->position;
+                                area_bar->position.value_changed() +=
+                                    [root]() mutable {
+                                        root->feedback_bar->position =
+                                            *root->feedback_scroll
+                                                 ->vertical_scroll_bar()
+                                                 ->position;
+                                    };
+                                root->feedback_bar->position.value_changed() +=
+                                    [root]() mutable {
+                                        root->feedback_scroll
+                                            ->vertical_scroll_bar()
+                                            ->position =
+                                            *root->feedback_bar->position;
+                                    };
                             }
                         }
                     }
@@ -561,10 +598,9 @@ public:
                             }
                             CHILD(label, stack_status)
                             {
-                                obj.value = BIND(
-                                    (pages->depth, depth),
-                                    std::string{"Depth: "} +
-                                        std::to_string(depth));
+                                obj.value = BIND((pages->depth, depth),
+                                                 std::string{"Depth: "} +
+                                                     std::to_string(depth));
                             }
                             CHILD(row_layout, stack_actions)
                             {
@@ -590,9 +626,8 @@ public:
                                 {
                                     obj.text = "Pop page";
                                     obj.layout().fill_width = true;
-                                    obj.clicked += [pages]() mutable {
-                                        pages->pop();
-                                    };
+                                    obj.clicked +=
+                                        [pages]() mutable { pages->pop(); };
                                 }
                             }
                         }
@@ -603,8 +638,7 @@ public:
                             obj.spacing = 12;
                             CHILD(label, overlay_title)
                             {
-                                obj.value =
-                                    "Popup, Menu, Dialog and ToolTip";
+                                obj.value = "Popup, Menu, Dialog and ToolTip";
                                 obj.font.bold = true;
                             }
                             CHILD(menu, sample_menu)
@@ -637,10 +671,9 @@ public:
                                     obj.text = "Close";
                                     obj.x = 16;
                                     obj.y = 48;
-                                    obj.clicked +=
-                                        [sample_popup]() mutable {
-                                            sample_popup->close();
-                                        };
+                                    obj.clicked += [sample_popup]() mutable {
+                                        sample_popup->close();
+                                    };
                                 }
                             }
                             CHILD(button, popup_button)
@@ -649,8 +682,7 @@ public:
                                 obj.layout().fill_width = true;
                                 obj.clicked +=
                                     [sample_popup, popup_button]() mutable {
-                                        sample_popup->open_below(
-                                            *popup_button);
+                                        sample_popup->open_below(*popup_button);
                                     };
                             }
                             CHILD(dialog, sample_dialog)
@@ -766,8 +798,7 @@ public:
                             make_ptr<tap_handler>(*gesture_target);
                         root->gesture_tap->tapped.connect(
                             [gesture_status]() mutable {
-                                gesture_status->value =
-                                    "TapHandler: tapped";
+                                gesture_status->value = "TapHandler: tapped";
                             });
                         root->gesture_drag =
                             make_ptr<drag_handler>(*gesture_target);
@@ -777,7 +808,9 @@ public:
                         root->gesture_drag->active.value_changed().connect(
                             [root, gesture_target]() mutable {
                                 if (!root || !gesture_target)
+                                {
                                     return;
+                                }
                                 if (*root->gesture_drag->active)
                                 {
                                     root->gesture_status->value =
@@ -786,8 +819,8 @@ public:
                                 }
                                 root->gesture_status->value =
                                     "DragHandler: x = " +
-                                    std::to_string(static_cast<int>(
-                                        *gesture_target->x));
+                                    std::to_string(
+                                        static_cast<int>(*gesture_target->x));
                             });
                     }
                     CHILD(group_box, feature_summary)

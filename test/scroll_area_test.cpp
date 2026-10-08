@@ -1,6 +1,7 @@
+#include <circle/controls/control.hpp>
 #include <circle/controls/scroll_area.hpp>
 #include <circle/controls/scroll_bar.hpp>
-#include <circle/controls/control.hpp>
+#include <circle/embedded_view.hpp>
 
 #include <catch2/catch.hpp>
 
@@ -56,4 +57,22 @@ TEST_CASE("scroll bar respects enabled state")
 
     bar->enabled = true;
     REQUIRE(bar->is_mouse_target());
+}
+
+TEST_CASE("scroll_area scrolls on wheel over its scroll bar")
+{
+    embedded_view view;
+    view.set_size(200, 100);
+    auto area = view.make_content<scroll_area>();
+    area->width = 200;
+    area->height = 100;
+    area->content_height = 400;
+    area->vertical_scroll_bar_policy = scroll_bar::always_on;
+
+    wheel_event wheel;
+    wheel.position = {196, 50};
+    wheel.pixel_delta = {0, -30};
+    REQUIRE(view.handle_event(wheel));
+    REQUIRE(area->content_y == 30);
+    REQUIRE(area->vertical_scroll_bar()->position > 0.0f);
 }

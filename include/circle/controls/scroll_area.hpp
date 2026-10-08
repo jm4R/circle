@@ -35,6 +35,9 @@ public:
         return content;
     }
 
+protected:
+    void on_event(event& ev) override;
+
 private:
     tracking_ptr<flickable> flickable_;
     tracking_ptr<scroll_bar> v_bar_;

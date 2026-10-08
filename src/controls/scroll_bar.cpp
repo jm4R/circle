@@ -18,6 +18,12 @@ scroll_bar::scroll_bar()
 
     redraw_on(orientation, policy, position, size, minimum_size, active,
               interactive, thickness);
+
+    auto update_active = [this] {
+        active = *interactive && (*pressed || *hovered);
+    };
+    hovered.value_changed() += update_active;
+    pressed.value_changed() += update_active;
 }
 
 void scroll_bar::update_implicit_size()
@@ -92,7 +98,6 @@ void scroll_bar::on_event(event& ev)
             update_position_from_thumb(local, track);
         }
         pressed = true;
-        active = true;
     }
     else if (ev.pointer.type == pointer_event_type::move && pressed)
     {
@@ -106,7 +111,6 @@ void scroll_bar::on_event(event& ev)
              ev.pointer.button == mouse_button::left)
     {
         pressed = false;
-        active = false;
     }
 }
 

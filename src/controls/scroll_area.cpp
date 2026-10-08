@@ -103,6 +103,14 @@ void scroll_area::adopt_content(item& content)
     }
 }
 
+void scroll_area::on_event(event& ev)
+{
+    if (ev.type == event_type::wheel)
+    {
+        flickable_->on_event(ev);
+    }
+}
+
 tracking_ptr<flickable> scroll_area::flickable_item() const
 {
     return flickable_;
