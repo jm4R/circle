@@ -84,6 +84,7 @@ private:
     DECLARE(scroll_indicator, feedback_indicator);
     DECLARE(scroll_bar, feedback_bar);
     DECLARE(scroll_area, feedback_scroll);
+    DECLARE(dialog, sample_dialog);
 
     void toggle_theme()
     {
@@ -102,6 +103,7 @@ public:
     void install_window_features(circle::window& owner)
     {
         auto self = tracking_from_this<gallery>();
+        sample_dialog->anchors.center_in(owner.overlay);
         theme_shortcut = make_ptr<shortcut>(owner);
         theme_shortcut->sequence = "Ctrl+D";
         theme_shortcut->activated.connect([self]() mutable {
