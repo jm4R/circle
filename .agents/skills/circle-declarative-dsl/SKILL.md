@@ -85,6 +85,11 @@ Use `DECLARE` when a component needs to reference a child (as a `root->name` dep
 If nothing outside its own `CHILD` block needs to name a child, skip `DECLARE` — plain
 `CHILD(type, name)` already allocates it.
 
+A `DECLARE`d child is a public member (the macro leaves the access at `private:` afterwards),
+so code outside the component can reach it, e.g. `view->sample_dialog` in `main()`. Keep
+imperative setup that needs outside context (a window, its overlay or screen) there instead
+of adding setup methods to the component.
+
 ## `CHILDREN(model, type)` — repeated children from a model
 
 ```cpp

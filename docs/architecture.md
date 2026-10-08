@@ -1403,7 +1403,8 @@ COMPONENT(rectangle, button)
   `base_component<name>`
 
 - `DECLARE(type, name)` — pre-allocates an owned child to avoid double-allocation
-  when the same name is used in `CHILD`
+  when the same name is used in `CHILD`; the child is a public member, so code
+  outside the component can reach it
 
 - `BODY(name)` — declares a `static` constructor body method; inside it:
   - `root` — `tracking_ptr<component_t>` pointing to the component being constructed;

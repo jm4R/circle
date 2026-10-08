@@ -73,10 +73,7 @@ COMPONENT(item, gallery)
 private:
     ptr<tap_handler> gesture_tap;
     ptr<drag_handler> gesture_drag;
-    ptr<shortcut> theme_shortcut;
 
-    DECLARE(button, theme_toggle);
-    DECLARE(button, motion_toggle);
     DECLARE(label, gesture_status);
     DECLARE(label, shortcut_status);
     DECLARE(label, screen_status);
@@ -85,54 +82,6 @@ private:
     DECLARE(scroll_bar, feedback_bar);
     DECLARE(scroll_area, feedback_scroll);
     DECLARE(dialog, sample_dialog);
-
-    void toggle_theme()
-    {
-        dark_theme = !dark_theme;
-        theme_toggle->text = dark_theme ? "Use light theme" : "Use dark theme";
-    }
-
-    void toggle_motion()
-    {
-        animations_enabled = !animations_enabled;
-        motion_toggle->text =
-            animations_enabled ? "Disable animations" : "Enable animations";
-    }
-
-public:
-    void install_window_features(circle::window& owner)
-    {
-        auto self = tracking_from_this<gallery>();
-        sample_dialog->anchors.center_in(owner.overlay);
-        theme_shortcut = make_ptr<shortcut>(owner);
-        theme_shortcut->sequence = "Ctrl+D";
-        theme_shortcut->activated.connect([self]() mutable {
-            if (!self)
-            {
-                return;
-            }
-            self->toggle_theme();
-            self->shortcut_status->value =
-                "Shortcut: Ctrl+D activated - theme changed";
-        });
-
-        auto update_screen = [self, &owner]() mutable {
-            if (!self)
-            {
-                return;
-            }
-            const auto name = owner.screen.name->empty()
-                                  ? std::string{"unnamed display"}
-                                  : *owner.screen.name;
-            self->screen_status->value =
-                "Screen: " + name + " (" + std::to_string(*owner.screen.width) +
-                " x " + std::to_string(*owner.screen.height) + ")";
-        };
-        owner.screen.name.value_changed().connect(update_screen);
-        owner.screen.width.value_changed().connect(update_screen);
-        owner.screen.height.value_changed().connect(update_screen);
-        update_screen();
-    }
 
     BODY(gallery)
     {
@@ -163,19 +112,23 @@ public:
                 CHILD(button, theme_toggle)
                 {
                     obj.width = 168;
-                    obj.text = "Use dark theme";
+                    obj.text = BIND((root->dark_theme, dark),
+                                    std::string{dark ? "Use light theme"
+                                                     : "Use dark theme"});
                     obj.clicked += SLOT
                     {
-                        root->toggle_theme();
+                        root->dark_theme = !*root->dark_theme;
                     };
                 }
                 CHILD(button, motion_toggle)
                 {
                     obj.width = 176;
-                    obj.text = "Disable animations";
+                    obj.text = BIND((root->animations_enabled, enabled),
+                                    std::string{enabled ? "Disable animations"
+                                                        : "Enable animations"});
                     obj.clicked += SLOT
                     {
-                        root->toggle_motion();
+                        root->animations_enabled = !*root->animations_enabled;
                     };
                 }
             }
@@ -863,17 +816,37 @@ int main()
     circle::window main_window{980, 720};
     auto view = main_window.content_item->add<gallery>();
     view->anchors.fill(view->parent);
-    view->dark_theme.value_changed() += [&](bool dark) {
-        auto selected = dark ? dark_theme() : light_theme();
+    view->sample_dialog->anchors.center_in(main_window.overlay);
+
+    auto apply_theme = [&] {
+        auto selected = *view->dark_theme ? dark_theme() : light_theme();
         selected.animations_enabled = *view->animations_enabled;
         main_window.theme = selected;
     };
-    view->animations_enabled.value_changed() += [&](bool enabled) {
-        auto selected = *view->dark_theme ? dark_theme() : light_theme();
-        selected.animations_enabled = enabled;
-        main_window.theme = selected;
+    view->dark_theme.value_changed() += apply_theme;
+    view->animations_enabled.value_changed() += apply_theme;
+
+    auto theme_shortcut = make_ptr<shortcut>(main_window);
+    theme_shortcut->sequence = "Ctrl+D";
+    theme_shortcut->activated.connect([&] {
+        view->dark_theme = !*view->dark_theme;
+        view->shortcut_status->value =
+            "Shortcut: Ctrl+D activated - theme changed";
+    });
+
+    auto update_screen = [&] {
+        const auto& screen = main_window.screen;
+        const auto name = screen.name->empty() ? std::string{"unnamed display"}
+                                               : *screen.name;
+        view->screen_status->value = "Screen: " + name + " (" +
+                                     std::to_string(*screen.width) + " x " +
+                                     std::to_string(*screen.height) + ")";
     };
-    view->install_window_features(main_window);
+    main_window.screen.name.value_changed() += update_screen;
+    main_window.screen.width.value_changed() += update_screen;
+    main_window.screen.height.value_changed() += update_screen;
+    update_screen();
+
     main_window.show();
     return application.exec();
 }

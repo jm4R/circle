@@ -43,8 +43,10 @@ struct base_component
     struct name : public base, public ::circle::detail::base_component<name>
 
 #define DECLARE(component_type, name)                                          \
-private:                                                                       \
+public:                                                                        \
     ::circle::ptr<component_type> name = ::circle::make_ptr<component_type>(); \
+                                                                               \
+private:                                                                       \
     struct c_##name##_tag                                                      \
     {                                                                          \
         using type = component_type;                                           \
