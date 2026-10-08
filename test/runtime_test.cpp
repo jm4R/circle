@@ -1,0 +1,352 @@
+#include <circle/application.hpp>
+#include <circle/number_animation.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
+#include <circle/timer.hpp>
+#include <circle/text.hpp>
+#include "private/standard_fonts/standard_fonts.hpp"
+
+#include <catch2/catch.hpp>
+
+#include <chrono>
+#include <memory>
+#include <string>
+#include <thread>
+#include <vector>
+
+using namespace circle;
+using namespace std::chrono_literals;
+
+namespace circle {
+struct font_database_test_access
+{
+    static std::size_t custom_count(const font_database& value)
+    {
+        return value.custom_font_count_for_test();
+    }
+
+    static const std::string& emergency_family(const font_database& value)
+    {
+        return value.emergency_family_for_test();
+    }
+};
+} // namespace circle
+
+namespace circle {
+struct runtime_test_access
+{
+    static runtime* set_current(runtime* value)
+    {
+        return runtime::set_current_for_test(value);
+    }
+};
+} // namespace circle
+
+TEST_CASE("Runtime clock preserves sub-millisecond remainder",
+          "[runtime][clock]")
+{
+    runtime host;
+    timer tick{host};
+    tick.interval = 1;
+    tick.repeat = true;
+    int triggers = 0;
+    tick.triggered.connect([&] { ++triggers; });
+    tick.start();
+
+    host.advance(600us);
+    REQUIRE(triggers == 0);
+    host.advance(600us);
+    REQUIRE(triggers == 1);
+    host.advance(-5ms);
+    host.advance(400us);
+    REQUIRE(triggers == 1);
+    host.advance(400us);
+    REQUIRE(triggers == 2);
+}
+
+TEST_CASE("Host runtime advances timers without SDL", "[runtime][timer]")
+{
+    runtime host;
+    runtime other;
+    int wakes = 0;
+    runtime* callback_runtime = nullptr;
+    int triggers = 0;
+    host.wake_requested.connect([&] { ++wakes; });
+
+    timer timeout{host};
+    timeout.interval = 10;
+    timeout.triggered.connect([&] {
+        ++triggers;
+        callback_runtime = runtime::current();
+    });
+    timeout.start();
+
+    REQUIRE(wakes == 1);
+    runtime_activation activate_other{other};
+    REQUIRE(runtime::current() == &other);
+    REQUIRE(host.state().next_timer == 10ms);
+    REQUIRE(host.advance(9ms).next_timer == 1ms);
+    REQUIRE(triggers == 0);
+    REQUIRE_FALSE(host.advance(1ms).next_timer);
+    REQUIRE(triggers == 1);
+    REQUIRE_FALSE(timeout.running);
+    REQUIRE(callback_runtime == &host);
+    REQUIRE(runtime::current() == &other);
+}
+
+TEST_CASE("Host runtime coalesces repeating timer backlog and permits destruction",
+          "[runtime][timer]")
+{
+    runtime host;
+    int triggers = 0;
+    auto timeout = std::make_unique<timer>(host);
+    timeout->interval = 5;
+    timeout->repeat = true;
+    timeout->triggered.connect([&] {
+        ++triggers;
+        timeout.reset();
+    });
+    timeout->start();
+
+    const auto state = host.advance(50ms);
+    REQUIRE(triggers == 1);
+    REQUIRE_FALSE(state.next_timer);
+}
+
+TEST_CASE("Manual runtime clock exposes balanced continuous demand",
+          "[runtime][animation]")
+{
+    runtime host;
+    std::vector<bool> transitions;
+    host.continuous_render_changed.connect(
+        [&](bool active) { transitions.push_back(active); });
+
+    property<unit> value{0};
+    number_animation animation{value};
+    animation.from = 0;
+    animation.to = 10;
+    animation.duration = 100;
+    animation.start();
+
+    REQUIRE(host.continuous_frames_requested());
+    REQUIRE(transitions == std::vector<bool>{true});
+
+    host.advance(50ms);
+    REQUIRE(*value == Approx(5.0f));
+    REQUIRE(animation.running);
+
+    host.advance(50ms);
+    REQUIRE(*value == Approx(10.0f));
+    REQUIRE_FALSE(animation.running);
+    REQUIRE_FALSE(host.continuous_frames_requested());
+    REQUIRE(transitions == (std::vector<bool>{true, false}));
+
+    auto first = host.request_continuous_frames();
+    auto second = host.request_continuous_frames();
+    REQUIRE(host.continuous_frames_requested());
+    first.reset();
+    REQUIRE(host.continuous_frames_requested());
+    second.reset();
+    REQUIRE_FALSE(host.continuous_frames_requested());
+}
+
+TEST_CASE("Animations retain their explicitly selected runtime",
+          "[runtime][animation]")
+{
+    runtime first;
+    runtime second;
+    property<unit> first_value{0};
+    property<unit> second_value{0};
+    number_animation first_animation{first, first_value};
+    number_animation second_animation{second, second_value};
+    first_animation.to = 10;
+    second_animation.to = 20;
+    first_animation.duration = 100;
+    second_animation.duration = 100;
+
+    {
+        runtime_activation activate_second{second};
+        first_animation.start();
+        second_animation.start();
+    }
+
+    first.advance(50ms);
+    REQUIRE(*first_value == Approx(5.0f));
+    REQUIRE(*second_value == Approx(0.0f));
+    second.advance(25ms);
+    REQUIRE(*first_value == Approx(5.0f));
+    REQUIRE(*second_value == Approx(5.0f));
+}
+
+TEST_CASE("Default animations retain the runtime active at construction",
+          "[runtime][animation]")
+{
+    runtime first;
+    runtime second;
+    property<unit> value{0};
+    number_animation animation{value};
+    animation.to = 10;
+    animation.duration = 100;
+
+    {
+        runtime_activation activate_second{second};
+        animation.start();
+    }
+
+    second.advance(50ms);
+    REQUIRE(*value == Approx(0.0f));
+    first.advance(50ms);
+    REQUIRE(*value == Approx(5.0f));
+}
+
+TEST_CASE("Attached text retains its scene runtime during foreign activation",
+          "[runtime][fonts]")
+{
+    runtime first;
+    runtime second;
+    scene first_scene{first, 100, 40};
+    auto label = first_scene.content_item->add<text>();
+
+    {
+        runtime_activation activate_second{second};
+        label->value = "owned by the first scene";
+        label->font.pixel_size = 20;
+    }
+
+    REQUIRE(label->scene() == &first_scene);
+    REQUIRE(*label->implicit_width > 0);
+    const auto width_with_foreign_activation = *label->implicit_width;
+    auto* previous = runtime_test_access::set_current(nullptr);
+    label->value = "still owned by the first scene";
+    const auto had_no_active_runtime = runtime::current() == nullptr;
+    const auto width_without_activation = *label->implicit_width;
+    runtime_test_access::set_current(previous);
+    REQUIRE(had_no_active_runtime);
+    REQUIRE(width_without_activation != width_with_foreign_activation);
+    REQUIRE(*label->implicit_height > 0);
+}
+
+TEST_CASE("Circle-owned application remains the compatibility runtime",
+          "[runtime][application]")
+{
+    application app;
+    REQUIRE(runtime::current() == &app);
+    property<unit> value{0};
+    auto animation = make_ptr<number_animation>(value);
+    animation->to = 10;
+    animation->duration = 100;
+    animation->start();
+    app.advance(50ms);
+    REQUIRE(*value == Approx(5));
+}
+
+#ifndef __EMSCRIPTEN__
+TEST_CASE("Runtimes share immutable system typefaces", "[runtime][fonts]")
+{
+    runtime first;
+    runtime second;
+    font descriptor;
+
+    const auto first_font = first.fonts().get(descriptor);
+    const auto second_font = second.fonts().get(descriptor);
+
+    REQUIRE(first_font.typeface);
+    REQUIRE(first_font.typeface == second_font.typeface);
+}
+TEST_CASE("Runtime font overlays do not leak", "[runtime][fonts]")
+{
+    runtime first;
+    runtime second;
+    first.fonts().add_memory(
+        reinterpret_cast<const std::byte*>(Roboto_Regular_ttf),
+        Roboto_Regular_ttf_len);
+    first.fonts().set_emergency_familly("Roboto");
+
+    REQUIRE(font_database_test_access::custom_count(first.fonts()) == 1);
+    REQUIRE(font_database_test_access::custom_count(second.fonts()) == 0);
+    REQUIRE(font_database_test_access::emergency_family(first.fonts()) ==
+            "roboto");
+    REQUIRE(font_database_test_access::emergency_family(second.fonts()).empty());
+}
+
+#endif
+
+TEST_CASE("Runtime wakes for an initial scene and enforces thread affinity",
+          "[runtime][scene]")
+{
+    runtime host;
+    int wakes = 0;
+    host.wake_requested.connect([&] { ++wakes; });
+    scene view{host, 20, 10};
+
+    REQUIRE(wakes == 1);
+    REQUIRE(&view.runtime_service() == &host);
+
+    bool rejected = false;
+    std::thread foreign([&] {
+        try
+        {
+            view.request_update();
+        }
+        catch (const std::logic_error&)
+        {
+            rejected = true;
+        }
+    });
+    foreign.join();
+    REQUIRE(rejected);
+}
+
+TEST_CASE("Runtime activation is nested and restores after exceptions",
+          "[runtime]")
+{
+    runtime first;
+    runtime second;
+    REQUIRE(runtime::current() == &first);
+
+    {
+        runtime_activation activate_second{second};
+        REQUIRE(runtime::current() == &second);
+        {
+            runtime_activation activate_first{first};
+            REQUIRE(runtime::current() == &first);
+        }
+        REQUIRE(runtime::current() == &second);
+    }
+    REQUIRE(runtime::current() == &first);
+
+    try
+    {
+        runtime_activation activate_second{second};
+        throw std::runtime_error{"test"};
+    }
+    catch (const std::runtime_error&)
+    {
+    }
+    REQUIRE(runtime::current() == &first);
+}
+
+TEST_CASE("Runtimes may be destroyed in arbitrary order", "[runtime]")
+{
+    auto first = std::make_unique<runtime>();
+    auto second = std::make_unique<runtime>();
+    REQUIRE(runtime::current() == first.get());
+
+    first.reset();
+    REQUIRE(runtime::current() == second.get());
+
+    second.reset();
+    REQUIRE(runtime::current() == nullptr);
+}
+
+TEST_CASE("A replacement runtime becomes current after the first is destroyed",
+          "[runtime]")
+{
+    {
+        runtime first;
+        REQUIRE(runtime::current() == &first);
+    }
+
+    runtime replacement;
+    REQUIRE(runtime::current() == &replacement);
+}

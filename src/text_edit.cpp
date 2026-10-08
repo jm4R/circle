@@ -1,14 +1,10 @@
-#include <circle/application.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
 #include <circle/text_edit.hpp>
 #include <circle/utils/utf8.hpp>
-#include <circle/window.hpp>
 
 #include "private/control_paint.hpp"
 #include <private/gfx.hpp>
-
-#include <SDL3/SDL_clipboard.h>
-#include <SDL3/SDL_events.h>
-#include <SDL3/SDL_keycode.h>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkFont.h>
@@ -18,8 +14,31 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace circle {
+namespace {
+
+runtime* owner_runtime(const text_edit& value)
+{
+    if (auto* owner = value.scene())
+        return &owner->runtime_service();
+    return runtime::current();
+}
+
+std::size_t byte_offset_for_codepoint(const std::string& text, int index)
+{
+    std::size_t offset{};
+    for (int current = 0; current < std::max(0, index) &&
+                          offset < text.size();
+         ++current)
+    {
+        offset = utf8::next_codepoint(text, offset);
+    }
+    return offset;
+}
+
+} // namespace
 
 text_edit::text_edit()
 {
@@ -56,17 +75,22 @@ text_edit::text_edit()
         redraw();
     });
     focus.value_changed().connect([this](bool focused) {
-        if (auto* w = this->window())
+        if (auto* w = this->scene())
         {
             if (focused)
+            {
                 w->start_text_input();
+            }
             else
                 w->stop_text_input();
         }
         if (focused)
             start_caret_blink();
         else
+        {
             stop_caret_blink();
+            clear_preedit();
+        }
         redraw();
     });
     color.value_changed().connect([this] { redraw(); });
@@ -81,7 +105,7 @@ text_edit::text_edit()
             ev.accepted = true;
     });
 
-    if (app)
+    if (owner_runtime(*this))
     {
         caret_timer_ = std::make_unique<timer>();
         caret_timer_->interval = 500;
@@ -120,12 +144,12 @@ void text_edit::select_none()
 
 void text_edit::draw(gfx::context ctx)
 {
-    if (!app)
+    if (!owner_runtime(*this))
         return;
     if (caret_dirty_)
         recalculate_caret();
 
-    gfx::font_context f = app->fonts().get(font);
+    gfx::font_context f = owner_runtime(*this)->fonts().get(font);
     if (!ctx.canvas || !f.typeface)
         return;
 
@@ -135,8 +159,6 @@ void text_edit::draw(gfx::context ctx)
     skFont.getMetrics(&metrics);
     const auto layout = detail::center_text_vertically(
         metrics.fAscent, metrics.fDescent, 0, *height);
-
-    // draw selection highlight
     if (has_selection())
     {
         const int lo = std::min(select_start_, select_end_);
@@ -154,8 +176,37 @@ void text_edit::draw(gfx::context ctx)
             sel_paint);
     }
 
-    // draw text
-    const auto str = display_text();
+    const auto preedit = layout_preedit(caret_x_);
+    const float draw_caret_x = preedit.selection_left;
+
+    if (!preedit_text_.empty())
+    {
+        SkPaint preedit_paint;
+        preedit_paint.setColor(
+            SkColorSetARGB(gfx::apply_opacity(180, ctx.opacity),
+                           c.r, c.g, c.b));
+        preedit_paint.setAntiAlias(false);
+        preedit_paint.setStrokeWidth(1.0f);
+        ctx.canvas->drawLine(preedit.left, layout.top + layout.height,
+                             preedit.right, layout.top + layout.height,
+                             preedit_paint);
+
+        if (preedit_selection_length_ > 0)
+        {
+            SkPaint selection_paint;
+            selection_paint.setColor(
+                SkColorSetARGB(gfx::apply_opacity(100, ctx.opacity),
+                               74, 159, 255));
+            selection_paint.setAntiAlias(false);
+            ctx.canvas->drawRect(SkRect::MakeLTRB(preedit.selection_left,
+                                                  layout.top,
+                                                  preedit.selection_right,
+                                                  layout.top + layout.height),
+                                 selection_paint);
+        }
+    }
+
+    const auto str = display_preedit();
     SkPaint text_paint;
     text_paint.setColor(SkColorSetARGB(gfx::apply_opacity(c.a, ctx.opacity),
                                        c.r, c.g, c.b));
@@ -164,14 +215,11 @@ void text_edit::draw(gfx::context ctx)
     {
         ctx.canvas->drawSimpleText(str.c_str(), str.size(),
                                    SkTextEncoding::kUTF8, 0, layout.baseline,
-                                   skFont,
-                                   text_paint);
+                                   skFont, text_paint);
     }
 
-    // draw caret
     if (focus && !read_only && show_caret_)
     {
-        const float x = static_cast<float>(caret_x_);
         const float top = layout.top + 2.0f;
         const float bottom = std::max(
             top + 1.0f, layout.top + std::ceil(layout.height) - 2.0f);
@@ -181,39 +229,56 @@ void text_edit::draw(gfx::context ctx)
                                             c.r, c.g, c.b));
         caret_paint.setAntiAlias(false);
         caret_paint.setStrokeWidth(1.0f);
-        ctx.canvas->drawLine(x, top, x, bottom, caret_paint);
+        ctx.canvas->drawLine(draw_caret_x, top, draw_caret_x, bottom,
+                             caret_paint);
     }
 }
 
-void text_edit::on_event(const event& ev)
+void text_edit::on_event(event& ev)
 {
-    if (ev.type != event_type::sdl || !enabled)
+    if (!enabled)
         return;
 
-    if (ev.sdl->type == SDL_EVENT_TEXT_INPUT)
+    if (ev.type == event_type::input_method)
     {
-        if (focus && !read_only && ev.sdl->text.text)
-            insert_text(ev.sdl->text.text);
+        if (focus && !read_only)
+        {
+            set_preedit(ev.input_method);
+            ev.input_method.accepted = true;
+        }
         return;
     }
 
-    if (ev.sdl->type != SDL_EVENT_MOUSE_BUTTON_DOWN)
+    if (ev.type == event_type::text_input)
+    {
+        if (focus && !read_only)
+        {
+            clear_preedit();
+            insert_text(ev.text_input.text);
+            ev.text_input.accepted = true;
+        }
+        return;
+    }
+
+    if (ev.type != event_type::pointer ||
+        ev.pointer.type != pointer_event_type::press)
         return;
 
-    if (!contains_point(ev.sdl->button.x, ev.sdl->button.y))
+    if (!contains_point(ev.pointer.position.x, ev.pointer.position.y))
         return;
 
     focus = true;
-    if (!app)
+    ev.pointer.accepted = true;
+    if (!owner_runtime(*this))
         return;
 
     // place cursor at click position
     const auto& text = *value;
-    gfx::font_context f = app->fonts().get(font);
+    gfx::font_context f = owner_runtime(*this)->fonts().get(font);
     if (f.typeface && !text.empty())
     {
         const float click_x =
-            map_to_local(ev.sdl->button.x, ev.sdl->button.y).first;
+            map_to_local(ev.pointer.position.x, ev.pointer.position.y).first;
         std::size_t best = 0;
         float best_dist = std::abs(click_x);
         for (std::size_t i = utf8::next_codepoint(text, 0);
@@ -457,18 +522,18 @@ void text_edit::copy()
     const auto& text = *value;
     std::string sel = text.substr(static_cast<std::size_t>(lo),
                                   static_cast<std::size_t>(hi - lo));
-    SDL_SetClipboardText(sel.c_str());
+    if (auto* owner = scene())
+        owner->set_clipboard_text(sel);
 }
 
 void text_edit::paste()
 {
-    if (read_only || !SDL_HasClipboardText())
+    if (read_only)
         return;
-    char* clip = SDL_GetClipboardText();
-    if (!clip)
+    auto* owner = scene();
+    if (!owner)
         return;
-    std::string text = clip;
-    SDL_free(clip);
+    std::string text = owner->clipboard_text();
     if (text.empty())
         return;
     // strip newlines for single-line input
@@ -563,6 +628,118 @@ std::string text_edit::display_text() const
 {
     return display_to(value->size());
 }
+void text_edit::set_preedit(const input_method_event& event)
+{
+    preedit_text_ = utf8::sanitize(event.composition);
+    int codepoints{};
+    for (std::size_t offset{}; offset < preedit_text_.size(); ++codepoints)
+        offset = utf8::next_codepoint(preedit_text_, offset);
+
+    preedit_selection_start_ =
+        event.selection_start < 0
+            ? codepoints
+            : std::clamp(event.selection_start, 0, codepoints);
+    preedit_selection_length_ =
+        event.selection_length < 0
+            ? 0
+            : std::clamp(event.selection_length, 0,
+                         codepoints - preedit_selection_start_);
+    show_caret_ = true;
+    recalculate_size();
+}
+
+void text_edit::clear_preedit()
+{
+    if (preedit_text_.empty() && preedit_selection_start_ == 0 &&
+        preedit_selection_length_ == 0)
+        return;
+    preedit_text_.clear();
+    preedit_selection_start_ = 0;
+    preedit_selection_length_ = 0;
+    recalculate_size();
+}
+
+std::string text_edit::display_preedit() const
+{
+    if (preedit_text_.empty())
+        return display_text();
+
+    std::string composition = preedit_text_;
+    if (echo_mode == password_echo)
+    {
+        const std::string mask = password_character->empty()
+                                     ? std::string{"•"}
+                                     : *password_character;
+        composition.clear();
+        for (std::size_t offset{}; offset < preedit_text_.size();)
+        {
+            offset = utf8::next_codepoint(preedit_text_, offset);
+            composition += mask;
+        }
+    }
+
+    const auto cursor =
+        std::min(*cursor_position, value->size());
+    const auto prefix = display_to(cursor);
+    const auto committed = display_text();
+    return prefix + composition + committed.substr(prefix.size());
+}
+
+text_edit::preedit_layout text_edit::layout_preedit(float left) const
+{
+    preedit_layout result{left, left, left, left};
+    auto* services = owner_runtime(*this);
+    if (preedit_text_.empty() || !services)
+    {
+        return result;
+    }
+    const auto font_context = services->fonts().get(font);
+    if (!font_context.typeface)
+    {
+        return result;
+    }
+
+    std::string composition = preedit_text_;
+    if (echo_mode == password_echo)
+    {
+        const auto cursor = std::min(*cursor_position, value->size());
+        const auto full = display_preedit();
+        composition = full.substr(display_to(cursor).size(),
+                                  full.size() - display_text().size());
+    }
+    const SkFont sk_font(sk_ref_sp(font_context.typeface), font_context.size);
+    const auto width_to = [&](int codepoints) {
+        const auto bytes = byte_offset_for_codepoint(composition, codepoints);
+        return bytes == 0
+                   ? left
+                   : left + sk_font.measureText(composition.c_str(), bytes,
+                                                SkTextEncoding::kUTF8);
+    };
+    result.selection_left = width_to(preedit_selection_start_);
+    result.selection_right =
+        width_to(preedit_selection_start_ + preedit_selection_length_);
+    result.right = width_to(std::numeric_limits<int>::max());
+    return result;
+}
+
+rect text_edit::input_method_cursor_rectangle() const
+{
+    const auto cursor = std::min(*cursor_position, value->size());
+    const auto caret_x = layout_preedit(measure_to(cursor)).selection_left;
+    const auto top = std::max(
+        0.0f, (static_cast<float>(*height) - static_cast<float>(text_height_)) /
+                  2.0f);
+    const auto position = map_to_scene(caret_x, top);
+    return {position.first, position.second, 1.0f,
+            std::max(1.0f, static_cast<float>(text_height_))};
+}
+
+std::optional<rect> text_edit::input_method_area() const
+{
+    if (!focus)
+        return {};
+    return input_method_cursor_rectangle();
+}
 
 std::string text_edit::display_to(std::size_t source_bytes) const
 {
@@ -589,12 +766,12 @@ std::string text_edit::display_to(std::size_t source_bytes) const
 
 float text_edit::measure_to(std::size_t pos) const
 {
-    if (!app)
+    if (!owner_runtime(*this))
         return 0.0f;
     const auto str = display_to(pos);
     if (str.empty())
         return 0.0f;
-    gfx::font_context f = app->fonts().get(font);
+    gfx::font_context f = owner_runtime(*this)->fonts().get(font);
     if (!f.typeface)
         return 0.0f;
     SkFont skFont(sk_ref_sp(f.typeface), f.size);
@@ -611,14 +788,14 @@ void text_edit::recalculate_caret()
 
 void text_edit::recalculate_size()
 {
-    if (!app)
+    if (!owner_runtime(*this))
     {
         text_width_ = text_height_ = caret_x_ = {};
         implicit_width = implicit_height = {};
         caret_dirty_ = false;
         return;
     }
-    gfx::font_context f = app->fonts().get(font);
+    gfx::font_context f = owner_runtime(*this)->fonts().get(font);
     if (!f.typeface)
     {
         text_width_ = text_height_ = caret_x_ = {};
@@ -627,7 +804,7 @@ void text_edit::recalculate_size()
         return;
     }
 
-    const auto str = display_text();
+    const auto str = display_preedit();
     SkFont skFont(sk_ref_sp(f.typeface), f.size);
     SkFontMetrics metrics{};
     skFont.getMetrics(&metrics);

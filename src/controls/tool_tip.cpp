@@ -1,6 +1,6 @@
 #include <circle/controls/tool_tip.hpp>
 
-#include <circle/application.hpp>
+#include <circle/scene.hpp>
 #include <circle/timer.hpp>
 
 #include "private/control_paint.hpp"
@@ -61,7 +61,7 @@ void tool_tip::show_at(std::string value, float window_x, float window_y)
 
 void tool_tip::show_below(std::string value, const item& anchor, unit gap)
 {
-    const auto point = anchor.map_to_window(0, *anchor.height + gap);
+    const auto point = anchor.map_to_scene(0, *anchor.height + gap);
     show_at(std::move(value), point.first, point.second);
 }
 
@@ -76,10 +76,11 @@ void tool_tip::hide()
 
 void tool_tip::ensure_timers()
 {
-    if (!app || show_timer_)
+    auto* owner_scene = scene();
+    if (!owner_scene || show_timer_)
         return;
-    show_timer_ = make_ptr<timer>();
-    hide_timer_ = make_ptr<timer>();
+    show_timer_ = make_ptr<timer>(owner_scene->runtime_service());
+    hide_timer_ = make_ptr<timer>(owner_scene->runtime_service());
     show_timer_->triggered.connect([this] { show_pending(); });
     hide_timer_->triggered.connect([this] { close(); });
 }

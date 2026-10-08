@@ -1,307 +1,243 @@
-# Rendering & Animation Architecture
+# Rendering and animation architecture
 
 ## Overview
 
-Circle uses an event-driven architecture with two rendering modes: **reactive**
-(default) and **continuous**. On native platforms a clean reactive loop blocks
-and consumes 0% CPU. Under Emscripten the browser still invokes the application
-callback once per animation frame, but a clean reactive frame does no drawing.
-Animation timing is decoupled from the render pipeline via a replaceable
-`animation_driver` singleton.
+Circle has one retained scene render path and three schedulers:
+
+- native `application::exec()`, backed by SDL;
+- browser RAF under Emscripten;
+- any external framework loop driving `runtime` and `scene` directly.
+
+Rendering is reactive by default. A clean scene does not draw. Timers,
+animations, live sources or an explicit RAII request can demand paced continuous
+ticks. Timing belongs to `runtime`; frame destination and presentation belong
+to a `render_target` and its owner.
 
 ```
-Native `application::exec()`
-  │
-  ├─ reactive: SDL_WaitEvent ──▶ render dirty windows
-  │
-  └─ continuous: poll events ──▶ before_frame() ──▶ redraw every window
-
-Browser RAF
-  │
-  └─ process_frame(false) ──▶ poll SDL events
-                                  │
-                    ┌─────────────┴─────────────┐
-                    ▼                           ▼
-              reactive: draw dirty       continuous: before_frame
-              window if needed           + redraw the sole window
+property mutation
+    → item::redraw()
+    → scene::request_update()
+    → update_requested (coalesced)
+    → scheduler calls scene::render_if_needed(target)
+    → polish → acquire → clear → shared item/effect render → submit
+    → target owner presents when applicable
 ```
 
-## Event Loop
+## Runtime clock and scheduling contract
 
-The per-frame work lives in `application::process_frame(bool wait_for_event)`.
-`application::exec()` chooses how that work is scheduled. On native platforms
-it owns a blocking loop with one of two modes, depending on whether any
-subsystem has requested continuous rendering.
+`runtime` is thread-affine and independent of SDL. It owns:
 
-### Reactive mode (`continuous_render_ == 0`)
+- the font database and shortcut registry;
+- deterministic `timer` deadlines;
+- the current `animation_driver`;
+- balanced continuous-frame demand.
 
-Default mode. The loop blocks on `SDL_WaitEvent` until an event arrives (timer, input, window
-expose, etc.). After waking up, it drains all remaining queued events via `SDL_PollEvent`,
-then renders every dirty window exactly once.
+`runtime::advance(delta)` advances due timers and the default manual animation
+driver. `runtime::state()` returns:
 
-```
-WaitEvent(ev)                 // blocks — 0% CPU when idle
-handle_event(ev)              // may set dirty_ = true on windows
-while (PollEvent(ev))         // drain remaining queued events
-    handle_event(ev)          // coalesces multiple changes
-for (w : windows)
-    w->render_if_dirty()      // renders only if dirty_ == true
-```
+- `continuous_frames`: tick at the host/display cadence;
+- `next_timer`: maximum duration a blocking loop may sleep.
 
-**Event coalescing**: if multiple timers fire within the same period (e.g. during a render),
-their events queue up and are all processed before a single render. This is equivalent to
-Qt's `QEvent::UpdateRequest` coalescing.
+`wake_requested` informs a sleeping scheduler that a deadline or continuous
+state changed. `continuous_render_changed` is the transition notification.
+`request_continuous_frames()` returns a move-only token whose destruction
+releases its request.
 
-### Continuous mode (`continuous_render_ > 0`)
+A scheduler must advance and render on the runtime/scene construction thread.
+Long elapsed durations are allowed; repeating timer backlog is coalesced rather
+than replayed without bound. Pass the raw elapsed duration to
+`runtime::advance()`; the runtime converts it to its millisecond clock and
+preserves the sub-millisecond remainder between calls.
 
-Active when at least one subsystem (e.g. vsync animation driver) has called
-`request_continuous_render()`. The loop never blocks — it polls events, emits
-`before_frame`, then redraws every window. The animation driver measures its
-own elapsed delta. GPU buffer
-swap (or raster `SDL_RenderPresent`) with vsync enabled provides natural frame
-pacing on native platforms.
+## Native application scheduler
 
-```
-while (PollEvent(ev))         // non-blocking drain
-    handle_event(ev)          // skip render events to avoid redundancy
-before_frame()                // animation driver measures delta and ticks
-for (w : windows)
-    w->redraw()               // GPU swap / SDL_RenderPresent may block on vsync
-```
+`application` derives from `runtime` and adds SDL initialization ownership,
+event polling and a non-owning window registry.
 
-**Reference counting**: `request_continuous_render()` increments a counter,
-`release_continuous_render()` decrements it. The loop switches to continuous mode when the
-counter goes from 0 → 1, and back to reactive when it returns to 0.
+In reactive mode it:
 
-### Emscripten scheduler
+1. waits for an SDL event or the next runtime timer deadline;
+2. drains queued SDL events;
+3. advances the runtime by real elapsed time;
+4. calls `render_if_dirty()` on each window.
 
-Under Emscripten, `exec()` registers `process_frame(false)` with
-`emscripten_set_main_loop_arg()` and does not return. The browser owns
-scheduling:
+In continuous mode it polls events, advances the runtime, emits
+`before_frame`, and forces every window to redraw. Native swap interval or SDL
+raster presentation normally provides pacing.
 
-- every RAF callback polls SDL events;
-- reactive mode renders only if the window is dirty;
-- continuous mode emits `before_frame` and redraws the window every callback;
-- changing the logical `vsync` property does not replace RAF scheduling;
-- `quit()` cancels the browser loop, stops timers, and schedules a forced
-  runtime exit.
+The legacy `request_continuous_render()` and
+`release_continuous_render()` methods store/remove runtime tokens. New
+non-application code should keep the token returned by
+`runtime::request_continuous_frames()`.
 
-The browser backend permits one SDL presentation window per page. This
-scheduler is an internal compatibility adapter, not yet a public host-driven
-rendering API.
+## Browser scheduler
 
-## Rendering Pipeline
+Under Emscripten, `application::exec()` registers the same per-frame processing
+with browser RAF and does not return:
 
-### Dirty flag
+- every RAF callback polls SDL;
+- after polling, Circle restores RAF timing before advancing timers and
+  animations because SDL raster initialization may temporarily select
+  `setTimeout` scheduling;
+- a clean reactive scene performs no draw;
+- continuous demand advances and redraws on RAF;
+- logical `window::vsync` does not replace the browser scheduler;
+- `quit()` cancels the browser loop and exits asynchronously.
 
-Each `window` has a `dirty_` flag. When a property changes (e.g. `item.x = 10`), the item
-calls `window::request_update()` which sets `dirty_ = true`. No event is posted — the event
-loop handles rendering after processing all pending events.
+The browser backend currently permits one SDL presentation window/canvas. This
+does not imply support for adopting a foreign WebGL context.
 
-```
-property change → item::redraw() → window::request_update() → dirty_ = true
-```
+## External host scheduler
 
-### Window rendering
-
-`window::render_if_dirty()` (private, called by `application::exec()`) checks `dirty_` and
-calls `redraw()` if set:
-
-```
-render_if_dirty()
-    if (!dirty_) return
-    redraw()
-        clear background
-        content_item->render(ctx)       // recursive scene graph traversal
-        gfx::flush(ctx)                 // GPU swap / raster SDL_RenderPresent
-        dirty_ = false
-        frame_rendered()                // signal for FPS counters, etc.
-```
-
-### Offscreen layers and effects
-
-`item.layer` and `shader_effect_source` use a shared capture implementation.
-Content revisions invalidate cached source snapshots; presentation-only
-changes reuse the local capture while invalidating ancestor captures.
-`multi_effect` consumes existing texture providers when possible and caches
-its composed output separately from the source. Idle, nonrecursive effects
-do not request continuous rendering. Live recursive sources currently use a
-16 ms timer to advance feedback in the reactive event loop.
-
-Capture surfaces and composition use Ganesh GPU targets when available, with
-raster as an explicit/headless fallback. Window framebuffers and offscreen
-surfaces honor the context's device pixel ratio. See [GPU Rendering](gpu-rendering.md)
-for backend selection, resources, recovery, and hardware verification, and
-[Layers and MultiEffect](effects.md) for API and Qt implementation references.
-
-### SDL_EVENT_WINDOW_EXPOSED
-
-When the OS requests a repaint (e.g. after uncover), `handle_event` calls `redraw()` directly,
-bypassing the dirty check. This ensures the window is always visually correct.
-
-## Animation System
-
-### animation_driver
-
-Global singleton that manages all active `number_animation` instances. Two built-in
-implementations are provided:
-
-```
-animation_driver (abstract)
-├── timer_driver     ← make_timer_driver()   (default)
-└── vsync_driver     ← make_vsync_driver()   (optional)
-```
-
-**Public API:**
+An embedding host constructs `runtime`, a `scene` (usually a small subclass
+for cursor/IME services), and a concrete target. It connects scene/runtime wake
+signals into its own scheduling primitive:
 
 ```cpp
-class animation_driver
+bool frame_requested = true;
+
+scene.update_requested.connect([&] { frame_requested = true; });
+runtime.wake_requested.connect([&] { host.wake(); });
+runtime.continuous_render_changed.connect(
+    [&](bool active) { host.enable_frame_ticks(active); });
+
+void tick(std::chrono::milliseconds elapsed)
 {
-public:
-    static animation_driver& instance();
-    static void install(std::unique_ptr<animation_driver> driver);
-    bool running() const;
+    const auto state = runtime.advance(elapsed);
+    frame_requested = frame_requested || state.continuous_frames;
 
-protected:
-    virtual void started() = 0;   // first animation registered
-    virtual void stopped() = 0;   // last animation finished
-    void advance(int delta_ms);   // tick all animations
-};
+    if (frame_requested)
+    {
+        frame_requested = false;
+        if (scene.render_if_needed(target) == circle::render_result::rendered)
+            host.present();
+    }
+
+    host.wait_until_event_or(runtime.state().next_timer);
+}
 ```
 
-**Lifecycle:**
+For CPU embedding, `target` is `raster_target`. For direct GPU embedding it
+is `external_opengl_target`; that target submits Circle work, while the host
+owns buffer swap/presentation. See
+[External framework integration](external-framework-integration.md).
 
-```
-number_animation::start()
-    → animation_driver::instance().add(this)
-    → if first animation: driver->started()
+## Scene dirty and frame contract
 
-number_animation::stop()
-    → animation_driver::instance().remove(this)
+Every `scene` starts pending. `request_update()` emits
+`update_requested` only on a clean-to-pending transition, so a burst of
+property changes schedules one host frame.
 
-animation_driver::advance(delta)
-    → for each animation: animation->advance(delta)
-    → remove finished animations
-    → if last removed: driver->stopped()
-```
+`render_if_needed()` returns `up_to_date` for a clean scene.
+`render()` forces an attempt. Both use this order:
 
-### timer_driver (default)
+1. reject recursive rendering with `busy`;
+2. drain the scene-local polish queue;
+3. clear the pending flag;
+4. acquire the target frame;
+5. apply background clear/preserve policy;
+6. render the private root (content, then overlay);
+7. submit/end the target;
+8. emit `frame_rendered`.
 
-Uses a 16ms `circle::timer` (≈62 Hz), equivalent to Qt's `QUnifiedTimer`. The timer starts
-on `started()` and stops on `stopped()`, consuming 0 resources when no animations are active.
+Target acquisition failure restores pending state. A mutation made during
+painting re-arms the scene for a later frame. An exception invokes
+`abort_frame()`, restores pending state, and propagates.
 
-```
-started()  → start 16ms repeating SDL timer
-stopped()  → stop timer
-tick()     → compute delta from steady_clock → advance(delta)
-```
+`window::render_if_dirty()` and `redraw()` are thin scheduler-facing
+facades over this scene algorithm and the internal SDL presentation target.
 
-**Characteristics:**
-- Works with reactive event loop (no mode switch)
-- Animation precision depends on SDL timer + event loop latency
-- Effective FPS may be lower than 62 due to event coalescing (≈49–62 fps)
-- Suitable for simple UI animations where frame-perfect timing is not critical
+## Render targets and one drawing path
 
-### vsync_driver
+All targets supply a `gfx::context` to the same recursive
+`item::render()`/`draw()` path:
 
-Synchronizes animation ticks with the application's frame scheduler. On native
-platforms, GPU buffer swap or raster `SDL_RenderPresent` blocking normally
-provides display pacing. Under Emscripten, browser RAF provides pacing instead.
-The driver handles logical vsync state, continuous rendering, and animation
-ticking as a single concern.
+- the private SDL target wraps window GPU/raster presentation;
+- `raster_target` owns or borrows CPU RGBA8888 premultiplied memory;
+- `texture_target` creates a Circle-owned GPU result;
+- `external_opengl_target` wraps a host-owned native GL/GLES FBO.
 
-```
-started()  → app->set_vsync(true) + app->request_continuous_render()
-stopped()  → app->release_continuous_render() + app->set_vsync(false)
-tick       → connected to app->before_frame() signal; computes elapsed delta
-```
+Logical scene size is independent of physical target size. DPR is applied at
+frame acquisition. Input, layout and IME rectangles remain logical.
 
-**Characteristics:**
-- Activates continuous mode and logical vsync automatically — single line to
-  enable
-- FPS normally matches display refresh rate (e.g. 120 Hz, 60 Hz)
-- Zero event coalescing — tick and render happen in the same iteration
-- When animations finish, automatically returns to reactive mode; native
-  platforms block at 0% idle CPU, while the Emscripten callback remains
-  RAF-driven without drawing clean frames
+`scene::snapshot()` and `window::snapshot()` render through these same
+top-level targets. Snapshot rendering is observational: it polishes and draws
+without consuming `update_pending()` or emitting `frame_rendered`, so a pending
+presentation cannot be lost. CPU export is an explicit readback.
 
-### Usage
+## Scene-local polish
 
-```cpp
-// Default: timer-based (like Qt Widgets) — nothing to configure
-anim->start();
+`item::set_polish_needed()` enqueues an attached item only in its owning
+scene. The queue stores tracking references and filters items moved to another
+scene. The render pass drains children-first work, including polish scheduled
+across siblings, with an iteration cap for cycles. Unattached trees retain
+their flags and use explicit `polish_tree()` traversal.
 
-// Vsync: one line switches globally (like Qt Quick / Flutter)
-animation_driver::install(make_vsync_driver());
-anim->start();
-```
+This prevents rendering scene A from settling scene B and keeps deferred layout
+work deterministic.
 
-### number_animation
+## Layers, source capture and effects
 
-Interpolates a `property<unit>` from one value to another over a given duration using an
-easing curve. The animation does not know or care which driver is active.
+`item.layer` and `shader_effect_source` are item-local source captures, not
+top-level render targets. They use `gfx::make_surface()` from the current frame
+context, so intermediates are raster on a raster frame and use the exact owned
+or borrowed Ganesh device on a GPU frame.
 
-```cpp
-class number_animation : public object
-{
-public:
-    property<unit>         from;
-    property<unit>         to;
-    property<int>          duration{250};          // ms
-    property<easing_curve> easing{easing::linear};
-    property<int>          loops{1};               // -1 = infinite
-    property<bool>         running;                // read-only
+Content revisions invalidate captures. Presentation-only changes may reuse a
+local source while invalidating ancestors. Effect and layer caches include
+device identity; rendering on a replacement device cannot reuse incompatible
+textures. Live recursive sources use runtime scheduling and can wake an
+external host without SDL events.
 
-    signal<> finished;
+## Animation drivers
 
-    void start();
-    void stop();
-};
-```
+`animation_driver` is runtime-owned. `animation_driver::instance()` resolves
+the current thread's runtime rather than a process-global application.
 
-**advance(delta_ms):**
+| Driver | Tick source | Intended use |
+| --- | --- | --- |
+| `manual_animation_driver` | `runtime::advance(delta)` | default for all schedulers |
+| `timer_driver` | runtime `timer` | optional fixed-period driver |
+| `vsync_driver` | `application::before_frame` | optional native-window integration |
 
-```
-elapsed_ += delta_ms
-t = clamp(elapsed / duration, 0, 1)
-eased_t = easing(t)
-*target = from + eased_t * (to - from)
-if (elapsed >= duration)
-    if (more loops) elapsed = 0
-    else            running = false; finished()
-```
+Starting the first animation changes runtime continuous demand to true; finishing
+the last changes it back to false. Registrations are callback-safe: animations
+can start, stop or be destroyed during a tick, and newly scheduled work begins
+on the next tick.
 
-## Comparison with Qt and Flutter
+`number_animation` interpolates a `property<unit>` using duration, easing and
+loop count. `running` is writable; `start()` and `stop()` are convenience
+methods.
 
-| Aspect                  | Circle                | Qt Quick            | Flutter              |
-|-------------------------|-----------------------|---------------------|----------------------|
-| Idle CPU                | Native: 0%; web: RAF callback, no draw | 0% (WaitEvent) | 0% (no frame cb) |
-| Event coalescing        | drain + render once   | UpdateRequest merge  | markNeedsPaint       |
-| Default anim timing     | 16ms timer            | 16ms timer          | platform vsync       |
-| Vsync anim timing       | vsync_driver          | QSGRenderLoop       | always-on            |
-| Driver scope            | global singleton      | global singleton    | global (Ticker)      |
-| Driver switching        | `install()` at runtime | env var / code      | test bindings only   |
-| Render trigger          | dirty flag per window | UpdateRequest event | markNeedsPaint       |
-| Anim ↔ driver coupling  | none (friend only)    | none (QAnimation)   | none (Ticker)        |
+## Presentation and expose events
 
-## Key Signals
+Presentation belongs to the target owner:
 
-| Signal                           | Emitted when                              | Typical use                |
-|----------------------------------|-------------------------------------------|----------------------------|
-| `window::frame_rendered`         | After every `redraw()` completes          | FPS counter                |
-| `application::before_frame`      | Each iteration in continuous mode          | vsync animation ticking    |
+- SDL GPU window target submits and swaps;
+- SDL raster window target uploads and presents;
+- raster/texture offscreen targets do not present;
+- external GL target submits but never swaps the host drawable.
 
-## File Map
+An SDL expose event forces `window::redraw()` even if the retained scene is
+clean. An external framework should map its equivalent repaint/expose callback
+to `scene::render()` or re-arm with `request_update()`.
 
-| File                          | Responsibility                                    |
-|-------------------------------|---------------------------------------------------|
-| `include/circle/animation_driver.hpp` | Abstract driver + factory declarations      |
-| `src/animation_driver.cpp`            | timer_driver, vsync_driver implementations  |
-| `include/circle/number_animation.hpp` | Animation properties and interface          |
-| `src/number_animation.cpp`            | start/stop/advance logic                    |
-| `include/circle/application.hpp`      | Event loop, before_frame, continuous render |
-| `src/application.cpp`                 | exec() with reactive/continuous modes       |
-| `include/circle/window.hpp`           | dirty flag, vsync property, frame_rendered  |
-| `src/window.cpp`                      | request_update, render_if_dirty, redraw     |
-| `src/private/gfx.hpp`                | SDL wrappers: events, vsync, timers         |
-| `src/private/gfx.cpp`                | SDL implementation                          |
+## Key signals and files
+
+| Signal | Meaning |
+| --- | --- |
+| `scene::update_requested` | first pending update since the last completed frame |
+| `scene::frame_rendered` | non-snapshot target submission completed |
+| `runtime::wake_requested` | host wait/deadline state changed |
+| `runtime::continuous_render_changed` | paced-frame demand transition |
+| `application::before_frame` | native application continuous iteration |
+
+| File | Responsibility |
+| --- | --- |
+| `include/circle/runtime.hpp`, `src/runtime.cpp` | host clock, timers, fonts, shortcuts, demand |
+| `include/circle/scene.hpp`, `src/scene.cpp` | dirty state, input and frame algorithm |
+| `include/circle/render_target.hpp` | raster and Circle-owned texture targets |
+| `include/circle/opengl.hpp`, `src/opengl.cpp` | borrowed GL device/FBO |
+| `include/circle/animation_driver.hpp` | driver contract and manual driver |
+| `src/application.cpp` | native SDL and browser schedulers |
+| `src/window.cpp` | SDL scene host and presentation facade |

@@ -15,10 +15,12 @@ add_executable(circle-test
     dialog_test.cpp
     double_spin_box_test.cpp
     combo_box_test.cpp
+    embedded_view_test.cpp
     drag_handler_window_test.cpp
     flickable_test.cpp
     glow_test.cpp
     grid_test.cpp
+    input_event_test.cpp
     flow_test.cpp
     item_test.cpp
     layout_test.cpp
@@ -35,6 +37,8 @@ add_executable(circle-test
     rectangular_shadow_test.cpp
     screen_window_test.cpp
     scroll_area_test.cpp
+    scene_test.cpp
+    runtime_test.cpp
     scroll_indicator_test.cpp
     shape_test.cpp
     shortcut_window_test.cpp
@@ -60,14 +64,49 @@ catch_discover_tests(circle-test
     PROPERTIES ENVIRONMENT "CIRCLE_RENDERER=raster;SDL_VIDEODRIVER=dummy")
 
 # Explicit integration target: requires a working OpenGL display, not a dummy driver.
-add_executable(circle-gpu-test gpu_test.cpp main_test.cpp)
+add_executable(circle-gpu-test
+    gpu_test.cpp
+    external_opengl_test.cpp
+    main_test.cpp
+)
 target_include_directories(circle-gpu-test PRIVATE ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(circle-gpu-test PRIVATE circle::core Catch2::Catch2)
+target_link_libraries(circle-gpu-test PRIVATE
+    circle::core
+    Catch2::Catch2
+    SDL3::SDL3-static
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(circle-gpu-test PRIVATE GL EGL)
+endif()
+
+# Real dynamic-plugin deployment test. The host includes only its own contract;
+# Circle is linked exclusively by the two loadable modules.
+add_library(circle-multi-plugin-a MODULE multi_plugin.cpp)
+add_library(circle-multi-plugin-b MODULE multi_plugin.cpp)
+foreach(plugin_target IN ITEMS circle-multi-plugin-a circle-multi-plugin-b)
+    target_link_libraries(${plugin_target} PRIVATE circle::core ${CMAKE_DL_LIBS})
+    set_target_properties(${plugin_target} PROPERTIES PREFIX "")
+endforeach()
+target_compile_definitions(circle-multi-plugin-a PRIVATE
+    CIRCLE_PLUGIN_ANIMATION_TARGET=10)
+target_compile_definitions(circle-multi-plugin-b PRIVATE
+    CIRCLE_PLUGIN_ANIMATION_TARGET=20)
+
+add_executable(circle-multi-plugin-host multi_plugin_host.cpp)
+target_link_libraries(circle-multi-plugin-host PRIVATE SDL3::SDL3-static)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(circle-multi-plugin-host PRIVATE GL ${CMAKE_DL_LIBS})
+endif()
+
 option(CIRCLE_GPU_TEST "Register display-dependent GPU tests with CTest" OFF)
 if (CIRCLE_GPU_TEST)
     add_test(NAME circle-gpu COMMAND circle-gpu-test)
-    set_tests_properties(circle-gpu PROPERTIES LABELS gpu
-        ENVIRONMENT "CIRCLE_RENDERER=opengl")
+    add_test(NAME circle-multi-plugin COMMAND circle-multi-plugin-host
+        $<TARGET_FILE:circle-multi-plugin-a>
+        $<TARGET_FILE:circle-multi-plugin-b>)
+    # An empty driver overrides the headless SDL_VIDEODRIVER=dummy prefix.
+    set_tests_properties(circle-gpu circle-multi-plugin PROPERTIES LABELS gpu
+        ENVIRONMENT "CIRCLE_RENDERER=opengl;SDL_VIDEODRIVER=")
 endif()
 
 if (REACTIVE_CPP_COVERAGE)

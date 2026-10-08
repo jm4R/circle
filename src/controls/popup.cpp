@@ -1,11 +1,9 @@
 #include <circle/controls/popup.hpp>
 
-#include <circle/window.hpp>
+#include <circle/scene.hpp>
 
 #include "private/control_paint.hpp"
 
-#include <SDL3/SDL_events.h>
-#include <SDL3/SDL_mouse.h>
 
 #include <algorithm>
 
@@ -31,11 +29,16 @@ protected:
         }
     }
 
-    void on_event(const event& ev) override
+    void on_event(event& ev) override
     {
-        if (ev.type == event_type::sdl &&
-            ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
-            ev.sdl->button.button == SDL_BUTTON_LEFT &&
+        if (ev.type != event_type::pointer ||
+            ev.pointer.type != pointer_event_type::press)
+        {
+            return;
+        }
+        // A visible backdrop blocks the content below it.
+        ev.pointer.accepted = true;
+        if (ev.pointer.button == mouse_button::left &&
             owner_.close_on_press_outside)
         {
             owner_.close();
@@ -98,14 +101,14 @@ void popup::open_at(float window_x, float window_y)
 
 void popup::open_below(const item& anchor, unit gap)
 {
-    const auto below = anchor.map_to_window(0, *anchor.height + gap);
+    const auto below = anchor.map_to_scene(0, *anchor.height + gap);
     x = below.first;
     y = below.second;
 
-    if (auto* owner = const_cast<item&>(anchor).window())
+    if (auto* owner = const_cast<item&>(anchor).scene())
     {
-        const auto above = anchor.map_to_window(
-            0, -static_cast<float>(*height) - gap);
+        const auto above =
+            anchor.map_to_scene(0, -static_cast<float>(*height) - gap);
         if (*y + *height > *owner->height && above.second >= 0)
             y = above.second;
     }
@@ -114,13 +117,13 @@ void popup::open_below(const item& anchor, unit gap)
 
 bool popup::accepts_external_anchor_target(const item& target) const
 {
-    auto* owner = window();
+    auto* owner = scene();
     return owner && owner->overlay.get() == &target;
 }
 
 void popup::show_popup()
 {
-    auto* owner = window();
+    auto* owner = scene();
     if (take_focus && owner)
     {
         auto active = owner->active_focus_item();
@@ -150,7 +153,7 @@ void popup::hide_popup()
 
 void popup::attach_to_overlay()
 {
-    auto* owner = window();
+    auto* owner = scene();
     if (!owner)
         return;
 
@@ -174,7 +177,7 @@ void popup::attach_to_overlay()
 
 void popup::constrain_to_window()
 {
-    auto* owner = window();
+    auto* owner = scene();
     if (!owner)
         return;
     x = std::clamp(*x, unit{0}, std::max(unit{0}, *owner->width - *width));

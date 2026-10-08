@@ -1,5 +1,5 @@
 #include "private/source_layer.hpp"
-#include <circle/application.hpp>
+#include <circle/scene.hpp>
 #include <circle/shader_effect_source.hpp>
 #include <circle/timer.hpp>
 
@@ -88,14 +88,16 @@ void shader_effect_source::update_hidden_source()
 
 void shader_effect_source::update_feedback()
 {
-    if (!recursive || !live || !impl_->observed || !app)
+    auto* owner_scene = scene();
+    if (!recursive || !live || !impl_->observed || !owner_scene)
     {
         impl_->feedback.reset();
         return;
     }
     if (!impl_->feedback)
     {
-        impl_->feedback = std::make_unique<timer>();
+        impl_->feedback =
+            std::make_unique<timer>(owner_scene->runtime_service());
         impl_->feedback->interval = 16u;
         impl_->feedback->repeat = true;
         impl_->feedback->triggered += [this] { schedule_update(); };

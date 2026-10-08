@@ -1,9 +1,9 @@
 #include <circle/shortcut.hpp>
 
-#include <circle/application.hpp>
-#include <circle/window.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
 
-#include <SDL3/SDL_keyboard.h>
+#include "private/key_names.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -25,7 +25,7 @@ enum modifier_flag : unsigned
 
 struct parsed_sequence
 {
-    SDL_Keycode key{SDLK_UNKNOWN};
+    key_code key{key_code::unknown};
     unsigned modifiers{};
 };
 
@@ -42,6 +42,30 @@ std::string trim(std::string_view value)
         value.remove_suffix(1);
     }
     return std::string{value};
+}
+
+bool equals_ignoring_case(std::string_view lower_value, std::string_view name)
+{
+    return lower_value.size() == name.size() &&
+           std::equal(name.begin(), name.end(), lower_value.begin(),
+                      [](char a, char b) {
+                          return std::tolower(static_cast<unsigned char>(a)) ==
+                                 b;
+                      });
+}
+
+key_code named_key(std::string_view lower_value)
+{
+    for (const auto& entry : detail::named_keys)
+    {
+        if (equals_ignoring_case(lower_value, entry.name) ||
+            (!entry.alias.empty() &&
+             equals_ignoring_case(lower_value, entry.alias)))
+        {
+            return entry.key;
+        }
+    }
+    return key_code::unknown;
 }
 
 std::string lower(std::string value)
@@ -88,14 +112,14 @@ std::optional<parsed_sequence> parse_sequence(std::string_view source)
         {
             if (token.size() == 1)
             {
-                result.key = static_cast<SDL_Keycode>(
+                result.key = static_cast<key_code>(
                     std::tolower(static_cast<unsigned char>(token.front())));
             }
             else
             {
-                result.key = SDL_GetKeyFromName(token.c_str());
+                result.key = named_key(normalized);
             }
-            has_key = result.key != SDLK_UNKNOWN;
+            has_key = result.key != key_code::unknown;
         }
         else
         {
@@ -129,37 +153,33 @@ unsigned normalized_modifiers(key_modifiers modifiers)
 bool sequence_matches(const std::string& value, const key_event& event)
 {
     const auto parsed = parse_sequence(value);
-    return parsed && static_cast<key_code>(parsed->key) == event.key &&
+    return parsed && parsed->key == event.key &&
            parsed->modifiers == normalized_modifiers(event.modifiers);
 }
 
 } // namespace
 
-shortcut::shortcut(circle::window& owner) : owner_{&owner}
+shortcut::shortcut(circle::scene& owner)
+    : owner_{&owner}, runtime_{&owner.runtime_service()}
 {
-    assert(circle::app);
-    circle::app->register_shortcut(tracking_from_this<shortcut>());
+    runtime_->register_shortcut(tracking_from_this<shortcut>());
     sequence.value_changed().connect([this] { update_text(); });
     update_text();
 }
 
 shortcut::~shortcut()
 {
-    if (circle::app)
-    {
-        circle::app->unregister_shortcut(this);
-    }
+    runtime_->unregister_shortcut(this);
 }
 
-bool shortcut::matches(const circle::window& event_window,
+bool shortcut::matches(const circle::scene& event_scene,
                        const key_event& event) const
 {
     if (!*enabled || (event.auto_repeat && !*auto_repeat))
     {
         return false;
     }
-    if (*context == shortcut_context::window_shortcut &&
-        owner_ != &event_window)
+    if (*context == shortcut_context::window_shortcut && owner_ != &event_scene)
     {
         return false;
     }

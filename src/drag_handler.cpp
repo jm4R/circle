@@ -1,7 +1,5 @@
 #include <circle/drag_handler.hpp>
 
-#include <SDL3/SDL_events.h>
-#include <SDL3/SDL_mouse.h>
 
 #include <algorithm>
 #include <cmath>
@@ -42,17 +40,16 @@ drag_handler::drag_handler(item& parent_item) : pointer_handler{parent_item}
 
 bool drag_handler::accepts_press(const event& ev) const
 {
-    if (ev.sdl->type != SDL_EVENT_MOUSE_BUTTON_DOWN)
+    if (ev.pointer.type != pointer_event_type::press)
         return false;
 
-    const auto button_mask = static_cast<mouse_buttons>(
-        SDL_BUTTON_MASK(ev.sdl->button.button));
+    const auto button_mask = ev.pointer.buttons;
     if ((*accepted_buttons & button_mask) == mouse_buttons::none)
         return false;
 
     if (*accepted_modifiers == any_modifier)
         return true;
-    const auto modifiers = static_cast<key_modifiers>(SDL_GetModState());
+    const auto modifiers = ev.pointer.modifiers;
     return modifiers == *accepted_modifiers;
 }
 
@@ -113,8 +110,8 @@ void drag_handler::begin_press(const event& ev)
 {
     pressed_ = true;
     dragging_ = false;
-    pressed_button_ = static_cast<mouse_button>(ev.sdl->button.button);
-    press_scene_ = {ev.sdl->button.x, ev.sdl->button.y};
+    pressed_button_ = ev.pointer.button;
+    press_scene_ = {ev.pointer.position.x, ev.pointer.position.y};
     pending_point_ = make_point(ev, press_scene_);
     centroid_ = pending_point_;
     remember_point(pending_point_);
@@ -263,15 +260,15 @@ void drag_handler::reset_centroid()
 pointer_handler::event_result drag_handler::handle_pointer_event(
     const event& ev, const handler_point&)
 {
-    switch (ev.sdl->type)
+    switch (ev.pointer.type)
     {
-    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case pointer_event_type::press:
         if (!accepts_press(ev))
             return event_result::ignore;
         begin_press(ev);
         return event_result::grab_passive;
 
-    case SDL_EVENT_MOUSE_MOTION:
+    case pointer_event_type::move:
     {
         if (!pressed_)
             return event_result::release;
@@ -298,10 +295,16 @@ pointer_handler::event_result drag_handler::handle_pointer_event(
         return event_result::grab_exclusive;
     }
 
-    case SDL_EVENT_MOUSE_BUTTON_UP:
-        if (!pressed_ || static_cast<mouse_button>(ev.sdl->button.button) !=
-                             pressed_button_)
+    case pointer_event_type::release:
+        if (!pressed_)
+        {
             return event_result::release;
+        }
+        // Releasing another held button leaves this gesture running.
+        if (ev.pointer.button != pressed_button_)
+        {
+            return event_result::ignore;
+        }
         finish_drag(ev);
         return event_result::release;
 

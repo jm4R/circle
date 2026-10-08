@@ -1,6 +1,6 @@
 #include <circle/controls/dialog.hpp>
 
-#include <circle/window.hpp>
+#include <circle/scene.hpp>
 
 #include "private/control_paint.hpp"
 

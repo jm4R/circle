@@ -1,10 +1,8 @@
 #include <circle/tap_handler.hpp>
 
-#include <circle/application.hpp>
+#include <circle/scene.hpp>
 #include <circle/timer.hpp>
 
-#include <SDL3/SDL_events.h>
-#include <SDL3/SDL_mouse.h>
 
 #include <algorithm>
 #include <cmath>
@@ -28,17 +26,16 @@ tap_handler::~tap_handler() = default;
 
 bool tap_handler::accepts_press(const event& ev) const
 {
-    if (ev.sdl->type != SDL_EVENT_MOUSE_BUTTON_DOWN)
+    if (ev.pointer.type != pointer_event_type::press)
         return false;
 
-    const auto button_mask = static_cast<mouse_buttons>(
-        SDL_BUTTON_MASK(ev.sdl->button.button));
+    const auto button_mask = ev.pointer.buttons;
     if ((*accepted_buttons & button_mask) == mouse_buttons::none)
         return false;
 
     if (*accepted_modifiers == any_modifier)
         return true;
-    const auto modifiers = static_cast<key_modifiers>(SDL_GetModState());
+    const auto modifiers = ev.pointer.modifiers;
     return modifiers == *accepted_modifiers;
 }
 
@@ -58,8 +55,8 @@ bool tap_handler::exceeds_drag_threshold(
 
 void tap_handler::begin_press(const event& ev)
 {
-    pressed_button_ = static_cast<mouse_button>(ev.sdl->button.button);
-    press_scene_ = {ev.sdl->button.x, ev.sdl->button.y};
+    pressed_button_ = ev.pointer.button;
+    press_scene_ = {ev.pointer.position.x, ev.pointer.position.y};
     press_time_ = std::chrono::steady_clock::now();
     long_press_emitted_ = false;
     pressed_ = true;
@@ -143,12 +140,13 @@ void tap_handler::finish_press(const event& ev)
 void tap_handler::start_long_press_timer()
 {
     stop_long_press_timer();
-    if (*long_press_threshold <= 0 || !app)
+    auto* owner_scene = parent ? parent->scene() : nullptr;
+    if (*long_press_threshold <= 0 || !owner_scene)
         return;
 
     if (!long_press_timer_)
     {
-        long_press_timer_ = std::make_unique<timer>();
+        long_press_timer_ = std::make_unique<timer>(owner_scene->runtime_service());
         long_press_timer_->repeat = false;
         long_press_timer_->triggered.connect([this] {
             if (!pressed_)
@@ -181,9 +179,9 @@ void tap_handler::reset_point()
 pointer_handler::event_result tap_handler::handle_pointer_event(
     const event& ev, const handler_point&)
 {
-    switch (ev.sdl->type)
+    switch (ev.pointer.type)
     {
-    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case pointer_event_type::press:
         if (!accepts_press(ev))
             return event_result::ignore;
         begin_press(ev);
@@ -191,7 +189,7 @@ pointer_handler::event_result tap_handler::handle_pointer_event(
                    ? event_result::grab_passive
                    : event_result::grab_exclusive;
 
-    case SDL_EVENT_MOUSE_MOTION:
+    case pointer_event_type::move:
     {
         if (!pressed_)
             return event_result::release;
@@ -218,10 +216,16 @@ pointer_handler::event_result tap_handler::handle_pointer_event(
                    : event_result::grab_exclusive;
     }
 
-    case SDL_EVENT_MOUSE_BUTTON_UP:
-        if (!pressed_ || static_cast<mouse_button>(ev.sdl->button.button) !=
-                             pressed_button_)
+    case pointer_event_type::release:
+        if (!pressed_)
+        {
             return event_result::release;
+        }
+        // Releasing another held button leaves this gesture running.
+        if (ev.pointer.button != pressed_button_)
+        {
+            return event_result::ignore;
+        }
         finish_press(ev);
         return event_result::release;
 

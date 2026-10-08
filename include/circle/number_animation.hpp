@@ -26,7 +26,9 @@ public:
     signal<> finished;
 
     number_animation();
+    explicit number_animation(circle::runtime& owner);
     explicit number_animation(property<unit>& target);
+    number_animation(circle::runtime& owner, property<unit>& target);
     ~number_animation() override;
 
     void set_target(property<unit>& target);

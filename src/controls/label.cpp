@@ -1,7 +1,7 @@
 #include <circle/controls/label.hpp>
 
+#include <circle/scene.hpp>
 #include <circle/theme.hpp>
-#include <circle/window.hpp>
 
 namespace circle {
 
@@ -14,7 +14,7 @@ label::label()
 
 void label::on_theme_changed()
 {
-    const auto palette = window() ? *window()->theme : light_theme();
+    const auto palette = scene() ? *scene()->theme : light_theme();
     color = enabled ? palette.foreground : palette.foreground_disabled;
     font.pixel_size = palette.control_font_size;
 }

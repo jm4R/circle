@@ -1,7 +1,5 @@
 #include <circle/controls/abstract_button.hpp>
 
-#include <SDL3/SDL_events.h>
-#include <SDL3/SDL_mouse.h>
 
 namespace circle {
 
@@ -34,13 +32,13 @@ abstract_button::abstract_button()
     };
 }
 
-void abstract_button::on_event(const event& ev)
+void abstract_button::on_event(event& ev)
 {
     const bool was_pressed = *pressed;
     control::on_event(ev);
-    if (ev.type == event_type::sdl &&
-        ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_UP &&
-        ev.sdl->button.button == SDL_BUTTON_LEFT && was_pressed && hovered &&
+    if (ev.type == event_type::pointer &&
+        ev.pointer.type == pointer_event_type::release &&
+        ev.pointer.button == mouse_button::left && was_pressed && hovered &&
         effectively_enabled())
     {
         activate();

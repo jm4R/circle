@@ -1,5 +1,6 @@
 #include <catch2/catch.hpp>
 #include <circle/application.hpp>
+#include <circle/render_target.hpp>
 #include <circle/window.hpp>
 
 namespace {
@@ -8,6 +9,32 @@ void require(bool condition, const char* message)
 {
     INFO(message);
     REQUIRE(condition);
+}
+
+TEST_CASE("Window snapshot preserves pending presentation state")
+{
+    using namespace circle;
+
+    application application;
+    window view{80, 60};
+    raster_target presentation{80, 60};
+    int frames{};
+    view.frame_rendered.connect([&] { ++frames; });
+
+    REQUIRE(view.update_pending());
+    REQUIRE(view.snapshot());
+    REQUIRE(view.update_pending());
+    REQUIRE(frames == 0);
+
+    const auto dense =
+        view.snapshot(2.0f, {render_background::transparent});
+    REQUIRE(dense.width() == 160);
+    REQUIRE(dense.height() == 120);
+    REQUIRE(view.update_pending());
+    REQUIRE(frames == 0);
+
+    REQUIRE(view.render_if_needed(presentation) == render_result::rendered);
+    REQUIRE(frames == 1);
 }
 
 } // namespace

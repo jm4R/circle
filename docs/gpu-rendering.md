@@ -89,6 +89,44 @@ global VRAM cap: live snapshots, in-flight work, and driver allocations can
 exceed the cache budget. GPU allocation failure does not silently move an
 individual effect to the CPU.
 
+## Borrowed native OpenGL/OpenGL ES
+
+For the common frame-driven case, prefer `embedded_view`: it detects the
+current native context, discovers the bound FBO each frame, shares the internal
+Ganesh device for views on the same context, and keeps presentation in the
+host. The explicit device/target API below remains the advanced path for custom
+loaders, CPU/offscreen work and reactive schedulers.
+
+An external framework can keep ownership of its GL context and framebuffer.
+`external_opengl_device` builds a Ganesh device from host callbacks for
+context activation, procedure lookup, validity, submission and optional paired
+state save/restore. `external_opengl_target` wraps FBO 0 or a nonzero FBO with
+explicit pixel dimensions, DPR, sample/stencil metadata, RGBA8 format and
+top-left/bottom-left origin.
+
+The target makes the host context current, lets the host save relevant state,
+resets Ganesh's state assumptions, renders and submits, then restores host state.
+It never swaps or destroys host resources. All layer and effect intermediates
+come from the borrowed device, so no cross-device texture reuse occurs.
+
+The host calls `external_opengl_device::invalidate()` before destroying or
+replacing a context. Subsequent target acquisition reports unavailable and
+leaves the scene pending. Destruction or move-assignment of the wrapper also
+invalidates the shared internal device, preventing retained targets/cached
+textures from invoking host callbacks later. Borrowed resources are
+thread-affine and callback data must outlive the wrapper. Ganesh contexts are
+single-owner, so the wrapper must be invalidated and destroyed on its owner
+thread; destroying it elsewhere is a contract violation that terminates the
+process with a diagnostic.
+When the descriptor omits a renderer name, Circle queries `GL_RENDERER`; an
+unavailable name is classified as unknown rather than hardware. Native texture
+export and borrowed WebGL are not part of this contract; the zero-copy path is
+direct rendering into the host FBO.
+
+See [External framework integration](external-framework-integration.md) and the
+[external SDL host](../examples/external-sdl-host/README.md) for callbacks,
+resize/DPR updates and shutdown order.
+
 ## Resize, DPR, Vsync, and Recovery
 
 Window geometry and input coordinates remain logical SDL units. Framebuffer
@@ -115,6 +153,11 @@ still require platform-specific testing.
 
 ## Screenshots and Tests
 
+The same binary also tests the external-GL boundary with a host-owned nonzero
+FBO: output/readback, DPR, layer intermediates, resize, invalidation and
+restoration of framebuffer, viewport, scissor, blend, scissor-test and
+stencil-test state. A separate lifetime case retains a target/layer cache past
+device-wrapper destruction and verifies that it is safely unavailable.
 `window::snapshot()` captures the scene offscreen using the active backend,
 avoiding reads from an undefined swapped back buffer. Call `gfx::texture::read_pixels()` explicitly for a backend-neutral RGBA
 `pixel_buffer` used in CPU export. This readback is not

@@ -1,6 +1,5 @@
 #include <circle/controls/detail/spin_box_control.hpp>
 
-#include <SDL3/SDL_events.h>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkColor.h>
@@ -142,16 +141,24 @@ void spin_box_control::relayout()
     increase_button_->height = *height;
 }
 
-void spin_box_control::on_event(const event& ev)
+void spin_box_control::on_event(event& ev)
 {
     control::on_event(ev);
-    if (!effectively_enabled() || ev.type != event_type::sdl ||
-        ev.sdl->type != SDL_EVENT_MOUSE_WHEEL)
+    if (!effectively_enabled() || ev.type != event_type::wheel)
         return;
-    if (ev.sdl->wheel.y > 0)
+    const float delta = ev.wheel.pixel_delta.y != 0
+                            ? ev.wheel.pixel_delta.y
+                            : ev.wheel.angle_delta.y;
+    if (delta > 0)
+    {
         increase();
-    else if (ev.sdl->wheel.y < 0)
+        ev.wheel.accepted = true;
+    }
+    else if (delta < 0)
+    {
         decrease();
+        ev.wheel.accepted = true;
+    }
 }
 
 void spin_box_control::update_implicit_size()

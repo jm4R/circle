@@ -7,6 +7,11 @@ target_link_libraries(circle-wasm-smoke-test PRIVATE
 target_link_options(circle-wasm-smoke-test PRIVATE "--emrun")
 set_target_properties(circle-wasm-smoke-test PROPERTIES SUFFIX ".html")
 
+if (CIRCLE_WASM_TEST_BROWSER AND
+    NOT EXISTS "${CIRCLE_WASM_TEST_BROWSER}")
+    unset(CIRCLE_WASM_TEST_BROWSER CACHE)
+endif()
+
 find_program(CIRCLE_WASM_TEST_BROWSER
     NAMES chromium chromium-browser google-chrome-stable google-chrome
     DOC "Chromium-based browser that runs the wasm smoke test headless"

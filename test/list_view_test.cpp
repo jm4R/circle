@@ -5,7 +5,6 @@
 
 #include <catch2/catch.hpp>
 
-#include <SDL3/SDL_events.h>
 
 #include <algorithm>
 #include <vector>
@@ -20,14 +19,9 @@ class test_list_view : public list_view<int>
 public:
     void send_wheel(float x, float y)
     {
-        SDL_Event sev{};
-        sev.type = SDL_EVENT_MOUSE_WHEEL;
-        sev.wheel.x = x;
-        sev.wheel.y = y;
-
-        event ev{};
-        ev.type = event_type::sdl;
-        ev.sdl = &sev;
+        event ev;
+        ev.type = event_type::wheel;
+        ev.wheel.angle_delta = {x, y};
         on_event(ev);
     }
 };

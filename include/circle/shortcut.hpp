@@ -37,17 +37,19 @@ public: /*signals*/
     signal<> activated_ambiguously;
 
 public:
-    explicit shortcut(circle::window& owner);
+    // A window_shortcut fires only for key events routed through owner.
+    explicit shortcut(circle::scene& owner);
     ~shortcut() override;
 
 private:
-    bool matches(const circle::window& event_window,
+    bool matches(const circle::scene& event_scene,
                  const key_event& event) const;
     void update_text();
 
-    circle::window* owner_{};
+    circle::scene* owner_{};
+    circle::runtime* runtime_{};
 
-    friend class application;
+    friend class runtime;
 };
 
 } // namespace circle

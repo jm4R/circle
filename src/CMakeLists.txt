@@ -30,11 +30,15 @@ add_library(circle-core ${circle_library_type}
     border_image.cpp
     controls/abstract_button.cpp
     controls/button.cpp
+    opengl.cpp
     controls/check_box.cpp
     controls/control.cpp
     controls/dialog.cpp
     controls/double_spin_box.cpp
     drag_handler.cpp
+    embedded_view.cpp
+    private/current_opengl.cpp
+    private/current_opengl.hpp
     application.cpp
     color.cpp
     column.cpp
@@ -65,6 +69,7 @@ add_library(circle-core ${circle_library_type}
     private/source_layer.cpp
     private/render_device.cpp
     private/texture_backend.hpp
+    private/key_names.hpp
     texture.cpp
     list_view.cpp
     mouse_area.cpp
@@ -99,7 +104,10 @@ add_library(circle-core ${circle_library_type}
     controls/text_field.cpp
     theme.cpp
     timer.cpp
+    runtime.cpp
     controls/tool_tip.cpp
+    scene.cpp
+    render_target.cpp
     window.cpp
 
     utils/font_database.cpp
@@ -122,6 +130,7 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/drag_handler.hpp
     ${circle_include_dir}/animation_driver.hpp
     ${circle_include_dir}/behavior.hpp
+    ${circle_include_dir}/opengl.hpp
     ${circle_include_dir}/border_image.hpp
     ${circle_include_dir}/application.hpp
     ${circle_include_dir}/color.hpp
@@ -129,6 +138,7 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/controls/combo_box.hpp
     ${circle_include_dir}/declarative.hpp
     ${circle_include_dir}/easing.hpp
+    ${circle_include_dir}/embedded_view.hpp
     ${circle_include_dir}/event.hpp
     ${circle_include_dir}/flickable.hpp
     ${circle_include_dir}/font.hpp
@@ -192,6 +202,10 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/theme.hpp
     ${circle_include_dir}/timer.hpp
     ${circle_include_dir}/controls/tool_tip.hpp
+    ${circle_include_dir}/render_target.hpp
+    ${circle_include_dir}/runtime.hpp
+    ${circle_include_dir}/scene.hpp
+    ${circle_include_dir}/sdl_input_adapter.hpp
     ${circle_include_dir}/window.hpp
 
     ${circle_include_dir}/utils/font_database.hpp
@@ -286,6 +300,8 @@ install(
 install(
     DIRECTORY "${circle_SOURCE_DIR}/include/circle"
     DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+    FILES_MATCHING
+    PATTERN "*.hpp"
 )
 
 install(

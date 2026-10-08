@@ -22,7 +22,7 @@ public:
     abstract_button();
 
 protected:
-    void on_event(const event& ev) override;
+    void on_event(event& ev) override;
     virtual bool next_check_state() const;
     void activate();
 };

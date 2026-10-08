@@ -131,10 +131,11 @@ reactively. `timer::running`, by contrast, is **not** writable (see Known Incons
 architecture.md) — use `timer::start()`/`stop()` explicitly for timers, don't assume the two
 types are symmetric.
 
-The active `animation_driver` (`animation_driver::instance()`) decides *when* ticks happen:
-`timer_driver` (default, 16 ms SDL timer, no vsync) or `vsync_driver` (ties into
-`application::before_frame`, requests continuous rendering + vsync automatically). Install once,
-globally, before it matters which animations are affected:
+The active `animation_driver` (`animation_driver::instance()`) decides *when* ticks happen. The
+default is `manual_animation_driver`, advanced by `runtime::advance(delta)` in native and foreign
+host loops. `timer_driver` is an optional fixed-period runtime timer, while `vsync_driver` ties
+into `application::before_frame`. Install an alternative on the owning runtime before animations
+depend on it:
 
 ```cpp
 app.install_animation_driver(make_vsync_driver());

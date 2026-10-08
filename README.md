@@ -10,6 +10,11 @@ The Modern C++ 2D UI renderer
 - **Reactive Properties**: Automatic UI updates with property bindings
 - **Cross-platform**: Works on Linux, Windows, macOS, and WebAssembly
 
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Integrating Circle with an external framework](docs/external-framework-integration.md)
+
 ## Rendering Backend
 
 This project uses **Skia** for rendering, providing:

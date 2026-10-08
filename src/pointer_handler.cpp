@@ -1,39 +1,8 @@
 #include <circle/pointer_handler.hpp>
 
-#include <SDL3/SDL_events.h>
-#include <SDL3/SDL_mouse.h>
-
 #include <algorithm>
 
 namespace circle {
-
-namespace {
-
-circle::point scene_position(const event& ev)
-{
-    switch (ev.sdl->type)
-    {
-    case SDL_EVENT_MOUSE_MOTION:
-        return {ev.sdl->motion.x, ev.sdl->motion.y};
-    case SDL_EVENT_MOUSE_BUTTON_DOWN:
-    case SDL_EVENT_MOUSE_BUTTON_UP:
-        return {ev.sdl->button.x, ev.sdl->button.y};
-    default:
-        return {};
-    }
-}
-
-mouse_buttons pressed_buttons(const event& ev)
-{
-    if (ev.sdl->type == SDL_EVENT_MOUSE_MOTION)
-        return static_cast<mouse_buttons>(ev.sdl->motion.state);
-    if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_DOWN)
-        return static_cast<mouse_buttons>(
-            SDL_BUTTON_MASK(ev.sdl->button.button));
-    return mouse_buttons::none;
-}
-
-} // namespace
 
 bool handler_point::operator==(const handler_point& other) const
 {
@@ -88,14 +57,15 @@ bool pointer_handler::accepts_initial_point(float scene_x, float scene_y) const
 
 handler_point pointer_handler::make_point(const event& ev) const
 {
-    return make_point(ev, scene_position(ev));
+    return make_point(ev, ev.pointer.position);
 }
 
 handler_point pointer_handler::make_point(
     const event& ev, circle::point scene_press) const
 {
     handler_point result;
-    result.scene_position = scene_position(ev);
+    result.id = static_cast<int>(ev.pointer.id);
+    result.scene_position = ev.pointer.position;
     result.scene_press_position = scene_press;
     result.scene_grab_position = scene_press;
 
@@ -108,10 +78,9 @@ handler_point pointer_handler::make_point(
             parent_->map_to_local(scene_press.x, scene_press.y);
         result.press_position = {local_press.first, local_press.second};
     }
-    result.pressed_buttons = pressed_buttons(ev);
-    result.modifiers = static_cast<key_modifiers>(SDL_GetModState());
-    result.pressure =
-        result.pressed_buttons != mouse_buttons::none ? 1.0f : 0.0f;
+    result.pressed_buttons = ev.pointer.buttons;
+    result.modifiers = ev.pointer.modifiers;
+    result.pressure = ev.pointer.pressure;
     return result;
 }
 

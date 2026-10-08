@@ -2,8 +2,6 @@
 
 #include "private/control_paint.hpp"
 
-#include <SDL3/SDL_events.h>
-#include <SDL3/SDL_mouse.h>
 
 #include <algorithm>
 #include <cmath>
@@ -126,26 +124,26 @@ void slider::adjust(int steps)
     }
 }
 
-void slider::on_event(const event& ev)
+void slider::on_event(event& ev)
 {
     const bool was_pressed = *pressed;
     control::on_event(ev);
-    if (ev.type != event_type::sdl || !effectively_enabled())
+    if (ev.type != event_type::pointer || !effectively_enabled())
         return;
 
-    if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_DOWN && pressed)
+    if (ev.pointer.type == pointer_event_type::press && pressed)
     {
-        const auto [x, y] = map_to_local(ev.sdl->button.x, ev.sdl->button.y);
+        const auto [x, y] = map_to_local(ev.pointer.position.x, ev.pointer.position.y);
         set_from_local(x, y, true);
     }
-    else if (ev.sdl->type == SDL_EVENT_MOUSE_MOTION && pressed)
+    else if (ev.pointer.type == pointer_event_type::move && pressed)
     {
-        const auto [x, y] = map_to_local(ev.sdl->motion.x, ev.sdl->motion.y);
+        const auto [x, y] = map_to_local(ev.pointer.position.x, ev.pointer.position.y);
         set_from_local(x, y, true);
     }
-    else if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_UP && was_pressed)
+    else if (ev.pointer.type == pointer_event_type::release && was_pressed)
     {
-        const auto [x, y] = map_to_local(ev.sdl->button.x, ev.sdl->button.y);
+        const auto [x, y] = map_to_local(ev.pointer.position.x, ev.pointer.position.y);
         set_from_local(x, y, true);
     }
 }

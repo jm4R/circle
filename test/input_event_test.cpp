@@ -1,0 +1,635 @@
+#include <circle/controls/button.hpp>
+#include <circle/drag_handler.hpp>
+#include <circle/mouse_area.hpp>
+#include <circle/render_target.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
+#include <circle/sdl_input_adapter.hpp>
+#include <circle/tap_handler.hpp>
+#include <circle/text_edit.hpp>
+
+#include <catch2/catch.hpp>
+
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_pen.h>
+
+using namespace circle;
+
+namespace {
+
+class input_probe : public item
+{
+public:
+    int pointer_events{};
+    int wheel_events{};
+    int text_events{};
+    int input_method_events{};
+    event last_event;
+    bool accept_events{};
+
+    bool is_mouse_target() const override { return true; }
+
+protected:
+    void on_event(event& value) override
+    {
+        last_event = value;
+        switch (value.type)
+        {
+        case event_type::pointer:
+            ++pointer_events;
+            value.pointer.accepted = accept_events;
+            break;
+        case event_type::wheel:
+            ++wheel_events;
+            value.wheel.accepted = accept_events;
+            break;
+        case event_type::text_input:
+            ++text_events;
+            value.text_input.accepted = accept_events;
+            break;
+        case event_type::input_method:
+            ++input_method_events;
+            value.input_method.accepted = accept_events;
+            break;
+        default:
+            break;
+        }
+    }
+};
+class input_service_scene : public scene
+{
+public:
+    using scene::scene;
+
+    int starts{};
+    int stops{};
+    int area_updates{};
+    rect input_area;
+    std::string clipboard;
+
+    void start_text_input() override { ++starts; }
+    void stop_text_input() override { ++stops; }
+    void set_text_input_area(rect area) override
+    {
+        input_area = area;
+        ++area_updates;
+    }
+    std::string clipboard_text() const override { return clipboard; }
+    void set_clipboard_text(const std::string& text) override
+    {
+        clipboard = text;
+    }
+};
+
+
+} // namespace
+
+TEST_CASE("Scene accepts platform-neutral input", "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{200, 100};
+    auto probe = view.content_item->add<input_probe>();
+    probe->width = 200;
+    probe->height = 100;
+    probe->focus = true;
+    probe->accept_events = true;
+
+    pointer_event pointer;
+    pointer.type = pointer_event_type::press;
+    pointer.device = pointer_device_type::touch;
+    pointer.id = 17;
+    pointer.position = {25, 30};
+    pointer.button = mouse_button::left;
+    pointer.buttons = mouse_buttons::left;
+    pointer.modifiers = key_modifiers::shift;
+    pointer.pressure = 0.75f;
+    pointer.timestamp = 123;
+    view.send_pointer_event(pointer);
+    REQUIRE(pointer.accepted);
+
+    REQUIRE(probe->pointer_events == 1);
+    REQUIRE(probe->last_event.pointer.id == 17);
+    REQUIRE(probe->last_event.pointer.device == pointer_device_type::touch);
+    REQUIRE(probe->last_event.pointer.position == (point{25, 30}));
+    REQUIRE(probe->last_event.pointer.modifiers == key_modifiers::shift);
+    REQUIRE(probe->last_event.pointer.pressure == Approx(0.75f));
+
+    wheel_event wheel;
+    wheel.position = {25, 30};
+    wheel.pixel_delta = {4, -8};
+    wheel.phase = wheel_phase::update;
+    view.send_wheel_event(wheel);
+    REQUIRE(wheel.accepted);
+    REQUIRE(probe->wheel_events == 1);
+    REQUIRE(probe->last_event.wheel.pixel_delta == (point{4, -8}));
+
+    text_input_event text{"Zażółć"};
+    view.send_text_input_event(text);
+    REQUIRE(text.accepted);
+    REQUIRE(probe->text_events == 1);
+    REQUIRE(probe->last_event.text_input.text == "Zażółć");
+
+    input_method_event composition{"ź", 0, 1};
+    view.send_input_method_event(composition);
+    REQUIRE(composition.accepted);
+    REQUIRE(probe->input_method_events == 1);
+    REQUIRE(probe->last_event.input_method.composition == "ź");
+    REQUIRE(probe->last_event.input_method.selection_length == 1);
+}
+
+TEST_CASE("Scene stops accepted wheel events and rejects a second pointer",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{200, 100};
+    auto parent = view.content_item->add<input_probe>();
+    parent->width = 200;
+    parent->height = 100;
+    auto child = parent->add<input_probe>();
+    child->width = 100;
+    child->height = 100;
+    child->accept_events = true;
+
+    wheel_event wheel;
+    wheel.position = {20, 20};
+    wheel.angle_delta = {0, 1};
+    view.send_wheel_event(wheel);
+    REQUIRE(wheel.accepted);
+    REQUIRE(child->wheel_events == 1);
+    REQUIRE(parent->wheel_events == 0);
+
+    pointer_event first;
+    first.type = pointer_event_type::press;
+    first.device = pointer_device_type::touch;
+    first.id = 1;
+    first.position = {20, 20};
+    first.button = mouse_button::left;
+    first.buttons = mouse_buttons::left;
+    view.send_pointer_event(first);
+    REQUIRE(first.accepted);
+
+    pointer_event second = first;
+    second.id = 2;
+    second.accepted = false;
+    view.send_pointer_event(second);
+    REQUIRE_FALSE(second.accepted);
+    REQUIRE(child->pointer_events == 1);
+
+    first.type = pointer_event_type::release;
+    first.buttons = mouse_buttons::none;
+    first.accepted = false;
+    view.send_pointer_event(first);
+    REQUIRE(first.accepted);
+
+    view.send_pointer_event(second);
+    REQUIRE(second.accepted);
+    REQUIRE(child->pointer_events == 3);
+}
+
+TEST_CASE("Releasing one of several mouse buttons keeps the grab",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{200, 60};
+    auto control = view.content_item->add<button>();
+    control->width = 100;
+    control->height = 40;
+
+    const auto send = [&](pointer_event_type type, float x,
+                          mouse_button changed, mouse_buttons held) {
+        pointer_event pointer;
+        pointer.type = type;
+        pointer.position = {x, 10};
+        pointer.button = changed;
+        pointer.buttons = held;
+        view.send_pointer_event(pointer);
+    };
+
+    send(pointer_event_type::press, 10, mouse_button::left,
+         mouse_buttons::left);
+    send(pointer_event_type::press, 10, mouse_button::right,
+         mouse_buttons::left | mouse_buttons::right);
+    send(pointer_event_type::release, 10, mouse_button::right,
+         mouse_buttons::left);
+    REQUIRE(*control->pressed);
+    send(pointer_event_type::move, 150, mouse_button::none,
+         mouse_buttons::left);
+    send(pointer_event_type::release, 150, mouse_button::left,
+         mouse_buttons::none);
+    REQUIRE_FALSE(*control->pressed);
+}
+
+TEST_CASE("A further button press keeps the original grabber", "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{200, 40};
+    auto first = view.content_item->add<button>();
+    first->width = 100;
+    first->height = 40;
+    auto second = view.content_item->add<button>();
+    second->x = 100;
+    second->width = 100;
+    second->height = 40;
+    auto first_handler = make_ptr<tap_handler>(*first);
+    auto second_handler = make_ptr<tap_handler>(*second);
+    second_handler->accepted_buttons = mouse_buttons::right;
+    int first_taps = 0;
+    int second_taps = 0;
+    first_handler->tapped.connect(
+        [&](const auto&, mouse_button) { ++first_taps; });
+    second_handler->tapped.connect(
+        [&](const auto&, mouse_button) { ++second_taps; });
+
+    const auto send = [&](pointer_event_type type, float x,
+                          mouse_button changed, mouse_buttons held) {
+        pointer_event pointer;
+        pointer.type = type;
+        pointer.position = {x, 10};
+        pointer.button = changed;
+        pointer.buttons = held;
+        view.send_pointer_event(pointer);
+    };
+
+    send(pointer_event_type::press, 10, mouse_button::left,
+         mouse_buttons::left);
+    send(pointer_event_type::press, 150, mouse_button::right,
+         mouse_buttons::left | mouse_buttons::right);
+    REQUIRE(*first->pressed);
+    REQUIRE_FALSE(*second->pressed);
+    send(pointer_event_type::release, 150, mouse_button::right,
+         mouse_buttons::left);
+    send(pointer_event_type::release, 10, mouse_button::left,
+         mouse_buttons::none);
+    REQUIRE_FALSE(*first->pressed);
+    REQUIRE_FALSE(*second->pressed);
+    REQUIRE(second_taps == 0);
+    REQUIRE(first_taps == 1);
+}
+
+TEST_CASE("Mouse area stays pressed until every button is released",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{100, 100};
+    auto area = view.content_item->add<mouse_area>();
+    area->width = 100;
+    area->height = 100;
+    int clicks = 0;
+    area->clicked.connect([&] { ++clicks; });
+
+    const auto send = [&](pointer_event_type type, mouse_button changed,
+                          mouse_buttons held) {
+        pointer_event pointer;
+        pointer.type = type;
+        pointer.position = {20, 20};
+        pointer.button = changed;
+        pointer.buttons = held;
+        view.send_pointer_event(pointer);
+    };
+
+    send(pointer_event_type::press, mouse_button::left, mouse_buttons::left);
+    send(pointer_event_type::press, mouse_button::right,
+         mouse_buttons::left | mouse_buttons::right);
+    send(pointer_event_type::release, mouse_button::right, mouse_buttons::left);
+    REQUIRE(*area->pressed);
+    REQUIRE(clicks == 0);
+    send(pointer_event_type::release, mouse_button::left, mouse_buttons::none);
+    REQUIRE_FALSE(*area->pressed);
+    REQUIRE(clicks == 1);
+}
+
+TEST_CASE("Drag handler ignores releasing another held button",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{300, 100};
+    auto area = view.content_item->add<item>();
+    area->width = 100;
+    area->height = 100;
+    auto drag = make_ptr<drag_handler>(*area);
+
+    const auto send = [&](pointer_event_type type, float x,
+                          mouse_button changed, mouse_buttons held) {
+        pointer_event pointer;
+        pointer.type = type;
+        pointer.position = {x, 20};
+        pointer.button = changed;
+        pointer.buttons = held;
+        view.send_pointer_event(pointer);
+    };
+
+    send(pointer_event_type::press, 20, mouse_button::left,
+         mouse_buttons::left);
+    send(pointer_event_type::move, 60, mouse_button::none, mouse_buttons::left);
+    REQUIRE(*drag->active);
+    send(pointer_event_type::move, 70, mouse_button::none, mouse_buttons::left);
+    const auto dragged_x = drag->active_translation->x;
+    REQUIRE(dragged_x > 0.0f);
+
+    send(pointer_event_type::press, 60, mouse_button::right,
+         mouse_buttons::left | mouse_buttons::right);
+    send(pointer_event_type::release, 60, mouse_button::right,
+         mouse_buttons::left);
+    REQUIRE(*drag->active);
+
+    send(pointer_event_type::move, 90, mouse_button::none, mouse_buttons::left);
+    REQUIRE(drag->active_translation->x > dragged_x);
+    send(pointer_event_type::release, 90, mouse_button::left,
+         mouse_buttons::none);
+    REQUIRE_FALSE(*drag->active);
+}
+
+TEST_CASE("A lost pointer sequence can be cancelled by the host",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{100, 100};
+    auto probe = view.content_item->add<input_probe>();
+    probe->width = 100;
+    probe->height = 100;
+    probe->accept_events = true;
+
+    pointer_event touch;
+    touch.type = pointer_event_type::press;
+    touch.device = pointer_device_type::touch;
+    touch.id = 1;
+    touch.position = {20, 20};
+    touch.button = mouse_button::left;
+    touch.buttons = mouse_buttons::left;
+    view.send_pointer_event(touch);
+    REQUIRE(touch.accepted);
+
+    auto next = touch;
+    next.id = 2;
+    next.accepted = false;
+    view.send_pointer_event(next);
+    REQUIRE_FALSE(next.accepted);
+
+    view.cancel_pointer_sequence();
+    view.send_pointer_event(next);
+    REQUIRE(next.accepted);
+}
+
+TEST_CASE("Pointer handlers accept grabbed sequences", "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{200, 100};
+    auto area = view.content_item->add<item>();
+    area->width = 100;
+    area->height = 100;
+    auto handler = make_ptr<tap_handler>(*area);
+
+    pointer_event pointer;
+    pointer.type = pointer_event_type::press;
+    pointer.position = {20, 20};
+    pointer.button = mouse_button::left;
+    pointer.buttons = mouse_buttons::left;
+    view.send_pointer_event(pointer);
+    REQUIRE(pointer.accepted);
+
+    pointer.type = pointer_event_type::release;
+    pointer.buttons = mouse_buttons::none;
+    pointer.accepted = false;
+    view.send_pointer_event(pointer);
+    REQUIRE(pointer.accepted);
+}
+
+TEST_CASE("Consumed pointer sequences stay accepted while dragging",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{200, 60};
+    auto first = view.content_item->add<mouse_area>();
+    first->width = 100;
+    first->height = 20;
+    auto second = view.content_item->add<mouse_area>();
+    second->x = 100;
+    second->width = 100;
+    second->height = 20;
+    auto control = view.content_item->add<button>();
+    control->y = 20;
+    control->width = 100;
+    control->height = 40;
+
+    const auto send = [&](pointer_event_type type, point position,
+                          mouse_buttons buttons) {
+        pointer_event pointer;
+        pointer.type = type;
+        pointer.position = position;
+        pointer.button = mouse_button::left;
+        pointer.buttons = buttons;
+        view.send_pointer_event(pointer);
+        return pointer.accepted;
+    };
+
+    REQUIRE_FALSE(
+        send(pointer_event_type::move, {10, 10}, mouse_buttons::none));
+    REQUIRE(send(pointer_event_type::press, {10, 10}, mouse_buttons::left));
+    REQUIRE(send(pointer_event_type::move, {150, 10}, mouse_buttons::left));
+    REQUIRE(send(pointer_event_type::release, {150, 10}, mouse_buttons::none));
+
+    REQUIRE(send(pointer_event_type::press, {10, 30}, mouse_buttons::left));
+    REQUIRE(send(pointer_event_type::move, {50, 30}, mouse_buttons::left));
+    REQUIRE(send(pointer_event_type::release, {50, 30}, mouse_buttons::none));
+
+    REQUIRE_FALSE(
+        send(pointer_event_type::press, {150, 50}, mouse_buttons::left));
+    REQUIRE_FALSE(
+        send(pointer_event_type::move, {10, 10}, mouse_buttons::left));
+}
+
+TEST_CASE("Text edit displays preedit and publishes the IME candidate area",
+          "[input][ime]")
+{
+    runtime host_runtime;
+    input_service_scene view{200, 100};
+    raster_target target{200, 100};
+    auto editor = view.content_item->add<text_edit>();
+    editor->x = 10;
+    editor->y = 20;
+    editor->width = 150;
+    editor->height = 32;
+    editor->value = "ab";
+    editor->cursor_position = 1;
+    editor->focus = true;
+    REQUIRE(view.starts == 1);
+    REQUIRE(view.area_updates == 0);
+    REQUIRE(view.render(target) == render_result::rendered);
+    REQUIRE(view.input_area.x > 10.0f);
+    REQUIRE(view.render(target) == render_result::rendered);
+    REQUIRE(view.area_updates == 1);
+
+    input_method_event composition{"żą", 1, 1};
+    view.send_input_method_event(composition);
+    REQUIRE(editor->preedit_text() == "żą");
+    REQUIRE(editor->input_method_composing());
+    REQUIRE(view.render(target) == render_result::rendered);
+    REQUIRE(view.input_area.x > 10.0f);
+    REQUIRE(view.input_area.y >= 20.0f);
+    REQUIRE(view.input_area.height > 0.0f);
+
+    const auto previous_area = view.input_area;
+    const auto previous_updates = view.area_updates;
+    editor->x = 40;
+    REQUIRE(view.snapshot());
+    REQUIRE(view.area_updates == previous_updates);
+    REQUIRE(view.input_area.x == previous_area.x);
+    REQUIRE(view.render(target) == render_result::rendered);
+    REQUIRE(view.input_area.x > previous_area.x);
+
+    text_input_event committed{"ż"};
+    view.send_text_input_event(committed);
+    REQUIRE(editor->value == "ażb");
+    REQUIRE_FALSE(editor->input_method_composing());
+    editor->focus = false;
+    REQUIRE(view.stops == 1);
+}
+
+TEST_CASE("A new text-input session republishes an unchanged IME area",
+          "[input][ime]")
+{
+    runtime host_runtime;
+    input_service_scene view{200, 100};
+    raster_target target{200, 100};
+    auto first = view.content_item->add<text_edit>();
+    auto second = view.content_item->add<text_edit>();
+    for (auto* editor : {first.get(), second.get()})
+    {
+        editor->width = 150;
+        editor->height = 32;
+    }
+
+    first->focus = true;
+    REQUIRE(view.render(target) == render_result::rendered);
+    REQUIRE(view.area_updates == 1);
+
+    second->focus = true;
+    REQUIRE(view.render(target) == render_result::rendered);
+    REQUIRE(view.area_updates == 2);
+    REQUIRE(view.render(target) == render_result::rendered);
+    REQUIRE(view.area_updates == 2);
+}
+
+TEST_CASE("Text edit uses scene clipboard services", "[input][clipboard]")
+{
+    runtime host_runtime;
+    input_service_scene view{200, 100};
+    auto editor = view.content_item->add<text_edit>();
+    editor->width = 150;
+    editor->height = 32;
+    editor->value = "copy me";
+    editor->focus = true;
+    editor->select_all();
+
+    key_event copy;
+    copy.type = key_event_type::press;
+    copy.key = key_code::c;
+    copy.modifiers = key_modifiers::control;
+    view.send_key_event(copy);
+    REQUIRE(copy.accepted);
+    REQUIRE(view.clipboard == "copy me");
+
+    editor->value = "";
+    key_event paste;
+    paste.type = key_event_type::press;
+    paste.key = key_code::v;
+    paste.modifiers = key_modifiers::control;
+    view.send_key_event(paste);
+    REQUIRE(paste.accepted);
+    REQUIRE(editor->value == "copy me");
+}
+
+TEST_CASE("SDL adapter copies and normalizes input payloads", "[input][sdl]")
+{
+    SDL_Event source{};
+    source.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    source.button.windowID = 42;
+    source.button.which = 7;
+    source.button.button = SDL_BUTTON_LEFT;
+    source.button.x = 12.5f;
+    source.button.y = 18.0f;
+    source.button.timestamp = 99;
+
+    auto translated = to_circle_event(source);
+    REQUIRE(translated.type == event_type::pointer);
+    REQUIRE(translated.pointer.type == pointer_event_type::press);
+    REQUIRE(translated.pointer.id == 7);
+    REQUIRE(translated.pointer.position == (point{12.5f, 18.0f}));
+    REQUIRE(translated.pointer.button == mouse_button::left);
+    REQUIRE(translated.pointer.buttons == mouse_buttons::left);
+    REQUIRE(translated.pointer.timestamp == 99);
+    REQUIRE(sdl_input_window_id(source) == 42);
+
+    source.motion.which = SDL_TOUCH_MOUSEID;
+    source.type = SDL_EVENT_MOUSE_MOTION;
+    REQUIRE(to_circle_event(source).type == event_type::none);
+    source.button.which = SDL_PEN_MOUSEID;
+    source.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    REQUIRE(to_circle_event(source).type == event_type::none);
+
+    char committed[] = "abc";
+    source = {};
+    source.type = SDL_EVENT_TEXT_INPUT;
+    source.text.text = committed;
+    translated = to_circle_event(source);
+    committed[0] = 'x';
+    REQUIRE(translated.type == event_type::text_input);
+    REQUIRE(translated.text_input.text == "abc");
+
+    source = {};
+    source.type = SDL_EVENT_FINGER_DOWN;
+    source.tfinger.fingerID = 11;
+    source.tfinger.x = 0.25f;
+    source.tfinger.y = 0.5f;
+    source.tfinger.pressure = 0.4f;
+    translated = to_circle_event(source, {200, 80});
+    REQUIRE(translated.pointer.device == pointer_device_type::touch);
+    REQUIRE(translated.pointer.position == (point{50, 40}));
+    REQUIRE(translated.pointer.pressure == Approx(0.4f));
+
+    source = {};
+    source.type = SDL_EVENT_MOUSE_WHEEL;
+    source.wheel.x = 2.0f;
+    source.wheel.y = -3.0f;
+    source.wheel.direction = SDL_MOUSEWHEEL_FLIPPED;
+    translated = to_circle_event(source);
+    REQUIRE(translated.type == event_type::wheel);
+    REQUIRE(translated.wheel.angle_delta == (point{-2, 3}));
+
+    source = {};
+    source.type = SDL_EVENT_PEN_AXIS;
+    source.paxis.which = 19;
+    source.paxis.axis = SDL_PEN_AXIS_PRESSURE;
+    source.paxis.value = 0.6f;
+    source.paxis.x = 7.0f;
+    source.paxis.y = 9.0f;
+    translated = to_circle_event(source);
+    REQUIRE(translated.type == event_type::pointer);
+    REQUIRE(translated.pointer.device == pointer_device_type::pen);
+    REQUIRE(translated.pointer.id == 19);
+    REQUIRE(translated.pointer.position == (point{7, 9}));
+    REQUIRE(translated.pointer.pressure == Approx(0.6f));
+
+    runtime host_runtime;
+    scene view{100, 100};
+    auto probe = view.content_item->add<input_probe>();
+    probe->width = 100;
+    probe->height = 100;
+    source = {};
+    source.type = SDL_EVENT_MOUSE_MOTION;
+    source.motion.x = 20;
+    source.motion.y = 20;
+    probe->accept_events = true;
+    REQUIRE(send_sdl_input_event(view, source));
+    probe->accept_events = false;
+    REQUIRE_FALSE(send_sdl_input_event(view, source));
+}
+
+TEST_CASE("Neutral key names do not require an SDL host", "[input][key]")
+{
+    REQUIRE(key_name(key_code::a) == "A");
+    REQUIRE(key_name(key_code::tab) == "Tab");
+    REQUIRE(key_name(key_code::f12) == "F12");
+    REQUIRE(key_name(key_code::unknown).empty());
+}

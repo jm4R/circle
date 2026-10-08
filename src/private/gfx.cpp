@@ -36,24 +36,31 @@ void release_surface(context& ctx)
 }
 } // namespace
 
-void init_engine()
+void init_engine(bool initialize_sdl)
 {
-    const auto res = SDL_Init(SDL_INIT_VIDEO);
-    if (!res)
+    if (initialize_sdl && !SDL_Init(SDL_INIT_VIDEO))
     {
         throw "Could not init SDL";
     }
 }
 
-void destroy_engine() noexcept
+void destroy_engine(bool quit_sdl) noexcept
 {
     render_device::shutdown_all();
-    SDL_Quit();
+    if (quit_sdl)
+    {
+        SDL_Quit();
+    }
 }
 
 void event_wait(event& ev)
 {
     SDL_WaitEvent(&ev);
+}
+
+bool event_wait_timeout(event& ev, int timeout_ms)
+{
+    return SDL_WaitEventTimeout(&ev, timeout_ms);
 }
 
 bool event_poll(event& ev)

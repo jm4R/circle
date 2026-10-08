@@ -1,11 +1,9 @@
 #pragma once
 
 #include <circle/object.hpp>
-#include <circle/utils/gfx.hpp>
-
 #include <circle/reactive/signal.hpp>
 
-#include <atomic>
+#include <cstdint>
 
 namespace circle {
 
@@ -20,23 +18,19 @@ public: /*properties*/
     signal<> triggered;
 
 public:
-    explicit timer();
+    timer();
+    explicit timer(circle::runtime& owner);
     ~timer();
 
     void start();
     void stop();
 
-protected:
-    void on_event(const event& ev) override;
-
 private:
-    static std::uint32_t sdl_callback(void* p, gfx::timer_id id,
-                                      std::uint32_t ms);
-    void post_triggered();
+    void fire(std::uint64_t id);
 
-private:
-    std::atomic<bool> atomic_repeat_{false};
-    std::atomic<unsigned> atomic_interval_{0};
-    gfx::timer_id id_{};
+    circle::runtime* runtime_{};
+    std::uint64_t id_{};
+
+    friend class runtime;
 };
 } // namespace circle

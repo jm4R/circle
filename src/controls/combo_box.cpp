@@ -3,8 +3,6 @@
 
 #include "private/control_paint.hpp"
 
-#include <SDL3/SDL_events.h>
-#include <SDL3/SDL_mouse.h>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkPaint.h>
@@ -31,22 +29,22 @@ public:
 protected:
     void draw(gfx::context ctx) override { owner_.draw_popup(ctx); }
 
-    void on_event(const event& ev) override
+    void on_event(event& ev) override
     {
         popup::on_event(ev);
-        if (ev.type != event_type::sdl || !visible)
+        if (ev.type != event_type::pointer || !visible)
             return;
-        if (ev.sdl->type == SDL_EVENT_MOUSE_MOTION)
+        if (ev.pointer.type == pointer_event_type::move)
         {
             owner_.highlighted_index_ =
-                owner_.popup_index_at(ev.sdl->motion.x, ev.sdl->motion.y);
+                owner_.popup_index_at(ev.pointer.position.x, ev.pointer.position.y);
             owner_.redraw();
         }
-        else if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_UP &&
-                 ev.sdl->button.button == SDL_BUTTON_LEFT)
+        else if (ev.pointer.type == pointer_event_type::release &&
+                 ev.pointer.button == mouse_button::left)
         {
             owner_.select_item(
-                owner_.popup_index_at(ev.sdl->button.x, ev.sdl->button.y));
+                owner_.popup_index_at(ev.pointer.position.x, ev.pointer.position.y));
         }
     }
 
@@ -233,13 +231,13 @@ void combo_box::on_theme_changed()
     layout_popup();
 }
 
-void combo_box::on_event(const event& ev)
+void combo_box::on_event(event& ev)
 {
     const bool was_pressed = *pressed;
     control::on_event(ev);
-    if (ev.type == event_type::sdl &&
-        ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_UP &&
-        ev.sdl->button.button == SDL_BUTTON_LEFT && was_pressed && hovered)
+    if (ev.type == event_type::pointer &&
+        ev.pointer.type == pointer_event_type::release &&
+        ev.pointer.button == mouse_button::left && was_pressed && hovered)
         toggle_popup();
 }
 

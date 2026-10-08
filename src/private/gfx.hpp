@@ -16,11 +16,12 @@ struct size
 };
 
 // base
-void init_engine();
-void destroy_engine() noexcept;
+void init_engine(bool initialize_sdl);
+void destroy_engine(bool quit_sdl) noexcept;
 
 // events
 void event_wait(event& ev);
+bool event_wait_timeout(event& ev, int timeout_ms);
 bool event_poll(event& ev); // returns true if event was available
 bool event_push(event ev);
 std::vector<std::uint32_t> window_ids();

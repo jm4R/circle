@@ -4,6 +4,7 @@ namespace circle {
 
 class application;
 class animation_driver;
+struct key_event;
 class drag_handler;
 class glow;
 class item;
@@ -12,6 +13,10 @@ class shape;
 class shortcut;
 class tap_handler;
 class rectangular_shadow;
+class render_target;
+class runtime;
+class scene;
+class timer;
 class window;
 class object;
 class pointer_handler;

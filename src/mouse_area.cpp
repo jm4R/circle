@@ -11,44 +11,58 @@ bool mouse_area::is_mouse_target() const
     return enabled;
 }
 
-void mouse_area::on_event(const event& ev)
+void mouse_area::cancel_pointer_state()
 {
-    if (ev.type != event_type::sdl || !enabled)
+    contains_mouse = false;
+    pressed = false;
+    contains_press = false;
+    press_inside_ = false;
+}
+
+void mouse_area::on_event(event& ev)
+{
+    if (ev.type != event_type::pointer || !enabled)
     {
         return;
     }
 
-    if (ev.sdl->type == SDL_EVENT_MOUSE_MOTION)
-    {
-        const auto mx = ev.sdl->motion.x;
-        const auto my = ev.sdl->motion.y;
-        contains_mouse = contains_point(mx, my);
-        if (contains_mouse)
+    const auto update_contains = [this, &ev] {
+        const auto x = ev.pointer.position.x;
+        const auto y = ev.pointer.position.y;
+        contains_mouse = contains_point(x, y);
+        if (!contains_mouse)
+            return;
+        for (auto* ancestor = parent.get(); ancestor;
+             ancestor = ancestor->parent.get())
         {
-            for (auto* p = parent.get(); p; p = p->parent.get())
+            if (ancestor->clip && !ancestor->contains_point(x, y))
             {
-                if (p->clip && !p->contains_point(mx, my))
-                {
-                    contains_mouse = false;
-                    break;
-                }
+                contains_mouse = false;
+                return;
             }
         }
+    };
+
+    if (ev.pointer.type == pointer_event_type::move)
+    {
+        update_contains();
         contains_press = contains_mouse && pressed;
     }
-    else if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_DOWN)
+    else if (ev.pointer.type == pointer_event_type::press)
     {
+        update_contains();
         if (!contains_mouse)
-        {
             return;
-        }
         press_inside_ = true;
         pressed = true;
         contains_press = true;
+        ev.pointer.accepted = true;
     }
-    else if (ev.sdl->type == SDL_EVENT_MOUSE_BUTTON_UP)
+    else if (ev.pointer.type == pointer_event_type::release)
     {
-        if (!press_inside_)
+        // pressed means any button is down, so the press ends with the last
+        // one.
+        if (!press_inside_ || ev.pointer.buttons != mouse_buttons::none)
         {
             return;
         }
