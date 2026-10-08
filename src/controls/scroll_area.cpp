@@ -1,4 +1,5 @@
 #include <circle/controls/scroll_area.hpp>
+#include <circle/controls/text_area.hpp>
 
 #include <algorithm>
 
@@ -92,6 +93,14 @@ scroll_area::scroll_area()
     height.value_changed().connect(sync);
     content_width.value_changed().connect(sync);
     content_height.value_changed().connect(sync);
+}
+
+void scroll_area::adopt_content(item& content)
+{
+    if (auto* area = dynamic_cast<text_area*>(&content))
+    {
+        area->attach_to(*this);
+    }
 }
 
 tracking_ptr<flickable> scroll_area::flickable_item() const

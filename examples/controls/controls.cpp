@@ -29,6 +29,7 @@
 #include <circle/controls/switch_control.hpp>
 #include <circle/controls/tab_bar.hpp>
 #include <circle/tap_handler.hpp>
+#include <circle/controls/text_area.hpp>
 #include <circle/controls/text_field.hpp>
 #include <circle/controls/tool_tip.hpp>
 #include <circle/window.hpp>
@@ -337,6 +338,14 @@ public:
                                     "ComboBox", "Second option",
                                     "Third option"};
                                 obj.layout().fill_width = true;
+                            }
+                            CHILD(scroll_area, notes)
+                            {
+                                fill_layout(obj);
+                                obj.layout().minimum_height = 96;
+                                auto area = obj.add_content<text_area>();
+                                area->placeholder_text = "TextArea placeholder";
+                                area->wrap_mode = text_edit::word_wrap;
                             }
                         }
                         CHILD(column_layout, numeric_inputs)

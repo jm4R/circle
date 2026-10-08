@@ -19,12 +19,11 @@ public:
     tracking_ptr<button> reveal_button() const { return reveal_button_; }
 
 protected:
-    void update_implicit_size() override;
     void on_theme_changed() override;
 
 private:
     void update_echo_mode();
-    void relayout();
+    void layout_reveal_button();
 
     tracking_ptr<button> reveal_button_;
 };

@@ -4,7 +4,7 @@
 
 namespace circle {
 
-password_field::password_field()
+password_field::password_field() : text_field(220)
 {
     reveal_button_ = add<button>();
     reveal_button_->checkable = true;
@@ -17,38 +17,36 @@ password_field::password_field()
     });
     reveal_button_visible.value_changed().connect([this](bool visible) {
         reveal_button_->visible = visible;
-        relayout();
+        layout_reveal_button();
     });
     reveal_text.value_changed().connect([this] {
         update_echo_mode();
-        relayout();
+        layout_reveal_button();
     });
     conceal_text.value_changed().connect([this] {
         update_echo_mode();
-        relayout();
+        layout_reveal_button();
     });
-    width.value_changed().connect([this] { relayout(); });
-    height.value_changed().connect([this] { relayout(); });
+    width.value_changed().connect([this] { layout_reveal_button(); });
+    height.value_changed().connect([this] { layout_reveal_button(); });
 
-    update_implicit_size();
     update_echo_mode();
-    relayout();
+    layout_reveal_button();
 }
 
 void password_field::update_echo_mode()
 {
-    editor()->echo_mode = password_visible ? text_edit::normal_echo
-                                           : text_edit::password_echo;
+    echo_mode = password_visible ? normal : password;
     reveal_button_->text = password_visible ? *conceal_text : *reveal_text;
 }
 
-void password_field::relayout()
+void password_field::layout_reveal_button()
 {
     const auto palette = resolved_theme();
     const unit padding = palette.horizontal_padding;
     if (!reveal_button_visible)
     {
-        editor()->width = std::max(unit{0}, *width - padding * 2);
+        right_padding = padding;
         return;
     }
 
@@ -58,21 +56,13 @@ void password_field::relayout()
     reveal_button_->y = 2;
     reveal_button_->width = button_width;
     reveal_button_->height = std::max(unit{0}, *height - 4);
-    editor()->width = std::max(
-        unit{0}, *width - button_width - padding * 2 - palette.item_spacing);
-}
-
-void password_field::update_implicit_size()
-{
-    const auto palette = resolved_theme();
-    implicit_width = 220;
-    implicit_height = palette.control_height;
+    right_padding = button_width + padding + palette.item_spacing;
 }
 
 void password_field::on_theme_changed()
 {
     text_field::on_theme_changed();
-    relayout();
+    layout_reveal_button();
 }
 
 } // namespace circle

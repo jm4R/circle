@@ -73,6 +73,8 @@ enum class key_code : std::uint32_t
     down = 0x40000051u,
     up = 0x40000052u,
     keypad_enter = 0x40000058u,
+    page_up = 0x4000004bu,
+    page_down = 0x4000004eu,
     return2 = 0x4000009eu,
 };
 
@@ -179,6 +181,10 @@ struct pointer_event
     mouse_buttons buttons{};
     key_modifiers modifiers{};
     float pressure{};
+    // Consecutive presses of the same button as counted by the platform,
+    // honoring its double-click interval: 1 for a single press, 2 for a
+    // double press, and so on. Zero when unknown; treat it as 1.
+    std::uint8_t click_count{};
     // Monotonic nanoseconds in the host clock domain; zero means unknown.
     std::uint64_t timestamp{};
     // Set by Circle when the event was consumed.
@@ -224,6 +230,20 @@ struct key_event
     key_event_type type{};
     // Monotonic nanoseconds in the host clock domain; zero means unknown.
     std::uint64_t timestamp{};
+};
+
+// QML MouseEvent: the payload of item-level mouse signals such as
+// mouse_area::pressed_changed, in the receiving item's local coordinates.
+struct mouse_event
+{
+    float x{};
+    float y{};
+    mouse_button button{};
+    mouse_buttons buttons{};
+    key_modifiers modifiers{};
+    bool was_held{};
+    // A handler sets it to false to reject the event, as in QML.
+    bool accepted{true};
 };
 
 struct text_input_event

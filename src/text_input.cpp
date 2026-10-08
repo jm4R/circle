@@ -1,0 +1,468 @@
+#include <circle/text_input.hpp>
+#include <circle/utils/utf8.hpp>
+
+#include "private/text_layout.hpp"
+
+#include <include/core/SkCanvas.h>
+#include <include/core/SkFontMetrics.h>
+#include <include/core/SkPaint.h>
+
+#include <algorithm>
+#include <cmath>
+
+namespace circle {
+namespace {
+
+constexpr float cursor_width = 1.0f;
+
+std::string truncate_to_utf16(const std::string& value, int units)
+{
+    return value.substr(0,
+                        utf8::byte_offset_for_utf16(value, std::max(0, units)));
+}
+
+} // namespace
+
+text_input::text_input()
+{
+    auto redisplay = [this] {
+        invalidate_layout();
+        refresh();
+    };
+    echo_mode.value_changed() += redisplay;
+    password_character.value_changed() += redisplay;
+    auto_scroll.value_changed() += redisplay;
+    maximum_length.value_changed() += [this](int maximum) {
+        if (*length > maximum)
+        {
+            text = truncate_to_utf16(*text, maximum);
+        }
+    };
+    refresh();
+}
+
+void text_input::draw(gfx::context ctx)
+{
+    const auto sk_font = detail::make_sk_font(font);
+    if (!ctx.canvas || !sk_font)
+    {
+        return;
+    }
+
+    SkFontMetrics metrics{};
+    sk_font->getMetrics(&metrics);
+    const float left = text_left();
+    const float top = text_top();
+    const float bottom = top + line_height();
+    const float baseline = top - metrics.fAscent;
+    const float content_left = static_cast<float>(*left_padding);
+    const float content_right =
+        std::max(content_left, static_cast<float>(*width - *right_padding));
+
+    ctx.canvas->save();
+    if (*auto_scroll && *content_width > content_right - content_left)
+    {
+        ctx.canvas->clipRect(SkRect::MakeLTRB(content_left, 0, content_right,
+                                              static_cast<float>(*height)));
+    }
+
+    const auto preedit = layout_preedit(left + measure_to(cursor_byte()));
+    const auto shown = display_with_preedit();
+
+    SkPaint text_paint;
+    text_paint.setAntiAlias(true);
+    text_paint.setColor(detail::sk_color(*color, ctx.opacity));
+    if (!shown.empty())
+    {
+        ctx.canvas->drawSimpleText(shown.c_str(), shown.size(),
+                                   SkTextEncoding::kUTF8, left, baseline,
+                                   *sk_font, text_paint);
+    }
+
+    if (has_selection() && preedit_text->empty())
+    {
+        const auto selection_rect =
+            SkRect::MakeLTRB(left + measure_to(selection_low()), top,
+                             left + measure_to(selection_high()), bottom);
+        SkPaint selection_paint;
+        selection_paint.setColor(
+            detail::sk_color(*selection_color, ctx.opacity));
+        ctx.canvas->drawRect(selection_rect, selection_paint);
+
+        ctx.canvas->save();
+        ctx.canvas->clipRect(selection_rect);
+        SkPaint selected_paint = text_paint;
+        selected_paint.setColor(
+            detail::sk_color(*selected_text_color, ctx.opacity));
+        ctx.canvas->drawSimpleText(shown.c_str(), shown.size(),
+                                   SkTextEncoding::kUTF8, left, baseline,
+                                   *sk_font, selected_paint);
+        ctx.canvas->restore();
+    }
+
+    if (!preedit_text->empty())
+    {
+        SkPaint underline_paint;
+        underline_paint.setColor(detail::sk_color(*color, ctx.opacity));
+        underline_paint.setStrokeWidth(1.0f);
+        ctx.canvas->drawLine(preedit.left, bottom, preedit.right, bottom,
+                             underline_paint);
+        if (preedit.selection_right > preedit.selection_left)
+        {
+            SkPaint selection_paint;
+            selection_paint.setColor(
+                detail::sk_color(*selection_color, ctx.opacity));
+            ctx.canvas->drawRect(SkRect::MakeLTRB(preedit.selection_left, top,
+                                                  preedit.selection_right,
+                                                  bottom),
+                                 selection_paint);
+        }
+    }
+
+    if (caret_painted())
+    {
+        const float caret_top = top + 2.0f;
+        const float caret_bottom =
+            std::max(caret_top + 1.0f, top + std::ceil(line_height()) - 2.0f);
+        SkPaint caret_paint;
+        caret_paint.setColor(detail::sk_color(*color, ctx.opacity));
+        caret_paint.setStrokeWidth(cursor_width);
+        ctx.canvas->drawLine(preedit.selection_left, caret_top,
+                             preedit.selection_left, caret_bottom, caret_paint);
+    }
+    ctx.canvas->restore();
+}
+
+bool text_input::handle_key_press(key_event& ev)
+{
+    const bool extend =
+        (ev.modifiers & key_modifiers::shift) != key_modifiers::none;
+    switch (ev.key)
+    {
+    case key_code::home:
+        move_cursor(0, extend);
+        return true;
+
+    case key_code::end:
+        move_cursor(text->size(), extend);
+        return true;
+
+    case key_code::return_key:
+    case key_code::return2:
+    case key_code::keypad_enter:
+        // Like QML, the key itself stays unaccepted and reaches the parents.
+        accepted();
+        editing_finished();
+        return false;
+
+    default:
+        return text_editor::handle_key_press(ev);
+    }
+}
+
+std::string text_input::normalize_assigned_text(std::string value) const
+{
+    return truncate_to_utf16(value, *maximum_length);
+}
+
+std::string text_input::prepare_insertion(std::string value,
+                                          std::size_t replaced_bytes) const
+{
+    value.erase(std::remove_if(value.begin(), value.end(),
+                               [](char c) { return c == '\n' || c == '\r'; }),
+                value.end());
+    const int replaced =
+        utf8::utf16_length(text->substr(selection_low(), replaced_bytes));
+    return truncate_to_utf16(value, *maximum_length - *length + replaced);
+}
+
+bool text_input::reveals_text() const
+{
+    return echo_mode == normal;
+}
+
+void text_input::before_user_insertion()
+{
+    if (echo_mode == password_echo_on_edit && !password_echo_editing_)
+    {
+        password_echo_editing_ = true;
+        clear();
+    }
+}
+
+void text_input::after_user_edit()
+{
+    text_edited();
+}
+
+void text_input::on_focus_lost()
+{
+    password_echo_editing_ = false;
+}
+
+void text_input::ensure_visible(int position)
+{
+    const float available =
+        static_cast<float>(*width - *left_padding - *right_padding);
+    const float x = measure_to(to_bytes(position));
+    if (x - scroll_ > available - cursor_width)
+    {
+        scroll_ = x - available + cursor_width;
+    }
+    else if (x < scroll_)
+    {
+        scroll_ = x;
+    }
+    scroll_ = std::max(0.0f, scroll_);
+    refresh_cursor();
+}
+
+rect text_input::caret_rectangle() const
+{
+    const float caret_x =
+        layout_preedit(text_left() + measure_to(cursor_byte())).selection_left;
+    return {caret_x, text_top(), cursor_width, line_height()};
+}
+
+rect text_input::byte_rectangle(std::size_t byte) const
+{
+    return {text_left() + measure_to(byte), text_top(), cursor_width,
+            line_height()};
+}
+
+std::size_t text_input::byte_at(float x, float /*y*/) const
+{
+    const auto& value = *text;
+    const float local_x = x - text_left();
+    std::size_t best = 0;
+    float best_distance = std::abs(local_x);
+    for (std::size_t offset = utf8::next_codepoint(value, 0); offset > 0;
+         offset = utf8::next_codepoint(value, offset))
+    {
+        const float distance = std::abs(local_x - measure_to(offset));
+        if (distance < best_distance)
+        {
+            best = offset;
+            best_distance = distance;
+        }
+        if (offset >= value.size())
+        {
+            break;
+        }
+    }
+    return best;
+}
+
+bool text_input::masks_text() const
+{
+    return echo_mode == password ||
+           (echo_mode == password_echo_on_edit && !password_echo_editing_);
+}
+
+std::string text_input::mask_character() const
+{
+    // Like QML, only the first character of password_character is used.
+    const auto& configured = *password_character;
+    if (configured.empty())
+    {
+        return "•";
+    }
+    return configured.substr(0, utf8::next_codepoint(configured, 0));
+}
+
+std::string text_input::display_to(std::size_t source_bytes) const
+{
+    const auto& source = *text;
+    source_bytes = std::min(source_bytes, source.size());
+    if (echo_mode == no_echo)
+    {
+        return {};
+    }
+    if (!masks_text())
+    {
+        return source.substr(0, source_bytes);
+    }
+
+    const auto mask = mask_character();
+    std::string result;
+    for (std::size_t offset = 0; offset < source_bytes;)
+    {
+        const auto next = utf8::next_codepoint(source, offset);
+        if (next > source_bytes || next == offset)
+        {
+            break;
+        }
+        result += mask;
+        offset = next;
+    }
+    return result;
+}
+
+std::string text_input::display_with_preedit() const
+{
+    const auto committed = display_to(text->size());
+    if (preedit_text->empty() || echo_mode == no_echo)
+    {
+        return committed;
+    }
+
+    std::string composition = *preedit_text;
+    if (masks_text())
+    {
+        composition.clear();
+        const auto mask = mask_character();
+        for (std::size_t offset{}; offset < preedit_text->size();)
+        {
+            offset = utf8::next_codepoint(*preedit_text, offset);
+            composition += mask;
+        }
+    }
+    const auto prefix = display_to(cursor_byte());
+    return prefix + composition + committed.substr(prefix.size());
+}
+
+text_input::preedit_layout text_input::layout_preedit(float left) const
+{
+    preedit_layout result{left, left, left, left};
+    if (preedit_text->empty() || echo_mode == no_echo)
+    {
+        return result;
+    }
+
+    const auto full = display_with_preedit();
+    const auto prefix = display_to(cursor_byte());
+    const auto composition = full.substr(
+        prefix.size(), full.size() - display_to(text->size()).size());
+    // A masked composition has one mask per code point, so its byte offsets
+    // are scaled from the original composition by code point count.
+    const auto display_bytes = [&](std::size_t source_bytes) {
+        if (!masks_text())
+        {
+            return source_bytes;
+        }
+        const auto mask_size = mask_character().size();
+        std::size_t codepoints{};
+        for (std::size_t offset{}; offset < source_bytes; ++codepoints)
+        {
+            offset = utf8::next_codepoint(*preedit_text, offset);
+        }
+        return codepoints * mask_size;
+    };
+    const auto width_to = [&](std::size_t source_bytes) {
+        return left + measure_display(
+                          composition.substr(0, display_bytes(source_bytes)));
+    };
+    const auto selection = preedit_selection_bytes();
+    result.selection_left = width_to(selection.first);
+    result.selection_right = width_to(selection.second);
+    result.right = width_to(preedit_text->size());
+    return result;
+}
+
+float text_input::measure_display(const std::string& value) const
+{
+    if (value.empty())
+    {
+        return 0.0f;
+    }
+    const auto sk_font = detail::make_sk_font(font);
+    if (!sk_font)
+    {
+        return 0.0f;
+    }
+    return sk_font->measureText(value.c_str(), value.size(),
+                                SkTextEncoding::kUTF8);
+}
+
+float text_input::measure_to(std::size_t source_bytes) const
+{
+    return measure_display(display_to(source_bytes));
+}
+
+float text_input::line_height() const
+{
+    const auto sk_font = detail::make_sk_font(font);
+    if (!sk_font)
+    {
+        return 0.0f;
+    }
+    SkFontMetrics metrics{};
+    sk_font->getMetrics(&metrics);
+    return metrics.fDescent - metrics.fAscent;
+}
+
+float text_input::text_left() const
+{
+    const float available =
+        static_cast<float>(*width - *left_padding - *right_padding);
+    const float used = static_cast<float>(*content_width);
+    float offset = -scroll_;
+    if (!*auto_scroll || used <= available)
+    {
+        switch (*horizontal_alignment)
+        {
+        case align_left:
+            offset = 0;
+            break;
+        case align_right:
+            offset = available - used - cursor_width;
+            break;
+        case align_hcenter:
+            offset = (available - used) / 2.0f;
+            break;
+        }
+    }
+    return static_cast<float>(*left_padding) + offset;
+}
+
+float text_input::text_top() const
+{
+    const float available =
+        static_cast<float>(*height - *top_padding - *bottom_padding);
+    const float used = line_height();
+    switch (*vertical_alignment)
+    {
+    case align_bottom:
+        return static_cast<float>(*top_padding) + available - used;
+    case align_vcenter:
+        return static_cast<float>(*top_padding) + (available - used) / 2.0f;
+    case align_top:
+        break;
+    }
+    return static_cast<float>(*top_padding);
+}
+
+void text_input::relayout()
+{
+    display_text_ = display_with_preedit();
+    content_width_ = static_cast<unit>(measure_display(*display_text_));
+    content_height_ = static_cast<unit>(line_height());
+    publish_implicit_size(*content_width + *left_padding + *right_padding,
+                          *content_height + *top_padding + *bottom_padding);
+    update_scroll();
+}
+
+void text_input::update_scroll()
+{
+    const float available =
+        static_cast<float>(*width - *left_padding - *right_padding);
+    const float used = static_cast<float>(*content_width);
+    if (!*auto_scroll || used <= available)
+    {
+        scroll_ = 0;
+        return;
+    }
+    const float caret_x =
+        layout_preedit(measure_to(cursor_byte())).selection_left;
+    if (caret_x - scroll_ > available - cursor_width)
+    {
+        scroll_ = caret_x - available + cursor_width;
+    }
+    else if (caret_x < scroll_)
+    {
+        scroll_ = caret_x;
+    }
+    scroll_ = std::clamp(scroll_, 0.0f, used - available + cursor_width);
+}
+
+} // namespace circle

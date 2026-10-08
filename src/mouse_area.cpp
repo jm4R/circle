@@ -53,6 +53,17 @@ void mouse_area::on_event(event& ev)
         update_contains();
         if (!contains_mouse)
             return;
+        const auto local = map_to_local(ev.pointer.position.x,
+                                        ev.pointer.position.y);
+        mouse_event mouse;
+        mouse.x = local.first;
+        mouse.y = local.second;
+        mouse.button = ev.pointer.button;
+        mouse.buttons = ev.pointer.buttons;
+        mouse.modifiers = ev.pointer.modifiers;
+        pressed_changed(mouse);
+        if (!mouse.accepted)
+            return;
         press_inside_ = true;
         pressed = true;
         contains_press = true;

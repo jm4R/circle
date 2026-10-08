@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL_stdinc.h>
 
+#include <algorithm>
 #include <cctype>
 
 namespace circle::utf8 {
@@ -67,6 +68,50 @@ std::string sanitize(const std::string& input)
         }
     }
     return out;
+}
+
+// Counting lead bytes avoids decoding: every code point contributes one
+// UTF-16 unit, and those encoded in four UTF-8 bytes (lead 0xF0-0xF7)
+// contribute two.
+int utf16_length(const std::string& s, std::size_t byte_end)
+{
+    byte_end = std::min(byte_end, s.size());
+    int units{};
+    for (std::size_t offset{}; offset < byte_end; ++offset)
+    {
+        const auto byte = static_cast<unsigned char>(s[offset]);
+        if ((byte & 0xc0) != 0x80)
+            units += byte >= 0xf0 ? 2 : 1;
+    }
+    // A code point cut by byte_end does not count.
+    if (byte_end < s.size() &&
+        (static_cast<unsigned char>(s[byte_end]) & 0xc0) == 0x80)
+    {
+        const auto lead = prev_codepoint(s, byte_end);
+        units -= static_cast<unsigned char>(s[lead]) >= 0xf0 ? 2 : 1;
+    }
+    return units;
+}
+
+int utf16_length(const std::string& s)
+{
+    return utf16_length(s, s.size());
+}
+
+std::size_t byte_offset_for_utf16(const std::string& s, int position)
+{
+    int units{};
+    for (std::size_t offset{}; offset < s.size(); ++offset)
+    {
+        const auto byte = static_cast<unsigned char>(s[offset]);
+        if ((byte & 0xc0) == 0x80)
+            continue;
+        const int width = byte >= 0xf0 ? 2 : 1;
+        if (units + width > position)
+            return offset;
+        units += width;
+    }
+    return s.size();
 }
 
 } // namespace circle::utf8

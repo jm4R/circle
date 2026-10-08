@@ -11,6 +11,10 @@ public: /*properties*/
     property<bool> pressed;
     property<bool> contains_press;
 
+    // QML MouseArea.pressed(mouse), renamed because it collides with the
+    // pressed property. Rejecting the event leaves the area unpressed and
+    // ignores the rest of the press, so no click follows.
+    signal<mouse_event&> pressed_changed;
     signal<> clicked;
 
 public:

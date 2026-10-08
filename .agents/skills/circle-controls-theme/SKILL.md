@@ -1,6 +1,6 @@
 ---
 name: circle-controls-theme
-description: Reference for Circle's GUI controls (control/abstract_button/button/check_box/radio_button/switch_control/text_field/password_field/slider/progress_bar/spin_box/combo_box/menu/tool_tip/dialog/tab_bar/group_box/separator), the window theme system (window::theme, light_theme/dark_theme), the overlay/popup mechanism, and the project's QML-Quick-Controls API-compatibility rules. Use this skill whenever you add or modify a GUI control, touch window theming, work with popup/overlay/modal behavior, or need to decide whether a new control member's name/type/default/signal should match Qt Quick Controls conventions.
+description: Reference for Circle's GUI controls (control/abstract_button/button/check_box/radio_button/switch_control/text_field/password_field/text_area/slider/progress_bar/spin_box/combo_box/menu/tool_tip/dialog/tab_bar/group_box/separator), the window theme system (window::theme, light_theme/dark_theme), the overlay/popup mechanism, and the project's QML-Quick-Controls API-compatibility rules. Use this skill whenever you add or modify a GUI control, touch window theming, work with popup/overlay/modal behavior, or need to decide whether a new control member's name/type/default/signal should match Qt Quick Controls conventions.
 ---
 
 # Circle controls and theming
@@ -19,11 +19,12 @@ item
 │   │   ├── button / check_box / radio_button / switch_control
 │   │   ├── menu_item
 │   │   └── tab_button
-│   ├── text_field → password_field
 │   ├── slider / progress_bar / spin_box / combo_box
 │   ├── separator / group_box / tab_bar
 │   └── popup → menu / tool_tip / dialog
-└── text → label
+├── text → label
+├── text_input → text_field → password_field   (QML TextInput → TextField)
+└── text_edit → text_area                      (QML TextEdit → TextArea)
 ```
 
 `control::hovered`/`control::pressed` are reactive presentation state. A control is a mouse
@@ -34,8 +35,11 @@ release *inside* the control, or Space/Enter while focused; a release outside ca
 this pattern rather than inventing new activation semantics for a new control.
 
 The default controls paint directly through Skia; they don't build hidden rectangle/text
-subtrees except where composition genuinely adds behavior (`text_field`, `password_field`,
-`spin_box`, `group_box`, and the overlay controls own real child items). Don't reach for a hidden
+subtrees except where composition genuinely adds behavior (`password_field`, `spin_box`,
+`group_box`, and the overlay controls own real child items). `text_field` and `text_area` are not
+`control`s: like QML, they inherit their editor (through `detail::text_control<Editor>`, which
+paints the background and placeholder before the inherited text) and track their theme-derived
+defaults (color, padding, font size) so explicit assignments survive theme changes. Don't reach for a hidden
 `rectangle` child to render a new control's background if a direct `draw()` override is enough —
 that's the established pattern here.
 
@@ -86,6 +90,11 @@ extensions (e.g. `password_field`, `separator`, `open_at()`/`open_below()`,
 
 Corrections already applied and worth knowing as prior art for the same category of fix:
 - `text_field::text` (not `value`) — matches QML naming.
+- The single-line editor is `text_input` (QML TextInput) and the multi-line one `text_edit` (QML
+  TextEdit, plain text). Both derive from `detail::text_editor`, which owns the shared QML members
+  and editing model; positions are `int` UTF-16 code units like QML and derived state is read-only
+  observable (`const property<T>&` over a private property). Beware that a derived class method
+  named like one of its virtual hooks (`relayout()`, `byte_at()`, ...) silently overrides it.
 - `abstract_button::toggled()`/`spin_box::value_modified()` have no payload; `toggled()` fires
   only for an *interactive* state transition (not a programmatic `checked = true`).
 - Activation is `menu_item::triggered()`, not an indexed signal on `menu`.
@@ -97,17 +106,21 @@ Corrections already applied and worth knowing as prior art for the same category
 If you're touching one of these areas, read the corresponding numbered item in architecture.md
 §"QML API compatibility and unresolved design decisions" *before* changing the public surface —
 each has an architectural prerequisite that must land first (a `read_only_property<T>` type,
-`text_item`/`text_edit_item` renames to free up the `text` member name, a `close_policy` bitmask,
+a `text_item` rename to free up the `text` member name, a `close_policy` bitmask,
 a `container` base for `tab_bar`, etc.). Don't casually rename e.g. `radio_button::group` or add
 ad-hoc read-only-looking properties without checking whether this list already specifies the
 intended replacement shape:
 
 1. `property<T>` is publicly assignable everywhere, but QML exposes members like
    `Control.hovered`, `Slider.position`, `ComboBox.currentText` as read-only.
-2. `text::value`/`text_edit::value`/`label` are known incompatibilities (QML wants `text`, but
-   C++ can't declare a member with the class's own name yet).
-3. Properties and signals sharing a QML name (`Popup.opened` property + `opened()` signal,
-   `AbstractButton.pressed` state + `pressed()` signal) have no native spelling decided yet.
+2. `text::value`/`label` are known incompatibilities (QML wants `text`, but C++ can't declare a
+   member with the class's own name yet). Other classes can and do use `text`.
+3. Signals sharing a name with a property follow a settled rule (architecture.md "Signals that
+   share a name with a property"): a signal equivalent to a property change is not added — use
+   `value_changed()` (so `popup::opened.value_changed()`, no `shown`; QML `<name>Changed` is always
+   `<name>.value_changed()`) — and any other colliding signal is named `<name>_changed` (e.g.
+   `mouse_area::pressed_changed(mouse_event&)` for QML `MouseArea.pressed(mouse)`). Apply the
+   suffix only on a collision. `mouse_event` in `circle/event.hpp` is the QML `MouseEvent` payload.
 4. `radio_button::group` (string-based) is provisional pending a real `button_group` object.
 5. Popup's two dismissal booleans are provisional pending a `close_policy` bitmask; `focus` vs.
    read-only active focus isn't separated yet.

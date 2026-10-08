@@ -1,5 +1,9 @@
 # QML usage coverage and implementation plan
 
+Cross-subsystem priorities and delivery gates are defined in
+[engine-roadmap.md](engine-roadmap.md). This document remains the detailed API
+coverage inventory; it does not override the roadmap's dependency order.
+
 ## Scope and compatibility rule
 
 This inventory is deduplicated from the application QML type list. The source
@@ -29,9 +33,10 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 | Rectangle | `rectangle` | **ready** for the used visual primitive subset. |
 | Image | `image` | **partial**: synchronous loading and a smaller fill/cache/status API. |
 | BorderImage | `border_image` | **partial**: nine-slice source, per-axis `stretch`/`repeat`/`round` tiling and synchronous loading exist; async/cache/mirror/status/progress do not, matching `image`'s gaps. |
-| Text | `text` | **partial**: rendering and wrapping exist, but the public property is still `value`, not QML `text`. |
-| TextInput | `text_edit` | **partial**: editing, selection, clipboard, undo and password echo exist; naming and the wider QML signal/input-method API remain incomplete. |
-| MouseArea | `mouse_area` | **partial**: click/hover/press basics exist; button masks, drag and richer pointer signals do not. |
+| Text | `text` | **partial**: rendering and the four wrap modes exist, but the public property is still `value`, not QML `text`. |
+| TextInput | `text_input` | **partial**: QML member names and UTF-16 positions, selection, mouse/word selection, clipboard, undo, all echo modes, maximum length, alignment, padding, auto-scroll and the `accepted`/`editing_finished`/`text_edited` signals exist; validators, input masks, `wrap_mode`, overwrite mode and cursor delegates do not. |
+| TextEdit | `text_edit` | **partial**: plain-text multi-line editing shares the TextInput editing model and adds the four wrap modes, tab stops, line navigation, `line_count`, `select_by_keyboard` and `append()`; rich text, `text_margin`, overwrite mode, cursor delegates and `TextEdit.flickable` do not exist. |
+| MouseArea | `mouse_area` | **partial**: click/hover/press basics and `pressed_changed(mouse_event&)` (QML `pressed(mouse)`) exist; button masks, drag and the other mouse-event signals do not. |
 | Flickable | `flickable` | **partial**: scrolling and clipping exist; bounds behavior, velocity/flick physics and transform-correct deltas remain gaps. |
 | Row, Column | `row`, `column` | **ready** for basic positioner behavior; transition and RTL APIs are missing. |
 | Grid | `grid` | **partial**: Qt 6 row/column flow, spacing and geometry behavior exist; alignment, RTL and positioner transitions remain. |
@@ -130,7 +135,7 @@ to split it further.
 5. **Missing platform/control surface:** the standalone non-interactive
    `scroll_indicator` and observable per-window `screen` information are
    complete; add attached Flickable integration and the remaining
-   ordinary gaps in `tab_bar`, `dialog`, `popup`, `text`, and `text_edit`;
+   ordinary gaps in `tab_bar`, `dialog`, `popup`, `text`, and `text_input`;
    `progress_bar` now has read-only positions and animated indeterminate mode.
 6. **Animation foundation:** introduce a common animation/action interface and
    group scheduling, then `sequential_animation`, `parallel_animation`,
@@ -144,7 +149,7 @@ to split it further.
    migration requires their exact API.
 9. **Virtual keyboard:** introduce an input-method abstraction first, then an
    `input_context` implementation so platform and third-party virtual keyboards do
-   not couple directly to `text_edit`.
+   not couple directly to `text_input`.
 
 ## First implementation tranche
 

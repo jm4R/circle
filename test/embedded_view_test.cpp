@@ -234,7 +234,7 @@ TEST_CASE("Embedded services bridge cursor clipboard and IME",
     editor->width = 120;
     editor->height = 40;
     editor->cursor = "text";
-    editor->value = "copy me";
+    editor->text = "copy me";
     editor->focus = true;
     editor->select_all();
     REQUIRE(text_input_active);

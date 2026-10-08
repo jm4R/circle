@@ -175,6 +175,10 @@ protected:
     // participating in that scene's pointer routing.
     virtual void cancel_pointer_state() {}
 
+    // Called when the scene adopts focus that was requested (focus = true)
+    // before this item entered it; `focus` itself does not change then.
+    virtual void on_focus_adopted() {}
+
     // Requests polish() before the next render. Deferring matters when
     // reacting to a child being destroyed: before_destroyed fires while the
     // child is still non-null in children(), so acting immediately would
@@ -228,6 +232,7 @@ private:
         std::vector<tracking_ptr<pointer_handler>>& handlers);
     void recalculate_children_rect();
     void notify_theme_changed();
+    void adopt_requested_focus(circle::scene& owner);
     void polish_subtree();
     bool has_pending_polish() const;
 };

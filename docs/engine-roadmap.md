@@ -1,0 +1,173 @@
+# Circle engine roadmap
+
+## Direction
+
+The next work should turn the existing feature set into a dependable UI engine
+before adding more isolated controls or effects. Circle already has a retained
+item tree, reactive properties, native and WebAssembly rendering, external
+hosting, controls, text editing, layouts and effects. The highest-value work is
+now to stabilize the public contracts shared by all of those systems.
+
+The order below is dependency-driven. A later phase should not redefine a
+public contract established by an earlier one. Each numbered deliverable should
+normally be a separate commit with tests and an accompanying documentation
+update.
+
+## Phase 0 — Establish a release-quality baseline
+
+1. Add CI for GCC and Clang native builds, the raster headless suite, the GPU
+   integration suite under a virtual display, and both WebAssembly smoke paths.
+2. Add AddressSanitizer and UndefinedBehaviorSanitizer jobs for the native
+   raster suite; add focused lifetime stress tests for item ownership, runtime
+   replacement, plugin unload and context loss.
+3. Replace automatic shared-library exports with an explicit `CIRCLE_API`
+   annotation and maintain a public-symbol allowlist. Keep private Skia, SDL and
+   current-context implementation types hidden.
+4. Add small performance baselines for scene traversal, layout/polish, text
+   layout, large text editing, image decode and layer/effect rendering. Record
+   budgets rather than relying on informal visual checks.
+5. Reconcile stale architecture statements with implemented layouts, text
+   controls and external hosting, then make the coverage document the single
+   inventory of supported and partial APIs.
+
+Exit criterion: every supported platform configuration has a repeatable build
+and smoke path, sanitizer failures block changes, exported ABI is intentional,
+and the current performance envelope is measurable.
+
+## Phase 1 — Stabilize reactive and focus contracts
+
+1. Introduce an observable `read_only_property<T>` or property view with a
+   private writer capability. Migrate existing const references and derived
+   control state without changing notification ordering.
+2. Separate requested `focus` from read-only `active_focus`; define focus scopes,
+   adoption on scene attachment, restoration after popup closure and behavior
+   during reparenting or destruction.
+3. Implement deterministic Tab/Shift+Tab traversal, focus reasons and a public
+   way to move focus forward/backward. Cover disabled, hidden, overlay and
+   dynamically inserted items.
+4. Rename the implementation of the visual `text` item to free the QML-compatible
+   `text` property while retaining the public type spelling through an alias.
+5. Resolve the remaining foundational inconsistencies: make timer running state
+   coherent with animation control, turn anchor contract violations into
+   deterministic diagnostics, and document binding-cycle behavior.
+
+Exit criterion: public derived state cannot be assigned accidentally, focus is
+observable and deterministic across every scene mode, and later controls no
+longer need provisional property shapes.
+
+## Phase 2 — Accessibility and complete keyboard operation
+
+1. Define a backend-neutral semantic tree with role, name, description, value,
+   state, bounds, actions and parent/child relationships.
+2. Derive default semantics from controls while allowing explicit overrides on
+   items. Make semantic invalidation follow the same ownership and scene rules
+   as visual invalidation.
+3. Implement keyboard-only operation for every standard control, including
+   menus, dialogs, tab bars, stack navigation and text controls.
+4. Add one native accessibility adapter first, with a mock adapter used by
+   deterministic headless tests; keep platform adapters outside control logic.
+5. Add mnemonic labels and visible focus indication controlled by focus reason.
+
+Exit criterion: the controls gallery is fully usable without a pointer and its
+semantic tree can be validated in headless tests and inspected through one
+native accessibility stack.
+
+## Phase 3 — Make text internationalization correct
+
+1. Add a shaping abstraction backed by SkShaper/HarfBuzz and preserve a simple
+   fast path only where it produces equivalent glyph runs.
+2. Replace code-point cursor movement with grapheme-cluster boundaries; make
+   selection, deletion, hit testing and password masking operate on the same
+   boundary model while public positions remain UTF-16 units.
+3. Add Unicode line breaking, script/font fallback runs and bidirectional text.
+   Then implement horizontal direction and alignment consistently in text,
+   editors, positioners and controls.
+4. Extend the input-method boundary with surrounding text, selection updates,
+   cursor/anchor state and keyboard visibility.
+5. Add conformance fixtures for combining marks, emoji ZWJ sequences, Arabic,
+   Hebrew, mixed-direction text, CJK line breaking and fallback fonts.
+
+Exit criterion: rendering, cursor motion, selection, wrapping and IME agree on
+the same shaped text model for representative international input.
+
+## Phase 4 — Move resource loading off the render thread
+
+1. Introduce a runtime-owned task/result service whose worker work never touches
+   the item tree and whose completion is delivered on the runtime owner thread.
+2. Split image I/O, decode and GPU upload. Add status, progress, error and
+   cancellation semantics compatible with item destruction and source changes.
+3. Add a bounded decoded-image cache with explicit keys and memory accounting;
+   keep per-device GPU resources in the existing device-identity caches.
+4. Apply the same service to expensive font discovery or asset preparation only
+   after image lifetime and shutdown behavior are proven.
+
+Exit criterion: a slow or failed image load cannot block a frame, publish into a
+destroyed runtime or retain resources after plugin unload.
+
+## Phase 5 — Finish the ordinary application surface
+
+1. Add text validators, input masks and validation/error presentation shared by
+   `text_input`, `text_field` and `text_area`.
+2. Add `button_group`, then remove the provisional string radio group API.
+3. Introduce the `container` base and migrate `tab_bar`; define ownership for
+   replaceable subcontrols before exposing them publicly.
+4. Implement popup `close_policy`, requested versus active focus defaults,
+   standard dialog buttons and `dialog_button_box`.
+5. Add `grid_layout`, attached scroll indicators, the remaining common
+   `list_view` navigation/current-item surface and the highest-use ordinary
+   control gaps recorded in the coverage inventory.
+
+Exit criterion: common desktop and embedded forms can be built without private
+helpers or provisional public APIs.
+
+## Phase 6 — Build animation groups, states and transitions
+
+1. Define a common animation/action lifecycle with explicit runtime ownership,
+   cancellation, completion, direction and grouping semantics.
+2. Implement sequential and parallel groups, pause/property actions and typed
+   color animation before specialized render-thread animators.
+3. Add reversible property and anchor changes, state selection and transition
+   matching. State application must be transactional and must not be encoded as
+   arbitrary callbacks.
+4. Integrate positioner, popup, stack and control transitions only after the
+   ownership model is covered by destruction and reentrancy tests.
+
+Exit criterion: application state changes can be described declaratively and
+interrupted or reversed without leaking animation registrations or bindings.
+
+## Phase 7 — Broaden input and platform integration
+
+1. Replace the single active pointer sequence with per-device/per-ID routing,
+   independent grabs and multi-point gesture arbitration.
+2. Add velocity tracking and transform-correct flick physics, then multi-point
+   handler filters.
+3. Define a neutral drag-and-drop data/action API and implement one native host
+   adapter before adding attached convenience APIs.
+4. Expand suspend/resume, multi-monitor DPR and context-recovery tests on Linux,
+   Windows, macOS and WebAssembly.
+
+Exit criterion: touch-oriented interfaces and native data transfer work without
+special cases in controls or host adapters.
+
+## Deferred until driven by a concrete consumer
+
+- General programmable `shader_effect` and its shader asset contract.
+- Borrowed Vulkan, Metal or Direct3D rendering.
+- Native texture export and adoption of an existing native window.
+- Legacy-shaped graphical-effect adapters already covered by `multi_effect`.
+
+These are valuable but should not preempt correctness, accessibility,
+international text, non-blocking resources or stable public contracts.
+
+## Recommended first implementation tranche
+
+Start with Phase 0 and the first three items of Phase 1:
+
+1. CI plus sanitizer configurations.
+2. Explicit shared-library export annotations and an ABI audit.
+3. `read_only_property<T>` with migrations of existing derived properties.
+4. Requested versus active focus, followed by Tab/Shift+Tab traversal.
+
+This tranche has the largest leverage: it protects all later work, removes
+several documented API blockers and enables accessibility and control cleanup
+without another compatibility-breaking migration.

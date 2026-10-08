@@ -43,6 +43,9 @@ itself: `item` has no `reposition()` and no opinion about what `visible` means t
   `scene()` instead of treating a window as proof that the item is active.
 - Moving a subtree between scenes detaches scene-owned focus, hover, pointer grabs and queued
   polish from the old scene. Do not cache a scene or window pointer across reparenting.
+- `focus = true` set before an item has a scene is adopted when its subtree enters one; the
+  `focus` value does not change then, so an item that starts scene services on focus (like text
+  editors starting text input) must also override `on_focus_adopted()`.
 - `redraw()` increments the content revision and propagates visual invalidation through parents.
   At the scene root it calls `scene::request_update()`, whose clean-to-pending signal is
   coalesced for the host scheduler.
@@ -130,7 +133,7 @@ extra bookkeeping:
   changing their stored `x`/`y` — otherwise hit-testing and rendering will disagree.
 - `map_to_local(scene_x, scene_y)` (public) — walks the `parent` chain composing the two
   primitives above; use this instead of manual arithmetic whenever you need to convert a
-  scene-space point into an item's local coordinates (as `text_edit` does for click→cursor
+  scene-space point into an item's local coordinates (as `text_input` does for click→cursor
   and `scroll_bar` does for thumb dragging).
 - `find_mouse_target()` — top-down recursion using the same two primitives.
 

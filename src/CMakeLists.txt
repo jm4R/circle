@@ -65,7 +65,9 @@ add_library(circle-core ${circle_library_type}
     multi_effect.cpp
     private/effect_source_proxy.cpp
     private/control_paint.cpp
+    private/text_layout.cpp
     controls/private/spin_box_control.cpp
+    controls/private/text_control.cpp
     private/source_layer.cpp
     private/render_device.cpp
     private/texture_backend.hpp
@@ -100,7 +102,10 @@ add_library(circle-core ${circle_library_type}
     controls/separator.cpp
     text.cpp
     controls/label.cpp
+    text_editor.cpp
     text_edit.cpp
+    text_input.cpp
+    controls/text_area.cpp
     controls/text_field.cpp
     theme.cpp
     timer.cpp
@@ -126,6 +131,7 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/controls/control.hpp
     ${circle_include_dir}/controls/dialog.hpp
     ${circle_include_dir}/controls/detail/spin_box_control.hpp
+    ${circle_include_dir}/controls/detail/text_control.hpp
     ${circle_include_dir}/controls/double_spin_box.hpp
     ${circle_include_dir}/drag_handler.hpp
     ${circle_include_dir}/animation_driver.hpp
@@ -197,7 +203,10 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/screen.hpp
     ${circle_include_dir}/text.hpp
     ${circle_include_dir}/controls/label.hpp
+    ${circle_include_dir}/detail/text_editor.hpp
     ${circle_include_dir}/text_edit.hpp
+    ${circle_include_dir}/text_input.hpp
+    ${circle_include_dir}/controls/text_area.hpp
     ${circle_include_dir}/controls/text_field.hpp
     ${circle_include_dir}/theme.hpp
     ${circle_include_dir}/timer.hpp

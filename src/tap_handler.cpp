@@ -117,11 +117,7 @@ void tap_handler::finish_press(const event& ev)
                 std::max(0, *drag_threshold);
 
         const int new_count = continues_sequence ? *tap_count_ + 1 : 1;
-        if (*tap_count_ != new_count)
-        {
-            tap_count_ = new_count;
-            tap_count_changed();
-        }
+        tap_count_ = new_count;
         last_tap_time_ = now;
         last_tap_scene_ = release_point.scene_position;
         last_tap_button_ = pressed_button_;

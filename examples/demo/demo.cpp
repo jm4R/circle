@@ -10,7 +10,7 @@
 #include <circle/reactive/bind.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/text.hpp>
-#include <circle/text_edit.hpp>
+#include <circle/text_input.hpp>
 #include <circle/timer.hpp>
 #include <circle/window.hpp>
 
@@ -291,7 +291,7 @@ int main()
     search_box->border_width = 1;
     search_box->border_color = 0x333d4d;
 
-    auto search_edit = search_box->add<text_edit>();
+    auto search_edit = search_box->add<text_input>();
     search_edit->x = 12;
     search_edit->y = 10;
     search_edit->width = 400;
@@ -304,7 +304,7 @@ int main()
     search_hint->font.pixel_size = 15;
     search_hint->color = 0x5c6675;
     search_hint->value = "Filter tracks\xE2\x80\xA6";
-    search_hint->visible = BIND((search_edit->value, v), v.empty());
+    search_hint->visible = BIND((search_edit->text, v), v.empty());
 
     auto list_bg = right_panel->add<rectangle>();
     list_bg->anchors.set_top(search_box, anchors::bottom);
@@ -342,8 +342,8 @@ int main()
         });
     playlist->set_model(playlist_model);
 
-    search_edit->value.value_changed().connect([&] {
-        const auto needle = to_lower(*search_edit->value);
+    search_edit->text.value_changed().connect([&] {
+        const auto needle = to_lower(*search_edit->text);
         if (needle.empty())
         {
             playlist_model.reset(all_tracks);

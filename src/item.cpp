@@ -118,6 +118,10 @@ void item::insert(item_ptr child, std::size_t index)
     }
     child->parent = tracking_from(this);
     child->notify_theme_changed();
+    if (new_scene && new_scene != old_scene)
+    {
+        child->adopt_requested_focus(*new_scene);
+    }
     auto* child_ptr = child.get();
     child.before_destroyed().connect(
         [self = tracking_from(this), child_ptr]() mutable {
@@ -611,6 +615,30 @@ void item::recalculate_children_rect()
     }
     children_width = max_w;
     children_height = max_h;
+}
+
+void item::adopt_requested_focus(circle::scene& owner)
+{
+    item* requested = nullptr;
+    const auto find_last = [&requested](item& current, auto& self) -> void {
+        if (current.focus)
+        {
+            requested = &current;
+        }
+        for (auto& child : current.children_)
+        {
+            if (child)
+            {
+                self(*child, self);
+            }
+        }
+    };
+    find_last(*this, find_last);
+    if (requested && owner.focused_item() != requested)
+    {
+        owner.set_focus(requested);
+        requested->on_focus_adopted();
+    }
 }
 
 void item::notify_theme_changed()

@@ -1,16 +1,11 @@
-#include <circle/runtime.hpp>
-#include <circle/scene.hpp>
 #include <circle/text_edit.hpp>
 #include <circle/utils/utf8.hpp>
 
-#include "private/control_paint.hpp"
-#include <private/gfx.hpp>
+#include "private/text_layout.hpp"
 
 #include <include/core/SkCanvas.h>
-#include <include/core/SkFont.h>
 #include <include/core/SkFontMetrics.h>
 #include <include/core/SkPaint.h>
-#include <include/core/SkRefCnt.h>
 
 #include <algorithm>
 #include <cmath>
@@ -19,823 +14,525 @@
 namespace circle {
 namespace {
 
-runtime* owner_runtime(const text_edit& value)
+constexpr float cursor_width = 1.0f;
+
+std::string normalize_line_breaks(std::string value)
 {
-    if (auto* owner = value.scene())
-        return &owner->runtime_service();
-    return runtime::current();
+    std::string result;
+    result.reserve(value.size());
+    for (std::size_t offset = 0; offset < value.size(); ++offset)
+    {
+        if (value[offset] != '\r')
+        {
+            result += value[offset];
+            continue;
+        }
+        result += '\n';
+        if (offset + 1 < value.size() && value[offset + 1] == '\n')
+        {
+            ++offset;
+        }
+    }
+    return result;
 }
 
-std::size_t byte_offset_for_codepoint(const std::string& text, int index)
+detail::text_wrap to_text_wrap(text_edit::wrap_mode_t mode)
 {
-    std::size_t offset{};
-    for (int current = 0; current < std::max(0, index) &&
-                          offset < text.size();
-         ++current)
+    switch (mode)
     {
-        offset = utf8::next_codepoint(text, offset);
+    case text_edit::word_wrap:
+        return detail::text_wrap::word;
+    case text_edit::wrap_anywhere:
+        return detail::text_wrap::anywhere;
+    case text_edit::wrap:
+        return detail::text_wrap::word_or_anywhere;
+    case text_edit::no_wrap:
+        break;
     }
-    return offset;
+    return detail::text_wrap::none;
 }
 
 } // namespace
 
-text_edit::text_edit()
+struct text_edit::layout_state
 {
-    cursor = "text";
+    // Lays out the text with the input-method preedit inserted at the
+    // cursor; text_layout keeps it as the display text.
+    detail::text_layout layout;
+    std::size_t display_cursor{};
+    float line_height{};
+    float ascent{};
+    bool valid{};
+    bool dirty{true};
+    bool in_progress{};
+};
 
-    auto on_text_change = [this] {
-        const auto sz = static_cast<int>(value->size());
-        if (*cursor_position > static_cast<std::size_t>(sz))
-            cursor_position = static_cast<std::size_t>(sz);
-        select_start_ = std::clamp(select_start_, 0, sz);
-        select_end_ = std::clamp(select_end_, 0, sz);
-        recalculate_size();
+text_edit::text_edit() : layout_{std::make_unique<layout_state>()}
+{
+    auto relayout_all = [this] {
+        invalidate_layout();
+        refresh();
     };
+    wrap_mode.value_changed() += relayout_all;
+    tab_stop_distance.value_changed() += relayout_all;
+    refresh();
+}
 
-    font.value_changed.connect(on_text_change);
-    value.value_changed().connect([this, on_text_change] {
-        // sanitize externally-set values
-        auto sanitized = utf8::sanitize(*value);
-        if (sanitized.size() != value->size())
-        {
-            value = std::move(sanitized);
-            return; // value_changed will fire again with clean string
-        }
-        on_text_change();
-    });
-    cursor_position.value_changed().connect([this](std::size_t pos) {
-        if (pos > value->size())
-        {
-            cursor_position = value->size();
-            return;
-        }
-        caret_dirty_ = true;
-        show_caret_ = true;
-        redraw();
-    });
-    focus.value_changed().connect([this](bool focused) {
-        if (auto* w = this->scene())
-        {
-            if (focused)
-            {
-                w->start_text_input();
-            }
-            else
-                w->stop_text_input();
-        }
-        if (focused)
-            start_caret_blink();
-        else
-        {
-            stop_caret_blink();
-            clear_preedit();
-        }
-        redraw();
-    });
-    color.value_changed().connect([this] { redraw(); });
-    read_only.value_changed().connect([this] { redraw(); });
-    echo_mode.value_changed().connect([this] { recalculate_size(); });
-    password_character.value_changed().connect([this] { recalculate_size(); });
+text_edit::~text_edit() = default;
 
-    key_pressed.connect([this](key_event& ev) {
-        if (!focus)
-            return;
-        if (handle_key_press(ev))
-            ev.accepted = true;
-    });
+void text_edit::append(const std::string& value)
+{
+    insert(*length, text->empty() ? value : "\n" + value);
+}
 
-    if (owner_runtime(*this))
+void text_edit::invalidate_layout()
+{
+    if (layout_)
     {
-        caret_timer_ = std::make_unique<timer>();
-        caret_timer_->interval = 500;
-        caret_timer_->repeat = true;
-        caret_timer_->triggered.connect([this] {
-            show_caret_ = !show_caret_;
-            redraw();
-        });
+        layout_->dirty = true;
     }
-    recalculate_size();
 }
 
-bool text_edit::is_mouse_target() const
+void text_edit::relayout()
 {
-    return enabled;
-}
+    if (!layout_)
+    {
+        return;
+    }
+    auto& state = *layout_;
+    if (!preedit_text->empty() && state.display_cursor != cursor_byte())
+    {
+        state.dirty = true;
+    }
+    if (state.in_progress)
+    {
+        return;
+    }
+    state.in_progress = true;
+    // Publishing the implicit size can resize the item and invalidate the
+    // layout again from inside this call; repeat until it is stable.
+    while (state.dirty)
+    {
+        state.dirty = false;
+        state.display_cursor = cursor_byte();
 
-bool text_edit::has_selection() const
-{
-    return select_start_ != select_end_;
-}
+        const auto sk_font = detail::make_sk_font(font);
+        state.valid = static_cast<bool>(sk_font);
+        if (!sk_font)
+        {
+            line_count_ = 1 + static_cast<int>(
+                                  std::count(text->begin(), text->end(), '\n'));
+            content_width_ = 0;
+            content_height_ = 0;
+            publish_implicit_size(*left_padding + *right_padding,
+                                  *top_padding + *bottom_padding);
+            continue;
+        }
 
-void text_edit::select_all()
-{
-    select_start_ = 0;
-    select_end_ = static_cast<int>(value->size());
-    cursor_position = static_cast<std::size_t>(select_end_);
-    redraw();
-}
+        SkFontMetrics metrics{};
+        sk_font->getMetrics(&metrics);
+        state.line_height =
+            metrics.fDescent - metrics.fAscent + metrics.fLeading;
+        state.ascent = -metrics.fAscent;
+        const float wrap_width =
+            wrap_mode == no_wrap
+                ? std::numeric_limits<float>::infinity()
+                : std::max(0.0f, static_cast<float>(*width - *left_padding -
+                                                    *right_padding));
+        auto display = *text;
+        display.insert(state.display_cursor, *preedit_text);
+        state.layout.update(std::move(display), *sk_font,
+                            to_text_wrap(*wrap_mode), wrap_width,
+                            static_cast<float>(*tab_stop_distance));
 
-void text_edit::select_none()
-{
-    select_start_ = select_end_ = static_cast<int>(*cursor_position);
-    redraw();
+        const auto lines = state.layout.line_count();
+        line_count_ = static_cast<int>(lines);
+        content_width_ = static_cast<unit>(state.layout.content_width());
+        content_height_ = static_cast<unit>(lines * state.line_height);
+        publish_implicit_size(static_cast<unit>(state.layout.natural_width()) +
+                                  *left_padding + *right_padding,
+                              *content_height + *top_padding + *bottom_padding);
+    }
+    state.in_progress = false;
 }
 
 void text_edit::draw(gfx::context ctx)
 {
-    if (!owner_runtime(*this))
-        return;
-    if (caret_dirty_)
-        recalculate_caret();
-
-    gfx::font_context f = owner_runtime(*this)->fonts().get(font);
-    if (!ctx.canvas || !f.typeface)
-        return;
-
-    const circle::color c = color;
-    SkFont skFont(sk_ref_sp(f.typeface), f.size);
-    SkFontMetrics metrics{};
-    skFont.getMetrics(&metrics);
-    const auto layout = detail::center_text_vertically(
-        metrics.fAscent, metrics.fDescent, 0, *height);
-    if (has_selection())
+    const auto sk_font = detail::make_sk_font(font);
+    if (!ctx.canvas || !sk_font || !layout_->valid)
     {
-        const int lo = std::min(select_start_, select_end_);
-        const int hi = std::max(select_start_, select_end_);
-        const float sel_left = measure_to(static_cast<std::size_t>(lo));
-        const float sel_right = measure_to(static_cast<std::size_t>(hi));
-
-        SkPaint sel_paint;
-        sel_paint.setColor(SkColorSetARGB(gfx::apply_opacity(80, ctx.opacity),
-                                          74, 159, 255));
-        sel_paint.setAntiAlias(false);
-        ctx.canvas->drawRect(
-            SkRect::MakeLTRB(sel_left, layout.top, sel_right,
-                             layout.top + layout.height),
-            sel_paint);
+        return;
     }
+    const auto& state = *layout_;
+    const auto& layout = state.layout;
+    const auto& display = layout.text();
+    const auto line_count = layout.line_count();
+    const float row_height = line_height();
 
-    const auto preedit = layout_preedit(caret_x_);
-    const float draw_caret_x = preedit.selection_left;
+    SkPaint text_paint;
+    text_paint.setAntiAlias(true);
+    text_paint.setColor(detail::sk_color(*color, ctx.opacity));
+    SkPaint selected_paint = text_paint;
+    selected_paint.setColor(
+        detail::sk_color(*selected_text_color, ctx.opacity));
+    SkPaint selection_paint;
+    selection_paint.setColor(detail::sk_color(*selection_color, ctx.opacity));
 
-    if (!preedit_text_.empty())
-    {
-        SkPaint preedit_paint;
-        preedit_paint.setColor(
-            SkColorSetARGB(gfx::apply_opacity(180, ctx.opacity),
-                           c.r, c.g, c.b));
-        preedit_paint.setAntiAlias(false);
-        preedit_paint.setStrokeWidth(1.0f);
-        ctx.canvas->drawLine(preedit.left, layout.top + layout.height,
-                             preedit.right, layout.top + layout.height,
-                             preedit_paint);
-
-        if (preedit_selection_length_ > 0)
+    const auto draw_runs = [&](std::size_t line, const SkPaint& paint) {
+        const float left = line_left(line);
+        const float baseline = line_top(line) + state.ascent;
+        layout.for_each_run(
+            line, [&](std::size_t start, std::size_t end, float x) {
+                ctx.canvas->drawSimpleText(display.c_str() + start, end - start,
+                                           SkTextEncoding::kUTF8, left + x,
+                                           baseline, *sk_font, paint);
+            });
+    };
+    // Horizontal extent of the display range [first, last) on a line, if the
+    // range touches it. A selected line break adds a narrow block.
+    const auto span_on_line =
+        [&](std::size_t line, std::size_t first,
+            std::size_t last) -> std::optional<std::pair<float, float>> {
+        const auto value = layout.line(line);
+        if (first > value.end || last < value.start)
         {
-            SkPaint selection_paint;
-            selection_paint.setColor(
-                SkColorSetARGB(gfx::apply_opacity(100, ctx.opacity),
-                               74, 159, 255));
-            selection_paint.setAntiAlias(false);
-            ctx.canvas->drawRect(SkRect::MakeLTRB(preedit.selection_left,
-                                                  layout.top,
-                                                  preedit.selection_right,
-                                                  layout.top + layout.height),
-                                 selection_paint);
+            return {};
+        }
+        const auto start = std::max(first, value.start);
+        const auto end = std::min(last, value.end);
+        const bool line_break_selected =
+            last > value.end && !value.wrapped && line + 1 < line_count;
+        if (start == end && !line_break_selected)
+        {
+            return {};
+        }
+        const float left = line_left(line);
+        float right =
+            value.wrapped && end == value.end ? value.width : layout.x_at(end);
+        if (line_break_selected)
+        {
+            right += row_height / 4.0f;
+        }
+        return std::pair{left + layout.x_at(start), left + right};
+    };
+
+    const bool selecting = has_selection() && preedit_text->empty();
+    const auto preedit_start = cursor_byte();
+    const auto preedit_end = preedit_start + preedit_text->size();
+    const auto preedit_selection = preedit_selection_bytes();
+    // Only the lines inside the clip are painted, so long text costs
+    // nothing for the rows scrolled out of view.
+    const auto clip = ctx.canvas->getLocalClipBounds();
+    const auto row_at = [&](float y) {
+        return static_cast<std::size_t>(std::clamp(
+            static_cast<long long>(std::floor((y - line_top(0)) / row_height)),
+            0LL, static_cast<long long>(line_count) - 1));
+    };
+    const auto last_visible = row_at(clip.bottom());
+    for (auto line = row_at(clip.top()); line <= last_visible; ++line)
+    {
+        const float top = line_top(line);
+        draw_runs(line, text_paint);
+
+        if (selecting)
+        {
+            if (const auto span =
+                    span_on_line(line, selection_low(), selection_high()))
+            {
+                const auto area = SkRect::MakeLTRB(
+                    span->first, top, span->second, top + row_height);
+                ctx.canvas->drawRect(area, selection_paint);
+                ctx.canvas->save();
+                ctx.canvas->clipRect(area);
+                draw_runs(line, selected_paint);
+                ctx.canvas->restore();
+            }
+        }
+
+        if (!preedit_text->empty())
+        {
+            if (const auto span =
+                    span_on_line(line, preedit_start, preedit_end))
+            {
+                const float underline = top + row_height - 1.0f;
+                ctx.canvas->drawLine(span->first, underline, span->second,
+                                     underline, text_paint);
+            }
+            if (const auto span =
+                    span_on_line(line, preedit_start + preedit_selection.first,
+                                 preedit_start + preedit_selection.second))
+            {
+                ctx.canvas->drawRect(SkRect::MakeLTRB(span->first, top,
+                                                      span->second,
+                                                      top + row_height),
+                                     selection_paint);
+            }
         }
     }
 
-    const auto str = display_preedit();
-    SkPaint text_paint;
-    text_paint.setColor(SkColorSetARGB(gfx::apply_opacity(c.a, ctx.opacity),
-                                       c.r, c.g, c.b));
-    text_paint.setAntiAlias(true);
-    if (!str.empty())
+    if (caret_painted())
     {
-        ctx.canvas->drawSimpleText(str.c_str(), str.size(),
-                                   SkTextEncoding::kUTF8, 0, layout.baseline,
-                                   skFont, text_paint);
-    }
-
-    if (focus && !read_only && show_caret_)
-    {
-        const float top = layout.top + 2.0f;
-        const float bottom = std::max(
-            top + 1.0f, layout.top + std::ceil(layout.height) - 2.0f);
-
+        const auto caret = caret_rectangle();
         SkPaint caret_paint;
-        caret_paint.setColor(SkColorSetARGB(gfx::apply_opacity(200, ctx.opacity),
-                                            c.r, c.g, c.b));
-        caret_paint.setAntiAlias(false);
-        caret_paint.setStrokeWidth(1.0f);
-        ctx.canvas->drawLine(draw_caret_x, top, draw_caret_x, bottom,
+        caret_paint.setColor(detail::sk_color(*color, ctx.opacity));
+        caret_paint.setStrokeWidth(cursor_width);
+        ctx.canvas->drawLine(caret.x, caret.y + 1.0f, caret.x,
+                             caret.y + std::max(1.0f, caret.height - 1.0f),
                              caret_paint);
     }
 }
 
-void text_edit::on_event(event& ev)
+rect text_edit::caret_rectangle() const
 {
-    if (!enabled)
-        return;
+    const auto display = preedit_text->empty()
+                             ? cursor_byte()
+                             : cursor_byte() + preedit_caret_bytes();
+    return display_rectangle(display);
+}
 
-    if (ev.type == event_type::input_method)
+rect text_edit::byte_rectangle(std::size_t byte) const
+{
+    return display_rectangle(display_offset(byte));
+}
+
+std::size_t text_edit::byte_at(float x, float y) const
+{
+    if (!layout_->valid)
     {
-        if (focus && !read_only)
-        {
-            set_preedit(ev.input_method);
-            ev.input_method.accepted = true;
-        }
-        return;
+        return 0;
     }
+    const auto& layout = layout_->layout;
+    const auto last_line = static_cast<int>(layout.line_count()) - 1;
+    const auto line = static_cast<std::size_t>(std::clamp(
+        static_cast<int>(std::floor((y - line_top(0)) / line_height())), 0,
+        last_line));
+    return source_offset(layout.byte_at(line, x - line_left(line)));
+}
 
-    if (ev.type == event_type::text_input)
-    {
-        if (focus && !read_only)
-        {
-            clear_preedit();
-            insert_text(ev.text_input.text);
-            ev.text_input.accepted = true;
-        }
-        return;
-    }
+std::string text_edit::normalize_assigned_text(std::string value) const
+{
+    return normalize_line_breaks(std::move(value));
+}
 
-    if (ev.type != event_type::pointer ||
-        ev.pointer.type != pointer_event_type::press)
-        return;
+std::string text_edit::prepare_insertion(std::string value,
+                                         std::size_t /*replaced_bytes*/) const
+{
+    return normalize_line_breaks(std::move(value));
+}
 
-    if (!contains_point(ev.pointer.position.x, ev.pointer.position.y))
-        return;
+std::size_t text_edit::cursor_after_assignment() const
+{
+    return 0;
+}
 
-    focus = true;
-    ev.pointer.accepted = true;
-    if (!owner_runtime(*this))
-        return;
+bool text_edit::keyboard_selection_enabled() const
+{
+    return select_by_keyboard;
+}
 
-    // place cursor at click position
-    const auto& text = *value;
-    gfx::font_context f = owner_runtime(*this)->fonts().get(font);
-    if (f.typeface && !text.empty())
-    {
-        const float click_x =
-            map_to_local(ev.pointer.position.x, ev.pointer.position.y).first;
-        std::size_t best = 0;
-        float best_dist = std::abs(click_x);
-        for (std::size_t i = utf8::next_codepoint(text, 0);
-             i <= text.size(); i = utf8::next_codepoint(text, i))
-        {
-            const float w = measure_to(i);
-            const float d = std::abs(click_x - w);
-            if (d < best_dist)
-            {
-                best = i;
-                best_dist = d;
-            }
-            if (i == text.size())
-                break;
-        }
-        const int pos = static_cast<int>(best);
-        select_start_ = select_end_ = pos;
-        cursor_position = static_cast<std::size_t>(pos);
-    }
-    else
-    {
-        const auto sz = text.size();
-        cursor_position = sz;
-        select_start_ = select_end_ = static_cast<int>(sz);
-    }
+void text_edit::select_block_at(std::size_t byte)
+{
+    const auto& value = *text;
+    const auto previous_break =
+        byte == 0 ? std::string::npos : value.rfind('\n', byte - 1);
+    const auto start =
+        previous_break == std::string::npos ? 0 : previous_break + 1;
+    const auto end = std::min(value.find('\n', byte), value.size());
+    set_cursor_bytes(end, start);
 }
 
 bool text_edit::handle_key_press(key_event& ev)
 {
-    const bool shift =
-        (ev.modifiers & key_modifiers::shift) != key_modifiers::none;
     const bool ctrl =
         (ev.modifiers & key_modifiers::control) != key_modifiers::none;
+    const bool extend =
+        (ev.modifiers & key_modifiers::shift) != key_modifiers::none &&
+        keyboard_selection_enabled();
+    const auto page_lines = [&] {
+        return std::max(1, static_cast<int>(visible_height() / line_height()));
+    };
 
     switch (ev.key)
     {
-    case key_code::left:
-        if (ctrl)
-            move_word_left(shift);
-        else if (!shift && has_selection())
-        {
-            const int lo = std::min(select_start_, select_end_);
-            move_cursor(lo, false);
-        }
-        else if (*cursor_position > 0)
-        {
-            const auto prev = utf8::prev_codepoint(*value, *cursor_position);
-            move_cursor(static_cast<int>(prev), shift);
-        }
+    case key_code::up:
+        move_vertically(-1, extend);
         return true;
 
-    case key_code::right:
-        if (ctrl)
-            move_word_right(shift);
-        else if (!shift && has_selection())
-        {
-            const int hi = std::max(select_start_, select_end_);
-            move_cursor(hi, false);
-        }
-        else if (*cursor_position < value->size())
-        {
-            const auto next = utf8::next_codepoint(*value, *cursor_position);
-            move_cursor(static_cast<int>(next), shift);
-        }
+    case key_code::down:
+        move_vertically(1, extend);
+        return true;
+
+    case key_code::page_up:
+        move_vertically(-page_lines(), extend);
+        return true;
+
+    case key_code::page_down:
+        move_vertically(page_lines(), extend);
         return true;
 
     case key_code::home:
-        move_cursor(0, shift);
-        return true;
-
     case key_code::end:
-        move_cursor(static_cast<int>(value->size()), shift);
-        return true;
-
-    case key_code::backspace:
-        if (read_only)
+    {
+        if (ctrl || !layout_->valid)
+        {
+            move_cursor(ev.key == key_code::home ? 0 : text->size(), extend);
             return true;
-        if (has_selection())
-        {
-            push_undo();
-            delete_selection();
         }
-        else if (*cursor_position > 0)
+        const auto& layout = layout_->layout;
+        const auto line =
+            layout.line(layout.line_at(display_offset(cursor_byte())));
+        auto target = ev.key == key_code::home ? line.start : line.end;
+        if (ev.key == key_code::end && line.wrapped && target > line.start)
         {
-            push_undo();
-            const auto pos = *cursor_position;
-            const auto prev = utf8::prev_codepoint(*value, pos);
-            auto text = value.get();
-            text.erase(prev, pos - prev);
-            value = std::move(text);
-            const int new_pos = static_cast<int>(prev);
-            select_start_ = select_end_ = new_pos;
-            cursor_position = static_cast<std::size_t>(new_pos);
+            target = utf8::prev_codepoint(layout.text(), target);
         }
+        move_cursor(source_offset(target), extend);
         return true;
-
-    case key_code::delete_key:
-        if (read_only)
-            return true;
-        if (has_selection())
-        {
-            push_undo();
-            delete_selection();
-        }
-        else if (*cursor_position < value->size())
-        {
-            push_undo();
-            const auto pos = *cursor_position;
-            const auto next = utf8::next_codepoint(*value, pos);
-            auto text = value.get();
-            text.erase(pos, next - pos);
-            value = std::move(text);
-        }
-        return true;
+    }
 
     case key_code::return_key:
     case key_code::return2:
     case key_code::keypad_enter:
-        editing_finished();
+        if (read_only)
+        {
+            return false;
+        }
+        insert_user_text("\n");
         return true;
 
-    case key_code::a:
-        if (ctrl)
+    case key_code::tab:
+        if (read_only || ctrl)
         {
-            select_all();
-            return true;
+            return false;
         }
-        break;
-
-    case key_code::c:
-        if (ctrl)
-        {
-            copy();
-            return true;
-        }
-        break;
-
-    case key_code::x:
-        if (ctrl)
-        {
-            cut();
-            return true;
-        }
-        break;
-
-    case key_code::v:
-        if (ctrl)
-        {
-            paste();
-            return true;
-        }
-        break;
-
-    case key_code::z:
-        if (ctrl && shift)
-        {
-            redo();
-            return true;
-        }
-        if (ctrl)
-        {
-            undo();
-            return true;
-        }
-        break;
+        insert_user_text("\t");
+        return true;
 
     default:
+        return text_editor::handle_key_press(ev);
+    }
+}
+
+float text_edit::visible_height() const
+{
+    return static_cast<float>(*height - *top_padding - *bottom_padding);
+}
+
+void text_edit::move_vertically(int lines, bool extend_selection)
+{
+    if (!layout_->valid)
+    {
+        return;
+    }
+    const auto& layout = layout_->layout;
+    const auto display = display_offset(cursor_byte());
+    const auto line = layout.line_at(display);
+    const float x = has_preferred_x_ && preferred_x_cursor_ == cursor_byte()
+                        ? preferred_x_
+                        : line_left(line) + layout.x_at(display);
+
+    const auto target_line = static_cast<long long>(line) + lines;
+    std::size_t target{};
+    if (target_line < 0)
+    {
+        target = 0;
+    }
+    else if (target_line >= static_cast<long long>(layout.line_count()))
+    {
+        target = text->size();
+    }
+    else
+    {
+        const auto row = static_cast<std::size_t>(target_line);
+        target = source_offset(layout.byte_at(row, x - line_left(row)));
+    }
+    move_cursor(target, extend_selection);
+    preferred_x_ = x;
+    preferred_x_cursor_ = cursor_byte();
+    has_preferred_x_ = true;
+}
+
+std::size_t text_edit::display_offset(std::size_t byte) const
+{
+    if (preedit_text->empty() || byte < cursor_byte())
+    {
+        return byte;
+    }
+    return byte + preedit_text->size();
+}
+
+std::size_t text_edit::source_offset(std::size_t display) const
+{
+    const auto cursor = cursor_byte();
+    const auto composed = preedit_text->size();
+    if (display <= cursor)
+    {
+        return display;
+    }
+    if (display < cursor + composed)
+    {
+        return cursor;
+    }
+    return display - composed;
+}
+
+rect text_edit::display_rectangle(std::size_t display) const
+{
+    if (!layout_->valid)
+    {
+        return {static_cast<float>(*left_padding),
+                static_cast<float>(*top_padding), cursor_width, 0};
+    }
+    const auto& layout = layout_->layout;
+    const auto line = layout.line_at(display);
+    return {line_left(line) + layout.x_at(display), line_top(line),
+            cursor_width, line_height()};
+}
+
+float text_edit::line_left(std::size_t line) const
+{
+    const float available =
+        static_cast<float>(*width - *left_padding - *right_padding);
+    const float used = layout_->layout.line(line).width;
+    float offset = 0;
+    switch (*horizontal_alignment)
+    {
+    case align_right:
+        offset = available - used - cursor_width;
+        break;
+    case align_hcenter:
+        offset = (available - used) / 2.0f;
+        break;
+    case align_left:
         break;
     }
-
-    return false;
+    return static_cast<float>(*left_padding) + offset;
 }
 
-void text_edit::insert_text(const std::string& text)
+float text_edit::line_top(std::size_t line) const
 {
-    if (read_only)
-        return;
-
-    const std::string safe = utf8::sanitize(text);
-    if (safe.empty())
-        return;
-
-    push_undo();
-
-    auto current = value.get();
-    if (has_selection())
+    const float available =
+        static_cast<float>(*height - *top_padding - *bottom_padding);
+    const float used = static_cast<float>(*content_height);
+    float offset = 0;
+    switch (*vertical_alignment)
     {
-        const int lo = std::min(select_start_, select_end_);
-        const int hi = std::max(select_start_, select_end_);
-        current.erase(static_cast<std::size_t>(lo),
-                      static_cast<std::size_t>(hi - lo));
-        current.insert(static_cast<std::size_t>(lo), safe);
-        value = std::move(current);
-        const int new_pos = lo + static_cast<int>(safe.size());
-        select_start_ = select_end_ = new_pos;
-        cursor_position = static_cast<std::size_t>(new_pos);
+    case align_bottom:
+        offset = available - used;
+        break;
+    case align_vcenter:
+        offset = (available - used) / 2.0f;
+        break;
+    case align_top:
+        break;
     }
-    else
-    {
-        const auto pos = *cursor_position;
-        current.insert(pos, safe);
-        value = std::move(current);
-        const int new_pos =
-            static_cast<int>(pos) + static_cast<int>(safe.size());
-        select_start_ = select_end_ = new_pos;
-        cursor_position = static_cast<std::size_t>(new_pos);
-    }
+    return static_cast<float>(*top_padding) + offset +
+           static_cast<float>(line) * line_height();
 }
 
-void text_edit::delete_selection()
+float text_edit::line_height() const
 {
-    if (!has_selection())
-        return;
-
-    const int lo = std::min(select_start_, select_end_);
-    const int hi = std::max(select_start_, select_end_);
-    auto text = value.get();
-    text.erase(static_cast<std::size_t>(lo),
-               static_cast<std::size_t>(hi - lo));
-    value = std::move(text);
-    select_start_ = select_end_ = lo;
-    cursor_position = static_cast<std::size_t>(lo);
-}
-
-void text_edit::cut()
-{
-    if (read_only || !has_selection())
-        return;
-    if (echo_mode == normal_echo)
-        copy();
-    push_undo();
-    delete_selection();
-}
-
-void text_edit::copy()
-{
-    if (echo_mode == password_echo || !has_selection())
-        return;
-    const int lo = std::min(select_start_, select_end_);
-    const int hi = std::max(select_start_, select_end_);
-    const auto& text = *value;
-    std::string sel = text.substr(static_cast<std::size_t>(lo),
-                                  static_cast<std::size_t>(hi - lo));
-    if (auto* owner = scene())
-        owner->set_clipboard_text(sel);
-}
-
-void text_edit::paste()
-{
-    if (read_only)
-        return;
-    auto* owner = scene();
-    if (!owner)
-        return;
-    std::string text = owner->clipboard_text();
-    if (text.empty())
-        return;
-    // strip newlines for single-line input
-    std::erase_if(text, [](char c) { return c == '\n' || c == '\r'; });
-    insert_text(text);
-}
-
-void text_edit::push_undo()
-{
-    undo_stack_.push_back({value.get(), static_cast<int>(*cursor_position),
-                           select_start_, select_end_});
-    redo_stack_.clear();
-}
-
-void text_edit::undo()
-{
-    if (undo_stack_.empty())
-        return;
-    redo_stack_.push_back({value.get(), static_cast<int>(*cursor_position),
-                           select_start_, select_end_});
-    auto st = std::move(undo_stack_.back());
-    undo_stack_.pop_back();
-    value = std::move(st.text);
-    select_start_ = st.sel_start;
-    select_end_ = st.sel_end;
-    cursor_position = static_cast<std::size_t>(st.cursor);
-}
-
-void text_edit::redo()
-{
-    if (redo_stack_.empty())
-        return;
-    undo_stack_.push_back({value.get(), static_cast<int>(*cursor_position),
-                           select_start_, select_end_});
-    auto st = std::move(redo_stack_.back());
-    redo_stack_.pop_back();
-    value = std::move(st.text);
-    select_start_ = st.sel_start;
-    select_end_ = st.sel_end;
-    cursor_position = static_cast<std::size_t>(st.cursor);
-}
-
-void text_edit::move_cursor(int pos, bool extend_selection)
-{
-    pos = std::clamp(pos, 0, static_cast<int>(value->size()));
-    if (extend_selection)
-    {
-        select_end_ = pos;
-    }
-    else
-    {
-        select_start_ = select_end_ = pos;
-    }
-    cursor_position = static_cast<std::size_t>(pos);
-}
-
-void text_edit::move_word_left(bool extend_selection)
-{
-    const auto& text = *value;
-    std::size_t pos = *cursor_position;
-    if (pos == 0)
-        return;
-    // step back one code point
-    pos = utf8::prev_codepoint(text, pos);
-    // skip non-word code points
-    while (pos > 0 && !utf8::is_word_codepoint(utf8::decode_codepoint(text, pos)))
-        pos = utf8::prev_codepoint(text, pos);
-    // skip word code points
-    while (pos > 0 &&
-           utf8::is_word_codepoint(utf8::decode_codepoint(text, utf8::prev_codepoint(text, pos))))
-        pos = utf8::prev_codepoint(text, pos);
-    move_cursor(static_cast<int>(pos), extend_selection);
-}
-
-void text_edit::move_word_right(bool extend_selection)
-{
-    const auto& text = *value;
-    std::size_t pos = *cursor_position;
-    const auto sz = text.size();
-    if (pos >= sz)
-        return;
-    // skip word code points
-    while (pos < sz && utf8::is_word_codepoint(utf8::decode_codepoint(text, pos)))
-        pos = utf8::next_codepoint(text, pos);
-    // skip non-word code points
-    while (pos < sz && !utf8::is_word_codepoint(utf8::decode_codepoint(text, pos)))
-        pos = utf8::next_codepoint(text, pos);
-    move_cursor(static_cast<int>(pos), extend_selection);
-}
-
-std::string text_edit::display_text() const
-{
-    return display_to(value->size());
-}
-void text_edit::set_preedit(const input_method_event& event)
-{
-    preedit_text_ = utf8::sanitize(event.composition);
-    int codepoints{};
-    for (std::size_t offset{}; offset < preedit_text_.size(); ++codepoints)
-        offset = utf8::next_codepoint(preedit_text_, offset);
-
-    preedit_selection_start_ =
-        event.selection_start < 0
-            ? codepoints
-            : std::clamp(event.selection_start, 0, codepoints);
-    preedit_selection_length_ =
-        event.selection_length < 0
-            ? 0
-            : std::clamp(event.selection_length, 0,
-                         codepoints - preedit_selection_start_);
-    show_caret_ = true;
-    recalculate_size();
-}
-
-void text_edit::clear_preedit()
-{
-    if (preedit_text_.empty() && preedit_selection_start_ == 0 &&
-        preedit_selection_length_ == 0)
-        return;
-    preedit_text_.clear();
-    preedit_selection_start_ = 0;
-    preedit_selection_length_ = 0;
-    recalculate_size();
-}
-
-std::string text_edit::display_preedit() const
-{
-    if (preedit_text_.empty())
-        return display_text();
-
-    std::string composition = preedit_text_;
-    if (echo_mode == password_echo)
-    {
-        const std::string mask = password_character->empty()
-                                     ? std::string{"•"}
-                                     : *password_character;
-        composition.clear();
-        for (std::size_t offset{}; offset < preedit_text_.size();)
-        {
-            offset = utf8::next_codepoint(preedit_text_, offset);
-            composition += mask;
-        }
-    }
-
-    const auto cursor =
-        std::min(*cursor_position, value->size());
-    const auto prefix = display_to(cursor);
-    const auto committed = display_text();
-    return prefix + composition + committed.substr(prefix.size());
-}
-
-text_edit::preedit_layout text_edit::layout_preedit(float left) const
-{
-    preedit_layout result{left, left, left, left};
-    auto* services = owner_runtime(*this);
-    if (preedit_text_.empty() || !services)
-    {
-        return result;
-    }
-    const auto font_context = services->fonts().get(font);
-    if (!font_context.typeface)
-    {
-        return result;
-    }
-
-    std::string composition = preedit_text_;
-    if (echo_mode == password_echo)
-    {
-        const auto cursor = std::min(*cursor_position, value->size());
-        const auto full = display_preedit();
-        composition = full.substr(display_to(cursor).size(),
-                                  full.size() - display_text().size());
-    }
-    const SkFont sk_font(sk_ref_sp(font_context.typeface), font_context.size);
-    const auto width_to = [&](int codepoints) {
-        const auto bytes = byte_offset_for_codepoint(composition, codepoints);
-        return bytes == 0
-                   ? left
-                   : left + sk_font.measureText(composition.c_str(), bytes,
-                                                SkTextEncoding::kUTF8);
-    };
-    result.selection_left = width_to(preedit_selection_start_);
-    result.selection_right =
-        width_to(preedit_selection_start_ + preedit_selection_length_);
-    result.right = width_to(std::numeric_limits<int>::max());
-    return result;
-}
-
-rect text_edit::input_method_cursor_rectangle() const
-{
-    const auto cursor = std::min(*cursor_position, value->size());
-    const auto caret_x = layout_preedit(measure_to(cursor)).selection_left;
-    const auto top = std::max(
-        0.0f, (static_cast<float>(*height) - static_cast<float>(text_height_)) /
-                  2.0f);
-    const auto position = map_to_scene(caret_x, top);
-    return {position.first, position.second, 1.0f,
-            std::max(1.0f, static_cast<float>(text_height_))};
-}
-
-std::optional<rect> text_edit::input_method_area() const
-{
-    if (!focus)
-        return {};
-    return input_method_cursor_rectangle();
-}
-
-std::string text_edit::display_to(std::size_t source_bytes) const
-{
-    const auto& source = *value;
-    source_bytes = std::min(source_bytes, source.size());
-    if (echo_mode == normal_echo)
-        return source.substr(0, source_bytes);
-
-    const std::string mask = password_character->empty()
-        ? std::string{"•"}
-        : *password_character;
-    std::string result;
-    std::size_t pos = 0;
-    while (pos < source_bytes)
-    {
-        const std::size_t next = utf8::next_codepoint(source, pos);
-        if (next > source_bytes || next == pos)
-            break;
-        result += mask;
-        pos = next;
-    }
-    return result;
-}
-
-float text_edit::measure_to(std::size_t pos) const
-{
-    if (!owner_runtime(*this))
-        return 0.0f;
-    const auto str = display_to(pos);
-    if (str.empty())
-        return 0.0f;
-    gfx::font_context f = owner_runtime(*this)->fonts().get(font);
-    if (!f.typeface)
-        return 0.0f;
-    SkFont skFont(sk_ref_sp(f.typeface), f.size);
-    return skFont.measureText(str.c_str(), str.size(),
-                              SkTextEncoding::kUTF8);
-}
-
-void text_edit::recalculate_caret()
-{
-    caret_x_ = static_cast<unit>(
-        measure_to(std::min(*cursor_position, value->size())));
-    caret_dirty_ = false;
-}
-
-void text_edit::recalculate_size()
-{
-    if (!owner_runtime(*this))
-    {
-        text_width_ = text_height_ = caret_x_ = {};
-        implicit_width = implicit_height = {};
-        caret_dirty_ = false;
-        return;
-    }
-    gfx::font_context f = owner_runtime(*this)->fonts().get(font);
-    if (!f.typeface)
-    {
-        text_width_ = text_height_ = caret_x_ = {};
-        implicit_width = implicit_height = {};
-        caret_dirty_ = false;
-        return;
-    }
-
-    const auto str = display_preedit();
-    SkFont skFont(sk_ref_sp(f.typeface), f.size);
-    SkFontMetrics metrics{};
-    skFont.getMetrics(&metrics);
-
-    const float measured = str.empty()
-        ? 0.0f
-        : skFont.measureText(str.c_str(), str.size(), SkTextEncoding::kUTF8);
-
-    text_width_ = static_cast<unit>(measured);
-    text_height_ = static_cast<unit>(metrics.fDescent - metrics.fAscent);
-    implicit_width = text_width_;
-    implicit_height = text_height_;
-
-    caret_x_ = static_cast<unit>(measure_to(
-        std::min(*cursor_position, value->size())));
-    caret_dirty_ = false;
-    redraw();
-}
-
-void text_edit::start_caret_blink()
-{
-    show_caret_ = true;
-    if (caret_timer_)
-        caret_timer_->start();
-}
-
-void text_edit::stop_caret_blink()
-{
-    if (caret_timer_)
-        caret_timer_->stop();
-    show_caret_ = true;
+    return layout_->line_height;
 }
 
 } // namespace circle

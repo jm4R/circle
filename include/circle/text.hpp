@@ -16,6 +16,8 @@ public:
     {
         no_wrap,
         word_wrap,
+        wrap_anywhere,
+        wrap,
     };
 
 public: /*properties*/

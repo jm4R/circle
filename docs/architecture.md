@@ -91,6 +91,7 @@ object
 │   ├── glow
 │   ├── inner_shadow
 │   ├── text
+│   ├── text_input
 │   ├── text_edit
 │   ├── image
 │   ├── border_image
@@ -120,8 +121,8 @@ QML-shaped attached metadata accessor `layout()`
 
 `width` / `height` fall back to `implicit_width` / `implicit_height` when not
 explicitly assigned, mirroring QML. Items that know their natural size
-(`text`, `text_edit`, `image`, positioners) set the implicit size; assigning
-`width` / `height` explicitly breaks the fallback.
+(`text`, `text_input`, `text_edit`, `image`, positioners) set the implicit
+size; assigning `width` / `height` explicitly breaks the fallback.
 
 **Signals:** `key_pressed(key_event&)`, `key_released(key_event&)`,
 `visual_changed()` (subtree presentation/content changes, used by effect sources).
@@ -308,7 +309,7 @@ instead of walking accumulated absolute coordinates:
 - `map_to_local(device_x, device_y)` — public; walks up the `parent` chain,
   composing `to_local`/`to_children_space` at every level, so any item can
   convert a raw device/window-space point (e.g. from an `SDL_Event`) into its
-  own local coordinates. Used by `text_edit` (click → cursor index) and
+  own local coordinates. Used by `text_input` (click → cursor index) and
   `scroll_bar` (drag thumb) instead of manual pixel arithmetic.
 - `find_mouse_target()` recurses top-down using the same two primitives, so a
   single tree walk correctly accounts for every ancestor's scale, rotation, origin, and
@@ -454,44 +455,112 @@ Text label. `\n` in `value` starts a new line regardless of `wrap_mode`.
 | `value` | `string` | text content |
 | `color` | `color` | text color |
 | `font` | `font` | font settings |
-| `wrap_mode` | `wrap_mode_t` | `no_wrap` (default) or `word_wrap` |
+| `wrap_mode` | `wrap_mode_t` | `no_wrap` (default), `word_wrap`, `wrap_anywhere` or `wrap` |
 
 Text measures itself from font metrics and publishes the result as
 `implicit_width` / `implicit_height`. Measuring is **synchronous**: it runs
 immediately from the `value` / `font` / `wrap_mode` change handlers (and from
-`width`'s, when `wrap_mode == word_wrap`), not deferred to `polish()`. It only
+`width`'s, when wrapping), not deferred to `polish()`. It only
 needs the current `runtime::fonts()`, not the render context, so there is nothing to
 gain from deferring it, and the size is always current when read back.
 
 `word_wrap` packs whole words onto a line against the current `width`,
-breaking only at spaces; a single word wider than `width` overflows rather
-than being split (matching Qt Quick's `Text.WordWrap`). `width` itself
+breaking after spaces and tabs; a single word wider than `width` overflows
+rather than being split (matching Qt Quick's `Text.WordWrap`).
+`wrap_anywhere` breaks at any code point, and `wrap` prefers word boundaries
+but splits a word that does not fit on its own line. Line breaking is shared
+with `text_edit` (`src/private/text_layout.*`) and positions glyphs with their
+font advances, exactly as `drawSimpleText` does. `width` itself
 defaults to `implicit_width` (the unwrapped natural width), so wrapping only
 takes effect once something constrains `width` below that — an anchor or an
 explicit assignment.
 
-### `text_edit`
+### Editable text: `text_input` and `text_edit`
 
-Minimal single-line editable text item.
+`text_input` (QML `TextInput`) is a single-line editor and `text_edit` (QML
+`TextEdit`, plain text only) a multi-line one. Both derive from
+`detail::text_editor`, which holds the members the two QML types share and
+the whole editing model — selection, undo/redo, clipboard, input-method
+preedit, caret blinking and pointer selection. The derived items provide the
+layout, hit-testing and painting through protected virtual hooks. All text
+positions — `cursor_position`, `selection_start`/`selection_end`, `length`
+and the position arguments of the methods — count UTF-16 code units like
+QML; internally the text stays UTF-8 and positions inside a code point snap
+to its start.
+
+Shared properties:
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `value` | `string` | text content |
-| `color` | `color` | text color |
+| `text` | `string` | content; assigning it clears undo history |
+| `color`, `selection_color`, `selected_text_color` | `color` | QML defaults: black, highlight blue, white |
 | `font` | `font` | font settings |
-| `cursor_position` | `size_t` | insertion cursor index |
-| `read_only` | `bool` | disables editing when `true` |
+| `cursor_position` | `int` | assigning it clears the selection |
+| `cursor_visible` | `bool` | follows focus unless read-only |
+| `read_only` | `bool` | forbids user edits; selection and copying still work |
+| `horizontal_alignment`, `vertical_alignment` | enums | `align_left`, `align_top` by default |
+| `select_by_mouse`, `mouse_selection_mode` | `bool`, enum | drag selection by characters or words |
+| `persistent_selection` | `bool` | keeps the selection after focus loss |
+| `active_focus_on_press` | `bool` | a press gives focus |
+| `padding`, `top/left/right/bottom_padding` | `unit` | `padding` assigns all four sides |
 
-**Signal:** `editing_finished` — emitted on Enter
+Shared read-only observable properties: `length`, `selection_start`,
+`selection_end`, `selected_text`, `cursor_rectangle` (local coordinates),
+`content_width`, `content_height`, `can_undo`, `can_redo`, `can_paste`
+(refreshed on focus and after own clipboard writes, because Circle has no
+clipboard change notification), `input_method_composing` and
+`preedit_text`.
 
-Supports mouse focus, caret rendering, left/right/home/end navigation,
-backspace/delete, and basic ASCII text entry. Single-line: pasted/typed
-newlines are stripped, and there is no `wrap_mode`.
+Shared methods: `clear`, `copy`, `cut`, `paste`, `undo`, `redo`, `deselect`,
+`select`, `select_all`, `select_word`, `get_text`, `insert`, `remove`,
+`move_cursor_selection`, `position_at` and `position_to_rectangle`.
+`editing_finished` is emitted on focus loss. `text_edited`, where present, is
+only emitted for user edits (typing, deleting, cut/paste/undo keys), never
+for property assignment or editing methods.
 
-Like `text`, it publishes its measured size as `implicit_width` /
-`implicit_height`, synchronously from the `value` / `font` change handler.
-Caret position, in contrast, stays a `draw()`-time recalculation — it is purely
-visual and has no consumer that needs it outside rendering.
+A press positions the cursor; with `select_by_mouse` a drag selects, Shift
+extends, and `pointer_event::click_count` (the platform's double-click
+detection) selects a word on a double press. Undo and redo record each edit
+as the replaced byte range rather than a copy of the text, and UTF-16
+positions come from a lazily rebuilt per-4-KiB index, so neither grows with
+the document size per keystroke. Observers of `cursor_position` and the selection
+run on every pointer move while dragging a selection, so they should not scan
+the text: the selection length in UTF-16 units is
+`selection_end - selection_start`, and `get_text()` extracts a range without a
+full scan. Both publish their measured size
+(content plus padding) as `implicit_width` / `implicit_height` synchronously
+from their change handlers.
+
+`text_input` adds `echo_mode` (`normal`, `no_echo`, `password`,
+`password_echo_on_edit`), `password_character` (its first character masks
+each code point), `maximum_length` (`32767`; truncates assigned and typed
+text), `auto_scroll` (keeps the cursor visible and clips overflowing text),
+read-only `display_text` (including preedit), `ensure_visible()`, and the
+`accepted` and `text_edited` signals. Enter emits `accepted` and
+`editing_finished`; the key event itself stays unaccepted and propagates to
+ancestors, as in QML. Assigning `text` moves the cursor to the end, a triple
+press selects everything, and masked text cannot be copied or cut; word
+navigation treats it as a single word. Validators, input masks, `wrap_mode`,
+overwrite mode, cursor delegates and input-method hints are not implemented.
+
+`text_edit` adds `wrap_mode` (`no_wrap` by default, `word_wrap`,
+`wrap_anywhere`, `wrap`), `tab_stop_distance` (`80`), `select_by_keyboard`
+(`true`), read-only `line_count` and `append()`. Enter inserts a line break
+and Tab a tab character unless read-only; Up/Down keep the preferred column,
+Page Up/Down move by the visible height, Home/End work on the visual line and
+with Ctrl on the whole text. Assigning `text` moves the cursor to the start
+and normalizes CR/CRLF line breaks, and a triple press selects the paragraph.
+`implicit_width` is the unwrapped natural width; wrapping follows `width`
+minus the horizontal padding. The layout is kept per paragraph: after an edit
+`text_layout::update()` compares the new text with the previous one and lays
+out again only the paragraphs between the first and last changed byte, and
+painting skips the lines outside the canvas clip. With 1 MB of text in a
+`scroll_area`, a keystroke costs about a millisecond in a release build and a
+frame well under one. Rich text (`text_format`, links, HTML),
+`text_margin`, overwrite mode, cursor delegates and QML `TextEdit.flickable`
+integration are not implemented; scroll a `text_edit` by placing it in a
+`flickable` or `scroll_area`, or use `text_area`, which a `scroll_area` keeps
+scrolled to the cursor.
 
 ### `image`
 
@@ -547,7 +616,17 @@ Invisible hit-testing overlay. Overlaps any item and captures mouse events.
 | `pressed` | `bool` | any button is down |
 | `contains_press` | `bool` | button was pressed inside and not yet released |
 
-**Signal:** `clicked` — emitted on button-up inside the area
+**Signals:**
+- `pressed_changed(mouse_event&)` — QML `MouseArea.pressed(mouse)`, renamed
+  because it collides with the `pressed` property (see "Signals that share a
+  name with a property"). It is emitted for a press inside the area before
+  `pressed` changes, with local coordinates; setting `accepted = false` leaves
+  the area unpressed and ignores the rest of that press, so no click follows.
+- `clicked` — emitted on button-up inside the area
+
+`mouse_event` (in `circle/event.hpp`) is the native QML `MouseEvent`: local
+`x`/`y`, `button`, `buttons`, `modifiers`, `was_held` and `accepted` (default
+`true`). QML's `flags` and deprecated `source` are not provided.
 
 ---
 
@@ -811,8 +890,8 @@ Two guards protect that contract from itself:
 
 `positioner` is the one item type that measures itself in `polish()`, copying
 `children_width`/`children_height` into `implicit_width`/`implicit_height`
-rather than binding to them reactively. `text`/`text_edit` measure
-synchronously instead (see their sections above) — deferring bought them
+rather than binding to them reactively. `text`/`text_input`/`text_edit`
+measure synchronously instead (see their sections above) — deferring bought them
 nothing, since measuring only needs the current `runtime::fonts()`, not the render
 context.
 
@@ -825,8 +904,8 @@ overflows. Copying once per polish pass, after `cleanup_children()`, breaks
 both problems at the frame boundary instead.
 
 Either way, a positioner still sees its children's *final* size before it
-runs: synchronous measurers (`text`, `text_edit`) are already final by the
-time anything polishes at all, and `polish_tree()` walks children before
+runs: synchronous measurers (`text`, `text_input`, `text_edit`) are already
+final by the time anything polishes at all, and `polish_tree()` walks children before
 parents — so a *nested* positioner's own `polish()` (and thus its implicit
 size) is settled before the outer one reads `children_width`/
 `children_height`, regardless of nesting depth.
@@ -1081,7 +1160,11 @@ Logical host of an item tree, independent of any platform window
 Items find their scene through the parent chain (`item::scene()`);
 `item::window()` returns `scene()->as_window()` and is `nullptr` offscreen.
 Moving or detaching a subtree clears focus, hover, item grabs and pointer-handler
-grabs still registered in the old scene.
+grabs still registered in the old scene. Conversely, `focus = true` assigned
+while an item is outside any scene is adopted when its subtree enters one: the
+last such item in tree order becomes the scene's focus item and receives
+`item::on_focus_adopted()` (text editors start text input there), because
+`focus` itself does not change at that moment.
 
 ```mermaid
 classDiagram
@@ -1594,8 +1677,6 @@ item
 │   │   ├── button / check_box / radio_button / switch_control
 │   │   ├── menu_item
 │   │   └── tab_button
-│   ├── text_field
-│   │   └── password_field
 │   ├── slider / progress_bar / scroll_indicator / scroll_bar
 │   ├── spin_box / double_spin_box / combo_box
 │   ├── separator / group_box / tab_bar / stack_view
@@ -1603,8 +1684,13 @@ item
 │       ├── menu
 │       ├── tool_tip
 │       └── dialog
-└── text
-    └── label
+├── text
+│   └── label
+├── text_input
+│   └── text_field            — through detail::text_control<text_input>
+│       └── password_field
+└── text_edit
+    └── text_area             — through detail::text_control<text_edit>
 ```
 
 `control::hovered` and `control::pressed` are reactive presentation states.
@@ -1624,12 +1710,35 @@ retain legible text without hard-coded foreground colors.
 `radio_button` never toggles itself off and clears sibling radio buttons in
 the same `group`; the empty group is the default sibling group.
 
-`text_field` exposes `text`, `placeholder_text`, `read_only`, and
-`editing_finished`. It owns a `text_edit`; `editor()` exposes that child for
-advanced cursor and selection operations. Text and read-only state are
-synchronized in both directions. `password_field` adds a reveal action and
-uses `text_edit::password_echo`, which masks Unicode code points without
-changing source byte offsets and prevents copying plaintext selections.
+`text_field` derives from `text_input` and `text_area` from `text_edit`, as
+QML `TextField` derives from `TextInput` and `TextArea` from `TextEdit`, so the
+complete editor surface is available directly. Both go through
+`detail::text_control<Editor>`, which adds the members the two controls
+share — `placeholder_text`, `placeholder_text_color`, `hover_enabled` and
+read-only `hovered` — and paints the themed background and the placeholder.
+As in the QML Basic style, the background keeps the theme's `surface` color
+on hover and press; only the border changes, to mark focus.
+The editor's `color`, selection colors, placeholder color, font pixel size and
+padding follow the window theme until they are assigned explicitly. The
+placeholder starts where the first character would and stays visible while
+focused, as in the QML Basic style. The implicit size is the larger of the
+background (180 or 220 × `control_height` for the fields, 200 × `control_height`
+for `text_area`) and the content plus padding. `text_field` centers its line
+vertically; `text_area` keeps QML's top alignment and adds the theme's
+`item_spacing` as vertical padding. The QML `pressed`, `released` and
+`press_and_hold` signals, `focus_reason` and replaceable backgrounds are not
+implemented.
+
+A `text_area` added with `scroll_area::add_content()` is attached to the area
+the way a QML `ScrollView` attaches its `TextArea` through `TextArea.flickable`:
+its width follows the viewport (or its implicit width when not wrapping, so
+long lines scroll horizontally), its height is at least the viewport height,
+the scroll position follows `cursor_rectangle`, the background stays fixed
+over the viewport, and Page Up/Down move by the viewport height. Circle has no
+attached properties yet, so this only happens through `scroll_area`; a
+`text_area` inside a plain `flickable` is not attached.
+`password_field` adds a reveal action, switches `echo_mode` between `password`
+and `normal`, and reserves right padding for its button.
 
 `slider` and `progress_bar` use `from`, `to`, and `value`, including reversed
 ranges. Both clamp values into the range. ProgressBar publishes read-only
@@ -1703,6 +1812,11 @@ member.
 The unambiguous corrections already applied are:
 
 - `text_field::text` replaces the former `value` property;
+- the former single-line `text_edit` is `text_input`, with the QML TextInput
+  member names, UTF-16 positions, read-only observable state and the
+  `accepted`, `editing_finished` and `text_edited` signals; `text_field`
+  derives from it instead of wrapping it, and `text_edit` is now the
+  multi-line QML TextEdit counterpart;
 - `abstract_button::toggled()`, `spin_box::value_modified()`, and
   `double_spin_box::value_modified()` have no payload, and `toggled()` is emitted
   only for an interactive state transition;
@@ -1711,6 +1825,36 @@ The unambiguous corrections already applied are:
 - activation is reported by `menu_item::triggered()`, not by an indexed signal
   on `menu`;
 - `tool_tip` uses signed timing properties, QML defaults, and provides `show()`.
+
+#### Signals that share a name with a property
+
+C++ cannot declare two members with the same name, so a QML signal named like
+a property of the same type needs a native rule. Circle applies two rules, in
+this order, and only where such a collision exists; every other signal keeps
+its QML name:
+
+1. **A signal equivalent to a property change is not added.** When the QML
+   signal is emitted exactly when a property changes (to a known value), the
+   property's `value_changed()` already is that signal, so no separate member
+   exists. The same holds for every QML `<name>Changed` notification signal: it
+   is always `<name>.value_changed()`.
+2. **Any other colliding signal gets the `_changed` suffix.** When the signal
+   carries information the property change does not (a payload, an
+   accept/ignore decision, or emission at a different moment), the property
+   keeps the QML name and the signal is named `<name>_changed`. Because of
+   rule 1, a `<name>_changed` member therefore always stands for the colliding
+   QML signal `<name>(...)`, never for the `<name>Changed` notification.
+
+| QML member | Circle | Rule |
+|---|---|---|
+| `Popup.opened` property + `opened()` | `popup::opened` and `opened.value_changed()` (true) | 1: `opened()` is emitted when `opened` becomes true; the former `popup::shown` signal was removed |
+| `AbstractButton.pressed` property + `pressed()` | `pressed` and `pressed.value_changed()` (true) | 1: the read-only `pressed` only changes on interactive presses |
+| `TapHandler.tapCount` + `tapCountChanged()` | `tap_handler::tap_count.value_changed()` | 1: the former `tap_count_changed` signal was removed |
+| `MouseArea.pressed` property + `pressed(MouseEvent)` | `mouse_area::pressed` and `pressed_changed(mouse_event&)` | 2: the signal carries the event and its `accepted` flag |
+
+`popup::closed` stays: it is not a collision, and QML emits it after the exit
+transition rather than when `opened` changes. Circle has no popup transitions
+yet, so today it coincides with `opened` becoming false.
 
 The remaining differences are intentionally not frozen as API. They require the
 following architectural work before the affected controls can be called
@@ -1727,23 +1871,22 @@ QML-compatible:
    state ownership out of public writable properties; `pressed` must only appear
    on controls that define it in QML, not on every `control`.
 
-2. **C++ type/member name collisions.** QML `Text` and `TextEdit` both expose a
-   `text` property, but C++ cannot declare a member with the same name as its
-   class. The preferred migration is to rename the implementation classes
-   (`text_item`, `text_edit_item`) and retain `text` and `text_edit` as public type
-   aliases. This permits a real `text` property without changing the spelling of
-   the public type. Until that migration, `text::value`, `text_edit::value`, and
-   consequently `label` remain known incompatibilities.
+2. **C++ type/member name collisions.** QML `Text` exposes a `text` property,
+   but C++ cannot declare a data member with the same name as its own class.
+   The preferred migration is to rename the implementation class (`text_item`)
+   and retain `text` as a public type alias. This permits a real `text`
+   property without changing the spelling of the public type. Until that
+   migration, `text::value` and consequently `label` remain known
+   incompatibilities. Other classes may declare a `text` member freely, as
+   `text_input` and `text_field` do.
 
-3. **Properties and signals sharing a QML name.** QML Popup has both the
-   `opened` property and `opened()` signal; AbstractButton similarly combines
-   pressed state with `pressed()`. Native C++ data members cannot express both
-   names directly. Keep the native property observable through `value_changed()`
-   and let a future declarative adapter expose the matching QML handler, or
-   introduce one documented native suffix such as `_signal`. This convention
-   must be chosen once before renaming `popup::shown`. The same work should add
-   `about_to_show`, `about_to_hide`, button press/release/cancel, and TextInput
-   acceptance/edit signals with their QML emission semantics.
+3. **Remaining press and popup signals.** The naming of signals that collide
+   with properties is settled (see "Signals that share a name with a
+   property" above). Still missing are `about_to_show` and `about_to_hide`,
+   the button `released`, `canceled` and `press_and_hold` signals, and the
+   TextField/TextArea `pressed`, `released` and `press_and_hold` signals, which
+   carry a `mouse_event`, and the remaining MouseArea signals (`released`,
+   `press_and_hold`, `double_clicked`, the `mouse_event` payload of `clicked`).
 
 4. **Exclusive button groups.** Replace `radio_button::group` strings with
    `abstract_button::auto_exclusive` plus a non-visual `button_group` object.
@@ -1795,5 +1938,6 @@ before the compatibility surface is declared stable.
 
 The default controls paint directly through Skia. They do not create hidden
 rectangle/text subtrees except where composition adds existing behavior
-(`text_field`, `password_field`, `spin_box`, `double_spin_box`, `group_box`,
-and the overlay controls).
+(`password_field`, `spin_box`, `double_spin_box`, `group_box`, and the
+overlay controls). `text_field` and `text_area` paint their background
+directly and inherit their text rendering from their editors.

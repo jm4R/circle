@@ -3,7 +3,7 @@
 #include <circle/controls/button.hpp>
 #include <circle/controls/dialog.hpp>
 #include <circle/controls/popup.hpp>
-#include <circle/text_edit.hpp>
+#include <circle/text_input.hpp>
 #include <circle/window.hpp>
 
 #include <include/core/SkCanvas.h>
@@ -24,7 +24,7 @@ void require(bool condition, const char* message)
     REQUIRE(condition);
 }
 
-std::pair<int, int> rendered_text_bounds(circle::text_edit& value, int height)
+std::pair<int, int> rendered_text_bounds(circle::text_input& value, int height)
 {
     constexpr int width = 100;
     const auto info = SkImageInfo::MakeN32Premul(width, height);
@@ -136,10 +136,11 @@ TEST_CASE("Popup, dialog focus and text layout checks")
     require(outside && outside != previous.get() && outside != value.get(),
             "Modal popup did not block input outside its bounds");
 
-    text_edit editor;
+    text_input editor;
+    editor.vertical_alignment = text_input::align_vcenter;
     editor.font.pixel_size = 16;
     editor.color = black;
-    editor.value = "Circle";
+    editor.text = "Circle";
     const auto compact_bounds = rendered_text_bounds(editor, 40);
     const auto tall_bounds = rendered_text_bounds(editor, 80);
     const int top_shift = tall_bounds.first - compact_bounds.first;

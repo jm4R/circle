@@ -24,6 +24,8 @@ inline constexpr key_name_entry named_keys[] = {
     {key_code::delete_key, "Delete", "Del"},
     {key_code::home, "Home", {}},
     {key_code::end, "End", {}},
+    {key_code::page_up, "PgUp", "Page Up"},
+    {key_code::page_down, "PgDown", "Page Down"},
     {key_code::right, "Right", {}},
     {key_code::left, "Left", {}},
     {key_code::down, "Down", {}},
