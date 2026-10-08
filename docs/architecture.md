@@ -129,7 +129,10 @@ size; assigning `width` / `height` explicitly breaks the fallback.
 
 **Tree management:**
 - `add(item_ptr child)` — adds a child, sets `child->parent`
-- `add<T>()` — creates, adds, and returns a `tracking_ptr<T>` to the new child
+- `add<T>()` — creates, adds, and returns a `tracking_ptr<T>` to the new child.
+  For a non-item `object` (pointer handler, `timer`, ...) it constructs
+  `T(*this)` when possible and `T()` otherwise, keeps it in `owning_objects_`
+  and does not add it to `children()`
 - `insert(child, index)` — inserts at a position in the child list
 - `insert_after(sibling, child)` — inserts directly behind `sibling`, or
   appends if `sibling` is not a child. Preferred over `insert()` when the
@@ -1415,7 +1418,10 @@ COMPONENT(rectangle, button)
 
 - `CHILD(type, name)` — adds a child of `type` to the current `obj`; if `name` was
   previously `DECLARE`d, reuses that allocation; opens a scope where `obj`, `parent`,
-  and `anchors` are rebound to the new child
+  and `anchors` are rebound to the new child. `type` may also be a non-item
+  `object` such as a pointer handler or `timer` (see `item::add<T>()`); it is
+  owned by the current `obj` and has no `anchors` or children; a `DECLARE`d one
+  without a default constructor is created by its `CHILD` block
   - `parent` — `tracking_ptr<ConcreteParentType>` to the enclosing item
 
 - `CHILDREN(model, type)` — creates a `repeater<T>` on the current `obj` and

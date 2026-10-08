@@ -12,6 +12,7 @@ add_executable(circle-test
     border_image_test.cpp
     control_animation_window_test.cpp
     controls_test.cpp
+    declarative_test.cpp
     dialog_test.cpp
     double_spin_box_test.cpp
     combo_box_test.cpp

@@ -90,6 +90,27 @@ so code outside the component can reach it, e.g. `view->sample_dialog` in `main(
 imperative setup that needs outside context (a window, its overlay or screen) there instead
 of adding setup methods to the component.
 
+## Non-item children — pointer handlers, timers
+
+`CHILD` and `DECLARE` also accept `object`-derived types that are not items, like QML handlers
+declared inside an Item:
+
+```cpp
+CHILD(button, target)
+{
+    CHILD(tap_handler, tap)   // constructed as tap_handler(*target), owned by target
+    {
+        obj.tapped += [] { /* ... */ };
+    }
+}
+```
+
+`item::add<T>()` constructs such an object with the item as its parent when `T(item&)` exists
+(pointer handlers) and default-constructs it otherwise (`timer`); the item owns it, but it is
+not in `children()`. Inside its block there is no `anchors`, and it cannot have children. A
+`DECLARE`d type without a default constructor stays null until its `CHILD` block creates it,
+so `root->name` is usable only from that point on.
+
 ## `CHILDREN(model, type)` — repeated children from a model
 
 ```cpp

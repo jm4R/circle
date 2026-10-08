@@ -11,6 +11,7 @@
 
 #include <memory>
 #include <optional>
+#include <type_traits>
 #include <utility>
 
 class SkMatrix;
@@ -20,6 +21,23 @@ namespace circle {
 class item;
 class pointer_handler;
 using item_ptr = tracking_ptr<item>;
+
+namespace detail {
+
+template <typename T>
+ptr<T> make_child_object(item& parent)
+{
+    if constexpr (std::is_constructible_v<T, item&>)
+    {
+        return make_ptr<T>(parent);
+    }
+    else
+    {
+        return make_ptr<T>();
+    }
+}
+
+} // namespace detail
 
 class item : public object
 {
@@ -91,10 +109,20 @@ public:
     template <typename T>
     tracking_ptr<T> add()
     {
-        auto ptr = make_ptr<T>();
-        add(ptr);
-        owning_items_.emplace_back(std::move(ptr));
-        return static_pointer_cast<T>(tracking_ptr{owning_items_.back()});
+        if constexpr (std::is_base_of_v<item, T>)
+        {
+            auto ptr = make_ptr<T>();
+            add(ptr);
+            owning_items_.emplace_back(std::move(ptr));
+            return static_pointer_cast<T>(tracking_ptr{owning_items_.back()});
+        }
+        else
+        {
+            static_assert(std::is_base_of_v<object, T>,
+                          "Only objects can be children");
+            owning_objects_.emplace_back(detail::make_child_object<T>(*this));
+            return static_pointer_cast<T>(tracking_ptr{owning_objects_.back()});
+        }
     }
 
     const std::vector<item_ptr>& children() const { return children_; }
@@ -218,6 +246,7 @@ private:
     std::vector<ptr<item>> owning_items_;
     std::vector<item_ptr> children_;
     std::vector<tracking_ptr<pointer_handler>> pointer_handlers_;
+    std::vector<ptr<object>> owning_objects_;
     bool children_dirty_{false};
     bool polish_needed_{false};
 

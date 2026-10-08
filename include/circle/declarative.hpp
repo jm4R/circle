@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/item.hpp>
+
 #include <type_traits>
 
 namespace circle::detail {
@@ -16,6 +18,36 @@ struct fwd_declared<T, std::void_t<typename T::type>> : public std::true_type
 };
 
 template <typename T>
+::circle::ptr<T> make_declared()
+{
+    if constexpr (std::is_default_constructible_v<T>)
+    {
+        return ::circle::make_ptr<T>();
+    }
+    else
+    {
+        return {};
+    }
+}
+
+struct no_anchors
+{
+};
+
+template <typename T>
+decltype(auto) anchors_of(T& value)
+{
+    if constexpr (std::is_base_of_v<::circle::item, T>)
+    {
+        return (value.anchors);
+    }
+    else
+    {
+        return no_anchors{};
+    }
+}
+
+template <typename T>
 struct base_component
 {
     using component_t = T;
@@ -26,9 +58,17 @@ struct base_component
     {
         if constexpr (circle::detail::fwd_declared<Tag>::value)
         {
-            auto res = Tag::getter(static_cast<component_t&>(*this));
-            parent.add(res);
-            return res;
+            auto& declared = Tag::slot(static_cast<component_t&>(*this));
+            if constexpr (std::is_base_of_v<::circle::item, ComponentT>)
+            {
+                parent.add(::circle::tracking_ptr{declared});
+            }
+            else if (!declared)
+            {
+                declared =
+                    ::circle::detail::make_child_object<ComponentT>(parent);
+            }
+            return ::circle::tracking_ptr{declared};
         }
         else
         {
@@ -44,16 +84,16 @@ struct base_component
 
 #define DECLARE(component_type, name)                                          \
 public:                                                                        \
-    ::circle::ptr<component_type> name = ::circle::make_ptr<component_type>(); \
+    ::circle::ptr<component_type> name =                                       \
+        ::circle::detail::make_declared<component_type>();                     \
                                                                                \
 private:                                                                       \
     struct c_##name##_tag                                                      \
     {                                                                          \
         using type = component_type;                                           \
-        using tracking_type = ::circle::tracking_ptr<component_type>;          \
-        static tracking_type getter(component_t& comp)                         \
+        static ::circle::ptr<component_type>& slot(component_t& comp)          \
         {                                                                      \
-            return ::circle::tracking_ptr{comp.name};                          \
+            return comp.name;                                                  \
         }                                                                      \
     }
 
@@ -69,14 +109,14 @@ private:                                                                       \
                        component_t& obj, ::circle::anchors& anchors)
 
 #define CHILD(type, name)                                                      \
-    static_assert(std::is_base_of_v<::circle::item, type>,                     \
-                  "Only items can be children");                               \
+    static_assert(std::is_base_of_v<::circle::object, type>,                   \
+                  "Only objects can be children");                             \
     ::circle::tracking_ptr<type> name =                                        \
         root->template c_get_declared_or_add<struct c_##name##_tag, type>(     \
             obj);                                                              \
     if (auto parent = tracking_from(&obj); true)                               \
         if (type& obj = *name; true)                                           \
-            if (::circle::anchors& anchors = obj.anchors; true)
+            if (auto&& anchors = ::circle::detail::anchors_of(obj); true)
 
 #define CHILDREN(model_ref, type)                                               \
     ::circle::detail::make_repeat_builder<type>(obj, model_ref) +               \
