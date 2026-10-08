@@ -118,6 +118,7 @@ add_library(circle-core ${circle_library_type}
     utils/font_database.cpp
     utils/utf8.cpp
     private/gfx.hpp private/gfx.cpp
+    private/web_text_input.hpp private/web_text_input.cpp
     private/standard_fonts/Roboto-Bold.ttf.cpp
     private/standard_fonts/Roboto-BoldItalic.ttf.cpp
     private/standard_fonts/Roboto-Italic.ttf.cpp

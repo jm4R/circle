@@ -4,6 +4,7 @@
 #include <circle/sdl_input_adapter.hpp>
 
 #include "private/gfx.hpp"
+#include "private/web_text_input.hpp"
 
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_clipboard.h>
@@ -120,11 +121,17 @@ void window::show()
 void window::start_text_input()
 {
     SDL_StartTextInput(ctx_.window);
+#ifdef __EMSCRIPTEN__
+    detail::start_web_text_input();
+#endif
 }
 
 void window::stop_text_input()
 {
     SDL_StopTextInput(ctx_.window);
+#ifdef __EMSCRIPTEN__
+    detail::stop_web_text_input();
+#endif
 }
 
 void window::set_text_input_area(rect area)
