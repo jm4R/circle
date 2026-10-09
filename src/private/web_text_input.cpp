@@ -9,20 +9,30 @@
 #    include <emscripten/em_macros.h>
 
 #    include <cstdint>
+#    include <cstdlib>
+#    include <memory>
+
+namespace {
+
+using js_string = std::unique_ptr<char, decltype(&std::free)>;
+
+} // namespace
 
 extern "C" {
 
 EMSCRIPTEN_KEEPALIVE void circle_web_text_input_commit(circle::scene* target,
-                                                       const char* text)
+                                                       char* text)
 {
-    circle::text_input_event event{text};
+    const js_string owned_text{text, &std::free};
+    circle::text_input_event event{owned_text.get()};
     target->send_text_input_event(event);
 }
 
 EMSCRIPTEN_KEEPALIVE void circle_web_text_input_compose(circle::scene* target,
-                                                        const char* text)
+                                                        char* text)
 {
-    circle::input_method_event event{text};
+    const js_string owned_text{text, &std::free};
+    circle::input_method_event event{owned_text.get()};
     target->send_input_method_event(event);
 }
 
@@ -39,7 +49,7 @@ EMSCRIPTEN_KEEPALIVE void circle_web_text_input_key(circle::scene* target,
 }
 }
 
-EM_JS_DEPS(circle_web_text_input, "$stringToNewUTF8,free");
+EM_JS_DEPS(circle_web_text_input, "$stringToNewUTF8");
 
 EM_JS(void, circle_focus_web_text_input, (void* target), {
     var element = Module.circleTextInput;
@@ -61,9 +71,7 @@ EM_JS(void, circle_focus_web_text_input, (void* target), {
         };
         var send = function(callback, text)
         {
-            var text_pointer = stringToNewUTF8(text);
-            callback(element.circleTarget, text_pointer);
-            _free(text_pointer);
+            callback(element.circleTarget, stringToNewUTF8(text));
         };
         var send_key = function(key)
         {
