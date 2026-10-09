@@ -1,5 +1,6 @@
 #pragma once
 
+#include <circle/controls/menu.hpp>
 #include <circle/text_edit.hpp>
 #include <circle/text_input.hpp>
 #include <circle/theme.hpp>
@@ -45,6 +46,8 @@ protected:
 
 private:
     void apply_theme();
+    void open_context_menu(point scene_position);
+    void create_context_menu();
 
     // Theme values last applied to styleable properties; a property still
     // holding its theme value follows the next theme, an assigned one stays.
@@ -62,6 +65,11 @@ private:
     };
 
     property<bool> hovered_{false};
+    tracking_ptr<menu> context_menu_;
+    tracking_ptr<menu_item> cut_item_;
+    tracking_ptr<menu_item> copy_item_;
+    tracking_ptr<menu_item> paste_item_;
+    tracking_ptr<menu_item> select_all_item_;
     unit implicit_background_width_;
     bool vertical_padding_;
     themed_defaults applied_theme_;

@@ -143,7 +143,7 @@ void text_control<Editor>::on_event(event& ev)
             cancel_pointer_state();
             return;
         }
-        const auto& pointer = ev.pointer;
+        auto& pointer = ev.pointer;
         if (pointer.type == pointer_event_type::cancel)
         {
             cancel_pointer_state();
@@ -154,8 +154,70 @@ void text_control<Editor>::on_event(event& ev)
                 hover_enabled &&
                 this->contains_point(pointer.position.x, pointer.position.y);
         }
+        if (pointer.type == pointer_event_type::press &&
+            pointer.button == mouse_button::right &&
+            this->contains_point(pointer.position.x, pointer.position.y))
+        {
+            pointer.accepted = true;
+            open_context_menu(pointer.position);
+            return;
+        }
     }
     Editor::on_event(ev);
+}
+
+template <typename Editor>
+void text_control<Editor>::open_context_menu(point scene_position)
+{
+    if (this->active_focus_on_press)
+    {
+        this->focus = true;
+    }
+    const auto local = this->map_to_local(scene_position.x, scene_position.y);
+    const int position = this->position_at(local.first, local.second);
+    if (position < *this->selection_start || position > *this->selection_end)
+    {
+        this->deselect();
+        this->cursor_position = position;
+    }
+
+    if (!context_menu_)
+    {
+        create_context_menu();
+    }
+    const bool selected = *this->selection_start != *this->selection_end;
+    const bool editable = !this->read_only;
+    cut_item_->enabled = selected && editable && this->reveals_text();
+    copy_item_->enabled = selected && this->reveals_text();
+    paste_item_->enabled = editable && this->can_paste;
+    select_all_item_->enabled = !this->text->empty();
+
+    this->selection_held_by_popup_ = true;
+    context_menu_->open_at(scene_position.x, scene_position.y);
+}
+
+template <typename Editor>
+void text_control<Editor>::create_context_menu()
+{
+    context_menu_ = this->template add<menu>();
+    context_menu_->closed.connect(
+        [this] { this->selection_held_by_popup_ = false; });
+
+    cut_item_ = context_menu_->add_item("Cut");
+    cut_item_->shortcut = "Ctrl+X";
+    cut_item_->triggered.connect([this] { this->cut(); });
+
+    copy_item_ = context_menu_->add_item("Copy");
+    copy_item_->shortcut = "Ctrl+C";
+    copy_item_->triggered.connect([this] { this->copy(); });
+
+    paste_item_ = context_menu_->add_item("Paste");
+    paste_item_->shortcut = "Ctrl+V";
+    paste_item_->triggered.connect([this] { this->paste(); });
+
+    select_all_item_ = context_menu_->add_item("Select All");
+    select_all_item_->shortcut = "Ctrl+A";
+    select_all_item_->triggered.connect([this] { this->select_all(); });
 }
 
 template <typename Editor>

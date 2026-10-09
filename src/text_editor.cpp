@@ -161,7 +161,7 @@ void text_editor::on_focus_changed(bool focused)
     stop_caret_blink();
     selecting_with_mouse_ = false;
     clear_preedit();
-    if (!persistent_selection)
+    if (!persistent_selection && !selection_held_by_popup_)
     {
         anchor_ = cursor_;
     }

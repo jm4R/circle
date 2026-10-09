@@ -166,6 +166,8 @@ protected:
     std::size_t previous_word(std::size_t bytes) const;
     std::size_t next_word(std::size_t bytes) const;
 
+    bool selection_held_by_popup_{false};
+
 private:
     // One edit as the replaced byte range, so history does not copy the
     // whole text.

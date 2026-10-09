@@ -1,4 +1,6 @@
 #include <circle/controls/button.hpp>
+#include <circle/controls/menu.hpp>
+#include <circle/controls/text_field.hpp>
 #include <circle/drag_handler.hpp>
 #include <circle/mouse_area.hpp>
 #include <circle/render_target.hpp>
@@ -608,6 +610,60 @@ TEST_CASE("Text input sessions carry effective input method hints",
 
     field->input_method_hints = input_method_hints::none;
     REQUIRE(view.starts == 5);
+}
+
+TEST_CASE("Text field context menu copies, pastes and keeps the selection",
+          "[input][menu]")
+{
+    runtime host_runtime;
+    input_service_scene view{300, 200};
+    auto field = view.content_item->add<text_field>();
+    field->width = 200;
+    field->text = "hello world";
+    field->focus = true;
+    field->select(0, 5);
+
+    pointer_event press;
+    press.type = pointer_event_type::press;
+    press.position = {field->position_to_rectangle(2).x, *field->height / 2};
+    press.button = mouse_button::right;
+    press.buttons = mouse_buttons::right;
+    pointer_event release = press;
+    release.type = pointer_event_type::release;
+    release.buttons = mouse_buttons::none;
+    view.send_pointer_event(press);
+    view.send_pointer_event(release);
+
+    menu* context = nullptr;
+    for (auto& child : view.overlay->children())
+    {
+        if (auto* candidate = dynamic_cast<menu*>(child.get()))
+        {
+            context = candidate;
+        }
+    }
+    REQUIRE(context);
+    REQUIRE(context->opened);
+    REQUIRE(field->selected_text == "hello");
+    REQUIRE(context->item_at(0)->enabled);
+    REQUIRE_FALSE(context->item_at(2)->enabled);
+
+    context->item_at(1)->clicked();
+    REQUIRE_FALSE(context->opened);
+    REQUIRE(view.clipboard == "hello");
+    REQUIRE(field->focus);
+    REQUIRE(field->selected_text == "hello");
+
+    field->cursor_position = *field->length;
+    press.position = {field->position_to_rectangle(*field->length).x,
+                      *field->height / 2};
+    release.position = press.position;
+    view.send_pointer_event(press);
+    view.send_pointer_event(release);
+    REQUIRE(context->opened);
+    REQUIRE(context->item_at(2)->enabled);
+    context->item_at(2)->clicked();
+    REQUIRE(field->text == "hello worldhello");
 }
 
 TEST_CASE("A new text-input session republishes an unchanged IME area",

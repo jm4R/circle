@@ -1737,6 +1737,13 @@ vertically; `text_area` keeps QML's top alignment and adds the theme's
 `press_and_hold` signals, `focus_reason` and replaceable backgrounds are not
 implemented.
 
+A right press opens a built-in context menu with Cut, Copy, Paste and Select
+All, enabled from the selection, `read_only`, `can_paste` and the echo mode
+(no Cut or Copy for hidden text). A press outside the selection moves the
+cursor there first. The editor keeps its selection while the menu has focus,
+as Qt does for popup focus changes. The menu is not replaceable yet and there
+is no touch long-press trigger.
+
 A `text_area` added with `scroll_area::add_content()` is attached to the area
 the way a QML `ScrollView` attaches its `TextArea` through `TextArea.flickable`:
 its width follows the viewport (or its implicit width when not wrapping, so
