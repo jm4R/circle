@@ -49,44 +49,48 @@ EMSCRIPTEN_KEEPALIVE void circle_web_text_input_key(circle::scene* target,
 }
 }
 
-EM_JS_DEPS(circle_web_text_input, "$stringToNewUTF8");
+EM_JS_DEPS(circle_web_text_input, "$stringToNewUTF8,$UTF8ToString");
 
-EM_JS(void, circle_focus_web_text_input, (void* target), {
-    var element = Module.circleTextInput;
-    if (!element)
+EM_JS(void, circle_focus_web_text_input,
+      (void* target, int multi_line, int hidden, const char* input_mode,
+       const char* autocapitalize, int autocorrect),
+      {
+    var elements = Module.circleTextInputs;
+    if (!elements)
     {
-        element = document.createElement("textarea");
-        element.setAttribute("autocomplete", "off");
-        element.style.cssText =
-            "position:absolute;left:0;top:0;width:1px;height:1px;padding:0;" +
-            "border:0;opacity:0;resize:none;pointer-events:none;font-size:16px";
-        document.body.appendChild(element);
-        Module.circleTextInput = element;
-
         var placeholder = " ";
-        element.circleReset = function()
+        var create = function(tag)
         {
-            element.value = placeholder;
-            element.setSelectionRange(placeholder.length, placeholder.length);
-        };
-        var send = function(callback, text)
-        {
-            callback(element.circleTarget, stringToNewUTF8(text));
-        };
-        var send_key = function(key)
-        {
-            _circle_web_text_input_key(element.circleTarget, key);
-        };
+            var element = document.createElement(tag);
+            element.setAttribute("autocomplete", "off");
+            element.style.cssText =
+                "position:absolute;left:0;top:0;width:1px;height:1px;" +
+                "padding:0;border:0;opacity:0;resize:none;" +
+                "pointer-events:none;font-size:16px";
+            document.body.appendChild(element);
 
-        element.addEventListener(
-            "compositionupdate", function(event) {
+            element.circleReset = function()
+            {
+                element.value = placeholder;
+                element.setSelectionRange(placeholder.length,
+                                          placeholder.length);
+            };
+            var send = function(callback, text)
+            {
+                callback(element.circleTarget, stringToNewUTF8(text));
+            };
+            var send_key = function(key)
+            {
+                _circle_web_text_input_key(element.circleTarget, key);
+            };
+
+            element.addEventListener("compositionupdate", function(event) {
                 if (element.circleTarget)
                 {
                     send(_circle_web_text_input_compose, event.data || "");
                 }
             });
-        element.addEventListener(
-            "compositionend", function(event) {
+            element.addEventListener("compositionend", function(event) {
                 if (!element.circleTarget)
                 {
                     return;
@@ -101,8 +105,7 @@ EM_JS(void, circle_focus_web_text_input, (void* target), {
                 }
                 element.circleReset();
             });
-        element.addEventListener(
-            "input", function(event) {
+            element.addEventListener("input", function(event) {
                 if (event.isComposing || !element.circleTarget)
                 {
                     return;
@@ -132,7 +135,42 @@ EM_JS(void, circle_focus_web_text_input, (void* target), {
                 }
                 element.circleReset();
             });
+            element.addEventListener("keydown", function(event) {
+                if (event.key === "Enter" && !event.code &&
+                    element.circleTarget && element.tagName === "INPUT")
+                {
+                    event.preventDefault();
+                    send_key(0x0d);
+                }
+            });
+            return element;
+        };
+        elements = Module.circleTextInputs = {
+            single: create("input"),
+            multi: create("textarea")
+        };
     }
+
+    var element = multi_line ? elements.multi : elements.single;
+    var previous = Module.circleTextInput;
+    if (previous && previous !== element)
+    {
+        previous.circleTarget = 0;
+        element.style.left = previous.style.left;
+        element.style.top = previous.style.top;
+        element.style.width = previous.style.width;
+        element.style.height = previous.style.height;
+    }
+    Module.circleTextInput = element;
+
+    if (!multi_line)
+    {
+        element.type = hidden ? "password" : "text";
+    }
+    element.inputMode = UTF8ToString(input_mode);
+    element.setAttribute("autocapitalize", UTF8ToString(autocapitalize));
+    element.setAttribute("autocorrect", autocorrect ? "on" : "off");
+    element.spellcheck = !!autocorrect;
     element.circleTarget = target;
     element.circleReset();
     element.focus({preventScroll: true});
@@ -170,9 +208,71 @@ EM_JS(void, circle_place_web_text_input,
 
 namespace circle::detail {
 
-void start_web_text_input(scene& target)
+namespace {
+
+bool has_hint(input_method_hints hints, input_method_hints hint)
 {
-    circle_focus_web_text_input(&target);
+    return (hints & hint) != input_method_hints::none;
+}
+
+const char* input_mode(input_method_hints hints)
+{
+    if (has_hint(hints, input_method_hints::digits_only))
+    {
+        return "numeric";
+    }
+    if (has_hint(hints, input_method_hints::formatted_numbers_only))
+    {
+        return "decimal";
+    }
+    if (has_hint(hints, input_method_hints::dialable_characters_only))
+    {
+        return "tel";
+    }
+    if (has_hint(hints, input_method_hints::email_characters_only))
+    {
+        return "email";
+    }
+    if (has_hint(hints, input_method_hints::url_characters_only))
+    {
+        return "url";
+    }
+    return "text";
+}
+
+const char* autocapitalize(input_method_hints hints)
+{
+    if (has_hint(hints, input_method_hints::uppercase_only) ||
+        has_hint(hints, input_method_hints::prefer_uppercase))
+    {
+        return "characters";
+    }
+    if (has_hint(hints, input_method_hints::no_auto_uppercase) ||
+        has_hint(hints, input_method_hints::hidden_text) ||
+        has_hint(hints, input_method_hints::lowercase_only) ||
+        has_hint(hints, input_method_hints::email_characters_only) ||
+        has_hint(hints, input_method_hints::url_characters_only))
+    {
+        return "off";
+    }
+    return "sentences";
+}
+
+bool autocorrect(input_method_hints hints)
+{
+    return !has_hint(hints, input_method_hints::no_predictive_text) &&
+           !has_hint(hints, input_method_hints::hidden_text) &&
+           !has_hint(hints, input_method_hints::sensitive_data);
+}
+
+} // namespace
+
+void start_web_text_input(scene& target, input_method_hints hints)
+{
+    circle_focus_web_text_input(
+        &target, has_hint(hints, input_method_hints::multi_line),
+        has_hint(hints, input_method_hints::hidden_text), input_mode(hints),
+        autocapitalize(hints), autocorrect(hints));
 }
 
 void stop_web_text_input()

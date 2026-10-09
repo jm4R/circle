@@ -80,6 +80,11 @@ text_edit::text_edit() : layout_{std::make_unique<layout_state>()}
 
 text_edit::~text_edit() = default;
 
+circle::input_method_hints text_edit::effective_input_method_hints() const
+{
+    return *input_method_hints | circle::input_method_hints::multi_line;
+}
+
 void text_edit::append(const std::string& value)
 {
     insert(*length, text->empty() ? value : "\n" + value);

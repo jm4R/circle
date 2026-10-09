@@ -110,7 +110,7 @@ public:
     item_ptr active_focus_item() const { return focused_item_; }
 
     // Platform services; no-ops for scenes without a native host.
-    virtual void start_text_input() {}
+    virtual void start_text_input(input_method_hints /*hints*/) {}
     virtual void stop_text_input() {}
     virtual void set_text_input_area(rect /*area*/) {}
     virtual void set_cursor(const char* /*cursor_name*/) {}

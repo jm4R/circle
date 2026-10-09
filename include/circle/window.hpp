@@ -28,7 +28,7 @@ public:
     gfx::texture snapshot(float device_pixel_ratio,
                           render_options options = {});
     void show();
-    void start_text_input() override;
+    void start_text_input(input_method_hints hints) override;
     void stop_text_input() override;
     void set_text_input_area(rect area) override;
     void set_cursor(const char* cursor_name) override;

@@ -116,6 +116,52 @@ constexpr key_modifiers& operator|=(key_modifiers& lhs,
     return lhs = lhs | rhs;
 }
 
+enum class input_method_hints : std::uint32_t
+{
+    none = 0x0u,
+    hidden_text = 0x1u,
+    sensitive_data = 0x2u,
+    no_auto_uppercase = 0x4u,
+    prefer_numbers = 0x8u,
+    prefer_uppercase = 0x10u,
+    prefer_lowercase = 0x20u,
+    no_predictive_text = 0x40u,
+    date = 0x80u,
+    time = 0x100u,
+    prefer_latin = 0x200u,
+    multi_line = 0x400u,
+    no_edit_menu = 0x800u,
+    no_text_handles = 0x1000u,
+    digits_only = 0x10000u,
+    formatted_numbers_only = 0x20000u,
+    uppercase_only = 0x40000u,
+    lowercase_only = 0x80000u,
+    dialable_characters_only = 0x100000u,
+    email_characters_only = 0x200000u,
+    url_characters_only = 0x400000u,
+    latin_only = 0x800000u,
+};
+
+constexpr input_method_hints operator|(input_method_hints lhs,
+                                       input_method_hints rhs) noexcept
+{
+    return static_cast<input_method_hints>(static_cast<std::uint32_t>(lhs) |
+                                           static_cast<std::uint32_t>(rhs));
+}
+
+constexpr input_method_hints operator&(input_method_hints lhs,
+                                       input_method_hints rhs) noexcept
+{
+    return static_cast<input_method_hints>(static_cast<std::uint32_t>(lhs) &
+                                           static_cast<std::uint32_t>(rhs));
+}
+
+constexpr input_method_hints& operator|=(input_method_hints& lhs,
+                                         input_method_hints rhs) noexcept
+{
+    return lhs = lhs | rhs;
+}
+
 enum class mouse_button : std::uint8_t
 {
     none = 0,

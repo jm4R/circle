@@ -6,9 +6,10 @@
 #include "private/gfx.hpp"
 #include "private/web_text_input.hpp"
 
-#include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_clipboard.h>
+#include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_properties.h>
 
 #include <algorithm>
 #include <cmath>
@@ -121,11 +122,75 @@ void window::show()
     gfx::window_show(ctx_, true);
 }
 
-void window::start_text_input()
+namespace {
+
+bool has_hint(input_method_hints hints, input_method_hints hint)
 {
-    SDL_StartTextInput(ctx_.window);
+    return (hints & hint) != input_method_hints::none;
+}
+
+SDL_TextInputType sdl_text_input_type(input_method_hints hints)
+{
+    const bool digits = has_hint(hints, input_method_hints::digits_only);
+    if (has_hint(hints, input_method_hints::hidden_text))
+    {
+        return digits ? SDL_TEXTINPUT_TYPE_NUMBER_PASSWORD_HIDDEN
+                      : SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_HIDDEN;
+    }
+    if (digits || has_hint(hints, input_method_hints::formatted_numbers_only) ||
+        has_hint(hints, input_method_hints::dialable_characters_only))
+    {
+        return SDL_TEXTINPUT_TYPE_NUMBER;
+    }
+    if (has_hint(hints, input_method_hints::email_characters_only))
+    {
+        return SDL_TEXTINPUT_TYPE_TEXT_EMAIL;
+    }
+    return SDL_TEXTINPUT_TYPE_TEXT;
+}
+
+SDL_Capitalization sdl_capitalization(input_method_hints hints)
+{
+    if (has_hint(hints, input_method_hints::uppercase_only) ||
+        has_hint(hints, input_method_hints::prefer_uppercase))
+    {
+        return SDL_CAPITALIZE_LETTERS;
+    }
+    if (has_hint(hints, input_method_hints::no_auto_uppercase) ||
+        has_hint(hints, input_method_hints::hidden_text) ||
+        has_hint(hints, input_method_hints::lowercase_only) ||
+        has_hint(hints, input_method_hints::email_characters_only) ||
+        has_hint(hints, input_method_hints::url_characters_only))
+    {
+        return SDL_CAPITALIZE_NONE;
+    }
+    return SDL_CAPITALIZE_SENTENCES;
+}
+
+bool sdl_autocorrect(input_method_hints hints)
+{
+    return !has_hint(hints, input_method_hints::no_predictive_text) &&
+           !has_hint(hints, input_method_hints::hidden_text) &&
+           !has_hint(hints, input_method_hints::sensitive_data);
+}
+
+} // namespace
+
+void window::start_text_input(input_method_hints hints)
+{
+    const SDL_PropertiesID properties = SDL_CreateProperties();
+    SDL_SetNumberProperty(properties, SDL_PROP_TEXTINPUT_TYPE_NUMBER,
+                          sdl_text_input_type(hints));
+    SDL_SetNumberProperty(properties, SDL_PROP_TEXTINPUT_CAPITALIZATION_NUMBER,
+                          sdl_capitalization(hints));
+    SDL_SetBooleanProperty(properties, SDL_PROP_TEXTINPUT_AUTOCORRECT_BOOLEAN,
+                           sdl_autocorrect(hints));
+    SDL_SetBooleanProperty(properties, SDL_PROP_TEXTINPUT_MULTILINE_BOOLEAN,
+                           has_hint(hints, input_method_hints::multi_line));
+    SDL_StartTextInputWithProperties(ctx_.window, properties);
+    SDL_DestroyProperties(properties);
 #ifdef __EMSCRIPTEN__
-    detail::start_web_text_input(*this);
+    detail::start_web_text_input(*this, hints);
 #endif
 }
 

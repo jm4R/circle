@@ -41,6 +41,7 @@ protected:
 
     void invalidate_layout() override;
     void relayout() override;
+    circle::input_method_hints effective_input_method_hints() const override;
     rect caret_rectangle() const override;
     rect byte_rectangle(std::size_t byte) const override;
     std::size_t byte_at(float x, float y) const override;

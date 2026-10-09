@@ -30,6 +30,7 @@ text_input::text_input()
         refresh();
     };
     echo_mode.value_changed() += redisplay;
+    echo_mode.value_changed() += [this] { restart_text_input(); };
     password_character.value_changed() += redisplay;
     auto_scroll.value_changed() += redisplay;
     maximum_length.value_changed() += [this](int maximum) {
@@ -174,6 +175,28 @@ std::string text_input::prepare_insertion(std::string value,
     const int replaced =
         utf8::utf16_length(text->substr(selection_low(), replaced_bytes));
     return truncate_to_utf16(value, *maximum_length - *length + replaced);
+}
+
+circle::input_method_hints text_input::effective_input_method_hints() const
+{
+    auto hints = *input_method_hints;
+    if (*echo_mode == password || *echo_mode == no_echo)
+    {
+        hints |= circle::input_method_hints::hidden_text;
+    }
+    else if (*echo_mode == password_echo_on_edit)
+    {
+        hints = hints & static_cast<circle::input_method_hints>(
+                            ~static_cast<std::uint32_t>(
+                                circle::input_method_hints::hidden_text));
+    }
+    if (*echo_mode != normal)
+    {
+        hints |= circle::input_method_hints::no_auto_uppercase |
+                 circle::input_method_hints::no_predictive_text |
+                 circle::input_method_hints::sensitive_data;
+    }
+    return hints;
 }
 
 bool text_input::reveals_text() const

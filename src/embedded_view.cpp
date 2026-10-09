@@ -23,7 +23,7 @@ public:
     {
     }
 
-    void start_text_input() override
+    void start_text_input(input_method_hints) override
     {
         if (services_.set_text_input_active)
             services_.set_text_input_active(true);

@@ -6,6 +6,7 @@
 #include <circle/scene.hpp>
 #include <circle/sdl_input_adapter.hpp>
 #include <circle/tap_handler.hpp>
+#include <circle/text_edit.hpp>
 #include <circle/text_input.hpp>
 
 #include <catch2/catch.hpp>
@@ -64,11 +65,16 @@ public:
 
     int starts{};
     int stops{};
+    input_method_hints hints{};
     int area_updates{};
     rect input_area;
     std::string clipboard;
 
-    void start_text_input() override { ++starts; }
+    void start_text_input(input_method_hints value) override
+    {
+        hints = value;
+        ++starts;
+    }
     void stop_text_input() override { ++stops; }
     void set_text_input_area(rect area) override
     {
@@ -566,6 +572,42 @@ TEST_CASE("Pressing a focused editor starts text input again", "[input][ime]")
     view.send_pointer_event(press);
     view.send_pointer_event(release);
     REQUIRE(view.starts == 2);
+}
+
+TEST_CASE("Text input sessions carry effective input method hints",
+          "[input][ime]")
+{
+    runtime host_runtime;
+    input_service_scene view{200, 100};
+    auto field = view.content_item->add<text_input>();
+    field->input_method_hints = input_method_hints::digits_only;
+    field->focus = true;
+    REQUIRE(view.starts == 1);
+    REQUIRE(view.hints == input_method_hints::digits_only);
+
+    field->echo_mode = text_input::password;
+    REQUIRE(view.starts == 2);
+    REQUIRE(view.hints ==
+            (input_method_hints::digits_only | input_method_hints::hidden_text |
+             input_method_hints::sensitive_data |
+             input_method_hints::no_auto_uppercase |
+             input_method_hints::no_predictive_text));
+
+    field->echo_mode = text_input::password_echo_on_edit;
+    field->input_method_hints = input_method_hints::hidden_text;
+    REQUIRE(view.starts == 4);
+    REQUIRE((view.hints & input_method_hints::hidden_text) ==
+            input_method_hints::none);
+    REQUIRE((view.hints & input_method_hints::sensitive_data) ==
+            input_method_hints::sensitive_data);
+
+    auto area = view.content_item->add<text_edit>();
+    area->focus = true;
+    REQUIRE(view.starts == 5);
+    REQUIRE(view.hints == input_method_hints::multi_line);
+
+    field->input_method_hints = input_method_hints::none;
+    REQUIRE(view.starts == 5);
 }
 
 TEST_CASE("A new text-input session republishes an unchanged IME area",

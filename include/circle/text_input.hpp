@@ -47,6 +47,7 @@ protected:
     std::string prepare_insertion(std::string value,
                                   std::size_t replaced_bytes) const override;
     bool reveals_text() const override;
+    circle::input_method_hints effective_input_method_hints() const override;
     void before_user_insertion() override;
     void after_user_edit() override;
     void on_focus_lost() override;

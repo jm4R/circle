@@ -58,6 +58,8 @@ public: /*properties*/
     property<selection_mode_t> mouse_selection_mode{select_characters};
     property<bool> persistent_selection{false};
     property<bool> active_focus_on_press{true};
+    property<circle::input_method_hints> input_method_hints{
+        circle::input_method_hints::none};
     property<unit> padding{0};
     property<unit> top_padding{0};
     property<unit> left_padding{0};
@@ -127,6 +129,7 @@ protected:
                                           std::size_t replaced_bytes) const;
     virtual std::size_t cursor_after_assignment() const;
     virtual bool reveals_text() const { return true; }
+    virtual circle::input_method_hints effective_input_method_hints() const;
     virtual bool keyboard_selection_enabled() const { return true; }
     virtual void select_block_at(std::size_t byte);
     virtual void before_user_insertion() {}
@@ -138,6 +141,7 @@ protected:
 
     // Layout, cursor rectangle, observable state and repaint, in that order.
     void refresh();
+    void restart_text_input();
     // Cursor rectangle and repaint only, for scrolling without relayout.
     void refresh_cursor();
     void insert_user_text(const std::string& value);

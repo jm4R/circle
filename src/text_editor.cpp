@@ -37,6 +37,7 @@ text_editor::text_editor()
 {
     cursor = "text";
 
+    input_method_hints.value_changed() += [this] { restart_text_input(); };
     padding.value_changed() += [this](unit value) {
         top_padding = value;
         left_padding = value;
@@ -141,7 +142,7 @@ void text_editor::on_focus_changed(bool focused)
     {
         if (focused)
         {
-            owner->start_text_input();
+            owner->start_text_input(effective_input_method_hints());
         }
         else
         {
@@ -172,11 +173,25 @@ void text_editor::on_focus_changed(bool focused)
 
 void text_editor::on_focus_adopted()
 {
+    restart_text_input();
+    refresh_can_paste();
+}
+
+circle::input_method_hints text_editor::effective_input_method_hints() const
+{
+    return *input_method_hints;
+}
+
+void text_editor::restart_text_input()
+{
+    if (!focus)
+    {
+        return;
+    }
     if (auto* owner = scene())
     {
-        owner->start_text_input();
+        owner->start_text_input(effective_input_method_hints());
     }
-    refresh_can_paste();
 }
 
 void text_editor::on_event(event& ev)
@@ -226,10 +241,7 @@ void text_editor::handle_pointer_event(pointer_event& ev)
         ev.accepted = true;
         if (focus && !read_only)
         {
-            if (auto* owner = scene())
-            {
-                owner->start_text_input();
-            }
+            restart_text_input();
         }
         else if (active_focus_on_press)
         {
