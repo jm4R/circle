@@ -1589,6 +1589,19 @@ window::render_if_dirty()        scene::render_if_needed(target)
 
 - **RTL / BiDi text** — not supported.
 
+- **Translations** — there is no `tr()`-style mechanism. Built-in strings,
+  such as the text context menu labels and the dialog button texts, are
+  English only.
+
+- **Text context menu** — opens on a right press only; there is no touch
+  long-press trigger, Menu key or Shift+F10. The menu cannot be replaced or
+  extended and has no Undo and Redo items.
+
+- **Web text input** — the hidden DOM element holds a one-space placeholder
+  instead of the text around the cursor, so on-screen keyboards get no context
+  for autocorrection, suggestions or capitalization. iOS Safari, which shows
+  the keyboard only for focus set during a user gesture, is not handled.
+
 - **Animation for non-unit types** — only `property<unit>` can be animated.
   No `color_animation`, `string animation`, etc.
 
