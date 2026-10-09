@@ -100,15 +100,15 @@ EM_JS(void, circle_focus_web_text_input, (void* target), {
                     return;
                 }
                 var type = event.inputType || "";
-                if (type == "insertLineBreak" || type == "insertParagraph")
+                if (type === "insertLineBreak" || type === "insertParagraph")
                 {
                     send_key(0x0d);
                 }
-                else if (type == "deleteContentBackward")
+                else if (type === "deleteContentBackward")
                 {
                     send_key(0x08);
                 }
-                else if (type == "deleteContentForward")
+                else if (type === "deleteContentForward")
                 {
                     send_key(0x7f);
                 }
@@ -127,17 +127,17 @@ EM_JS(void, circle_focus_web_text_input, (void* target), {
     }
     element.circleTarget = target;
     element.circleReset();
-    element.focus({preventScroll : true});
+    element.focus({preventScroll: true});
 });
 
 EM_JS(void, circle_blur_web_text_input, (), {
     var element = Module.circleTextInput;
-    if (element && document.activeElement == element)
+    if (element && document.activeElement === element)
     {
         element.blur();
         if (Module.canvas)
         {
-            Module.canvas.focus({preventScroll : true});
+            Module.canvas.focus({preventScroll: true});
         }
     }
     if (element)

@@ -99,4 +99,5 @@ Standard: c++17
 TabWidth: 8
 UseTab: Never
 IndentPPDirectives: AfterHash
+WhitespaceSensitiveMacros: [EM_JS, EM_ASM]
 ...
