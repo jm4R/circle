@@ -1600,7 +1600,22 @@ window::render_if_dirty()        scene::render_if_needed(target)
 - **Web text input** — the hidden DOM element holds a one-space placeholder
   instead of the text around the cursor, so on-screen keyboards get no context
   for autocorrection, suggestions or capitalization. iOS Safari, which shows
-  the keyboard only for focus set during a user gesture, is not handled.
+  the keyboard only for focus set during a user gesture, is not handled. The
+  element is placed assuming scene units equal CSS pixels.
+
+- **Web clipboard** — SDL 3.2 has no system clipboard support under
+  Emscripten, so copy and paste work only within the application.
+
+- **Input method hints coverage** — window hosts map hidden text, sensitive
+  data, capitalization, predictive text, multi-line and the digits, number,
+  dialable, e-mail and URL character sets. Date, time, `prefer_*` other than
+  `prefer_uppercase`, `latin_only`, `no_edit_menu` and `no_text_handles` have
+  no effect, and SDL has no URL input type. `embedded_view` passes only text
+  input activity to its host, not the hints.
+
+- **Declarative non-item children** — `CHILD` and `DECLARE` construct non-item
+  objects from their parent item or by default. Objects that need a scene,
+  such as `shortcut`, cannot be declared this way.
 
 - **Animation for non-unit types** — only `property<unit>` can be animated.
   No `color_animation`, `string animation`, etc.
