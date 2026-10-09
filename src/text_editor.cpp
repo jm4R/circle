@@ -224,7 +224,14 @@ void text_editor::handle_pointer_event(pointer_event& ev)
             return;
         }
         ev.accepted = true;
-        if (active_focus_on_press)
+        if (focus && !read_only)
+        {
+            if (auto* owner = scene())
+            {
+                owner->start_text_input();
+            }
+        }
+        else if (active_focus_on_press)
         {
             focus = true;
         }

@@ -536,6 +536,38 @@ TEST_CASE("Text input displays preedit and publishes the IME candidate area",
     REQUIRE(view.stops == 1);
 }
 
+TEST_CASE("Pressing a focused editor starts text input again", "[input][ime]")
+{
+    runtime host_runtime;
+    input_service_scene view{200, 100};
+    auto editor = view.content_item->add<text_input>();
+    editor->width = 150;
+    editor->height = 32;
+
+    pointer_event press;
+    press.type = pointer_event_type::press;
+    press.position = {20, 16};
+    press.button = mouse_button::left;
+    press.buttons = mouse_buttons::left;
+    pointer_event release = press;
+    release.type = pointer_event_type::release;
+    release.buttons = mouse_buttons::none;
+
+    view.send_pointer_event(press);
+    view.send_pointer_event(release);
+    REQUIRE(editor->focus);
+    REQUIRE(view.starts == 1);
+
+    view.send_pointer_event(press);
+    view.send_pointer_event(release);
+    REQUIRE(view.starts == 2);
+
+    editor->read_only = true;
+    view.send_pointer_event(press);
+    view.send_pointer_event(release);
+    REQUIRE(view.starts == 2);
+}
+
 TEST_CASE("A new text-input session republishes an unchanged IME area",
           "[input][ime]")
 {
