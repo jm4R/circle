@@ -131,6 +131,10 @@ template <typename Editor>
 void text_control<Editor>::cancel_pointer_state()
 {
     hovered_ = false;
+    if (press_and_hold_timer_)
+    {
+        press_and_hold_timer_->stop();
+    }
 }
 
 template <typename Editor>
@@ -159,15 +163,58 @@ void text_control<Editor>::on_event(event& ev)
             this->contains_point(pointer.position.x, pointer.position.y))
         {
             pointer.accepted = true;
-            open_context_menu(pointer.position);
+            open_context_menu(pointer.position, false);
             return;
         }
+        handle_press_and_hold(pointer);
     }
     Editor::on_event(ev);
 }
 
 template <typename Editor>
-void text_control<Editor>::open_context_menu(point scene_position)
+void text_control<Editor>::handle_press_and_hold(const pointer_event& pointer)
+{
+    constexpr unsigned hold_milliseconds = 800;
+    constexpr float movement_tolerance = 10;
+
+    if (pointer.type == pointer_event_type::press &&
+        pointer.device == pointer_device_type::touch &&
+        this->contains_point(pointer.position.x, pointer.position.y))
+    {
+        auto* owner = this->scene();
+        if (!owner)
+        {
+            return;
+        }
+        if (!press_and_hold_timer_)
+        {
+            press_and_hold_timer_ =
+                std::make_unique<timer>(owner->runtime_service());
+            press_and_hold_timer_->repeat = false;
+            press_and_hold_timer_->interval = hold_milliseconds;
+            press_and_hold_timer_->triggered.connect(
+                [this] { open_context_menu(press_and_hold_position_, true); });
+        }
+        press_and_hold_position_ = pointer.position;
+        press_and_hold_timer_->start();
+        return;
+    }
+    if (!press_and_hold_timer_ || !press_and_hold_timer_->running)
+    {
+        return;
+    }
+    const float dx = pointer.position.x - press_and_hold_position_.x;
+    const float dy = pointer.position.y - press_and_hold_position_.y;
+    if (pointer.type != pointer_event_type::move ||
+        dx * dx + dy * dy > movement_tolerance * movement_tolerance)
+    {
+        press_and_hold_timer_->stop();
+    }
+}
+
+template <typename Editor>
+void text_control<Editor>::open_context_menu(point scene_position,
+                                             bool select_word)
 {
     if (this->active_focus_on_press)
     {
@@ -175,10 +222,17 @@ void text_control<Editor>::open_context_menu(point scene_position)
     }
     const auto local = this->map_to_local(scene_position.x, scene_position.y);
     const int position = this->position_at(local.first, local.second);
-    if (position < *this->selection_start || position > *this->selection_end)
+    const bool inside_selection =
+        *this->selection_start != *this->selection_end &&
+        position >= *this->selection_start && position <= *this->selection_end;
+    if (!inside_selection)
     {
         this->deselect();
         this->cursor_position = position;
+        if (select_word)
+        {
+            this->select_word();
+        }
     }
 
     if (!context_menu_)

@@ -1593,9 +1593,9 @@ window::render_if_dirty()        scene::render_if_needed(target)
   such as the text context menu labels and the dialog button texts, are
   English only.
 
-- **Text context menu** — opens on a right press only; there is no touch
-  long-press trigger, Menu key or Shift+F10. The menu cannot be replaced or
-  extended and has no Undo and Redo items.
+- **Text context menu** — opens on a right press or a touch hold; there is no
+  Menu key or Shift+F10 trigger. The menu cannot be replaced or extended and
+  has no Undo and Redo items.
 
 - **Web text input** — the hidden DOM element holds a one-space placeholder
   instead of the text around the cursor, so on-screen keyboards get no context
@@ -1765,12 +1765,14 @@ vertically; `text_area` keeps QML's top alignment and adds the theme's
 `press_and_hold` signals, `focus_reason` and replaceable backgrounds are not
 implemented.
 
-A right press opens a built-in context menu with Cut, Copy, Paste and Select
-All, enabled from the selection, `read_only`, `can_paste` and the echo mode
-(no Cut or Copy for hidden text). A press outside the selection moves the
-cursor there first. The editor keeps its selection while the menu has focus,
-as Qt does for popup focus changes. The menu is not replaceable yet and there
-is no touch long-press trigger.
+A right press, or holding a finger still for 0.8 s, opens a built-in context
+menu with Cut, Copy, Paste and Select All, enabled from the selection,
+`read_only`, `can_paste` and the echo mode (no Cut or Copy for hidden text). A
+press outside the selection moves the cursor there first; a touch hold also
+selects the word under the finger. Moving the finger more than 10 pixels or
+lifting it earlier cancels the hold. The editor keeps its selection while the
+menu has focus, as Qt does for popup focus changes. The menu is not
+replaceable yet.
 
 A `text_area` added with `scroll_area::add_content()` is attached to the area
 the way a QML `ScrollView` attaches its `TextArea` through `TextArea.flickable`:

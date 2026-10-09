@@ -4,7 +4,9 @@
 #include <circle/text_edit.hpp>
 #include <circle/text_input.hpp>
 #include <circle/theme.hpp>
+#include <circle/timer.hpp>
 
+#include <memory>
 #include <string>
 
 namespace circle::detail {
@@ -46,8 +48,9 @@ protected:
 
 private:
     void apply_theme();
-    void open_context_menu(point scene_position);
+    void open_context_menu(point scene_position, bool select_word);
     void create_context_menu();
+    void handle_press_and_hold(const pointer_event& pointer);
 
     // Theme values last applied to styleable properties; a property still
     // holding its theme value follows the next theme, an assigned one stays.
@@ -70,6 +73,8 @@ private:
     tracking_ptr<menu_item> copy_item_;
     tracking_ptr<menu_item> paste_item_;
     tracking_ptr<menu_item> select_all_item_;
+    std::unique_ptr<timer> press_and_hold_timer_;
+    point press_and_hold_position_;
     unit implicit_background_width_;
     bool vertical_padding_;
     themed_defaults applied_theme_;

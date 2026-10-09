@@ -12,6 +12,7 @@
 #include <circle/text_input.hpp>
 
 #include <catch2/catch.hpp>
+#include <chrono>
 
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_mouse.h>
@@ -664,6 +665,65 @@ TEST_CASE("Text field context menu copies, pastes and keeps the selection",
     REQUIRE(context->item_at(2)->enabled);
     context->item_at(2)->clicked();
     REQUIRE(field->text == "hello worldhello");
+}
+
+TEST_CASE("Holding a finger on a text field opens its context menu",
+          "[input][menu]")
+{
+    using namespace std::chrono_literals;
+    runtime host_runtime;
+    input_service_scene view{300, 200};
+    auto field = view.content_item->add<text_field>();
+    field->width = 200;
+    field->text = "hello world";
+
+    pointer_event press;
+    press.type = pointer_event_type::press;
+    press.device = pointer_device_type::touch;
+    press.id = 1;
+    press.position = {field->position_to_rectangle(8).x, *field->height / 2};
+    press.button = mouse_button::left;
+    press.buttons = mouse_buttons::left;
+    pointer_event move = press;
+    move.type = pointer_event_type::move;
+    pointer_event release = press;
+    release.type = pointer_event_type::release;
+    release.buttons = mouse_buttons::none;
+
+    auto context_menu = [&]() -> menu* {
+        for (auto& child : view.overlay->children())
+        {
+            if (auto* candidate = dynamic_cast<menu*>(child.get()))
+            {
+                return candidate;
+            }
+        }
+        return nullptr;
+    };
+
+    view.send_pointer_event(press);
+    host_runtime.advance(300ms);
+    view.send_pointer_event(release);
+    host_runtime.advance(1s);
+    REQUIRE_FALSE(context_menu());
+
+    view.send_pointer_event(press);
+    move.position.x += 30;
+    view.send_pointer_event(move);
+    host_runtime.advance(1s);
+    release.position = move.position;
+    view.send_pointer_event(release);
+    REQUIRE_FALSE(context_menu());
+
+    field->deselect();
+    release.position = press.position;
+    view.send_pointer_event(press);
+    host_runtime.advance(900ms);
+    REQUIRE(context_menu());
+    REQUIRE(context_menu()->opened);
+    REQUIRE(field->selected_text == "world");
+    view.send_pointer_event(release);
+    REQUIRE(field->selected_text == "world");
 }
 
 TEST_CASE("A new text-input session republishes an unchanged IME area",
