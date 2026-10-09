@@ -70,6 +70,9 @@ window::~window()
     application_->windows_.erase(
         std::remove(application_->windows_.begin(), application_->windows_.end(), this),
         application_->windows_.end());
+#ifdef __EMSCRIPTEN__
+    detail::stop_web_text_input();
+#endif
     gfx::window_destroy(ctx_);
 }
 
@@ -122,7 +125,7 @@ void window::start_text_input()
 {
     SDL_StartTextInput(ctx_.window);
 #ifdef __EMSCRIPTEN__
-    detail::start_web_text_input();
+    detail::start_web_text_input(*this);
 #endif
 }
 
