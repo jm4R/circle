@@ -269,6 +269,9 @@ std::string window::clipboard_text() const
 void window::set_clipboard_text(const std::string& text)
 {
     SDL_SetClipboardText(text.c_str());
+#ifdef __EMSCRIPTEN__
+    detail::write_web_clipboard(text);
+#endif
 }
 
 void window::handle_sdl_event(const gfx::event& ev)

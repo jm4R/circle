@@ -1604,7 +1604,12 @@ window::render_if_dirty()        scene::render_if_needed(target)
   element is placed assuming scene units equal CSS pixels.
 
 - **Web clipboard** — SDL 3.2 has no system clipboard support under
-  Emscripten, so copy and paste work only within the application.
+  Emscripten. While a text editor has focus, Ctrl/Cmd+C, X and V go through
+  the browser's copy, cut and paste events, and any `set_clipboard_text` also
+  writes through the asynchronous Clipboard API, which needs a secure context
+  (HTTPS or localhost). Pasting from the context menu still uses the
+  application's own clipboard, because reading the system clipboard is
+  asynchronous and needs a permission.
 
 - **Input method hints coverage** — window hosts map hidden text, sensitive
   data, capitalization, predictive text, multi-line and the digits, number,

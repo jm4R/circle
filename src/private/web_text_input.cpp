@@ -5,16 +5,34 @@
 #    include <circle/event.hpp>
 #    include <circle/scene.hpp>
 
+#    include <SDL3/SDL_clipboard.h>
 #    include <emscripten/em_js.h>
 #    include <emscripten/em_macros.h>
 
 #    include <cstdint>
 #    include <cstdlib>
 #    include <memory>
+#    include <optional>
+#    include <string>
 
 namespace {
 
 using js_string = std::unique_ptr<char, decltype(&std::free)>;
+
+std::optional<std::string>* clipboard_capture{};
+
+void send_key(circle::scene& target, circle::key_code key,
+              circle::key_modifiers modifiers)
+{
+    circle::key_event event;
+    event.key = key;
+    event.modifiers = modifiers;
+    event.type = circle::key_event_type::press;
+    target.send_key_event(event);
+    event.type = circle::key_event_type::release;
+    event.accepted = false;
+    target.send_key_event(event);
+}
 
 } // namespace
 
@@ -39,13 +57,28 @@ EMSCRIPTEN_KEEPALIVE void circle_web_text_input_compose(circle::scene* target,
 EMSCRIPTEN_KEEPALIVE void circle_web_text_input_key(circle::scene* target,
                                                     std::uint32_t key)
 {
-    circle::key_event event;
-    event.key = static_cast<circle::key_code>(key);
-    event.type = circle::key_event_type::press;
-    target->send_key_event(event);
-    event.type = circle::key_event_type::release;
-    event.accepted = false;
-    target->send_key_event(event);
+    send_key(*target, static_cast<circle::key_code>(key),
+             circle::key_modifiers::none);
+}
+
+EMSCRIPTEN_KEEPALIVE const char*
+    circle_web_text_input_copy(circle::scene* target, int cut)
+{
+    static std::optional<std::string> copied;
+    copied.reset();
+    clipboard_capture = &copied;
+    send_key(*target, cut ? circle::key_code::x : circle::key_code::c,
+             circle::key_modifiers::left_control);
+    clipboard_capture = nullptr;
+    return copied ? copied->c_str() : nullptr;
+}
+
+EMSCRIPTEN_KEEPALIVE void circle_web_text_input_paste(circle::scene* target,
+                                                      char* text)
+{
+    const js_string owned_text{text, &std::free};
+    SDL_SetClipboardText(owned_text.get());
+    send_key(*target, circle::key_code::v, circle::key_modifiers::left_control);
 }
 }
 
@@ -135,6 +168,39 @@ EM_JS(void, circle_focus_web_text_input,
                 }
                 element.circleReset();
             });
+            var copy = function(event, cut)
+            {
+                if (!element.circleTarget)
+                {
+                    return;
+                }
+                event.preventDefault();
+                var text =
+                    _circle_web_text_input_copy(element.circleTarget, cut);
+                if (text)
+                {
+                    event.clipboardData.setData("text/plain",
+                                                UTF8ToString(text));
+                }
+                element.circleReset();
+            };
+            element.addEventListener(
+                "copy", function(event) { copy(event, 0); });
+            element.addEventListener(
+                "cut", function(event) { copy(event, 1); });
+            element.addEventListener(
+                "paste", function(event) {
+                    if (!element.circleTarget)
+                    {
+                        return;
+                    }
+                    event.preventDefault();
+                    var text = event.clipboardData.getData("text/plain");
+                    if (text)
+                    {
+                        send(_circle_web_text_input_paste, text);
+                    }
+                });
             element.addEventListener("keydown", function(event) {
                 if (event.key === "Enter" && !event.code &&
                     element.circleTarget && element.tagName === "INPUT")
@@ -145,6 +211,28 @@ EM_JS(void, circle_focus_web_text_input,
             });
             return element;
         };
+        window.addEventListener(
+            "keydown",
+            function(event) {
+                var element = Module.circleTextInput;
+                if (!element || !element.circleTarget ||
+                    document.activeElement !== element ||
+                    !(event.ctrlKey || event.metaKey) || event.altKey)
+                {
+                    return;
+                }
+                var key = event.key.toLowerCase();
+                if (key === "c" || key === "x")
+                {
+                    element.select();
+                    event.stopPropagation();
+                }
+                else if (key === "v")
+                {
+                    event.stopPropagation();
+                }
+            },
+            true);
         elements = Module.circleTextInputs = {
             single: create("input"),
             multi: create("textarea")
@@ -189,6 +277,14 @@ EM_JS(void, circle_blur_web_text_input, (), {
     if (element)
     {
         element.circleTarget = 0;
+    }
+});
+
+EM_JS(void, circle_write_web_clipboard, (const char* text), {
+    if (navigator.clipboard && navigator.clipboard.writeText)
+    {
+        navigator.clipboard.writeText(UTF8ToString(text))
+            .catch(function() {});
     }
 });
 
@@ -278,6 +374,16 @@ void start_web_text_input(scene& target, input_method_hints hints)
 void stop_web_text_input()
 {
     circle_blur_web_text_input();
+}
+
+void write_web_clipboard(const std::string& text)
+{
+    if (clipboard_capture)
+    {
+        *clipboard_capture = text;
+        return;
+    }
+    circle_write_web_clipboard(text.c_str());
 }
 
 void set_web_text_input_area(rect area)
