@@ -144,6 +144,9 @@ void window::set_text_input_area(rect area)
                     std::max(1, static_cast<int>(std::ceil(area.width))),
                     std::max(1, static_cast<int>(std::ceil(area.height)))};
     SDL_SetTextInputArea(ctx_.window, &native, 0);
+#ifdef __EMSCRIPTEN__
+    detail::set_web_text_input_area(area);
+#endif
 }
 
 void window::set_cursor(const char* cursor_name)

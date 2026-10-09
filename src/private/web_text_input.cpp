@@ -146,6 +146,20 @@ EM_JS(void, circle_blur_web_text_input, (), {
     }
 });
 
+EM_JS(void, circle_place_web_text_input,
+      (float x, float y, float width, float height), {
+          var element = Module.circleTextInput;
+          if (!element || !Module.canvas)
+          {
+              return;
+          }
+          var bounds = Module.canvas.getBoundingClientRect();
+          element.style.left = (bounds.left + window.scrollX + x) + "px";
+          element.style.top = (bounds.top + window.scrollY + y) + "px";
+          element.style.width = width + "px";
+          element.style.height = height + "px";
+      });
+
 namespace circle::detail {
 
 void start_web_text_input(scene& target)
@@ -156,6 +170,11 @@ void start_web_text_input(scene& target)
 void stop_web_text_input()
 {
     circle_blur_web_text_input();
+}
+
+void set_web_text_input_area(rect area)
+{
+    circle_place_web_text_input(area.x, area.y, area.width, area.height);
 }
 
 } // namespace circle::detail
