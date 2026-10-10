@@ -13,6 +13,7 @@
 
 #include <catch2/catch.hpp>
 #include <chrono>
+#include <functional>
 
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_mouse.h>
@@ -84,7 +85,24 @@ public:
         input_area = area;
         ++area_updates;
     }
+    bool asynchronous_clipboard{};
+    mutable std::function<void(std::string)> pending_clipboard_read;
+
     std::string clipboard_text() const override { return clipboard; }
+    void request_clipboard_text(
+        std::function<void(std::string)> receive) const override
+    {
+        if (!asynchronous_clipboard)
+        {
+            receive(clipboard);
+            return;
+        }
+        pending_clipboard_read = std::move(receive);
+    }
+    bool has_asynchronous_clipboard() const override
+    {
+        return asynchronous_clipboard;
+    }
     void set_clipboard_text(const std::string& text) override
     {
         clipboard = text;
@@ -665,6 +683,47 @@ TEST_CASE("Text field context menu copies, pastes and keeps the selection",
     REQUIRE(context->item_at(2)->enabled);
     context->item_at(2)->clicked();
     REQUIRE(field->text == "hello worldhello");
+}
+
+TEST_CASE("Text field context menu pastes an asynchronously read clipboard",
+          "[input][menu]")
+{
+    runtime host_runtime;
+    input_service_scene view{300, 200};
+    view.asynchronous_clipboard = true;
+    auto field = view.content_item->add<text_field>();
+    field->width = 200;
+    field->text = "abc";
+    field->focus = true;
+    int edits = 0;
+    field->text_edited.connect([&] { ++edits; });
+
+    pointer_event press;
+    press.type = pointer_event_type::press;
+    press.position = {field->position_to_rectangle(3).x + 20,
+                      *field->height / 2};
+    press.button = mouse_button::right;
+    press.buttons = mouse_buttons::right;
+    view.send_pointer_event(press);
+
+    menu* context = nullptr;
+    for (auto& child : view.overlay->children())
+    {
+        if (auto* candidate = dynamic_cast<menu*>(child.get()))
+        {
+            context = candidate;
+        }
+    }
+    REQUIRE(context);
+    REQUIRE(context->item_at(2)->enabled);
+
+    context->item_at(2)->clicked();
+    REQUIRE(view.pending_clipboard_read);
+    REQUIRE(field->text == "abc");
+
+    view.pending_clipboard_read("XYZ");
+    REQUIRE(field->text == "abcXYZ");
+    REQUIRE(edits == 1);
 }
 
 TEST_CASE("Holding a finger on a text field opens its context menu",

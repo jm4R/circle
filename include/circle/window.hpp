@@ -34,6 +34,9 @@ public:
     void set_cursor(const char* cursor_name) override;
     std::string clipboard_text() const override;
     void set_clipboard_text(const std::string& text) override;
+    void request_clipboard_text(
+        std::function<void(std::string)> receive) const override;
+    bool has_asynchronous_clipboard() const override;
 
 protected:
     void handle_sdl_event(const gfx::event& event);

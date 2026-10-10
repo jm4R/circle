@@ -142,6 +142,7 @@ protected:
     // Layout, cursor rectangle, observable state and repaint, in that order.
     void refresh();
     void restart_text_input();
+    void paste_text(const std::string& value);
     // Cursor rectangle and repaint only, for scrolling without relayout.
     void refresh_cursor();
     void insert_user_text(const std::string& value);

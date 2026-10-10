@@ -5,6 +5,7 @@
 #include <circle/reactive/signal.hpp>
 #include <circle/theme.hpp>
 
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -116,6 +117,12 @@ public:
     virtual void set_cursor(const char* /*cursor_name*/) {}
     virtual std::string clipboard_text() const { return {}; }
     virtual void set_clipboard_text(const std::string& /*text*/) {}
+    virtual void
+        request_clipboard_text(std::function<void(std::string)> receive) const
+    {
+        receive(clipboard_text());
+    }
+    virtual bool has_asynchronous_clipboard() const { return false; }
 
 protected:
     item& root() { return *root_; }

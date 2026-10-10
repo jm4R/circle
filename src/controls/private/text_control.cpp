@@ -243,7 +243,10 @@ void text_control<Editor>::open_context_menu(point scene_position,
     const bool editable = !this->read_only;
     cut_item_->enabled = selected && editable && this->reveals_text();
     copy_item_->enabled = selected && this->reveals_text();
-    paste_item_->enabled = editable && this->can_paste;
+    const auto* owner = this->scene();
+    paste_item_->enabled =
+        editable &&
+        (this->can_paste || (owner && owner->has_asynchronous_clipboard()));
     select_all_item_->enabled = !this->text->empty();
 
     this->selection_held_by_popup_ = true;
@@ -259,7 +262,14 @@ void text_control<Editor>::create_context_menu()
 
     cut_item_ = context_menu_->add_item("Cut");
     cut_item_->shortcut = "Ctrl+X";
-    cut_item_->triggered.connect([this] { this->cut(); });
+    cut_item_->triggered.connect([this] {
+        const auto before = *this->text;
+        this->cut();
+        if (*this->text != before)
+        {
+            this->after_user_edit();
+        }
+    });
 
     copy_item_ = context_menu_->add_item("Copy");
     copy_item_->shortcut = "Ctrl+C";
@@ -267,7 +277,26 @@ void text_control<Editor>::create_context_menu()
 
     paste_item_ = context_menu_->add_item("Paste");
     paste_item_->shortcut = "Ctrl+V";
-    paste_item_->triggered.connect([this] { this->paste(); });
+    paste_item_->triggered.connect([this] {
+        auto* owner = this->scene();
+        if (!owner)
+        {
+            return;
+        }
+        owner->request_clipboard_text(
+            [editor = this->tracking_from(this)](std::string value) mutable {
+                if (!editor)
+                {
+                    return;
+                }
+                const auto before = *editor->text;
+                editor->paste_text(value);
+                if (*editor->text != before)
+                {
+                    editor->after_user_edit();
+                }
+            });
+    });
 
     select_all_item_ = context_menu_->add_item("Select All");
     select_all_item_->shortcut = "Ctrl+A";

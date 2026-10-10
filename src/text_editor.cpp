@@ -537,14 +537,20 @@ void text_editor::paste()
     {
         return;
     }
-    auto* owner = scene();
-    if (!owner)
+    if (auto* owner = scene())
+    {
+        paste_text(owner->clipboard_text());
+    }
+}
+
+void text_editor::paste_text(const std::string& value)
+{
+    if (read_only)
     {
         return;
     }
-    const auto pasted =
-        prepare_insertion(utf8::sanitize(owner->clipboard_text()),
-                          selection_high() - selection_low());
+    const auto pasted = prepare_insertion(utf8::sanitize(value),
+                                          selection_high() - selection_low());
     if (pasted.empty())
     {
         return;

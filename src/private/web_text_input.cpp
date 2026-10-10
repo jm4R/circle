@@ -11,15 +11,22 @@
 
 #    include <cstdint>
 #    include <cstdlib>
+#    include <functional>
+#    include <map>
 #    include <memory>
 #    include <optional>
 #    include <string>
+#    include <utility>
 
 namespace {
 
 using js_string = std::unique_ptr<char, decltype(&std::free)>;
 
 std::optional<std::string>* clipboard_capture{};
+
+using clipboard_receiver = std::function<void(std::optional<std::string>)>;
+std::map<int, clipboard_receiver> clipboard_reads;
+int next_clipboard_read{};
 
 void send_key(circle::scene& target, circle::key_code key,
               circle::key_modifiers modifiers)
@@ -71,6 +78,20 @@ EMSCRIPTEN_KEEPALIVE const char*
              circle::key_modifiers::left_control);
     clipboard_capture = nullptr;
     return copied ? copied->c_str() : nullptr;
+}
+
+EMSCRIPTEN_KEEPALIVE void circle_web_clipboard_read(int request, char* text)
+{
+    const js_string owned_text{text, &std::free};
+    const auto found = clipboard_reads.find(request);
+    if (found == clipboard_reads.end())
+    {
+        return;
+    }
+    auto receive = std::move(found->second);
+    clipboard_reads.erase(found);
+    receive(owned_text ? std::optional<std::string>{owned_text.get()}
+                       : std::nullopt);
 }
 
 EMSCRIPTEN_KEEPALIVE void circle_web_text_input_paste(circle::scene* target,
@@ -288,6 +309,24 @@ EM_JS(void, circle_write_web_clipboard, (const char* text), {
     }
 });
 
+EM_JS(void, circle_read_web_clipboard, (int request), {
+    if (!navigator.clipboard || !navigator.clipboard.readText)
+    {
+        _circle_web_clipboard_read(request, 0);
+        return;
+    }
+    navigator.clipboard.readText().then(
+        function(text) {
+            _circle_web_clipboard_read(request, stringToNewUTF8(text));
+        },
+        function() { _circle_web_clipboard_read(request, 0); });
+});
+
+EM_JS(int, circle_web_clipboard_readable, (), {
+    var clipboard = navigator.clipboard;
+    return clipboard && clipboard.readText ? 1 : 0;
+});
+
 EM_JS(void, circle_place_web_text_input,
       (float x, float y, float width, float height), {
           var element = Module.circleTextInput;
@@ -384,6 +423,18 @@ void write_web_clipboard(const std::string& text)
         return;
     }
     circle_write_web_clipboard(text.c_str());
+}
+
+void read_web_clipboard(clipboard_receiver receive)
+{
+    const int request = ++next_clipboard_read;
+    clipboard_reads.emplace(request, std::move(receive));
+    circle_read_web_clipboard(request);
+}
+
+bool web_clipboard_readable()
+{
+    return circle_web_clipboard_readable() != 0;
 }
 
 void set_web_text_input_area(rect area)

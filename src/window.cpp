@@ -274,6 +274,35 @@ void window::set_clipboard_text(const std::string& text)
 #endif
 }
 
+void window::request_clipboard_text(
+    std::function<void(std::string)> receive) const
+{
+#ifdef __EMSCRIPTEN__
+    detail::read_web_clipboard(
+        [receive = std::move(receive)](std::optional<std::string> text) {
+            if (text)
+            {
+                receive(std::move(*text));
+                return;
+            }
+            char* own = SDL_GetClipboardText();
+            receive(own ? own : "");
+            SDL_free(own);
+        });
+#else
+    receive(clipboard_text());
+#endif
+}
+
+bool window::has_asynchronous_clipboard() const
+{
+#ifdef __EMSCRIPTEN__
+    return detail::web_clipboard_readable();
+#else
+    return false;
+#endif
+}
+
 void window::handle_sdl_event(const gfx::event& ev)
 {
     switch (ev.type)

@@ -1607,9 +1607,12 @@ window::render_if_dirty()        scene::render_if_needed(target)
   Emscripten. While a text editor has focus, Ctrl/Cmd+C, X and V go through
   the browser's copy, cut and paste events, and any `set_clipboard_text` also
   writes through the asynchronous Clipboard API, which needs a secure context
-  (HTTPS or localhost). Pasting from the context menu still uses the
-  application's own clipboard, because reading the system clipboard is
-  asynchronous and needs a permission.
+  (HTTPS or localhost). Paste in the context menu reads through
+  `scene::request_clipboard_text`, which a browser window answers
+  asynchronously with the Clipboard API; the browser may ask for permission,
+  and a refused or unavailable read falls back to the application's own
+  clipboard. Paste stays enabled there because the browser does not report
+  whether the clipboard holds text.
 
 - **Input method hints coverage** — window hosts map hidden text, sensitive
   data, capitalization, predictive text, multi-line and the digits, number,
