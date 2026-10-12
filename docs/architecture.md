@@ -403,7 +403,9 @@ hovering they reach only drop areas without `keys`. On drop the event carries
 files as `file://` URLs in `text/uri-list` and text as `text/plain`, its
 `keys` are those formats, as in Qt for external drags, the source is null and
 the proposed action is copy. A drag that leaves the window without dropping
-sends `exited`.
+sends `exited`. In the browser SDL ends each hover right away and copies
+dropped files into the in-memory file system, so drop areas highlight only
+briefly and receive `file:///tmp/filedrop/...` URLs.
 
 `Drag.dragType`, `Drag.Automatic` platform drags, `dragStarted` and
 `dragFinished`, image sources and non-string MIME data are not implemented.

@@ -290,13 +290,15 @@ if (EMSCRIPTEN)
     # Circle relies on catching C++ exceptions, which Emscripten disables by
     # default. EXIT_RUNTIME lets application::quit() shut the runtime down
     # (atexit handlers, static destructors, stdio flush) instead of only
-    # halting it.
+    # halting it. SDL's drag-and-drop JavaScript calls _malloc and _free, which
+    # optimized builds do not export by default.
     target_compile_options(circle-core PUBLIC "-fexceptions")
     target_link_options(circle-core PUBLIC
         "-fexceptions"
         "-sEXIT_RUNTIME=1"
         "-sALLOW_MEMORY_GROWTH=1"
         "-sSTACK_SIZE=1048576"
+        "-sEXPORTED_FUNCTIONS=_main,_malloc,_free"
     )
 endif()
 

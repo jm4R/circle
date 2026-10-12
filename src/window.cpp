@@ -403,27 +403,34 @@ void window::on_resized(int w, int h)
 
 void window::handle_drop_event(const gfx::event& ev)
 {
+    if (ev.type == SDL_EVENT_DROP_POSITION)
+    {
+        last_drop_position_ = {ev.drop.x, ev.drop.y};
+    }
     if (ev.type == SDL_EVENT_DROP_BEGIN || !external_drop_)
     {
-        external_drop_ = std::make_unique<detail::external_drop>(*this);
+        external_drop_ =
+            std::make_unique<detail::external_drop>(*this, last_drop_position_);
     }
-    const point position{ev.drop.x, ev.drop.y};
     switch (ev.type)
     {
     case SDL_EVENT_DROP_POSITION:
-        external_drop_->move(position);
+        external_drop_->move(last_drop_position_);
         break;
     case SDL_EVENT_DROP_FILE:
         if (ev.drop.data)
         {
-            external_drop_->add_file(ev.drop.data, position);
+            external_drop_->add_file(ev.drop.data);
         }
         break;
     case SDL_EVENT_DROP_TEXT:
         if (ev.drop.data)
         {
-            external_drop_->add_text(ev.drop.data, position);
+            external_drop_->add_text(ev.drop.data);
         }
+        // SDL's Emscripten backend sends no completion after dropped text.
+        external_drop_->finish();
+        external_drop_.reset();
         break;
     case SDL_EVENT_DROP_COMPLETE:
         external_drop_->finish();

@@ -34,11 +34,11 @@ private:
 class external_drop
 {
 public:
-    explicit external_drop(scene& owner);
+    external_drop(scene& owner, point position);
 
     void move(point position);
-    void add_file(const std::string& path, point position);
-    void add_text(const std::string& text, point position);
+    void add_file(const std::string& path);
+    void add_text(const std::string& text);
     void finish();
 
 private:

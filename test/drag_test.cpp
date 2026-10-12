@@ -163,30 +163,35 @@ TEST_CASE("External drops reach drop areas once their data is known")
     std::string dropped_text;
     any->dropped += [&](drag_event& event) { dropped_text = event.text(); };
 
-    detail::external_drop file_drop{view};
+    detail::external_drop file_drop{view, {50, 50}};
     file_drop.move({50, 50});
     REQUIRE_FALSE(files->contains_drag);
-    file_drop.add_file("/tmp/my file.txt", {50, 50});
+    file_drop.add_file("/tmp/my file.txt");
     file_drop.finish();
     REQUIRE(dropped_urls ==
             std::vector<std::string>{"file:///tmp/my%20file.txt"});
     REQUIRE_FALSE(files->contains_drag);
 
-    detail::external_drop text_drop{view};
+    detail::external_drop text_drop{view, {0, 0}};
     text_drop.move({250, 50});
     REQUIRE(any->contains_drag);
-    text_drop.add_text("Zażółć", {250, 50});
+    text_drop.add_text("Zażółć");
     text_drop.finish();
     REQUIRE(dropped_text == "Zażółć");
 
     int exits = 0;
     any->exited += [&] { ++exits; };
-    detail::external_drop abandoned{view};
+    detail::external_drop abandoned{view, {0, 0}};
     abandoned.move({250, 50});
     REQUIRE(any->contains_drag);
     abandoned.finish();
     REQUIRE_FALSE(any->contains_drag);
     REQUIRE(exits == 1);
+
+    detail::external_drop without_hover{view, {250, 50}};
+    without_hover.add_text("no hover");
+    without_hover.finish();
+    REQUIRE(dropped_text == "no hover");
 }
 
 TEST_CASE("File URLs are absolute and percent-encoded")

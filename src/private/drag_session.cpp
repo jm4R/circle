@@ -110,7 +110,10 @@ bool drag_session::excluded(const item& candidate) const
     return false;
 }
 
-external_drop::external_drop(scene& owner) : session_{owner, nullptr} {}
+external_drop::external_drop(scene& owner, point position)
+    : session_{owner, nullptr}, position_{position}
+{
+}
 
 void external_drop::move(point position)
 {
@@ -118,15 +121,13 @@ void external_drop::move(point position)
     session_.move(position_, prototype());
 }
 
-void external_drop::add_file(const std::string& path, point position)
+void external_drop::add_file(const std::string& path)
 {
-    position_ = position;
     data_["text/uri-list"] += file_url(path) + "\r\n";
 }
 
-void external_drop::add_text(const std::string& text, point position)
+void external_drop::add_text(const std::string& text)
 {
-    position_ = position;
     data_["text/plain"] = text;
 }
 

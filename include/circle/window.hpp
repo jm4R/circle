@@ -58,6 +58,7 @@ private:
     gfx::window_context ctx_;
     std::unique_ptr<sdl_target> target_;
     std::unique_ptr<detail::external_drop> external_drop_;
+    point last_drop_position_;
     bool resized_{};
     circle::application* application_{};
 
