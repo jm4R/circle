@@ -103,3 +103,20 @@ TEST_CASE("scroll_area scrolls on wheel over its scroll bar")
     REQUIRE(area->content_y == 30);
     REQUIRE(area->vertical_scroll_bar()->position > 0.0f);
 }
+
+TEST_CASE("scroll_area sizes its bars from automatically measured content")
+{
+    auto area = make_ptr<scroll_area>();
+    area->width = 200;
+    area->height = 100;
+    auto content = area->add_content<item>();
+    content->width = 150;
+    content->height = 400;
+
+    REQUIRE(area->content_height == 0);
+    REQUIRE(area->vertical_scroll_bar()->size == Approx(0.25f));
+    REQUIRE(area->horizontal_scroll_bar()->size == 1.0f);
+
+    area->vertical_scroll_bar()->position = 0.5f;
+    REQUIRE(area->content_y == 200);
+}

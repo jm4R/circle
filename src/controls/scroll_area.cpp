@@ -91,8 +91,8 @@ scroll_area::scroll_area()
     auto sync = [this] { sync_scroll_bars(); };
     width.value_changed().connect(sync);
     height.value_changed().connect(sync);
-    content_width.value_changed().connect(sync);
-    content_height.value_changed().connect(sync);
+    flickable_->content_width.value_changed().connect(sync);
+    flickable_->content_height.value_changed().connect(sync);
 }
 
 void scroll_area::adopt_content(item& content)
@@ -130,8 +130,8 @@ void scroll_area::sync_scroll_bars()
 {
     const float vw = static_cast<float>(*width);
     const float vh = static_cast<float>(*height);
-    const float cw = static_cast<float>(*content_width);
-    const float ch = static_cast<float>(*content_height);
+    const float cw = static_cast<float>(*flickable_->content_width);
+    const float ch = static_cast<float>(*flickable_->content_height);
 
     if (ch > 0.0f)
     {
@@ -165,12 +165,12 @@ void scroll_area::apply_bar_position_to_content()
     if (syncing_)
         return;
 
-    const float ch = static_cast<float>(*content_height);
+    const float ch = static_cast<float>(*flickable_->content_height);
     const float vh = static_cast<float>(*height);
     if (ch > vh)
         flickable_->content_y = static_cast<unit>(*v_bar_->position * ch);
 
-    const float cw = static_cast<float>(*content_width);
+    const float cw = static_cast<float>(*flickable_->content_width);
     const float vw = static_cast<float>(*width);
     if (cw > vw)
         flickable_->content_x = static_cast<unit>(*h_bar_->position * cw);

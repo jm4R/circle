@@ -18,9 +18,10 @@ void text_area::attach_to(scroll_area& view)
     height = BIND((viewport->height, viewport_height),
                   (implicit_height, natural_height),
                   std::max(viewport_height, natural_height));
-    view.content_width = BIND((width, area_width), (content_width, text_width),
-                              (left_padding, left), (right_padding, right),
-                              std::max(area_width, text_width + left + right));
+    view.content_width = BIND(
+        (width, area_width), (content_width, text_width), (left_padding, left),
+        (right_padding, right), (cursor_rectangle, caret),
+        std::max(area_width, text_width + caret.width + left + right));
 
     auto repaint = [this] { redraw(); };
     scroll_view_connections_.emplace_back(
@@ -47,15 +48,17 @@ void text_area::ensure_cursor_visible()
                               unit visible) {
         if (start < *offset)
         {
-            offset = start;
+            offset = std::max(unit{0}, start);
         }
         else if (start + extent > *offset + visible)
         {
             offset = start + extent - visible;
         }
     };
-    scroll_to(view.content_x, *x + caret.x, caret.width, *viewport->width);
-    scroll_to(view.content_y, *y + caret.y, caret.height, *viewport->height);
+    scroll_to(view.content_x, *x + caret.x - *left_padding,
+              caret.width + *left_padding + *right_padding, *viewport->width);
+    scroll_to(view.content_y, *y + caret.y - *top_padding,
+              caret.height + *top_padding + *bottom_padding, *viewport->height);
 }
 
 rect text_area::background_rectangle() const
