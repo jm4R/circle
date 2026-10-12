@@ -397,6 +397,14 @@ instead. `drag_event` coordinates are local to the receiving area, and its
 `text()`, `html()` and `urls()` read the `text/plain`, `text/html` and
 `text/uri-list` entries of the MIME data.
 
+A `window` also delivers drags from other applications, reported by SDL as
+drop events. Their content is only known when they are dropped, so while
+hovering they reach only drop areas without `keys`. On drop the event carries
+files as `file://` URLs in `text/uri-list` and text as `text/plain`, its
+`keys` are those formats, as in Qt for external drags, the source is null and
+the proposed action is copy. A drag that leaves the window without dropping
+sends `exited`.
+
 `Drag.dragType`, `Drag.Automatic` platform drags, `dragStarted` and
 `dragFinished`, image sources and non-string MIME data are not implemented.
 
@@ -1611,9 +1619,10 @@ window::render_if_dirty()        scene::render_if_needed(target)
 - **Async image loading** — images are loaded synchronously on first `draw()`,
   blocking the render thread.
 
-- **Drag and drop** — internal drags and drop areas are implemented (see
-  section 2), but dragging out of the application to other programs is not:
-  SDL cannot start platform drags.
+- **Drag and drop** — internal drags, drop areas and drops from other
+  applications are implemented (see section 2), but dragging out of the
+  application to other programs is not: SDL cannot start platform drags.
+  External drags expose their files or text only on drop.
 
 
 - **Attached tooltips** — the standalone `tool_tip` control exists, but the

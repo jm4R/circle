@@ -3,6 +3,8 @@
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 
+#include "private/drag_session.hpp"
+
 #include <catch2/catch.hpp>
 
 #include <string>
@@ -144,4 +146,51 @@ TEST_CASE("Drag events expose text, html and URL data")
     event.accept_proposed_action();
     REQUIRE(event.accepted);
     REQUIRE(event.action == drop_action::move);
+}
+
+TEST_CASE("External drops reach drop areas once their data is known")
+{
+    runtime host_runtime;
+    scene view{400, 200};
+    auto files = add_area(view, 0, 100, {"text/uri-list"});
+    auto any = add_area(view, 200, 100);
+    std::vector<std::string> dropped_urls;
+    files->dropped += [&](drag_event& event) {
+        dropped_urls = event.urls();
+        REQUIRE_FALSE(event.source);
+        event.accept_proposed_action();
+    };
+    std::string dropped_text;
+    any->dropped += [&](drag_event& event) { dropped_text = event.text(); };
+
+    detail::external_drop file_drop{view};
+    file_drop.move({50, 50});
+    REQUIRE_FALSE(files->contains_drag);
+    file_drop.add_file("/tmp/my file.txt", {50, 50});
+    file_drop.finish();
+    REQUIRE(dropped_urls ==
+            std::vector<std::string>{"file:///tmp/my%20file.txt"});
+    REQUIRE_FALSE(files->contains_drag);
+
+    detail::external_drop text_drop{view};
+    text_drop.move({250, 50});
+    REQUIRE(any->contains_drag);
+    text_drop.add_text("Zażółć", {250, 50});
+    text_drop.finish();
+    REQUIRE(dropped_text == "Zażółć");
+
+    int exits = 0;
+    any->exited += [&] { ++exits; };
+    detail::external_drop abandoned{view};
+    abandoned.move({250, 50});
+    REQUIRE(any->contains_drag);
+    abandoned.finish();
+    REQUIRE_FALSE(any->contains_drag);
+    REQUIRE(exits == 1);
+}
+
+TEST_CASE("File URLs are absolute and percent-encoded")
+{
+    REQUIRE(detail::file_url("/a b/ż.txt") == "file:///a%20b/%C5%BC.txt");
+    REQUIRE(detail::file_url("C:\\Users\\x.txt") == "file:///C:/Users/x.txt");
 }

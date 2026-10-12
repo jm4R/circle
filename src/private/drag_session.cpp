@@ -3,6 +3,8 @@
 #include <circle/scene.hpp>
 
 #include <algorithm>
+#include <cctype>
+#include <cstring>
 #include <utility>
 
 namespace circle::detail {
@@ -106,6 +108,78 @@ bool drag_session::excluded(const item& candidate) const
         }
     }
     return false;
+}
+
+external_drop::external_drop(scene& owner) : session_{owner, nullptr} {}
+
+void external_drop::move(point position)
+{
+    position_ = position;
+    session_.move(position_, prototype());
+}
+
+void external_drop::add_file(const std::string& path, point position)
+{
+    position_ = position;
+    data_["text/uri-list"] += file_url(path) + "\r\n";
+}
+
+void external_drop::add_text(const std::string& text, point position)
+{
+    position_ = position;
+    data_["text/plain"] = text;
+}
+
+void external_drop::finish()
+{
+    if (data_.empty())
+    {
+        session_.leave();
+        return;
+    }
+    const auto event = prototype();
+    session_.move(position_, event);
+    session_.drop(position_, event);
+}
+
+drag_event external_drop::prototype() const
+{
+    drag_event event;
+    event.mime_data = data_;
+    for (const auto& [format, data] : data_)
+    {
+        event.formats.push_back(format);
+    }
+    event.keys = event.formats;
+    event.supported_actions = drop_action::copy;
+    event.proposed_action = drop_action::copy;
+    return event;
+}
+
+std::string file_url(const std::string& path)
+{
+    std::string normalized = path;
+    std::replace(normalized.begin(), normalized.end(), '\\', '/');
+    std::string url = "file://";
+    if (normalized.empty() || normalized.front() != '/')
+    {
+        url += '/';
+    }
+    constexpr char hex[] = "0123456789ABCDEF";
+    for (const unsigned char character : normalized)
+    {
+        if (std::isalnum(character) || std::strchr("-._~/:", character))
+        {
+            url += static_cast<char>(character);
+        }
+        else
+        {
+            url += '%';
+            url += hex[character >> 4];
+            url += hex[character & 0x0f];
+        }
+    }
+    return url;
 }
 
 drag_event make_local_event(const item& receiver, point scene_position,

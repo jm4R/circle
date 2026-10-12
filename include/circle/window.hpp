@@ -9,6 +9,10 @@
 
 namespace circle {
 
+namespace detail {
+class external_drop;
+}
+
 // A scene presented in a native SDL window and driven by application::exec().
 class window : public scene
 {
@@ -46,12 +50,14 @@ private:
     class sdl_target;
 
     void set_vsync(bool enabled);
+    void handle_drop_event(const gfx::event& event);
     void render_if_dirty();
     void on_resized(int w, int h);
 
 private:
     gfx::window_context ctx_;
     std::unique_ptr<sdl_target> target_;
+    std::unique_ptr<detail::external_drop> external_drop_;
     bool resized_{};
     circle::application* application_{};
 

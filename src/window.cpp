@@ -3,6 +3,7 @@
 #include <circle/application.hpp>
 #include <circle/sdl_input_adapter.hpp>
 
+#include "private/drag_session.hpp"
 #include "private/gfx.hpp"
 #include "private/web_text_input.hpp"
 
@@ -344,6 +345,16 @@ void window::handle_sdl_event(const gfx::event& ev)
         if (ctx_.id == ev.window.windowID)
             redraw();
         break;
+    case SDL_EVENT_DROP_BEGIN:
+    case SDL_EVENT_DROP_POSITION:
+    case SDL_EVENT_DROP_FILE:
+    case SDL_EVENT_DROP_TEXT:
+    case SDL_EVENT_DROP_COMPLETE:
+        if (ctx_.id == ev.drop.windowID)
+        {
+            handle_drop_event(ev);
+        }
+        break;
     case SDL_EVENT_MOUSE_MOTION:
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:
@@ -388,6 +399,39 @@ void window::on_resized(int w, int h)
     width = w;
     height = h;
     request_update();
+}
+
+void window::handle_drop_event(const gfx::event& ev)
+{
+    if (ev.type == SDL_EVENT_DROP_BEGIN || !external_drop_)
+    {
+        external_drop_ = std::make_unique<detail::external_drop>(*this);
+    }
+    const point position{ev.drop.x, ev.drop.y};
+    switch (ev.type)
+    {
+    case SDL_EVENT_DROP_POSITION:
+        external_drop_->move(position);
+        break;
+    case SDL_EVENT_DROP_FILE:
+        if (ev.drop.data)
+        {
+            external_drop_->add_file(ev.drop.data, position);
+        }
+        break;
+    case SDL_EVENT_DROP_TEXT:
+        if (ev.drop.data)
+        {
+            external_drop_->add_text(ev.drop.data, position);
+        }
+        break;
+    case SDL_EVENT_DROP_COMPLETE:
+        external_drop_->finish();
+        external_drop_.reset();
+        break;
+    default:
+        break;
+    }
 }
 
 } // namespace circle
