@@ -543,6 +543,34 @@ item* item::find_mouse_target(float parent_x, float parent_y)
     return nullptr;
 }
 
+void item::collect_items_at(float parent_x, float parent_y,
+                            std::vector<item_ptr>& found)
+{
+    if (!visible)
+    {
+        return;
+    }
+
+    const auto [lx, ly] = to_local(parent_x, parent_y);
+    if (clip && !contains_local(lx, ly))
+    {
+        return;
+    }
+
+    ensure_polished();
+    cleanup_children();
+
+    const auto [cx, cy] = to_children_space(lx, ly);
+    for (auto it = children_.rbegin(); it != children_.rend(); ++it)
+    {
+        (*it)->collect_items_at(cx, cy, found);
+    }
+    if (contains_local(lx, ly))
+    {
+        found.push_back(tracking_from(this));
+    }
+}
+
 bool item::detach_child(item_ptr child)
 {
     if (!child || child->parent != this)

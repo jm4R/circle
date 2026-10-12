@@ -1,0 +1,36 @@
+#pragma once
+
+#include <circle/drag.hpp>
+#include <circle/drop_area.hpp>
+
+#include <vector>
+
+namespace circle {
+class scene;
+}
+
+namespace circle::detail {
+
+class drag_session
+{
+public:
+    drag_session(scene& owner, const item* excluded);
+
+    void move(point scene_position, const drag_event& prototype);
+    drop_action drop(point scene_position, const drag_event& prototype);
+    void leave();
+    item_ptr target() const;
+
+private:
+    std::vector<tracking_ptr<drop_area>> drop_areas_at(point position) const;
+    bool excluded(const item& candidate) const;
+
+    scene& owner_;
+    const item* excluded_;
+    tracking_ptr<drop_area> target_;
+};
+
+drag_event make_local_event(const item& receiver, point scene_position,
+                            const drag_event& prototype);
+
+} // namespace circle::detail

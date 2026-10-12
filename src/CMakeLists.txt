@@ -35,7 +35,9 @@ add_library(circle-core ${circle_library_type}
     controls/control.cpp
     controls/dialog.cpp
     controls/double_spin_box.cpp
+    drag.cpp
     drag_handler.cpp
+    drop_area.cpp
     embedded_view.cpp
     private/current_opengl.cpp
     private/current_opengl.hpp
@@ -119,6 +121,7 @@ add_library(circle-core ${circle_library_type}
     utils/utf8.cpp
     private/gfx.hpp private/gfx.cpp
     private/web_text_input.hpp private/web_text_input.cpp
+    private/drag_session.hpp private/drag_session.cpp
     private/standard_fonts/Roboto-Bold.ttf.cpp
     private/standard_fonts/Roboto-BoldItalic.ttf.cpp
     private/standard_fonts/Roboto-Italic.ttf.cpp
@@ -134,7 +137,9 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/controls/detail/spin_box_control.hpp
     ${circle_include_dir}/controls/detail/text_control.hpp
     ${circle_include_dir}/controls/double_spin_box.hpp
+    ${circle_include_dir}/drag.hpp
     ${circle_include_dir}/drag_handler.hpp
+    ${circle_include_dir}/drop_area.hpp
     ${circle_include_dir}/animation_driver.hpp
     ${circle_include_dir}/behavior.hpp
     ${circle_include_dir}/opengl.hpp

@@ -368,10 +368,37 @@ translations. Persistent translation intentionally remains writable and moves
 the current target by the assigned delta.
 
 The handler currently recognizes one mouse point. Multi-point centroid and
-velocity calculation, accepted device/pointer-type filters, axis momentum, and
-the separate QML attached `Drag` data-transfer API are not implemented. The
-general "drag and drop" gap below refers to that data-transfer API, not to
-pointer-driven target translation.
+velocity calculation, accepted device/pointer-type filters and axis momentum
+are not implemented.
+
+### Drag and drop
+
+The QML data-transfer API is split as in QML. `item.attached<drag>()` is the
+attached `Drag`: writable `active`, `source` (the attachee by default),
+`hot_spot`, `keys`, `mime_data` (format to string), `supported_actions` and
+`proposed_action`, read-only `target`, and `start()`, `start(actions)`,
+`cancel()` and `drop()`. `drop_area` is `DropArea`: `keys`, read-only
+`contains_drag`, the read-only `drag.x`, `drag.y` and `drag.source` group, and
+the `entered`, `position_changed`, `exited` and `dropped` signals carrying a
+`drag_event` (`DragEvent`). `drop_action` holds the `Qt.DropAction` values.
+
+These are internal drags in the QML sense. While `active`, the drag follows
+the attachee's `x`, `y` and `hot_spot` and delivers events at the hot spot in
+scene coordinates, so binding `active` to a `drag_handler` that moves the item
+is enough. The topmost enabled `drop_area` under the hot spot whose `keys`
+share an entry with the drag's `keys` (any drag when empty) receives
+`entered`; it becomes the `target` unless its handler sets
+`drag_event::accepted` to false, in which case lower areas are tried. Areas
+inside the dragged item itself are skipped. Leaving the target sends `exited`
+before the next area is entered. `drop()` delivers `dropped` to the target
+only, which must accept the event, and returns the accepted action or
+`drop_action::ignore`; setting `active` to false or `cancel()` sends `exited`
+instead. `drag_event` coordinates are local to the receiving area, and its
+`text()`, `html()` and `urls()` read the `text/plain`, `text/html` and
+`text/uri-list` entries of the MIME data.
+
+`Drag.dragType`, `Drag.Automatic` platform drags, `dragStarted` and
+`dragFinished`, image sources and non-string MIME data are not implemented.
 
 ---
 
@@ -1584,7 +1611,9 @@ window::render_if_dirty()        scene::render_if_needed(target)
 - **Async image loading** — images are loaded synchronously on first `draw()`,
   blocking the render thread.
 
-- **Drag and drop** — not implemented.
+- **Drag and drop** — internal drags and drop areas are implemented (see
+  section 2), but dragging out of the application to other programs is not:
+  SDL cannot start platform drags.
 
 
 - **Attached tooltips** — the standalone `tool_tip` control exists, but the

@@ -24,6 +24,10 @@ class item;
 class pointer_handler;
 using item_ptr = tracking_ptr<item>;
 
+namespace detail {
+class drag_session;
+}
+
 class attached_object
 {
 public:
@@ -273,6 +277,7 @@ private:
     friend class item_layer;
     friend class pointer_handler;
     friend class scene;
+    friend class detail::drag_session;
     std::uint64_t visual_revision_{1};
     std::uint64_t content_revision_{1};
     unsigned hidden_source_refs_{};
@@ -290,6 +295,8 @@ private:
     SkMatrix transform_matrix() const;
     std::pair<float, float> origin_offset() const;
     std::pair<float, float> to_local(float parent_x, float parent_y) const;
+    void collect_items_at(float parent_x, float parent_y,
+                          std::vector<item_ptr>& found);
     bool contains_local(float local_x, float local_y) const;
     void register_pointer_handler(pointer_handler* handler);
     void unregister_pointer_handler(pointer_handler* handler);
