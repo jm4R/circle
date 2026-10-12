@@ -1814,9 +1814,11 @@ on hover and press; only the border changes, to mark focus.
 The editor's `color`, selection colors, placeholder color, font pixel size and
 padding follow the window theme until they are assigned explicitly. The
 placeholder starts where the first character would and stays visible while
-focused, as in the QML Basic style. The implicit size is the larger of the
-background (180 or 220 × `control_height` for the fields, 200 × `control_height`
-for `text_area`) and the content plus padding. `text_field` centers its line
+focused, as in the QML Basic style. As there, the fields' implicit width is
+the background width (180 or 220) whatever the text, so typing never resizes a
+layout, while `text_area` takes the larger of its 200-unit background and the
+content plus padding. The implicit height is the larger of `control_height`
+and the content plus padding. `text_field` centers its line
 vertically; `text_area` keeps QML's top alignment and adds the theme's
 `item_spacing` as vertical padding. The QML `pressed`, `released` and
 `press_and_hold` signals, `focus_reason` and replaceable backgrounds are not

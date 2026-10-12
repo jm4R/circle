@@ -4,6 +4,7 @@
 #include "private/control_paint.hpp"
 
 #include <algorithm>
+#include <type_traits>
 
 namespace circle::detail {
 namespace {
@@ -90,9 +91,14 @@ template <typename Editor>
 void text_control<Editor>::publish_implicit_size(unit content_width,
                                                  unit content_height)
 {
+    unit width = std::max(implicit_background_width_, content_width);
+    if constexpr (std::is_same_v<Editor, text_input>)
+    {
+        width = implicit_background_width_ > 0 ? implicit_background_width_
+                                               : content_width;
+    }
     Editor::publish_implicit_size(
-        std::max(implicit_background_width_, content_width),
-        std::max(resolved_theme().control_height, content_height));
+        width, std::max(resolved_theme().control_height, content_height));
 }
 
 template <typename Editor>

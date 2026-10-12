@@ -39,6 +39,14 @@ TEST_CASE("text field applies theme padding and alignment")
     REQUIRE(field.font.pixel_size == light_theme().control_font_size);
 }
 
+TEST_CASE("text field implicit width stays at its background width")
+{
+    text_field field;
+    const auto background_width = *field.implicit_width;
+    field.text = std::string(200, 'x');
+    REQUIRE(field.implicit_width == background_width);
+}
+
 TEST_CASE("text field keeps explicitly assigned styling across state changes")
 {
     text_field field;
