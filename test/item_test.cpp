@@ -384,3 +384,46 @@ TEST_CASE("map_to_window and map_to_local are inverse through transforms")
     REQUIRE(local_point.first == Approx(1.0f));
     REQUIRE(local_point.second == Approx(2.0f));
 }
+
+namespace {
+
+struct owner_aware_attachment : attached_object
+{
+    explicit owner_aware_attachment(item& owner) : owner{&owner} {}
+    ~owner_aware_attachment() override
+    {
+        if (seen_width)
+        {
+            *seen_width = *owner->width;
+        }
+    }
+
+    item* owner;
+    unit* seen_width{};
+};
+
+struct plain_attachment : attached_object
+{
+    int value{};
+};
+
+} // namespace
+
+TEST_CASE("item::attached creates one object per type on first use")
+{
+    unit seen_width = -1;
+    {
+        auto owner = make_ptr<item>();
+        owner->width = 42;
+
+        auto& aware = owner->attached<owner_aware_attachment>();
+        REQUIRE(aware.owner == owner.get());
+        REQUIRE(&owner->attached<owner_aware_attachment>() == &aware);
+        aware.seen_width = &seen_width;
+
+        auto& plain = owner->attached<plain_attachment>();
+        plain.value = 7;
+        REQUIRE(owner->attached<plain_attachment>().value == 7);
+    }
+    REQUIRE(seen_width == 42);
+}

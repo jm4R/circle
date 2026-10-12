@@ -12,7 +12,9 @@
 #include <memory>
 #include <optional>
 #include <type_traits>
+#include <typeindex>
 #include <utility>
+#include <vector>
 
 class SkMatrix;
 
@@ -21,6 +23,12 @@ namespace circle {
 class item;
 class pointer_handler;
 using item_ptr = tracking_ptr<item>;
+
+class attached_object
+{
+public:
+    virtual ~attached_object() = default;
+};
 
 namespace detail {
 
@@ -105,6 +113,33 @@ public:
 
     circle::layout_attached& layout();
     const circle::layout_attached& layout() const;
+
+    template <typename T>
+    T& attached()
+    {
+        static_assert(std::is_base_of_v<attached_object, T>,
+                      "Attached types derive from attached_object");
+        const std::type_index type{typeid(T)};
+        for (const auto& [key, value] : attached_objects_)
+        {
+            if (key == type)
+            {
+                return static_cast<T&>(*value);
+            }
+        }
+        std::unique_ptr<attached_object> created;
+        if constexpr (std::is_constructible_v<T, item&>)
+        {
+            created = std::make_unique<T>(*this);
+        }
+        else
+        {
+            created = std::make_unique<T>();
+        }
+        auto& result = static_cast<T&>(*created);
+        attached_objects_.emplace_back(type, std::move(created));
+        return result;
+    }
 
     template <typename T>
     tracking_ptr<T> add()
@@ -249,6 +284,8 @@ private:
     std::vector<ptr<object>> owning_objects_;
     bool children_dirty_{false};
     bool polish_needed_{false};
+    std::vector<std::pair<std::type_index, std::unique_ptr<attached_object>>>
+        attached_objects_;
 
     SkMatrix transform_matrix() const;
     std::pair<float, float> origin_offset() const;

@@ -743,6 +743,15 @@ you assign an anchor's source, without needing to wait for a render.
 > dying item's `anchors` sees it already neutralized, instead of touching a
 > half-destroyed object.
 
+### Attached objects
+
+`item::attached<T>()` returns the item's instance of a QML-style attached type
+`T`, creating it on first use: with the item as the constructor argument when
+`T` accepts an `item&`, by default otherwise. `T` derives from
+`attached_object`; there is one instance per type and item, and it is
+destroyed before the item's own members. The older `layout()` accessor
+predates this mechanism and stays as it is.
+
 ### Layout attached metadata
 
 Every `item` exposes a lazily allocated `layout()` (`layout_attached`)
