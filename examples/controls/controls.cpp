@@ -26,7 +26,9 @@
 #include <circle/controls/text_field.hpp>
 #include <circle/controls/tool_tip.hpp>
 #include <circle/declarative.hpp>
+#include <circle/drag.hpp>
 #include <circle/drag_handler.hpp>
+#include <circle/drop_area.hpp>
 #include <circle/reactive/bind.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/row_layout.hpp>
@@ -61,6 +63,24 @@ ptr<item> make_stack_page(std::string title, std::uint32_t background)
     caption->font.pixel_size = 22;
     caption->anchors.center_in(caption->parent);
     return page;
+}
+
+std::string describe_drop(const drag_event& event)
+{
+    if (event.has_urls())
+    {
+        std::string result = "Files:";
+        for (const auto& url : event.urls())
+        {
+            result += "\n" + url;
+        }
+        return result;
+    }
+    if (event.has_text())
+    {
+        return "Text: " + event.text();
+    }
+    return "Dropped without data";
 }
 
 } // namespace
@@ -684,6 +704,143 @@ COMPONENT(column_layout, events_page)
     }
 };
 
+COMPONENT(drop_area, drop_box)
+{
+    property<std::string> title;
+    DECLARE(label, status);
+
+    BODY(drop_box)
+    {
+        obj.dropped += [root](drag_event& event) mutable {
+            event.accept_proposed_action();
+            root->status->value = describe_drop(event);
+        };
+        CHILD(rectangle, frame)
+        {
+            anchors.fill(parent);
+            obj.radius = 8;
+            obj.border_width = 2;
+            obj.border_color =
+                BIND((root->contains_drag, inside),
+                     inside ? argb(0xff2f6fdf) : argb(0xffb8c0cc));
+            obj.color = BIND((root->contains_drag, inside),
+                             inside ? argb(0x332f6fdf) : argb(0x00000000));
+        }
+        CHILD(label, caption)
+        {
+            obj.value = BIND_EQ(root->title);
+            obj.font.bold = true;
+            obj.x = 12;
+            obj.y = 10;
+        }
+        CHILD(label, status)
+        {
+            obj.value = "Nothing dropped yet";
+            obj.wrap_mode = text::word_wrap;
+            obj.x = 12;
+            obj.y = 36;
+            obj.width = BIND((root->width, width), width - 24);
+        }
+    }
+};
+
+COMPONENT(rectangle, drag_tile)
+{
+    property<std::string> caption;
+    property<point> home;
+
+    BODY(drag_tile)
+    {
+        obj.width = 96;
+        obj.height = 40;
+        obj.radius = 6;
+        obj.color = argb(0xff2f6fdf);
+        auto& tile_drag = obj.attached<drag>();
+        tile_drag.keys = {"tile"};
+        tile_drag.hot_spot = point{48, 20};
+        CHILD(label, text)
+        {
+            obj.value = BIND_EQ(root->caption);
+            obj.color = argb(0xffffffff);
+            anchors.center_in(parent);
+        }
+        CHILD(drag_handler, handler)
+        {
+            obj.active.value_changed() += [root](bool dragging) mutable {
+                auto& tile_drag = root->attached<drag>();
+                if (dragging)
+                {
+                    tile_drag.mime_data =
+                        mime_data_map{{"text/plain", *root->caption}};
+                    tile_drag.start();
+                    return;
+                }
+                if (tile_drag.drop() == drop_action::ignore)
+                {
+                    root->x = root->home->x;
+                    root->y = root->home->y;
+                }
+            };
+        }
+    }
+};
+
+COMPONENT(column_layout, dnd_page)
+{
+    BODY(dnd_page)
+    {
+        obj.spacing = 14;
+        CHILD(label, heading)
+        {
+            obj.value = "Drag, DropArea and drops from other applications";
+            obj.font.pixel_size = 20;
+        }
+        CHILD(label, hint)
+        {
+            obj.value = "Drag a tile onto a box; it returns home when no box "
+                        "accepts it. Box A only accepts the \"tile\" key.";
+        }
+        CHILD(item, board)
+        {
+            obj.layout().fill_width = true;
+            obj.layout().preferred_height = 220;
+            CHILD(drop_box, box_a)
+            {
+                obj.title = "Box A (keys: tile)";
+                obj.keys = {"tile"};
+                obj.width = 260;
+                obj.height = 220;
+            }
+            CHILD(drop_box, box_b)
+            {
+                obj.title = "Box B (any drag)";
+                obj.x = 500;
+                obj.width = 260;
+                obj.height = 220;
+            }
+            CHILD(drag_tile, first_tile)
+            {
+                obj.caption = "Tile 1";
+                obj.home = point{330, 50};
+                obj.x = 330;
+                obj.y = 50;
+            }
+            CHILD(drag_tile, second_tile)
+            {
+                obj.caption = "Tile 2";
+                obj.home = point{330, 130};
+                obj.x = 330;
+                obj.y = 130;
+            }
+        }
+        CHILD(drop_box, external_box)
+        {
+            obj.title = "Drop files or text from other applications here";
+            fill_layout(obj);
+        }
+    }
+};
+
 COMPONENT(item, gallery)
 {
     property<bool> dark_theme;
@@ -752,6 +909,7 @@ COMPONENT(item, gallery)
                 obj.add_tab("Feedback");
                 obj.add_tab("Navigation");
                 obj.add_tab("Layouts & events");
+                obj.add_tab("Drag & drop");
             }
             CHILD(separator, top_separator)
             {
@@ -796,6 +954,13 @@ COMPONENT(item, gallery)
                     anchors.fill(parent);
                     obj.visible = BIND((root->tabs->current_index, selected),
                                        selected == 4);
+                }
+
+                CHILD(dnd_page, dnd)
+                {
+                    anchors.fill(parent);
+                    obj.visible = BIND((root->tabs->current_index, selected),
+                                       selected == 5);
                 }
             }
 
