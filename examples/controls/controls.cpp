@@ -29,8 +29,10 @@
 #include <circle/drag.hpp>
 #include <circle/drag_handler.hpp>
 #include <circle/drop_area.hpp>
+#include <circle/multi_effect.hpp>
 #include <circle/reactive/bind.hpp>
 #include <circle/rectangle.hpp>
+#include <circle/rectangular_shadow.hpp>
 #include <circle/row_layout.hpp>
 #include <circle/shortcut.hpp>
 #include <circle/tap_handler.hpp>
@@ -841,6 +843,134 @@ COMPONENT(column_layout, dnd_page)
     }
 };
 
+COMPONENT(column_layout, shadows_page)
+{
+    ptr<multi_effect> title_shadow = make_ptr<multi_effect>();
+    ptr<multi_effect> combo_shadow = make_ptr<multi_effect>();
+
+    BODY(shadows_page)
+    {
+        obj.spacing = 14;
+        CHILD(label, heading)
+        {
+            obj.value = "RectangularShadow and MultiEffect shadows";
+            obj.font.pixel_size = 20;
+        }
+        CHILD(row_layout, examples)
+        {
+            obj.layout().fill_width = true;
+            obj.layout().fill_height = false;
+            obj.spacing = 48;
+            CHILD(column_layout, rectangular_column)
+            {
+                obj.layout().alignment = align_top;
+                obj.spacing = 12;
+                CHILD(label, rectangular_title)
+                {
+                    obj.value = "RectangularShadow under a control";
+                    obj.font.bold = true;
+                }
+                CHILD(item, rectangular_stage)
+                {
+                    obj.layout().preferred_width = 320;
+                    obj.layout().preferred_height = 240;
+                    CHILD(button, raised_button)
+                    {
+                        obj.text = "Raised button";
+                        obj.x = 40;
+                        obj.y = 16;
+                    }
+                    CHILD(rectangular_shadow, button_shadow)
+                    {
+                        anchors.fill(raised_button);
+                        obj.z = -1;
+                        obj.radius = 4;
+                        obj.blur = 10;
+                        obj.offset_y = 3;
+                        obj.color = argb(0x50000000);
+                    }
+                    CHILD(rectangle, card)
+                    {
+                        obj.x = 40;
+                        obj.y = 80;
+                        obj.width = 240;
+                        obj.height = 96;
+                        obj.radius = 10;
+                        obj.color = argb(0xffffffff);
+                        CHILD(label, card_text)
+                        {
+                            obj.value = "A card with a soft,\nwide shadow";
+                            obj.x = 16;
+                            obj.y = 16;
+                        }
+                    }
+                    CHILD(rectangular_shadow, card_shadow)
+                    {
+                        anchors.fill(card);
+                        obj.z = -1;
+                        obj.radius = BIND_EQ(card->radius);
+                        obj.blur = 24;
+                        obj.spread = 2;
+                        obj.offset_y = 8;
+                        obj.color = argb(0x40000000);
+                    }
+                }
+            }
+            CHILD(column_layout, effect_column)
+            {
+                obj.layout().alignment = align_top;
+                obj.spacing = 12;
+                CHILD(label, effect_title)
+                {
+                    obj.value = "MultiEffect on an item layer";
+                    obj.font.bold = true;
+                }
+                CHILD(item, effect_stage)
+                {
+                    obj.layout().preferred_width = 320;
+                    obj.layout().preferred_height = 240;
+                    CHILD(label, shadowed_title)
+                    {
+                        obj.value = "Circle";
+                        obj.font.pixel_size = 48;
+                        obj.font.bold = true;
+                        obj.x = 40;
+                        obj.y = 8;
+                        root->title_shadow->shadow_enabled = true;
+                        root->title_shadow->shadow_blur = 0.4f;
+                        root->title_shadow->shadow_opacity = 0.45f;
+                        root->title_shadow->shadow_horizontal_offset = 3;
+                        root->title_shadow->shadow_vertical_offset = 4;
+                        root->title_shadow->padding_rect = rect{0, 0, 3, 4};
+                        obj.layer.enabled = true;
+                        obj.layer.effect = root->title_shadow;
+                    }
+                    CHILD(combo_box, shadowed_combo)
+                    {
+                        obj.model = std::vector<std::string>{
+                            "Still interactive", "Second option",
+                            "Third option"};
+                        obj.x = 40;
+                        obj.y = 110;
+                        obj.width = 240;
+                        root->combo_shadow->shadow_enabled = true;
+                        root->combo_shadow->shadow_blur = 0.5f;
+                        root->combo_shadow->shadow_opacity = 0.35f;
+                        root->combo_shadow->shadow_vertical_offset = 4;
+                        root->combo_shadow->padding_rect = rect{0, 0, 0, 4};
+                        obj.layer.enabled = true;
+                        obj.layer.effect = root->combo_shadow;
+                    }
+                }
+            }
+        }
+        CHILD(item, filler)
+        {
+            fill_layout(obj);
+        }
+    }
+};
+
 COMPONENT(item, gallery)
 {
     property<bool> dark_theme;
@@ -910,6 +1040,7 @@ COMPONENT(item, gallery)
                 obj.add_tab("Navigation");
                 obj.add_tab("Layouts & events");
                 obj.add_tab("Drag & drop");
+                obj.add_tab("Shadows");
             }
             CHILD(separator, top_separator)
             {
@@ -961,6 +1092,13 @@ COMPONENT(item, gallery)
                     anchors.fill(parent);
                     obj.visible = BIND((root->tabs->current_index, selected),
                                        selected == 5);
+                }
+
+                CHILD(shadows_page, shadows)
+                {
+                    anchors.fill(parent);
+                    obj.visible = BIND((root->tabs->current_index, selected),
+                                       selected == 6);
                 }
             }
 
