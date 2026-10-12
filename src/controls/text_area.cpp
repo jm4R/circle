@@ -18,6 +18,9 @@ void text_area::attach_to(scroll_area& view)
     height = BIND((viewport->height, viewport_height),
                   (implicit_height, natural_height),
                   std::max(viewport_height, natural_height));
+    view.content_width = BIND((width, area_width), (content_width, text_width),
+                              (left_padding, left), (right_padding, right),
+                              std::max(area_width, text_width + left + right));
 
     auto repaint = [this] { redraw(); };
     scroll_view_connections_.emplace_back(
@@ -63,10 +66,8 @@ rect text_area::background_rectangle() const
     }
     const auto& view = *scroll_view_;
     const auto viewport = view.flickable_item();
-    const unit left = std::max(unit{0}, *view.content_x - *x);
-    const unit top = std::max(unit{0}, *view.content_y - *y);
-    return {left, top, std::min(*viewport->width, *width - left),
-            std::min(*viewport->height, *height - top)};
+    return {*view.content_x - *x, *view.content_y - *y, *viewport->width,
+            *viewport->height};
 }
 
 float text_area::visible_height() const

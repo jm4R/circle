@@ -61,6 +61,31 @@ TEST_CASE("text area grows with its lines and follows the window theme")
     REQUIRE(area->placeholder_text_color == dark_theme().foreground_muted);
 }
 
+TEST_CASE("a wrapped text area scrolls horizontally to an unbreakable word")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto scroll = view.content_item->add<scroll_area>();
+    scroll->width = 200;
+    scroll->height = 100;
+    auto viewport = scroll->flickable_item();
+    auto area = scroll->add_content<text_area>();
+    area->wrap_mode = text_edit::word_wrap;
+    area->focus = true;
+    area->text = std::string(200, 'w');
+    area->cursor_position = 200;
+
+    REQUIRE(area->width == viewport->width);
+    REQUIRE(scroll->content_width > viewport->width);
+    REQUIRE(scroll->content_x > 0);
+    REQUIRE(scroll->content_x <=
+            *scroll->content_width - *viewport->width + 0.5f);
+    REQUIRE(scroll->horizontal_scroll_bar()->size < 1.0f);
+
+    area->text = "short";
+    REQUIRE(scroll->content_width == viewport->width);
+}
+
 TEST_CASE("text area in a scroll area behaves like a QML ScrollView child")
 {
     runtime host_runtime;

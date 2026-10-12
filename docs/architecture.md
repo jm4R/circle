@@ -1836,11 +1836,12 @@ replaceable yet.
 A `text_area` added with `scroll_area::add_content()` is attached to the area
 the way a QML `ScrollView` attaches its `TextArea` through `TextArea.flickable`:
 its width follows the viewport (or its implicit width when not wrapping, so
-long lines scroll horizontally), its height is at least the viewport height,
-the scroll position follows `cursor_rectangle`, the background stays fixed
-over the viewport, and Page Up/Down move by the viewport height. Circle has no
-attached properties yet, so this only happens through `scroll_area`; a
-`text_area` inside a plain `flickable` is not attached.
+long lines scroll horizontally), the area's content width also covers
+`content_width`, so a word too long to wrap scrolls horizontally too, its
+height is at least the viewport height, the scroll position follows
+`cursor_rectangle`, the background stays fixed over the viewport, and Page
+Up/Down move by the viewport height. This attachment happens only through
+`scroll_area`; a `text_area` inside a plain `flickable` is not attached.
 `password_field` adds a reveal action, switches `echo_mode` between `password`
 and `normal`, and reserves right padding for its button.
 
