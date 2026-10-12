@@ -29,7 +29,8 @@ public: /*properties*/
     property<float> minimum_size{0.05f};
     property<bool> active{false};
     property<bool> interactive{true};
-    property<unit> thickness{8};
+    property<unit> thickness{6};
+    property<unit> padding{2};
 
 public:
     scroll_bar();
@@ -42,6 +43,7 @@ protected:
     void update_implicit_size() override;
 
 private:
+    float track_length() const;
     float visual_size() const;
     float visual_position() const;
     void update_position_from_thumb(float local, float track);

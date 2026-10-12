@@ -11,14 +11,18 @@ using namespace circle;
 
 static_assert(std::is_base_of_v<control, scroll_bar>);
 
-TEST_CASE("scroll_bar publishes thickness as its cross-axis implicit size")
+TEST_CASE("scroll_bar publishes thickness and padding as its cross-axis size")
 {
     auto bar = make_ptr<scroll_bar>();
     REQUIRE(bar->orientation == scroll_bar::vertical);
-    REQUIRE(bar->width == 8);
+    REQUIRE(bar->thickness == 6);
+    REQUIRE(bar->padding == 2);
+    REQUIRE(bar->width == 10);
     REQUIRE(bar->height == 0);
 
     bar->thickness = 20;
+    REQUIRE(bar->width == 24);
+    bar->padding = 0;
     REQUIRE(bar->width == 20);
 
     bar->orientation = scroll_bar::horizontal;
@@ -35,16 +39,39 @@ TEST_CASE("scroll_area keeps its bars sized when thickness changes")
     auto v_bar = area->vertical_scroll_bar();
     auto h_bar = area->horizontal_scroll_bar();
 
-    REQUIRE(v_bar->width == 8);
+    REQUIRE(v_bar->width == 10);
     REQUIRE(v_bar->height == 100);
-    REQUIRE(h_bar->height == 8);
+    REQUIRE(h_bar->height == 10);
     REQUIRE(h_bar->width == 200);
 
     v_bar->thickness = 16;
-    REQUIRE(v_bar->width == 16);
+    REQUIRE(v_bar->width == 20);
 
     h_bar->thickness = 16;
-    REQUIRE(h_bar->height == 16);
+    REQUIRE(h_bar->height == 20);
+}
+
+TEST_CASE("scroll_bar drags its thumb along the track inside its padding")
+{
+    embedded_view view;
+    view.set_size(20, 104);
+    auto bar = view.make_content<scroll_bar>();
+    bar->height = 104;
+    bar->size = 0.5f;
+
+    pointer_event press;
+    press.type = pointer_event_type::press;
+    press.position = {5, 10};
+    press.button = mouse_button::left;
+    press.buttons = mouse_buttons::left;
+    REQUIRE(view.handle_event(press));
+    REQUIRE(bar->position == 0.0f);
+
+    pointer_event move = press;
+    move.type = pointer_event_type::move;
+    move.position = {5, 35};
+    view.handle_event(move);
+    REQUIRE(bar->position == Approx(0.25f).margin(0.001f));
 }
 
 TEST_CASE("scroll bar respects enabled state")

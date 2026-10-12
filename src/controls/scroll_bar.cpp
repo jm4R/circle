@@ -17,7 +17,7 @@ scroll_bar::scroll_bar()
     update_implicit_size();
 
     redraw_on(orientation, policy, position, size, minimum_size, active,
-              interactive, thickness);
+              interactive, thickness, padding);
 
     auto update_active = [this] {
         active = *interactive && (*pressed || *hovered);
@@ -28,16 +28,22 @@ scroll_bar::scroll_bar()
 
 void scroll_bar::update_implicit_size()
 {
-    implicit_width =
-        BIND((orientation, o), (thickness, t), o == vertical ? t : unit{0});
-    implicit_height =
-        BIND((orientation, o), (thickness, t), o == horizontal ? t : unit{0});
+    implicit_width = BIND((orientation, o), (thickness, t), (padding, p),
+                          o == vertical ? t + 2 * p : unit{0});
+    implicit_height = BIND((orientation, o), (thickness, t), (padding, p),
+                           o == horizontal ? t + 2 * p : unit{0});
 }
 
 bool scroll_bar::is_mouse_target() const
 {
     return interactive && policy != always_off &&
            control::is_mouse_target();
+}
+
+float scroll_bar::track_length() const
+{
+    const unit length = *orientation == vertical ? *height : *width;
+    return std::max(0.0f, static_cast<float>(length - 2 * *padding));
 }
 
 float scroll_bar::visual_size() const
@@ -80,13 +86,12 @@ void scroll_bar::on_event(event& ev)
             return;
 
         const auto [lx, ly] = map_to_local(mx, my);
-        const float track = is_vertical ? static_cast<float>(*height)
-                                        : static_cast<float>(*width);
+        const float track = track_length();
         const float vs = visual_size();
         const float vp = visual_position();
         const float thumb_start = vp * track;
         const float thumb_len = vs * track;
-        const float local = is_vertical ? ly : lx;
+        const float local = (is_vertical ? ly : lx) - *padding;
 
         if (local >= thumb_start && local <= thumb_start + thumb_len)
         {
@@ -101,11 +106,10 @@ void scroll_bar::on_event(event& ev)
     }
     else if (ev.pointer.type == pointer_event_type::move && pressed)
     {
-        const auto [lx, ly] = map_to_local(ev.pointer.position.x, ev.pointer.position.y);
-        const float track = is_vertical ? static_cast<float>(*height)
-                                        : static_cast<float>(*width);
-        const float local = is_vertical ? ly : lx;
-        update_position_from_thumb(local, track);
+        const auto [lx, ly] =
+            map_to_local(ev.pointer.position.x, ev.pointer.position.y);
+        const float local = (is_vertical ? ly : lx) - *padding;
+        update_position_from_thumb(local, track_length());
     }
     else if (ev.pointer.type == pointer_event_type::release &&
              ev.pointer.button == mouse_button::left)
@@ -142,24 +146,23 @@ void scroll_bar::draw(gfx::context ctx)
     const bool is_vertical = (*orientation == vertical);
     const float w = static_cast<float>(*width);
     const float h = static_cast<float>(*height);
-    const float track = is_vertical ? h : w;
-    const float vs = visual_size();
-    const float vp = visual_position();
-    const float thumb_len = vs * track;
-    const float thumb_start = vp * track;
+    const float inset = static_cast<float>(*padding);
+    const float track = track_length();
+    const float thumb_len = visual_size() * track;
+    const float thumb_start = inset + visual_position() * track;
     const float th = static_cast<float>(*thickness);
     const float r = th / 2.0f;
 
     SkRect thumb_rect;
     if (is_vertical)
     {
-        const float lx = w - th;
-        thumb_rect = SkRect::MakeXYWH(lx, thumb_start, th, thumb_len);
+        thumb_rect =
+            SkRect::MakeXYWH(w - inset - th, thumb_start, th, thumb_len);
     }
     else
     {
-        const float ly = h - th;
-        thumb_rect = SkRect::MakeXYWH(thumb_start, ly, thumb_len, th);
+        thumb_rect =
+            SkRect::MakeXYWH(thumb_start, h - inset - th, thumb_len, th);
     }
 
     const auto palette = resolved_theme();

@@ -1903,6 +1903,9 @@ The interactive scroll_bar counterpart derives from control. Its thumb uses
 the window theme's semantic foreground colors, becomes stronger while active
 or pressed, and remains customizable through the window theme. It deliberately
 paints no track, matching the minimal default style used by scroll_indicator.
+As in the QML Basic style, `padding` (2) insets the thumb from the bar's edges,
+so a bar over a framed view does not cover the frame; the Circle `thickness`
+extension (6) is the thumb's own thickness, giving a 10-unit bar.
 
 ### QML API compatibility and unresolved design decisions
 
