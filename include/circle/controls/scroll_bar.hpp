@@ -43,11 +43,14 @@ protected:
     void update_implicit_size() override;
 
 private:
+    bool shown() const;
     float track_length() const;
     float visual_size() const;
     float visual_position() const;
     void update_position_from_thumb(float local, float track);
     float drag_offset_{0.0f};
+
+    friend class scroll_area;
 };
 
 } // namespace circle

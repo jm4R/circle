@@ -36,8 +36,13 @@ void scroll_bar::update_implicit_size()
 
 bool scroll_bar::is_mouse_target() const
 {
-    return interactive && policy != always_off &&
-           control::is_mouse_target();
+    return interactive && shown() && control::is_mouse_target();
+}
+
+bool scroll_bar::shown() const
+{
+    return *policy == always_on ||
+           (*policy == as_needed && *size > 0.0f && *size < 1.0f);
 }
 
 float scroll_bar::track_length() const
@@ -136,12 +141,10 @@ void scroll_bar::update_position_from_thumb(float local, float track)
 
 void scroll_bar::draw(gfx::context ctx)
 {
-    const bool should_show =
-        (*policy == always_on) ||
-        (*policy == as_needed && *size > 0.0f && *size < 1.0f);
-
-    if (!should_show)
+    if (!shown())
+    {
         return;
+    }
 
     const bool is_vertical = (*orientation == vertical);
     const float w = static_cast<float>(*width);

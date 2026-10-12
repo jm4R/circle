@@ -77,6 +77,8 @@ TEST_CASE("scroll_bar drags its thumb along the track inside its padding")
 TEST_CASE("scroll bar respects enabled state")
 {
     auto bar = make_ptr<scroll_bar>();
+    REQUIRE_FALSE(bar->is_mouse_target());
+    bar->size = 0.5f;
     REQUIRE(bar->is_mouse_target());
 
     bar->enabled = false;
@@ -119,4 +121,26 @@ TEST_CASE("scroll_area sizes its bars from automatically measured content")
 
     area->vertical_scroll_bar()->position = 0.5f;
     REQUIRE(area->content_y == 200);
+}
+
+TEST_CASE("scroll_area leaves the corner free when both bars show")
+{
+    auto area = make_ptr<scroll_area>();
+    area->width = 200;
+    area->height = 100;
+    auto content = area->add_content<item>();
+    content->width = 150;
+    content->height = 400;
+
+    auto v_bar = area->vertical_scroll_bar();
+    auto h_bar = area->horizontal_scroll_bar();
+    REQUIRE(v_bar->height == 100);
+    REQUIRE(h_bar->width == 200);
+
+    content->width = 600;
+    REQUIRE(v_bar->height == 100 - *h_bar->height);
+    REQUIRE(h_bar->width == 200 - *v_bar->width);
+
+    content->height = 50;
+    REQUIRE(h_bar->width == 200);
 }

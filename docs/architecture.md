@@ -1905,7 +1905,10 @@ or pressed, and remains customizable through the window theme. It deliberately
 paints no track, matching the minimal default style used by scroll_indicator.
 As in the QML Basic style, `padding` (2) insets the thumb from the bar's edges,
 so a bar over a framed view does not cover the frame; the Circle `thickness`
-extension (6) is the thumb's own thickness, giving a 10-unit bar.
+extension (6) is the thumb's own thickness, giving a 10-unit bar. A hidden bar
+(`always_off`, or `as_needed` while everything fits) ignores the pointer.
+When both of a `scroll_area`'s bars are shown, each stops short of the other,
+leaving the corner free as desktop styles do.
 
 ### QML API compatibility and unresolved design decisions
 

@@ -76,10 +76,16 @@ scroll_area::scroll_area()
     });
 
     // scroll bar policy forwarding
-    horizontal_scroll_bar_policy.value_changed().connect(
-        [this] { h_bar_->policy = *horizontal_scroll_bar_policy; });
-    vertical_scroll_bar_policy.value_changed().connect(
-        [this] { v_bar_->policy = *vertical_scroll_bar_policy; });
+    horizontal_scroll_bar_policy.value_changed().connect([this] {
+        h_bar_->policy = *horizontal_scroll_bar_policy;
+        update_bar_corner();
+    });
+    vertical_scroll_bar_policy.value_changed().connect([this] {
+        v_bar_->policy = *vertical_scroll_bar_policy;
+        update_bar_corner();
+    });
+    v_bar_->width.value_changed().connect([this] { update_bar_corner(); });
+    h_bar_->height.value_changed().connect([this] { update_bar_corner(); });
 
     // scroll bar drag → flickable content
     v_bar_->position.value_changed().connect(
@@ -158,6 +164,14 @@ void scroll_area::sync_scroll_bars()
         h_bar_->size = 1.0f;
         h_bar_->position = 0.0f;
     }
+    update_bar_corner();
+}
+
+void scroll_area::update_bar_corner()
+{
+    const bool both = v_bar_->shown() && h_bar_->shown();
+    v_bar_->anchors.bottom_margin = both ? *h_bar_->height : unit{0};
+    h_bar_->anchors.right_margin = both ? *v_bar_->width : unit{0};
 }
 
 void scroll_area::apply_bar_position_to_content()

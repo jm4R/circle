@@ -46,6 +46,7 @@ private:
 
     void adopt_content(item& content);
     void sync_scroll_bars();
+    void update_bar_corner();
     void apply_bar_position_to_content();
 };
 
