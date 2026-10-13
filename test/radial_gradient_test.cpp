@@ -1,0 +1,147 @@
+#include <catch2/catch.hpp>
+#include <circle/radial_gradient.hpp>
+#include <circle/rectangle.hpp>
+#include <include/core/SkCanvas.h>
+#include <include/core/SkColor.h>
+#include <include/core/SkImageInfo.h>
+#include <include/core/SkSurface.h>
+
+using namespace circle;
+
+namespace {
+sk_sp<SkSurface> render(item& root)
+{
+    auto surface = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(100, 100));
+    REQUIRE(surface);
+    surface->getCanvas()->clear(SK_ColorTRANSPARENT);
+    gfx::context ctx;
+    ctx.canvas = surface->getCanvas();
+    ctx.surface = surface.get();
+    root.polish_tree();
+    root.render(ctx);
+    return surface;
+}
+
+SkColor pixel(const sk_sp<SkSurface>& surface, int x, int y)
+{
+    SkColor result{};
+    REQUIRE(surface->readPixels(SkImageInfo::MakeN32Premul(1, 1), &result,
+                                sizeof(result), x, y));
+    return result;
+}
+
+bool nearly_red(SkColor color)
+{
+    return SkColorGetA(color) == 255 && SkColorGetR(color) > 245 &&
+           SkColorGetB(color) < 10;
+}
+
+gradient red_to_blue()
+{
+    return gradient{gradient::vertical,
+                    {gradient_stop{0.f, red}, gradient_stop{1.f, blue}}};
+}
+} // namespace
+
+TEST_CASE("radial gradient mirrors Qt defaults and radius bindings")
+{
+    radial_gradient effect;
+    REQUIRE(effect.horizontal_offset == 0);
+    REQUIRE(effect.vertical_offset == 0);
+    REQUIRE(effect.angle == 0.f);
+    REQUIRE(effect.cached == false);
+    REQUIRE(effect.gradient->stops() ==
+            gradient::stops_t{gradient_stop{0.f, white},
+                              gradient_stop{1.f, black}});
+
+    effect.width = 80;
+    effect.height = 30;
+    REQUIRE(effect.horizontal_radius == 80);
+    REQUIRE(effect.vertical_radius == 30);
+    effect.horizontal_radius = 10;
+    effect.width = 120;
+    REQUIRE(effect.horizontal_radius == 10);
+}
+
+TEST_CASE("radial gradient reaches the last stop at its radius")
+{
+    radial_gradient effect;
+    effect.width = effect.height = 100;
+    effect.gradient = red_to_blue();
+
+    auto result = render(effect);
+    REQUIRE(nearly_red(pixel(result, 50, 50)));
+    const auto halfway = pixel(result, 99, 50);
+    REQUIRE(SkColorGetA(halfway) == 255);
+    REQUIRE(SkColorGetR(halfway) > 100);
+    REQUIRE(SkColorGetB(halfway) > 100);
+
+    effect.horizontal_radius = 50;
+    effect.vertical_radius = 50;
+    result = render(effect);
+    REQUIRE(pixel(result, 0, 0) == SK_ColorBLUE);
+    REQUIRE(SkColorGetB(pixel(result, 50, 25)) <
+            SkColorGetB(pixel(result, 50, 5)));
+}
+
+TEST_CASE("radial gradient offset moves the center")
+{
+    radial_gradient effect;
+    effect.width = effect.height = 100;
+    effect.horizontal_radius = effect.vertical_radius = 40;
+    effect.horizontal_offset = 30;
+    effect.vertical_offset = -20;
+    effect.gradient = red_to_blue();
+
+    const auto result = render(effect);
+    REQUIRE(nearly_red(pixel(result, 80, 30)));
+    REQUIRE(pixel(result, 10, 90) == SK_ColorBLUE);
+}
+
+TEST_CASE("radial gradient angle rotates the ellipse clockwise")
+{
+    radial_gradient effect;
+    effect.width = effect.height = 100;
+    effect.horizontal_radius = 50;
+    effect.vertical_radius = 10;
+    effect.gradient = red_to_blue();
+
+    auto result = render(effect);
+    REQUIRE(SkColorGetR(pixel(result, 75, 50)) > 100);
+    REQUIRE(pixel(result, 50, 80) == SK_ColorBLUE);
+
+    effect.angle = 45;
+    result = render(effect);
+    REQUIRE(SkColorGetR(pixel(result, 65, 65)) > 100);
+    REQUIRE(pixel(result, 70, 30) == SK_ColorBLUE);
+}
+
+TEST_CASE("radial gradient source alpha masks the gradient")
+{
+    auto source = make_ptr<rectangle>();
+    source->width = source->height = 50;
+    source->radius = 25;
+    source->color = white;
+
+    radial_gradient effect;
+    effect.width = effect.height = 100;
+    effect.gradient = red_to_blue();
+    effect.source = source;
+
+    auto result = render(effect);
+    REQUIRE(nearly_red(pixel(result, 50, 50)));
+    REQUIRE(SkColorGetA(pixel(result, 3, 3)) == 0);
+
+    effect.opacity = .5f;
+    const auto translucent = SkColorGetA(pixel(render(effect), 50, 50));
+    REQUIRE(translucent >= 127);
+    REQUIRE(translucent <= 128);
+
+    effect.opacity = 1.f;
+    effect.source = item::tracking_from(&effect);
+    REQUIRE(SkColorGetA(pixel(render(effect), 50, 50)) == 0);
+
+    effect.source = source;
+    source = nullptr;
+    REQUIRE(SkColorGetA(pixel(render(effect), 3, 3)) == 255);
+}

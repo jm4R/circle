@@ -89,6 +89,26 @@ halo->color = color{70, 170, 255, 190};
 
 The glow may render outside its item but does not expand parent layout geometry or participate in hit-testing. `cached` is a compatibility placeholder because the component draws directly and Ganesh retains GPU resources.
 
+### RadialGradient
+
+`radial_gradient` corresponds to `Qt5Compat.GraphicalEffects.RadialGradient`. It fills its item with an elliptical gradient and provides `gradient`, `horizontal_offset`, `vertical_offset`, `horizontal_radius`, `vertical_radius`, `angle`, `source`, and the compatibility property `cached`.
+
+```cpp
+#include <circle/radial_gradient.hpp>
+
+auto spot = root->add<radial_gradient>();
+spot->width = spot->height = 200;
+spot->horizontal_radius = spot->vertical_radius = 100;
+spot->gradient = gradient{gradient::vertical, {
+    gradient_stop{0.f, 0xffd166},
+    gradient_stop{1.f, argb(0x00ffd166)},
+}};
+```
+
+The geometry follows Qt's shader: the center is the item center moved by the offsets, and stop `1.0` lies `horizontal_radius` / `vertical_radius` pixels from it. The radii are initially bound to `width` and `height`, so by default the item edge is at position `0.5`; assigning a radius replaces that binding, and a non-positive radius makes everything except the center line take the last stop. `angle` rotates the ellipse clockwise in degrees. As in Qt, the rotation happens in coordinates normalized by the item size, so a rotated ellipse is skewed in a non-square item. Only the stops of `gradient` are used; its orientation is ignored. The default gradient goes from white to black.
+
+When `source` is set, the gradient is multiplied by the source alpha stretched to the effect item, exactly like Qt's mask variant; the source is not drawn and is not hidden automatically. A null or destroyed `source` paints the whole item. The gradient is drawn directly as a Skia shader, so `cached` does not allocate a compatibility cache. The Qt Quick Shapes `RadialGradient` (focal point, spread modes, `ShapePath` fill) is not implemented.
+
 ### InnerShadow
 
 `inner_shadow` is a separate arbitrary-alpha source effect, corresponding to
@@ -267,6 +287,7 @@ The implementation was compared with Qt 6.8.3, not Qt 5 GraphicalEffects:
 
 - [Qt 6 compatibility Glow](https://doc.qt.io/qt-6/qml-qt5compat-graphicaleffects-glow.html)
 - [Qt 6 compatibility RectangularGlow](https://doc.qt.io/qt-6/qml-qt5compat-graphicaleffects-rectangularglow.html)
+- [Qt 6 compatibility RadialGradient](https://doc.qt.io/qt-6/qml-qt5compat-graphicaleffects-radialgradient.html)
 - [Qt 6 compatibility InnerShadow](https://doc.qt.io/qt-6/qml-qt5compat-graphicaleffects-innershadow.html)
 - [MultiEffect API](https://doc.qt.io/qt-6/qml-qtquick-effects-multieffect.html)
 - [ShaderEffectSource API](https://doc.qt.io/qt-6/qml-qtquick-shadereffectsource.html)

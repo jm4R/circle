@@ -21,6 +21,7 @@ add_executable(circle-test
     drag_handler_window_test.cpp
     flickable_test.cpp
     glow_test.cpp
+    radial_gradient_test.cpp
     grid_test.cpp
     input_event_test.cpp
     flow_test.cpp

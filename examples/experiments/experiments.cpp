@@ -11,6 +11,7 @@
 #include <circle/inner_shadow.hpp>
 #include <circle/mouse_area.hpp>
 #include <circle/multi_effect.hpp>
+#include <circle/radial_gradient.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/rectangular_glow.hpp>
 #include <circle/rectangular_shadow.hpp>
@@ -365,6 +366,41 @@ void populate_shapes(item& root)
     relative->y = 205;
     relative->paths = std::vector{relative_path};
     caption(700, "Relative PathLine");
+
+    auto radial_caption = [&](unit x, const char* value) {
+        auto label = root.add<text>();
+        label->x = x;
+        label->y = 600;
+        label->value = value;
+        label->font.pixel_size = 16;
+        label->color = 0xaeb7c5;
+    };
+
+    auto spot = root.add<radial_gradient>();
+    spot->x = 40;
+    spot->y = 440;
+    spot->width = 240;
+    spot->height = 140;
+    spot->horizontal_radius = 110;
+    spot->vertical_radius = 45;
+    spot->angle = 20;
+    spot->gradient = gradient{gradient::vertical,
+                              {{0, 0xfff2b3}, {.5f, 0xf6c85f}, {1, 0x171b26}}};
+    radial_caption(75, "RadialGradient / angle");
+
+    auto masked_source = root.add<text>();
+    masked_source->x = 355;
+    masked_source->y = 470;
+    masked_source->value = "Radial";
+    masked_source->font.pixel_size = 72;
+    masked_source->opacity = 0.f;
+    auto masked = root.add<radial_gradient>();
+    masked->anchors.fill(masked_source);
+    masked->source = masked_source;
+    masked->horizontal_offset = -40;
+    masked->gradient = gradient{
+        gradient::vertical, {{0, 0x58c9ef}, {.6f, 0x62d6a7}, {1, 0xe64b72}}};
+    radial_caption(390, "RadialGradient / source");
 }
 
 void populate_behaviors(item& root)
@@ -420,7 +456,8 @@ void populate_behaviors(item& root)
     auto hint = root.add<text>();
     hint->x = 60;
     hint->y = 480;
-    hint->value = "Click again during animation to retarget from the current width.";
+    hint->value =
+        "Click again during animation to retarget from the current width.";
     hint->color = 0xaeb7c5;
 
     auto click = root.add<mouse_area>();

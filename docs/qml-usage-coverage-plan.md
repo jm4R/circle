@@ -100,7 +100,8 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 | RectangularGlow | `rectangular_glow` | **ready**. |
 | DropShadow | `multi_effect` shadow or `rectangular_shadow` | **partial**: capability exists, but there is no legacy-shaped `drop_shadow` adapter. |
 | OpacityMask | `multi_effect` mask | **partial**: capability exists, but there is no legacy-shaped `opacity_mask` adapter. |
-| ConicalGradient, RadialGradient | none | **missing**. Existing `gradient` is linear and rectangle-oriented. |
+| RadialGradient | `radial_gradient` | **ready** for the Qt 5 GraphicalEffects item, including the `source` alpha mask. |
+| ConicalGradient | none | **missing**. |
 | Shape, ShapePath | `shape`, `shape_path` | **ready**. |
 | PathAngleArc, PathLine | `path_angle_arc`, `path_line` | **ready**. |
 
@@ -144,7 +145,7 @@ to split it further.
    `property_changes`/`anchor_changes`, followed by transition matching and
    animation ownership. Do not encode state changes as ad-hoc callbacks.
 8. **Effects migration:** add general `shader_effect` only with a defined shader
-   asset/compilation contract. Prefer extending `multi_effect`; add radial and
+   asset/compilation contract. Prefer extending `multi_effect`; add
    conical gradients and legacy drop-shadow/mask adapters only where source
    migration requires their exact API.
 9. **Virtual keyboard:** introduce an input-method abstraction first, then an

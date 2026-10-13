@@ -8,6 +8,7 @@ struct key_event;
 class drag_handler;
 class glow;
 class item;
+class radial_gradient;
 class rectangular_glow;
 class shape;
 class shortcut;
