@@ -293,15 +293,9 @@ void text_control<Editor>::create_context_menu()
         }
         owner->request_clipboard_text(
             [editor = this->tracking_from(this)](std::string value) mutable {
-                if (!editor)
+                if (editor)
                 {
-                    return;
-                }
-                const auto before = *editor->text;
-                editor->paste_text(value);
-                if (*editor->text != before)
-                {
-                    editor->after_user_edit();
+                    editor->paste_user_text(value);
                 }
             });
     });

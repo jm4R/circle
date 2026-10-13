@@ -144,6 +144,7 @@ protected:
     void restart_text_input();
     void take_focus_from_press();
     void paste_text(const std::string& value);
+    void paste_user_text(const std::string& value);
     // Cursor rectangle and repaint only, for scrolling without relayout.
     void refresh_cursor();
     void insert_user_text(const std::string& value);

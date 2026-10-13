@@ -446,8 +446,10 @@ bool text_editor::handle_key_press(key_event& ev)
         {
             break;
         }
-        paste();
-        finish_user_edit();
+        if (auto* owner = scene())
+        {
+            paste_user_text(owner->clipboard_text());
+        }
         return true;
 
     case key_code::z:
@@ -556,6 +558,21 @@ void text_editor::paste()
     if (auto* owner = scene())
     {
         paste_text(owner->clipboard_text());
+    }
+}
+
+void text_editor::paste_user_text(const std::string& value)
+{
+    if (read_only || value.empty())
+    {
+        return;
+    }
+    const auto before = *text;
+    before_user_insertion();
+    paste_text(value);
+    if (*text != before)
+    {
+        after_user_edit();
     }
 }
 

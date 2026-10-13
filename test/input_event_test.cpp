@@ -759,6 +759,54 @@ TEST_CASE("Text field context menu pastes an asynchronously read clipboard",
     REQUIRE(edits == 1);
 }
 
+TEST_CASE("Pasting starts a password-echo-on-edit session like typing",
+          "[input][menu]")
+{
+    runtime host_runtime;
+    input_service_scene view{300, 200};
+    view.clipboard = "new";
+    auto field = view.content_item->add<text_field>();
+    field->width = 200;
+    field->echo_mode = text_input::password_echo_on_edit;
+    field->text = "secret";
+    field->focus = true;
+    int edits = 0;
+    field->text_edited.connect([&] { ++edits; });
+
+    key_event paste_key;
+    paste_key.key = key_code::v;
+    paste_key.modifiers = key_modifiers::left_control;
+    paste_key.type = key_event_type::press;
+    view.send_key_event(paste_key);
+    REQUIRE(field->text == "new");
+    REQUIRE(edits == 1);
+
+    field->focus = false;
+    field->text = "secret";
+    field->focus = true;
+    view.asynchronous_clipboard = true;
+    pointer_event press;
+    press.type = pointer_event_type::press;
+    press.position = {20, *field->height / 2};
+    press.button = mouse_button::right;
+    press.buttons = mouse_buttons::right;
+    view.send_pointer_event(press);
+    menu* context = nullptr;
+    for (auto& child : view.overlay->children())
+    {
+        if (auto* candidate = dynamic_cast<menu*>(child.get()))
+        {
+            context = candidate;
+        }
+    }
+    REQUIRE(context);
+    context->item_at(2)->clicked();
+    REQUIRE(view.pending_clipboard_read);
+    view.pending_clipboard_read("menu");
+    REQUIRE(field->text == "menu");
+    REQUIRE(edits == 2);
+}
+
 TEST_CASE("Holding a finger on a text field opens its context menu",
           "[input][menu]")
 {
