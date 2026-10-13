@@ -541,7 +541,7 @@ Shared properties:
 | `horizontal_alignment`, `vertical_alignment` | enums | `align_left`, `align_top` by default |
 | `select_by_mouse`, `mouse_selection_mode` | `bool`, enum | drag selection by characters or words |
 | `persistent_selection` | `bool` | keeps the selection after focus loss |
-| `active_focus_on_press` | `bool` | a press gives focus |
+| `active_focus_on_press` | `bool` | a press gives focus; a touch gives it on release, as QML does on touch platforms, so browsers grant the on-screen keyboard |
 | `input_method_hints` | `input_method_hints` flags | QML `inputMethodHints`; the session also gets the implied password (`text_input`) and multi-line (`text_edit`) hints |
 | `padding`, `top/left/right/bottom_padding` | `unit` | `padding` assigns all four sides |
 

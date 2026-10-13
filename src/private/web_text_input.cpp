@@ -282,6 +282,10 @@ EM_JS(void, circle_focus_web_text_input,
     element.spellcheck = !!autocorrect;
     element.circleTarget = target;
     element.circleReset();
+    if (document.activeElement === element)
+    {
+        element.blur();
+    }
     element.focus({preventScroll: true});
 });
 

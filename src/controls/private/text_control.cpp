@@ -198,8 +198,10 @@ void text_control<Editor>::handle_press_and_hold(const pointer_event& pointer)
                 std::make_unique<timer>(owner->runtime_service());
             press_and_hold_timer_->repeat = false;
             press_and_hold_timer_->interval = hold_milliseconds;
-            press_and_hold_timer_->triggered.connect(
-                [this] { open_context_menu(press_and_hold_position_, true); });
+            press_and_hold_timer_->triggered.connect([this] {
+                this->focus_on_touch_release_ = false;
+                open_context_menu(press_and_hold_position_, true);
+            });
         }
         press_and_hold_position_ = pointer.position;
         press_and_hold_timer_->start();

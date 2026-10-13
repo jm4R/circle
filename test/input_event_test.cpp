@@ -595,6 +595,39 @@ TEST_CASE("Pressing a focused editor starts text input again", "[input][ime]")
     REQUIRE(view.starts == 2);
 }
 
+TEST_CASE("A touch focuses an editor and starts text input on release",
+          "[input][ime]")
+{
+    runtime host_runtime;
+    input_service_scene view{200, 100};
+    auto editor = view.content_item->add<text_input>();
+    editor->width = 150;
+    editor->height = 32;
+
+    pointer_event press;
+    press.type = pointer_event_type::press;
+    press.device = pointer_device_type::touch;
+    press.id = 3;
+    press.position = {20, 16};
+    press.button = mouse_button::left;
+    press.buttons = mouse_buttons::left;
+    pointer_event release = press;
+    release.type = pointer_event_type::release;
+    release.buttons = mouse_buttons::none;
+
+    view.send_pointer_event(press);
+    REQUIRE_FALSE(editor->focus);
+    REQUIRE(view.starts == 0);
+    view.send_pointer_event(release);
+    REQUIRE(editor->focus);
+    REQUIRE(view.starts == 1);
+
+    view.send_pointer_event(press);
+    REQUIRE(view.starts == 1);
+    view.send_pointer_event(release);
+    REQUIRE(view.starts == 2);
+}
+
 TEST_CASE("Text input sessions carry effective input method hints",
           "[input][ime]")
 {
@@ -783,6 +816,8 @@ TEST_CASE("Holding a finger on a text field opens its context menu",
     REQUIRE(field->selected_text == "world");
     view.send_pointer_event(release);
     REQUIRE(field->selected_text == "world");
+    REQUIRE(context_menu()->opened);
+    REQUIRE_FALSE(field->focus);
 }
 
 TEST_CASE("A new text-input session republishes an unchanged IME area",

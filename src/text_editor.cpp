@@ -4,6 +4,7 @@
 #include <circle/utils/utf8.hpp>
 
 #include <algorithm>
+#include <utility>
 
 namespace circle::detail {
 namespace {
@@ -182,6 +183,18 @@ circle::input_method_hints text_editor::effective_input_method_hints() const
     return *input_method_hints;
 }
 
+void text_editor::take_focus_from_press()
+{
+    if (focus && !read_only)
+    {
+        restart_text_input();
+    }
+    else if (active_focus_on_press)
+    {
+        focus = true;
+    }
+}
+
 void text_editor::restart_text_input()
 {
     if (!focus)
@@ -239,13 +252,10 @@ void text_editor::handle_pointer_event(pointer_event& ev)
             return;
         }
         ev.accepted = true;
-        if (focus && !read_only)
+        focus_on_touch_release_ = ev.device == pointer_device_type::touch;
+        if (!focus_on_touch_release_)
         {
-            restart_text_input();
-        }
-        else if (active_focus_on_press)
-        {
-            focus = true;
+            take_focus_from_press();
         }
 
         const auto clicked = byte_at(local.first, local.second);
@@ -312,6 +322,12 @@ void text_editor::handle_pointer_event(pointer_event& ev)
             ev.type == pointer_event_type::cancel)
         {
             selecting_with_mouse_ = false;
+        }
+        if (std::exchange(focus_on_touch_release_, false) &&
+            ev.type == pointer_event_type::release &&
+            contains_point(ev.position.x, ev.position.y))
+        {
+            take_focus_from_press();
         }
         break;
     }

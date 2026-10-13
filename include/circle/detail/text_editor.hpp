@@ -142,6 +142,7 @@ protected:
     // Layout, cursor rectangle, observable state and repaint, in that order.
     void refresh();
     void restart_text_input();
+    void take_focus_from_press();
     void paste_text(const std::string& value);
     // Cursor rectangle and repaint only, for scrolling without relayout.
     void refresh_cursor();
@@ -168,6 +169,7 @@ protected:
     std::size_t next_word(std::size_t bytes) const;
 
     bool selection_held_by_popup_{false};
+    bool focus_on_touch_release_{false};
 
 private:
     // One edit as the replaced byte range, so history does not copy the
