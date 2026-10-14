@@ -162,7 +162,8 @@ private:
     void restore_update_after_failed_render(bool was_pending);
     void abort_frame(render_target& target, gfx::context& ctx) noexcept;
     void detach_subtree(item& subtree);
-    void set_focus(item* new_focus);
+    void set_focus(item* new_focus,
+                   circle::focus_reason reason = circle::focus_reason::other);
     void enqueue_polish(item& value);
     void drain_polish_queue();
     item* focused_item() { return focused_item_.get(); }

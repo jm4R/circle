@@ -9,6 +9,19 @@ namespace circle {
 
 using scan_code = std::uint32_t;
 
+enum class focus_reason
+{
+    mouse,
+    tab,
+    backtab,
+    active_window,
+    popup,
+    shortcut,
+    menu_bar,
+    other,
+    no_focus
+};
+
 enum class key_code : std::uint32_t
 {
     unknown = 0x00000000u,
@@ -96,15 +109,13 @@ enum class key_modifiers : std::uint32_t
     any = 0xffffffffu,
 };
 
-constexpr key_modifiers operator|(key_modifiers lhs,
-                                  key_modifiers rhs) noexcept
+constexpr key_modifiers operator|(key_modifiers lhs, key_modifiers rhs) noexcept
 {
     return static_cast<key_modifiers>(static_cast<std::uint32_t>(lhs) |
                                       static_cast<std::uint32_t>(rhs));
 }
 
-constexpr key_modifiers operator&(key_modifiers lhs,
-                                  key_modifiers rhs) noexcept
+constexpr key_modifiers operator&(key_modifiers lhs, key_modifiers rhs) noexcept
 {
     return static_cast<key_modifiers>(static_cast<std::uint32_t>(lhs) &
                                       static_cast<std::uint32_t>(rhs));
@@ -182,15 +193,13 @@ enum class mouse_buttons : std::uint32_t
     x2 = 1u << 4u,
 };
 
-constexpr mouse_buttons operator|(mouse_buttons lhs,
-                                  mouse_buttons rhs) noexcept
+constexpr mouse_buttons operator|(mouse_buttons lhs, mouse_buttons rhs) noexcept
 {
     return static_cast<mouse_buttons>(static_cast<std::uint32_t>(lhs) |
                                       static_cast<std::uint32_t>(rhs));
 }
 
-constexpr mouse_buttons operator&(mouse_buttons lhs,
-                                  mouse_buttons rhs) noexcept
+constexpr mouse_buttons operator&(mouse_buttons lhs, mouse_buttons rhs) noexcept
 {
     return static_cast<mouse_buttons>(static_cast<std::uint32_t>(lhs) &
                                       static_cast<std::uint32_t>(rhs));

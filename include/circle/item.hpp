@@ -104,6 +104,8 @@ public: /*signals*/
 public:
     item();
     ~item() override;
+    void force_active_focus(
+        circle::focus_reason reason = circle::focus_reason::other);
 
     void add(item_ptr child);
     void insert(item_ptr child, std::size_t index);
@@ -256,6 +258,8 @@ protected:
     void redraw_presentation();
 
 protected:
+    property<circle::focus_reason> focus_reason_{circle::focus_reason::other};
+
     template <typename... T>
     void redraw_on(const property<T>&... properties)
     {

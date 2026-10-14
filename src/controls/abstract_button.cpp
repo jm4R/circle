@@ -1,5 +1,7 @@
 #include <circle/controls/abstract_button.hpp>
-
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
+#include <circle/timer.hpp>
 
 namespace circle {
 
@@ -14,22 +16,83 @@ abstract_button::abstract_button()
     enabled.value_changed() += [this](bool value) {
         if (!value)
         {
-            hovered = false;
-            pressed = false;
+            cancel_pointer_state();
         }
         redraw();
     };
     key_pressed += [this](key_event& ev) {
         if (!focus || !effectively_enabled() || ev.auto_repeat)
-            return;
-        if (ev.key == key_code::space || ev.key == key_code::return_key ||
-            ev.key == key_code::return2 ||
-            ev.key == key_code::keypad_enter)
         {
-            activate();
+            return;
+        }
+        if (ev.key == key_code::space || ev.key == key_code::return_key ||
+            ev.key == key_code::return2 || ev.key == key_code::keypad_enter)
+        {
+            held_ = false;
+            pressed = true;
+            start_hold_timer();
             ev.accepted = true;
         }
     };
+    key_released += [this](key_event& ev) {
+        if (ev.auto_repeat || !pressed || !focus)
+        {
+            return;
+        }
+        if (ev.key == key_code::space || ev.key == key_code::return_key ||
+            ev.key == key_code::return2 || ev.key == key_code::keypad_enter)
+        {
+            stop_hold_timer();
+            pressed = false;
+            released();
+            if (!held_)
+            {
+                activate();
+            }
+            ev.accepted = true;
+        }
+    };
+}
+
+abstract_button::~abstract_button() = default;
+
+void abstract_button::start_hold_timer()
+{
+    stop_hold_timer();
+    auto* owner = scene() ? &scene()->runtime_service() : runtime::current();
+    if (!owner)
+    {
+        return;
+    }
+    hold_timer_ = make_ptr<timer>(*owner);
+    hold_timer_->interval = 800;
+    hold_timer_->triggered += [this] {
+        if (pressed && effectively_enabled())
+        {
+            held_ = true;
+            press_and_hold();
+        }
+    };
+    hold_timer_->start();
+}
+
+void abstract_button::stop_hold_timer()
+{
+    if (hold_timer_)
+    {
+        hold_timer_->stop();
+    }
+}
+
+void abstract_button::cancel_pointer_state()
+{
+    const bool was_pressed = *pressed;
+    stop_hold_timer();
+    control::cancel_pointer_state();
+    if (was_pressed)
+    {
+        canceled();
+    }
 }
 
 void abstract_button::on_event(event& ev)
@@ -37,11 +100,38 @@ void abstract_button::on_event(event& ev)
     const bool was_pressed = *pressed;
     control::on_event(ev);
     if (ev.type == event_type::pointer &&
-        ev.pointer.type == pointer_event_type::release &&
-        ev.pointer.button == mouse_button::left && was_pressed && hovered &&
-        effectively_enabled())
+        ev.pointer.type == pointer_event_type::press && pressed)
     {
-        activate();
+        held_ = false;
+        start_hold_timer();
+    }
+    if (ev.type == event_type::pointer &&
+        ev.pointer.type == pointer_event_type::cancel)
+    {
+        cancel_pointer_state();
+    }
+    if (ev.type == event_type::pointer &&
+        ev.pointer.type == pointer_event_type::move && !hovered)
+    {
+        stop_hold_timer();
+    }
+    if (ev.type == event_type::pointer &&
+        ev.pointer.type == pointer_event_type::release &&
+        ev.pointer.button == mouse_button::left && was_pressed)
+    {
+        stop_hold_timer();
+        if (hovered && effectively_enabled())
+        {
+            released();
+            if (!held_)
+            {
+                activate();
+            }
+        }
+        else
+        {
+            canceled();
+        }
     }
 }
 
@@ -53,7 +143,9 @@ bool abstract_button::next_check_state() const
 void abstract_button::activate()
 {
     if (!effectively_enabled())
+    {
         return;
+    }
     if (checkable)
     {
         const bool next = next_check_state();

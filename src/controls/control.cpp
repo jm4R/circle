@@ -2,7 +2,6 @@
 
 #include <circle/scene.hpp>
 
-
 namespace circle {
 
 control::control()
@@ -17,7 +16,9 @@ bool control::effectively_enabled() const
     for (const item* current = this; current; current = current->parent.get())
     {
         if (!current->enabled)
+        {
             return false;
+        }
     }
     return true;
 }
@@ -56,7 +57,9 @@ void control::cancel_pointer_state()
 void control::on_event(event& ev)
 {
     if (ev.type != event_type::pointer)
+    {
         return;
+    }
 
     if (!effectively_enabled())
     {
@@ -76,14 +79,15 @@ void control::on_event(event& ev)
         {
             hovered = true;
             pressed = true;
-            focus = true;
+            force_active_focus(circle::focus_reason::mouse);
             ev.pointer.accepted = true;
         }
         break;
     case pointer_event_type::release:
         if (ev.pointer.button == mouse_button::left)
         {
-            hovered = contains_point(ev.pointer.position.x, ev.pointer.position.y);
+            hovered =
+                contains_point(ev.pointer.position.x, ev.pointer.position.y);
             pressed = false;
         }
         break;

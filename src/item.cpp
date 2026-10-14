@@ -12,6 +12,20 @@
 
 namespace circle {
 
+void item::force_active_focus(circle::focus_reason reason)
+{
+    focus_reason_ = reason;
+    if (auto* owner = scene())
+    {
+        owner->set_focus(this, reason);
+    }
+    else
+    {
+        focus_reason_ = reason;
+        focus = true;
+    }
+}
+
 constexpr int max_polish_iterations = 1000;
 
 item::item() : anchors{tracking_from(this)}, layer{*this}
@@ -71,7 +85,9 @@ void item::add(item_ptr child)
 layout_attached& item::layout()
 {
     if (!layout_)
+    {
         layout_ = std::make_unique<layout_attached>();
+    }
     return *layout_;
 }
 
@@ -189,7 +205,9 @@ void item::set_polish_needed()
     {
         polish_needed_ = true;
         if (auto* owner = scene())
+        {
             owner->enqueue_polish(*this);
+        }
     }
     redraw();
 }
@@ -214,8 +232,7 @@ void item::polish_tree()
         return;
     }
     for (int iteration = 0;
-         has_pending_polish() && iteration < max_polish_iterations;
-         ++iteration)
+         has_pending_polish() && iteration < max_polish_iterations; ++iteration)
     {
         polish_subtree();
     }
@@ -238,11 +255,15 @@ void item::polish_subtree()
 bool item::has_pending_polish() const
 {
     if (polish_needed_)
+    {
         return true;
+    }
     for (const auto& child : children_)
     {
         if (child && child->has_pending_polish())
+        {
             return true;
+        }
     }
     return false;
 }
@@ -439,8 +460,7 @@ std::pair<float, float> item::map_to_scene(float local_x, float local_y) const
     {
         return {mapped.x(), mapped.y()};
     }
-    const auto [px, py] =
-        parent->from_children_space(mapped.x(), mapped.y());
+    const auto [px, py] = parent->from_children_space(mapped.x(), mapped.y());
     return parent->map_to_scene(px, py);
 }
 
@@ -476,7 +496,9 @@ void item::unregister_pointer_handler(pointer_handler* handler)
     for (auto& entry : pointer_handlers_)
     {
         if (entry.get() == handler)
+        {
             entry = {};
+        }
     }
 }
 
@@ -485,18 +507,24 @@ void item::collect_pointer_handlers(
     std::vector<tracking_ptr<pointer_handler>>& handlers)
 {
     if (!visible)
+    {
         return;
+    }
 
     const auto [lx, ly] = to_local(parent_x, parent_y);
     if (clip && !contains_local(lx, ly))
+    {
         return;
+    }
 
     ensure_polished();
     cleanup_children();
 
     const auto [cx, cy] = to_children_space(lx, ly);
     for (auto it = children_.rbegin(); it != children_.rend(); ++it)
+    {
         (*it)->collect_pointer_handlers(cx, cy, handlers);
+    }
 
     const auto scene_point = map_to_scene(lx, ly);
     for (auto& handler : pointer_handlers_)
@@ -574,20 +602,25 @@ void item::collect_items_at(float parent_x, float parent_y,
 bool item::detach_child(item_ptr child)
 {
     if (!child || child->parent != this)
+    {
         return false;
+    }
 
     const auto owned = std::find_if(
-        owning_items_.begin(), owning_items_.end(), [&](const auto& entry) {
-            return entry.get() == child.get();
-        });
+        owning_items_.begin(), owning_items_.end(),
+        [&](const auto& entry) { return entry.get() == child.get(); });
     if (owned != owning_items_.end())
+    {
         return false;
+    }
 
     const auto position =
         std::find_if(children_.begin(), children_.end(),
                      [&](const auto& entry) { return entry == child; });
     if (position == children_.end())
+    {
         return false;
+    }
 
     if (auto* owner = child->scene())
     {

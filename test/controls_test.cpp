@@ -2,9 +2,10 @@
 #include <circle/controls/check_box.hpp>
 #include <circle/controls/radio_button.hpp>
 #include <circle/controls/switch_control.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
 
 #include <catch2/catch.hpp>
-
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkSurface.h>
@@ -15,8 +16,7 @@ namespace {
 
 SkColor center_pixel(button& value)
 {
-    auto surface =
-        SkSurfaces::Raster(SkImageInfo::MakeN32Premul(100, 40));
+    auto surface = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(100, 40));
     REQUIRE(surface);
     surface->getCanvas()->clear(SK_ColorTRANSPARENT);
     gfx::context context;
@@ -25,8 +25,8 @@ SkColor center_pixel(button& value)
     value.render(context);
 
     SkColor result{};
-    REQUIRE(surface->readPixels(SkImageInfo::MakeN32Premul(1, 1),
-                                &result, sizeof(result), 50, 18));
+    REQUIRE(surface->readPixels(SkImageInfo::MakeN32Premul(1, 1), &result,
+                                sizeof(result), 50, 18));
     return result;
 }
 
@@ -53,6 +53,7 @@ public:
     {
         key_event ev{code};
         this->key_pressed(ev);
+        this->key_released(ev);
     }
 
 private:
@@ -87,6 +88,55 @@ TEST_CASE("button activates on a completed click")
 
     REQUIRE_FALSE(control->pressed);
     REQUIRE(clicks == 1);
+}
+
+TEST_CASE("button release cancellation and hold follow the gesture")
+{
+    runtime host_runtime;
+    driven<button> control;
+    control.width = 100;
+    control.height = 36;
+    int releases = 0;
+    int cancels = 0;
+    int holds = 0;
+    int clicks = 0;
+    control.released += [&] { ++releases; };
+    control.canceled += [&] { ++cancels; };
+    control.press_and_hold += [&] { ++holds; };
+    control.clicked += [&] { ++clicks; };
+    control.press(10, 10);
+    REQUIRE(control.focus_reason == focus_reason::mouse);
+    control.release(10, 10);
+    REQUIRE(releases == 1);
+    REQUIRE(clicks == 1);
+    control.press(10, 10);
+    control.release(120, 10);
+    REQUIRE(cancels == 1);
+    control.press(10, 10);
+    host_runtime.advance(std::chrono::milliseconds{800});
+    REQUIRE(holds == 1);
+    control.release(10, 10);
+    REQUIRE(releases == 2);
+    REQUIRE(clicks == 1);
+    control.press(10, 10);
+    control.enabled = false;
+    REQUIRE(cancels == 2);
+    host_runtime.advance(std::chrono::milliseconds{1000});
+    REQUIRE(holds == 1);
+}
+
+TEST_CASE("Control observes reasons for focus entering and leaving")
+{
+    runtime host_runtime;
+    scene view{200, 100};
+    auto first = view.content_item->add<button>();
+    auto second = view.content_item->add<button>();
+    first->force_active_focus(focus_reason::tab);
+    REQUIRE(first->focus_reason == focus_reason::tab);
+    second->force_active_focus(focus_reason::shortcut);
+    REQUIRE(first->focus_reason == focus_reason::shortcut);
+    REQUIRE(second->focus_reason == focus_reason::shortcut);
+    REQUIRE_FALSE(first->focus);
 }
 
 TEST_CASE("button flat and highlighted states match the QML surface")

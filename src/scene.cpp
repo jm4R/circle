@@ -1,8 +1,8 @@
 #include <circle/scene.hpp>
 
-#include <circle/runtime.hpp>
 #include <circle/pointer_handler.hpp>
 #include <circle/render_target.hpp>
+#include <circle/runtime.hpp>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkColor.h>
@@ -32,10 +32,7 @@ constexpr int max_polish_iterations = 1000;
 
 } // namespace
 
-scene::scene(unit w, unit h)
-    : scene{runtime::current_required(), w, h}
-{
-}
+scene::scene(unit w, unit h) : scene{runtime::current_required(), w, h} {}
 
 scene::scene(circle::runtime& runtime, unit w, unit h)
     : width{w},
@@ -122,10 +119,7 @@ render_result scene::render_frame(render_target& target, render_options options,
     struct rendering_guard
     {
         scene& owner;
-        ~rendering_guard()
-        {
-            owner.rendering_ = false;
-        }
+        ~rendering_guard() { owner.rendering_ = false; }
     } guard{*this};
 
     try
@@ -234,12 +228,13 @@ void scene::render_snapshot(render_target& target, render_options options)
     }
 }
 
-gfx::texture scene::snapshot(float device_pixel_ratio,
-                             render_options options)
+gfx::texture scene::snapshot(float device_pixel_ratio, render_options options)
 {
     runtime_->require_owner_thread();
     if (width <= 0.0f || height <= 0.0f)
+    {
         return {};
+    }
     raster_target target{
         static_cast<unsigned>(std::ceil(static_cast<float>(*width))),
         static_cast<unsigned>(std::ceil(static_cast<float>(*height))),
@@ -309,7 +304,9 @@ void scene::send_event(event& ev)
     case event_type::text_input:
     case event_type::input_method:
         if (focused_item_)
+        {
             focused_item_->on_event(ev);
+        }
         break;
     default:
         break;
@@ -378,17 +375,25 @@ void scene::on_key_event(key_event& ev)
 {
     const bool is_down = ev.type == key_event_type::press;
     if (is_down && runtime_->dispatch_shortcut(*this, ev))
+    {
         return;
+    }
     if (!focused_item_)
+    {
         return;
+    }
 
     item* current = focused_item_.get();
     while (current && !ev.accepted)
     {
         if (is_down)
+        {
             current->key_pressed(ev);
+        }
         else
+        {
             current->key_released(ev);
+        }
         current = current->parent ? current->parent.get() : nullptr;
     }
 }
@@ -398,7 +403,9 @@ void scene::on_mouse_motion(event& ev)
     if (ev.pointer.device == pointer_device_type::touch)
     {
         if (mouse_grab_)
+        {
             mouse_grab_->on_event(ev);
+        }
         update_pointer_handlers(ev, false);
         return;
     }
@@ -432,7 +439,8 @@ void scene::on_mouse_motion(event& ev)
 
 void scene::on_mouse_press(event& ev)
 {
-    item* target = root_->find_mouse_target(ev.pointer.position.x, ev.pointer.position.y);
+    item* target =
+        root_->find_mouse_target(ev.pointer.position.x, ev.pointer.position.y);
     if (target)
     {
         target->on_event(ev);
@@ -480,13 +488,17 @@ void scene::cancel_pointer_sequence()
 void scene::on_pointer_cancel()
 {
     if (mouse_grab_)
+    {
         mouse_grab_->cancel_pointer_state();
+    }
     mouse_grab_ = {};
 
     for (auto& handler : pointer_grabs_)
     {
         if (handler)
+        {
             handler->cancel_grab();
+        }
     }
     pointer_grabs_.clear();
     exclusive_pointer_grab_ = {};
@@ -621,8 +633,7 @@ void scene::on_mouse_wheel(event& ev)
     const float mx = ev.wheel.position.x;
     const float my = ev.wheel.position.y;
     item* target = root_->find_mouse_target(mx, my);
-    for (item* cur = target; cur && !ev.wheel.accepted;
-         cur = cur->parent.get())
+    for (item* cur = target; cur && !ev.wheel.accepted; cur = cur->parent.get())
     {
         cur->on_event(ev);
     }
@@ -685,7 +696,9 @@ void scene::drain_polish_queue()
         auto next = std::move(polish_queue_.back());
         polish_queue_.pop_back();
         if (next && next->scene() == this)
+        {
             next->ensure_polished();
+        }
         if (iteration >= max_polish_iterations)
         {
             polish_queue_.clear();
@@ -694,11 +707,15 @@ void scene::drain_polish_queue()
     }
 }
 
-void scene::set_focus(item* new_focus)
+void scene::set_focus(item* new_focus, circle::focus_reason reason)
 {
     if (focused_item_.get() == new_focus)
     {
         return;
+    }
+    if (new_focus)
+    {
+        new_focus->focus_reason_ = reason;
     }
     auto old = std::exchange(
         focused_item_, new_focus ? item::tracking_from(new_focus) : item_ptr{});
@@ -706,6 +723,7 @@ void scene::set_focus(item* new_focus)
     input_method_area_.reset();
     if (old)
     {
+        old->focus_reason_ = reason;
         old->focus = false;
     }
     if (new_focus)

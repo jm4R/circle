@@ -10,6 +10,7 @@ class control : public item
 public: /*properties*/
     property<bool> hovered{false};
     property<bool> pressed{false};
+    const property<circle::focus_reason>& focus_reason{focus_reason_};
 
 public:
     control();
