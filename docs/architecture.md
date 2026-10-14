@@ -1736,7 +1736,10 @@ window::render_if_dirty()        scene::render_if_needed(target)
 
 
 - **State machine** — no State/PropertyChanges/AnchorChanges or state-matching
-  transition system. Native numeric transitions support Popup and ListView.
+  transition system. This is intentionally represented by explicit bindings for
+  the current use cases, not a pending requirement for this delivery. Native
+  numeric transitions support Popup and ListView; see
+  [native state substitutes](qml-native-patterns.md#states-explicit-bindings).
 
 - **HiDPI platform coverage** — window/framebuffer and offscreen DPR handling is
   implemented; multi-monitor scaling and suspend/resume need additional platform

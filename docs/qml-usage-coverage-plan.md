@@ -64,7 +64,7 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 | SequentialAnimation, ParallelAnimation | none | **missing**. |
 | PropertyAction, AnchorAnimation | none | **missing**. |
 | OpacityAnimator, ScaleAnimator | none | **missing**; current numeric animation can target the properties but does not implement animator semantics. |
-| State, PropertyChanges, AnchorChanges | none | **missing**: requires a state/change/action model. |
+| State, PropertyChanges, AnchorChanges | explicit native bindings/control flow | **partial** native equivalent by choice: value selection is covered; automatic state restoration, transactional changes and anchor rollback are not implemented. |
 | Transition | `transition` | **partial**: typed numeric targets and parallel playback for Popup/ListView exist; QML state matching, reversible changes and general animation-group composition do not. |
 | ShaderEffect | `shader_effect` | **partial**: native SkSL fragment shaders, reactive uniforms and texture inputs work on raster/Ganesh; no Qt `.qsb` packages or custom vertex shaders. |
 | Shortcut | `shortcut` | **partial**: window/application contexts, text chords, alternatives, auto-repeat and ambiguity work; StandardKey, multi-stroke sequences and native text translation are missing. |
@@ -155,9 +155,10 @@ to split it further.
 6. **Animation foundation:** introduce a common animation/action interface and
    group scheduling, then `sequential_animation`, `parallel_animation`,
    `property_action`, animator variants and anchor animation.
-7. **States and transitions:** add state activation and reversible
-   `property_changes`/`anchor_changes`, followed by transition matching and
-   animation ownership. Do not encode state changes as ad-hoc callbacks.
+7. **States and transitions (native policy):** use explicit reactive bindings
+   for current state-dependent values, optionally with Behavior. A QML state
+   interpreter/change rollback/transition matcher is intentionally not part of
+   this delivery; see [native patterns](qml-native-patterns.md).
 8. **Effects migration (port subset complete):** native `shader_effect` has a
    local SkSL fragment-file contract. `conical_gradient`, `drop_shadow` and
    `opacity_mask` adapters are implemented. Qt shader-package/vertex-shader

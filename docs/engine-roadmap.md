@@ -129,15 +129,17 @@ destroyed runtime or retain resources after plugin unload.
 Exit criterion: common desktop and embedded forms can be built without private
 helpers or provisional public APIs.
 
-## Phase 6 — Build animation groups, states and transitions
+## Phase 6 — Extend native animation composition
 
 1. Define a common animation/action lifecycle with explicit runtime ownership,
    cancellation, completion, direction and grouping semantics.
 2. Implement sequential and parallel groups, pause/property actions and typed
    color animation before specialized render-thread animators.
-3. Add reversible property and anchor changes, state selection and transition
-   matching. State application must be transactional and must not be encoded as
-   arbitrary callbacks.
+3. Current state-dependent UI values deliberately use explicit bindings, not
+   a State/PropertyChanges interpreter. Automatic change restoration, anchor
+   rollback and state-matching transitions are not planned as a requirement of
+   this delivery. Document where the native idiom differs instead of claiming
+   full QML state semantics.
 4. Native typed numeric Popup/ListView transitions already exist, but do not
    provide state matching or a common animation-group lifecycle. Extend that
    foundation to positioners, stack navigation and controls after the general
