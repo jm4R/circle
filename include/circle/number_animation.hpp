@@ -1,30 +1,26 @@
 #pragma once
 
+#include <circle/animation.hpp>
 #include <circle/easing.hpp>
 #include <circle/fwd.hpp>
-#include <circle/object.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
 
 #include <functional>
+#include <limits>
 #include <memory>
 
 namespace circle {
 
 class behavior;
 
-class number_animation : public object
+class number_animation : public animation
 {
 public:
-    property<unit> from;
+    property<unit> from{std::numeric_limits<unit>::quiet_NaN()};
     property<unit> to;
     property<int> duration{250};
     property<easing_curve> easing{circle::easing::linear};
-    property<int> loops{1};
-    property<bool> running{false};
-
-    signal<> finished;
-
     number_animation();
     explicit number_animation(circle::runtime& owner);
     explicit number_animation(property<unit>& target);
@@ -32,8 +28,8 @@ public:
     ~number_animation() override;
 
     void set_target(property<unit>& target);
-    void start();
-    void stop();
+    void start() override;
+    void stop() override;
 
 private:
     friend class behavior;
@@ -44,6 +40,9 @@ private:
     void restart(unit first, unit last);
     void begin();
     static void advance(const std::shared_ptr<state>& state, int delta_ms);
+    std::int64_t total_time() const override;
+    std::int64_t remaining_time() const override;
+    void advance_managed(int delta_ms) override;
 };
 
 } // namespace circle

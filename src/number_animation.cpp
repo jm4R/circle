@@ -3,6 +3,7 @@
 #include <circle/number_animation.hpp>
 #include <circle/runtime.hpp>
 #include <cstdint>
+#include <limits>
 #include <stdexcept>
 namespace circle {
 struct number_animation::state
@@ -24,7 +25,9 @@ number_animation::number_animation() : state_{std::make_shared<state>()}
 {
     state_->owner = this;
     if (auto* owner = runtime::current())
+    {
         state_->driver = &owner->animation_driver();
+    }
     from.value_changed() += [s = state_] { s->from_set = true; };
     running.value_changed() += [s = state_] {
         auto* owner = s->owner;
@@ -34,6 +37,7 @@ number_animation::number_animation() : state_{std::make_shared<state>()}
         }
         if (*owner->running)
         {
+            owner->require_start_permission();
             owner->begin();
         }
         else
@@ -117,6 +121,7 @@ void number_animation::start()
 }
 void number_animation::stop()
 {
+    completed_ = false;
     // Also cancel a restart that is still configuring from/to.
     ++state_->generation;
     running = false;
@@ -147,6 +152,7 @@ void number_animation::restart(unit first, unit last)
 }
 void number_animation::begin()
 {
+    completed_ = false;
     auto s = state_;
     if (!s->target && !s->output)
     {
@@ -158,6 +164,10 @@ void number_animation::begin()
     s->last = *to;
     s->elapsed = 0;
     s->loop = 0;
+    if (managed_)
+    {
+        return;
+    }
     if (!s->tick)
     {
         s->tick = std::make_shared<animation_tick>();
@@ -176,8 +186,10 @@ void number_animation::begin()
     else
     {
         if (!s->driver)
-            throw std::logic_error(
-                "number_animation: construct with an active or explicit runtime");
+        {
+            throw std::logic_error("number_animation: construct with an active "
+                                   "or explicit runtime");
+        }
         s->driver->add(s->tick);
     }
 }
@@ -229,7 +241,45 @@ void number_animation::advance(const std::shared_ptr<state>& s, int delta_ms)
             {
                 return;
             }
+            s->owner->completed_ = true;
             s->owner->finished();
+        }
+    }
+}
+
+std::int64_t number_animation::total_time() const
+{
+    return *loops < 0
+               ? std::numeric_limits<std::int64_t>::max()
+               : std::int64_t(std::max(1, *duration)) * std::max(1, *loops);
+}
+
+std::int64_t number_animation::remaining_time() const
+{
+    if (*loops < 0)
+    {
+        return std::numeric_limits<std::int64_t>::max();
+    }
+    return std::max<std::int64_t>(
+        0, std::int64_t(std::max(1, *duration)) *
+                   std::max(0, std::max(1, *loops) - state_->loop) -
+               state_->elapsed);
+}
+
+void number_animation::advance_managed(int delta_ms)
+{
+    auto s = state_;
+    while (s->owner && *s->owner->running && delta_ms > 0)
+    {
+        const auto generation = s->generation;
+        const int step = static_cast<int>(std::min<std::int64_t>(
+            delta_ms, std::max<std::int64_t>(
+                          1, std::max(1, *s->owner->duration) - s->elapsed)));
+        advance(s, step);
+        delta_ms -= step;
+        if (!s->owner || s->generation != generation)
+        {
+            break;
         }
     }
 }

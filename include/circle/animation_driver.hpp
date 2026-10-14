@@ -36,6 +36,7 @@ protected:
 private:
     friend class runtime;
     friend class number_animation;
+    friend class animation_group;
     void add(const std::shared_ptr<animation_tick>& tick);
     void remove(const std::shared_ptr<animation_tick>& tick);
     void reschedule(const std::shared_ptr<animation_tick>& tick);

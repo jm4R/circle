@@ -1471,6 +1471,14 @@ convenience wrappers.
 
 **Signal:** `finished` — emitted when the last loop completes
 
+`from` is NaN until explicitly assigned, allowing `from = 0` to differ from an
+unset start value. `animation` is the common base for numeric animations and
+groups. `sequential_animation` and `parallel_animation` own children added with
+`append(ptr<animation>)` or `add<T>()`, support nesting and loops, and use one
+top-level driver registration. Sequential groups carry unused tick time into
+the next child; parallel groups wait for all children. See
+[Native animation groups](animations.md) for ownership, cancellation and limits.
+
 ### `behavior`
 
 `object::behavior_on(property<unit>&, ptr<number_animation>)` attaches a

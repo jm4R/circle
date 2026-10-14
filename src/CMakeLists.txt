@@ -26,6 +26,7 @@ endif()
 add_library(circle-core ${circle_library_type}
     anchors.cpp
     animation_driver.cpp
+    animation_group.cpp
     behavior.cpp
     border_image.cpp
     controls/abstract_button.cpp
@@ -153,6 +154,10 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/drag_handler.hpp
     ${circle_include_dir}/drop_area.hpp
     ${circle_include_dir}/animation_driver.hpp
+    ${circle_include_dir}/animation.hpp
+    ${circle_include_dir}/animation_group.hpp
+    ${circle_include_dir}/sequential_animation.hpp
+    ${circle_include_dir}/parallel_animation.hpp
     ${circle_include_dir}/behavior.hpp
     ${circle_include_dir}/opengl.hpp
     ${circle_include_dir}/border_image.hpp

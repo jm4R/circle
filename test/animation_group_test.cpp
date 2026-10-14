@@ -1,0 +1,236 @@
+#include <catch2/catch.hpp>
+#include <circle/animation_driver.hpp>
+#include <circle/number_animation.hpp>
+#include <circle/parallel_animation.hpp>
+#include <circle/runtime.hpp>
+#include <circle/sequential_animation.hpp>
+
+using namespace circle;
+
+namespace {
+tracking_ptr<number_animation> add_number(animation_group& group,
+                                          property<unit>& target, unit to,
+                                          int duration)
+{
+    auto result = group.add<number_animation>(target);
+    result->to = to;
+    result->duration = duration;
+    return result;
+}
+} // namespace
+
+TEST_CASE("Sequential animations carry time across child and loop boundaries",
+          "[animation-group]")
+{
+    runtime host;
+    property<unit> x{0}, y{0};
+    sequential_animation group;
+    auto first = add_number(group, x, 100, 100);
+    auto second = add_number(group, y, 200, 100);
+    int finished{};
+    group.finished += [&] { ++finished; };
+    group.start();
+    REQUIRE(first->running);
+    REQUIRE_FALSE(second->running);
+    host.advance(std::chrono::milliseconds{150});
+    REQUIRE(*x == 100);
+    REQUIRE(*y == 100);
+    REQUIRE(group.running);
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE(*y == 200);
+    REQUIRE_FALSE(group.running);
+    REQUIRE(finished == 1);
+    REQUIRE_FALSE(host.animation_driver().running());
+
+    first->from = 0;
+    second->from = 0;
+    first->loops = 2;
+    group.loops = 2;
+    group.start();
+    host.advance(std::chrono::milliseconds{450});
+    REQUIRE(*x == 50);
+    REQUIRE(first->running);
+    host.advance(std::chrono::milliseconds{150});
+    REQUIRE_FALSE(group.running);
+    REQUIRE(finished == 2);
+}
+
+TEST_CASE("Parallel animations share a clock and wait for the longest child",
+          "[animation-group]")
+{
+    runtime host;
+    property<unit> x{0}, y{0};
+    parallel_animation group;
+    add_number(group, x, 100, 100);
+    add_number(group, y, 200, 200);
+    group.running = true;
+    host.advance(std::chrono::milliseconds{150});
+    REQUIRE(*x == 100);
+    REQUIRE(*y == 150);
+    REQUIRE(group.running);
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE(*y == 200);
+    REQUIRE_FALSE(group.running);
+    REQUIRE_FALSE(host.animation_driver().running());
+}
+
+TEST_CASE("Animation groups nest and stop all managed descendants",
+          "[animation-group]")
+{
+    runtime host;
+    property<unit> x{0}, y{0}, z{0};
+    sequential_animation outer;
+    auto inner = outer.add<parallel_animation>();
+    add_number(*inner, x, 100, 100);
+    add_number(*inner, y, 200, 200);
+    add_number(outer, z, 50, 100);
+    outer.start();
+    host.advance(std::chrono::milliseconds{250});
+    REQUIRE(*x == 100);
+    REQUIRE(*y == 200);
+    REQUIRE(*z == 25);
+    outer.stop();
+    REQUIRE_FALSE(outer.running);
+    REQUIRE_FALSE(inner->running);
+    REQUIRE_FALSE(host.animation_driver().running());
+    host.advance(std::chrono::milliseconds{100});
+    REQUIRE(*z == 25);
+}
+
+TEST_CASE("Animation group cancellation and target destruction do not finish",
+          "[animation-group]")
+{
+    runtime host;
+    auto target = std::make_unique<property<unit>>(0);
+    parallel_animation group;
+    add_number(group, *target, 100, 100);
+    int finished{};
+    group.finished += [&] { ++finished; };
+    group.start();
+    target.reset();
+    host.advance(std::chrono::milliseconds{100});
+    REQUIRE_FALSE(group.running);
+    REQUIRE(finished == 0);
+    REQUIRE_FALSE(host.animation_driver().running());
+    group.clear();
+    group.start();
+    REQUIRE_FALSE(group.running);
+    REQUIRE(finished == 1);
+}
+
+TEST_CASE("Destroying an animation group during a sample cancels safely",
+          "[animation-group]")
+{
+    runtime host;
+    property<unit> target{0};
+    auto group = make_ptr<sequential_animation>();
+    auto child = add_number(*group, target, 100, 100);
+    target.value_changed() += [&] { group = nullptr; };
+    group->start();
+    host.advance(std::chrono::milliseconds{25});
+    REQUIRE_FALSE(group);
+    REQUIRE_FALSE(child);
+    REQUIRE_FALSE(host.animation_driver().running());
+}
+
+TEST_CASE("Animation groups restart from completion and reject running edits",
+          "[animation-group]")
+{
+    runtime host;
+    property<unit> target{0};
+    sequential_animation group;
+    add_number(group, target, 100, 100);
+    int finished{};
+    group.finished += [&] {
+        if (++finished == 1)
+        {
+            group.start();
+        }
+    };
+    group.start();
+    REQUIRE_THROWS_AS(group.clear(), std::logic_error);
+    REQUIRE_THROWS_AS(group.add<number_animation>(target), std::logic_error);
+    host.advance(std::chrono::milliseconds{100});
+    REQUIRE(group.running);
+    REQUIRE(finished == 1);
+    host.advance(std::chrono::milliseconds{100});
+    REQUIRE_FALSE(group.running);
+    REQUIRE(finished == 2);
+}
+
+TEST_CASE("Infinite animation groups advance without blocking the runtime",
+          "[animation-group]")
+{
+    runtime host;
+    property<unit> target{0};
+    sequential_animation group;
+    auto child = add_number(group, target, 100, 100);
+    child->from = -1;
+    group.loops = -1;
+    group.start();
+    host.advance(std::chrono::milliseconds{250});
+    REQUIRE(*target == Approx(49.5));
+    REQUIRE(group.running);
+    group.stop();
+    REQUIRE_FALSE(host.animation_driver().running());
+}
+
+TEST_CASE("Grouped children cannot register or start independently",
+          "[animation-group]")
+{
+    runtime host;
+    property<unit> target{0};
+    sequential_animation group;
+    auto child = add_number(group, target, 100, 100);
+    REQUIRE_THROWS_AS(child->start(), std::logic_error);
+    REQUIRE_FALSE(child->running);
+    REQUIRE_FALSE(host.animation_driver().running());
+    group.start();
+    host.advance(std::chrono::milliseconds{100});
+    REQUIRE(*target == 100);
+    REQUIRE_FALSE(group.running);
+}
+
+TEST_CASE("Animation group restart during a sample defers the new run",
+          "[animation-group]")
+{
+    runtime host;
+    property<unit> target{0};
+    sequential_animation group;
+    add_number(group, target, 100, 100);
+    bool restart = true;
+    target.value_changed() += [&] {
+        if (std::exchange(restart, false))
+        {
+            group.stop();
+            group.start();
+        }
+    };
+    group.start();
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE(*target == 50);
+    REQUIRE(group.running);
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE(*target == 75);
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE(*target == 100);
+    REQUIRE_FALSE(group.running);
+}
+
+TEST_CASE("Animation group sample exceptions cancel all parallel children",
+          "[animation-group]")
+{
+    runtime host;
+    property<unit> x{0}, y{0};
+    parallel_animation group;
+    auto first = add_number(group, x, 100, 100);
+    auto second = add_number(group, y, 100, 100);
+    x.value_changed() += [] { throw std::runtime_error("sample failed"); };
+    group.start();
+    REQUIRE_THROWS_AS(host.advance(std::chrono::milliseconds{50}),
+                      std::runtime_error);
+    REQUIRE_FALSE(group.running);
+    REQUIRE_FALSE(first->running);
+    REQUIRE_FALSE(second->running);
+    REQUIRE_FALSE(host.animation_driver().running());
+}
