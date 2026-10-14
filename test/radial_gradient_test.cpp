@@ -1,5 +1,6 @@
 #include <catch2/catch.hpp>
 #include <circle/conical_gradient.hpp>
+#include <circle/drop_shadow.hpp>
 #include <circle/radial_gradient.hpp>
 #include <circle/rectangle.hpp>
 #include <include/core/SkCanvas.h>
@@ -43,6 +44,28 @@ gradient red_to_blue()
                     {gradient_stop{0.f, red}, gradient_stop{1.f, blue}}};
 }
 } // namespace
+
+TEST_CASE("DropShadow offsets source alpha without moving the foreground")
+{
+    auto source = make_ptr<rectangle>();
+    source->width = source->height = 20;
+    source->color = white;
+    drop_shadow effect;
+    effect.width = effect.height = 20;
+    effect.source = source;
+    effect.radius = 0;
+    effect.color = red;
+    effect.horizontal_offset = 25;
+    const auto result = render(effect);
+    REQUIRE(pixel(result, 10, 10) == SK_ColorWHITE);
+    REQUIRE(pixel(result, 35, 10) == SK_ColorRED);
+    REQUIRE(pixel(result, 65, 10) == SK_ColorTRANSPARENT);
+    effect.cached = true;
+    effect.horizontal_offset = 50;
+    const auto changed = render(effect);
+    REQUIRE(pixel(changed, 35, 10) == SK_ColorTRANSPARENT);
+    REQUIRE(pixel(changed, 60, 10) == SK_ColorRED);
+}
 
 TEST_CASE("ConicalGradient rotates clockwise from the top and supports a mask")
 {

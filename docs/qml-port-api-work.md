@@ -18,7 +18,7 @@ Scope: public API compatibility with Qt 6 and native C++ equivalents.
 - [ ] ShaderEffect
 - [ ] GridLayout
 - [ ] Loader
-- [ ] DropShadow
+- [x] DropShadow
 - [ ] OpacityMask
 
 Label is provided by the existing controls module.

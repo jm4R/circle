@@ -52,6 +52,7 @@ add_library(circle-core ${circle_library_type}
     grid.cpp
     flow.cpp
     glow.cpp
+    drop_shadow.cpp
     controls/group_box.cpp
     image.cpp
     inner_shadow.cpp
@@ -162,6 +163,7 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/grid.hpp
     ${circle_include_dir}/flow.hpp
     ${circle_include_dir}/glow.hpp
+    ${circle_include_dir}/drop_shadow.hpp
     ${circle_include_dir}/controls/group_box.hpp
     ${circle_include_dir}/image.hpp
     ${circle_include_dir}/inner_shadow.hpp
