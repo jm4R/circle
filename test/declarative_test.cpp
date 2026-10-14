@@ -33,6 +33,58 @@ public:
     tracking_ptr<drag_handler> drag;
 };
 
+COMPONENT(item, base_panel)
+{
+    DECLARE(item, inherited_child);
+    BODY(base_panel)
+    {
+        obj.width = 40;
+        CHILD(item, inherited_child)
+        {
+            obj.width = 12;
+        }
+    }
+};
+
+COMPONENT(base_panel, derived_panel)
+{
+    DECLARE(item, own_child);
+    DECLARE(tap_handler, own_tap);
+    BODY(derived_panel)
+    {
+        obj.height = 60;
+        CHILD(item, inherited_child)
+        {
+            obj.height = 7;
+        }
+        CHILD(item, own_child)
+        {
+            CHILD(tap_handler, own_tap)
+            {
+                obj.enabled = false;
+            }
+        }
+    }
+};
+
+COMPONENT(derived_panel, final_panel)
+{
+    DECLARE(item, final_child);
+    BODY(final_panel)
+    {
+        root->own_child->width = 18;
+        CHILD(item, final_child)
+        {
+            obj.width = 25;
+        }
+    }
+};
+
+COMPONENT(base_panel, declaration_only_panel)
+{
+    DECLARE(item, unattached_child);
+};
+
 } // namespace
 
 TEST_CASE("item::add owns a non-item object constructed with its parent")
@@ -69,4 +121,37 @@ TEST_CASE("CHILD and DECLARE accept pointer handlers")
     REQUIRE(panel->drag);
     REQUIRE(panel->drag->parent.get() == target);
     REQUIRE_FALSE(panel->drag->y_axis.enabled);
+}
+
+TEST_CASE("COMPONENT inheritance preserves each BODY and DECLARE owner",
+          "[dsl-inheritance]")
+{
+    auto panel = make_ptr<final_panel>();
+    static_assert(std::is_same_v<final_panel::component_t, final_panel>);
+    REQUIRE(*panel->width == 40);
+    REQUIRE(*panel->height == 60);
+    REQUIRE(panel->children().size() == 3);
+    REQUIRE(*panel->inherited_child->width == 12);
+    REQUIRE(*panel->inherited_child->height == 7);
+    REQUIRE(panel->inherited_child->parent.get() == panel.get());
+    REQUIRE(*panel->own_child->width == 18);
+    REQUIRE(panel->own_tap->parent.get() == panel->own_child.get());
+    REQUIRE_FALSE(panel->own_tap->enabled);
+    auto inherited = item::tracking_from(panel->inherited_child.get());
+    auto own = item::tracking_from(panel->own_child.get());
+    auto tap = tap_handler::tracking_from(panel->own_tap.get());
+    panel.reset();
+    REQUIRE_FALSE(inherited);
+    REQUIRE_FALSE(own);
+    REQUIRE_FALSE(tap);
+}
+
+TEST_CASE("Derived COMPONENT supports DECLARE without a new BODY",
+          "[dsl-inheritance]")
+{
+    declaration_only_panel panel;
+    REQUIRE(panel.inherited_child);
+    REQUIRE(panel.unattached_child);
+    REQUIRE(panel.children().size() == 1);
+    REQUIRE_FALSE(panel.unattached_child->parent);
 }

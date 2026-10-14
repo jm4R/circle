@@ -1541,10 +1541,13 @@ dynamic_view->set_component<rectangle>([](rectangle& child) {
 });
 ```
 
-Deriving a new `COMPONENT` from another `COMPONENT` is not generally supported:
-both base-component specializations contribute `component_t`, causing ambiguity
-in `DECLARE`/`BODY` helpers. Prefer composition or derive from a native Circle
-type. This DSL restriction does not affect Loader or item ownership.
+`COMPONENT` can derive from another `COMPONENT`, including multiple levels of
+`BODY` and `DECLARE`. Each BODY uses its explicit component type and runs after
+its base constructor/body. Declared-child lookup is a free template helper,
+not an inherited CRTP member, so no duplicate `component_t` bases are introduced.
+Derived bodies can configure inherited public children and reuse their protected
+DECLARE tags in CHILD without allocating a second child. A derived component
+without its own BODY uses its ordinary C++ default constructor.
 
 The macros in `declarative.hpp` define reusable self-contained components in a
 QML-like style:
@@ -1568,14 +1571,15 @@ COMPONENT(rectangle, button)
 
 **Macros:**
 
-- `COMPONENT(base, name)` — declares a struct inheriting from `base` and
-  `base_component<name>`
+- `COMPONENT(base, name)` — declares a struct inheriting from `base`;
+  another COMPONENT is a valid base
 
 - `DECLARE(type, name)` — pre-allocates an owned child to avoid double-allocation
   when the same name is used in `CHILD`; the child is a public member, so code
   outside the component can reach it
 
-- `BODY(name)` — declares a `static` constructor body method; inside it:
+- `BODY(name)` — declares a `static` constructor body method and a local-to-the-
+  class `component_t = name` alias; inside it:
   - `root` — `tracking_ptr<component_t>` pointing to the component being constructed;
     use `root->prop` to access component properties and declared children
   - `obj` — reference to the item currently being configured (the innermost `CHILD`

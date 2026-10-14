@@ -32,7 +32,7 @@ COMPONENT(rectangle, dice)
 };
 ```
 
-- `COMPONENT(base, name)` declares `struct name : base, base_component<name>` — `name` *is* the
+- `COMPONENT(base, name)` declares `struct name : base` — `name` *is* the
   component type; construct it normally (`root->add<dice>()`, `make_ptr<dice>()`, ...).
 - `BODY(name)` declares a `static` constructor body. **`c_body` is `static`** on purpose — there
   is no implicit `this`, so accidentally reaching for a base-class member directly is a compile
@@ -133,10 +133,12 @@ inside a declarative component body — it's the idiomatic spelling in this code
 
 ## When something doesn't compile inside a `BODY`/`CHILD` block
 
-- `component_t is ambiguous` after deriving a `COMPONENT` from another
-  `COMPONENT` → this inheritance is not generally supported by the macros;
-  both base-component specializations contribute the alias. Prefer composition
-  or derive the new component from a native Circle type.
+- COMPONENT inheritance with BODY/DECLARE is supported. BODY uses its explicit
+  name and defines the class's component_t alias; declared-child lookup is a
+  free template helper, not a duplicated inherited CRTP member. Base bodies run
+  before derived bodies. Inherited public child members and protected tags can
+  be reused without duplicating allocations. If an older installed copy still
+  reports ambiguous component_t, ensure the consumer uses the updated headers.
 
 - "identifier not found" for a property/child you expect to see → check whether you're still
   inside the `CHILD` scope that declared it. Once the block closes, use the child's `tracking_ptr`
