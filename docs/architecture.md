@@ -1767,7 +1767,9 @@ window::render_if_dirty()        scene::render_if_needed(target)
 
 - **Translations** — there is no `tr()`-style mechanism. Built-in strings,
   such as the text context menu labels and the dialog button texts, are
-  English only.
+  English only. Library localization is planned for future work; application
+  strings can temporarily bind to an application-owned language/dictionary.
+  See [translation bindings](qml-native-patterns.md#translations-temporary-application-bindings).
 
 - **Text context menu** — opens on a right press or a touch hold; there is no
   Menu key or Shift+F10 trigger. The menu cannot be replaced or extended and

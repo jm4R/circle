@@ -94,6 +94,9 @@ native accessibility stack.
    cursor/anchor state and keyboard visibility.
 5. Add conformance fixtures for combining marks, emoji ZWJ sequences, Arabic,
    Hebrew, mixed-direction text, CJK line breaking and fallback fonts.
+6. **Future localization:** introduce translation catalogs, a language-selection
+   service and translated built-in control messages. Application-owned language
+   bindings are the temporary native substitute, not a completed catalog system.
 
 Exit criterion: rendering, cursor motion, selection, wrapping and IME agree on
 the same shaped text model for representative international input.

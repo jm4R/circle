@@ -56,6 +56,7 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 | Component | `COMPONENT` macros, C++ types/lambdas, `component` factory | **ready** as native construction; `component` is an optional owned-item factory used by `loader`, not a QML document/compiler. |
 | Connections | `signal::connect` | **ready** as the native C++ mechanism; no standalone compatibility type. |
 | QtObject | `object` | **ready** as the non-visual base object. |
+| qsTr / tr / translation catalogs | application language/dictionary bindings | **partial** temporary native workaround; library catalogs, language switching service and built-in localization are planned, not implemented. |
 | Keys | `item::key_pressed`, `key_released` | **partial**: basic focused-key routing exists; attached priority/forwarding API does not. |
 | Font | `font` | **ready** as a value object for the supported text stack. |
 | Easing | `easing_curve`, `easing` | **ready** for current number animation curves. |
