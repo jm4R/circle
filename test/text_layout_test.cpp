@@ -1,6 +1,8 @@
 #include "private/text_layout.hpp"
 
+#include <include/core/SkCanvas.h>
 #include <include/core/SkFontTypes.h>
+#include <include/core/SkSurface.h>
 
 #include <circle/runtime.hpp>
 #include <circle/text.hpp>
@@ -164,6 +166,70 @@ TEST_CASE("Text exposes text through its public type alias")
     REQUIRE(&label.text == &label.value);
     label.value = "Qt";
     REQUIRE(label.text == "Qt");
+}
+
+TEST_CASE("Text fits its font without changing the requested font")
+{
+    runtime host_runtime;
+    circle::text label;
+    label.font.pixel_size = 72;
+    label.text = "Circle";
+    const auto natural_width = *label.implicit_width;
+    label.width = natural_width / 2;
+    label.height = 100;
+    label.minimum_pixel_size = 10;
+    label.font_size_mode = text::fit;
+    REQUIRE(*label.implicit_width <= *label.width + .01f);
+    REQUIRE(label.font.pixel_size == 72);
+    label.font_size_mode = text::fixed_size;
+    REQUIRE(*label.implicit_width == Approx(natural_width));
+}
+
+TEST_CASE("Text alignment and raised style affect rendered pixels")
+{
+    runtime host_runtime;
+    circle::text label;
+    label.font.pixel_size = 20;
+    label.text = "Circle";
+    label.color = white;
+    label.width = 160;
+    label.height = 80;
+    const auto bounds = [&] {
+        auto surface = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(160, 80));
+        surface->getCanvas()->clear(SK_ColorTRANSPARENT);
+        gfx::context ctx;
+        ctx.canvas = surface->getCanvas();
+        ctx.runtime_service = &host_runtime;
+        label.render(ctx);
+        std::vector<SkColor> pixels(160 * 80);
+        REQUIRE(surface->readPixels(surface->imageInfo(), pixels.data(),
+                                    160 * 4, 0, 0));
+        int left = 160;
+        int top = 80;
+        int bottom = 0;
+        for (int y = 0; y < 80; ++y)
+        {
+            for (int x = 0; x < 160; ++x)
+            {
+                if (SkColorGetA(pixels[y * 160 + x]))
+                {
+                    left = std::min(left, x);
+                    top = std::min(top, y);
+                    bottom = std::max(bottom, y);
+                }
+            }
+        }
+        return std::array<int, 3>{left, top, bottom};
+    };
+    const auto initial = bounds();
+    label.horizontal_alignment = text::align_right;
+    label.vertical_alignment = text::align_bottom;
+    const auto aligned = bounds();
+    REQUIRE(aligned[0] > initial[0] + 50);
+    REQUIRE(aligned[1] > initial[1] + 30);
+    label.style = text::raised;
+    label.style_color = red;
+    REQUIRE(bounds()[2] == aligned[2] + 1);
 }
 
 TEST_CASE("text layout updates only changed paragraphs consistently")
