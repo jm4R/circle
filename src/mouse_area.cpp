@@ -131,6 +131,7 @@ void mouse_area::cancel_pointer_state()
     if (hold_timer_)
     {
         hold_timer_->stop();
+        hold_timer_ = nullptr;
     }
     contains_mouse = false;
     pressed = false;

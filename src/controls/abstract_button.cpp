@@ -30,7 +30,6 @@ abstract_button::abstract_button()
         {
             held_ = false;
             pressed = true;
-            start_hold_timer();
             ev.accepted = true;
         }
     };
@@ -81,6 +80,7 @@ void abstract_button::stop_hold_timer()
     if (hold_timer_)
     {
         hold_timer_->stop();
+        hold_timer_ = nullptr;
     }
 }
 
