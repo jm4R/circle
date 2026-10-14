@@ -64,6 +64,7 @@ add_library(circle-core ${circle_library_type}
     linear_layout.cpp
     item_layer.cpp
     shader_effect_source.cpp
+    shader_effect.cpp
     shortcut.cpp
     controls/switch_control.cpp
     controls/tab_bar.cpp
@@ -184,6 +185,7 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/column_layout.hpp
     ${circle_include_dir}/item_layer.hpp
     ${circle_include_dir}/shader_effect_source.hpp
+    ${circle_include_dir}/shader_effect.hpp
     ${circle_include_dir}/shortcut.hpp
     ${circle_include_dir}/controls/switch_control.hpp
     ${circle_include_dir}/controls/tab_bar.hpp

@@ -143,7 +143,52 @@ inset->color = color{0, 0, 0, 150};
 As with `multi_effect`, the separate source is not automatically hidden.
 An opacity of zero keeps its input behavior while avoiding a duplicate visual.
 
-### MultiEffect
+### Native ShaderEffect
+
+`shader_effect` loads a local SkSL file through `fragment_shader`, with
+`blending` (default true), read-only observable `status` (`uncompiled`,
+`compiled`, `error`) and `log`. It uses Skia runtime shaders on raster and
+Ganesh. Qt 6 `.qsb` packages and custom vertex shaders are not supported:
+this is the native SkSL adaptation selected for Circle, not a Qt shader loader.
+
+Register scalar/vector/matrix float uniforms with `set_uniform(name, values)`;
+`set_uniform(name, color)` supplies premultiplied RGBA. `bind_uniform(name,
+property)` follows a scalar property and disconnects safely when it dies.
+An explicit `set_uniform` replaces that binding. Unknown names, incorrect
+sizes and integer uniforms produce a diagnostic instead of an unchecked write.
+
+`set_sampler(name, item)` captures an item through the same source proxy as
+the built-in effects. Samplers evaluate in local item pixels, stretched to
+the effect dimensions. Missing or cyclic inputs sample transparent pixels.
+The source is observed but not owned or automatically hidden.
+
+The optional `qt_Size` float2 uniform receives logical item width/height.
+The optional `qt_Opacity` float uniform receives inherited presentation opacity;
+when absent, Circle applies opacity to the shader output itself. Shader output
+must be premultiplied.
+
+```cpp
+auto effect = root->add<shader_effect>();
+effect->fragment_shader = "effects/tint.sksl";
+effect->set_sampler("source", image);
+effect->bind_uniform("amount", amount);
+```
+
+### Port compatibility effects
+
+`conical_gradient` follows the Qt5Compat gradient API: `gradient`, `angle`,
+center offsets and optional source-alpha mask. Angle zero starts at the top
+and increases clockwise in normalized item coordinates. Like `radial_gradient`,
+it draws directly; `cached` is a compatibility hint. It is not the separate
+Qt Quick Shapes `ConicalGradient` value type.
+
+`drop_shadow` supplies the Qt5Compat source, radius, color, spread, offsets,
+transparent-border and cache API. `radius` initially follows `samples / 2`;
+Skia chooses the blur kernel rather than using a literal sample count.
+`opacity_mask` supplies `source`, `mask_source`, `invert` and `cached`, and
+multiplies source alpha by mask alpha (or its inverse) without thresholding.
+
+### MultiEffect properties
 
 The property names map to Qt's camelCase names using Circle's snake_case:
 

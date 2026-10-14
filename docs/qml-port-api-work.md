@@ -15,7 +15,7 @@ Scope: public API compatibility with Qt 6 and native C++ equivalents.
 - [x] Attached ToolTip
 - [x] Attached ScrollIndicator
 - [x] ConicalGradient
-- [ ] ShaderEffect
+- [x] ShaderEffect (native SkSL fragment shaders)
 - [x] GridLayout
 - [x] Loader (C++ source_component factories; asynchronous creation is deferred polish)
 - [x] DropShadow
@@ -29,5 +29,15 @@ Qt 6 retains ConicalGradient, DropShadow and OpacityMask through
 Qt5Compat.GraphicalEffects, so they remain in scope. ShaderEffect in Qt 6 uses
 precompiled QShader (.qsb) packages, not inline Qt 5 GLSL.
 
-Local verification build: build/api-gaps. The existing build/debug cache refers
-to gcc-13, which is unavailable in the current environment.
+Native adapters preserve Circle's architecture: Loader uses C++ factories,
+transitions target typed numeric properties, and ShaderEffect uses native SkSL.
+There is no QML interpreter, state machine or translation
+system added by this work. Window system move returns false on Wayland,
+Emscripten and dummy hosts; X11, Win32 and Cocoa use native move requests.
+
+API migrations: popup dismissal booleans become close_policy flags. Dialog
+accept/reject text/visibility properties and finished/no_result are replaced by
+standard_buttons, standard_button() and integer result codes. Custom dialog
+header/footer/content references require an external owning ptr; default parts
+remain owned by Dialog. Button constants open_button, close_button and
+reset_button avoid native C++ collisions with the corresponding methods/signals.

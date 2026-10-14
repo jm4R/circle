@@ -1,0 +1,5 @@
+uniform shader source;
+uniform float factor;
+half4 main(float2 p) {
+    return source.eval(p) * factor;
+}

@@ -14,6 +14,7 @@
 #include <circle/rectangular_glow.hpp>
 #include <circle/render_target.hpp>
 #include <circle/scene.hpp>
+#include <circle/shader_effect.hpp>
 #include <circle/shader_effect_source.hpp>
 #include <circle/text.hpp>
 #include <circle/window.hpp>
@@ -44,15 +45,16 @@ struct temp_file
     explicit temp_file(std::filesystem::path value) : path{std::move(value)} {}
     temp_file(const temp_file&) = delete;
     temp_file& operator=(const temp_file&) = delete;
-    temp_file(temp_file&& other) noexcept
-        : path{std::exchange(other.path, {})}
+    temp_file(temp_file&& other) noexcept : path{std::exchange(other.path, {})}
     {
     }
 
     ~temp_file()
     {
         if (path.empty())
+        {
             return;
+        }
         std::error_code ec;
         std::filesystem::remove(path, ec);
     }
@@ -104,6 +106,30 @@ gfx::texture render(item& root, gfx::context ctx, int w = 128, int h = 96)
                                      {0, 0, float(w), float(h)}, ctx.device);
 }
 } // namespace
+
+TEST_CASE("ShaderEffect evaluates SkSL samplers and uniforms on Ganesh",
+          "[gpu][shader]")
+{
+    application app;
+    test_window window;
+    auto source = make_ptr<rectangle>();
+    source->width = source->height = 20;
+    source->color = red;
+    shader_effect effect;
+    effect.width = effect.height = 40;
+    effect.fragment_shader = (std::filesystem::path(__FILE__).parent_path() /
+                              "data/shaders/source.sksl")
+                                 .string();
+    property<unit> factor{.5};
+    effect.bind_uniform("factor", factor);
+    effect.set_sampler("source", source);
+    const auto initial = render(effect, window.ctx);
+    REQUIRE(initial.gpu_backed());
+    REQUIRE(SkColorGetA(pixel(initial, 20, 20)) >= 127);
+    REQUIRE(SkColorGetA(pixel(initial, 20, 20)) <= 128);
+    factor = 1;
+    REQUIRE(pixel(render(effect, window.ctx), 20, 20) == SK_ColorRED);
+}
 
 TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
 {

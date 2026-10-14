@@ -46,6 +46,7 @@ add_executable(circle-test
     runtime_test.cpp
     scroll_indicator_test.cpp
     shape_test.cpp
+    shader_effect_test.cpp
     shortcut_window_test.cpp
     spin_box_test.cpp
     stack_view_test.cpp
