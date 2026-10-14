@@ -488,14 +488,24 @@ are not implemented.
 
 ### `text`
 
-Text label. `\n` in `value` starts a new line regardless of `wrap_mode`.
+Text label. The implementation class `text_item` is exposed as `text`.
+`\n` in the `text` property starts a new line regardless of `wrap_mode`.
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `value` | `string` | text content |
+| `text` | `string` | text content (`value` is a compatibility reference) |
 | `color` | `color` | text color |
 | `font` | `font` | font settings |
 | `wrap_mode` | `wrap_mode_t` | `no_wrap` (default), `word_wrap`, `wrap_anywhere` or `wrap` |
+| `horizontal_alignment` | enum | `align_left`, `align_right`, `align_hcenter` |
+| `vertical_alignment` | enum | `align_top`, `align_bottom`, `align_vcenter` |
+| `font_size_mode` | enum | `fixed_size`, `horizontal_fit`, `vertical_fit`, `fit` |
+| `minimum_pixel_size` / `minimum_point_size` | int | fitted font size lower bounds, default 12 |
+| `style` / `style_color` | enum / color | `normal`, `outline`, `raised`, `sunken`; default black |
+
+`font.capitalization` changes the displayed text using Unicode case mappings
+without modifying its source string. Fitted rendering does not modify the
+requested `font.pixel_size` or `font.point_size`.
 
 Text measures itself from font metrics and publishes the result as
 `implicit_width` / `implicit_height`. Measuring is **synchronous**: it runs
@@ -613,11 +623,13 @@ natural dimensions are available to hidden effect sources before capture.
 | `source` | `string` | file path |
 | `source_width` | `unit` | loaded image width (read after load) |
 | `source_height` | `unit` | loaded image height (read after load) |
+| `fill_mode` | enum | stretch (default), aspect fit/crop, tile variants, pad |
+| `horizontal_alignment` / `vertical_alignment` | enum | image placement, centered by default |
+| `painted_width` / `painted_height` | read-only unit | displayed image extent |
 
 After loading, the source dimensions are published as `implicit_width` /
 `implicit_height`, so an `image` with no explicit size renders at 1:1. Unlike
-`text`, decoding needs the render context, so it stays in `draw()` and the
-implicit size arrives one frame late.
+`text`, decoding is deferred to polish; `draw()` also loads as a fallback.
 
 ### `border_image`
 
@@ -798,6 +810,11 @@ per-side margins; stretch factors; and row/column span fields. Negative size
 hints mean use the QML fallback: zero for a minimum, the item implicit size for
 a preferred size, and an unbounded maximum. A negative side margin inherits
 `margins`.
+
+Grid row/column default to `-1` (automatic placement); spans default to one.
+`grid_layout` provides `columns`, `rows`, `flow`, row/column spacing, layout
+direction and uniform cell widths/heights. It observes the same metadata as
+linear layouts and owns visible children's position and size.
 
 The metadata has one aggregate change signal so a layout parent needs only one
 subscription per child. Because it is allocated on first use, ordinary item
@@ -1612,7 +1629,8 @@ window::render_if_dirty()        scene::render_if_needed(target)
   masking (e.g. rounded-rect clip) is not supported.
 
 
-- **State machine / transitions** — no declarative state/transition system.
+- **State machine** — no State/PropertyChanges/AnchorChanges or state-matching
+  transition system. Native numeric transitions support Popup and ListView.
 
 - **HiDPI platform coverage** — window/framebuffer and offscreen DPR handling is
   implemented; multi-monitor scaling and suspend/resume need additional platform
@@ -1627,14 +1645,13 @@ window::render_if_dirty()        scene::render_if_needed(target)
   External drags expose their files or text only on drop.
 
 
-- **Attached tooltips** — the standalone `tool_tip` control exists, but the
-  shared QML-style attached `ToolTip` API is not implemented.
+- **Qt shader packages** — native `shader_effect` supports SkSL fragment
+  shaders, not Qt `.qsb` packages or custom vertex shaders.
 
 - **Theming / styling** — no global style system.
 
-- **Layout sizing** — QML-shaped attached metadata exists, but `row` and
-  `column` remain positioners; the size-negotiating `RowLayout` and
-  `ColumnLayout` engines are not implemented yet.
+- **Layout sizing** — `row` and `column` remain positioners; `row_layout`,
+  `column_layout` and `grid_layout` negotiate sizes using attached metadata.
 
 - **RTL / BiDi text** — not supported.
 
@@ -1865,10 +1882,14 @@ after selection, Escape, or an outside press.
 `tool_tip` uses the QML timing defaults (`delay == 0`, `timeout == -1`) and
 supports delayed display and automatic timeout without taking focus or mouse
 input. Its `show(text, timeout)` method displays immediately; positioned
-helpers remain available for native Circle code. `dialog` is modal, exposes a
-dedicated `content_item`, and maps
-its standard accept/reject actions to `result`, `accepted`, `rejected`, and
-`finished`. `spin_box` and `double_spin_box` compose a text field and step
+helpers remain available for native Circle code. `tool_tip_attached` provides
+text, delay, timeout and visibility through one shared popup per scene.
+`scroll_indicator_attached` binds horizontal/vertical indicators to a Flickable.
+`dialog` exposes replaceable `header`, `footer` and `content_item` references,
+standard-button flags and `standard_button()`. Its default footer is a
+`dialog_button_box`; role signals drive acceptance, rejection, apply, discard,
+help and reset. Dialog is modeless by default and starts with no standard
+buttons. `spin_box` and `double_spin_box` compose a text field and step
 buttons;
 `spin_box` exposes integer range, value, and step properties, while
 `double_spin_box` adds floating-point values and `decimals`; `tab_bar` keeps
@@ -1963,9 +1984,10 @@ its QML name:
 | `TapHandler.tapCount` + `tapCountChanged()` | `tap_handler::tap_count.value_changed()` | 1: the former `tap_count_changed` signal was removed |
 | `MouseArea.pressed` property + `pressed(MouseEvent)` | `mouse_area::pressed` and `pressed_changed(mouse_event&)` | 2: the signal carries the event and its `accepted` flag |
 
-`popup::closed` stays: it is not a collision, and QML emits it after the exit
-transition rather than when `opened` changes. Circle has no popup transitions
-yet, so today it coincides with `opened` becoming false.
+`popup::closed` is emitted after the exit transition, while the read-only
+`opened` becomes false when closing starts. The native `transition` uses typed
+item-property targets and parallel numeric animations; it is reusable across
+popup and ListView instances, not a state/PropertyChanges system.
 
 The remaining differences are intentionally not frozen as API. They require the
 following architectural work before the affected controls can be called
@@ -1986,13 +2008,10 @@ QML-compatible:
    is exposed through the public `text` type alias, permitting the QML `text`
    property. `value` remains a compatibility reference to the same property.
 
-3. **Remaining press and popup signals.** The naming of signals that collide
-   with properties is settled (see "Signals that share a name with a
-   property" above). Still missing are `about_to_show` and `about_to_hide`,
-   the button `released`, `canceled` and `press_and_hold` signals, and the
-   TextField/TextArea `pressed`, `released` and `press_and_hold` signals, which
-   carry a `mouse_event`, and the remaining MouseArea signals (`released`,
-   `press_and_hold`, `double_clicked`, the `mouse_event` payload of `clicked`).
+3. **Remaining press signals.** Buttons expose release, cancellation and hold
+   signals; MouseArea exposes mouse-event payloads, release, hold, double-click,
+   motion, wheel and cancellation. TextField/TextArea pressed, released and
+   press_and_hold payload signals remain missing.
 
 4. **Exclusive button groups.** Replace `radio_button::group` strings with
    `abstract_button::auto_exclusive` plus a non-visual `button_group` object.
@@ -2001,21 +2020,20 @@ QML-compatible:
    Removing the string API before this object exists would discard supported
    behavior, so it remains provisional.
 
-5. **Popup policy and focus.** Replace the two dismissal booleans with a bitmask
-   `close_policy` covering the QML press/release and outside/outside-parent
-   variants. Before replacing `take_focus`, separate requested `focus` from
+5. **Popup focus.** `close_policy` now covers press/release and
+   outside/outside-parent variants, `dim` initially follows `modal`, and enter/exit
+   transitions are available. Before replacing `take_focus`, separate requested `focus` from
    read-only active focus in the item/focus model. Popup defaults must then be
    restored exactly per type rather than inherited accidentally. `open_at()` and
    `open_below()` are Circle positioning extensions and should become protected
    implementation helpers if the native public surface is required to be strict.
 
-6. **Dialog structure and standard buttons.** Introduce standard-button flags
-   and a reusable `dialog_button_box`/button-role model. Dialog should expose
-   `header`, `footer`, `content_item`, `standard_buttons`, and
-   `standard_button(role)`. Then remove the provisional accept/reject text and
-   visibility properties, the non-QML `finished` signal, and the extra
-   `no_result` state; apply the QML modal, focus, close-policy, result, and button
-   defaults together so intermediate behavior is not contradictory.
+6. **Dialog subcontrol ownership.** Standard-button flags, `dialog_button_box`,
+   integer result codes and replaceable header/footer/content references are
+   implemented. Default parts are owned by Dialog; custom replacements are
+   observed, with ownership retained by their external `ptr`. The provisional
+   accept/reject properties, `finished` and `no_result` were removed. Dialog's
+   button box still implements a subset of the full Qt Container API.
 
 7. **Container and replaceable subcontrols.** Add a `container` base before
    finalizing `tab_bar`; it must provide observable content/count/current-index

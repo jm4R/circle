@@ -41,3 +41,9 @@ standard_buttons, standard_button() and integer result codes. Custom dialog
 header/footer/content references require an external owning ptr; default parts
 remain owned by Dialog. Button constants open_button, close_button and
 reset_button avoid native C++ collisions with the corresponding methods/signals.
+
+Validation: all native targets and examples compile in build/api-gaps;
+358 headless CTest cases pass. ShaderEffect, ConicalGradient, DropShadow and
+OpacityMask also pass Ganesh/OpenGL tests on an NVIDIA GPU (26 assertions).
+Native system-move implementations for Win32 and Cocoa were not run on this
+Linux host; the dummy-host unsupported result is covered by CTest.
