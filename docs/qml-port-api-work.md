@@ -14,7 +14,7 @@ Scope: public API compatibility with Qt 6 and native C++ equivalents.
 - [ ] Window.startSystemMove
 - [ ] Attached ToolTip
 - [ ] Attached ScrollIndicator
-- [ ] ConicalGradient
+- [x] ConicalGradient
 - [ ] ShaderEffect
 - [ ] GridLayout
 - [ ] Loader

@@ -1,4 +1,5 @@
 #include <catch2/catch.hpp>
+#include <circle/conical_gradient.hpp>
 #include <circle/radial_gradient.hpp>
 #include <circle/rectangle.hpp>
 #include <include/core/SkCanvas.h>
@@ -42,6 +43,27 @@ gradient red_to_blue()
                     {gradient_stop{0.f, red}, gradient_stop{1.f, blue}}};
 }
 } // namespace
+
+TEST_CASE("ConicalGradient rotates clockwise from the top and supports a mask")
+{
+    conical_gradient effect;
+    effect.width = effect.height = 100;
+    effect.gradient = red_to_blue();
+    const auto result = render(effect);
+    REQUIRE(SkColorGetR(pixel(result, 75, 50)) >
+            SkColorGetR(pixel(result, 25, 50)));
+    effect.angle = 90;
+    const auto rotated = render(effect);
+    REQUIRE(SkColorGetR(pixel(rotated, 50, 75)) >
+            SkColorGetR(pixel(rotated, 50, 25)));
+    auto mask = make_ptr<rectangle>();
+    mask->width = mask->height = 100;
+    mask->radius = 50;
+    mask->color = white;
+    effect.source = mask;
+    REQUIRE(SkColorGetA(pixel(render(effect), 2, 2)) == 0);
+    REQUIRE(SkColorGetA(pixel(render(effect), 50, 50)) == 255);
+}
 
 TEST_CASE("radial gradient mirrors Qt defaults and radius bindings")
 {
