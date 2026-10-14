@@ -124,8 +124,7 @@ void tool_tip_attached::update()
 tool_tip::tool_tip()
 {
     take_focus = false;
-    close_on_escape = false;
-    close_on_press_outside = false;
+    close_policy = popup::no_auto_close;
     cursor = "default";
     text.value_changed().connect([this] {
         update_implicit_size();

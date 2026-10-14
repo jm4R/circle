@@ -2,6 +2,7 @@
 
 #include <circle/controls/control.hpp>
 #include <circle/reactive/signal.hpp>
+#include <circle/transition.hpp>
 
 namespace circle {
 
@@ -10,14 +11,32 @@ class popup_backdrop;
 class popup : public control
 {
 public: /*properties*/
-    property<bool> opened{false};
+    enum close_policy_flag : unsigned
+    {
+        no_auto_close = 0,
+        close_on_press_outside = 1,
+        close_on_press_outside_parent = 2,
+        close_on_release_outside = 4,
+        close_on_release_outside_parent = 8,
+        close_on_escape = 16
+    };
+
+private:
+    property<bool> opened_{false};
+
+public:
+    const property<bool>& opened{opened_};
     property<bool> modal{false};
-    property<bool> close_on_escape{true};
-    property<bool> close_on_press_outside{true};
+    property<bool> dim{false};
+    property<unsigned> close_policy{close_on_escape | close_on_press_outside};
+    property<tracking_ptr<transition>> enter;
+    property<tracking_ptr<transition>> exit;
     property<bool> take_focus{true};
 
 public: /*signals*/
     signal<> closed;
+    signal<> about_to_show;
+    signal<> about_to_hide;
 
 public:
     popup();
@@ -41,9 +60,18 @@ private:
     void hide_popup();
     void attach_to_overlay();
     void constrain_to_window();
+    void finish_enter();
+    void finish_exit();
+    bool outside_parent(point position) const;
 
     ptr<popup_backdrop> backdrop_;
     item_ptr previous_focus_;
+    item_ptr original_parent_;
+    std::shared_ptr<transition_playback> playback_;
+    unit original_opacity_{1};
+    unit original_scale_{1};
+    bool closing_{};
+    bool changing_visibility_{};
 };
 
 } // namespace circle

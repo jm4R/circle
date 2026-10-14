@@ -8,7 +8,7 @@ Scope: public API compatibility with Qt 6 and native C++ equivalents.
 - [x] AbstractButton release/cancel/hold signals and focus reason
 - [x] MouseArea event payloads, release/hold/double-click and drag
 - [x] Image fill modes
-- [ ] Popup close policy, dim and enter/exit transitions
+- [x] Popup close policy, dim and enter/exit transitions
 - [ ] Dialog standard buttons and button box
 - [ ] ListView add/displaced animations
 - [ ] Window.startSystemMove

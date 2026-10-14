@@ -1,10 +1,69 @@
 #include <circle/controls/popup.hpp>
 
 #include <catch2/catch.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
 
 #include <SDL3/SDL_keycode.h>
 
 using namespace circle;
+
+TEST_CASE("Popup transitions delay opened and closed and restore presentation")
+{
+    runtime host_runtime;
+    popup value;
+    auto enter = make_ptr<transition>();
+    enter->animate(&item::opacity, 0, 1, 100);
+    auto exit = make_ptr<transition>();
+    exit->animate(&item::opacity, {}, 0, 100);
+    value.enter = enter;
+    value.exit = exit;
+    int closes = 0;
+    value.closed += [&] { ++closes; };
+    value.open();
+    REQUIRE(value.visible);
+    REQUIRE_FALSE(value.opened);
+    host_runtime.advance(std::chrono::milliseconds{100});
+    REQUIRE(value.opened);
+    value.close();
+    REQUIRE_FALSE(value.opened);
+    REQUIRE(value.visible);
+    REQUIRE(closes == 0);
+    host_runtime.advance(std::chrono::milliseconds{100});
+    REQUIRE_FALSE(value.visible);
+    REQUIRE(closes == 1);
+    REQUIRE(*value.opacity == 1);
+}
+
+TEST_CASE("Popup outside-parent policy tests its original visual parent")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto parent = view.content_item->add<item>();
+    parent->width = parent->height = 200;
+    auto value = parent->add<popup>();
+    value->width = value->height = 40;
+    value->close_policy = popup::close_on_press_outside_parent;
+    value->open();
+    pointer_event pointer;
+    pointer.type = pointer_event_type::press;
+    pointer.button = mouse_button::left;
+    pointer.buttons = mouse_buttons::left;
+    pointer.position = {100, 100};
+    view.send_pointer_event(pointer);
+    REQUIRE(value->opened);
+    view.cancel_pointer_sequence();
+    pointer.position = {250, 250};
+    view.send_pointer_event(pointer);
+    REQUIRE_FALSE(value->opened);
+    REQUIRE_FALSE(*value->dim);
+    value->modal = true;
+    REQUIRE(*value->dim);
+    value->dim = false;
+    value->modal = false;
+    value->modal = true;
+    REQUIRE_FALSE(*value->dim);
+}
 
 TEST_CASE("popup open and close keep visibility and signals in sync")
 {
@@ -16,7 +75,9 @@ TEST_CASE("popup open and close keep visibility and signals in sync")
     int closed = 0;
     value.opened.value_changed() += [&](bool now_opened) {
         if (now_opened)
+        {
             ++opened;
+        }
     };
     value.closed += [&] { ++closed; };
 
@@ -39,8 +100,7 @@ TEST_CASE("popup closes on escape when enabled")
     value.open();
 
     key_event ev{key_code::escape, SDL_SCANCODE_ESCAPE, key_modifiers::none,
-                 false,
-                 false};
+                 false, false};
     value.key_pressed(ev);
 
     REQUIRE(ev.accepted);
@@ -50,12 +110,11 @@ TEST_CASE("popup closes on escape when enabled")
 TEST_CASE("popup can ignore escape")
 {
     popup value;
-    value.close_on_escape = false;
+    value.close_policy = popup::no_auto_close;
     value.open();
 
     key_event ev{key_code::escape, SDL_SCANCODE_ESCAPE, key_modifiers::none,
-                 false,
-                 false};
+                 false, false};
     value.key_pressed(ev);
 
     REQUIRE_FALSE(ev.accepted);

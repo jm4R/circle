@@ -11,7 +11,7 @@ TEST_CASE("dialog provides modal content and standard actions")
     dialog value;
 
     REQUIRE(value.modal);
-    REQUIRE_FALSE(value.close_on_press_outside);
+    REQUIRE_FALSE(*value.close_policy & popup::close_on_press_outside);
     REQUIRE(value.content_item);
     REQUIRE(value.accept_button());
     REQUIRE(value.reject_button());
@@ -50,9 +50,8 @@ TEST_CASE("dialog escape rejects")
     value.rejected += [&] { ++rejected; };
     value.open();
 
-    key_event escape{key_code::escape, SDL_SCANCODE_ESCAPE,
-                     key_modifiers::none, false,
-                     false};
+    key_event escape{key_code::escape, SDL_SCANCODE_ESCAPE, key_modifiers::none,
+                     false, false};
     value.key_pressed(escape);
 
     REQUIRE(escape.accepted);

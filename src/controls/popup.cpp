@@ -4,7 +4,6 @@
 
 #include "private/control_paint.hpp"
 
-
 #include <algorithm>
 
 namespace circle {
@@ -12,17 +11,21 @@ namespace circle {
 class popup_backdrop : public item
 {
 public:
+    using item::redraw;
     explicit popup_backdrop(popup& owner) : owner_{owner} {}
 
     bool is_mouse_target() const override
     {
-        return visible && (*owner_.modal || *owner_.close_on_press_outside);
+        return visible &&
+               (*owner_.modal || (*owner_.close_policy &
+                                  (popup::close_on_press_outside |
+                                   popup::close_on_press_outside_parent)));
     }
 
 protected:
     void draw(gfx::context ctx) override
     {
-        if (owner_.modal)
+        if (owner_.dim)
         {
             detail::fill_rounded_rect(ctx, 0, 0, *width, *height, 0,
                                       owner_.resolved_theme().modal_scrim);
@@ -31,15 +34,24 @@ protected:
 
     void on_event(event& ev) override
     {
-        if (ev.type != event_type::pointer ||
-            ev.pointer.type != pointer_event_type::press)
+        if (ev.type != event_type::pointer)
         {
             return;
         }
         // A visible backdrop blocks the content below it.
         ev.pointer.accepted = true;
-        if (ev.pointer.button == mouse_button::left &&
-            owner_.close_on_press_outside)
+        const auto policy = *owner_.close_policy;
+        const bool outside_parent = owner_.outside_parent(ev.pointer.position);
+        const bool press = ev.pointer.type == pointer_event_type::press &&
+                           ((policy & popup::close_on_press_outside) ||
+                            ((policy & popup::close_on_press_outside_parent) &&
+                             outside_parent));
+        const bool release =
+            owner_.modal && ev.pointer.type == pointer_event_type::release &&
+            ((policy & popup::close_on_release_outside) ||
+             ((policy & popup::close_on_release_outside_parent) &&
+              outside_parent));
+        if (ev.pointer.button == mouse_button::left && (press || release))
         {
             owner_.close();
         }
@@ -54,15 +66,29 @@ popup::popup() : backdrop_{make_ptr<popup_backdrop>(*this)}
     visible = false;
     popup::update_implicit_size();
 
-    opened.value_changed().connect([this](bool value) {
+    dim = BIND_EQ(modal);
+    visible.value_changed().connect([this](bool value) {
+        if (changing_visibility_)
+        {
+            return;
+        }
         if (value)
-            show_popup();
+        {
+            open();
+        }
         else
-            hide_popup();
+        {
+            close();
+        }
     });
-    modal.value_changed().connect([this] { redraw(); });
+    dim.value_changed() += [this] { backdrop_->redraw(); };
+    modal.value_changed().connect([this] {
+        backdrop_->redraw();
+        redraw();
+    });
     key_pressed.connect([this](key_event& ev) {
-        if (opened && close_on_escape && ev.key == key_code::escape)
+        if (visible && (*close_policy & close_on_escape) &&
+            ev.key == key_code::escape)
         {
             close();
             ev.accepted = true;
@@ -80,16 +106,82 @@ popup::~popup() = default;
 
 void popup::open()
 {
-    if (opened)
+    if (visible && !closing_ && (opened || playback_))
+    {
         return;
-    opened = true;
+    }
+    if (playback_)
+    {
+        playback_->stop();
+    }
+    playback_.reset();
+    if (!closing_)
+    {
+        original_opacity_ = *opacity;
+        original_scale_ = *scale;
+    }
+    closing_ = false;
+    about_to_show();
+    changing_visibility_ = true;
+    show_popup();
+    changing_visibility_ = false;
+    if (auto transition = *enter)
+    {
+        playback_ = transition->run(*this, [this] { finish_enter(); });
+    }
+    else
+    {
+        finish_enter();
+    }
 }
 
 void popup::close()
 {
-    if (!opened)
+    if ((!visible && !opened && !playback_) || closing_)
+    {
         return;
-    opened = false;
+    }
+    if (playback_)
+    {
+        playback_->stop();
+    }
+    playback_.reset();
+    closing_ = true;
+    about_to_hide();
+    opened_ = false;
+    changing_visibility_ = true;
+    visible = true;
+    changing_visibility_ = false;
+    if (auto transition = *exit)
+    {
+        playback_ = transition->run(*this, [this] { finish_exit(); });
+    }
+    else
+    {
+        finish_exit();
+    }
+}
+
+void popup::finish_enter()
+{
+    opened_ = true;
+}
+
+void popup::finish_exit()
+{
+    changing_visibility_ = true;
+    hide_popup();
+    opacity = original_opacity_;
+    scale = original_scale_;
+    changing_visibility_ = false;
+    closing_ = false;
+    closed();
+}
+
+bool popup::outside_parent(point position) const
+{
+    return !original_parent_ ||
+           !original_parent_->contains_point(position.x, position.y);
 }
 
 void popup::open_at(float window_x, float window_y)
@@ -110,7 +202,9 @@ void popup::open_below(const item& anchor, unit gap)
         const auto above =
             anchor.map_to_scene(0, -static_cast<float>(*height) - gap);
         if (*y + *height > *owner->height && above.second >= 0)
+        {
             y = above.second;
+        }
     }
     open();
 }
@@ -128,7 +222,9 @@ void popup::show_popup()
     {
         auto active = owner->active_focus_item();
         if (active.get() != this)
+        {
             previous_focus_ = std::move(active);
+        }
     }
 
     attach_to_overlay();
@@ -136,7 +232,9 @@ void popup::show_popup()
     backdrop_->visible = true;
     visible = true;
     if (take_focus)
-        focus = true;
+    {
+        force_active_focus(circle::focus_reason::popup);
+    }
 }
 
 void popup::hide_popup()
@@ -145,16 +243,19 @@ void popup::hide_popup()
     backdrop_->visible = false;
     focus = false;
     if (take_focus && previous_focus_)
+    {
         previous_focus_->focus = true;
+    }
     previous_focus_ = {};
-    closed();
 }
 
 void popup::attach_to_overlay()
 {
     auto* owner = scene();
     if (!owner)
+    {
         return;
+    }
 
     if (backdrop_->parent != owner->overlay.get())
     {
@@ -171,14 +272,19 @@ void popup::attach_to_overlay()
         backdrop_->anchors.fill(owner->overlay);
     }
     if (parent != owner->overlay.get())
+    {
+        original_parent_ = parent;
         owner->overlay->add(item::tracking_from(this));
+    }
 }
 
 void popup::constrain_to_window()
 {
     auto* owner = scene();
     if (!owner)
+    {
         return;
+    }
     x = std::clamp(*x, unit{0}, std::max(unit{0}, *owner->width - *width));
     y = std::clamp(*y, unit{0}, std::max(unit{0}, *owner->height - *height));
 }
@@ -186,8 +292,8 @@ void popup::constrain_to_window()
 void popup::draw(gfx::context ctx)
 {
     const auto palette = resolved_theme();
-    detail::fill_rounded_rect(ctx, 0, 0, *width, *height,
-                              palette.corner_radius, palette.surface);
+    detail::fill_rounded_rect(ctx, 0, 0, *width, *height, palette.corner_radius,
+                              palette.surface);
     detail::stroke_rounded_rect(ctx, 0, 0, *width, *height,
                                 palette.corner_radius, palette.border_width,
                                 palette.border);

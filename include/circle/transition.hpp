@@ -1,0 +1,42 @@
+#pragma once
+
+#include <circle/item.hpp>
+#include <circle/number_animation.hpp>
+#include <optional>
+
+namespace circle {
+class transition_playback
+{
+public:
+    ~transition_playback();
+    void stop();
+
+private:
+    std::vector<ptr<number_animation>> animations_;
+    std::function<void()> finished_;
+    std::size_t remaining_{};
+    friend class transition;
+};
+
+class transition : public object
+{
+public:
+    property<bool> enabled{true};
+    void animate(property<unit> item::* target, std::optional<unit> from = {},
+                 std::optional<unit> to = {}, int duration = 250,
+                 easing_curve easing = circle::easing::linear);
+    std::shared_ptr<transition_playback>
+        run(item& target, std::function<void()> finished = {},
+            std::optional<rect> previous_geometry = {}) const;
+
+private:
+    struct animation_spec
+    {
+        property<unit> item::* target;
+        std::optional<unit> from, to;
+        int duration;
+        easing_curve easing;
+    };
+    std::vector<animation_spec> animations_;
+};
+} // namespace circle

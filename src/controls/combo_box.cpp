@@ -3,7 +3,6 @@
 
 #include "private/control_paint.hpp"
 
-
 #include <include/core/SkCanvas.h>
 #include <include/core/SkPaint.h>
 #include <include/core/SkPathBuilder.h>
@@ -18,7 +17,7 @@ public:
     explicit combo_popup_target(combo_box& owner) : owner_{owner}
     {
         take_focus = false;
-        close_on_escape = false;
+        close_policy = *close_policy & ~popup::close_on_escape;
     }
 
     bool is_mouse_target() const override
@@ -33,18 +32,20 @@ protected:
     {
         popup::on_event(ev);
         if (ev.type != event_type::pointer || !visible)
+        {
             return;
+        }
         if (ev.pointer.type == pointer_event_type::move)
         {
-            owner_.highlighted_index_ =
-                owner_.popup_index_at(ev.pointer.position.x, ev.pointer.position.y);
+            owner_.highlighted_index_ = owner_.popup_index_at(
+                ev.pointer.position.x, ev.pointer.position.y);
             owner_.redraw();
         }
         else if (ev.pointer.type == pointer_event_type::release &&
                  ev.pointer.button == mouse_button::left)
         {
-            owner_.select_item(
-                owner_.popup_index_at(ev.pointer.position.x, ev.pointer.position.y));
+            owner_.select_item(owner_.popup_index_at(ev.pointer.position.x,
+                                                     ev.pointer.position.y));
         }
     }
 
@@ -66,7 +67,9 @@ combo_box::combo_box()
         repair_index();
         update_implicit_size();
         if (model->empty())
+        {
             popup_open = false;
+        }
         layout_popup();
         redraw();
     };
@@ -78,47 +81,63 @@ combo_box::combo_box()
     popup_open.value_changed() += [this](bool open) {
         if (popup_target_)
         {
-            auto target = static_pointer_cast<combo_popup_target>(popup_target_);
+            auto target =
+                static_pointer_cast<combo_popup_target>(popup_target_);
             if (open && !model->empty())
+            {
                 target->open_below(*this);
+            }
             else
+            {
                 target->close();
+            }
         }
         highlighted_index_ = open ? *current_index : -1;
         redraw();
     };
     static_pointer_cast<combo_popup_target>(popup_target_)
-        ->opened.value_changed().connect([this](bool open) {
+        ->opened.value_changed()
+        .connect([this](bool open) {
             if (!open && popup_open)
+            {
                 popup_open = false;
+            }
         });
     width.value_changed() += [this] { layout_popup(); };
     height.value_changed() += [this] { layout_popup(); };
     key_pressed += [this](key_event& ev) {
         if (!focus || !effectively_enabled())
+        {
             return;
+        }
         if (ev.key == key_code::escape && popup_open)
         {
             popup_open = false;
         }
-        else if (ev.key == key_code::space ||
-                 ev.key == key_code::return_key ||
+        else if (ev.key == key_code::space || ev.key == key_code::return_key ||
                  ev.key == key_code::return2 ||
                  ev.key == key_code::keypad_enter)
         {
             if (popup_open && highlighted_index_ >= 0)
+            {
                 select_item(highlighted_index_);
+            }
             else
+            {
                 toggle_popup();
+            }
         }
         else if (ev.key == key_code::down || ev.key == key_code::up)
         {
             if (model->empty())
+            {
                 return;
+            }
             const int direction = ev.key == key_code::down ? 1 : -1;
             if (popup_open)
             {
-                const int start = highlighted_index_ < 0 ? 0 : highlighted_index_;
+                const int start =
+                    highlighted_index_ < 0 ? 0 : highlighted_index_;
                 highlighted_index_ =
                     std::clamp(start + direction, 0, count() - 1);
                 redraw();
@@ -143,14 +162,22 @@ combo_box::combo_box()
 void combo_box::repair_index()
 {
     if (repairing_)
+    {
         return;
+    }
     int repaired = *current_index;
     if (model->empty())
+    {
         repaired = -1;
+    }
     else if (repaired < 0)
+    {
         repaired = 0;
+    }
     else if (repaired >= count())
+    {
         repaired = count() - 1;
+    }
     if (repaired != *current_index)
     {
         repairing_ = true;
@@ -164,14 +191,16 @@ void combo_box::update_current_text()
 {
     const int index = *current_index;
     current_text = index >= 0 && index < count()
-        ? (*model)[static_cast<std::size_t>(index)]
-        : std::string{};
+                       ? (*model)[static_cast<std::size_t>(index)]
+                       : std::string{};
 }
 
 void combo_box::layout_popup()
 {
     if (!popup_target_)
+    {
         return;
+    }
     const auto palette = resolved_theme();
     popup_target_->width = *width;
     popup_target_->height = count() * palette.popup_item_height;
@@ -185,14 +214,18 @@ void combo_box::layout_popup()
 void combo_box::toggle_popup()
 {
     if (model->empty())
+    {
         return;
+    }
     popup_open = !*popup_open;
 }
 
 void combo_box::select_item(int index)
 {
     if (index < 0 || index >= count())
+    {
         return;
+    }
     current_index = index;
     popup_open = false;
     activated(index);
@@ -201,13 +234,17 @@ void combo_box::select_item(int index)
 int combo_box::popup_index_at(float device_x, float device_y) const
 {
     if (!popup_target_)
+    {
         return -1;
+    }
     const auto local = popup_target_->map_to_local(device_x, device_y);
     const float row_height = resolved_theme().popup_item_height;
     if (local.first < 0 || local.first >= *popup_target_->width ||
         local.second < 0 || local.second >= *popup_target_->height ||
         row_height <= 0)
+    {
         return -1;
+    }
     return std::clamp(static_cast<int>(local.second / row_height), 0,
                       count() - 1);
 }
@@ -217,11 +254,12 @@ void combo_box::update_implicit_size()
     const auto palette = resolved_theme();
     unit widest = 0;
     for (const auto& entry : *model)
-        widest = std::max(widest,
-                          detail::text_width_hint(entry,
-                                                  palette.control_font_size));
-    implicit_width = std::max(unit{120},
-                              widest + palette.horizontal_padding * 2 + 18);
+    {
+        widest = std::max(
+            widest, detail::text_width_hint(entry, palette.control_font_size));
+    }
+    implicit_width =
+        std::max(unit{120}, widest + palette.horizontal_padding * 2 + 18);
     implicit_height = palette.control_height;
 }
 
@@ -238,27 +276,28 @@ void combo_box::on_event(event& ev)
     if (ev.type == event_type::pointer &&
         ev.pointer.type == pointer_event_type::release &&
         ev.pointer.button == mouse_button::left && was_pressed && hovered)
+    {
         toggle_popup();
+    }
 }
 
 void combo_box::draw(gfx::context ctx)
 {
     const auto palette = resolved_theme();
     const bool active = effectively_enabled();
-    const color fill = pressed ? palette.surface_pressed
+    const color fill = pressed   ? palette.surface_pressed
                        : hovered ? palette.surface_hovered
                                  : palette.surface;
-    detail::fill_rounded_rect(ctx, 0, 0, *width, *height,
-                              palette.corner_radius, fill);
+    detail::fill_rounded_rect(ctx, 0, 0, *width, *height, palette.corner_radius,
+                              fill);
     detail::stroke_rounded_rect(
         ctx, 0, 0, *width, *height, palette.corner_radius,
         focus && active ? 2 : palette.border_width,
         focus && active ? palette.focus : palette.border);
-    detail::draw_left_text(ctx, *current_text,
-                           active ? palette.foreground
-                                  : palette.foreground_disabled,
-                           palette.control_font_size,
-                           palette.horizontal_padding, 0, *height);
+    detail::draw_left_text(
+        ctx, *current_text,
+        active ? palette.foreground : palette.foreground_disabled,
+        palette.control_font_size, palette.horizontal_padding, 0, *height);
 
     if (ctx.canvas)
     {
@@ -283,8 +322,8 @@ void combo_box::draw(gfx::context ctx)
         paint.setStrokeWidth(1.5f);
         paint.setStrokeCap(SkPaint::kRound_Cap);
         paint.setStrokeJoin(SkPaint::kRound_Join);
-        const auto ink = active ? palette.foreground
-                                : palette.foreground_disabled;
+        const auto ink =
+            active ? palette.foreground : palette.foreground_disabled;
         paint.setColor(SkColorSetARGB(gfx::apply_opacity(ink.a, ctx.opacity),
                                       ink.r, ink.g, ink.b));
         ctx.canvas->drawPath(path.detach(), paint);
@@ -302,23 +341,23 @@ void combo_box::draw_popup(gfx::context ctx)
     {
         const float y = i * row_height;
         if (i == highlighted_index_)
-            detail::fill_rounded_rect(ctx, 1, y + 1,
-                                      *popup_target_->width - 2,
+        {
+            detail::fill_rounded_rect(ctx, 1, y + 1, *popup_target_->width - 2,
                                       row_height - 2, palette.corner_radius,
                                       palette.surface_hovered);
+        }
         else if (i == *current_index)
-            detail::fill_rounded_rect(ctx, 1, y + 1,
-                                      *popup_target_->width - 2,
+        {
+            detail::fill_rounded_rect(ctx, 1, y + 1, *popup_target_->width - 2,
                                       row_height - 2, palette.corner_radius,
                                       palette.selection);
+        }
         detail::draw_left_text(ctx, (*model)[static_cast<std::size_t>(i)],
-                               palette.foreground,
-                               palette.control_font_size,
+                               palette.foreground, palette.control_font_size,
                                palette.horizontal_padding, y, row_height);
     }
     detail::stroke_rounded_rect(ctx, 0, 0, *popup_target_->width,
-                                *popup_target_->height,
-                                palette.corner_radius,
+                                *popup_target_->height, palette.corner_radius,
                                 palette.border_width, palette.border);
 }
 

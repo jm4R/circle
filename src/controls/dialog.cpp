@@ -4,7 +4,6 @@
 
 #include "private/control_paint.hpp"
 
-
 #include <algorithm>
 
 namespace circle {
@@ -15,8 +14,7 @@ dialog::dialog()
       reject_button_owner_{make_ptr<button>()}
 {
     modal = true;
-    close_on_press_outside = false;
-    close_on_escape = false;
+    close_policy = popup::no_auto_close;
     dialog::update_implicit_size();
 
     accept_button_ = accept_button_owner_;
@@ -51,7 +49,9 @@ dialog::dialog()
     title.value_changed().connect([this] { redraw(); });
     opened.value_changed().connect([this](bool value) {
         if (!value)
+        {
             return;
+        }
         result = no_result;
         if (accept_button_visible)
         {
