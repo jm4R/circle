@@ -3,6 +3,11 @@
 #include <circle/render_target.hpp>
 #include <circle/window.hpp>
 
+#include "../src/private/window_services.hpp"
+
+#include <cstdlib>
+#include <stdexcept>
+
 namespace {
 
 void require(bool condition, const char* message)
@@ -59,8 +64,6 @@ TEST_CASE("Screen publishes usable geometry and density metrics")
                 *value.pixel_density > 0.0f,
             "Screen did not publish usable density metrics");
 }
-#include <cstdlib>
-
 TEST_CASE("Window system move reports unsupported dummy hosts")
 {
     circle::application application;
@@ -98,4 +101,44 @@ TEST_CASE("Window supports borderless creation and decoration changes")
     REQUIRE(frameless.set_borderless(frameless.borderless()));
     REQUIRE(decorated.set_borderless(decorated.borderless()));
     REQUIRE(decorated.snapshot());
+}
+
+TEST_CASE("System move hit test preserves logical coordinates and normal input")
+{
+    const std::function<bool(circle::point)> title_bar = [](circle::point p) {
+        return p.x >= 0 && p.x < 160 && p.y >= 0 && p.y < 32;
+    };
+    using circle::detail::system_move_hit_test;
+    REQUIRE(system_move_hit_test(title_bar, {12, 20}) == SDL_HITTEST_DRAGGABLE);
+    REQUIRE(system_move_hit_test(title_bar, {160, 20}) == SDL_HITTEST_NORMAL);
+    REQUIRE(system_move_hit_test(title_bar, {12, 32}) == SDL_HITTEST_NORMAL);
+    REQUIRE(system_move_hit_test(title_bar, {-1, 20}) == SDL_HITTEST_NORMAL);
+    REQUIRE(system_move_hit_test({}, {12, 20}) == SDL_HITTEST_NORMAL);
+    REQUIRE(system_move_hit_test(
+                [](circle::point) -> bool {
+                    throw std::runtime_error("hit test failed");
+                },
+                {12, 20}) == SDL_HITTEST_NORMAL);
+}
+
+TEST_CASE("Window registers and removes a native system move hit test")
+{
+    circle::application application;
+    circle::window window{100, 100, true};
+    const auto installed = window.set_system_move_hit_test(
+        [](circle::point p) { return p.y < 30; });
+    const auto* driver = std::getenv("SDL_VIDEODRIVER");
+    if (driver && std::string(driver) == "dummy")
+    {
+        REQUIRE_FALSE(installed);
+        REQUIRE_FALSE(window.set_system_move_hit_test({}));
+    }
+    else
+    {
+        REQUIRE(installed);
+        REQUIRE(window.set_system_move_hit_test(
+            [](circle::point p) { return p.y < 20; }));
+        REQUIRE(window.set_system_move_hit_test({}));
+    }
+    REQUIRE(window.snapshot());
 }

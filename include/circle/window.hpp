@@ -5,6 +5,7 @@
 #include <circle/screen.hpp>
 #include <circle/utils/gfx.hpp>
 
+#include <functional>
 #include <memory>
 
 namespace circle {
@@ -34,6 +35,7 @@ public:
     void show();
     bool borderless() const;
     bool set_borderless(bool borderless);
+    bool set_system_move_hit_test(std::function<bool(point)> hit_test);
     bool start_system_move();
     void start_text_input(input_method_hints hints) override;
     void stop_text_input() override;
@@ -62,6 +64,7 @@ private:
     std::unique_ptr<sdl_target> target_;
     std::unique_ptr<detail::external_drop> external_drop_;
     point last_drop_position_;
+    std::function<bool(point)> system_move_hit_test_;
     bool resized_{};
     circle::application* application_{};
 

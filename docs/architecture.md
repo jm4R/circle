@@ -1326,6 +1326,30 @@ the dummy video driver) return false. These are Circle-native convenience APIs,
 not an implementation of Qt's full `Window.flags` bitmask. Call them on the
 runtime owner thread. On browser hosts the canvas has no native decorations.
 
+`set_system_move_hit_test(predicate)` installs an SDL-native draggable-region
+test and returns whether the video backend supports it. The predicate receives
+window-local logical coordinates (not physical pixels), and returns true only
+for the custom title bar's draggable parts. Exclude buttons and other interactive
+controls. SDL/compositor consumes input in these regions to move the window;
+Circle mouse handlers must not also call `start_system_move()` there.
+
+```cpp
+circle::window view{800, 600, true};
+const bool supported = view.set_system_move_hit_test([](circle::point p) {
+    return p.y >= 0 && p.y < 32 && p.x >= 0 && p.x < 700;
+}); // leaves the rightmost 100 units for title-bar buttons
+```
+
+Install the predicate before mouse input, not from a press handler. This works
+on Wayland via SDL's `xdg_toplevel_move`/libdecor integration: SDL supplies the
+seat and input serial that cannot be obtained through its public API for a later
+`start_system_move()` request. The latter still returns false on Wayland. Pass
+an empty function to remove the test. Registration failure restores the previous
+predicate; dummy/browser hosts may report unsupported. The predicate runs during
+native event processing: keep it fast, without allocations or scene/window
+mutations, and do not outlive any references it captures. Exceptions are contained
+at the SDL boundary and produce normal input rather than a move request.
+
 ### `screen`
 
 Each window owns one QML-shaped, read-only `screen` property group. It exposes

@@ -32,8 +32,11 @@ precompiled QShader (.qsb) packages, not inline Qt 5 GLSL.
 Native adapters preserve Circle's architecture: Loader uses C++ factories,
 transitions target typed numeric properties, and ShaderEffect uses native SkSL.
 There is no QML interpreter, state machine or translation
-system added by this work. Window system move returns false on Wayland,
-Emscripten and dummy hosts; X11, Win32 and Cocoa use native move requests.
+system added by this work. Direct Window.start_system_move returns false on
+Wayland, Emscripten and dummy hosts; X11, Win32 and Cocoa use native move requests.
+Wayland custom title bars instead use Window.set_system_move_hit_test, which
+lets SDL supply the compositor's input serial. Borderless windows are available
+through the constructor's third argument and set_borderless; see architecture.md.
 
 API migrations: popup dismissal booleans become close_policy flags. Dialog
 accept/reject text/visibility properties and finished/no_result are replaced by
@@ -47,3 +50,9 @@ Validation: all native targets and examples compile in build/api-gaps;
 OpacityMask also pass Ganesh/OpenGL tests on an NVIDIA GPU (26 assertions).
 Native system-move implementations for Win32 and Cocoa were not run on this
 Linux host; the dummy-host unsupported result is covered by CTest.
+
+Follow-up window validation: 361 headless CTest cases pass. Borderless creation
+and decoration changes also pass on X11 with both raster and OpenGL; native
+move hit-test installation/replacement/removal passes on X11. SDL's Wayland
+implementation was checked for both xdg-toplevel and libdecor move paths, but
+a live Wayland drag was not tested (this host only has an X11 session).

@@ -145,6 +145,27 @@ bool window::set_borderless(bool borderless)
            this->borderless() == borderless;
 }
 
+bool window::set_system_move_hit_test(std::function<bool(point)> hit_test)
+{
+    runtime_service().require_owner_thread();
+    const SDL_HitTest callback = [](SDL_Window*, const SDL_Point* position,
+                                    void* data) {
+        const auto& owner = *static_cast<window*>(data);
+        return detail::system_move_hit_test(owner.system_move_hit_test_,
+                                            *position);
+    };
+    auto previous = std::exchange(system_move_hit_test_, std::move(hit_test));
+    if (SDL_SetWindowHitTest(ctx_.window,
+                             system_move_hit_test_ ? callback : nullptr, this))
+    {
+        return true;
+    }
+    system_move_hit_test_ = std::move(previous);
+    SDL_SetWindowHitTest(ctx_.window,
+                         system_move_hit_test_ ? callback : nullptr, this);
+    return false;
+}
+
 namespace {
 
 bool has_hint(input_method_hints hints, input_method_hints hint)
