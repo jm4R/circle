@@ -6,8 +6,9 @@ published without removing the source binding.
 
 ## Usage
 
-Include circle/behavior.hpp. The application must exist before starting an
-animation, as with standalone number_animation.
+Include circle/behavior.hpp. Construct with a current runtime (or an animator
+explicitly associated with one) before starting playback. A runtime is sufficient;
+an SDL application/window is not required.
 
 ```cpp
 auto rectangle_obj = root->add<rectangle>();
@@ -36,9 +37,12 @@ ptr transfers ownership without relocating the object. A by-value configuration
 snapshot is deliberately not part of this API.
 
 This first implementation supports property<unit> and number_animation.
-Ownership by pointer alone does not supply a general interface for arbitrary
-animation types. Such an interface can be introduced separately without changing
-the decision to preserve the supplied animator's identity.
+The common `animation` base and sequential/parallel groups now exist, but
+Behavior still intentionally accepts an owned `number_animation`, not arbitrary
+groups or actions. This preserves the supplied animator's identity and its
+retargeting/output contract. See [animation groups](animations.md) for explicit
+ordered/parallel playback and [native patterns](qml-native-patterns.md) for
+state-dependent binding changes and temporary translations.
 
 Configure the owned animator through behavior.animation(). Behavior controls
 from, to, running and its output. Do not manually start/stop/rebind that animator

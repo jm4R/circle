@@ -118,7 +118,12 @@ object
 │       ├── grid
 │       └── flow
 ├── timer
-├── number_animation
+├── animation
+│   ├── number_animation
+│   ├── animation_group
+│   │   ├── sequential_animation
+│   │   └── parallel_animation
+│   └── property_action<T>
 ├── transition
 └── component          — optional native owned-item factory
 ```
@@ -1472,12 +1477,17 @@ convenience wrappers.
 **Signal:** `finished` — emitted when the last loop completes
 
 `from` is NaN until explicitly assigned, allowing `from = 0` to differ from an
-unset start value. `animation` is the common base for numeric animations and
-groups. `sequential_animation` and `parallel_animation` own children added with
+unset start value. `animation` is the common base for numeric animations, groups
+and typed actions. `sequential_animation` and `parallel_animation` own children added with
 `append(ptr<animation>)` or `add<T>()`, support nesting and loops, and use one
 top-level driver registration. Sequential groups carry unused tick time into
 the next child; parallel groups wait for all children. See
 [Native animation groups](animations.md) for ownership, cancellation and limits.
+
+`property_action<T>` assigns its typed `value` immediately at the start of its
+step and supports tracked `set_target(property<T>&)`. It is not an interpolation
+or a numeric duration-zero workaround. It can run standalone or in a group;
+string-based target lookup and state restoration are not implemented.
 
 ### `behavior`
 

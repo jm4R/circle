@@ -16,6 +16,9 @@ The Modern C++ 2D UI renderer
 - [QML API coverage](docs/qml-usage-coverage-plan.md)
 - [QML compatibility gaps](docs/qml-port-remaining-gaps.md)
 - [Effects and native SkSL shaders](docs/effects.md)
+- [Animation groups and PropertyAction](docs/animations.md)
+- [Behavior for property and binding changes](docs/behavior.md)
+- [Native state and translation bindings](docs/qml-native-patterns.md)
 - [Integrating Circle with an external framework](docs/external-framework-integration.md)
 
 ## Rendering Backend
