@@ -2,6 +2,7 @@
 #include <catch2/catch.hpp>
 #include <chrono>
 #include <circle/border_image.hpp>
+#include <circle/image.hpp>
 #include <filesystem>
 #include <include/core/SkCanvas.h>
 #include <include/core/SkColor.h>
@@ -33,15 +34,16 @@ struct temp_file
     explicit temp_file(std::filesystem::path value) : path{std::move(value)} {}
     temp_file(const temp_file&) = delete;
     temp_file& operator=(const temp_file&) = delete;
-    temp_file(temp_file&& other) noexcept
-        : path{std::exchange(other.path, {})}
+    temp_file(temp_file&& other) noexcept : path{std::exchange(other.path, {})}
     {
     }
 
     ~temp_file()
     {
         if (path.empty())
+        {
             return;
+        }
         std::error_code ec;
         std::filesystem::remove(path, ec);
     }
@@ -91,6 +93,33 @@ SkColor pixel(const sk_sp<SkSurface>& surface, int x, int y)
 }
 
 } // namespace
+
+TEST_CASE("Image fill modes preserve aspect and react to geometry")
+{
+    const auto file = write_png("image-fit", 20, 10,
+                                [](SkCanvas& c) { c.clear(SK_ColorRED); });
+    image img;
+    img.source = file.path.string();
+    img.width = img.height = 100;
+    img.fill_mode = image::preserve_aspect_fit;
+    auto result = render(img, 100, 100);
+    REQUIRE(*img.painted_width == Approx(100));
+    REQUIRE(*img.painted_height == Approx(50));
+    REQUIRE(pixel(result, 50, 5) == SK_ColorTRANSPARENT);
+    REQUIRE(pixel(result, 50, 50) == SK_ColorRED);
+    img.vertical_alignment = image::align_top;
+    REQUIRE(pixel(render(img, 100, 100), 50, 5) == SK_ColorRED);
+    img.fill_mode = image::preserve_aspect_crop;
+    REQUIRE(*img.painted_width == Approx(200));
+    REQUIRE(*img.painted_height == Approx(100));
+    img.width = 40;
+    REQUIRE(*img.painted_width == Approx(200));
+    img.fill_mode = image::pad;
+    REQUIRE(*img.painted_width == Approx(20));
+    REQUIRE(*img.painted_height == Approx(10));
+    img.fill_mode = image::tile;
+    REQUIRE(pixel(render(img, 100, 100), 30, 90) == SK_ColorRED);
+}
 
 TEST_CASE("border_image has QML BorderImage-like defaults")
 {
@@ -307,12 +336,10 @@ TEST_CASE("border_image tiles translated edge cells on both axes")
 
 TEST_CASE("border_image reloads after source changes")
 {
-    const auto first =
-        write_png("reload-first", 2, 2,
-                  [](SkCanvas& c) { c.clear(SK_ColorRED); });
-    const auto second =
-        write_png("reload-second", 3, 1,
-                  [](SkCanvas& c) { c.clear(SK_ColorBLUE); });
+    const auto first = write_png("reload-first", 2, 2,
+                                 [](SkCanvas& c) { c.clear(SK_ColorRED); });
+    const auto second = write_png("reload-second", 3, 1,
+                                  [](SkCanvas& c) { c.clear(SK_ColorBLUE); });
 
     auto img = make_ptr<border_image>();
     img->smooth = false;

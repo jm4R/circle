@@ -2,9 +2,11 @@
 #include <private/gfx.hpp>
 #include <private/texture_backend.hpp>
 
+#include <algorithm>
 #include <include/core/SkCanvas.h>
 #include <include/core/SkImage.h>
 #include <include/core/SkPaint.h>
+#include <include/core/SkShader.h>
 #include <include/core/SkSurface.h>
 
 namespace circle {
@@ -21,6 +23,16 @@ struct image_impl
 
 image::image() : impl_{std::make_unique<image_impl>()}
 {
+    const auto update = [this] {
+        update_painted_size();
+        redraw();
+    };
+    width.value_changed().connect(update);
+    height.value_changed().connect(update);
+    source_width.value_changed().connect(update);
+    source_height.value_changed().connect(update);
+    fill_mode.value_changed().connect(update);
+    redraw_on(horizontal_alignment, vertical_alignment);
     source.value_changed().connect([this] {
         impl_->needs_reload = true;
         impl_->cached_snapshot = nullptr;
@@ -72,14 +84,79 @@ void image::draw(gfx::context ctx)
 
     const auto& img = impl_->cached_snapshot;
     const auto srcRect = SkRect::MakeWH(img->width(), img->height());
-    const auto dstRect = SkRect::MakeWH(width, height);
+    const float w = *painted_width;
+    const float h = *painted_height;
+    if (w <= 0 || h <= 0)
+    {
+        return;
+    }
+    const float x = horizontal_alignment == align_right     ? *width - w
+                    : horizontal_alignment == align_hcenter ? (*width - w) / 2
+                                                            : 0;
+    const float y = vertical_alignment == align_bottom    ? *height - h
+                    : vertical_alignment == align_vcenter ? (*height - h) / 2
+                                                          : 0;
+    const auto dstRect = SkRect::MakeXYWH(x, y, w, h);
 
     SkPaint paint;
     paint.setAlphaf(gfx::clamp_opacity(ctx.opacity));
     paint.setAntiAlias(true);
 
+    if (fill_mode == tile || fill_mode == tile_vertically ||
+        fill_mode == tile_horizontally)
+    {
+        const float sx =
+            fill_mode == tile_vertically ? *width / img->width() : 1;
+        const float sy =
+            fill_mode == tile_horizontally ? *height / img->height() : 1;
+        const float tw = img->width() * sx;
+        const float th = img->height() * sy;
+        const float tx = horizontal_alignment == align_right ? *width - tw
+                         : horizontal_alignment == align_hcenter
+                             ? (*width - tw) / 2
+                             : 0;
+        const float ty = vertical_alignment == align_bottom ? *height - th
+                         : vertical_alignment == align_vcenter
+                             ? (*height - th) / 2
+                             : 0;
+        auto matrix = SkMatrix::Scale(sx, sy);
+        matrix.postTranslate(tx, ty);
+        paint.setShader(img->makeShader(SkTileMode::kRepeat,
+                                        SkTileMode::kRepeat,
+                                        SkSamplingOptions(), matrix));
+        ctx.canvas->drawRect(SkRect::MakeWH(*width, *height), paint);
+        return;
+    }
+
     ctx.canvas->drawImageRect(img.get(), srcRect, dstRect, SkSamplingOptions(),
                               &paint, SkCanvas::kStrict_SrcRectConstraint);
+}
+
+void image::update_painted_size()
+{
+    float w = std::max(0.f, *width);
+    float h = std::max(0.f, *height);
+    if (*source_width <= 0 || *source_height <= 0)
+    {
+        w = h = 0;
+    }
+    else if (fill_mode == preserve_aspect_fit ||
+             fill_mode == preserve_aspect_crop)
+    {
+        const float sx = w / *source_width;
+        const float sy = h / *source_height;
+        const float scale = fill_mode == preserve_aspect_fit ? std::min(sx, sy)
+                                                             : std::max(sx, sy);
+        w = *source_width * scale;
+        h = *source_height * scale;
+    }
+    else if (fill_mode == pad)
+    {
+        w = *source_width;
+        h = *source_height;
+    }
+    painted_width_ = w;
+    painted_height_ = h;
 }
 
 void image::load(gfx::context ctx)
