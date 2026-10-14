@@ -13,7 +13,7 @@ Scope: public API compatibility with Qt 6 and native C++ equivalents.
 - [ ] ListView add/displaced animations
 - [ ] Window.startSystemMove
 - [x] Attached ToolTip
-- [ ] Attached ScrollIndicator
+- [x] Attached ScrollIndicator
 - [x] ConicalGradient
 - [ ] ShaderEffect
 - [x] GridLayout

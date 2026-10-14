@@ -3,6 +3,8 @@
 #include <circle/controls/control.hpp>
 
 namespace circle {
+class flickable;
+class timer;
 
 class scroll_indicator : public control
 {
@@ -42,6 +44,26 @@ protected:
 
 private:
     void update_metrics();
+};
+
+class scroll_indicator_attached : public attached_object
+{
+public:
+    property<tracking_ptr<scroll_indicator>> horizontal;
+    property<tracking_ptr<scroll_indicator>> vertical;
+    explicit scroll_indicator_attached(item& owner);
+    ~scroll_indicator_attached() override;
+
+private:
+    void attach(tracking_ptr<scroll_indicator>& previous,
+                tracking_ptr<scroll_indicator> next, bool horizontal);
+    void moved(bool horizontal);
+    tracking_ptr<flickable> owner_;
+    tracking_ptr<scroll_indicator> horizontal_;
+    tracking_ptr<scroll_indicator> vertical_;
+    scoped_connection x_changed_;
+    scoped_connection y_changed_;
+    ptr<timer> activity_timer_;
 };
 
 } // namespace circle

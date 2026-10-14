@@ -1,10 +1,135 @@
 #include <circle/controls/scroll_indicator.hpp>
+#include <circle/flickable.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
+#include <circle/timer.hpp>
+#include <stdexcept>
 
 #include "private/control_paint.hpp"
 
 #include <algorithm>
 
 namespace circle {
+
+scroll_indicator_attached::scroll_indicator_attached(item& owner)
+{
+    auto* content = dynamic_cast<flickable*>(&owner);
+    if (!content)
+    {
+        throw std::invalid_argument("ScrollIndicator attaches to a Flickable");
+    }
+    owner_ = item::tracking_from(content);
+    horizontal.value_changed() +=
+        [this] { attach(horizontal_, *horizontal, true); };
+    vertical.value_changed() += [this] { attach(vertical_, *vertical, false); };
+    x_changed_ =
+        content->content_x.value_changed().connect([this] { moved(true); });
+    y_changed_ =
+        content->content_y.value_changed().connect([this] { moved(false); });
+}
+
+scroll_indicator_attached::~scroll_indicator_attached()
+{
+    attach(horizontal_, {}, true);
+    attach(vertical_, {}, false);
+}
+
+void scroll_indicator_attached::attach(tracking_ptr<scroll_indicator>& previous,
+                                       tracking_ptr<scroll_indicator> next,
+                                       bool horizontal)
+{
+    if (previous)
+    {
+        previous->size.detach();
+        previous->position.detach();
+        previous->active = false;
+        if (previous->parent == owner_)
+        {
+            previous->x.detach();
+            previous->y.detach();
+            previous->width.detach();
+            previous->height.detach();
+        }
+    }
+    previous = next;
+    if (!next || !owner_)
+    {
+        return;
+    }
+    auto& content = *owner_;
+    next->orientation = horizontal ? scroll_indicator::orientation_t::horizontal
+                                   : scroll_indicator::orientation_t::vertical;
+    if (!next->parent)
+    {
+        content.add(item::tracking_from(next.get()));
+    }
+    if (horizontal)
+    {
+        next->size =
+            BIND((content.width, viewport), (content.content_width, extent),
+                 extent > 0 ? std::min(1.f, viewport / extent) : 1.f);
+        next->position =
+            BIND((content.content_x, offset), (content.content_width, extent),
+                 extent > 0 ? offset / extent : 0.f);
+        if (next->parent == owner_)
+        {
+            next->width = BIND_EQ(content.width);
+            next->x = BIND_EQ(content.content_x);
+            next->y =
+                BIND((content.content_y, offset), (content.height, height),
+                     (next->height, thickness), offset + height - thickness);
+        }
+    }
+    else
+    {
+        next->size =
+            BIND((content.height, viewport), (content.content_height, extent),
+                 extent > 0 ? std::min(1.f, viewport / extent) : 1.f);
+        next->position =
+            BIND((content.content_y, offset), (content.content_height, extent),
+                 extent > 0 ? offset / extent : 0.f);
+        if (next->parent == owner_)
+        {
+            next->height = BIND_EQ(content.height);
+            next->y = BIND_EQ(content.content_y);
+            next->x =
+                BIND((content.content_x, offset), (content.width, width),
+                     (next->width, thickness), offset + width - thickness);
+        }
+    }
+}
+
+void scroll_indicator_attached::moved(bool horizontal)
+{
+    auto next = horizontal ? horizontal_ : vertical_;
+    if (!next || !owner_)
+    {
+        return;
+    }
+    next->active = true;
+    auto* runtime = owner_->scene() ? &owner_->scene()->runtime_service()
+                                    : runtime::current();
+    if (!runtime)
+    {
+        return;
+    }
+    if (!activity_timer_)
+    {
+        activity_timer_ = make_ptr<timer>(*runtime);
+        activity_timer_->interval = 200;
+        activity_timer_->triggered += [this] {
+            if (horizontal_)
+            {
+                horizontal_->active = false;
+            }
+            if (vertical_)
+            {
+                vertical_->active = false;
+            }
+        };
+    }
+    activity_timer_->start();
+}
 
 scroll_indicator::scroll_indicator()
 {
@@ -30,8 +155,7 @@ scroll_indicator::scroll_indicator()
 
 void scroll_indicator::update_metrics()
 {
-    const bool is_horizontal =
-        *orientation == orientation_t::horizontal;
+    const bool is_horizontal = *orientation == orientation_t::horizontal;
     horizontal_ = is_horizontal;
     vertical_ = !is_horizontal;
 
@@ -46,12 +170,10 @@ void scroll_indicator::update_metrics()
         return;
     }
 
-    const float raw_position =
-        std::clamp(*position, 0.0f, 1.0f - raw_size);
-    const float scale =
-        (1.0f - effective_size) / (1.0f - raw_size);
-    visual_position_ = std::clamp(raw_position * scale, 0.0f,
-                                  1.0f - effective_size);
+    const float raw_position = std::clamp(*position, 0.0f, 1.0f - raw_size);
+    const float scale = (1.0f - effective_size) / (1.0f - raw_size);
+    visual_position_ =
+        std::clamp(raw_position * scale, 0.0f, 1.0f - effective_size);
 }
 
 void scroll_indicator::update_implicit_size()
@@ -73,7 +195,9 @@ void scroll_indicator::draw(gfx::context ctx)
 {
     const float extent = *visual_size;
     if (extent <= 0.0f || extent >= 1.0f)
+    {
         return;
+    }
 
     const auto palette = resolved_theme();
     color ink = effectively_enabled() ? palette.foreground_muted
