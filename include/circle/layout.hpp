@@ -45,8 +45,8 @@ public: /*properties*/
     property<int> horizontal_stretch_factor{-1};
     property<int> vertical_stretch_factor{-1};
 
-    property<int> row{0};
-    property<int> column{0};
+    property<int> row{-1};
+    property<int> column{-1};
     property<int> row_span{1};
     property<int> column_span{1};
 
@@ -62,6 +62,7 @@ public:
 
 private:
     friend class linear_layout;
+    friend class grid_layout;
     signal<>& changed() { return changed_; }
     signal<> changed_;
 };
@@ -70,8 +71,7 @@ using layout = layout_attached;
 
 constexpr std::uint32_t operator|(alignment_flag lhs, alignment_flag rhs)
 {
-    return static_cast<std::uint32_t>(lhs) |
-           static_cast<std::uint32_t>(rhs);
+    return static_cast<std::uint32_t>(lhs) | static_cast<std::uint32_t>(rhs);
 }
 
 } // namespace circle

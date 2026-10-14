@@ -1,0 +1,53 @@
+#include <catch2/catch.hpp>
+#include <circle/grid_layout.hpp>
+
+using namespace circle;
+
+TEST_CASE("GridLayout sizes fills spans and skips invisible children")
+{
+    grid_layout grid;
+    grid.columns = 2;
+    grid.width = 205;
+    grid.height = 65;
+    auto first = grid.add<item>();
+    auto second = grid.add<item>();
+    auto span = grid.add<item>();
+    for (auto child : {first, second, span})
+    {
+        child->implicit_width = 40;
+        child->implicit_height = 30;
+        child->layout().fill_width = true;
+        child->layout().fill_height = true;
+    }
+    span->layout().column_span = 2;
+    grid.polish_tree();
+    REQUIRE(*first->width == Approx(100));
+    REQUIRE(*second->x == Approx(105));
+    REQUIRE(*span->y == Approx(35));
+    REQUIRE(*span->width == Approx(205));
+    second->visible = false;
+    grid.polish_tree();
+    REQUIRE(*span->y == Approx(35));
+    grid.layout_direction = linear_layout::right_to_left;
+    grid.polish_tree();
+    REQUIRE(*first->x == Approx(*grid.width - *first->width));
+}
+
+TEST_CASE("GridLayout reacts to attached size hints and explicit cells")
+{
+    grid_layout grid;
+    grid.columns = 2;
+    auto child = grid.add<item>();
+    child->layout().row = 1;
+    child->layout().column = 1;
+    child->implicit_width = 20;
+    child->implicit_height = 10;
+    grid.polish_tree();
+    REQUIRE(*grid.implicit_width == Approx(25));
+    REQUIRE(*grid.implicit_height == Approx(15));
+    child->layout().preferred_width = 50;
+    child->layout().margins = 3;
+    grid.polish_tree();
+    REQUIRE(*grid.implicit_width == Approx(61));
+    REQUIRE(*child->width == Approx(50));
+}

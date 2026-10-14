@@ -25,8 +25,8 @@ TEST_CASE("layout attached metadata has QML-shaped defaults")
     REQUIRE(value.layout().bottom_margin == Approx(-1));
     REQUIRE(value.layout().horizontal_stretch_factor == -1);
     REQUIRE(value.layout().vertical_stretch_factor == -1);
-    REQUIRE(value.layout().row == 0);
-    REQUIRE(value.layout().column == 0);
+    REQUIRE(value.layout().row == -1);
+    REQUIRE(value.layout().column == -1);
     REQUIRE(value.layout().row_span == 1);
     REQUIRE(value.layout().column_span == 1);
 }

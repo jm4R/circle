@@ -23,6 +23,7 @@ add_executable(circle-test
     glow_test.cpp
     radial_gradient_test.cpp
     grid_test.cpp
+    grid_layout_test.cpp
     input_event_test.cpp
     flow_test.cpp
     item_test.cpp

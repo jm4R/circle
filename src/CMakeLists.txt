@@ -50,6 +50,7 @@ add_library(circle-core ${circle_library_type}
     font.cpp
     gradient.cpp
     grid.cpp
+    grid_layout.cpp
     flow.cpp
     glow.cpp
     drop_shadow.cpp
@@ -163,6 +164,7 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/fwd.hpp
     ${circle_include_dir}/gradient.hpp
     ${circle_include_dir}/grid.hpp
+    ${circle_include_dir}/grid_layout.hpp
     ${circle_include_dir}/flow.hpp
     ${circle_include_dir}/glow.hpp
     ${circle_include_dir}/drop_shadow.hpp
