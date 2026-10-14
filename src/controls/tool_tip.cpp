@@ -9,6 +9,118 @@
 
 namespace circle {
 
+namespace {
+class shared_tool_tip : public tool_tip
+{
+public:
+    item_ptr owner;
+};
+} // namespace
+
+tool_tip_attached::tool_tip_attached(item& owner)
+    : owner_{item::tracking_from(&owner)}
+{
+    visible.value_changed() += [this] { update(); };
+    text.value_changed() += [this] {
+        if (visible)
+        {
+            update();
+        }
+    };
+    delay.value_changed() += [this] {
+        if (visible)
+        {
+            update();
+        }
+    };
+    timeout.value_changed() += [this] {
+        if (visible)
+        {
+            update();
+        }
+    };
+    owner_changed_ = owner.visual_changed.connect([this] {
+        if (visible)
+        {
+            update();
+        }
+    });
+    visibility_changed_ =
+        owner.visible.value_changed().connect([this](bool value) {
+            if (!value)
+            {
+                hide();
+            }
+        });
+}
+
+tool_tip_attached::~tool_tip_attached()
+{
+    closed_.disconnect();
+    if (shared_ &&
+        static_cast<shared_tool_tip*>(shared_.get())->owner == owner_)
+    {
+        shared_->hide();
+    }
+}
+
+void tool_tip_attached::show(std::string value, int duration)
+{
+    text = std::move(value);
+    timeout = duration;
+    if (visible)
+    {
+        update();
+    }
+    else
+    {
+        visible = true;
+    }
+}
+
+void tool_tip_attached::hide()
+{
+    visible = false;
+}
+
+void tool_tip_attached::update()
+{
+    if (shared_ &&
+        static_cast<shared_tool_tip*>(shared_.get())->owner == owner_)
+    {
+        closed_.disconnect();
+        shared_->hide();
+    }
+    if (!visible || !owner_ || !owner_->scene() || !owner_->visible)
+    {
+        return;
+    }
+    auto* owner_scene = owner_->scene();
+    shared_tool_tip* shared = nullptr;
+    for (auto child : owner_scene->overlay->children())
+    {
+        if ((shared = dynamic_cast<shared_tool_tip*>(child.get())))
+        {
+            break;
+        }
+    }
+    if (!shared)
+    {
+        shared = owner_scene->overlay->add<shared_tool_tip>().get();
+    }
+    if (shared->owner && shared->owner != owner_)
+    {
+        shared->owner->attached<tool_tip_attached>().hide();
+    }
+    shared->owner = owner_;
+    shared_ = item::tracking_from(shared);
+    closed_.disconnect();
+    closed_ = shared->closed.connect([this] { visible = false; });
+    shared->delay = *delay;
+    shared->timeout = *timeout;
+    shared->show_below(*text, *owner_);
+}
+
 tool_tip::tool_tip()
 {
     take_focus = false;
@@ -32,9 +144,13 @@ void tool_tip::show(std::string value, int duration)
     pending_y_ = *y;
     ensure_timers();
     if (show_timer_)
+    {
         show_timer_->stop();
+    }
     if (hide_timer_)
+    {
         hide_timer_->stop();
+    }
     show_pending();
 }
 
@@ -45,9 +161,13 @@ void tool_tip::show_at(std::string value, float window_x, float window_y)
     pending_y_ = window_y;
     ensure_timers();
     if (show_timer_)
+    {
         show_timer_->stop();
+    }
     if (hide_timer_)
+    {
         hide_timer_->stop();
+    }
     if (show_timer_ && *delay > 0)
     {
         show_timer_->interval = *delay;
@@ -68,9 +188,13 @@ void tool_tip::show_below(std::string value, const item& anchor, unit gap)
 void tool_tip::hide()
 {
     if (show_timer_)
+    {
         show_timer_->stop();
+    }
     if (hide_timer_)
+    {
         hide_timer_->stop();
+    }
     close();
 }
 
@@ -78,7 +202,9 @@ void tool_tip::ensure_timers()
 {
     auto* owner_scene = scene();
     if (!owner_scene || show_timer_)
+    {
         return;
+    }
     show_timer_ = make_ptr<timer>(owner_scene->runtime_service());
     hide_timer_ = make_ptr<timer>(owner_scene->runtime_service());
     show_timer_->triggered.connect([this] { show_pending(); });

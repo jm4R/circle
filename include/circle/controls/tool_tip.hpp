@@ -38,4 +38,25 @@ private:
     float pending_y_{};
 };
 
+class tool_tip_attached : public attached_object
+{
+public:
+    property<std::string> text;
+    property<int> delay{0};
+    property<int> timeout{-1};
+    property<bool> visible{false};
+    explicit tool_tip_attached(item& owner);
+    ~tool_tip_attached() override;
+    void show(std::string value, int duration = -1);
+    void hide();
+
+private:
+    void update();
+    item_ptr owner_;
+    tracking_ptr<circle::tool_tip> shared_;
+    scoped_connection closed_;
+    scoped_connection owner_changed_;
+    scoped_connection visibility_changed_;
+};
+
 } // namespace circle

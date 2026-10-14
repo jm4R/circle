@@ -36,3 +36,38 @@ TEST_CASE("group box exposes a laid out content item")
     value.content_item->add(child);
     REQUIRE(child->parent == value.content_item.get());
 }
+#include <circle/controls/tool_tip.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
+
+TEST_CASE("Attached ToolTip shares one popup per scene and observes timing")
+{
+    circle::runtime host_runtime;
+    circle::scene view{200, 100};
+    auto first = view.content_item->add<circle::item>();
+    auto second = view.content_item->add<circle::item>();
+    auto& tip = first->attached<circle::tool_tip_attached>();
+    tip.text = "First";
+    tip.delay = 50;
+    tip.timeout = 100;
+    tip.visible = true;
+    circle::tool_tip* shared = nullptr;
+    for (auto child : view.overlay->children())
+    {
+        if (auto found = dynamic_cast<circle::tool_tip*>(child.get()))
+        {
+            shared = found;
+        }
+    }
+    REQUIRE(shared);
+    REQUIRE_FALSE(shared->opened);
+    host_runtime.advance(std::chrono::milliseconds{50});
+    REQUIRE(shared->opened);
+    host_runtime.advance(std::chrono::milliseconds{100});
+    REQUIRE_FALSE(tip.visible);
+    auto& next = second->attached<circle::tool_tip_attached>();
+    tip.show("First");
+    next.show("Second");
+    REQUIRE_FALSE(tip.visible);
+    REQUIRE(shared->text == "Second");
+}

@@ -12,7 +12,7 @@ Scope: public API compatibility with Qt 6 and native C++ equivalents.
 - [ ] Dialog standard buttons and button box
 - [ ] ListView add/displaced animations
 - [ ] Window.startSystemMove
-- [ ] Attached ToolTip
+- [x] Attached ToolTip
 - [ ] Attached ScrollIndicator
 - [x] ConicalGradient
 - [ ] ShaderEffect
