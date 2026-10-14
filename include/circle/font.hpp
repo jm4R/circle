@@ -43,6 +43,7 @@ public: /*properties*/
     property<bool> underline;
     property<bool> strikeout;
     property<bool> bold;
+    property<capitalization_t> capitalization{mixed_case};
     property<weight_t> weight;
     property<int> point_size{10}; // typographic points (converted at 96 DPI)
     property<int> pixel_size{

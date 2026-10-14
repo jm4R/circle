@@ -1,3 +1,4 @@
+#include "private/text_capitalization.hpp"
 #include "private/text_layout.hpp"
 
 #include <include/core/SkCanvas.h>
@@ -13,6 +14,23 @@
 using namespace circle;
 using detail::text_layout;
 using detail::text_wrap;
+
+TEST_CASE("Font capitalization preserves source text and handles Unicode")
+{
+    REQUIRE(detail::capitalize_text("zażółć gęślą ß", font::all_uppercase) ==
+            "ZAŻÓŁĆ GĘŚLĄ SS");
+    REQUIRE(detail::capitalize_text("ŻÓŁW Σ", font::all_lowercase) == "żółw σ");
+    REQUIRE(detail::capitalize_text("żółw gęś", font::capitalize) ==
+            "Żółw Gęś");
+    runtime host_runtime;
+    circle::text label;
+    label.text = "a";
+    circle::text comparison;
+    comparison.text = "A";
+    label.font.capitalization = font::all_uppercase;
+    REQUIRE(label.text == "a");
+    REQUIRE(*label.implicit_width == Approx(*comparison.implicit_width));
+}
 
 namespace {
 

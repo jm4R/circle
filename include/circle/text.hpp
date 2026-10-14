@@ -80,6 +80,7 @@ private:
     unit text_width_{};
     unit text_height_{};
     float render_font_size_{};
+    std::string display_text_;
     std::vector<line_span> lines_;
     bool recalculating_{false};
 };

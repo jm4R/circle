@@ -3,6 +3,7 @@
 #include <circle/text.hpp>
 #include <private/gfx.hpp>
 
+#include "private/text_capitalization.hpp"
 #include "private/text_layout.hpp"
 
 #include <include/core/SkCanvas.h>
@@ -99,7 +100,7 @@ void text_item::draw(gfx::context ctx)
         SkColorSetARGB(gfx::apply_opacity(c.a, ctx.opacity), c.r, c.g, c.b));
     paint.setAntiAlias(true);
 
-    const auto& str = *value;
+    const auto& str = display_text_;
     const float vertical_offset =
         vertical_alignment == align_bottom    ? *height - text_height_
         : vertical_alignment == align_vcenter ? (*height - text_height_) / 2
@@ -176,6 +177,7 @@ void text_item::recalculate_size()
         return;
     }
     recalculating_ = true;
+    display_text_ = detail::capitalize_text(*text, *font.capitalization);
 
     gfx::font_context f = runtime->fonts().get(font);
     if (!f.typeface)
@@ -199,7 +201,7 @@ void text_item::recalculate_size()
             skFont.setSize(size);
             detail::text_layout layout;
             layout.layout(
-                *value, skFont,
+                display_text_, skFont,
                 font_size_mode == horizontal_fit ? detail::text_wrap::none
                                                  : to_text_wrap(*wrap_mode),
                 wrap_mode != no_wrap ? *width
@@ -243,7 +245,7 @@ void text_item::recalculate_size()
     {
         detail::text_layout layout;
         const bool wrapping = wrap_mode != no_wrap;
-        layout.layout(*value, skFont, to_text_wrap(*wrap_mode),
+        layout.layout(display_text_, skFont, to_text_wrap(*wrap_mode),
                       wrapping ? static_cast<float>(*width)
                                : std::numeric_limits<float>::infinity(),
                       0);
