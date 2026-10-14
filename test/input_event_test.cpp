@@ -21,6 +21,107 @@
 
 using namespace circle;
 
+TEST_CASE("MouseArea release hold double click and motion carry local events",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{200, 100};
+    auto area = view.content_item->add<mouse_area>();
+    area->x = 10;
+    area->width = 100;
+    area->height = 80;
+    mouse_event last;
+    int releases = 0, clicks = 0, holds = 0, doubles = 0, cancels = 0;
+    area->released += [&](mouse_event& mouse) {
+        last = mouse;
+        ++releases;
+    };
+    area->clicked += [&](mouse_event& mouse) {
+        last = mouse;
+        ++clicks;
+    };
+    area->press_and_hold += [&](mouse_event& mouse) {
+        last = mouse;
+        ++holds;
+    };
+    area->double_clicked += [&](mouse_event& mouse) {
+        last = mouse;
+        ++doubles;
+    };
+    area->canceled += [&] { ++cancels; };
+    pointer_event pointer;
+    pointer.position = {25, 30};
+    pointer.button = mouse_button::left;
+    pointer.buttons = mouse_buttons::left;
+    pointer.type = pointer_event_type::press;
+    view.send_pointer_event(pointer);
+    host_runtime.advance(std::chrono::milliseconds{800});
+    REQUIRE(holds == 1);
+    REQUIRE(last.x == 15);
+    REQUIRE(last.was_held);
+    pointer.type = pointer_event_type::release;
+    pointer.buttons = mouse_buttons::none;
+    view.send_pointer_event(pointer);
+    REQUIRE(releases == 1);
+    REQUIRE(clicks == 1);
+    REQUIRE(last.was_held);
+    pointer.type = pointer_event_type::press;
+    pointer.buttons = mouse_buttons::left;
+    pointer.click_count = 2;
+    view.send_pointer_event(pointer);
+    REQUIRE(doubles == 1);
+    pointer.type = pointer_event_type::release;
+    pointer.buttons = mouse_buttons::none;
+    view.send_pointer_event(pointer);
+    REQUIRE(releases == 1);
+    REQUIRE(clicks == 1);
+    pointer.type = pointer_event_type::press;
+    pointer.buttons = mouse_buttons::left;
+    pointer.click_count = 1;
+    view.send_pointer_event(pointer);
+    view.cancel_pointer_sequence();
+    REQUIRE(cancels == 1);
+    host_runtime.advance(std::chrono::milliseconds{1000});
+    REQUIRE(holds == 1);
+}
+
+TEST_CASE("MouseArea drag respects transforms axes bounds and anchors",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{300, 200};
+    auto parent = view.content_item->add<item>();
+    parent->width = parent->height = 100;
+    parent->transform_origin = item::top_left;
+    parent->scale = 2;
+    auto target = parent->add<item>();
+    auto area = parent->add<mouse_area>();
+    area->width = area->height = 100;
+    area->drag.target = target;
+    area->drag.smoothed = false;
+    area->drag.axis = mouse_area_drag::x_axis;
+    area->drag.maximum_x = 25;
+    int clicks = 0;
+    area->clicked += [&] { ++clicks; };
+    pointer_event pointer;
+    pointer.position = {10, 10};
+    pointer.button = mouse_button::left;
+    pointer.buttons = mouse_buttons::left;
+    pointer.type = pointer_event_type::press;
+    view.send_pointer_event(pointer);
+    pointer.type = pointer_event_type::move;
+    pointer.position = {90, 50};
+    view.send_pointer_event(pointer);
+    REQUIRE(area->drag.active);
+    REQUIRE(*target->x == Approx(25));
+    REQUIRE(*target->y == Approx(0));
+    pointer.type = pointer_event_type::release;
+    pointer.buttons = mouse_buttons::none;
+    view.send_pointer_event(pointer);
+    REQUIRE_FALSE(area->drag.active);
+    REQUIRE(clicks == 0);
+}
+
 namespace {
 
 class input_probe : public item
@@ -108,7 +209,6 @@ public:
         clipboard = text;
     }
 };
-
 
 } // namespace
 

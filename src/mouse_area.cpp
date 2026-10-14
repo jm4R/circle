@@ -1,10 +1,124 @@
+#include <algorithm>
+#include <circle/drag_handler.hpp>
 #include <circle/mouse_area.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
+#include <circle/timer.hpp>
+#include <cmath>
 
 #include <private/gfx.hpp>
 
 namespace circle {
 
-mouse_area::mouse_area() = default;
+mouse_area::mouse_area() : filter_drag_{make_ptr<drag_handler>(*this)}
+{
+    enabled.value_changed() += [this](bool value) {
+        if (!value)
+        {
+            cancel_pointer_state();
+        }
+    };
+    filter_drag_->enabled =
+        BIND((enabled, enabled_value), (drag.filter_children, filter),
+             (drag.target, target), enabled_value && filter && bool(target));
+    filter_drag_->target = BIND_EQ(drag.target);
+    filter_drag_->drag_threshold =
+        BIND((drag.threshold, threshold), static_cast<int>(threshold));
+    filter_drag_->x_axis.enabled =
+        BIND((drag.axis, axis), axis != mouse_area_drag::y_axis);
+    filter_drag_->y_axis.enabled =
+        BIND((drag.axis, axis), axis != mouse_area_drag::x_axis);
+    filter_drag_->x_axis.minimum = BIND_EQ(drag.minimum_x);
+    filter_drag_->x_axis.maximum = BIND_EQ(drag.maximum_x);
+    filter_drag_->y_axis.minimum = BIND_EQ(drag.minimum_y);
+    filter_drag_->y_axis.maximum = BIND_EQ(drag.maximum_y);
+    filter_drag_->active.value_changed() += [this](bool active) {
+        if (drag.filter_children)
+        {
+            drag.active_ = active;
+        }
+    };
+}
+
+mouse_area::~mouse_area() = default;
+
+void mouse_area::start_hold_timer()
+{
+    auto* owner = scene() ? &scene()->runtime_service() : runtime::current();
+    if (!owner)
+    {
+        return;
+    }
+    hold_timer_ = make_ptr<timer>(*owner);
+    hold_timer_->interval =
+        static_cast<unsigned>(std::max(1, *press_and_hold_interval));
+    hold_timer_->triggered += [this] {
+        if (pressed && contains_mouse && !dragged_ && !double_click_)
+        {
+            last_mouse_.was_held = true;
+            auto mouse = last_mouse_;
+            press_and_hold(mouse);
+        }
+    };
+    hold_timer_->start();
+}
+
+point mouse_area::drag_position(point scene) const
+{
+    const auto target = *drag.target;
+    if (target && target->parent)
+    {
+        const auto local = target->parent->map_to_local(scene.x, scene.y);
+        const auto position =
+            target->parent->to_children_space(local.first, local.second);
+        return {position.first, position.second};
+    }
+    return scene;
+}
+
+void mouse_area::update_drag(const pointer_event& pointer)
+{
+    auto target = *drag.target;
+    if (!pressed || !target || drag.filter_children)
+    {
+        return;
+    }
+    const auto position = drag_position(pointer.position);
+    if (!drag.active)
+    {
+        if (std::hypot(pointer.position.x - press_position_.x,
+                       pointer.position.y - press_position_.y) <
+            std::max(0.f, *drag.threshold))
+        {
+            return;
+        }
+        dragged_ = true;
+        drag.active_ = true;
+        if (hold_timer_)
+        {
+            hold_timer_->stop();
+        }
+        if (drag.smoothed)
+        {
+            press_position_ = pointer.position;
+            target_start_ = {*target->x, *target->y};
+            return;
+        }
+    }
+    const auto initial = drag_position(press_position_);
+    if (drag.axis != mouse_area_drag::y_axis && !target->anchors.overrides_x())
+    {
+        target->x = std::clamp(target_start_.x + position.x - initial.x,
+                               *drag.minimum_x,
+                               std::max(*drag.minimum_x, *drag.maximum_x));
+    }
+    if (drag.axis != mouse_area_drag::x_axis && !target->anchors.overrides_y())
+    {
+        target->y = std::clamp(target_start_.y + position.y - initial.y,
+                               *drag.minimum_y,
+                               std::max(*drag.minimum_y, *drag.maximum_y));
+    }
+}
 
 bool mouse_area::is_mouse_target() const
 {
@@ -13,32 +127,82 @@ bool mouse_area::is_mouse_target() const
 
 void mouse_area::cancel_pointer_state()
 {
+    const bool was_pressed = *pressed;
+    if (hold_timer_)
+    {
+        hold_timer_->stop();
+    }
     contains_mouse = false;
     pressed = false;
     contains_press = false;
     press_inside_ = false;
+    drag.active_ = false;
+    if (was_pressed)
+    {
+        canceled();
+    }
 }
 
 void mouse_area::on_event(event& ev)
 {
-    if (ev.type != event_type::pointer || !enabled)
+    if (!enabled)
     {
         return;
     }
 
+    if (ev.type == event_type::wheel)
+    {
+        auto value = ev.wheel;
+        const auto local = map_to_local(value.position.x, value.position.y);
+        value.position = {local.first, local.second};
+        value.accepted = true;
+        wheel(value);
+        ev.wheel.accepted = value.accepted;
+        return;
+    }
+    if (ev.type != event_type::pointer)
+    {
+        return;
+    }
+    if (ev.pointer.type == pointer_event_type::cancel)
+    {
+        cancel_pointer_state();
+        return;
+    }
+    const auto local =
+        map_to_local(ev.pointer.position.x, ev.pointer.position.y);
+    mouse_event mouse;
+    mouse.x = local.first;
+    mouse.y = local.second;
+    mouse.button = ev.pointer.button;
+    mouse.buttons = ev.pointer.buttons;
+    mouse.modifiers = ev.pointer.modifiers;
+    mouse.was_held = pressed && last_mouse_.was_held;
+    last_mouse_ = mouse;
+
     const auto update_contains = [this, &ev] {
+        const bool was_inside = *contains_mouse;
         const auto x = ev.pointer.position.x;
         const auto y = ev.pointer.position.y;
         contains_mouse = contains_point(x, y);
-        if (!contains_mouse)
-            return;
         for (auto* ancestor = parent.get(); ancestor;
              ancestor = ancestor->parent.get())
         {
             if (ancestor->clip && !ancestor->contains_point(x, y))
             {
                 contains_mouse = false;
-                return;
+                break;
+            }
+        }
+        if (*contains_mouse != was_inside)
+        {
+            if (contains_mouse)
+            {
+                entered();
+            }
+            else
+            {
+                exited();
             }
         }
     };
@@ -47,27 +211,43 @@ void mouse_area::on_event(event& ev)
     {
         update_contains();
         contains_press = contains_mouse && pressed;
+        update_drag(ev.pointer);
+        position_changed(mouse);
     }
     else if (ev.pointer.type == pointer_event_type::press)
     {
         update_contains();
         if (!contains_mouse)
+        {
             return;
-        const auto local = map_to_local(ev.pointer.position.x,
-                                        ev.pointer.position.y);
-        mouse_event mouse;
-        mouse.x = local.first;
-        mouse.y = local.second;
-        mouse.button = ev.pointer.button;
-        mouse.buttons = ev.pointer.buttons;
-        mouse.modifiers = ev.pointer.modifiers;
-        pressed_changed(mouse);
+        }
+        double_click_ = false;
+        if (ev.pointer.click_count == 2)
+        {
+            double_clicked(mouse);
+            double_click_ = mouse.accepted;
+            mouse.accepted = true;
+        }
+        if (!double_click_)
+        {
+            pressed_changed(mouse);
+        }
         if (!mouse.accepted)
+        {
             return;
+        }
         press_inside_ = true;
         pressed = true;
         contains_press = true;
         ev.pointer.accepted = true;
+        dragged_ = false;
+        press_position_ = ev.pointer.position;
+        if (const auto target = *drag.target)
+        {
+            target_start_ = {*target->x, *target->y};
+        }
+        last_mouse_ = mouse;
+        start_hold_timer();
     }
     else if (ev.pointer.type == pointer_event_type::release)
     {
@@ -78,11 +258,21 @@ void mouse_area::on_event(event& ev)
             return;
         }
         press_inside_ = false;
+        update_contains();
+        if (hold_timer_)
+        {
+            hold_timer_->stop();
+        }
         pressed = false;
         contains_press = false;
-        if (contains_mouse)
+        drag.active_ = false;
+        if (!double_click_)
         {
-            clicked();
+            released(mouse);
+        }
+        if (contains_mouse && !dragged_ && !double_click_)
+        {
+            clicked(mouse);
         }
     }
 }

@@ -281,6 +281,7 @@ private:
     friend class item_layer;
     friend class pointer_handler;
     friend class scene;
+    friend class mouse_area;
     friend class detail::drag_session;
     std::uint64_t visual_revision_{1};
     std::uint64_t content_revision_{1};

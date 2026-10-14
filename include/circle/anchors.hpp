@@ -64,6 +64,7 @@ public:
     void clear();
 
 private:
+    friend class mouse_area;
     enum class target_relation
     {
         parent,
