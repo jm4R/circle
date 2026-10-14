@@ -32,6 +32,7 @@ public:
     gfx::texture snapshot(float device_pixel_ratio,
                           render_options options = {});
     void show();
+    bool start_system_move();
     void start_text_input(input_method_hints hints) override;
     void stop_text_input() override;
     void set_text_input_area(rect area) override;

@@ -11,7 +11,7 @@ Scope: public API compatibility with Qt 6 and native C++ equivalents.
 - [x] Popup close policy, dim and enter/exit transitions
 - [x] Dialog standard buttons and button box
 - [x] ListView add/displaced animations
-- [ ] Window.startSystemMove
+- [x] Window.startSystemMove (X11, Win32 and Cocoa; unsupported hosts return false)
 - [x] Attached ToolTip
 - [x] Attached ScrollIndicator
 - [x] ConicalGradient

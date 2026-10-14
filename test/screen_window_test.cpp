@@ -26,8 +26,7 @@ TEST_CASE("Window snapshot preserves pending presentation state")
     REQUIRE(view.update_pending());
     REQUIRE(frames == 0);
 
-    const auto dense =
-        view.snapshot(2.0f, {render_background::transparent});
+    const auto dense = view.snapshot(2.0f, {render_background::transparent});
     REQUIRE(dense.width() == 160);
     REQUIRE(dense.height() == 120);
     REQUIRE(view.update_pending());
@@ -59,4 +58,16 @@ TEST_CASE("Screen publishes usable geometry and density metrics")
                 *value.logical_pixel_density > 0.0f &&
                 *value.pixel_density > 0.0f,
             "Screen did not publish usable density metrics");
+}
+#include <cstdlib>
+
+TEST_CASE("Window system move reports unsupported dummy hosts")
+{
+    circle::application application;
+    circle::window window{100, 100};
+    const auto* driver = std::getenv("SDL_VIDEODRIVER");
+    if (driver && std::string(driver) == "dummy")
+    {
+        REQUIRE_FALSE(window.start_system_move());
+    }
 }

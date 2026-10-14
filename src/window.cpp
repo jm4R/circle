@@ -6,6 +6,7 @@
 #include "private/drag_session.hpp"
 #include "private/gfx.hpp"
 #include "private/web_text_input.hpp"
+#include "private/window_services.hpp"
 
 #include <SDL3/SDL_clipboard.h>
 #include <SDL3/SDL_keyboard.h>
@@ -19,6 +20,12 @@
 #include <utility>
 
 namespace circle {
+
+bool window::start_system_move()
+{
+    runtime_service().require_owner_thread();
+    return detail::start_system_move(ctx_.window);
+}
 
 class window::sdl_target final : public render_target
 {
@@ -69,9 +76,10 @@ window::window(unsigned w, unsigned h)
 
 window::~window()
 {
-    application_->windows_.erase(
-        std::remove(application_->windows_.begin(), application_->windows_.end(), this),
-        application_->windows_.end());
+    application_->windows_.erase(std::remove(application_->windows_.begin(),
+                                             application_->windows_.end(),
+                                             this),
+                                 application_->windows_.end());
 #ifdef __EMSCRIPTEN__
     detail::stop_web_text_input();
 #endif
@@ -98,7 +106,9 @@ gfx::texture window::snapshot()
     int pixel_height{};
     if (!gfx::window_size_in_pixels(ctx_, pixel_width, pixel_height) ||
         width <= 0.0f || height <= 0.0f)
+    {
         return {};
+    }
 
     const auto ratio =
         static_cast<float>(pixel_width) / static_cast<float>(*width);
@@ -112,8 +122,7 @@ gfx::texture window::snapshot()
     return target.texture();
 }
 
-gfx::texture window::snapshot(float device_pixel_ratio,
-                              render_options options)
+gfx::texture window::snapshot(float device_pixel_ratio, render_options options)
 {
     return scene::snapshot(device_pixel_ratio, options);
 }
@@ -261,7 +270,9 @@ std::string window::clipboard_text() const
 {
     char* value = SDL_GetClipboardText();
     if (!value)
+    {
         return {};
+    }
     std::string result{value};
     SDL_free(value);
     return result;
@@ -310,7 +321,9 @@ void window::handle_sdl_event(const gfx::event& ev)
     {
     case SDL_EVENT_WINDOW_RESIZED:
         if (ctx_.id == ev.window.windowID)
+        {
             on_resized(ev.window.data1, ev.window.data2);
+        }
         break;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
         if (ctx_.id == ev.window.windowID)
@@ -321,7 +334,9 @@ void window::handle_sdl_event(const gfx::event& ev)
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
     case SDL_EVENT_WINDOW_RESTORED:
         if (ctx_.id == ev.window.windowID)
+        {
             request_update();
+        }
         break;
     case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
     case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
@@ -343,7 +358,9 @@ void window::handle_sdl_event(const gfx::event& ev)
         break;
     case SDL_EVENT_WINDOW_EXPOSED:
         if (ctx_.id == ev.window.windowID)
+        {
             redraw();
+        }
         break;
     case SDL_EVENT_DROP_BEGIN:
     case SDL_EVENT_DROP_POSITION:
@@ -372,7 +389,9 @@ void window::handle_sdl_event(const gfx::event& ev)
     case SDL_EVENT_PEN_MOTION:
     case SDL_EVENT_PEN_AXIS:
         if (ctx_.id == sdl_input_window_id(ev))
+        {
             send_sdl_input_event(*this, ev);
+        }
         break;
     default:
         break;

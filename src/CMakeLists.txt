@@ -124,6 +124,8 @@ add_library(circle-core ${circle_library_type}
     scene.cpp
     render_target.cpp
     window.cpp
+    private/window_services.cpp
+    private/window_services.hpp
 
     utils/font_database.cpp
     utils/utf8.cpp
