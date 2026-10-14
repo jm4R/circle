@@ -71,3 +71,31 @@ TEST_CASE("Window system move reports unsupported dummy hosts")
         REQUIRE_FALSE(window.start_system_move());
     }
 }
+
+TEST_CASE("Window supports borderless creation and decoration changes")
+{
+    circle::application application;
+    circle::window decorated{100, 100};
+    circle::window frameless{100, 100, true};
+
+    REQUIRE_FALSE(decorated.borderless());
+    REQUIRE(frameless.borderless());
+    const auto* driver = std::getenv("SDL_VIDEODRIVER");
+    if (driver && std::string(driver) == "dummy")
+    {
+        REQUIRE_FALSE(frameless.set_borderless(false));
+        REQUIRE(frameless.borderless());
+        REQUIRE_FALSE(decorated.set_borderless(true));
+        REQUIRE_FALSE(decorated.borderless());
+    }
+    else
+    {
+        REQUIRE(frameless.set_borderless(false));
+        REQUIRE_FALSE(frameless.borderless());
+        REQUIRE(decorated.set_borderless(true));
+        REQUIRE(decorated.borderless());
+    }
+    REQUIRE(frameless.set_borderless(frameless.borderless()));
+    REQUIRE(decorated.set_borderless(decorated.borderless()));
+    REQUIRE(decorated.snapshot());
+}

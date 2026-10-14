@@ -1318,6 +1318,14 @@ A `scene` presented in an SDL3 window and scheduled by `application`. It adds
 `screen`, renderer diagnostics, `snapshot()`, vsync and SDL cursor/text-input
 services; `width`/`height` also drive the native window size.
 
+For custom window chrome, `window(w, h, true)` creates a borderless native
+window on either renderer. `borderless()` reads SDL's current decoration flag;
+`set_borderless(bool)` changes it and reports whether SDL accepted the request
+and its flag matches the requested value. Unsupported changes (for example with
+the dummy video driver) return false. These are Circle-native convenience APIs,
+not an implementation of Qt's full `Window.flags` bitmask. Call them on the
+runtime owner thread. On browser hosts the canvas has no native decorations.
+
 ### `screen`
 
 Each window owns one QML-shaped, read-only `screen` property group. It exposes

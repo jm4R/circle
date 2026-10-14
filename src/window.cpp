@@ -54,7 +54,7 @@ private:
     window& owner_;
 };
 
-window::window(unsigned w, unsigned h)
+window::window(unsigned w, unsigned h, bool borderless)
     : scene{unit(w), unit(h)},
       screen{},
       target_{std::make_unique<sdl_target>(*this)}
@@ -66,7 +66,7 @@ window::window(unsigned w, unsigned h)
     }
 
     window_ = this;
-    gfx::window_init(ctx_, w, h);
+    gfx::window_init(ctx_, w, h, borderless);
     screen.refresh(ctx_.window);
     width.value_changed() += [this]() { resized_ = true; };
     height.value_changed() += [this]() { resized_ = true; };
@@ -130,6 +130,19 @@ gfx::texture window::snapshot(float device_pixel_ratio, render_options options)
 void window::show()
 {
     gfx::window_show(ctx_, true);
+}
+
+bool window::borderless() const
+{
+    runtime_service().require_owner_thread();
+    return (SDL_GetWindowFlags(ctx_.window) & SDL_WINDOW_BORDERLESS) != 0;
+}
+
+bool window::set_borderless(bool borderless)
+{
+    runtime_service().require_owner_thread();
+    return SDL_SetWindowBordered(ctx_.window, !borderless) &&
+           this->borderless() == borderless;
 }
 
 namespace {

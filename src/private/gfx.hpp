@@ -29,7 +29,8 @@ std::vector<std::uint32_t> window_ids();
 void set_vsync(window_context& ctx, bool enabled);
 
 // window
-void window_init(window_context& ctx, unsigned w, unsigned h);
+void window_init(window_context& ctx, unsigned w, unsigned h,
+                 bool borderless = false);
 void window_resize(window_context& ctx, unsigned w, unsigned h);
 bool window_sync(window_context& ctx);
 bool window_size_in_pixels(window_context& ctx, int& width, int& height);

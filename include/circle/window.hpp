@@ -20,7 +20,7 @@ public: /*properties*/
     circle::screen screen;
 
 public:
-    window(unsigned w = 600, unsigned h = 800);
+    window(unsigned w = 600, unsigned h = 800, bool borderless = false);
     ~window() override;
 
     window& operator=(const window&) = delete;
@@ -32,6 +32,8 @@ public:
     gfx::texture snapshot(float device_pixel_ratio,
                           render_options options = {});
     void show();
+    bool borderless() const;
+    bool set_borderless(bool borderless);
     bool start_system_move();
     void start_text_input(input_method_hints hints) override;
     void stop_text_input() override;
