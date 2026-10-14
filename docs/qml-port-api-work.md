@@ -19,7 +19,7 @@ Scope: public API compatibility with Qt 6 and native C++ equivalents.
 - [ ] GridLayout
 - [ ] Loader
 - [x] DropShadow
-- [ ] OpacityMask
+- [x] OpacityMask
 
 Label is provided by the existing controls module.
 Material is a style/attached API rather than a missing component; the global

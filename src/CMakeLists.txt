@@ -66,6 +66,7 @@ add_library(circle-core ${circle_library_type}
     controls/tab_bar.cpp
     controls/tab_button.cpp
     multi_effect.cpp
+    opacity_mask.cpp
     private/effect_source_proxy.cpp
     private/control_paint.cpp
     private/text_layout.cpp
@@ -179,6 +180,7 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/controls/tab_bar.hpp
     ${circle_include_dir}/controls/tab_button.hpp
     ${circle_include_dir}/multi_effect.hpp
+    ${circle_include_dir}/opacity_mask.hpp
     ${circle_include_dir}/geometry.hpp
     ${circle_include_dir}/texture.hpp
     ${circle_include_dir}/list_model.hpp

@@ -1,6 +1,7 @@
 #include <catch2/catch.hpp>
 #include <circle/conical_gradient.hpp>
 #include <circle/drop_shadow.hpp>
+#include <circle/opacity_mask.hpp>
 #include <circle/radial_gradient.hpp>
 #include <circle/rectangle.hpp>
 #include <include/core/SkCanvas.h>
@@ -44,6 +45,28 @@ gradient red_to_blue()
                     {gradient_stop{0.f, red}, gradient_stop{1.f, blue}}};
 }
 } // namespace
+
+TEST_CASE("OpacityMask multiplies fractional alpha and can invert the mask")
+{
+    auto source = make_ptr<rectangle>();
+    source->width = source->height = 100;
+    source->color = argb(0x80ff0000);
+    auto mask = make_ptr<rectangle>();
+    mask->width = mask->height = 100;
+    mask->color = argb(0x40000000);
+    opacity_mask effect;
+    effect.width = effect.height = 100;
+    effect.source = source;
+    effect.mask_source = mask;
+    REQUIRE(SkColorGetA(pixel(render(effect), 50, 50)) == 32);
+    effect.invert = true;
+    REQUIRE(SkColorGetA(pixel(render(effect), 50, 50)) == 96);
+    effect.cached = true;
+    mask->color = white;
+    REQUIRE(SkColorGetA(pixel(render(effect), 50, 50)) == 0);
+    effect.invert = false;
+    REQUIRE(SkColorGetA(pixel(render(effect), 50, 50)) == 128);
+}
 
 TEST_CASE("DropShadow offsets source alpha without moving the foreground")
 {
