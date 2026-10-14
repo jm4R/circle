@@ -4,6 +4,12 @@ Cross-subsystem priorities and delivery gates are defined in
 [engine-roadmap.md](engine-roadmap.md). This document remains the detailed API
 coverage inventory; it does not override the roadmap's dependency order.
 
+Inventory reconciled with the current public headers after the Qt Quick
+compatibility updates. See [the implementation log](qml-port-api-work.md) and
+[the compatibility inventory](qml-port-remaining-gaps.md) for the completed scope
+and the remaining gaps, respectively. A usable native adapter is not a promise
+of source-compatible QML or complete Qt semantics.
+
 ## Scope and compatibility rule
 
 This inventory compares Circle with Qt Quick. Circle targets the Qt 6 API
@@ -31,47 +37,51 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 |---|---|---|
 | Item | `item` | **partial**: core tree, geometry, anchors, focus, transforms and layer exist; many attached and read-only Qt properties do not. |
 | Rectangle | `rectangle` | **ready** for the used visual primitive subset. |
-| Image | `image` | **partial**: synchronous loading and a smaller fill/cache/status API. |
+| Image | `image` | **partial**: all seven fill modes, alignment and read-only painted sizes exist; loading remains synchronous, without the full async/cache/status API. |
 | BorderImage | `border_image` | **partial**: nine-slice source, per-axis `stretch`/`repeat`/`round` tiling and synchronous loading exist; async/cache/mirror/status/progress do not, matching `image`'s gaps. |
-| Text | `text` | **partial**: rendering and the four wrap modes exist, but the public property is still `value`, not QML `text`. |
+| Text | `text` (alias of `text_item`) | **partial**: `text`, alignment, fitting/minimum sizes, styles and Unicode capitalization exist; `value` is a compatibility alias. Rich text and the full shaped text stack remain outside this subset. |
 | TextInput | `text_input` | **partial**: QML member names and UTF-16 positions, selection, mouse/word selection, clipboard, undo, all echo modes, maximum length, alignment, padding, auto-scroll and the `accepted`/`editing_finished`/`text_edited` signals exist; validators, input masks, `wrap_mode`, overwrite mode and cursor delegates do not. |
 | TextEdit | `text_edit` | **partial**: plain-text multi-line editing shares the TextInput editing model and adds the four wrap modes, tab stops, line navigation, `line_count`, `select_by_keyboard` and `append()`; rich text, `text_margin`, overwrite mode, cursor delegates and `TextEdit.flickable` do not exist. |
-| MouseArea | `mouse_area` | **partial**: click/hover/press basics and `pressed_changed(mouse_event&)` (QML `pressed(mouse)`) exist; button masks, drag and the other mouse-event signals do not. |
+| MouseArea | `mouse_area` | **partial**: press/click/release/hold/double-click/motion payloads, wheel, cancellation and the drag group exist; accepted-button masks and the full QML propagation/hover API remain incomplete. |
 | Flickable | `flickable` | **partial**: scrolling and clipping exist; bounds behavior, velocity/flick physics and transform-correct deltas remain gaps. |
 | Row, Column | `row`, `column` | **ready** for basic positioner behavior; transition and RTL APIs are missing. |
 | Grid | `grid` | **partial**: Qt 6 row/column flow, spacing and geometry behavior exist; alignment, RTL and positioner transitions remain. |
 | Flow | `flow` | **partial**: Qt 6 flow direction, wrapping, spacing and padding exist; RTL and positioner transitions remain. |
 | Repeater | `repeater<T>` / `CHILDREN` | **ready** as a typed native equivalent. |
-| Loader | `ptr<item>`, `make_ptr<T>()`, C++ control flow | **ready** as a deliberate native equivalent; no dedicated wrapper is planned unless real asynchronous incubation appears. |
+| Loader | `loader`, or `ptr<item>` and ordinary C++ control flow | **partial**: the added native factory adapter owns/replaces items, exposes status/progress and defers asynchronous creation to polish. No QML URL loading, interpreter or worker-thread incubation; a wrapper is not required for native dynamic construction. |
 | Timer | `timer` | **ready** for the ordinary timer subset. |
-| ListView | `list_view<T>` | **partial**: typed model, delegate recycling and two orientations exist; highlight, sections, current item and broader view API do not. |
+| ListView | `list_view<T>` | **partial**: typed model, delegate recycling, two orientations and native `add`/`displaced` transitions exist; highlight, sections, current item and broader view API do not. |
 | ListModel, ListElement | `list_model<T>`, `vector_model<T>` | **ready** as typed native model/row values; no runtime declarative `ListElement` object. |
 | Gradient, GradientStop | `gradient`, `gradient_stop` | **ready** as value types for linear rectangle gradients; object-list mutation API is not QML-shaped. |
-| Component | `COMPONENT` macros, C++ types and lambdas | **ready** as compile-time component construction and a native runtime factory idiom; no standalone object is needed. |
+| Component | `COMPONENT` macros, C++ types/lambdas, `component` factory | **ready** as native construction; `component` is an optional owned-item factory used by `loader`, not a QML document/compiler. |
 | Connections | `signal::connect` | **ready** as the native C++ mechanism; no standalone compatibility type. |
 | QtObject | `object` | **ready** as the non-visual base object. |
 | Keys | `item::key_pressed`, `key_released` | **partial**: basic focused-key routing exists; attached priority/forwarding API does not. |
 | Font | `font` | **ready** as a value object for the supported text stack. |
 | Easing | `easing_curve`, `easing` | **ready** for current number animation curves. |
 | Animation, NumberAnimation | `number_animation` | **partial**: numeric animation exists, but there is no common public animation group interface. |
+| Behavior | `object::behavior_on()` / `behavior` | **ready** for numeric `property<unit>` changes and bindings with an owned `number_animation`; arbitrary property types/animation groups are not supported. |
 | SequentialAnimation, ParallelAnimation | none | **missing**. |
 | PropertyAction, AnchorAnimation | none | **missing**. |
 | OpacityAnimator, ScaleAnimator | none | **missing**; current numeric animation can target the properties but does not implement animator semantics. |
-| State, PropertyChanges, AnchorChanges, Transition | none | **missing**: requires a state/change/action model and transition selection engine. |
-| ShaderEffect | none | **missing**; `shader_effect_source` only captures input and is not a programmable effect. |
+| State, PropertyChanges, AnchorChanges | none | **missing**: requires a state/change/action model. |
+| Transition | `transition` | **partial**: typed numeric targets and parallel playback for Popup/ListView exist; QML state matching, reversible changes and general animation-group composition do not. |
+| ShaderEffect | `shader_effect` | **partial**: native SkSL fragment shaders, reactive uniforms and texture inputs work on raster/Ganesh; no Qt `.qsb` packages or custom vertex shaders. |
 | Shortcut | `shortcut` | **partial**: window/application contexts, text chords, alternatives, auto-repeat and ambiguity work; StandardKey, multi-stroke sequences and native text translation are missing. |
 | TapHandler | `tap_handler` | **partial**: passive/exclusive gesture policies, mouse button and modifier filters, point/press/tap state, multi-tap and long press work; device filters, per-frame `time_held` and `exclusive_signals` are missing. |
-| DragHandler | `drag_handler` | **partial**: mouse threshold recognition, exclusive grabbing, target/null translations, axis constraints and snap modes work; multi-point/device filters, velocity and attached drag-and-drop remain missing. |
+| DragHandler | `drag_handler` | **partial**: mouse threshold recognition, exclusive grabbing, target/null translations, axis constraints and snap modes work; multi-point/device filters and velocity remain missing. Attached `Drag` and `DropArea` exist as separate data-transfer APIs, including incoming external drops. |
 
 ### QtQuick.Controls
 
 | QML type | Circle equivalent | Status and important gap |
 |---|---|---|
-| Label | `label` | **partial** because the underlying text naming and metrics API are incomplete. |
-| Popup | `popup` | **partial**: overlay, modality and focus restoration exist; close policy and QML signal/property collisions remain unresolved. |
-| Dialog | `dialog` | **partial**: modal content and accept/reject work; standard buttons, header/footer and final result contract remain planned. |
+| AbstractButton, Button | `abstract_button`, `button` | **partial**: release/cancel/hold signals and inherited `focus_reason` exist; full button-group and remaining control contracts are not complete. |
+| Label | `label` | **ready** for the supported text and themed-label subset, including the `text` property. |
+| Popup | `popup` | **partial**: overlay, modality, focus restoration, close policy, dim and numeric enter/exit transitions exist; requested versus active focus remains unresolved. |
+| Dialog, DialogButtonBox | `dialog`, `dialog_button_box` | **partial**: standard buttons/roles, result codes and replaceable header/footer/content exist; the full button-box Container API does not. |
+| ToolTip | `tool_tip`, `item::attached<tool_tip_attached>()` | **ready** for text, delay, timeout, visible and show/hide, backed by a shared per-scene popup. |
 | ProgressBar | `progress_bar` | **partial**: determinate and animated indeterminate modes plus read-only logical/visual positions work; inherited RTL mirroring is missing. |
-| ScrollIndicator | `scroll_indicator` | **partial**: the standalone non-interactive control, QML properties, visual metrics and theming exist; attached Flickable properties and movement integration are missing. |
+| ScrollIndicator | `scroll_indicator`, `item::attached<scroll_indicator_attached>()` | **ready** for the standalone control and attached horizontal/vertical Flickable bindings with movement activity. |
 | SpinBox | `spin_box` | **ready** for the implemented integer subset; `double_spin_box` separately covers Qt 6 DoubleSpinBox. |
 | Overlay | `window::overlay` | **ready** as the native per-window overlay target; no attached singleton wrapper. |
 | TabBar | `tab_bar` | **partial** pending the common container model and QML position/attached metadata. |
@@ -81,14 +91,15 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 
 | QML type | Circle equivalent | Status and important gap |
 |---|---|---|
-| Layout | `item::layout()` / `layout_attached` | **partial**: minimum/preferred/maximum/fill/alignment/margin/stretch metadata is consumed by linear layouts; GridLayout fields are stored for later. |
+| Layout | `item::layout()` / `layout_attached` | **ready** for minimum/preferred/maximum/fill/alignment/margin/stretch hints and grid placement/span metadata consumed by the corresponding layouts. |
 | RowLayout, ColumnLayout | `row_layout`, `column_layout` | **ready** for linear size negotiation, margins, alignment, stretch factors, RTL and uniform cells. |
+| GridLayout | `grid_layout` | **ready** for automatic/explicit placement, spans, size negotiation, spacing, alignment, RTL and uniform cell widths/heights. |
 
 ### QtQuick.Window
 
 | QML type | Circle equivalent | Status and important gap |
 |---|---|---|
-| Window | `window` | **partial**: rendering, dimensions, focus, DPR and themes exist; visibility/state/screen selection API is smaller. |
+| Window | `window` | **partial**: rendering, dimensions, focus, DPR, themes and native system-move requests exist. Borderless creation/change and SDL draggable-region hit-tests are native extensions; Wayland uses the latter, not direct `start_system_move`. Visibility/state/screen selection and Qt's full flags API remain smaller. |
 | Screen | `window::screen` / `screen` | **partial**: observable per-window geometry, usable/virtual desktop, name, orientation and scale exist; hardware identity and physical DPI are unavailable from portable SDL3. |
 
 ### Effects and shapes
@@ -98,10 +109,10 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 | Glow | `glow` | **ready** for the supported Qt 5 compatibility semantics. |
 | InnerShadow | `inner_shadow` | **ready**. |
 | RectangularGlow | `rectangular_glow` | **ready**. |
-| DropShadow | `multi_effect` shadow or `rectangular_shadow` | **partial**: capability exists, but there is no legacy-shaped `drop_shadow` adapter. |
-| OpacityMask | `multi_effect` mask | **partial**: capability exists, but there is no legacy-shaped `opacity_mask` adapter. |
+| DropShadow | `drop_shadow` | **ready** for the implemented Qt5Compat source/radius/color/spread/offset/sample/cache subset. |
+| OpacityMask | `opacity_mask` | **ready** for source, mask_source, invert and cached. |
 | RadialGradient | `radial_gradient` | **ready** for the Qt 5 GraphicalEffects item, including the `source` alpha mask. |
-| ConicalGradient | none | **missing**. |
+| ConicalGradient | `conical_gradient` | **ready** for the Qt5Compat gradient item with angle, offsets and optional source-alpha mask; not a ShapePath conical fill. |
 | Shape, ShapePath | `shape`, `shape_path` | **ready**. |
 | PathAngleArc, PathLine | `path_angle_arc`, `path_line` | **ready**. |
 
@@ -119,14 +130,15 @@ to split it further.
 1. **Finish positioners (complete):** `grid` and `flow` now build on
    `positioner` and deferred polish with their stable Qt 6 geometry behavior.
    Transition, RTL, and alignment gaps remain documented.
-2. **Dynamic navigation (core complete):** `Component` and `Loader` deliberately
-   map to native C++ construction and ownership. `stack_view` now implements the
+2. **Dynamic navigation (core complete):** native construction and ownership
+   remain the baseline. Optional `component`/`loader` factory adapters now exist,
+   with deferred-polish rather than background incubation. `stack_view` implements the
    owned page lifecycle, push/pop/replace/clear/get, current item, depth, and
    focus transfer without depending on a generic container. Targeted navigation,
    attached page metadata, and transitions remain follow-up work.
-3. **Size-negotiating layouts (linear complete):** attached `item::layout()`
-   metadata and the separate `row_layout` / `column_layout` engines are
-   complete. A future `grid_layout` can consume the already-present grid fields.
+3. **Size-negotiating layouts (linear and grid complete):** attached
+   `item::layout()` metadata is consumed by `row_layout`, `column_layout` and
+   `grid_layout`, including grid placement and spans.
 4. **Input routing (shortcut and pointer core complete):** application/window
    `shortcut` dispatch and independent pointer-handler routing with explicit
    grab arbitration are implemented. `tap_handler` provides the ordinary
@@ -135,8 +147,10 @@ to split it further.
    key routing only after priority and forwarding semantics are defined.
 5. **Missing platform/control surface:** the standalone non-interactive
    `scroll_indicator` and observable per-window `screen` information are
-   complete; add attached Flickable integration and the remaining
-   ordinary gaps in `tab_bar`, `dialog`, `popup`, `text`, and `text_input`;
+   complete, including attached Flickable indicators. Popup close/dim/transitions,
+   Dialog standard buttons and Text alignment/fitting/style/naming are implemented;
+   finish the remaining ordinary gaps described in the inventory, not these
+   already-completed members;
    `progress_bar` now has read-only positions and animated indeterminate mode.
 6. **Animation foundation:** introduce a common animation/action interface and
    group scheduling, then `sequential_animation`, `parallel_animation`,
@@ -144,10 +158,10 @@ to split it further.
 7. **States and transitions:** add state activation and reversible
    `property_changes`/`anchor_changes`, followed by transition matching and
    animation ownership. Do not encode state changes as ad-hoc callbacks.
-8. **Effects migration:** add general `shader_effect` only with a defined shader
-   asset/compilation contract. Prefer extending `multi_effect`; add
-   conical gradients and legacy drop-shadow/mask adapters only where source
-   migration requires their exact API.
+8. **Effects migration (port subset complete):** native `shader_effect` has a
+   local SkSL fragment-file contract. `conical_gradient`, `drop_shadow` and
+   `opacity_mask` adapters are implemented. Qt shader-package/vertex-shader
+   compatibility is not supplied by this native contract.
 9. **Virtual keyboard:** introduce an input-method abstraction first, then an
    `input_context` implementation so platform and third-party virtual keyboards do
    not couple directly to `text_input`.

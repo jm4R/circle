@@ -1,22 +1,30 @@
 ---
 name: circle-layout
-description: Reference for Circle's two composable layout mechanisms — the pairwise `anchors` constraint API (set_left/set_right/fill/center_in, the "at most 2 of 3 anchors per axis" rule) and `positioner` (the row/column base class that arranges a list of children by driving their `anchors`), plus `repeater<T>` for instantiating one item per model entry. Use this skill whenever you position, anchor, align, center, stretch, space, or arrange items — including writing a new positioner (Grid/Flow-style), debugging why a child's width became non-assignable, or working with a repeater/list model inside a row or column. Note: Circle has no fillWidth/preferredWidth-style Layout system (QML's RowLayout/ColumnLayout) — don't assume one exists.
+description: Reference for Circle's anchors, positioners, size-negotiating row_layout/column_layout/grid_layout with attached item::layout() hints, and repeater<T>. Use whenever you position, anchor, align, stretch, space or arrange items, write a positioner/layout, debug derived geometry, or use a repeater/list model in a container.
 ---
 
-# Circle layout: anchors, positioner, repeater
+# Circle layout: anchors, positioners, size negotiation, repeater
 
 Full API/property tables: [docs/architecture.md §4](../../../docs/architecture.md#4-positioning).
-This skill is about how the two mechanisms compose and the contracts a new positioner must obey.
+This skill distinguishes positioning from size negotiation and records the
+contracts a new positioner must obey.
 
 ## Mental model
 
 - **`anchors`** is the primitive: a pairwise relationship — "keep *my* edge/point at the same
   screen position as *that* point on my parent or a sibling, plus a margin, forever, reactively."
   It knows nothing about lists of children.
-- **`positioner`** (`row`, `column`) arranges a *list* of children by calling the same `anchors`
+- **`positioner`** (`row`, `column`, `grid`, `flow`) arranges a *list* of children by calling the same `anchors`
   API on each child automatically, whenever the child list, a child's visibility, or a child's
   geometry changes. It has no geometry system of its own — everything ultimately goes through
   `anchors`.
+- **`row_layout`, `column_layout`, `grid_layout`** negotiate sizes using
+  `item::layout()` hints and own visible children's geometry. These are separate
+  from positioners: they clear child anchors when taking ownership. Use them
+  for minimum/preferred/maximum sizes, fill, stretch, alignment and margins;
+  GridLayout also consumes row/column/span metadata. See architecture.md §4 for
+  defaults and the complete property tables. Do not mix anchors with
+  layout-managed geometry.
 
 If you never touch `row`/`column`, you can still position everything by hand with `anchors`
 alone — that's literally all a bare QML `Item` gives you without a `Row`/`Column`/`Grid`.
@@ -93,9 +101,9 @@ void row::reposition()
 ```
 
 Each child keeps its own `width` — `row`/`column` never set it. This matters: a positioner never
-*resizes* a child to make it fit (that's what QML's separate `RowLayout`/`ColumnLayout` do, and
-**Circle does not implement layouts**, only positioners — don't design against `fillWidth`,
-`preferredWidth`, or stretch factors, they don't exist here).
+*resizes* a child to make it fit. Circle's separate `row_layout`, `column_layout`
+and `grid_layout` do that through attached `fill_width`, `preferred_width` and
+stretch-factor hints; do not expect positioners to consume those hints.
 
 **Invisible children take no space**: skipped entirely by the loop, get no anchors from the
 positioner, and the next visible child chains to the previous *visible* one. `children_width`/
@@ -128,7 +136,7 @@ Two guards protect this from itself — **carry both over if you write a new pos
 
 ### Deferred sizing
 
-`positioner` is the one item type that measures itself in `polish()`, *copying*
+`positioner` measures itself in `polish()`, *copying*
 `children_width`/`children_height` into `implicit_width`/`implicit_height` rather than binding
 reactively. Don't "simplify" this into a `BIND_EQ(children_width)` — `children_width` recalculates
 synchronously, including from `before_destroyed` mid-removal, so a reactive binding would push
@@ -144,7 +152,7 @@ design decision, not an oversight to "fix".
 - Anchor each visible child via `child->anchors.set_*`, targeting `tracking_from(this)` or a
   previously-placed sibling — only one anchor per axis per child unless you deliberately also
   want to drive that child's size (most positioners shouldn't — sizing children is a layout's
-  job, which doesn't exist here).
+  job, handled by the separate layout classes).
 - Recompute from scratch every call — don't diff against the previous layout.
 - **Don't call `set_polish_needed()` yourself from inside `reposition()`** — the base class
   already reschedules on every input that should trigger a new layout; inside the guarded

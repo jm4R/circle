@@ -2,6 +2,13 @@
 
 Scope: public API compatibility with Qt 6 and native C++ equivalents.
 
+This log describes implemented API updates, not complete Qt/QML compatibility.
+See [current coverage](qml-usage-coverage-plan.md) and
+[remaining compatibility gaps](qml-port-remaining-gaps.md). Loader is an optional
+native factory adapter; ordinary C++ ownership also supports dynamic construction.
+The MouseArea payload additions are a subset: Qt 6 MouseEvent.flags is
+still absent; MouseEvent compatibility remains incomplete.
+
 - [x] Text.text (text_item implementation with public text alias)
 - [x] Text alignment, fitted font sizes and text styles
 - [x] Font capitalization

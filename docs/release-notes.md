@@ -1,5 +1,34 @@
 # Release notes
 
+## Unreleased — QML port API additions
+
+- Added Text's `text` property through the `text_item` implementation/public
+  `text` alias, alignment, fitting/minimum sizes, styles and font capitalization.
+  `value` remains a reference to the same property.
+- Added Image fill modes/alignment, button release/cancel/hold and focus reasons,
+  MouseArea gesture payloads and drag, and native ListView add/displaced
+  transitions. MouseEvent still lacks Qt's `flags` property.
+- Added Popup close-policy flags, dim and numeric enter/exit transitions, Dialog
+  standard buttons/results/replacement parts, and `dialog_button_box`.
+- Added attached ToolTip/ScrollIndicator, GridLayout, ConicalGradient,
+  DropShadow and OpacityMask adapters, native SkSL ShaderEffect, and optional
+  native component/Loader factories. Loader asynchronous creation is deferred
+  owner-thread polish, not background incubation or QML loading.
+- Added borderless window creation/decoration changes, native system-move
+  requests and SDL draggable-region hit-tests. Wayland uses the hit-test path;
+  direct `start_system_move()` remains unsupported there.
+
+Migration: replace Popup dismissal booleans with `close_policy`. Replace
+Dialog accept/reject text/visibility and `finished`/`no_result` with standard
+buttons and result codes; retain external owners for custom Dialog parts.
+Shaders use local SkSL, not Qt `.qsb`. Keep transition owners alive while
+assigned to Popup/ListView tracking references.
+
+Full states/change actions, state-selected transitions, animation groups,
+dedicated animators, localization and Material styling remain outside this
+delivery. See [the compatibility inventory](qml-port-remaining-gaps.md) and
+[current coverage](qml-usage-coverage-plan.md) for limitations and verification.
+
 ## Unreleased — embedded rendering facade
 
 - Added `circle::embedded_view`, the recommended single-object integration for

@@ -133,6 +133,11 @@ inside a declarative component body — it's the idiomatic spelling in this code
 
 ## When something doesn't compile inside a `BODY`/`CHILD` block
 
+- `component_t is ambiguous` after deriving a `COMPONENT` from another
+  `COMPONENT` → this inheritance is not generally supported by the macros;
+  both base-component specializations contribute the alias. Prefer composition
+  or derive the new component from a native Circle type.
+
 - "identifier not found" for a property/child you expect to see → check whether you're still
   inside the `CHILD` scope that declared it. Once the block closes, use the child's `tracking_ptr`
   name (`childname->prop`) instead of the bare unqualified names that only exist inside its own

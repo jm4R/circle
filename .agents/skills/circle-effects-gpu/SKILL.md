@@ -24,6 +24,9 @@ effect property to an unrelated component** (a shadow belongs to `multi_effect` 
 |---|---|---|
 | Shadow on a plain rectangle/rounded-rect only | `rectangular_shadow` | Cheapest: no source capture, draws directly, doesn't participate in hit-testing, overflow doesn't affect layout bounds |
 | Shadow/blur/mask/color-adjust on arbitrary content (text, image, whole subtree) | `multi_effect` | Uses source alpha; composes blur + shadow + color + mask in one SkSL pass |
+| Qt5Compat-shaped shadow or mask API | `drop_shadow`, `opacity_mask` | Native adapters; preserve source ownership and explicitly hide its ordinary rendering if needed |
+| Qt5Compat conical gradient item | `conical_gradient` | Angle/offsets/gradient and optional source-alpha mask; not a ShapePath conical fill |
+| Programmable fragment effect | `shader_effect` | Local SkSL file, reactive uniforms and texture inputs; no Qt `.qsb` or custom vertex shaders |
 | Glow on arbitrary source alpha | `glow` | Captures alpha, blurs+colorizes, composites original above the result |
 | Glow on a rectangle only, no source item | `rectangular_glow` | Cheaper, no capture — place below the rectangle and bind geometry |
 | Shadow drawn *inside* a shape using its alpha | `inner_shadow` | Composites a blurred inverse-alpha mask inside the source shape |

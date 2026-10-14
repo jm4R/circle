@@ -13,6 +13,9 @@ The Modern C++ 2D UI renderer
 ## Documentation
 
 - [Architecture](docs/architecture.md)
+- [QML API coverage](docs/qml-usage-coverage-plan.md)
+- [QML compatibility gaps](docs/qml-port-remaining-gaps.md)
+- [Effects and native SkSL shaders](docs/effects.md)
 - [Integrating Circle with an external framework](docs/external-framework-integration.md)
 
 ## Rendering Backend

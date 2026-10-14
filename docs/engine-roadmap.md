@@ -13,6 +13,14 @@ public contract established by an earlier one. Each numbered deliverable should
 normally be a separate commit with tests and an accompanying documentation
 update.
 
+This roadmap records dependency order, not a list of wholly unimplemented
+features. Qt Quick compatibility updates include text naming/alignment/fitting,
+button and MouseArea gestures, popup close/dim and numeric transitions, standard
+dialog buttons, GridLayout, attached tooltips/scroll indicators and native SkSL
+and compatibility effects. Window borderless and SDL draggable-region APIs are
+also available. Consult [the coverage inventory](qml-usage-coverage-plan.md)
+and [remaining compatibility gaps](qml-port-remaining-gaps.md) for current status.
+
 ## Phase 0 — Establish a release-quality baseline
 
 1. Add CI for GCC and Clang native builds, the raster headless suite, the GPU
@@ -45,8 +53,8 @@ and the current performance envelope is measurable.
 3. Implement deterministic Tab/Shift+Tab traversal, focus reasons and a public
    way to move focus forward/backward. Cover disabled, hidden, overlay and
    dynamically inserted items.
-4. Rename the implementation of the visual `text` item to free the QML-compatible
-   `text` property while retaining the public type spelling through an alias.
+4. **Completed:** `text_item` is exposed through the `text` alias, permitting
+   the QML-compatible `text` property; `value` remains a compatibility reference.
 5. Resolve the remaining foundational inconsistencies: make timer running state
    coherent with animation control, turn anchor contract violations into
    deterministic diagnostics, and document binding-cycle behavior.
@@ -111,11 +119,12 @@ destroyed runtime or retain resources after plugin unload.
 2. Add `button_group`, then remove the provisional string radio group API.
 3. Introduce the `container` base and migrate `tab_bar`; define ownership for
    replaceable subcontrols before exposing them publicly.
-4. Implement popup `close_policy`, requested versus active focus defaults,
-   standard dialog buttons and `dialog_button_box`.
-5. Add `grid_layout`, attached scroll indicators, the remaining common
-   `list_view` navigation/current-item surface and the highest-use ordinary
-   control gaps recorded in the coverage inventory.
+4. Popup `close_policy`, standard dialog buttons and `dialog_button_box` are
+   implemented. Finish requested versus active focus and the remaining
+   button-box Container contract.
+5. `grid_layout` and attached scroll indicators are implemented. Finish the
+   common `list_view` navigation/current-item surface and the highest-use
+   ordinary control gaps recorded in the coverage inventory.
 
 Exit criterion: common desktop and embedded forms can be built without private
 helpers or provisional public APIs.
@@ -129,7 +138,9 @@ helpers or provisional public APIs.
 3. Add reversible property and anchor changes, state selection and transition
    matching. State application must be transactional and must not be encoded as
    arbitrary callbacks.
-4. Integrate positioner, popup, stack and control transitions only after the
+4. Native typed numeric Popup/ListView transitions already exist, but do not
+   provide state matching or a common animation-group lifecycle. Extend that
+   foundation to positioners, stack navigation and controls after the general
    ownership model is covered by destruction and reentrancy tests.
 
 Exit criterion: application state changes can be described declaratively and
@@ -141,8 +152,9 @@ interrupted or reversed without leaking animation registrations or bindings.
    independent grabs and multi-point gesture arbitration.
 2. Add velocity tracking and transform-correct flick physics, then multi-point
    handler filters.
-3. Define a neutral drag-and-drop data/action API and implement one native host
-   adapter before adding attached convenience APIs.
+3. Attached Drag/DropArea and incoming SDL external drops exist. Expand the
+   neutral data/action API beyond string MIME payloads and address outgoing
+   platform drags (which SDL cannot initiate).
 4. Expand suspend/resume, multi-monitor DPR and context-recovery tests on Linux,
    Windows, macOS and WebAssembly.
 
@@ -151,10 +163,12 @@ special cases in controls or host adapters.
 
 ## Deferred until driven by a concrete consumer
 
-- General programmable `shader_effect` and its shader asset contract.
+- Qt `.qsb` and custom vertex-shader compatibility beyond the implemented
+  native SkSL `shader_effect` contract.
 - Borrowed Vulkan, Metal or Direct3D rendering.
 - Native texture export and adoption of an existing native window.
-- Legacy-shaped graphical-effect adapters already covered by `multi_effect`.
+- Additional legacy-shaped graphical-effect adapters beyond the implemented
+  `conical_gradient`, `drop_shadow` and `opacity_mask` port subset.
 
 These are valuable but should not preempt correctness, accessibility,
 international text, non-blocking resources or stable public contracts.

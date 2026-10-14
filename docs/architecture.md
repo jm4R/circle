@@ -87,10 +87,15 @@ object
 │   ├── rectangular_glow
 │   ├── rectangular_shadow
 │   ├── shader_effect_source
+│   ├── shader_effect
 │   ├── multi_effect
 │   ├── glow
 │   ├── inner_shadow
-│   ├── text
+│   ├── drop_shadow
+│   ├── opacity_mask
+│   ├── radial_gradient
+│   ├── conical_gradient
+│   ├── text_item (public alias: text)
 │   ├── text_input
 │   ├── text_edit
 │   ├── image
@@ -101,12 +106,21 @@ object
 │   │       └── list_view<T>
 │   ├── scroll_area
 │   ├── repeater<T>
+│   ├── loader
+│   ├── linear_layout
+│   │   ├── row_layout
+│   │   └── column_layout
+│   ├── grid_layout
 │   ├── scene_content_item (alias: window_content_item)
 │   └── positioner    — arranges children (see §4)
 │       ├── row
-│       └── column
+│       ├── column
+│       ├── grid
+│       └── flow
 ├── timer
-└── number_animation
+├── number_animation
+├── transition
+└── component          — optional native owned-item factory
 ```
 
 ### `item`
@@ -675,11 +689,21 @@ Invisible hit-testing overlay. Overlaps any item and captures mouse events.
   name with a property"). It is emitted for a press inside the area before
   `pressed` changes, with local coordinates; setting `accepted = false` leaves
   the area unpressed and ignores the rest of that press, so no click follows.
-- `clicked` — emitted on button-up inside the area
+- `clicked(mouse_event&)` — emitted on button-up inside the area
+- `released(mouse_event&)`, `press_and_hold(mouse_event&)`,
+  `double_clicked(mouse_event&)`, `position_changed(mouse_event&)`
+- `wheel(wheel_event&)`, `canceled()`, `entered()`, `exited()`
+
+`press_and_hold_interval` defaults to 800 ms. The `drag` group exposes target,
+axis, bounds, threshold, smoothed/filter_children and read-only active state;
+movement is mapped into the target parent's coordinate system. Accepted-button
+filters and the complete QML propagation/hover contract remain outside this
+subset.
 
 `mouse_event` (in `circle/event.hpp`) is the native QML `MouseEvent`: local
 `x`/`y`, `button`, `buttons`, `modifiers`, `was_held` and `accepted` (default
-`true`). QML's `flags` and deprecated `source` are not provided.
+`true`); `is_click` carries native click classification. QML's `flags` property
+and deprecated `source` are not provided.
 
 ---
 
@@ -838,8 +862,12 @@ right-to-left row placement and changes the default horizontal alignment of a
 column. `uniform_cell_sizes` gives all visible children a common main-axis
 size. Changes are coalesced through the existing deferred `polish()` mechanism.
 
-Grid-specific `row`, `column`, `row_span`, and `column_span` metadata is stored
-for a future `grid_layout` but is not consumed by linear layouts.
+Grid-specific `row`, `column`, `row_span`, and `column_span` metadata is
+consumed by `grid_layout`, not by linear layouts. GridLayout supports automatic
+or explicit cell placement, spanning cells, minimum/preferred/maximum size
+negotiation, fill, alignment, margins, stretch, RTL and uniform cell dimensions.
+Like linear layouts, it clears child anchors when taking geometry ownership
+and coalesces changes through deferred polish.
 
 ### `positioner`
 
@@ -1102,6 +1130,18 @@ has to flush the target's pending state — it knows nothing about the target
 beyond `insert_after()`.
 
 ---
+
+### `list_view<T>` transitions
+
+`list_view_base::add` and `displaced` are tracking references to native
+`transition` objects. Keep the transition owner alive while it is assigned.
+`transition::animate(&item::opacity, 0.f, 1.f, 150)` adds a typed numeric
+animation specification; multiple specifications play in parallel. Insertions
+animate new instantiated delegates through `add`; surviving instantiated
+delegates moved by model insertion/removal use `displaced`, with their previous
+geometry available as the starting point. This remains a recycled, fixed-cell
+typed list, not the complete QML view-transition engine or a general animation
+group/state system.
 
 ## 5. Simple Types
 
@@ -1465,16 +1505,38 @@ dispatched on the main thread.
 
 ## 9. Declarative Component DSL
 
-QML `Component` and `Loader` are language/runtime adapters rather than GUI
-primitives. Circle deliberately maps them to native C++: use `make_ptr<T>()`,
-an owning `ptr<item>`, ordinary conditional control flow, and a lambda when a
-runtime factory is needed. Add the resulting tracking pointer to the visual
-parent with `item::add()`; releasing the owner destroys the instance and the
-tree compacts its dead entry. This keeps object construction in the language
-instead of duplicating it behind artificial loading states. If asynchronous
-resource or view preparation becomes necessary, it should be modeled as an
-async service that eventually supplies an owned item, not as a synchronous
-`Loader` facade.
+Native C++ construction remains the baseline equivalent of QML `Component`
+and `Loader`: use `make_ptr<T>()`, an owning `ptr<item>`, ordinary control flow
+and a lambda factory. Add the tracking pointer with `item::add()`; releasing
+the owner destroys the instance. A wrapper is not required for this pattern.
+
+The current API also includes optional `component` and `loader` adapters.
+`component` stores a factory returning an owned `ptr<item>`. `loader` accepts
+that factory through `source_component`, owns its loaded child and exposes
+`active`, `asynchronous`, read-only `item`/`status`/`progress`, and `loaded()`.
+Status is `null`, `loading`, `ready` or `error`. `set_component<T>(setup)`
+creates and retains a factory; externally assigned factories require their
+own owner. Loaded geometry follows the Loader size, with the child's natural
+size supplying the Loader's implicit size.
+
+`asynchronous = true` defers factory invocation to `polish()` on the runtime
+owner thread; it does not perform background incubation. There is no QML
+interpreter, URL `source`/`setSource()` loader or incremental resource progress
+(progress is 0 before creation and 1 on success). Actual background resource
+preparation still needs a separate async service.
+
+```cpp
+auto dynamic_view = root->add<loader>();
+dynamic_view->set_component<rectangle>([](rectangle& child) {
+    child.width = 160;
+    child.height = 80;
+});
+```
+
+Deriving a new `COMPONENT` from another `COMPONENT` is not generally supported:
+both base-component specializations contribute `component_t`, causing ambiguity
+in `DECLARE`/`BODY` helpers. Prefer composition or derive from a native Circle
+type. This DSL restriction does not affect Loader or item ownership.
 
 The macros in `declarative.hpp` define reusable self-contained components in a
 QML-like style:
@@ -1668,8 +1730,9 @@ window::render_if_dirty()        scene::render_if_needed(target)
   implemented; multi-monitor scaling and suspend/resume need additional platform
   testing beyond the current Linux/X11 and synthetic DPR checks.
 
-- **Async image loading** — images are loaded synchronously on first `draw()`,
-  blocking the render thread.
+- **Async image loading** — decoding is synchronous during polish (with a draw
+  fallback), blocking the runtime/render thread. Loader's deferred factory
+  creation does not provide background resource loading.
 
 - **Drag and drop** — internal drags, drop areas and drops from other
   applications are implemented (see section 2), but dragging out of the
@@ -1791,8 +1854,9 @@ immediate. This is consistent with QML's style-dependent model: for example,
 the Basic style minimizes transitions, while Material adds indicator color,
 scale, and ripple effects. Color interpolation and ripples remain outside the
 default style until Circle gains animation support for non-`unit` values and a
-reusable ripple primitive. Popup enter/exit and StackView page transitions are
-also deferred because they require transition-aware lifetime/navigation state,
+reusable ripple primitive. Popup enter/exit uses native numeric transitions.
+StackView page transitions are still deferred because they require
+transition-aware lifetime/navigation state,
 not merely a paint-time interpolation.
 
 ### Scene and overlays
@@ -1948,9 +2012,11 @@ a non-interactive themed `control`. Writable `active`, `orientation`,
 `vertical`, `visual_position`, and `visual_size` properties. The visual metrics
 clamp malformed input and remap position when the minimum thumb size is larger
 than the logical size. The control paints directly through Skia using the
-window theme. QML attached `ScrollIndicator.horizontal` and
-`ScrollIndicator.vertical` remain missing: adding them requires a reusable
-attached-property ownership mechanism and observable Flickable movement state.
+window theme. `flickable.attached<scroll_indicator_attached>()` supplies
+horizontal/vertical references and binds indicator size/position to the viewport
+and content dimensions. Movement activates the corresponding indicator; a
+runtime timer clears activity after scrolling. Referenced indicators need their
+own owner (for example the item tree).
 
 The interactive scroll_bar counterpart derives from control. Its thumb uses
 the window theme's semantic foreground colors, becomes stronger while active

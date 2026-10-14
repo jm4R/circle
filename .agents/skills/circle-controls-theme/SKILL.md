@@ -105,16 +105,18 @@ Corrections already applied and worth knowing as prior art for the same category
 
 If you're touching one of these areas, read the corresponding numbered item in architecture.md
 §"QML API compatibility and unresolved design decisions" *before* changing the public surface —
-each has an architectural prerequisite that must land first (a `read_only_property<T>` type,
-a `text_item` rename to free up the `text` member name, a `close_policy` bitmask,
-a `container` base for `tab_bar`, etc.). Don't casually rename e.g. `radio_button::group` or add
+each remaining gap has an architectural prerequisite (a `read_only_property<T>` type,
+requested versus active focus, a `container` base for `tab_bar`, etc.).
+Text naming, close-policy flags and standard dialog buttons have already landed.
+Don't casually rename e.g. `radio_button::group` or add
 ad-hoc read-only-looking properties without checking whether this list already specifies the
 intended replacement shape:
 
 1. `property<T>` is publicly assignable everywhere, but QML exposes members like
    `Control.hovered`, `Slider.position`, `ComboBox.currentText` as read-only.
-2. `text::value`/`label` are known incompatibilities (QML wants `text`, but C++ can't declare a
-   member with the class's own name yet). Other classes can and do use `text`.
+2. Text naming is resolved: `text_item` is exposed through the public `text`
+   alias, with `text` as its property and `value` a compatibility reference.
+   `label` inherits this API.
 3. Signals sharing a name with a property follow a settled rule (architecture.md "Signals that
    share a name with a property"): a signal equivalent to a property change is not added — use
    `value_changed()` (so `popup::opened.value_changed()`, no `shown`; QML `<name>Changed` is always
@@ -122,14 +124,23 @@ intended replacement shape:
    `mouse_area::pressed_changed(mouse_event&)` for QML `MouseArea.pressed(mouse)`). Apply the
    suffix only on a collision. `mouse_event` in `circle/event.hpp` is the QML `MouseEvent` payload.
 4. `radio_button::group` (string-based) is provisional pending a real `button_group` object.
-5. Popup's two dismissal booleans are provisional pending a `close_policy` bitmask; `focus` vs.
-   read-only active focus isn't separated yet.
-6. `dialog`'s accept/reject text/visibility properties, `finished` signal, and `no_result` state
-   are provisional pending standard-button flags and a `dialog_button_box` model.
-7. `spin_box` currently models QML's `DoubleSpinBox` (double-valued, has `decimals`); an integer
-   `spin_box` matching QML's actual `SpinBox` contract doesn't exist yet.
+5. Popup has `close_policy` flags, dim and native numeric enter/exit transitions.
+   Requested `focus` versus read-only active focus remains unresolved. `opened`
+   is read-only; `closed` fires after the exit transition.
+6. Dialog has standard-button flags, `dialog_button_box`, result codes and
+   replaceable header/footer/content references. Default parts are owned;
+   custom parts require external ownership. Provisional accept/reject text and
+   visibility properties, `finished` and `no_result` were removed. The full
+   button-box Container contract remains incomplete.
+7. `spin_box` is integer-valued; `double_spin_box` is the separate floating-point
+   control with `decimals`. Their previous conflation is resolved.
 8. `tab_bar` needs a `container` base (observable content/count/current-index +
    add/insert/move/remove/take/item-at) before its subcontrol ownership rules are final.
+
+Attached ToolTip and ScrollIndicator are available through
+`item::attached<tool_tip_attached>()` and
+`flickable.attached<scroll_indicator_attached>()`; keep referenced indicator
+owners alive. Tooltips share one popup per scene.
 
 When in doubt about whether a gap is "intentional subset" vs. "bug", check this list first —
 most of the ordinary remaining gaps (Button `flat`/`highlighted`, CheckBox `tristate`, Switch
