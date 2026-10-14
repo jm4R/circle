@@ -30,6 +30,7 @@ add_executable(circle-test
     linear_layout_test.cpp
     effects_test.cpp
     list_view_test.cpp
+    loader_test.cpp
     menu_test.cpp
     password_field_test.cpp
     pointer_handler_window_test.cpp

@@ -1,0 +1,64 @@
+#pragma once
+
+#include <circle/component.hpp>
+
+namespace circle {
+
+class loader : public circle::item
+{
+public:
+    enum status_t
+    {
+        null,
+        ready,
+        loading,
+        error
+    };
+
+private:
+    property<item_ptr> item_;
+    property<status_t> status_{null};
+    property<float> progress_{0};
+
+public:
+    property<bool> active{true};
+    property<bool> asynchronous{false};
+    property<tracking_ptr<component>> source_component;
+    const property<item_ptr>& item{item_};
+    const property<status_t>& status{status_};
+    const property<float>& progress{progress_};
+    signal<> loaded;
+
+    loader();
+    ~loader() override;
+
+    template <typename T, typename Setup>
+    void set_component(Setup setup)
+    {
+        auto next = make_ptr<component>([setup = std::move(setup)] {
+            auto value = make_ptr<T>();
+            setup(*value);
+            return ptr<circle::item>{std::move(value)};
+        });
+        source_component = next;
+        component_owner_ = std::move(next);
+    }
+
+    template <typename T>
+    void set_component()
+    {
+        set_component<T>([](T&) {});
+    }
+
+protected:
+    void polish() override;
+
+private:
+    void reload();
+    void instantiate();
+    ptr<circle::item> item_owner_;
+    ptr<component> component_owner_;
+    scoped_connection source_destroyed_;
+    bool loading_{};
+};
+} // namespace circle

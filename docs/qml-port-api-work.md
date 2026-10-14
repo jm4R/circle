@@ -17,7 +17,7 @@ Scope: public API compatibility with Qt 6 and native C++ equivalents.
 - [x] ConicalGradient
 - [ ] ShaderEffect
 - [ ] GridLayout
-- [ ] Loader
+- [x] Loader (C++ source_component factories; asynchronous creation is deferred polish)
 - [x] DropShadow
 - [x] OpacityMask
 

@@ -78,6 +78,7 @@ add_library(circle-core ${circle_library_type}
     private/key_names.hpp
     texture.cpp
     list_view.cpp
+    loader.cpp
     mouse_area.cpp
     controls/menu.cpp
     controls/menu_item.cpp
@@ -185,6 +186,8 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/texture.hpp
     ${circle_include_dir}/list_model.hpp
     ${circle_include_dir}/list_view.hpp
+    ${circle_include_dir}/component.hpp
+    ${circle_include_dir}/loader.hpp
     ${circle_include_dir}/mouse_area.hpp
     ${circle_include_dir}/controls/menu.hpp
     ${circle_include_dir}/controls/menu_item.hpp
