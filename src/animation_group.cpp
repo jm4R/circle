@@ -41,6 +41,7 @@ struct animation_group::state
     std::size_t index{};
     int loop{};
     bool parallel{};
+    bool cycle_pending{};
 };
 
 animation_group::animation_group(bool parallel)
@@ -268,6 +269,7 @@ void animation_group::begin()
     completed_ = false;
     const auto generation = ++s->generation;
     s->loop = 0;
+    s->cycle_pending = false;
     if (s->children.empty() || !*loops)
     {
         finish(s);
@@ -323,6 +325,14 @@ void animation_group::advance(const std::shared_ptr<state>& s, int delta_ms)
 {
     const auto generation = s->generation;
     int budget = std::max(0, delta_ms);
+    if (s->cycle_pending && current(s, generation))
+    {
+        s->cycle_pending = false;
+        if (!start_cycle(s, generation))
+        {
+            return;
+        }
+    }
     while (current(s, generation))
     {
         int step{};
@@ -417,7 +427,12 @@ void animation_group::advance(const std::shared_ptr<state>& s, int delta_ms)
             finish(s);
             return;
         }
-        if (!start_cycle(s, generation) || !step || !budget)
+        if (!step)
+        {
+            s->cycle_pending = true;
+            return;
+        }
+        if (!start_cycle(s, generation) || !budget)
         {
             return;
         }
@@ -458,6 +473,11 @@ std::int64_t animation_group::remaining_time() const
         {
             remaining = sum_time(remaining, total);
         }
+    }
+    if (s->cycle_pending)
+    {
+        return loop_time(duration,
+                         *loops < 0 ? -1 : std::max(0, *loops - s->loop));
     }
     return sum_time(
         remaining,

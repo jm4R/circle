@@ -73,3 +73,28 @@ implemented, by design.
 For automatic animation of property/binding changes rather than explicit
 playback, use [Behavior](behavior.md). Behavior currently owns a number_animation,
 not an animation group.
+
+## PropertyAction
+
+`property_action<T>` performs a typed assignment immediately when its step
+starts, without a runtime tick. This matches the purpose of Qt's
+[PropertyAction](https://doc.qt.io/qt-6/qml-qtquick-propertyaction.html), not a
+numeric interpolation: strings, booleans, colors and other property value types
+can be assigned. Its native `value` property and `set_target(property<T>&)`
+replace QML's string-based property lookup.
+
+```cpp
+#include <circle/property_action.hpp>
+
+auto show = sequence.add<circle::property_action<bool>>(panel->visible);
+show->value = true;
+```
+
+Place it at the desired point in a sequential/parallel group, or call `start()`
+standalone (no runtime required for a standalone action). `finished()` is
+synchronous on successful assignment. Target moves are tracked and destruction
+cancels the action. It assigns once per start; loops=0 skips assignment, while
+repeating instantaneous actions should be expressed by the containing group's
+loops. Assignment has ordinary property semantics: it replaces a binding and
+does not implement state changes, binding restoration or a bypass for Behavior.
+No target or an interrupted/destroyed action does not emit finished.

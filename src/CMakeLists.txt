@@ -158,6 +158,7 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/animation_group.hpp
     ${circle_include_dir}/sequential_animation.hpp
     ${circle_include_dir}/parallel_animation.hpp
+    ${circle_include_dir}/property_action.hpp
     ${circle_include_dir}/behavior.hpp
     ${circle_include_dir}/opengl.hpp
     ${circle_include_dir}/border_image.hpp
