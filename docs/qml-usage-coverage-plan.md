@@ -6,9 +6,9 @@ coverage inventory; it does not override the roadmap's dependency order.
 
 ## Scope and compatibility rule
 
-This inventory is deduplicated from the application QML type list. The source
-application used Qt 5, while Circle targets the Qt 6 API shape translated to
-lowercase C++ type names and `snake_case` members. A native C++ mechanism counts
+This inventory compares Circle with Qt Quick. Circle targets the Qt 6 API
+shape translated to lowercase C++ type names and `snake_case` members.
+A native C++ mechanism counts
 as functional coverage when a standalone QML object would only wrap language
 features, but it is marked partial when source-level QML compatibility is not
 available.
@@ -16,8 +16,8 @@ available.
 Qt 5 `QtGraphicalEffects` is not a first-class Qt 6 module. Qt 6 applications
 normally use `QtQuick.Effects.MultiEffect`; compatibility types live in
 `Qt5Compat.GraphicalEffects`. Circle should therefore extend `multi_effect`
-first and add legacy-shaped adapters only where the migrated application needs
-the old object API.
+first and add legacy-shaped adapters only where Qt-compatible
+object APIs are useful.
 
 Legend: **ready** means a usable direct or deliberately native equivalent;
 **partial** means the main capability exists but the QML contract is incomplete;

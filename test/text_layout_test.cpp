@@ -155,6 +155,17 @@ TEST_CASE("text supports the QML wrap modes")
     REQUIRE(label.implicit_height > single_line);
 }
 
+TEST_CASE("Text exposes text through its public type alias")
+{
+    runtime host_runtime;
+    circle::text label;
+    label.text = "Circle";
+    REQUIRE(label.implicit_width > 0);
+    REQUIRE(&label.text == &label.value);
+    label.value = "Qt";
+    REQUIRE(label.text == "Qt");
+}
+
 TEST_CASE("text layout updates only changed paragraphs consistently")
 {
     runtime host_runtime;

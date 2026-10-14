@@ -1982,14 +1982,9 @@ QML-compatible:
    state ownership out of public writable properties; `pressed` must only appear
    on controls that define it in QML, not on every `control`.
 
-2. **C++ type/member name collisions.** QML `Text` exposes a `text` property,
-   but C++ cannot declare a data member with the same name as its own class.
-   The preferred migration is to rename the implementation class (`text_item`)
-   and retain `text` as a public type alias. This permits a real `text`
-   property without changing the spelling of the public type. Until that
-   migration, `text::value` and consequently `label` remain known
-   incompatibilities. Other classes may declare a `text` member freely, as
-   `text_input` and `text_field` do.
+2. **C++ type/member name collisions.** The implementation class `text_item`
+   is exposed through the public `text` type alias, permitting the QML `text`
+   property. `value` remains a compatibility reference to the same property.
 
 3. **Remaining press and popup signals.** The naming of signals that collide
    with properties is settled (see "Signals that share a name with a

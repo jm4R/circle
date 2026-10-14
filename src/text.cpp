@@ -21,7 +21,9 @@ namespace {
 runtime* owner_runtime(text& value)
 {
     if (auto* owner = value.scene())
+    {
         return &owner->runtime_service();
+    }
     return runtime::current();
 }
 
@@ -43,7 +45,7 @@ detail::text_wrap to_text_wrap(text::wrap_mode_t mode)
 
 } // namespace
 
-text::text()
+text_item::text_item()
 {
     auto on_text_change = [this] { recalculate_size(); };
     font.value_changed.connect(on_text_change);
@@ -59,10 +61,10 @@ text::text()
     recalculate_size();
 }
 
-void text::draw(gfx::context ctx)
+void text_item::draw(gfx::context ctx)
 {
-    auto* runtime = ctx.runtime_service ? ctx.runtime_service
-                                        : owner_runtime(*this);
+    auto* runtime =
+        ctx.runtime_service ? ctx.runtime_service : owner_runtime(*this);
     if (!runtime || !ctx.canvas || text_width_ == 0 || text_height_ == 0)
     {
         return;
@@ -122,7 +124,7 @@ void text::draw(gfx::context ctx)
     }
 }
 
-void text::recalculate_size()
+void text_item::recalculate_size()
 {
     auto* runtime = owner_runtime(*this);
     if (!runtime)

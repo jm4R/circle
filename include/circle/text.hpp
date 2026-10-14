@@ -9,7 +9,7 @@
 #include <vector>
 
 namespace circle {
-class text : public item
+class text_item : public item
 {
 public:
     enum wrap_mode_t
@@ -23,11 +23,12 @@ public:
 public: /*properties*/
     circle::font font;
     property<circle::color> color;
-    property<std::string> value;
+    property<std::string> text;
+    property<std::string>& value{text};
     property<wrap_mode_t> wrap_mode{no_wrap};
 
 public:
-    explicit text();
+    explicit text_item();
 
 protected:
     void draw(gfx::context ctx) override;
@@ -47,5 +48,7 @@ private:
     std::vector<line_span> lines_;
     bool recalculating_{false};
 };
+
+using text = text_item;
 
 } // namespace circle
