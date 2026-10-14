@@ -67,6 +67,7 @@ std::shared_ptr<transition_playback>
         auto animation = make_ptr<number_animation>(*runtime, property);
         animation->from = spec.from.value_or(initial);
         animation->to = spec.to.value_or(*property);
+        property = *animation->from;
         animation->duration = spec.duration;
         animation->easing = spec.easing;
         animation->finished +=

@@ -2,14 +2,52 @@
 #include <circle/item.hpp>
 #include <circle/list_model.hpp>
 #include <circle/list_view.hpp>
+#include <circle/runtime.hpp>
 
 #include <catch2/catch.hpp>
-
 
 #include <algorithm>
 #include <vector>
 
 using namespace circle;
+
+TEST_CASE("ListView add and displaced transitions preserve delegate identity")
+{
+    runtime host_runtime;
+    vector_model<int> model{{1, 2, 3}};
+    list_view<int> view;
+    view.width = 100;
+    view.height = 200;
+    view.cell_size = 40;
+    view.set_delegate<item>([](item&, property<int>&, property<int>&) {});
+    view.set_model(model);
+    auto original = view.children().front();
+    auto move = make_ptr<transition>();
+    move->animate(&item::y, {}, {}, 100);
+    auto add = make_ptr<transition>();
+    add->animate(&item::opacity, 0, 1, 100);
+    view.displaced = move;
+    view.add = add;
+    model.insert(0, 10);
+    REQUIRE(*original->y == Approx(0));
+    item_ptr inserted;
+    for (auto child : view.children())
+    {
+        if (child && child != original && *child->opacity == 0)
+        {
+            inserted = child;
+        }
+    }
+    REQUIRE(inserted);
+    host_runtime.advance(std::chrono::milliseconds{50});
+    REQUIRE(*original->y == Approx(20));
+    REQUIRE(*inserted->opacity == Approx(.5));
+    host_runtime.advance(std::chrono::milliseconds{50});
+    REQUIRE(*original->y == Approx(40));
+    model.remove(0);
+    host_runtime.advance(std::chrono::milliseconds{100});
+    REQUIRE(*original->y == Approx(0));
+}
 
 namespace {
 
