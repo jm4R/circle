@@ -7,9 +7,12 @@
 #include <chrono>
 #include <circle/application.hpp>
 #include <circle/border_image.hpp>
+#include <circle/conical_gradient.hpp>
+#include <circle/drop_shadow.hpp>
 #include <circle/glow.hpp>
 #include <circle/inner_shadow.hpp>
 #include <circle/multi_effect.hpp>
+#include <circle/opacity_mask.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/rectangular_glow.hpp>
 #include <circle/render_target.hpp>
@@ -106,6 +109,43 @@ gfx::texture render(item& root, gfx::context ctx, int w = 128, int h = 96)
                                      {0, 0, float(w), float(h)}, ctx.device);
 }
 } // namespace
+
+TEST_CASE("Port compatibility effects render on Ganesh", "[gpu][port-effects]")
+{
+    application app;
+    test_window window;
+    auto source = make_ptr<rectangle>();
+    source->width = source->height = 20;
+    source->color = white;
+    drop_shadow shadow;
+    shadow.width = shadow.height = 20;
+    shadow.source = source;
+    shadow.radius = 0;
+    shadow.horizontal_offset = 25;
+    shadow.color = red;
+    auto result = render(shadow, window.ctx);
+    REQUIRE(result.gpu_backed());
+    REQUIRE(pixel(result, 10, 10) == SK_ColorWHITE);
+    REQUIRE(pixel(result, 35, 10) == SK_ColorRED);
+    opacity_mask mask;
+    mask.width = mask.height = 20;
+    mask.source = source;
+    auto mask_source = make_ptr<rectangle>();
+    mask_source->width = mask_source->height = 20;
+    mask_source->color = argb(0x80000000);
+    mask.mask_source = mask_source;
+    REQUIRE(SkColorGetA(pixel(render(mask, window.ctx), 10, 10)) >= 127);
+    REQUIRE(SkColorGetA(pixel(render(mask, window.ctx), 10, 10)) <= 128);
+    conical_gradient gradient;
+    gradient.width = gradient.height = 80;
+    gradient.gradient =
+        circle::gradient{circle::gradient::vertical,
+                         {gradient_stop{0, red}, gradient_stop{1, blue}}};
+    result = render(gradient, window.ctx);
+    REQUIRE(result.gpu_backed());
+    REQUIRE(SkColorGetR(pixel(result, 65, 40)) >
+            SkColorGetR(pixel(result, 15, 40)));
+}
 
 TEST_CASE("ShaderEffect evaluates SkSL samplers and uniforms on Ganesh",
           "[gpu][shader]")
