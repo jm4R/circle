@@ -1,100 +1,98 @@
-#include <circle/controls/dialog.hpp>
-
-#include <circle/scene.hpp>
-
-#include "private/control_paint.hpp"
-
 #include <algorithm>
+#include <circle/controls/dialog.hpp>
 
 namespace circle {
 
 dialog::dialog()
-    : content_item{make_ptr<item>()},
-      accept_button_owner_{make_ptr<button>()},
-      reject_button_owner_{make_ptr<button>()}
+    : header_owner_{make_ptr<label>()},
+      content_owner_{make_ptr<item>()},
+      footer_owner_{make_ptr<dialog_button_box>()}
 {
-    modal = true;
-    close_policy = popup::no_auto_close;
+    header_owner_->text = BIND_EQ(title);
+    footer_owner_->standard_buttons = BIND_EQ(standard_buttons);
+    header = item::tracking_from(header_owner_.get());
+    footer = item::tracking_from(footer_owner_.get());
+    content_item = item::tracking_from(content_owner_.get());
+    replace_part(previous_header_, *header);
+    replace_part(previous_footer_, *footer);
+    replace_part(previous_content_, *content_item);
+    header.value_changed() += [this] {
+        replace_part(previous_header_, *header);
+        connect_button_boxes();
+        relayout();
+    };
+    footer.value_changed() += [this] {
+        replace_part(previous_footer_, *footer);
+        connect_button_boxes();
+        relayout();
+    };
+    content_item.value_changed() += [this] {
+        replace_part(previous_content_, *content_item);
+        relayout();
+    };
+    width.value_changed() += [this] { relayout(); };
+    height.value_changed() += [this] { relayout(); };
+    standard_buttons.value_changed() += [this] { relayout(); };
+    footer_owner_->implicit_height.value_changed() += [this] { relayout(); };
     dialog::update_implicit_size();
-
-    accept_button_ = accept_button_owner_;
-    reject_button_ = reject_button_owner_;
-    add(item::tracking_from(content_item.get()));
-    add(item::tracking_from(accept_button_.get()));
-    add(item::tracking_from(reject_button_.get()));
-
-    accept_button_->text = *accept_text;
-    reject_button_->text = *reject_text;
-    accept_button_->clicked.connect([this] { accept(); });
-    reject_button_->clicked.connect([this] { reject(); });
-
-    accept_text.value_changed().connect([this](const std::string& value) {
-        accept_button_->text = value;
-        relayout();
-    });
-    reject_text.value_changed().connect([this](const std::string& value) {
-        reject_button_->text = value;
-        relayout();
-    });
-    accept_button_visible.value_changed().connect([this](bool value) {
-        accept_button_->visible = value;
-        relayout();
-    });
-    reject_button_visible.value_changed().connect([this](bool value) {
-        reject_button_->visible = value;
-        relayout();
-    });
-    width.value_changed().connect([this] { relayout(); });
-    height.value_changed().connect([this] { relayout(); });
-    title.value_changed().connect([this] { redraw(); });
-    opened.value_changed().connect([this](bool value) {
-        if (!value)
-        {
-            return;
-        }
-        result = no_result;
-        if (accept_button_visible)
-        {
-            accept_button_->focus = true;
-        }
-        else if (reject_button_visible)
-        {
-            reject_button_->focus = true;
-        }
-    });
-    key_pressed.connect([this](key_event& ev) {
-        if (opened && ev.key == key_code::escape)
-        {
-            reject();
-            ev.accepted = true;
-        }
-    });
-
+    connect_button_boxes();
     relayout();
 }
 
-void dialog::open()
+void dialog::replace_part(item_ptr& previous, item_ptr next)
 {
-    result = no_result;
-    popup::open();
+    if (previous && previous != next && previous->parent.get() == this)
+    {
+        detach_child(previous);
+    }
+    previous = next;
+    if (next)
+    {
+        add(next);
+    }
+}
+
+void dialog::connect_button_boxes()
+{
+    button_connections_.clear();
+    for (auto part : {*header, *footer})
+    {
+        if (auto* box = dynamic_cast<dialog_button_box*>(part.get()))
+        {
+            button_connections_.emplace_back(
+                box->accepted.connect([this] { accept(); }));
+            button_connections_.emplace_back(
+                box->rejected.connect([this] { reject(); }));
+            button_connections_.emplace_back(
+                box->applied.connect([this] { applied(); }));
+            button_connections_.emplace_back(
+                box->discarded.connect([this] { discarded(); }));
+            button_connections_.emplace_back(
+                box->help_requested.connect([this] { help_requested(); }));
+            button_connections_.emplace_back(
+                box->reset.connect([this] { reset(); }));
+        }
+    }
+}
+
+tracking_ptr<button> dialog::standard_button(standard_button_t value) const
+{
+    const auto part = *footer;
+    const auto* box = dynamic_cast<const dialog_button_box*>(part.get());
+    return box ? box->standard_button(value) : tracking_ptr<button>{};
 }
 
 void dialog::accept()
 {
     done(accepted_result);
 }
-
 void dialog::reject()
 {
     done(rejected_result);
 }
 
-void dialog::done(result_t value)
+void dialog::done(int value)
 {
-    if (!opened)
-    {
-        return;
-    }
     result = value;
     popup::close();
     if (value == accepted_result)
@@ -105,17 +103,6 @@ void dialog::done(result_t value)
     {
         rejected();
     }
-    finished(value);
-}
-
-void dialog::draw(gfx::context ctx)
-{
-    popup::draw(ctx);
-    const auto palette = resolved_theme();
-    detail::draw_left_text(ctx, *title, palette.foreground,
-                           palette.control_font_size + 2,
-                           palette.horizontal_padding, 0,
-                           palette.control_height + palette.item_spacing);
 }
 
 void dialog::update_implicit_size()
@@ -134,35 +121,38 @@ void dialog::relayout()
 {
     const auto palette = resolved_theme();
     const unit padding = palette.horizontal_padding;
-    const unit header_height = palette.control_height + palette.item_spacing;
+    auto top = *header;
+    auto bottom = *footer;
+    auto content = *content_item;
+    const unit header_height =
+        top && top->visible
+            ? std::max(palette.control_height, *top->implicit_height)
+            : 0;
     const unit footer_height =
-        palette.control_height + palette.item_spacing * 2;
-
-    content_item->x = padding;
-    content_item->y = header_height;
-    content_item->width = std::max(unit{0}, *width - padding * 2);
-    content_item->height =
-        std::max(unit{0}, *height - header_height - footer_height);
-    content_item->clip = true;
-
-    unit right = *width - padding;
-    if (accept_button_visible)
+        bottom && bottom->visible ? *bottom->implicit_height : 0;
+    if (top)
     {
-        accept_button_->width =
-            std::max(unit{72}, *accept_button_->implicit_width);
-        accept_button_->height = palette.control_height;
-        accept_button_->x = right - *accept_button_->width;
-        accept_button_->y = *height - padding - *accept_button_->height;
-        right = *accept_button_->x - palette.item_spacing;
+        top->x = padding;
+        top->y = padding;
+        top->width = std::max(0.f, *width - padding * 2);
+        top->height = header_height;
     }
-    if (reject_button_visible)
+    if (bottom)
     {
-        reject_button_->width =
-            std::max(unit{72}, *reject_button_->implicit_width);
-        reject_button_->height = palette.control_height;
-        reject_button_->x = right - *reject_button_->width;
-        reject_button_->y = *height - padding - *reject_button_->height;
+        bottom->x = padding;
+        bottom->y = std::max(0.f, *height - padding - footer_height);
+        bottom->width = std::max(0.f, *width - padding * 2);
+        bottom->height = footer_height;
+    }
+    if (content)
+    {
+        content->x = padding;
+        content->y = padding + header_height +
+                     (header_height > 0 ? palette.item_spacing : 0);
+        content->width = std::max(0.f, *width - padding * 2);
+        content->height =
+            std::max(0.f, *height - *content->y - padding - footer_height -
+                              (footer_height > 0 ? palette.item_spacing : 0));
     }
 }
-
 } // namespace circle

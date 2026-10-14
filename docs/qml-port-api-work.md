@@ -9,7 +9,7 @@ Scope: public API compatibility with Qt 6 and native C++ equivalents.
 - [x] MouseArea event payloads, release/hold/double-click and drag
 - [x] Image fill modes
 - [x] Popup close policy, dim and enter/exit transitions
-- [ ] Dialog standard buttons and button box
+- [x] Dialog standard buttons and button box
 - [x] ListView add/displaced animations
 - [ ] Window.startSystemMove
 - [x] Attached ToolTip

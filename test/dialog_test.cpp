@@ -1,74 +1,60 @@
-#include <circle/controls/dialog.hpp>
-
 #include <catch2/catch.hpp>
-
-#include <SDL3/SDL_keycode.h>
+#include <circle/controls/dialog.hpp>
 
 using namespace circle;
 
-TEST_CASE("dialog provides modal content and standard actions")
+TEST_CASE("Dialog exposes standard buttons and Qt result defaults")
 {
     dialog value;
-
-    REQUIRE(value.modal);
-    REQUIRE_FALSE(*value.close_policy & popup::close_on_press_outside);
-    REQUIRE(value.content_item);
-    REQUIRE(value.accept_button());
-    REQUIRE(value.reject_button());
-    REQUIRE(value.accept_button()->text == "OK");
-    REQUIRE(value.reject_button()->text == "Cancel");
-    REQUIRE(value.content_item->width > 0);
-    REQUIRE(value.content_item->height > 0);
+    REQUIRE_FALSE(value.modal);
+    REQUIRE(value.standard_buttons == dialog::no_button);
+    REQUIRE(value.result == dialog::rejected_result);
+    REQUIRE_FALSE(value.standard_button(dialog::ok));
+    value.standard_buttons = dialog::yes | dialog::no;
+    REQUIRE(value.standard_button(dialog::yes)->text == "Yes");
+    REQUIRE(value.standard_button(dialog::no)->text == "No");
+    REQUIRE((*value.content_item)->width > 0);
 }
 
-TEST_CASE("dialog accept publishes result and closes")
+TEST_CASE("Dialog standard button roles publish results and signals")
 {
     dialog value;
-    int accepted = 0;
-    int finished = 0;
-    dialog::result_t result = dialog::no_result;
-    value.accepted += [&] { ++accepted; };
-    value.finished += [&](dialog::result_t next) {
-        ++finished;
-        result = next;
-    };
-
+    value.standard_buttons =
+        dialog::ok | dialog::cancel | dialog::apply | dialog::discard;
+    int accepts = 0, rejects = 0, applies = 0, discards = 0;
+    value.accepted += [&] { ++accepts; };
+    value.rejected += [&] { ++rejects; };
+    value.applied += [&] { ++applies; };
+    value.discarded += [&] { ++discards; };
     value.open();
-    value.accept_button()->clicked();
-
+    value.standard_button(dialog::apply)->clicked();
+    value.standard_button(dialog::discard)->clicked();
+    REQUIRE(value.opened);
+    REQUIRE(applies == 1);
+    REQUIRE(discards == 1);
+    value.standard_button(dialog::ok)->clicked();
     REQUIRE_FALSE(value.opened);
     REQUIRE(value.result == dialog::accepted_result);
-    REQUIRE(accepted == 1);
-    REQUIRE(finished == 1);
-    REQUIRE(result == dialog::accepted_result);
-}
-
-TEST_CASE("dialog escape rejects")
-{
-    dialog value;
-    int rejected = 0;
-    value.rejected += [&] { ++rejected; };
+    REQUIRE(accepts == 1);
     value.open();
-
-    key_event escape{key_code::escape, SDL_SCANCODE_ESCAPE, key_modifiers::none,
-                     false, false};
-    value.key_pressed(escape);
-
-    REQUIRE(escape.accepted);
-    REQUIRE_FALSE(value.opened);
+    value.standard_button(dialog::cancel)->clicked();
     REQUIRE(value.result == dialog::rejected_result);
-    REQUIRE(rejected == 1);
+    REQUIRE(rejects == 1);
+    value.done(42);
+    REQUIRE(value.result == 42);
+    REQUIRE(accepts == 1);
+    REQUIRE(rejects == 1);
 }
 
-TEST_CASE("dialog button labels and visibility are configurable")
+TEST_CASE("Dialog replaces its button box without retaining old actions")
 {
     dialog value;
-    value.accept_text = "Save";
-    value.reject_text = "Discard";
-    value.accept_button_visible = false;
-
-    REQUIRE(value.accept_button()->text == "Save");
-    REQUIRE(value.reject_button()->text == "Discard");
-    REQUIRE_FALSE(value.accept_button()->visible);
-    REQUIRE(value.reject_button()->visible);
+    auto box = make_ptr<dialog_button_box>();
+    box->standard_buttons = dialog_button_box::yes | dialog_button_box::no;
+    auto old = *value.footer;
+    value.footer = item::tracking_from(box.get());
+    REQUIRE_FALSE(old->parent);
+    value.open();
+    box->standard_button(dialog_button_box::yes)->clicked();
+    REQUIRE(value.result == dialog::accepted_result);
 }

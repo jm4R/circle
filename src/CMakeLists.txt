@@ -34,6 +34,7 @@ add_library(circle-core ${circle_library_type}
     controls/check_box.cpp
     controls/control.cpp
     controls/dialog.cpp
+    controls/dialog_button_box.cpp
     controls/double_spin_box.cpp
     drag.cpp
     drag_handler.cpp
@@ -141,6 +142,7 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/controls/check_box.hpp
     ${circle_include_dir}/controls/control.hpp
     ${circle_include_dir}/controls/dialog.hpp
+    ${circle_include_dir}/controls/dialog_button_box.hpp
     ${circle_include_dir}/controls/detail/spin_box_control.hpp
     ${circle_include_dir}/controls/detail/text_control.hpp
     ${circle_include_dir}/controls/double_spin_box.hpp

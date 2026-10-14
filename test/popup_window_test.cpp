@@ -40,9 +40,9 @@ std::pair<int, int> rendered_text_bounds(circle::text_input& value, int height)
     value.render_source(ctx);
 
     std::vector<SkColor> pixels(static_cast<std::size_t>(width * height));
-    require(surface->readPixels(info, pixels.data(),
-                                width * sizeof(SkColor), 0, 0),
-            "Could not read rendered text pixels");
+    require(
+        surface->readPixels(info, pixels.data(), width * sizeof(SkColor), 0, 0),
+        "Could not read rendered text pixels");
 
     int top = std::numeric_limits<int>::max();
     int bottom = -1;
@@ -73,25 +73,25 @@ TEST_CASE("Popup, dialog focus and text layout checks")
 
     auto default_popup = make_ptr<popup>();
     win.content_item->add(default_popup);
-    require(*default_popup->width == 160.0f &&
-                *default_popup->height == 80.0f,
+    require(*default_popup->width == 160.0f && *default_popup->height == 80.0f,
             "Popup lost its implicit size after theme propagation");
 
     auto sized_dialog = make_ptr<dialog>();
+    sized_dialog->standard_buttons = dialog::ok | dialog::cancel;
     win.content_item->add(sized_dialog);
-    require(*sized_dialog->width == 360.0f &&
-                *sized_dialog->height == 220.0f,
+    require(*sized_dialog->width == 360.0f && *sized_dialog->height == 220.0f,
             "Dialog lost its implicit size after theme propagation");
-    require(*sized_dialog->accept_button()->y >= 0 &&
-                *sized_dialog->accept_button()->y +
-                        *sized_dialog->accept_button()->height <=
+    require(*sized_dialog->standard_button(dialog::ok)->y >= 0 &&
+                *sized_dialog->standard_button(dialog::ok)->y +
+                        *sized_dialog->standard_button(dialog::ok)->height <=
                     *sized_dialog->height,
             "Dialog accept button extends outside its surface");
-    require(*sized_dialog->reject_button()->y >= 0 &&
-                *sized_dialog->reject_button()->y +
-                        *sized_dialog->reject_button()->height <=
-                    *sized_dialog->height,
-            "Dialog reject button extends outside its surface");
+    require(
+        *sized_dialog->standard_button(dialog::cancel)->y >= 0 &&
+            *sized_dialog->standard_button(dialog::cancel)->y +
+                    *sized_dialog->standard_button(dialog::cancel)->height <=
+                *sized_dialog->height,
+        "Dialog reject button extends outside its surface");
 
     sized_dialog->anchors.center_in(win.overlay);
     require(*sized_dialog->x == 140.0f && *sized_dialog->y == 130.0f,
