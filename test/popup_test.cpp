@@ -8,6 +8,31 @@
 
 using namespace circle;
 
+TEST_CASE("Popup release-outside policy observes gestures grabbed by children")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto popup = view.content_item->add<circle::popup>();
+    popup->width = popup->height = 100;
+    popup->modal = true;
+    popup->close_policy = popup::close_on_release_outside;
+    auto child = popup->add<control>();
+    child->width = child->height = 80;
+    popup->open();
+    pointer_event pointer;
+    pointer.type = pointer_event_type::press;
+    pointer.position = {20, 20};
+    pointer.button = mouse_button::left;
+    pointer.buttons = mouse_buttons::left;
+    view.send_pointer_event(pointer);
+    REQUIRE(child->pressed);
+    pointer.position = {200, 200};
+    pointer.type = pointer_event_type::release;
+    pointer.buttons = mouse_buttons::none;
+    view.send_pointer_event(pointer);
+    REQUIRE_FALSE(popup->opened);
+}
+
 TEST_CASE("Popup transitions delay opened and closed and restore presentation")
 {
     runtime host_runtime;

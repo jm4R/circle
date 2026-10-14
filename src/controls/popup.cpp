@@ -1,5 +1,6 @@
 #include <circle/controls/popup.hpp>
 
+#include <circle/pointer_handler.hpp>
 #include <circle/scene.hpp>
 
 #include "private/control_paint.hpp"
@@ -8,11 +9,67 @@
 
 namespace circle {
 
+namespace {
+class popup_release_observer : public pointer_handler
+{
+public:
+    popup_release_observer(item& parent,
+                           std::function<void(const pointer_event&)> release)
+        : pointer_handler{parent}, release_{std::move(release)}
+    {
+    }
+
+protected:
+    event_result handle_pointer_event(const event& ev,
+                                      const handler_point&) override
+    {
+        if (ev.pointer.type == pointer_event_type::press &&
+            ev.pointer.button == mouse_button::left)
+        {
+            return event_result::grab_passive;
+        }
+        if (ev.pointer.type == pointer_event_type::release)
+        {
+            if (ev.pointer.button == mouse_button::left)
+            {
+                release_(ev.pointer);
+            }
+            return event_result::release;
+        }
+        return event_result::grab_passive;
+    }
+
+private:
+    std::function<void(const pointer_event&)> release_;
+};
+} // namespace
+
 class popup_backdrop : public item
 {
 public:
     using item::redraw;
-    explicit popup_backdrop(popup& owner) : owner_{owner} {}
+    explicit popup_backdrop(popup& owner) : owner_{owner}
+    {
+        release_observer_ = make_ptr<popup_release_observer>(
+            *this, [this](const pointer_event& pointer) {
+                if (owner_.contains_point(pointer.position.x,
+                                          pointer.position.y))
+                {
+                    return;
+                }
+                const auto policy = *owner_.close_policy;
+                if ((policy & popup::close_on_release_outside) ||
+                    ((policy & popup::close_on_release_outside_parent) &&
+                     owner_.outside_parent(pointer.position)))
+                {
+                    owner_.close();
+                }
+            });
+        release_observer_->enabled = BIND(
+            (owner_.modal, modal), (owner_.close_policy, policy),
+            modal && bool(policy & (popup::close_on_release_outside |
+                                    popup::close_on_release_outside_parent)));
+    }
 
     bool is_mouse_target() const override
     {
@@ -59,6 +116,7 @@ protected:
 
 private:
     popup& owner_;
+    ptr<popup_release_observer> release_observer_;
 };
 
 popup::popup() : backdrop_{make_ptr<popup_backdrop>(*this)}
