@@ -239,10 +239,18 @@ void grid_layout::polish()
         }
     }
     const bool horizontal = flow == left_to_right;
-    const int limit = std::clamp(
-        horizontal ? (*columns > 0 ? *columns : static_cast<int>(cells.size()))
-                   : (*rows > 0 ? *rows : static_cast<int>(cells.size())),
-        1, maximum_tracks);
+    int automatic_limit = 0;
+    int largest_span = 1;
+    for (const auto& cell : cells)
+    {
+        const int span = horizontal ? cell.columns : cell.rows;
+        automatic_limit = std::min(maximum_tracks, automatic_limit + span);
+        largest_span = std::max(largest_span, span);
+    }
+    const int limit =
+        std::clamp(horizontal ? (*columns > 0 ? *columns : automatic_limit)
+                              : (*rows > 0 ? *rows : automatic_limit),
+                   largest_span, maximum_tracks);
     int row_count = 0, column_count = 0;
     for (auto& cell : cells)
     {

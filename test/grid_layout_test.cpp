@@ -3,6 +3,19 @@
 
 using namespace circle;
 
+TEST_CASE("GridLayout automatically accommodates a spanning child")
+{
+    grid_layout grid;
+    auto child = grid.add<item>();
+    child->implicit_width = 40;
+    child->implicit_height = 20;
+    child->layout().column_span = 3;
+    grid.polish_tree();
+    REQUIRE(*grid.implicit_width == Approx(40));
+    REQUIRE(*grid.implicit_height == Approx(20));
+    REQUIRE(*child->width == Approx(40));
+}
+
 TEST_CASE("GridLayout sizes fills spans and skips invisible children")
 {
     grid_layout grid;
