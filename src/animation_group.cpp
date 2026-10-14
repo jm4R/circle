@@ -268,6 +268,18 @@ void animation_group::begin()
     auto s = state_;
     completed_ = false;
     const auto generation = ++s->generation;
+    for (std::size_t i = 0; i < s->children.size(); ++i)
+    {
+        auto child = tracking_from(s->children[i].get());
+        if (*child->running)
+        {
+            child->stop();
+        }
+        if (!current(s, generation))
+        {
+            return;
+        }
+    }
     s->loop = 0;
     s->cycle_pending = false;
     if (s->children.empty() || !*loops)

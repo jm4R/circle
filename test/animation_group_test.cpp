@@ -234,3 +234,69 @@ TEST_CASE("Animation group sample exceptions cancel all parallel children",
     REQUIRE_FALSE(second->running);
     REQUIRE_FALSE(host.animation_driver().running());
 }
+
+TEST_CASE("Parallel group restart from a child stop resets every sibling",
+          "[animation-group]")
+{
+    runtime host;
+    property<unit> x{0}, y{0};
+    parallel_animation group;
+    auto first = add_number(group, x, 100, 100);
+    add_number(group, y, 100, 100);
+    bool restart = true;
+    first->running.value_changed() += [&] {
+        if (!first->running && std::exchange(restart, false))
+        {
+            group.start();
+        }
+    };
+    group.start();
+    host.advance(std::chrono::milliseconds{50});
+    group.stop();
+    REQUIRE(group.running);
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE(*x == 75);
+    REQUIRE(*y == 75);
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE_FALSE(group.running);
+}
+
+TEST_CASE("Group destruction during child completion cancels safely",
+          "[animation-group]")
+{
+    runtime host;
+    property<unit> x{0}, y{0};
+    auto group = make_ptr<parallel_animation>();
+    auto first = add_number(*group, x, 100, 100);
+    auto second = add_number(*group, y, 200, 200);
+    first->running.value_changed() += [&] {
+        if (!first->running)
+        {
+            group = nullptr;
+        }
+    };
+    group->start();
+    host.advance(std::chrono::milliseconds{100});
+    REQUIRE_FALSE(group);
+    REQUIRE_FALSE(first);
+    REQUIRE_FALSE(second);
+    REQUIRE_FALSE(host.animation_driver().running());
+}
+
+TEST_CASE("Explicit group runtime clocks children created without a runtime",
+          "[animation-group]")
+{
+    property<unit> target{0};
+    auto child = make_ptr<number_animation>(target);
+    child->duration = 100;
+    child->to = 100;
+    runtime host;
+    sequential_animation group{host};
+    group.append(ptr<animation>{std::move(child)});
+    group.start();
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE(*target == 50);
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE(*target == 100);
+    REQUIRE_FALSE(group.running);
+}
