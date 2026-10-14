@@ -389,6 +389,7 @@ void grid_layout::polish()
         }
         const auto& hints = cell.child->layout();
         const auto alignment = *hints.alignment;
+        cell.child->anchors.clear();
         place_axis(cell.child->x, cell.child->width, x, w,
                    *cell.child->implicit_width, *hints.minimum_width,
                    *hints.preferred_width, *hints.maximum_width,

@@ -33,6 +33,7 @@ TEST_CASE("GridLayout sizes fills spans and skips invisible children")
         child->layout().fill_height = true;
     }
     span->layout().column_span = 2;
+    first->anchors.fill(item::tracking_from(&grid));
     grid.polish_tree();
     REQUIRE(*first->width == Approx(100));
     REQUIRE(*second->x == Approx(105));
