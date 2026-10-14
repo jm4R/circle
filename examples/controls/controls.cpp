@@ -565,7 +565,8 @@ COMPONENT(column_layout, navigation_page)
                     obj.title = "Example dialog";
                     obj.standard_buttons = dialog::ok | dialog::cancel;
                     obj.modal = true;
-                    auto dialog_label = (*obj.content_item)->add<label>();
+                    auto content = *obj.content_item;
+                    auto dialog_label = content->add<label>();
                     dialog_label->value =
                         "Dialog is centered in the window Overlay.";
                     dialog_label->x = 8;
