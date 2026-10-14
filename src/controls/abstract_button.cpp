@@ -43,10 +43,11 @@ abstract_button::abstract_button()
         {
             stop_hold_timer();
             pressed = false;
+            auto self = item::tracking_from(this);
             released();
-            if (!held_)
+            if (self && !self->held_)
             {
-                activate();
+                self->activate();
             }
             ev.accepted = true;
         }
@@ -122,10 +123,11 @@ void abstract_button::on_event(event& ev)
         stop_hold_timer();
         if (hovered && effectively_enabled())
         {
+            auto self = item::tracking_from(this);
             released();
-            if (!held_)
+            if (self && !self->held_)
             {
-                activate();
+                self->activate();
             }
         }
         else

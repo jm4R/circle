@@ -299,6 +299,7 @@ struct mouse_event
     bool was_held{};
     // A handler sets it to false to reject the event, as in QML.
     bool accepted{true};
+    bool is_click{};
 };
 
 struct text_input_event

@@ -225,9 +225,11 @@ void mouse_area::on_event(event& ev)
         double_click_ = false;
         if (ev.pointer.click_count == 2)
         {
+            mouse.is_click = true;
             double_clicked(mouse);
             double_click_ = mouse.accepted;
             mouse.accepted = true;
+            mouse.is_click = false;
         }
         if (!double_click_)
         {
@@ -267,13 +269,16 @@ void mouse_area::on_event(event& ev)
         pressed = false;
         contains_press = false;
         drag.active_ = false;
+        auto self = item::tracking_from(this);
         if (!double_click_)
         {
             released(mouse);
         }
-        if (contains_mouse && !dragged_ && !double_click_)
+        if (self && self->contains_mouse && !self->dragged_ &&
+            !self->double_click_)
         {
-            clicked(mouse);
+            mouse.is_click = true;
+            self->clicked(mouse);
         }
     }
 }

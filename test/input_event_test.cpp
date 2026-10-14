@@ -21,6 +21,47 @@
 
 using namespace circle;
 
+TEST_CASE("Gesture release callbacks may destroy their target",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{100, 100};
+    SECTION("Button")
+    {
+        auto owner = make_ptr<button>();
+        owner->width = owner->height = 80;
+        view.content_item->add(owner);
+        owner->released += [&] { owner = nullptr; };
+        pointer_event pointer;
+        pointer.position = {20, 20};
+        pointer.type = pointer_event_type::press;
+        pointer.button = mouse_button::left;
+        pointer.buttons = mouse_buttons::left;
+        view.send_pointer_event(pointer);
+        pointer.type = pointer_event_type::release;
+        pointer.buttons = mouse_buttons::none;
+        view.send_pointer_event(pointer);
+        REQUIRE_FALSE(owner);
+    }
+    SECTION("MouseArea")
+    {
+        auto owner = make_ptr<mouse_area>();
+        owner->width = owner->height = 80;
+        view.content_item->add(owner);
+        owner->released += [&] { owner = nullptr; };
+        pointer_event pointer;
+        pointer.position = {20, 20};
+        pointer.type = pointer_event_type::press;
+        pointer.button = mouse_button::left;
+        pointer.buttons = mouse_buttons::left;
+        view.send_pointer_event(pointer);
+        pointer.type = pointer_event_type::release;
+        pointer.buttons = mouse_buttons::none;
+        view.send_pointer_event(pointer);
+        REQUIRE_FALSE(owner);
+    }
+}
+
 TEST_CASE("MouseArea release hold double click and motion carry local events",
           "[input][scene]")
 {
@@ -65,6 +106,7 @@ TEST_CASE("MouseArea release hold double click and motion carry local events",
     REQUIRE(releases == 1);
     REQUIRE(clicks == 1);
     REQUIRE(last.was_held);
+    REQUIRE(last.is_click);
     pointer.type = pointer_event_type::press;
     pointer.buttons = mouse_buttons::left;
     pointer.click_count = 2;
