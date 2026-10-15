@@ -22,6 +22,12 @@ TEST_CASE("Font capitalization preserves source text and handles Unicode")
     REQUIRE(detail::capitalize_text("ŻÓŁW Σ", font::all_lowercase) == "żółw σ");
     REQUIRE(detail::capitalize_text("żółw gęś", font::capitalize) ==
             "Żółw Gęś");
+    REQUIRE(detail::capitalize_text("don't stop", font::capitalize) ==
+            "Don't Stop");
+    REQUIRE(detail::capitalize_text("don’t stop", font::capitalize) ==
+            "Don’t Stop");
+    REQUIRE(detail::capitalize_text("'hello' ‘world’", font::capitalize) ==
+            "'Hello' ‘World’");
     runtime host_runtime;
     circle::text label;
     label.text = "a";

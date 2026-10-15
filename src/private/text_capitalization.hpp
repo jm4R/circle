@@ -4446,7 +4446,12 @@ inline std::string capitalize_text(const std::string& input,
     {
         const auto cp = utf8::decode_codepoint(input, offset);
         const auto next = utf8::next_codepoint(input, offset);
-        const bool word = utf8::is_word_codepoint(cp);
+        const bool apostrophe = cp == '\'' || cp == 0x2019;
+        const bool word =
+            utf8::is_word_codepoint(cp) && cp != 0x2018 && cp != 0x2019;
+        const bool joins_word =
+            apostrophe && !word_start && next < input.size() &&
+            utf8::is_word_codepoint(utf8::decode_codepoint(input, next));
         const case_mapping* first = nullptr;
         const case_mapping* last = nullptr;
         if (mode == font::all_uppercase)
@@ -4484,7 +4489,7 @@ inline std::string capitalize_text(const std::string& input,
         {
             output.append(input, offset, next - offset);
         }
-        word_start = !word;
+        word_start = !(word || joins_word);
         offset = next;
     }
     return output;
