@@ -6,6 +6,8 @@ negative for infinite), `start()`, `stop()` and natural-completion `finished()`.
 Stopping or destroying an animation does not emit finished. A numeric animation's
 unset `from` is represented by NaN and reads the target's current value at start;
 explicit `from = 0` is distinct from leaving it unset.
+Assign NaN again to reset the start value to the target's current value on the
+next run.
 
 Groups own their children. Append an owning `ptr<animation>` or use the native
 `add<T>(args...)` helper, which returns a non-owning tracking pointer. Inspect

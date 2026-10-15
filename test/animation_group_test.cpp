@@ -300,3 +300,27 @@ TEST_CASE("Explicit group runtime clocks children created without a runtime",
     REQUIRE(*target == 100);
     REQUIRE_FALSE(group.running);
 }
+
+TEST_CASE(
+    "Numeric animation distinguishes explicit zero and unset start values",
+    "[animation-group]")
+{
+    runtime host;
+    property<unit> target{100};
+    number_animation animation{target};
+    animation.from = 0;
+    animation.to = 200;
+    animation.duration = 100;
+    animation.start();
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE(*target == 100);
+    animation.stop();
+    target = 80;
+    animation.from = std::numeric_limits<unit>::quiet_NaN();
+    animation.start();
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE(*target == 140);
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE(*target == 200);
+    REQUIRE_FALSE(animation.running);
+}

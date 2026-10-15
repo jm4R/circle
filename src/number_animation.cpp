@@ -2,6 +2,7 @@
 #include <circle/animation_driver.hpp>
 #include <circle/number_animation.hpp>
 #include <circle/runtime.hpp>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
@@ -16,7 +17,6 @@ struct number_animation::state
     std::shared_ptr<animation_tick> tick;
     animation_driver* driver{};
     std::uint64_t generation{};
-    bool from_set{};
     unit first{}, last{};
     long long elapsed{};
     int loop{};
@@ -28,7 +28,6 @@ number_animation::number_animation() : state_{std::make_shared<state>()}
     {
         state_->driver = &owner->animation_driver();
     }
-    from.value_changed() += [s = state_] { s->from_set = true; };
     running.value_changed() += [s = state_] {
         auto* owner = s->owner;
         if (!owner)
@@ -130,7 +129,6 @@ void number_animation::restart(unit first, unit last)
 {
     auto s = state_;
     const auto generation = ++s->generation;
-    s->from_set = true;
     from = first;
     if (!s->owner || s->generation != generation)
     {
@@ -160,7 +158,7 @@ void number_animation::begin()
         return;
     }
     ++s->generation;
-    s->first = s->from_set ? *from : (s->target ? **s->target : *from);
+    s->first = std::isnan(*from) ? (s->target ? **s->target : unit{}) : *from;
     s->last = *to;
     s->elapsed = 0;
     s->loop = 0;
