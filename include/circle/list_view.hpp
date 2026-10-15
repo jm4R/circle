@@ -160,7 +160,9 @@ protected:
                 e->playback.reset();
                 e->transition_finished = false;
             }
-            if (!e->added && !e->displaced && e->playback)
+            const unit cross_size = vert ? *width : *height;
+            if (!e->added && !e->displaced && e->playback &&
+                e->destination == destination && e->cross_size == cross_size)
             {
                 continue;
             }
@@ -176,6 +178,7 @@ protected:
             }
             auto animation = e->added       ? *add_transition
                              : e->displaced ? *displaced
+                             : e->playback  ? e->active_transition
                                             : tracking_ptr<transition>{};
             if (animation)
             {
@@ -184,6 +187,9 @@ protected:
                     e->playback->stop();
                 }
                 auto* value = e.get();
+                e->destination = destination;
+                e->cross_size = cross_size;
+                e->active_transition = animation;
                 e->playback = animation->run(
                     *e->instance,
                     [value] { value->transition_finished = true; }, previous);
@@ -211,6 +217,8 @@ private:
         ptr<item> instance;
         bool initialized{false};
         bool added{}, displaced{}, transition_finished{};
+        unit destination{}, cross_size{};
+        tracking_ptr<transition> active_transition;
         std::shared_ptr<transition_playback> playback;
     };
 

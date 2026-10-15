@@ -47,6 +47,29 @@ TEST_CASE("ListView recycles delegates without detaching presentation bindings")
     }
 }
 
+TEST_CASE(
+    "ListView retargets active transitions when its cell geometry changes")
+{
+    runtime host_runtime;
+    vector_model<int> model{{1, 2, 3}};
+    auto view = make_ptr<list_view<int>>();
+    view->width = 100;
+    view->height = 300;
+    view->set_delegate<item>([](item&, property<int>&, property<int>&) {});
+    view->set_model(model);
+    auto original = view->children().front();
+    auto transition = make_ptr<circle::transition>();
+    transition->animate(&item::y, {}, {}, 100);
+    view->displaced = transition;
+    model.insert(0, 10);
+    host_runtime.advance(std::chrono::milliseconds{50});
+    view->width = 150;
+    view->cell_size = 60;
+    REQUIRE(*original->width == 150);
+    host_runtime.advance(std::chrono::milliseconds{100});
+    REQUIRE(*original->y == Approx(60));
+}
+
 TEST_CASE("ListView add and displaced transitions preserve delegate identity")
 {
     runtime host_runtime;
