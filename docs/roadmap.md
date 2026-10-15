@@ -1,4 +1,4 @@
-# Circle engine roadmap
+# Missing features and roadmap
 
 ## Direction
 
@@ -18,8 +18,84 @@ features. Qt Quick compatibility updates include text naming/alignment/fitting,
 button and MouseArea gestures, popup close/dim and numeric transitions, standard
 dialog buttons, GridLayout, attached tooltips/scroll indicators and native SkSL
 and compatibility effects. Window borderless and SDL draggable-region APIs are
-also available. Consult [the coverage inventory](qml-usage-coverage-plan.md)
-and [remaining compatibility gaps](qml-port-remaining-gaps.md) for current status.
+also available. See the [QML coverage inventory](qml-guide.md#coverage-inventory) for member-level
+compatibility and the [user guide](user-guide.md) for supported native APIs.
+
+
+## Current gaps at a glance
+
+This section distinguishes missing work from native alternatives. More detail
+about a partial Qt contract belongs in the [QML guide](qml-guide.md), not in a
+second implementation log.
+
+| Category | Still missing or incomplete |
+| --- | --- |
+| Existing visual APIs | MouseEvent flags and full MouseArea filtering/propagation; image async/cache/status/progress; shaped/rich text; editor validators, masks, overwrite and cursor delegates. |
+| Existing control APIs | CheckBox tristate; Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar position/attached metadata; full DialogButtonBox Container surface. |
+| Existing view/window APIs | ListView current item/highlight/sections/navigation and broader transitions; StackView targeted navigation/attached state/transitions; positioner RTL/alignment/transitions and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
+| Missing components | ButtonGroup, a shared Container for TabBar, validators/input-method abstraction, AnchorAnimation and further value interpolators such as ColorAnimation. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
+| Missing mechanisms | Accessibility, complete focus traversal/scopes, async resource service, localization catalogs, full Unicode shaping/bidi/graphemes, multi-pointer routing, diagnostics and broader host/platform services. |
+| Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |
+
+### Already available — not backlog
+
+Do not re-add these as missing: Grid/Flow, size-negotiating linear/GridLayout,
+native Component/Loader factories, StackView core lifecycle, attached ToolTip
+and ScrollIndicator, numeric Behavior, sequential/parallel groups and typed
+PropertyAction, Popup/ListView numeric transitions, Dialog standard buttons,
+native SkSL ShaderEffect, ConicalGradient/DropShadow/OpacityMask, borderless
+windows and SDL draggable-region hit tests. Their subsets are documented, not
+claims of complete Qt coverage.
+
+### Deliberate policy and temporary substitutes
+
+- State/PropertyChanges/AnchorChanges interpretation is not planned for the
+  current native model. Bind desired values explicitly; anchor topology changes
+  still need explicit configuration. Binding restoration, transactions, wildcard
+  matching and anchor rollback are not supplied.
+- Translation bindings are a temporary application workaround. Catalogs,
+  language selection, plural rules/extraction and built-in translated messages
+  remain planned, not implemented.
+- Scale/OpacityAnimator are not separate types by design. NumberAnimation
+  publishes reactive values on the owner thread, not independently on a render
+  thread. It is a visual substitute with different observation/pacing semantics.
+- Loader is optional. Its asynchronous flag defers owner-thread construction,
+  not resource loading or worker incubation.
+- Material is not a missing widget: a per-scene palette/motion theme exists,
+  while a Material style/attached API and global style system do not.
+- Qt .qsb, custom vertex shaders and foreign GPU backends are deferred
+  integrations, not prerequisites for native ShaderEffect.
+
+See [native QML substitutes](qml-guide.md#native-substitutes-for-qml-mechanisms)
+for binding examples and the limits of these alternatives.
+
+## Foundations and unresolved decisions
+
+Before completing dependent public APIs, resolve:
+
+1. **Observable read-only values.** A number of states still use writable
+   `property<T>`; const observable references are already used elsewhere, but a
+   shared view/private-writer abstraction is missing.
+2. **Requested versus active focus.** Define scopes, adoption/restoration,
+   traversal and popup focus defaults before removing provisional take_focus.
+3. **Ownership of replaceable subcontrols.** Dialog owns defaults and observes
+   custom parts. Define an equally explicit contract for other replacements.
+   Tracking_ptr alone never defines ownership.
+4. **ButtonGroup and Container.** Keep provisional radio grouping until
+   ButtonGroup exists. Container belongs under TabBar, not owned-LIFO StackView.
+5. **Diagnostics.** CIRCLE_UB is currently ineffective; invalid anchors and
+   binding cycles lack deterministic reporting. Timer.running is writable but
+   start/stop own scheduling; normalize that control/state contract.
+6. **Property shape inconsistencies.** Image source dimensions and some control
+   derived states remain writable; font is not `property<font>`; Flow cannot
+   reliably distinguish explicit size from implicit-size fallback.
+7. **Scheduling and scale.** Optional native vsync pacing is first-window
+   oriented; large Repeater insertion can repeatedly scan siblings. Measure
+   these independently from deferred layout batching.
+8. **Overlay contracts.** Nested/concurrent popup focus restoration and the
+   full content/action replacement model need coverage before being frozen.
+
+The phases below give dependency order and exit criteria, not promised dates.
 
 ## Phase 0 — Establish a release-quality baseline
 
@@ -34,9 +110,9 @@ and [remaining compatibility gaps](qml-port-remaining-gaps.md) for current statu
 4. Add small performance baselines for scene traversal, layout/polish, text
    layout, large text editing, image decode and layer/effect rendering. Record
    budgets rather than relying on informal visual checks.
-5. Reconcile stale architecture statements with implemented layouts, text
-   controls and external hosting, then make the coverage document the single
-   inventory of supported and partial APIs.
+5. Documentation is now split into user guide, contributor architecture, QML
+   migration/coverage and this roadmap. Keep those contracts synchronized with
+   implementation and tests; keep past implementation journals in history.
 
 Exit criterion: every supported platform configuration has a repeatable build
 and smoke path, sanitizer failures block changes, exported ABI is intentional,
@@ -169,7 +245,7 @@ leaking registrations; state-dependent values stay declarative through bindings.
 Exit criterion: touch-oriented interfaces and native data transfer work without
 special cases in controls or host adapters.
 
-## Deferred until driven by a concrete consumer
+## Deferred integrations
 
 - Qt `.qsb` and custom vertex-shader compatibility beyond the implemented
   native SkSL `shader_effect` contract.

@@ -1,16 +1,22 @@
 # AGENTS.md
 
-Circle is a C++17 2D UI library (Skia + SDL3) with an API modeled on Qt Quick/QML — see
+Circle is a C++ 2D UI library (Skia + SDL3) with an API modeled on Qt Quick/QML — see
 [README.md](README.md) for the project overview and [docs/architecture.md](docs/architecture.md)
-for the full architecture reference.
+for contributor architecture. Application usage is in [docs/user-guide.md](docs/user-guide.md),
+QML comparisons in [docs/qml-guide.md](docs/qml-guide.md), and missing features/plans in
+[docs/roadmap.md](docs/roadmap.md).
 
 ## Subsystem guidance
 
 Use the relevant `circle-*` skill from [`.agents/skills/`](.agents/skills/) whenever its
 description matches the task. Consult [docs/architecture.md](docs/architecture.md) for
-cross-cutting design, known inconsistencies, and missing features.
+cross-cutting design, and [docs/roadmap.md](docs/roadmap.md) for unresolved decisions and gaps.
+Skills route to documentation rather than maintaining duplicate architecture descriptions.
 
 ## Build
+
+The current public target requires a C++20-capable compiler because of its
+reactive dependency; Circle implementation style remains C++17-compatible.
 
 Skia is not fetched automatically and must be built once:
 
@@ -63,8 +69,8 @@ The display-dependent GPU integration test (`circle-gpu-test`) is opt-in: config
 - Naming mirrors Qt Quick/QML member names translated to `snake_case` (types, properties,
   signals). If you're adding or renaming a public control/item member, check whether Qt Quick
   already has that member and match its name/type/default/mutability/signal-signature — see the
-  "QML API compatibility" section of docs/architecture.md before inventing a new name, and check
-  its "unresolved design decisions" list before assuming a known gap is free to fill in casually.
+  "API compatibility rules" section of docs/qml-guide.md before inventing a new name, and check
+  "Foundations and unresolved decisions" in docs/roadmap.md before filling a known gap casually.
 - Commit messages in this repo are short, imperative, unprefixed subject lines (`git log
   --oneline` for examples) — not Conventional Commits style.
 

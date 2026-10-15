@@ -2,7 +2,7 @@
 // panels/shadows - four self-contained scenes selectable with a TabBar
 // instead of separate command-line flags. `--snapshot <path>` still renders
 // the default (first) tab offscreen and writes it to a PNG, which
-// docs/gpu-rendering.md uses to compare the GPU and raster backends.
+// docs/user-guide.md describes for comparing GPU and raster output.
 #include <circle/application.hpp>
 #include <circle/behavior.hpp>
 #include <circle/controls/tab_bar.hpp>

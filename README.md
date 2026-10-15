@@ -12,15 +12,14 @@ The Modern C++ 2D UI renderer
 
 ## Documentation
 
-- [Architecture](docs/architecture.md)
-- [QML API coverage](docs/qml-usage-coverage-plan.md)
-- [QML compatibility gaps](docs/qml-port-remaining-gaps.md)
-- [Effects and native SkSL shaders](docs/effects.md)
-- [Animation groups and PropertyAction](docs/animations.md)
-- [Behavior for property and binding changes](docs/behavior.md)
-- [Native state and translation bindings](docs/qml-native-patterns.md)
+- [User guide: setup, imperative API, DSL and components](docs/user-guide.md)
+- [Architecture: contributor contracts and implementation](docs/architecture.md)
+- [Circle for QML developers: similarities, differences and coverage](docs/qml-guide.md)
+- [Missing features and roadmap](docs/roadmap.md)
 - [Interactive API showcase in the demo](examples/demo/README.md)
 - [Integrating Circle with an external framework](docs/external-framework-integration.md)
+- [Release notes](docs/release-notes.md)
+- [Historical implementation plans](docs/history/README.md)
 
 ## Rendering Backend
 
@@ -33,7 +32,8 @@ This project uses **Skia** for rendering, providing:
 SDL3 is used for:
 - Window creation and management
 - Event handling (keyboard, mouse, etc.)
-- Timer management
+
+Timers and animation scheduling belong to Circle's platform-neutral runtime.
 
 ## Building and installing
 

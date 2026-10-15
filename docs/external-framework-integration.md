@@ -1,9 +1,17 @@
 # Integrating Circle with an external framework
 
+This is the advanced hosting companion to the [user guide](user-guide.md).
+For contributor internals, see [Architecture](architecture.md); unsupported
+integrations and future work are tracked in [Roadmap](roadmap.md).
+
 For a frame-driven native OpenGL/OpenGL ES host, the recommended API is one
 `circle::embedded_view` owned by each plugin view. The host keeps ownership of
 the window, current context, event loop, framebuffer and presentation. It does
 not create or schedule any Circle object.
+
+Retain the owning ptr returned by make_content(). Use view.invoke(...) for
+additional user construction/configuration that relies on an active runtime;
+facade lifecycle and input calls activate their own view runtime automatically.
 
 The complete facade-first reference is
 [`examples/external-sdl-host`](../examples/external-sdl-host/README.md). SDL is
@@ -154,13 +162,16 @@ Borrowed WebGL contexts, Vulkan, Metal and Direct3D are not supported.
 
 ## 1. Create the runtime and scene
 
-Create exactly one runtime on the thread that will mutate, feed and render the
-Circle object graph. It initializes Circle fonts, timers and the manual
+Create a runtime for each independently owned Circle object graph on the thread
+that will mutate, feed and render it. Multiple runtimes may coexist on that
+thread; runtime_activation temporarily selects one for compatibility constructors.
+It initializes Circle fonts, timers and the manual
 animation driver, but it does not initialize SDL and does not own a native
 event loop.
 
 ```cpp
 circle::runtime runtime;
+circle::runtime_activation activation{runtime};
 circle::scene scene{runtime, logical_width, logical_height};
 ```
 
@@ -458,7 +469,8 @@ SPI and is not the supported way to adopt another GPU backend. Use
 
 Current deliberate limits:
 
-- one runtime/object graph per thread;
+- each object graph belongs to one runtime; multiple isolated runtimes may share
+  a thread, with runtime_activation selecting constructor context;
 - single-threaded mutation, input, rendering and GPU destruction;
 - one active pointer sequence per scene; simultaneous multi-touch is rejected;
 - Circle does not create the host frame callback, wake primitive or presentation

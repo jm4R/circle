@@ -1,0 +1,306 @@
+# Circle for QML developers
+
+Circle borrows Qt Quick's component vocabulary and reactive approach, not its
+document engine. Write native C++ using the [imperative API or DSL](user-guide.md).
+The tables below describe useful equivalents and limits, not source compatibility
+or a promise that every Qt member is implemented. See [Roadmap](roadmap.md) for
+missing features and dependency order; see [Architecture](architecture.md) only
+when changing library internals.
+
+## Start with the native model
+
+| QML concept | Circle idiom | Important difference |
+| --- | --- | --- |
+| QML document/imports | C++ types/headers and COMPONENT | No parser, imports, JavaScript engine or meta-object lookup. |
+| Declarative property expression | `property<T>`, BIND, BIND_EQ | List dependencies explicitly; use typed C++ values. |
+| Signal handler / Connections | signal::connect or += | Manage callback lifetime; scoped_connection gives RAII disconnection. |
+| Parent-owned child | `add<T>()` | Attaching an existing tracking pointer does not transfer ownership. |
+| id | Local tracking pointer or public DECLARE child | A C++ name, not a runtime identifier registry. |
+| Component/Loader | Types/lambda factories, optional component/loader | No QML URL loading or background incubation. |
+| ListModel/roles | `list_model<T>`/`vector_model<T>` | Rows are typed values, not dynamic role dictionaries. |
+| State-selected values | One explicit binding per target | No automatic change rollback or state-transition matcher. |
+| qsTr and catalogs | Application-owned language bindings temporarily | Library localization is planned, not available. |
+| ShaderEffect | Local SkSL fragment file | No Qt .qsb or custom vertex stage. |
+
+Public editor positions use UTF-16 code units even though strings remain UTF-8.
+Property assignment removes an existing binding; Behavior preserves bindings
+while publishing animation samples. Shape paths and gradients are typed values,
+not QML object lists. COMPONENT inheritance is supported; BODY must name its
+own explicit component type, and inherited child declarations can be reused.
+
+## API compatibility rules
+
+For an implemented Qt Quick member, match the Qt 6 QML name translated to
+snake_case, type, default, mutability, signal signature and user-versus-programmatic
+emission. A smaller subset is acceptable; a differently named helper is not a
+replacement for an existing Qt member. Clearly label native extensions.
+
+Examples: TextField.text, AbstractButton.toggled() without payload and emitted
+only on interactive changes, SpinBox.value_modified() without payload,
+MenuItem.triggered() rather than a menu-index activation signal, and ToolTip's
+signed delay/timeout with defaults 0/-1.
+
+Text is exposed as the text alias of text_item so it can have a text member.
+The older value member refers to the same property. Flow similarly aliases
+flow_item to permit its flow property. ListView.add becomes add_transition to
+preserve inherited item::`add<T>()` and declarative child construction.
+Dialog button constants open_button/close_button/reset_button avoid method/signal
+collisions. These are explicit C++ adaptations, not arbitrary API renamings.
+
+### Signals that share a name with a property
+
+C++ cannot declare two members with the same name, so a QML signal named like
+a property of the same type needs a native rule. Circle applies two rules, in
+this order, and only where such a collision exists; every other signal keeps
+its QML name:
+
+1. **A signal equivalent to a property change is not added.** When the QML
+   signal is emitted exactly when a property changes (to a known value), the
+   property's `value_changed()` already is that signal, so no separate member
+   exists. The same holds for every QML `<name>Changed` notification signal: it
+   is always `<name>.value_changed()`.
+2. **Any other colliding signal gets the `_changed` suffix.** When the signal
+   carries information the property change does not (a payload, an
+   accept/ignore decision, or emission at a different moment), the property
+   keeps the QML name and the signal is named `<name>_changed`. Because of
+   rule 1, a `<name>_changed` member therefore always stands for the colliding
+   QML signal `<name>(...)`, never for the `<name>Changed` notification.
+
+| QML member | Circle | Rule |
+|---|---|---|
+| `Popup.opened` property + `opened()` | `popup::opened` and `opened.value_changed()` (true) | 1: `opened()` is emitted when `opened` becomes true; the former `popup::shown` signal was removed |
+| `AbstractButton.pressed` property + `pressed()` | `pressed` and `pressed.value_changed()` (true) | 1: the read-only `pressed` only changes on interactive presses |
+| `TapHandler.tapCount` + `tapCountChanged()` | `tap_handler::tap_count.value_changed()` | 1: the former `tap_count_changed` signal was removed |
+| `MouseArea.pressed` property + `pressed(MouseEvent)` | `mouse_area::pressed` and `pressed_changed(mouse_event&)` | 2: the signal carries the event and its `accepted` flag |
+
+`popup::closed` is emitted after the exit transition, while the read-only
+`opened` becomes false when closing starts. The native `transition` uses typed
+item-property targets and parallel numeric animations; it is reusable across
+popup and ListView instances, not a state/PropertyChanges system.
+
+### Native extensions and provisional APIs
+
+PasswordField, the generic Separator and floating-point DoubleSpinBox are native
+extensions rather than Qt Quick Controls types. Positioned tooltip helpers,
+TabBar.activated(index), MenuItem.shortcut and radio group strings are provisional
+helpers. Native borderless/system-move helpers do not implement Window.flags.
+
+Do not remove useful provisional APIs before their replacements exist.
+Read-only reactive views, requested/active focus, ButtonGroup, Container for
+TabBar and replaceable-subcontrol ownership require foundational decisions;
+their current status is in [Roadmap](roadmap.md#foundations-and-unresolved-decisions).
+StackView intentionally has its own owned-page lifecycle, not a Container base.
+
+## Behavioral differences to account for
+
+- Scale/opacity animations publish intermediate reactive values on the runtime
+  owner thread. They give the visual effect of ScaleAnimator/OpacityAnimator,
+  but not Qt Animator's independent render-thread scene-graph updates. A blocked
+  owner thread stops progress.
+- Loader asynchronous creation means deferred polish on that same thread.
+  Native factories/owners are sufficient without Loader; its existence is a
+  convenience, not a requirement for dynamic UI.
+- Positioners arrange own-sized children; layouts negotiate size. Do not mix
+  anchors with layout-managed geometry. Non-fill children keep preferred size
+  even when they overflow a smaller cell.
+- Image tiling stays within item bounds; crop/pad can overflow unless clip is set.
+  Image uses fixed nearest-neighbor sampling rather than a public smooth property.
+  Loading is synchronous.
+- Opacity zero preserves input. Non-layered overlapping children receive opacity
+  individually; layer.enabled gives subtree group opacity.
+- Popup release-outside close policies require modal capture. Opened becomes
+  false at closing start; closed follows exit playback.
+- Transition references and custom Dialog parts do not transfer ownership.
+  Retain external ptr owners. Popup/ListView transitions preserve bindings,
+  take precedence over Behavior and restore temporary opacity/scale.
+- The host boundary normalizes mouse/touch/pen but accepts one active pointer
+  sequence per scene. That is not complete Qt multi-point handler support.
+- Wayland title-bar movement needs set_system_move_hit_test installed before
+  input. A later direct start_system_move cannot supply the compositor serial.
+- Skia effects preserve API intent, not pixel-identical Qt blur kernels.
+  Prefer MultiEffect for combined effects; Qt5Compat-shaped adapters are available
+  for selected effects still present in Qt 6.
+
+## Native substitutes for QML mechanisms
+
+### States: explicit bindings
+
+For the current Circle application model, QML State/PropertyChanges is treated
+as syntax sugar over reactive properties. Do not introduce a state interpreter
+just to select colors, assets, visibility, opacity or sizes. Express the desired
+value for every case in one binding, with explicit priority for overlapping
+conditions:
+
+```cpp
+circle::property<bool> live{true};
+circle::property<bool> pressed{false};
+circle::property<bool> hovered{false};
+
+panel->visible = BIND_EQ(live);
+panel->opacity = BIND((pressed, p), (hovered, h),
+                      p ? 0.6f : (h ? 1.0f : 0.8f));
+```
+
+The source properties must outlive their bindings. Configure an
+[Behavior](user-guide.md#behavior) on a numeric target if its binding changes
+should animate, or use [explicit animation groups](user-guide.md#numeric-and-grouped-playback) for an
+ordered operation. Popup/ListView native transitions remain available for their
+specific entry/exit and delegate use cases.
+
+No standalone State, PropertyChanges, AnchorChanges or state-matching Transition
+engine is implemented in this delivery, by design. A binding computes the
+current desired value; it does not reproduce Qt's automatic restoration of
+overwritten bindings, transactional multi-property state application, anchor
+rollback or wildcard transition matching. Geometry can usually be expressed
+through numeric bindings; changes to anchor topology still need explicit native
+anchor configuration rather than pretending they are ordinary value bindings.
+
+### Translations: temporary application bindings
+
+Circle does not yet implement `tr`/`qsTr`, translation catalogs or a library
+language-selection service. A translation mechanism is planned for future work;
+none is implemented in this delivery. Until then, application-owned bindings can
+select translated strings and update them when the language changes:
+
+```cpp
+circle::property<std::string> language{"pl"};
+label->text = BIND((language, lang),
+                   lang == "pl" ? std::string{"Zapisz"}
+                                : std::string{"Save"});
+```
+
+Keep the language property alive for as long as the text binding. For a larger
+application, the binding can call its own dictionary lookup; include a reactive
+catalog/revision dependency if dictionary contents may change without changing
+the language. This is an application workaround, not a built-in translation
+catalog API. Plurals, extraction tooling, locale formatting, fallback rules and
+built-in control messages are not supplied by it. Built-in Circle button/menu
+strings remain English until a library localization mechanism exists.
+
+## Coverage inventory
+
+### QtQuick and QtQml
+
+| QML type | Circle equivalent | Status and important gap |
+|---|---|---|
+| Item | `item` | **partial**: core tree, geometry, anchors, focus, transforms and layer exist; many attached and read-only Qt properties do not. |
+| Rectangle | `rectangle` | **ready** for the used visual primitive subset. |
+| Image | `image` | **partial**: all seven fill modes, alignment and read-only painted sizes exist; loading remains synchronous, without the full async/cache/status API. |
+| BorderImage | `border_image` | **partial**: nine-slice source, per-axis `stretch`/`repeat`/`round` tiling and synchronous loading exist; async/cache/mirror/status/progress do not, matching `image`'s gaps. |
+| Text | `text` (alias of `text_item`) | **partial**: `text`, alignment, fitting/minimum sizes, styles and Unicode capitalization exist; `value` is a compatibility alias. Rich text and the full shaped text stack remain outside this subset. |
+| TextInput | `text_input` | **partial**: QML member names and UTF-16 positions, selection, mouse/word selection, clipboard, undo, all echo modes, maximum length, alignment, padding, auto-scroll and the `accepted`/`editing_finished`/`text_edited` signals exist; validators, input masks, `wrap_mode`, overwrite mode and cursor delegates do not. |
+| TextEdit | `text_edit` | **partial**: plain-text multi-line editing shares the TextInput editing model and adds the four wrap modes, tab stops, line navigation, `line_count`, `select_by_keyboard` and `append()`; rich text, `text_margin`, overwrite mode, cursor delegates and `TextEdit.flickable` do not exist. |
+| MouseArea | `mouse_area` | **partial**: press/click/release/hold/double-click/motion payloads, wheel, cancellation and the drag group exist; accepted-button masks and the full QML propagation/hover API remain incomplete. |
+| Flickable | `flickable` | **partial**: scrolling and clipping exist; bounds behavior, velocity/flick physics and transform-correct deltas remain gaps. |
+| Row, Column | `row`, `column` | **partial**: basic positioning works; zero-sized children still enter the spacing chain, and transition/RTL APIs are missing. |
+| Grid | `grid` | **partial**: Qt 6 row/column flow, spacing and geometry behavior exist; alignment, RTL and positioner transitions remain. |
+| Flow | `flow` | **partial**: Qt 6 flow direction, wrapping, spacing and padding exist; RTL and positioner transitions remain. |
+| Repeater | `repeater<T>` / `CHILDREN` | **ready** as a typed native equivalent. |
+| Loader | `loader`, or `ptr<item>` and ordinary C++ control flow | **partial**: the added native factory adapter owns/replaces items, exposes status/progress and defers asynchronous creation to polish. No QML URL loading, interpreter or worker-thread incubation; a wrapper is not required for native dynamic construction. |
+| Timer | `timer` | **ready** for the ordinary timer subset. |
+| ListView | `list_view<T>` | **partial**: typed model, delegate recycling, two orientations and native `add_transition`/`displaced` transitions exist; highlight, sections, current item and broader view API do not. |
+| ListModel, ListElement | `list_model<T>`, `vector_model<T>` | **ready** as typed native model/row values; no runtime declarative `ListElement` object. |
+| Gradient, GradientStop | `gradient`, `gradient_stop` | **ready** as value types for linear rectangle gradients; object-list mutation API is not QML-shaped. |
+| Component | `COMPONENT` macros, C++ types/lambdas, `component` factory | **ready** as native construction; `component` is an optional owned-item factory used by `loader`, not a QML document/compiler. |
+| Connections | `signal::connect` | **ready** as the native C++ mechanism; no standalone compatibility type. |
+| QtObject | `object` | **ready** as the non-visual base object. |
+| qsTr / tr / translation catalogs | application language/dictionary bindings | **partial** temporary native workaround; library catalogs, language switching service and built-in localization are planned, not implemented. |
+| Keys | `item::key_pressed`, `key_released` | **partial**: basic focused-key routing exists; attached priority/forwarding API does not. |
+| Font | `font` | **ready** as a value object for the supported text stack. |
+| Easing | `easing_curve`, `easing` | **ready** for current number animation curves. |
+| Animation, NumberAnimation | `animation`, `number_animation` | **partial**: common playback/ownership interface and numeric animation exist; paused/direction/current-time and general property lookup are not supplied. |
+| Behavior | `object::behavior_on()` / `behavior` | **ready** for numeric `property<unit>` changes and bindings with an owned `number_animation`; arbitrary property types/animation groups are not supported. |
+| SequentialAnimation, ParallelAnimation | `sequential_animation`, `parallel_animation` | **ready** for native owned/nested groups, loops, cancellation and time propagation; see the [animation guide](user-guide.md#numeric-and-grouped-playback) for the implemented subset. |
+| PropertyAction | `property_action<T>` | **ready** for immediate typed assignments in groups or standalone. |
+| AnchorAnimation | none | **missing**; outside the current implemented animation subset. |
+| OpacityAnimator, ScaleAnimator | `number_animation` on opacity/scale | **partial** deliberate substitute: intermediate reactive values update on the owner thread, not Qt's render-thread-only Animator semantics. Separate types are not implemented by design. |
+| State, PropertyChanges, AnchorChanges | explicit native bindings/control flow | **partial** native equivalent by choice: value selection is covered; automatic state restoration, transactional changes and anchor rollback are not implemented. |
+| Transition | `transition` | **partial**: typed numeric targets and parallel playback for Popup/ListView exist; no QML state matching or reversible changes. Native animation groups are separate, not children of this transition adapter. |
+| ShaderEffect | `shader_effect` | **partial**: native SkSL fragment shaders, reactive uniforms and texture inputs work on raster/Ganesh; no Qt `.qsb` packages or custom vertex shaders. |
+| Shortcut | `shortcut` | **partial**: window/application contexts, text chords, alternatives, auto-repeat and ambiguity work; StandardKey, multi-stroke sequences and native text translation are missing. |
+| TapHandler | `tap_handler` | **partial**: passive/exclusive gesture policies, mouse button and modifier filters, point/press/tap state, multi-tap and long press work; device filters, per-frame `time_held` and `exclusive_signals` are missing. |
+| DragHandler | `drag_handler` | **partial**: single-point threshold recognition, exclusive grabbing, target/null translations, axis constraints and snap modes work; multi-point/device filters and velocity remain missing. Attached `Drag` and `DropArea` exist as separate data-transfer APIs, including incoming external drops. |
+
+### QtQuick.Controls
+
+| QML type | Circle equivalent | Status and important gap |
+|---|---|---|
+| Control | `control` | **partial**: theme and interaction state exist; derived-state mutability, focus and replaceable-subcontrol contracts remain incomplete. |
+| AbstractButton, Button | `abstract_button`, `button` | **partial**: release/cancel/hold signals and inherited `focus_reason` exist; full button-group and remaining control contracts are not complete. |
+| Label | `label` | **ready** for the supported text and themed-label subset, including the `text` property. |
+| Popup | `popup` | **partial**: overlay, modality, focus restoration, close policy, dim and numeric enter/exit transitions exist; requested versus active focus remains unresolved. |
+| Dialog, DialogButtonBox | `dialog`, `dialog_button_box` | **partial**: standard buttons/roles, result codes and replaceable header/footer/content exist; the full button-box Container API does not. |
+| ToolTip | `tool_tip`, `item::attached<tool_tip_attached>()` | **ready** for text, delay, timeout, visible and show/hide, backed by a shared per-scene popup. |
+| ProgressBar | `progress_bar` | **partial**: determinate and animated indeterminate modes plus read-only logical/visual positions work; inherited RTL mirroring is missing. |
+| ScrollIndicator | `scroll_indicator`, `item::attached<scroll_indicator_attached>()` | **ready** for the standalone control and attached horizontal/vertical Flickable bindings with movement activity. |
+| SpinBox | `spin_box` | **partial** integer subset; `double_spin_box` is a Circle floating-point extension, not a Qt Quick Controls DoubleSpinBox type. |
+| Overlay | `window::overlay` | **ready** as the native per-window overlay target; no attached singleton wrapper. |
+| TabBar | `tab_bar` | **partial** pending the common container model and QML position/attached metadata. |
+| StackView | `stack_view` | **partial**: native owned push/pop/replace/clear/get, current item, depth, empty state and focus transfer exist; targeted navigation, attached metadata and transitions are missing. |
+
+### QtQuick.Layouts
+
+| QML type | Circle equivalent | Status and important gap |
+|---|---|---|
+| Layout | `item::layout()` / `layout_attached` | **ready** for minimum/preferred/maximum/fill/alignment/margin/stretch hints and grid placement/span metadata consumed by the corresponding layouts. |
+| RowLayout, ColumnLayout | `row_layout`, `column_layout` | **ready** for linear size negotiation, margins, alignment, stretch factors, RTL and uniform cells. |
+| GridLayout | `grid_layout` | **ready** for automatic/explicit placement, spans, size negotiation, spacing, alignment, RTL and uniform cell widths/heights. |
+
+### QtQuick.Window
+
+| QML type | Circle equivalent | Status and important gap |
+|---|---|---|
+| Window | `window` | **partial**: rendering, dimensions, focus, DPR, themes and native system-move requests exist. Borderless creation/change and SDL draggable-region hit-tests are native extensions; Wayland uses the latter, not direct `start_system_move`. Visibility/state/screen selection and Qt's full flags API remain smaller. |
+| Screen | `window::screen` / `screen` | **partial**: observable per-window geometry, usable/virtual desktop, name, orientation and scale exist; hardware identity and physical DPI are unavailable from portable SDL3. |
+
+### Effects and shapes
+
+| QML type | Circle equivalent | Status and important gap |
+|---|---|---|
+| Item.layer / ShaderEffectSource | `item.layer`, `shader_effect_source` | **partial**: live/frozen captures, explicit updates, source bounds/resolution and feedback exist; layer.effect accepts MultiEffect only, without the full Qt texture-format/sampling surface. |
+| MultiEffect | `multi_effect` | **ready** for the documented source/blur/shadow/color/mask subset; Skia kernels are not pixel-identical to Qt. |
+| RectangularShadow | `rectangular_shadow` | **ready** for the source-free rounded-rectangle shadow subset. |
+| Glow | `glow` | **ready** for the supported Qt 5 compatibility semantics. |
+| InnerShadow | `inner_shadow` | **ready**. |
+| RectangularGlow | `rectangular_glow` | **ready**. |
+| DropShadow | `drop_shadow` | **ready** for the implemented Qt5Compat source/radius/color/spread/offset/sample/cache subset. |
+| OpacityMask | `opacity_mask` | **ready** for source, mask_source, invert and cached. |
+| RadialGradient | `radial_gradient` | **ready** for the Qt 5 GraphicalEffects item, including the `source` alpha mask. |
+| ConicalGradient | `conical_gradient` | **ready** for the Qt5Compat gradient item with angle, offsets and optional source-alpha mask; not a ShapePath conical fill. |
+| Shape, ShapePath | `shape`, `shape_path` | **ready**. |
+| PathAngleArc, PathLine | `path_angle_arc`, `path_line` | **ready**. |
+
+### Virtual keyboard
+
+| QML type | Circle equivalent | Status and important gap |
+|---|---|---|
+| InputContext | scene text-input hooks + neutral composition events | **partial**: committed text, preedit text/range and the candidate-area rectangle cross the host boundary. Surrounding-text queries, selection updates and keyboard visibility remain missing. |
+
+### Additional controls and data transfer
+
+| QML type/mechanism | Circle equivalent | Remaining limit |
+| --- | --- | --- |
+| CheckBox | check_box | No check_state/tristate/next_check_state. |
+| RadioButton / ButtonGroup | radio_button with sibling/string grouping | No cross-parent ButtonGroup or full auto_exclusive model. |
+| Switch | switch_control | No thumb dragging or full read-only position API. |
+| Slider | slider | No full live/snap/visual-position API. |
+| ComboBox | combo_box | String-vector model; no editable/model-role/highlight surface. |
+| TextField / TextArea | text_field / text_area | No pressed/released/hold payload signals or replaceable backgrounds. |
+| GroupBox | group_box | Partial label metrics/replacement API. |
+| Menu / MenuItem | menu / menu_item | No complete Action/content replacement model. |
+| ScrollView / ScrollBar | scroll_area / scroll_bar | Native composition, not a complete Qt ScrollView attached API. |
+| Drag / DropArea | attached drag / drop_area | Internal and incoming native string MIME drops; no outgoing platform sessions. |
+| Material attached style | per-scene theme | No Material style/attached singleton; native palette and motion tokens instead. |
+
+## Reading Qt references
+
+Use Qt 6 Quick/Controls documentation when deciding member contracts. Do not
+treat Qt Widgets classes as QML types. GraphicalEffects adapters refer to
+Qt5Compat.GraphicalEffects available in Qt 6, not a promise to implement removed
+Qt 5 modules. Circle has no Qt runtime dependency.
+
+- [Qt Quick](https://doc.qt.io/qt-6/qtquick-qmlmodule.html)
+- [Qt Quick Controls](https://doc.qt.io/qt-6/qtquick-controls-qmlmodule.html)
+- [Qt Quick Layouts](https://doc.qt.io/qt-6/qtquick-layouts-qmlmodule.html)
+- [Qt Quick Effects](https://doc.qt.io/qt-6/qtquick-effects-qmlmodule.html)
+- [Qt 5 Compatibility Graphical Effects](https://doc.qt.io/qt-6/qt5compat-graphicaleffects.html)

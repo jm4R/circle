@@ -1,5 +1,9 @@
 # GUI controls implementation plan
 
+> Historical implementation record, not the current API or build instructions.
+> See the [user guide](../user-guide.md), [architecture](../architecture.md),
+> [QML guide](../qml-guide.md) and [roadmap](../roadmap.md) for current contracts.
+
 ## Goals
 
 Circle's controls should be useful without a separate styling package, keep

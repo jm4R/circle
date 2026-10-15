@@ -1,5 +1,9 @@
 # Embedded rendering redesign plan
 
+> Historical implementation record, not the current API or build instructions.
+> See the [user guide](../user-guide.md), [architecture](../architecture.md),
+> [QML guide](../qml-guide.md) and [roadmap](../roadmap.md) for current contracts.
+
 **Status: implemented.**
 
 This plan extends the existing external-rendering implementation with a

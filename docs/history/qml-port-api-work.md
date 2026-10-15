@@ -1,10 +1,14 @@
 # Qt Quick API compatibility updates
 
+> Historical implementation record, not the current API or build instructions.
+> See the [user guide](../user-guide.md), [architecture](../architecture.md),
+> [QML guide](../qml-guide.md) and [roadmap](../roadmap.md) for current contracts.
+
 Scope: public API compatibility with Qt 6 and native C++ equivalents.
 
 This log describes implemented API updates, not complete Qt/QML compatibility.
-See [current coverage](qml-usage-coverage-plan.md) and
-[remaining compatibility gaps](qml-port-remaining-gaps.md). Loader is an optional
+See [current coverage](../qml-guide.md#coverage-inventory) and
+[remaining compatibility gaps](../roadmap.md). Loader is an optional
 native factory adapter; ordinary C++ ownership also supports dynamic construction.
 The MouseArea payload additions are a subset: Qt 6 MouseEvent.flags is
 still absent; MouseEvent compatibility remains incomplete.
@@ -90,7 +94,7 @@ the DSL inheritance reproducer pass syntax-only compilation.
 The skill validator still cannot run because PyYAML is unavailable; changed
 skill frontmatter/links were reviewed directly. Current compatibility gaps
 are documented in
-[the API inventory](qml-port-remaining-gaps.md).
+[the API inventory](../qml-guide.md#coverage-inventory).
 
 ## Correctness follow-up — 2026-10-15
 

@@ -1,7 +1,12 @@
 # Behavior — ustalenia i plan implementacji
 
+> Historical implementation record, not the current API or build instructions.
+> See the [user guide](../user-guide.md), [architecture](../architecture.md),
+> [QML guide](../qml-guide.md) and [roadmap](../roadmap.md) for current contracts.
+
 Status: plan historyczny; implementacja znajduje się w Circle i osobnym worktree
-`../reactive-cpp-behavior`. Aktualne API i sposób budowania: [behavior.md](behavior.md).
+`../reactive-cpp-behavior`. Aktualne API: [Behavior](../user-guide.md#behavior).
+Aktualny sposób budowania: [instrukcja użytkownika](../user-guide.md#build-and-install).
 Po rozważeniu animatora jako pola zachowano przekazywanie `ptr<number_animation>`,
 aby zachować tożsamość obiektu i nie kopiować ręcznie wybranych pól konfiguracji.
 API zwraca `behavior&`; pierwszy zakres nie zawiera przeciążenia ze wskaźnikiem

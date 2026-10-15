@@ -1,5 +1,9 @@
 # Plan: `text_area` i uporządkowanie komponentów tekstowych
 
+> Historical implementation record, not the current API or build instructions.
+> See the [user guide](../user-guide.md), [architecture](../architecture.md),
+> [QML guide](../qml-guide.md) and [roadmap](../roadmap.md) for current contracts.
+
 Cel: dodać kontrolkę `text_area` odpowiadającą QML `TextArea` (bez wsparcia HTML/rich text)
 oraz usunąć niespójność nazewniczą między istniejącymi komponentami tekstowymi a Qt Quick.
 
@@ -12,16 +16,16 @@ oraz usunąć niespójność nazewniczą między istniejącymi komponentami teks
 | Enter | `editing_finished` | `accepted()` + `editingFinished()` | wstawia nową linię |
 | `wrapMode`, `lineCount`, `contentHeight` | brak | brak | są |
 
-Potwierdza to [qml-usage-coverage-plan.md](qml-usage-coverage-plan.md), gdzie `TextInput` jest
+Potwierdzał to dawny plan pokrycia API (aktualna [tabela](../qml-guide.md#coverage-inventory)), gdzie `TextInput` jest
 zmapowany na `text_edit`. Hierarchia również się rozjeżdża: w Qt `TextField` dziedziczy po
 `TextInput`, a `TextArea` po `TextEdit`. W Circle `text_field` jest `control`, który zawiera
 `text_edit` jako dziecko i synchronizuje z nim tekst w obie strony
-([text_field.cpp](../src/controls/text_field.cpp)).
+([text_field.cpp](../../src/controls/text_field.cpp)).
 
 ### Pozostałe niezgodności `text_edit` względem `TextInput`
 
 1. **`value` zamiast `text`.** Uzasadnienie w punkcie 2 listy „unresolved design decisions” w
-   [architecture.md](architecture.md) jest za szerokie: składowa nie może nazywać się tak jak jej
+   [architecture.md](../architecture.md) jest za szerokie: składowa nie może nazywać się tak jak jej
    własna klasa, więc kolizja dotyczy tylko `text` (a przez dziedziczenie `label`). W
    `text_input`/`text_edit` składowa `text` jest dozwolona, tak jak już jest `text_field::text`.
 2. **`cursor_position`** jest typu `size_t`, a w QML to `int`. Proponowane: `property<int>` jako

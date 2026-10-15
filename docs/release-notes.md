@@ -16,7 +16,8 @@
 
 Scale/opacity use `number_animation`, by design. This publishes intermediate
 reactive values on the owner thread; it is not Qt's render-thread Animator
-semantics. See [animations](animations.md) and [native patterns](qml-native-patterns.md).
+semantics. See [animations](user-guide.md#timing-and-animation) and
+[native patterns](qml-guide.md#native-substitutes-for-qml-mechanisms).
 
 ## Unreleased — QML port API additions
 
@@ -45,8 +46,10 @@ assigned to Popup/ListView tracking references.
 Full state/change interpretation, state-selected transitions, dedicated
 render-thread animators, localization and Material styling remain outside this
 delivery. Groups and typed actions are included by the follow-up above. See
-[the compatibility inventory](qml-port-remaining-gaps.md) and
-[current coverage](qml-usage-coverage-plan.md) for limitations and verification.
+[remaining work](roadmap.md) and
+[current coverage](qml-guide.md#coverage-inventory) for limitations.
+Historical verification is recorded in the
+[implementation journal](history/qml-port-api-work.md).
 
 ## Unreleased — embedded rendering facade
 
