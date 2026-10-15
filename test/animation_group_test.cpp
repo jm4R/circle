@@ -7,6 +7,44 @@
 
 using namespace circle;
 
+TEST_CASE("Zero-loop numeric animations complete without assigning the target",
+          "[animation-group]")
+{
+    runtime host;
+    property<unit> target{12};
+    SECTION("standalone")
+    {
+        number_animation animation{target};
+        animation.to = 50;
+        animation.loops = 0;
+        int finished = 0;
+        animation.finished += [&] { ++finished; };
+        animation.start();
+        REQUIRE_FALSE(animation.running);
+        REQUIRE(finished == 1);
+    }
+    SECTION("sequential child")
+    {
+        sequential_animation group;
+        auto skipped = group.add<number_animation>(target);
+        skipped->loops = 0;
+        skipped->to = 50;
+        auto next = group.add<number_animation>(target);
+        next->to = 22;
+        next->duration = 100;
+        group.start();
+        REQUIRE(next->running);
+        REQUIRE(*target == 12);
+        host.advance(std::chrono::milliseconds{100});
+        REQUIRE(*target == 22);
+        REQUIRE_FALSE(group.running);
+        return;
+    }
+    host.advance(std::chrono::milliseconds{100});
+    REQUIRE(*target == 12);
+    REQUIRE_FALSE(host.animation_driver().running());
+}
+
 namespace {
 tracking_ptr<number_animation> add_number(animation_group& group,
                                           property<unit>& target, unit to,

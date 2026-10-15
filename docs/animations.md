@@ -47,7 +47,9 @@ Sequential playback carries a tick's unused time into the next child. Parallel
 playback supplies the same delta to each child and waits for the longest one.
 Finite/infinite child and group loops are supported. Zero-time group iterations
 are bounded to one repetition per tick to avoid spinning on an infinite action
-sequence; an empty group finishes immediately. Group loops=0 skips playback.
+sequence; an empty group finishes immediately. Setting loops=0 skips playback,
+including for standalone and grouped numeric animations; completion is immediate
+and the target is not assigned.
 
 Destroying a target or stopping a child cancels its group on the next advancement;
 group stop propagates to running descendants. Completion/sample callbacks may

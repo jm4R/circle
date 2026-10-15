@@ -162,6 +162,17 @@ void number_animation::begin()
     s->last = *to;
     s->elapsed = 0;
     s->loop = 0;
+    if (*loops == 0)
+    {
+        const auto generation = s->generation;
+        running = false;
+        if (s->owner && s->generation == generation + 1 && !*s->owner->running)
+        {
+            s->owner->completed_ = true;
+            s->owner->finished();
+        }
+        return;
+    }
     if (managed_)
     {
         return;
@@ -249,7 +260,7 @@ std::int64_t number_animation::total_time() const
 {
     return *loops < 0
                ? std::numeric_limits<std::int64_t>::max()
-               : std::int64_t(std::max(1, *duration)) * std::max(1, *loops);
+               : std::int64_t(std::max(1, *duration)) * std::max(0, *loops);
 }
 
 std::int64_t number_animation::remaining_time() const
@@ -260,7 +271,7 @@ std::int64_t number_animation::remaining_time() const
     }
     return std::max<std::int64_t>(
         0, std::int64_t(std::max(1, *duration)) *
-                   std::max(0, std::max(1, *loops) - state_->loop) -
+                   std::max(0, std::max(0, *loops) - state_->loop) -
                state_->elapsed);
 }
 
