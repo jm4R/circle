@@ -21,6 +21,49 @@
 
 using namespace circle;
 
+TEST_CASE("MouseArea composed gestures require an accepting handler",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{100, 100};
+    auto area = view.content_item->add<mouse_area>();
+    area->width = area->height = 100;
+    int clicks = 0, presses = 0, releases = 0;
+    area->clicked += [&](mouse_event&) { ++clicks; };
+    area->pressed_changed += [&](mouse_event&) { ++presses; };
+    area->released += [&](mouse_event&) { ++releases; };
+    SECTION("without handlers") {}
+    SECTION("disconnected handlers")
+    {
+        auto double_click = area->double_clicked.connect([](mouse_event&) {});
+        auto hold = area->press_and_hold.connect([](mouse_event&) {});
+        double_click.disconnect();
+        hold.disconnect();
+    }
+    SECTION("rejected gestures")
+    {
+        area->double_clicked += [](mouse_event& ev) { ev.accepted = false; };
+        area->press_and_hold += [](mouse_event& ev) { ev.accepted = false; };
+    }
+    pointer_event pointer;
+    pointer.position = {20, 20};
+    pointer.button = mouse_button::left;
+    for (int count : {1, 2})
+    {
+        pointer.click_count = count;
+        pointer.type = pointer_event_type::press;
+        pointer.buttons = mouse_buttons::left;
+        view.send_pointer_event(pointer);
+        host_runtime.advance(std::chrono::milliseconds{800});
+        pointer.type = pointer_event_type::release;
+        pointer.buttons = mouse_buttons::none;
+        view.send_pointer_event(pointer);
+    }
+    REQUIRE(clicks == 2);
+    REQUIRE(presses == 2);
+    REQUIRE(releases == 2);
+}
+
 TEST_CASE("Gesture release callbacks may destroy their target",
           "[input][scene]")
 {
@@ -104,9 +147,8 @@ TEST_CASE("MouseArea release hold double click and motion carry local events",
     pointer.buttons = mouse_buttons::none;
     view.send_pointer_event(pointer);
     REQUIRE(releases == 1);
-    REQUIRE(clicks == 1);
+    REQUIRE(clicks == 0);
     REQUIRE(last.was_held);
-    REQUIRE(last.is_click);
     pointer.type = pointer_event_type::press;
     pointer.buttons = mouse_buttons::left;
     pointer.click_count = 2;
@@ -115,8 +157,8 @@ TEST_CASE("MouseArea release hold double click and motion carry local events",
     pointer.type = pointer_event_type::release;
     pointer.buttons = mouse_buttons::none;
     view.send_pointer_event(pointer);
-    REQUIRE(releases == 1);
-    REQUIRE(clicks == 1);
+    REQUIRE(releases == 2);
+    REQUIRE(clicks == 0);
     pointer.type = pointer_event_type::press;
     pointer.buttons = mouse_buttons::left;
     pointer.click_count = 1;

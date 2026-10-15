@@ -57,7 +57,13 @@ void mouse_area::start_hold_timer()
         {
             last_mouse_.was_held = true;
             auto mouse = last_mouse_;
+            mouse.accepted = press_and_hold.connected();
+            auto self = item::tracking_from(this);
             press_and_hold(mouse);
+            if (self)
+            {
+                self->held_ = mouse.accepted;
+            }
         }
     };
     hold_timer_->start();
@@ -223,17 +229,25 @@ void mouse_area::on_event(event& ev)
             return;
         }
         double_click_ = false;
+        held_ = false;
+        auto self = item::tracking_from(this);
+        pressed_changed(mouse);
+        if (!self || !mouse.accepted)
+        {
+            return;
+        }
         if (ev.pointer.click_count == 2)
         {
             mouse.is_click = true;
+            mouse.accepted = double_clicked.connected();
             double_clicked(mouse);
+            if (!self)
+            {
+                return;
+            }
             double_click_ = mouse.accepted;
             mouse.accepted = true;
             mouse.is_click = false;
-        }
-        if (!double_click_)
-        {
-            pressed_changed(mouse);
         }
         if (!mouse.accepted)
         {
@@ -270,12 +284,9 @@ void mouse_area::on_event(event& ev)
         contains_press = false;
         drag.active_ = false;
         auto self = item::tracking_from(this);
-        if (!double_click_)
-        {
-            released(mouse);
-        }
+        released(mouse);
         if (self && self->contains_mouse && !self->dragged_ &&
-            !self->double_click_)
+            !self->double_click_ && !self->held_)
         {
             mouse.is_click = true;
             self->clicked(mouse);

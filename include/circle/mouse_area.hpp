@@ -1,5 +1,6 @@
 #pragma once
 
+#include <circle/detail/connected_signal.hpp>
 #include <circle/item.hpp>
 #include <limits>
 
@@ -50,8 +51,8 @@ public: /*properties*/
     signal<mouse_event&> pressed_changed;
     signal<mouse_event&> clicked;
     signal<mouse_event&> released;
-    signal<mouse_event&> press_and_hold;
-    signal<mouse_event&> double_clicked;
+    detail::connected_signal<mouse_event&> press_and_hold;
+    detail::connected_signal<mouse_event&> double_clicked;
     signal<mouse_event&> position_changed;
     signal<wheel_event&> wheel;
     signal<> canceled;
@@ -74,6 +75,7 @@ private:
     point drag_position(point scene) const;
     bool press_inside_{};
     bool double_click_{};
+    bool held_{};
     bool dragged_{};
     mouse_event last_mouse_;
     point press_position_;
