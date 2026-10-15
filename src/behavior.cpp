@@ -14,6 +14,7 @@ struct behavior::state
     property<unit>* source{};
     scoped_connection moved;
     std::function<void(unit)> override_request;
+    bool detached{};
 };
 
 std::vector<std::weak_ptr<behavior::state>>& behavior::registrations()
@@ -34,7 +35,8 @@ interceptor_handle<unit> behavior::suspend(property<unit>& target,
     for (auto& weak : registrations())
     {
         auto s = weak.lock();
-        if (!s || !s->owner || s->source != &target || !s->publication.valid())
+        if (!s || !s->owner || s->detached || s->source != &target ||
+            !s->publication.valid())
         {
             continue;
         }
@@ -49,10 +51,11 @@ interceptor_handle<unit> behavior::suspend(property<unit>& target,
             return {};
         }
         s->override_request = std::move(requested);
-        resume = [weak] {
-            if (auto s = weak.lock())
+        resume = [s] {
+            s->override_request = {};
+            if (!s->owner || s->detached)
             {
-                s->override_request = {};
+                s->publication.reset();
             }
         };
         return s->publication;
@@ -81,7 +84,7 @@ behavior::behavior(property<unit>& target, ptr<number_animation> animation)
     s->publication = target.intercept(
         [weak = std::weak_ptr<state>{s}](change_request<unit>& request) {
             auto s = weak.lock();
-            if (!s || !s->owner)
+            if (!s)
             {
                 return;
             }
@@ -91,6 +94,10 @@ behavior::behavior(property<unit>& target, ptr<number_animation> animation)
                 request.defer();
                 s->target = goal;
                 notify(goal);
+                return;
+            }
+            if (!s->owner || s->detached)
+            {
                 return;
             }
             if (*s->target == goal)
@@ -172,7 +179,10 @@ behavior::~behavior()
 {
     state_->owner = nullptr;
     ++state_->generation;
-    state_->publication.reset();
+    if (!state_->override_request)
+    {
+        state_->publication.reset();
+    }
     // The animator destructor unregisters silently. Do not emit running
     // changes into a partially destroyed owner.
 }
@@ -183,7 +193,7 @@ const property<unit>& behavior::target_value() const
 }
 bool behavior::attached() const
 {
-    return state_->publication.valid();
+    return !state_->detached && state_->publication.valid();
 }
 
 void behavior::detach()
@@ -192,6 +202,11 @@ void behavior::detach()
     const auto generation = ++s->generation;
     animation_->stop();
     if (!s->owner || s->generation != generation)
+    {
+        return;
+    }
+    s->detached = true;
+    if (s->override_request)
     {
         return;
     }

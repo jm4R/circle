@@ -1,3 +1,4 @@
+#include <circle/behavior.hpp>
 #include <circle/controls/popup.hpp>
 
 #include <catch2/catch.hpp>
@@ -7,6 +8,39 @@
 #include <SDL3/SDL_keycode.h>
 
 using namespace circle;
+
+TEST_CASE("Transitions retain publication when a suspended Behavior is removed")
+{
+    runtime host_runtime;
+    auto value = make_ptr<popup>();
+    property<unit> opacity{.8f};
+    value->opacity = BIND_EQ(opacity);
+    auto controller = std::make_unique<behavior>(value->opacity,
+                                                 make_ptr<number_animation>());
+    auto exit = make_ptr<transition>();
+    exit->animate(&item::opacity, {}, 0, 100);
+    value->exit = exit;
+    value->open();
+    value->close();
+    host_runtime.advance(std::chrono::milliseconds{50});
+    SECTION("destroyed")
+    {
+        controller.reset();
+    }
+    SECTION("detached")
+    {
+        controller->detach();
+        REQUIRE_FALSE(controller->attached());
+    }
+    opacity = .6f;
+    host_runtime.advance(std::chrono::milliseconds{50});
+    REQUIRE_FALSE(value->visible);
+    REQUIRE(*value->opacity == Approx(.6f));
+    opacity = .3f;
+    REQUIRE(*value->opacity == Approx(.3f));
+    REQUIRE_NOTHROW(
+        value->behavior_on(value->opacity, make_ptr<number_animation>()));
+}
 
 TEST_CASE("Popup transitions preserve presentation bindings and Behavior")
 {
