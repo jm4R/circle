@@ -21,4 +21,4 @@ Historical records:
 
 For the current integration procedure, use
 [External framework integration](../external-framework-integration.md).
-For shipped changes, use [Release notes](../release-notes.md).
+For completed changes and remaining work, use [Roadmap](../roadmap.md).

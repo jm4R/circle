@@ -47,6 +47,53 @@ native SkSL ShaderEffect, ConicalGradient/DropShadow/OpacityMask, borderless
 windows and SDL draggable-region hit tests. Their subsets are documented, not
 claims of complete Qt coverage.
 
+### Completed API and integration updates
+
+- **Animations and DSL:** owned/nested sequential and parallel groups share one
+  clock, preserve unused sequential tick time and cancel children on stop or
+  destruction. Typed PropertyAction assigns immediately. Numeric from = 0 is
+  explicit; NaN means unset/reset. Multi-level COMPONENT/BODY/DECLARE inheritance
+  uses free-template child lookup and explicit BODY types, without virtual
+  inheritance. Behavior still owns a NumberAnimation, not arbitrary groups.
+- **Visual and control APIs:** Text has the text property (value remains an alias),
+  alignment, fitting/minimum sizes, styles and font capitalization. Image has
+  fill modes/alignment; buttons have release/cancel/hold signals and focus reasons;
+  MouseArea has gesture payloads and drag. Popup has close policies, dim and numeric
+  enter/exit transitions; Dialog has standard buttons, results, replacement parts
+  and DialogButtonBox. ListView has native add_transition/displaced transitions.
+- **Window integration:** borderless creation/decoration changes, native
+  system-move requests and SDL draggable-region hit tests are available. Wayland
+  uses the hit-test path; direct start_system_move() remains unsupported there.
+- **Embedded rendering:** embedded_view is the facade for frame-driven native
+  OpenGL/OpenGL ES hosts. Views isolate runtimes, timers, animations, mutable fonts
+  and posted input while sharing a per-context Ganesh device. Current-context
+  discovery covers GLX/EGL/Windows/macOS, with current-FBO refresh and context
+  replacement/abandonment. The default preserve and opt-in host_resets GL-state
+  policies, synchronous neutral input, bounded asynchronous event queue and
+  optional cursor/clipboard/IME services are implemented. The explicit
+  runtime/scene/raster_target/external_opengl_device APIs remain the advanced
+  CPU, offscreen, reactive and custom-loader path.
+
+Embedded views require owner-thread lifecycle/rendering, a current native GL/GLES
+context and a zero-origin viewport matching logical size times DPR. The host owns
+presentation. Plugins must resolve the same shared circle-core image and destroy
+their view before unload. Borrowed WebGL/Vulkan/Metal/Direct3D remain unsupported.
+See [external integration](external-framework-integration.md) for the full contract.
+
+### API migration notes
+
+- Replace Popup dismissal booleans with close_policy.
+- Replace Dialog accept/reject text/visibility helpers and finished/no_result
+  with standard buttons and integer result codes. Retain external owners for
+  custom Dialog parts.
+- Keep transition owners alive while assigned to Popup/ListView tracking references.
+- Shader files use native SkSL, not Qt .qsb packages. Loader asynchronous creation
+  is deferred owner-thread polish, not background incubation or QML loading.
+
+For usage, see the [user guide](user-guide.md); for detailed compatibility, see
+the [QML guide](qml-guide.md). Past verification is preserved in the
+[implementation journal](history/qml-port-api-work.md).
+
 ### Deliberate policy and temporary substitutes
 
 - State/PropertyChanges/AnchorChanges interpretation is not planned for the
