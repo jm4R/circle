@@ -28,7 +28,8 @@ TEST_CASE("Canceling a pointer sequence during press does not resurrect it",
     scene view{100, 100};
     auto area = view.content_item->add<mouse_area>();
     area->width = area->height = 100;
-    int holds = 0, clicks = 0;
+    int holds = 0, clicks = 0, cancels = 0;
+    area->canceled += [&] { ++cancels; };
     area->pressed_changed +=
         [&](mouse_event&) { view.cancel_pointer_sequence(); };
     area->press_and_hold += [&](mouse_event&) { ++holds; };
@@ -40,6 +41,7 @@ TEST_CASE("Canceling a pointer sequence during press does not resurrect it",
     pointer.type = pointer_event_type::press;
     view.send_pointer_event(pointer);
     REQUIRE_FALSE(area->pressed);
+    REQUIRE(cancels == 1);
     host_runtime.advance(std::chrono::milliseconds{1000});
     pointer.buttons = mouse_buttons::none;
     pointer.type = pointer_event_type::release;
