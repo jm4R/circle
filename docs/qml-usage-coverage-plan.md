@@ -60,13 +60,14 @@ Legend: **ready** means a usable direct or deliberately native equivalent;
 | Keys | `item::key_pressed`, `key_released` | **partial**: basic focused-key routing exists; attached priority/forwarding API does not. |
 | Font | `font` | **ready** as a value object for the supported text stack. |
 | Easing | `easing_curve`, `easing` | **ready** for current number animation curves. |
-| Animation, NumberAnimation | `number_animation` | **partial**: numeric animation exists, but there is no common public animation group interface. |
+| Animation, NumberAnimation | `animation`, `number_animation` | **partial**: common playback/ownership interface and numeric animation exist; paused/direction/current-time and general property lookup are not supplied. |
 | Behavior | `object::behavior_on()` / `behavior` | **ready** for numeric `property<unit>` changes and bindings with an owned `number_animation`; arbitrary property types/animation groups are not supported. |
-| SequentialAnimation, ParallelAnimation | none | **missing**. |
-| PropertyAction, AnchorAnimation | none | **missing**. |
-| OpacityAnimator, ScaleAnimator | none | **missing**; current numeric animation can target the properties but does not implement animator semantics. |
+| SequentialAnimation, ParallelAnimation | `sequential_animation`, `parallel_animation` | **ready** for native owned/nested groups, loops, cancellation and time propagation; see animations.md for the implemented subset. |
+| PropertyAction | `property_action<T>` | **ready** for immediate typed assignments in groups or standalone. |
+| AnchorAnimation | none | **missing**; outside the current implemented animation subset. |
+| OpacityAnimator, ScaleAnimator | `number_animation` on opacity/scale | **partial** deliberate substitute: intermediate reactive values update on the owner thread, not Qt's render-thread-only Animator semantics. Separate types are not implemented by design. |
 | State, PropertyChanges, AnchorChanges | explicit native bindings/control flow | **partial** native equivalent by choice: value selection is covered; automatic state restoration, transactional changes and anchor rollback are not implemented. |
-| Transition | `transition` | **partial**: typed numeric targets and parallel playback for Popup/ListView exist; QML state matching, reversible changes and general animation-group composition do not. |
+| Transition | `transition` | **partial**: typed numeric targets and parallel playback for Popup/ListView exist; no QML state matching or reversible changes. Native animation groups are separate, not children of this transition adapter. |
 | ShaderEffect | `shader_effect` | **partial**: native SkSL fragment shaders, reactive uniforms and texture inputs work on raster/Ganesh; no Qt `.qsb` packages or custom vertex shaders. |
 | Shortcut | `shortcut` | **partial**: window/application contexts, text chords, alternatives, auto-repeat and ambiguity work; StandardKey, multi-stroke sequences and native text translation are missing. |
 | TapHandler | `tap_handler` | **partial**: passive/exclusive gesture policies, mouse button and modifier filters, point/press/tap state, multi-tap and long press work; device filters, per-frame `time_held` and `exclusive_signals` are missing. |
@@ -153,9 +154,11 @@ to split it further.
    finish the remaining ordinary gaps described in the inventory, not these
    already-completed members;
    `progress_bar` now has read-only positions and animated indeterminate mode.
-6. **Animation foundation:** introduce a common animation/action interface and
-   group scheduling, then `sequential_animation`, `parallel_animation`,
-   `property_action`, animator variants and anchor animation.
+6. **Animation foundation (native group subset complete):** common `animation`,
+   sequential/parallel ownership/scheduling and typed `property_action<T>` are
+   implemented. Scale/opacity use numeric animations by choice; pause/direction,
+   additional value interpolators and anchor animation remain broader coverage
+   gaps, not implemented by the current subset.
 7. **States and transitions (native policy):** use explicit reactive bindings
    for current state-dependent values, optionally with Behavior. A QML state
    interpreter/change rollback/transition matcher is intentionally not part of

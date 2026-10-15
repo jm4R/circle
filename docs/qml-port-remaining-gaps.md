@@ -23,26 +23,31 @@ the current subset.
 
 ## Missing components
 
-These animation types have no public counterpart:
+Native animation composition is available through:
+`sequential_animation`, `parallel_animation` and `property_action<T>`. Groups own
+their children, support nesting/loops and carry elapsed time through their steps;
+typed actions assign immediately. See [animation composition](animations.md).
 
-- `SequentialAnimation` and `ParallelAnimation`;
-- `PropertyAction`;
-- `ScaleAnimator` and `OpacityAnimator` with Qt animator semantics.
+Separate `ScaleAnimator`/`OpacityAnimator` types are deliberately not added:
+`number_animation` supplies the visual effect on scale/opacity. It publishes
+intermediate properties on the owner thread, not Qt's scene-graph/render-thread
+Animator semantics. That difference is documented, not silently equated.
 
-`number_animation` can animate scale and opacity, but is not a render-thread
-Animator implementation. Native `transition` can play its numeric specifications
-in parallel, but is not a general ParallelAnimation/SequentialAnimation group.
-
-`State`, `PropertyChanges` and `AnchorChanges` are absent as types as well; their
-missing shared mechanism is described below to avoid counting them twice.
+Standalone `State`, `PropertyChanges` and `AnchorChanges` types also remain
+absent as standalone objects. State-dependent values use native bindings;
+automatic state restoration is not implemented.
 
 ## Missing mechanisms
 
 - **States and state-selected transitions:** no declarative state selection,
   reversible PropertyChanges/AnchorChanges or QML Transition matching. Numeric
-  Popup/ListView transitions do not supply this system.
-- **Localization:** no `qsTr`/`tr`, translation catalogs or reactive language
-  switching. Built-in labels remain English.
+  Popup/ListView transitions do not supply this system. Explicit bindings,
+  optionally with Behavior, are the chosen current substitute; see
+  [native patterns](qml-native-patterns.md#states-explicit-bindings).
+- **Localization (planned):** no library `qsTr`/`tr`, translation catalogs or
+  language-selection service. Application-owned language/dictionary bindings
+  are the temporary substitute. Built-in labels remain English; a library
+  mechanism is planned for future work.
 - **Material styling:** no Qt Quick Controls Material style or attached
   `Material.*` API. Per-scene light/dark/custom themes exist, but do not implement
   a global Material styling mechanism.
@@ -53,10 +58,10 @@ Its restriction to numeric properties is documented in [Behavior](behavior.md).
 
 ## Architectural differences and limitations
 
-- **DSL inheritance:** `COMPONENT(other_component, Derived)` with `DECLARE`
-  still fails with ambiguous `component_t`. This was reproduced against the
-  current headers with a syntax-only compiler check. Composition or a native
-  Circle base is the documented workaround; this API version does not support that inheritance pattern.
+- **DSL inheritance (resolved):** COMPONENT/DECLARE/BODY now support inherited
+  components. Free template child lookup and explicit BODY types remove the
+  duplicate CRTP aliases. Three-level inheritance, inherited declared children
+  and non-item handlers are covered by tests; the inheritance reproducer compiles.
 - **Shader assets:** native ShaderEffect uses SkSL.
   QML shaders need adaptation; Qt `.qsb` packages and custom vertex shaders are
   not read directly. This is an accepted native contract, not a still-missing
@@ -98,25 +103,26 @@ member/semantic of the corresponding Qt type is implemented.
 | DropShadow and OpacityMask adapters | Present: `drop_shadow.hpp` and `opacity_mask.hpp` |
 | Loader | Optional native adapter now present; native factories/ownership also support dynamic construction |
 | Behavior on X | Already present for numeric properties via `behavior_on()` |
-| State/PropertyChanges/AnchorChanges/Transition | State/change system missing; native numeric transition exists but does not replace it |
-| SequentialAnimation/ParallelAnimation/PropertyAction | Missing |
-| ScaleAnimator/OpacityAnimator | Numeric animation available; dedicated Animator semantics missing |
-| qsTr/tr, catalogs and dynamic translation selection | Missing |
+| State/PropertyChanges/AnchorChanges/Transition | Explicit bindings are the chosen native substitute; no interpreter/restoration/matcher implemented |
+| SequentialAnimation/ParallelAnimation/PropertyAction | Present: owned groups and typed immediate property_action<T> |
+| ScaleAnimator/OpacityAnimator | NumberAnimation chosen instead; Qt render-thread semantics intentionally not implemented |
+| qsTr/tr, catalogs and dynamic translation selection | Library mechanism planned; application bindings are the temporary substitute |
 | Material.* | Material styling/attached API missing; ordinary themes are available |
 | Window.startSystemMove / title-bar dragging | Native request on X11/Win32/Cocoa; proactive SDL hit-test on Wayland |
 | Connections, gradient orientation, containsMouse bindings | Existing native equivalents |
 | Qt.rgba | No normalized-float helper; explicit channel conversion is required |
 | RadialGradient, Shape/PathAngleArc/PathLine, Glow/InnerShadow/RectangularGlow, Flickable, Shortcut | Available native primitives and effects |
-| Derived COMPONENT with DECLARE | Still fails with ambiguous component_t; composition/native-base workaround |
+| Derived COMPONENT with DECLARE | Fixed: free template helper and explicit BODY type; inheritance tests pass |
 
 ## Verification
 
 Public headers and implementations were checked for compatibility. Syntax-only
 checks passed for native Loader, attached ToolTip/ScrollIndicator, ListView
-transition and borderless/move-hit-test usage. A negative DSL inheritance check
-reproduced the documented ambiguity. Documentation-only changes do not alter runtime behavior. The implementation baseline's latest
-verification remains 361 passing headless CTest cases plus the documented X11
-and GPU checks; the tests were not rerun for documentation-only edits.
+transition and borderless/move-hit-test usage. The initially failing DSL
+inheritance reproducer now compiles. New group/action/DSL regression tests cover
+time propagation, nested groups, immediate assignments, stop/restart callbacks,
+target moves/destruction and owner destruction. See the current test totals in
+[the work log](qml-port-api-work.md).
 Skill-reference updates were checked against the same API inventory. The
 bundled skill validator could not run because the installed Python environments
 lack PyYAML; their frontmatter and relative links were reviewed directly.

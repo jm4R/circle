@@ -1,6 +1,6 @@
 ---
 name: circle-reactive-core
-description: Reference for Circle's reactive foundation built on the external reactive-cpp dependency — property<T>, ptr<T>/tracking_ptr<T> ownership, signal<Args...>, the BIND/BIND_EQ macros, and animating properties with number_animation/animation_driver/behavior/timer. Use this skill whenever you write or review C++ code in this repository that declares a property<T> member, connects or emits a signal, allocates an object with make_ptr/ptr<T>, stores a tracking_ptr<T>, writes a BIND(...) or BIND_EQ(...) expression, or starts/stops an animation — even if the user's request is phrased as "add a property", "make X update when Y changes", "animate this", or "hold a reference to this item" rather than naming these types explicitly.
+description: Reference for Circle's property<T>, ptr<T>/tracking_ptr<T>, signals, BIND/BIND_EQ, numeric and grouped animations, typed PropertyAction, Behavior and timers. Use whenever writing or reviewing reactive properties, bindings, ownership, signals or animation playback in this repository.
 ---
 
 # Circle reactive core
@@ -151,6 +151,16 @@ already solved and has non-obvious lifetime/interception rules that are easy to 
 scratch.
 
 ## Quick checklist before writing new reactive code
+
+For ordered/parallel playback use owned `sequential_animation` and
+`parallel_animation` groups with `append(ptr<animation>)` or `add<T>()`.
+Groups can nest and share one top-level runtime clock; their children cannot
+be started independently. Use `property_action<T>` for immediate arbitrary-value
+assignments, not duration-zero numeric interpolation. Numeric `from` is NaN when
+unset, so an explicit zero start is distinguishable. Full ownership, loops,
+cancellation and Qt Animator differences are in
+[docs/animations.md](../../../docs/animations.md). Behavior still accepts an
+owned number_animation, not arbitrary groups/actions.
 
 - Storing a reference to something you don't own? `tracking_ptr<T>`, not `ptr<T>` or a raw
   pointer.

@@ -194,5 +194,7 @@ test/animation_memory_test.cpp checks full ticks (including the first tick and
 completion), active restarts and reuse, and injects failures into each successive
 Behavior construction allocation to verify registration rollback.
 
-Full QML States/Transitions, animation groups, ColorAnimation, arbitrary value
-interpolation and member-pointer convenience overloads are outside this scope.
+Behavior does not accept animation groups/actions or arbitrary-value
+interpolators. Standalone native groups and typed PropertyAction are provided
+separately in [animation composition](animations.md). State-selected transitions,
+ColorAnimation and member-pointer Behavior overloads are not implemented.

@@ -134,22 +134,25 @@ helpers or provisional public APIs.
 
 ## Phase 6 — Extend native animation composition
 
-1. Define a common animation/action lifecycle with explicit runtime ownership,
-   cancellation, completion, direction and grouping semantics.
-2. Implement sequential and parallel groups, pause/property actions and typed
-   color animation before specialized render-thread animators.
+1. Common native `animation` playback, owned groups, runtime clock, cancellation
+   and natural completion are implemented. Extend direction/pause/current-time
+   semantics only when needed, without replacing the ownership contract.
+2. Sequential/parallel groups and typed immediate PropertyAction are implemented.
+   Pause steps and interpolated color animations remain future extensions.
+   Scale/opacity deliberately use number_animation, not separate render-thread
+   Animator types.
 3. Current state-dependent UI values deliberately use explicit bindings, not
    a State/PropertyChanges interpreter. Automatic change restoration, anchor
    rollback and state-matching transitions are not planned as a requirement of
    this delivery. Document where the native idiom differs instead of claiming
    full QML state semantics.
 4. Native typed numeric Popup/ListView transitions already exist, but do not
-   provide state matching or a common animation-group lifecycle. Extend that
-   foundation to positioners, stack navigation and controls after the general
+   provide state matching. The common animation-group lifecycle now exists;
+   extend that foundation to positioners, stack navigation and controls after the general
    ownership model is covered by destruction and reentrancy tests.
 
-Exit criterion: application state changes can be described declaratively and
-interrupted or reversed without leaking animation registrations or bindings.
+Exit criterion: native animation composition can be interrupted safely without
+leaking registrations; state-dependent values stay declarative through bindings.
 
 ## Phase 7 — Broaden input and platform integration
 

@@ -63,3 +63,31 @@ and decoration changes also pass on X11 with both raster and OpenGL; native
 move hit-test installation/replacement/removal passes on X11. SDL's Wayland
 implementation was checked for both xdg-toplevel and libdecor move paths, but
 a live Wayland drag was not tested (this host only has an X11 session).
+
+## Native composition and DSL follow-up — 2026-10-15
+
+- Added the common animation lifecycle and owned sequential/parallel groups,
+  nested playback, loops, cancellation and sequential tick-time propagation.
+- Added `property_action<T>` for immediate assignments, including nonnumeric
+  values. Duration-zero NumberAnimation is not used as a substitute.
+- Kept scale/opacity on ordinary number_animation by design; documented the
+  difference from Qt's scene-graph/render-thread Animators.
+- Fixed COMPONENT/BODY/DECLARE inheritance with free template child lookup and
+  explicit BODY types, including inherited declarations and non-item handlers.
+- Documented state bindings as the selected native pattern. Translation bindings
+  are a temporary workaround; library localization is planned, not implemented.
+- Linked and clarified the already-existing Behavior documentation. Behavior
+  remains specific to an owned number_animation, not arbitrary animation groups.
+- Fixed explicit numeric from=0 and resetting an unset start through NaN.
+
+Verification: all native targets/examples compile; 382 headless CTest cases
+pass. A focused ASan/UBSan executable passes 112 assertions in 21 animation,
+PropertyAction and DSL test cases. It instruments the new animation sources and
+test code against the prebuilt Circle library; leak detection is disabled, so
+this is not a full-library sanitizer or leak audit. Native binding examples and
+the DSL inheritance reproducer pass syntax-only compilation.
+
+The skill validator still cannot run because PyYAML is unavailable; changed
+skill frontmatter/links were reviewed directly. Current compatibility gaps
+are documented in
+[the API inventory](qml-port-remaining-gaps.md).

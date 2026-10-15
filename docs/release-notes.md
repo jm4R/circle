@@ -1,5 +1,23 @@
 # Release notes
 
+## Unreleased — native animation composition and inherited DSL
+
+- Added common `animation`, owned/nested `sequential_animation` and
+  `parallel_animation` groups, finite/infinite loops and shared-clock playback.
+  Sequential steps preserve unused tick time; stop/destruction cancels children.
+- Added immediate typed `property_action<T>` for arbitrary property assignments.
+- Fixed explicit numeric `from = 0`; NaN now represents an unset/reset start.
+- Fixed multi-level COMPONENT/BODY/DECLARE inheritance through free template
+  child lookup and explicit BODY types, without virtual inheritance.
+- Documented state-dependent bindings as the chosen native idiom. Translation
+  bindings are temporary; library localization is planned. Added direct links
+  to existing Behavior documentation and clarified that Behavior still owns a
+  numeric animator, not an arbitrary group.
+
+Scale/opacity use `number_animation`, by design. This publishes intermediate
+reactive values on the owner thread; it is not Qt's render-thread Animator
+semantics. See [animations](animations.md) and [native patterns](qml-native-patterns.md).
+
 ## Unreleased — QML port API additions
 
 - Added Text's `text` property through the `text_item` implementation/public
@@ -24,9 +42,10 @@ buttons and result codes; retain external owners for custom Dialog parts.
 Shaders use local SkSL, not Qt `.qsb`. Keep transition owners alive while
 assigned to Popup/ListView tracking references.
 
-Full states/change actions, state-selected transitions, animation groups,
-dedicated animators, localization and Material styling remain outside this
-delivery. See [the compatibility inventory](qml-port-remaining-gaps.md) and
+Full state/change interpretation, state-selected transitions, dedicated
+render-thread animators, localization and Material styling remain outside this
+delivery. Groups and typed actions are included by the follow-up above. See
+[the compatibility inventory](qml-port-remaining-gaps.md) and
 [current coverage](qml-usage-coverage-plan.md) for limitations and verification.
 
 ## Unreleased — embedded rendering facade
