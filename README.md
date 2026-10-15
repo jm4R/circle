@@ -19,6 +19,7 @@ The Modern C++ 2D UI renderer
 - [Animation groups and PropertyAction](docs/animations.md)
 - [Behavior for property and binding changes](docs/behavior.md)
 - [Native state and translation bindings](docs/qml-native-patterns.md)
+- [Interactive API showcase in the demo](examples/demo/README.md)
 - [Integrating Circle with an external framework](docs/external-framework-integration.md)
 
 ## Rendering Backend

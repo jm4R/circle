@@ -4,6 +4,7 @@
 // examples/demo-declarative, which builds a comparable scene with the
 // COMPONENT/CHILD declarative DSL instead.
 #include <circle/application.hpp>
+#include <circle/controls/button.hpp>
 #include <circle/list_view.hpp>
 #include <circle/mouse_area.hpp>
 #include <circle/number_animation.hpp>
@@ -18,14 +19,18 @@
 #include <cctype>
 #include <cstdlib>
 #include <ctime>
+#include <iostream>
 #include <string>
 #include <vector>
+
+#include "api_showcase.hpp"
 
 namespace {
 
 using namespace circle;
 
-ptr<number_animation> animator(int duration, easing_curve curve = easing::linear)
+ptr<number_animation> animator(int duration,
+                               easing_curve curve = easing::linear)
 {
     auto value = make_ptr<number_animation>();
     value->duration = duration;
@@ -36,7 +41,7 @@ ptr<number_animation> animator(int duration, easing_curve curve = easing::linear
 std::vector<std::string> generate_tracks()
 {
     static const std::vector<std::string> genres{
-        "Ambient", "Lo-fi",   "Synthwave", "Jazz Hop",
+        "Ambient",  "Lo-fi",  "Synthwave", "Jazz Hop",
         "Chillhop", "Techno", "Downtempo", "Deep House"};
     std::vector<std::string> result;
     result.reserve(240);
@@ -59,29 +64,32 @@ std::string to_lower(std::string value)
 
 } // namespace
 
-int main()
+int main(int argc, char** argv)
 {
     std::srand(static_cast<unsigned>(std::time(nullptr)));
 
     application app;
-    window window{1000, 640};
+    window window{1000, 740};
+    window.theme = dark_theme();
+    auto dashboard = window.content_item->add<item>();
+    dashboard->anchors.fill(window.content_item);
 
     const auto all_tracks = generate_tracks();
 
-    auto background = window.content_item->add<rectangle>();
+    auto background = dashboard->add<rectangle>();
     background->anchors.fill(background->parent);
-    background->gradient = gradient{
-        gradient::vertical, {{0, 0x11151c}, {1, 0x1b2230}}};
+    background->gradient =
+        gradient{gradient::vertical, {{0, 0x11151c}, {1, 0x1b2230}}};
 
-    auto title = window.content_item->add<text>();
+    auto title = dashboard->add<text>();
     title->x = 24;
     title->y = 20;
     title->font.pixel_size = 24;
     title->color = 0xf2f5f7;
     title->value = "Circle \xC2\xB7 Now Playing";
 
-    auto fps_label = window.content_item->add<text>();
-    fps_label->anchors.set_right(window.content_item, anchors::right);
+    auto fps_label = dashboard->add<text>();
+    fps_label->anchors.set_right(dashboard, anchors::right);
     fps_label->anchors.margins = 24;
     fps_label->y = 24;
     fps_label->font.pixel_size = 12;
@@ -101,7 +109,7 @@ int main()
 
     // ---- Left panel: album art, progress, equalizer, volume -----------
 
-    auto left_panel = window.content_item->add<rectangle>();
+    auto left_panel = dashboard->add<rectangle>();
     left_panel->x = 24;
     left_panel->y = 64;
     left_panel->width = 360;
@@ -116,8 +124,8 @@ int main()
     album_card->y = 20;
     album_card->height = 190;
     album_card->radius = 14;
-    album_card->gradient = gradient{
-        gradient::vertical, {{0, 0x2b72d6}, {1, 0x1c3f7a}}};
+    album_card->gradient =
+        gradient{gradient::vertical, {{0, 0x2b72d6}, {1, 0x1c3f7a}}};
 
     auto disc = album_card->add<rectangle>();
     disc->width = 110;
@@ -255,24 +263,23 @@ int main()
     volume_mouse->clicked.connect(
         [box = volume_box.get()] { box->focus = true; });
 
-    volume_box->key_pressed.connect(
-        [volume, vl = volume_label.get(),
-         vf = volume_fill.get()](key_event& ev) {
-            if (ev.key != key_code::up && ev.key != key_code::down)
-            {
-                return;
-            }
-            *volume += ev.key == key_code::up ? 5 : -5;
-            *volume = std::clamp(*volume, 0, 100);
-            vl->value = "Volume: " + std::to_string(*volume) +
-                       "% - click, arrows to adjust";
-            vf->width = 296.0f * *volume / 100.0f;
-            ev.accepted = true;
-        });
+    volume_box->key_pressed.connect([volume, vl = volume_label.get(),
+                                     vf = volume_fill.get()](key_event& ev) {
+        if (ev.key != key_code::up && ev.key != key_code::down)
+        {
+            return;
+        }
+        *volume += ev.key == key_code::up ? 5 : -5;
+        *volume = std::clamp(*volume, 0, 100);
+        vl->value = "Volume: " + std::to_string(*volume) +
+                    "% - click, arrows to adjust";
+        vf->width = 296.0f * *volume / 100.0f;
+        ev.accepted = true;
+    });
 
     // ---- Right panel: searchable, virtually-scrolled playlist ---------
 
-    auto right_panel = window.content_item->add<rectangle>();
+    auto right_panel = dashboard->add<rectangle>();
     right_panel->x = 404;
     right_panel->y = 64;
     right_panel->width = 576;
@@ -320,26 +327,27 @@ int main()
     auto playlist = list_bg->add<list_view<std::string>>();
     playlist->anchors.fill(list_bg);
     playlist->cell_size = 38;
-    playlist->set_delegate<rectangle>(
-        [&current_track](rectangle& r, property<int>&, property<std::string>& data) {
-            r.height = 32;
-            r.radius = 6;
-            r.color = BIND((current_track, playing), (data, d),
-                           playing == d ? color{0x28455e} : color{0x00000000});
+    playlist->set_delegate<rectangle>([&current_track](
+                                          rectangle& r, property<int>&,
+                                          property<std::string>& data) {
+        r.height = 32;
+        r.radius = 6;
+        r.color = BIND((current_track, playing), (data, d),
+                       playing == d ? color{0x28455e} : color{0x00000000});
 
-            auto label = r.add<text>();
-            label->x = 12;
-            label->y = 8;
-            label->font.pixel_size = 14;
-            label->color = BIND((current_track, playing), (data, d),
-                                playing == d ? color{0xffffff} : color{0xaeb7c5});
-            label->value = BIND_EQ(data);
+        auto label = r.add<text>();
+        label->x = 12;
+        label->y = 8;
+        label->font.pixel_size = 14;
+        label->color = BIND((current_track, playing), (data, d),
+                            playing == d ? color{0xffffff} : color{0xaeb7c5});
+        label->value = BIND_EQ(data);
 
-            auto click = r.add<mouse_area>();
-            click->anchors.fill(click->parent);
-            click->clicked.connect(
-                [&current_track, &data] { current_track = *data; });
-        });
+        auto click = r.add<mouse_area>();
+        click->anchors.fill(click->parent);
+        click->clicked.connect(
+            [&current_track, &data] { current_track = *data; });
+    });
     playlist->set_model(playlist_model);
 
     search_edit->text.value_changed().connect([&] {
@@ -360,6 +368,88 @@ int main()
         playlist_model.reset(filtered);
     });
 
+    auto showcase = add_api_showcase(*window.content_item, window);
+    showcase->anchors.fill(window.content_item);
+    showcase->visible = false;
+    dashboard->visible = BIND((showcase->visible, showing), !showing);
+    auto navigation = window.content_item->add<button>();
+    navigation->x = 24;
+    navigation->width = 210;
+    navigation->height = 36;
+    navigation->anchors.set_bottom(window.content_item, anchors::bottom);
+    navigation->anchors.bottom_margin = 16;
+    navigation->text =
+        BIND((showcase->visible, showing),
+             std::string(showing ? "Back to player" : "Open API showcase"));
+    navigation->clicked +=
+        [showcase]() mutable { showcase->visible = !*showcase->visible; };
+    auto borders = window.content_item->add<button>();
+    borders->x = 250;
+    borders->width = 210;
+    borders->height = 36;
+    borders->anchors.set_bottom(window.content_item, anchors::bottom);
+    borders->anchors.bottom_margin = 16;
+    borders->text = "Restore window borders";
+    borders->clicked +=
+        [showcase]() mutable { restore_demo_borders(*showcase); };
+    auto quit = window.content_item->add<button>();
+    quit->width = 110;
+    quit->height = 36;
+    quit->anchors.set_right(window.content_item, anchors::right);
+    quit->anchors.set_bottom(window.content_item, anchors::bottom);
+    quit->anchors.margins = 16;
+    quit->text = "Quit";
+    quit->clicked += [&app] { app.quit(); };
+    std::string snapshot;
+    bool smoke = false;
+    for (int argument = 1; argument < argc; ++argument)
+    {
+        const std::string option = argv[argument];
+        if (option == "--showcase")
+        {
+            showcase->visible = true;
+        }
+        else if (option == "--smoke-test")
+        {
+            smoke = true;
+            showcase->visible = true;
+        }
+        else if (option == "--snapshot" && argument + 1 < argc)
+        {
+            snapshot = argv[++argument];
+            showcase->visible = true;
+        }
+        else if (option == "--tab" && argument + 1 < argc)
+        {
+            const char* value = argv[++argument];
+            char* end = nullptr;
+            const long page = std::strtol(value, &end, 10);
+            if (end == value || *end || page < 0 || page > 4)
+            {
+                std::cerr << "--tab requires a number from 0 to 4\n";
+                return 2;
+            }
+            select_api_showcase_page(*showcase, static_cast<int>(page));
+            showcase->visible = true;
+        }
+        else
+        {
+            std::cerr << "Usage: circle-demo [--showcase] [--tab 0..4] "
+                         "[--snapshot file.png] [--smoke-test]\n";
+            return 2;
+        }
+    }
+    if (smoke)
+    {
+        const bool passed = exercise_api_showcase(*showcase);
+        std::cout << (passed ? "API showcase smoke test passed\n"
+                             : "API showcase smoke test failed\n");
+        return passed ? 0 : 1;
+    }
+    if (!snapshot.empty())
+    {
+        return save_demo_snapshot(window, snapshot) ? 0 : 1;
+    }
     window.show();
     return app.exec();
 }
