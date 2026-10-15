@@ -91,3 +91,33 @@ The skill validator still cannot run because PyYAML is unavailable; changed
 skill frontmatter/links were reviewed directly. Current compatibility gaps
 are documented in
 [the API inventory](qml-port-remaining-gaps.md).
+
+## Correctness follow-up — 2026-10-15
+
+- Fixed MouseArea double-click acceptance, release emission and suppression of
+  clicks after an accepted press-and-hold. Disconnected and rejecting handlers
+  no longer consume ordinary clicks.
+- Successful native system-move requests cancel the Circle pointer sequence.
+  Canceling from a press callback cannot resurrect the gesture and emits canceled.
+- Native transitions retain bindings, restore temporary opacity/scale values,
+  respect newer binding requests and temporarily override Behavior. Removing or
+  detaching that Behavior during playback does not invalidate the transition.
+- Popup releases completed playback and handles synchronous completion without
+  retaining stale playback or emitting duplicate close notifications.
+- Renamed the ListView add transition to `add_transition`, preserving inherited
+  `item::add()` and CHILD/DECLARE construction. Recycling retains presentation
+  bindings; resizing cells retargets active transitions.
+- Attached ToolTip follows owner changes without restarting delay or timeout.
+  GridLayout disconnects removed children's observation subscriptions.
+- Numeric animations with zero loops complete immediately without assigning the
+  target. Text Fit keeps an already-fitting requested size exactly; Capitalize
+  preserves contractions containing straight or curly apostrophes.
+- Documented Qt-compatible Image clipping/texture sampling, non-fill layout
+  sizing, modal-only Popup release policies and qualified DSL type names.
+
+Verification: all native targets and examples build; all 394 headless CTest
+cases pass. A focused ASan/UBSan run with instrumented Circle core and tests
+passes 397 assertions in 61 cases. The custom test allocator requires
+`alloc_dealloc_mismatch=0`; LeakSanitizer narrowly suppresses Fontconfig-owned
+allocations (65 allocations, 2537 bytes), not project allocations. Native window
+manager dragging was not manually repeated on this host.

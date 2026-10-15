@@ -525,6 +525,9 @@ Text label. The implementation class `text_item` is exposed as `text`.
 `font.capitalization` changes the displayed text using Unicode case mappings
 without modifying its source string. Fitted rendering does not modify the
 requested `font.pixel_size` or `font.point_size`.
+When the requested font already fits, it is used exactly without a shrink search.
+Capitalize keeps internal straight and curly apostrophes within contractions;
+word segmentation remains a native heuristic, not a complete ICU word-break engine.
 
 Text measures itself from font metrics and publishes the result as
 `implicit_width` / `implicit_height`. Measuring is **synchronous**: it runs
@@ -1138,15 +1141,25 @@ beyond `insert_after()`.
 
 ### `list_view<T>` transitions
 
-`list_view_base::add` and `displaced` are tracking references to native
+`list_view_base::add_transition` and `displaced` are tracking references to native
 `transition` objects. Keep the transition owner alive while it is assigned.
+The QML `add` transition is named `add_transition` in C++ to leave the inherited
+`item::add<T>()` and declarative child construction available.
 `transition::animate(&item::opacity, 0.f, 1.f, 150)` adds a typed numeric
 animation specification; multiple specifications play in parallel. Insertions
-animate new instantiated delegates through `add`; surviving instantiated
+animate new instantiated delegates through `add_transition`; surviving instantiated
 delegates moved by model insertion/removal use `displaced`, with their previous
 geometry available as the starting point. This remains a recycled, fixed-cell
 typed list, not the complete QML view-transition engine or a general animation
 group/state system.
+
+Transitions preserve property bindings. Animated opacity and scale are temporary:
+completion or cancellation restores their original values, or the latest value
+requested by a binding during playback. Other animated properties retain their
+endpoint unless a newer value was requested during playback. Unanimated properties
+are untouched. A transition temporarily takes precedence over an attached Behavior;
+ordinary Behavior handling resumes afterwards. Changing ListView cell geometry
+retargets an active transition from the delegate's current position.
 
 ## 5. Simple Types
 
@@ -1377,6 +1390,9 @@ window-local logical coordinates (not physical pixels), and returns true only
 for the custom title bar's draggable parts. Exclude buttons and other interactive
 controls. SDL/compositor consumes input in these regions to move the window;
 Circle mouse handlers must not also call `start_system_move()` there.
+On backends supporting `start_system_move()`, a successful request cancels the
+current Circle pointer sequence, including a press whose callback is still
+running. The gesture is not left waiting for a release consumed by the window manager.
 
 ```cpp
 circle::window view{800, 600, true};
@@ -1558,6 +1574,8 @@ not an inherited CRTP member, so no duplicate `component_t` bases are introduced
 Derived bodies can configure inherited public children and reuse their protected
 DECLARE tags in CHILD without allocating a second child. A derived component
 without its own BODY uses its ordinary C++ default constructor.
+Use qualified type names when an inherited property hides a type name, for example
+`CHILD(circle::text, caption)` inside a component derived from `circle::text`.
 
 The macros in `declarative.hpp` define reusable self-contained components in a
 QML-like style:

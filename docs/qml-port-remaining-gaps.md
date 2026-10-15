@@ -114,6 +114,19 @@ member/semantic of the corresponding Qt type is implemented.
 | RadialGradient, Shape/PathAngleArc/PathLine, Glow/InnerShadow/RectangularGlow, Flickable, Shortcut | Available native primitives and effects |
 | Derived COMPONENT with DECLARE | Fixed: free template helper and explicit BODY type; inheritance tests pass |
 
+## Compatibility notes
+
+Image may paint outside its bounds with `clip=false`,
+including in preserve-aspect-crop mode. Direct Image texture sampling excludes
+fill-mode presentation; use a layer or ShaderEffectSource to capture it. Layout
+children with `fill_width`/`fill_height=false` keep their preferred size. As in
+Qt Quick Controls, Popup release-outside policies currently require `modal=true`.
+These are not missing compatibility fixes.
+
+Inside a component derived from `circle::text`, use a qualified child type such
+as `CHILD(circle::text, caption)`: the inherited `text` property hides the bare
+type name according to normal C++ lookup rules.
+
 ## Verification
 
 Public headers and implementations were checked for compatibility. Syntax-only
