@@ -27,7 +27,7 @@ public: /*properties*/
     // when horizontal. The other axis is stretched to the viewport.
     property<unit> cell_size{40};
     property<int> count{0};
-    property<tracking_ptr<transition>> add;
+    property<tracking_ptr<transition>> add_transition;
     property<tracking_ptr<transition>> displaced;
 
 protected:
@@ -174,7 +174,7 @@ protected:
                 e->instance->x = destination;
                 e->instance->height = *height;
             }
-            auto animation = e->added       ? *this->add
+            auto animation = e->added       ? *add_transition
                              : e->displaced ? *displaced
                                             : tracking_ptr<transition>{};
             if (animation)

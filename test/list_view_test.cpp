@@ -27,7 +27,7 @@ TEST_CASE("ListView add and displaced transitions preserve delegate identity")
     auto add = make_ptr<transition>();
     add->animate(&item::opacity, 0, 1, 100);
     view.displaced = move;
-    view.add = add;
+    view.add_transition = add;
     model.insert(0, 10);
     REQUIRE(*original->y == Approx(0));
     item_ptr inserted;

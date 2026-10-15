@@ -92,7 +92,7 @@ member/semantic of the corresponding Qt type is implemented.
 | Button released/canceled/press_and_hold/focus_reason | Present: `controls/abstract_button.hpp` and inherited `controls/control.hpp` |
 | MouseArea gesture signals, drag, full event payload | Signals/drag present in `mouse_area.hpp`; payload still lacks Qt 6 flags |
 | Image.PreserveAspectFit | Present: `image::fill_mode`, including all seven modes |
-| ListView add/displaced | Present: `list_view_base::add`/`displaced` with native transition references |
+| ListView add/displaced | Present: `list_view_base::add_transition`/`displaced` with native transition references; `add_transition` avoids hiding `item::add()` |
 | Popup closePolicy/dim/transitions | Present: `controls/popup.hpp`; typed numeric transitions, not state matching |
 | Label and Dialog.Yes/No | Label already existed; Dialog standard buttons and button box now exist |
 | Attached ToolTip | Present: `item::attached<tool_tip_attached>()` |

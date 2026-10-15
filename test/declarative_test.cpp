@@ -1,13 +1,42 @@
 #include <catch2/catch.hpp>
 #include <circle/declarative.hpp>
 #include <circle/drag_handler.hpp>
+#include <circle/list_view.hpp>
 #include <circle/runtime.hpp>
 #include <circle/tap_handler.hpp>
+#include <circle/text.hpp>
 #include <circle/timer.hpp>
 
 using namespace circle;
 
 namespace {
+
+COMPONENT(circle::list_view<int>, list_panel)
+{
+    DECLARE(item, declared);
+    BODY(list_panel)
+    {
+        CHILD(item, ordinary)
+        {
+            obj.width = 10;
+        }
+        CHILD(item, declared)
+        {
+            obj.width = 20;
+        }
+    }
+};
+
+COMPONENT(circle::text, text_panel)
+{
+    BODY(text_panel)
+    {
+        CHILD(circle::text, caption)
+        {
+            obj.text = "Caption";
+        }
+    }
+};
 
 COMPONENT(item, handler_panel)
 {
@@ -86,6 +115,25 @@ COMPONENT(base_panel, declaration_only_panel)
 };
 
 } // namespace
+
+TEST_CASE("ListView supports imperative and declarative child construction")
+{
+    auto list = make_ptr<list_panel>();
+    REQUIRE(list->children().size() == 2);
+    REQUIRE(*list->declared->width == 20);
+    list->add<item>();
+    REQUIRE(list->children().size() == 3);
+}
+
+TEST_CASE("Qualified text child types remain usable inside text components")
+{
+    runtime host_runtime;
+    auto panel = make_ptr<text_panel>();
+    REQUIRE(panel->children().size() == 1);
+    auto caption = dynamic_cast<circle::text*>(panel->children().front().get());
+    REQUIRE(caption);
+    REQUIRE(caption->text == "Caption");
+}
 
 TEST_CASE("item::add owns a non-item object constructed with its parent")
 {
