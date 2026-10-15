@@ -133,6 +133,7 @@ bool mouse_area::is_mouse_target() const
 
 void mouse_area::cancel_pointer_state()
 {
+    ++pointer_generation_;
     const bool was_pressed = *pressed;
     if (hold_timer_)
     {
@@ -231,8 +232,9 @@ void mouse_area::on_event(event& ev)
         double_click_ = false;
         held_ = false;
         auto self = item::tracking_from(this);
+        const auto generation = ++pointer_generation_;
         pressed_changed(mouse);
-        if (!self || !mouse.accepted)
+        if (!self || self->pointer_generation_ != generation || !mouse.accepted)
         {
             return;
         }
@@ -241,7 +243,7 @@ void mouse_area::on_event(event& ev)
             mouse.is_click = true;
             mouse.accepted = double_clicked.connected();
             double_clicked(mouse);
-            if (!self)
+            if (!self || self->pointer_generation_ != generation)
             {
                 return;
             }

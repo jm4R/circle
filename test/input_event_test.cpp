@@ -21,6 +21,33 @@
 
 using namespace circle;
 
+TEST_CASE("Canceling a pointer sequence during press does not resurrect it",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{100, 100};
+    auto area = view.content_item->add<mouse_area>();
+    area->width = area->height = 100;
+    int holds = 0, clicks = 0;
+    area->pressed_changed +=
+        [&](mouse_event&) { view.cancel_pointer_sequence(); };
+    area->press_and_hold += [&](mouse_event&) { ++holds; };
+    area->clicked += [&](mouse_event&) { ++clicks; };
+    pointer_event pointer;
+    pointer.position = {20, 20};
+    pointer.button = mouse_button::left;
+    pointer.buttons = mouse_buttons::left;
+    pointer.type = pointer_event_type::press;
+    view.send_pointer_event(pointer);
+    REQUIRE_FALSE(area->pressed);
+    host_runtime.advance(std::chrono::milliseconds{1000});
+    pointer.buttons = mouse_buttons::none;
+    pointer.type = pointer_event_type::release;
+    view.send_pointer_event(pointer);
+    REQUIRE(holds == 0);
+    REQUIRE(clicks == 0);
+}
+
 TEST_CASE("MouseArea composed gestures require an accepting handler",
           "[input][scene]")
 {

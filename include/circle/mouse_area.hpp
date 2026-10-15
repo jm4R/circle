@@ -2,6 +2,7 @@
 
 #include <circle/detail/connected_signal.hpp>
 #include <circle/item.hpp>
+#include <cstdint>
 #include <limits>
 
 namespace circle {
@@ -76,6 +77,7 @@ private:
     bool press_inside_{};
     bool double_click_{};
     bool held_{};
+    std::uint64_t pointer_generation_{};
     bool dragged_{};
     mouse_event last_mouse_;
     point press_position_;

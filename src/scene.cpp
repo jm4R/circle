@@ -315,6 +315,7 @@ void scene::send_event(event& ev)
 
 void scene::route_pointer_event(event& ev)
 {
+    const auto generation = pointer_generation_;
     auto& pointer = ev.pointer;
     const bool continues_sequence =
         pointer_sequence_ && pointer_sequence_->device == pointer.device &&
@@ -344,6 +345,10 @@ void scene::route_pointer_event(event& ev)
         {
             on_mouse_press(ev);
         }
+        if (pointer_generation_ != generation)
+        {
+            break;
+        }
         if (!pointer_sequence_)
         {
             pointer_sequence_ = pointer_sequence{pointer.device, pointer.id};
@@ -359,7 +364,7 @@ void scene::route_pointer_event(event& ev)
     }
     // Items only decide on press; the rest of a consumed sequence
     // belongs to Circle regardless of which item it passes over.
-    if (continues_sequence && pointer_sequence_->consumed)
+    if (continues_sequence && pointer_sequence_ && pointer_sequence_->consumed)
     {
         pointer.accepted = true;
     }
@@ -439,12 +444,17 @@ void scene::on_mouse_motion(event& ev)
 
 void scene::on_mouse_press(event& ev)
 {
+    const auto generation = pointer_generation_;
     item* target =
         root_->find_mouse_target(ev.pointer.position.x, ev.pointer.position.y);
     if (target)
     {
-        target->on_event(ev);
         mouse_grab_ = item::tracking_from(target);
+        target->on_event(ev);
+    }
+    if (pointer_generation_ != generation)
+    {
+        return;
     }
     begin_pointer_handlers(ev, ev.pointer.position.x, ev.pointer.position.y);
 }
@@ -481,6 +491,7 @@ void scene::update_input_method_area()
 void scene::cancel_pointer_sequence()
 {
     runtime_->require_owner_thread();
+    ++pointer_generation_;
     on_pointer_cancel();
     pointer_sequence_.reset();
 }

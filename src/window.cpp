@@ -24,7 +24,12 @@ namespace circle {
 bool window::start_system_move()
 {
     runtime_service().require_owner_thread();
-    return detail::start_system_move(ctx_.window);
+    if (!detail::start_system_move(ctx_.window))
+    {
+        return false;
+    }
+    cancel_pointer_sequence();
+    return true;
 }
 
 class window::sdl_target final : public render_target

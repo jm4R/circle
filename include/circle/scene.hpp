@@ -5,6 +5,7 @@
 #include <circle/reactive/signal.hpp>
 #include <circle/theme.hpp>
 
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <vector>
@@ -177,6 +178,7 @@ private:
     std::optional<rect> input_method_area_;
     item_ptr focused_item_;
     item_ptr mouse_grab_;
+    std::uint64_t pointer_generation_{};
     item_ptr hovered_mouse_area_;
     std::vector<tracking_ptr<pointer_handler>> pointer_grabs_;
     tracking_ptr<pointer_handler> exclusive_pointer_grab_;
