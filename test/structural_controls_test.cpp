@@ -45,6 +45,7 @@ TEST_CASE("Attached ToolTip shares one popup per scene and observes timing")
     circle::runtime host_runtime;
     circle::scene view{200, 100};
     auto first = view.content_item->add<circle::item>();
+    auto animated_child = first->add<circle::item>();
     auto second = view.content_item->add<circle::item>();
     auto& tip = first->attached<circle::tool_tip_attached>();
     tip.text = "First";
@@ -61,9 +62,16 @@ TEST_CASE("Attached ToolTip shares one popup per scene and observes timing")
     }
     REQUIRE(shared);
     REQUIRE_FALSE(shared->opened);
-    host_runtime.advance(std::chrono::milliseconds{50});
+    host_runtime.advance(std::chrono::milliseconds{25});
+    first->x = 20;
+    animated_child->opacity = .5f;
+    host_runtime.advance(std::chrono::milliseconds{25});
     REQUIRE(shared->opened);
-    host_runtime.advance(std::chrono::milliseconds{100});
+    REQUIRE(*shared->x == 20);
+    host_runtime.advance(std::chrono::milliseconds{50});
+    animated_child->opacity = 1.f;
+    REQUIRE(shared->opened);
+    host_runtime.advance(std::chrono::milliseconds{50});
     REQUIRE_FALSE(tip.visible);
     auto& next = second->attached<circle::tool_tip_attached>();
     tip.show("First");

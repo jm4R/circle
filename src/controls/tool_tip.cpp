@@ -42,7 +42,15 @@ tool_tip_attached::tool_tip_attached(item& owner)
     owner_changed_ = owner.visual_changed.connect([this] {
         if (visible)
         {
-            update();
+            if (shared_ && shared_->scene() == owner_->scene() &&
+                static_cast<shared_tool_tip*>(shared_.get())->owner == owner_)
+            {
+                shared_->reposition_below(*owner_);
+            }
+            else
+            {
+                update();
+            }
         }
     });
     visibility_changed_ =
@@ -182,6 +190,23 @@ void tool_tip::show_below(std::string value, const item& anchor, unit gap)
 {
     const auto point = anchor.map_to_scene(0, *anchor.height + gap);
     show_at(std::move(value), point.first, point.second);
+}
+
+void tool_tip::reposition_below(const item& anchor, unit gap)
+{
+    const auto point = anchor.map_to_scene(0, *anchor.height + gap);
+    pending_x_ = point.first;
+    pending_y_ = point.second;
+    if (visible)
+    {
+        auto* owner = scene();
+        x = owner ? std::clamp(pending_x_, 0.f,
+                               std::max(0.f, *owner->width - *width))
+                  : pending_x_;
+        y = owner ? std::clamp(pending_y_, 0.f,
+                               std::max(0.f, *owner->height - *height))
+                  : pending_y_;
+    }
 }
 
 void tool_tip::hide()

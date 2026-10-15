@@ -29,6 +29,8 @@ protected:
     void update_implicit_size() override;
 
 private:
+    friend class tool_tip_attached;
+    void reposition_below(const item& anchor, unit gap = 6);
     void ensure_timers();
     void show_pending();
 
