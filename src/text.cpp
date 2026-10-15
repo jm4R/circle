@@ -216,18 +216,22 @@ void text_item::recalculate_size()
                     layout.content_width() <= *width) &&
                    (font_size_mode == horizontal_fit || h <= *height);
         };
-        float lower = minimum;
-        float upper = f.size;
-        for (int iteration = 0; iteration < 16; ++iteration)
+        float lower = f.size;
+        if (!fits(f.size))
         {
-            const float candidate = (lower + upper) / 2;
-            if (fits(candidate))
+            lower = minimum;
+            float upper = f.size;
+            for (int iteration = 0; iteration < 16; ++iteration)
             {
-                lower = candidate;
-            }
-            else
-            {
-                upper = candidate;
+                const float candidate = (lower + upper) / 2;
+                if (fits(candidate))
+                {
+                    lower = candidate;
+                }
+                else
+                {
+                    upper = candidate;
+                }
             }
         }
         render_font_size_ = lower;

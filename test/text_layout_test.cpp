@@ -201,6 +201,9 @@ TEST_CASE("Text fits its font without changing the requested font")
     REQUIRE(label.font.pixel_size == 72);
     label.font_size_mode = text::fixed_size;
     REQUIRE(*label.implicit_width == Approx(natural_width));
+    label.width = natural_width + 1;
+    label.font_size_mode = text::fit;
+    REQUIRE(*label.implicit_width == natural_width);
 }
 
 TEST_CASE("Text alignment and raised style affect rendered pixels")
