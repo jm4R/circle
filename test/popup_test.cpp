@@ -8,6 +8,52 @@
 
 using namespace circle;
 
+TEST_CASE(
+    "Popup close is idempotent after synchronous and asynchronous transitions")
+{
+    runtime host_runtime;
+    popup value;
+    auto transition = make_ptr<circle::transition>();
+    transition->animate(&item::opacity, 0, 1, 10);
+    SECTION("animated") {}
+    SECTION("disabled")
+    {
+        transition->enabled = false;
+    }
+    SECTION("empty")
+    {
+        transition = make_ptr<circle::transition>();
+    }
+    value.enter = transition;
+    value.exit = transition;
+    int closes = 0, hides = 0;
+    value.closed += [&] { ++closes; };
+    value.about_to_hide += [&] { ++hides; };
+    value.open();
+    host_runtime.advance(std::chrono::milliseconds{10});
+    value.close();
+    host_runtime.advance(std::chrono::milliseconds{10});
+    value.close();
+    host_runtime.advance(std::chrono::milliseconds{10});
+    REQUIRE_FALSE(value.visible);
+    REQUIRE(closes == 1);
+    REQUIRE(hides == 1);
+}
+
+TEST_CASE("A synchronously closed Popup can reopen in its closed callback")
+{
+    popup value;
+    auto transition = make_ptr<circle::transition>();
+    transition->enabled = false;
+    value.enter = transition;
+    value.exit = transition;
+    value.closed += [&] { value.open(); };
+    value.open();
+    value.close();
+    REQUIRE(value.opened);
+    REQUIRE(value.visible);
+}
+
 TEST_CASE("Popup release-outside policy observes gestures grabbed by children")
 {
     runtime host_runtime;

@@ -62,6 +62,7 @@ private:
     void constrain_to_window();
     void finish_enter();
     void finish_exit();
+    void run_transition(bool entering);
     bool outside_parent(point position) const;
 
     ptr<popup_backdrop> backdrop_;
@@ -72,6 +73,7 @@ private:
     unit original_scale_{1};
     bool closing_{};
     bool changing_visibility_{};
+    std::uint64_t transition_generation_{};
 };
 
 } // namespace circle

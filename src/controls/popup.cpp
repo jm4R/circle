@@ -173,6 +173,7 @@ void popup::open()
         playback_->stop();
     }
     playback_.reset();
+    ++transition_generation_;
     if (!closing_)
     {
         original_opacity_ = *opacity;
@@ -183,14 +184,7 @@ void popup::open()
     changing_visibility_ = true;
     show_popup();
     changing_visibility_ = false;
-    if (auto transition = *enter)
-    {
-        playback_ = transition->run(*this, [this] { finish_enter(); });
-    }
-    else
-    {
-        finish_enter();
-    }
+    run_transition(true);
 }
 
 void popup::close()
@@ -204,29 +198,59 @@ void popup::close()
         playback_->stop();
     }
     playback_.reset();
+    ++transition_generation_;
     closing_ = true;
     about_to_hide();
     opened_ = false;
     changing_visibility_ = true;
     visible = true;
     changing_visibility_ = false;
-    if (auto transition = *exit)
+    run_transition(false);
+}
+
+void popup::run_transition(bool entering)
+{
+    auto self = item::tracking_from(this);
+    const auto generation = transition_generation_;
+    auto completed = std::make_shared<bool>(false);
+    auto finished = [self, generation, completed, entering]() mutable {
+        *completed = true;
+        if (self && self->transition_generation_ == generation)
+        {
+            if (entering)
+            {
+                self->finish_enter();
+            }
+            else
+            {
+                self->finish_exit();
+            }
+        }
+    };
+    auto value = entering ? *enter : *exit;
+    if (value)
     {
-        playback_ = transition->run(*this, [this] { finish_exit(); });
+        auto playback = value->run(*this, std::move(finished));
+        if (self && self->transition_generation_ == generation && !*completed)
+        {
+            self->playback_ = std::move(playback);
+        }
     }
     else
     {
-        finish_exit();
+        finished();
     }
 }
 
 void popup::finish_enter()
 {
+    playback_.reset();
     opened_ = true;
 }
 
 void popup::finish_exit()
 {
+    playback_.reset();
     changing_visibility_ = true;
     hide_popup();
     opacity = original_opacity_;
