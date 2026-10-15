@@ -12,6 +12,9 @@ public:
     void stop();
 
 private:
+    struct property_state;
+    void release_properties();
+    std::vector<std::shared_ptr<property_state>> properties_;
     std::vector<ptr<number_animation>> animations_;
     std::function<void()> finished_;
     std::size_t remaining_{};

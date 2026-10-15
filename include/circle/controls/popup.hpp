@@ -69,8 +69,6 @@ private:
     item_ptr previous_focus_;
     item_ptr original_parent_;
     std::shared_ptr<transition_playback> playback_;
-    unit original_opacity_{1};
-    unit original_scale_{1};
     bool closing_{};
     bool changing_visibility_{};
     std::uint64_t transition_generation_{};

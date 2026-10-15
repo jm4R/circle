@@ -22,7 +22,13 @@ public:
     void detach();
 
 private:
+    friend class transition;
+    static interceptor_handle<unit> suspend(property<unit>& target,
+                                            std::function<void(unit)> requested,
+                                            std::function<void()>& resume,
+                                            unit& original);
     struct state;
+    static std::vector<std::weak_ptr<state>>& registrations();
     ptr<number_animation> animation_;
     std::shared_ptr<state> state_;
 };

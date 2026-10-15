@@ -33,6 +33,7 @@ public:
 
 private:
     friend class behavior;
+    friend class transition;
     struct state;
     std::shared_ptr<state> state_;
     void set_output(std::function<void(unit)> output);

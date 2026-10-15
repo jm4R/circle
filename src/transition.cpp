@@ -1,8 +1,49 @@
+#include <circle/behavior.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <circle/transition.hpp>
 
 namespace circle {
+
+struct transition_playback::property_state
+{
+    item_ptr target;
+    interceptor_handle<unit> publication;
+    std::function<void()> resume;
+    unit original{};
+    bool restore{}, requested{};
+    bool active{true};
+
+    void release()
+    {
+        if (!std::exchange(active, false))
+        {
+            return;
+        }
+        if (target && (restore || requested))
+        {
+            publication.publish(original);
+        }
+        if (resume)
+        {
+            resume();
+        }
+        else
+        {
+            publication.reset();
+        }
+    }
+    ~property_state() { release(); }
+};
+
+void transition_playback::release_properties()
+{
+    auto properties = std::exchange(properties_, {});
+    for (auto& value : properties)
+    {
+        value->release();
+    }
+}
 
 transition_playback::~transition_playback()
 {
@@ -15,6 +56,7 @@ void transition_playback::stop()
     {
         animation->stop();
     }
+    release_properties();
 }
 
 void transition::animate(property<unit> item::* target,
@@ -44,6 +86,29 @@ std::shared_ptr<transition_playback>
     for (const auto& spec : animations_)
     {
         auto& property = target.*spec.target;
+        auto value = std::make_shared<transition_playback::property_state>();
+        value->target = item::tracking_from(&target);
+        value->original = *property;
+        value->restore =
+            spec.target == &item::opacity || spec.target == &item::scale;
+        const auto requested = [weak = std::weak_ptr{value}](unit goal) {
+            if (auto value = weak.lock())
+            {
+                value->original = goal;
+                value->requested = true;
+            }
+        };
+        value->publication = behavior::suspend(property, requested,
+                                               value->resume, value->original);
+        if (!value->publication.valid())
+        {
+            value->publication =
+                property.intercept([requested](change_request<unit>& request) {
+                    requested(request.value());
+                    request.defer();
+                });
+        }
+        playback->properties_.push_back(value);
         unit initial = *property;
         if (previous)
         {
@@ -64,16 +129,24 @@ std::shared_ptr<transition_playback>
                 initial = previous->height;
             }
         }
-        auto animation = make_ptr<number_animation>(*runtime, property);
+        auto animation = make_ptr<number_animation>(*runtime);
+        animation->set_output(
+            [value](unit sample) { value->publication.publish(sample); });
         animation->from = spec.from.value_or(initial);
         animation->to = spec.to.value_or(*property);
-        property = *animation->from;
+        value->publication.publish(*animation->from);
+        if (!value->target)
+        {
+            playback->stop();
+            return playback;
+        }
         animation->duration = spec.duration;
         animation->easing = spec.easing;
         animation->finished +=
             [weak = std::weak_ptr<transition_playback>{playback}] {
                 if (auto value = weak.lock(); value && --value->remaining_ == 0)
                 {
+                    value->release_properties();
                     if (auto finished = std::exchange(value->finished_, {}))
                     {
                         finished();

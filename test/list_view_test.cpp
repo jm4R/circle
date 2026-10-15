@@ -11,6 +11,42 @@
 
 using namespace circle;
 
+TEST_CASE("ListView recycles delegates without detaching presentation bindings")
+{
+    runtime host_runtime;
+    property<unit> opacity{.75f}, scale{1.25f};
+    vector_model<int> model{{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}};
+    auto view = make_ptr<list_view<int>>();
+    view->width = view->height = 100;
+    view->set_delegate<item>(
+        [&](item& delegate, property<int>&, property<int>&) {
+            delegate.opacity = BIND_EQ(opacity);
+            delegate.scale = BIND_EQ(scale);
+        });
+    view->set_model(model);
+    auto transition = make_ptr<circle::transition>();
+    SECTION("ordinary scrolling") {}
+    SECTION("scrolling interrupts an add transition")
+    {
+        transition->animate(&item::opacity, 0, {}, 100);
+        transition->animate(&item::scale, .5f, {}, 100);
+        view->add_transition = transition;
+        model.insert(0, 12);
+        host_runtime.advance(std::chrono::milliseconds{50});
+    }
+    view->content_y = 240;
+    opacity = .4f;
+    scale = 2.f;
+    for (auto child : view->children())
+    {
+        if (child->visible)
+        {
+            REQUIRE(*child->opacity == Approx(.4f));
+            REQUIRE(*child->scale == Approx(2.f));
+        }
+    }
+}
+
 TEST_CASE("ListView add and displaced transitions preserve delegate identity")
 {
     runtime host_runtime;

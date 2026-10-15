@@ -174,11 +174,6 @@ void popup::open()
     }
     playback_.reset();
     ++transition_generation_;
-    if (!closing_)
-    {
-        original_opacity_ = *opacity;
-        original_scale_ = *scale;
-    }
     closing_ = false;
     about_to_show();
     changing_visibility_ = true;
@@ -253,8 +248,6 @@ void popup::finish_exit()
     playback_.reset();
     changing_visibility_ = true;
     hide_popup();
-    opacity = original_opacity_;
-    scale = original_scale_;
     changing_visibility_ = false;
     closing_ = false;
     closed();

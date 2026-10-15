@@ -8,6 +8,70 @@
 
 using namespace circle;
 
+TEST_CASE("Popup transitions preserve presentation bindings and Behavior")
+{
+    runtime host_runtime;
+    property<unit> opacity{.75f}, scale{1.25f};
+    auto value = make_ptr<popup>();
+    value->opacity = BIND_EQ(opacity);
+    value->scale = BIND_EQ(scale);
+    auto enter = make_ptr<transition>();
+    auto exit = make_ptr<transition>();
+    bool with_behavior = false;
+    SECTION("without transitions") {}
+    SECTION("unrelated geometry transition")
+    {
+        enter->animate(&item::x, 0, 10, 100);
+        exit->animate(&item::x, 10, 0, 100);
+        value->enter = enter;
+        value->exit = exit;
+    }
+    SECTION("presentation transition")
+    {
+        enter->animate(&item::opacity, 0, {}, 100);
+        enter->animate(&item::scale, .5f, {}, 100);
+        exit->animate(&item::opacity, {}, 0, 100);
+        exit->animate(&item::scale, {}, .5f, 100);
+        value->enter = enter;
+        value->exit = exit;
+    }
+    SECTION("transition temporarily overrides Behavior")
+    {
+        auto animator = make_ptr<number_animation>();
+        animator->duration = 50;
+        value->behavior_on(value->opacity, std::move(animator));
+        enter->animate(&item::opacity, 0, {}, 100);
+        exit->animate(&item::opacity, {}, 0, 100);
+        value->enter = enter;
+        value->exit = exit;
+        with_behavior = true;
+    }
+    value->open();
+    host_runtime.advance(std::chrono::milliseconds{50});
+    opacity = .6f;
+    scale = 1.5f;
+    host_runtime.advance(std::chrono::milliseconds{50});
+    REQUIRE(*value->opacity == Approx(.6f));
+    REQUIRE(*value->scale == Approx(1.5f));
+    value->close();
+    host_runtime.advance(std::chrono::milliseconds{50});
+    opacity = .4f;
+    scale = 1.75f;
+    host_runtime.advance(std::chrono::milliseconds{50});
+    REQUIRE_FALSE(value->visible);
+    REQUIRE(*value->opacity == Approx(.4f));
+    REQUIRE(*value->scale == Approx(1.75f));
+    opacity = .8f;
+    scale = 2.f;
+    if (with_behavior)
+    {
+        REQUIRE(*value->opacity == Approx(.4f));
+        host_runtime.advance(std::chrono::milliseconds{50});
+    }
+    REQUIRE(*value->opacity == Approx(.8f));
+    REQUIRE(*value->scale == Approx(2.f));
+}
+
 TEST_CASE(
     "Popup close is idempotent after synchronous and asynchronous transitions")
 {

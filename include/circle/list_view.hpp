@@ -211,7 +211,6 @@ private:
         ptr<item> instance;
         bool initialized{false};
         bool added{}, displaced{}, transition_finished{};
-        unit original_opacity{1}, original_scale{1};
         std::shared_ptr<transition_playback> playback;
     };
 
@@ -227,8 +226,6 @@ private:
         auto e = std::make_unique<entry>();
         e->instance = factory_();
         setup_(*e->instance, e->index, e->data);
-        e->original_opacity = *e->instance->opacity;
-        e->original_scale = *e->instance->scale;
         e->initialized = true;
         item::add(e->instance);
         return e;
@@ -251,8 +248,6 @@ private:
             value.playback->stop();
         }
         value.playback.reset();
-        value.instance->opacity = value.original_opacity;
-        value.instance->scale = value.original_scale;
         value.added = value.displaced = value.transition_finished = false;
     }
 

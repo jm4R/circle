@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <circle/behavior.hpp>
 #include <cstdint>
 #include <stdexcept>
@@ -10,7 +11,54 @@ struct behavior::state
     interceptor_handle<unit> publication;
     property<unit> target;
     std::uint64_t generation{};
+    property<unit>* source{};
+    scoped_connection moved;
+    std::function<void(unit)> override_request;
 };
+
+std::vector<std::weak_ptr<behavior::state>>& behavior::registrations()
+{
+    static thread_local std::vector<std::weak_ptr<state>> values;
+    values.erase(
+        std::remove_if(values.begin(), values.end(),
+                       [](const auto& value) { return value.expired(); }),
+        values.end());
+    return values;
+}
+
+interceptor_handle<unit> behavior::suspend(property<unit>& target,
+                                           std::function<void(unit)> requested,
+                                           std::function<void()>& resume,
+                                           unit& original)
+{
+    for (auto& weak : registrations())
+    {
+        auto s = weak.lock();
+        if (!s || !s->owner || s->source != &target || !s->publication.valid())
+        {
+            continue;
+        }
+        if (s->override_request)
+        {
+            throw std::logic_error("a property already has a transition");
+        }
+        original = *s->target;
+        s->owner->animation_->stop();
+        if (!s->owner)
+        {
+            return {};
+        }
+        s->override_request = std::move(requested);
+        resume = [weak] {
+            if (auto s = weak.lock())
+            {
+                s->override_request = {};
+            }
+        };
+        return s->publication;
+    }
+    return {};
+}
 
 behavior::behavior(property<unit>& target, ptr<number_animation> animation)
     : animation_{std::move(animation)}, state_{std::make_shared<state>()}
@@ -21,6 +69,14 @@ behavior::behavior(property<unit>& target, ptr<number_animation> animation)
     }
     auto s = state_;
     s->owner = this;
+    s->source = &target;
+    s->moved = target.moved().connect(
+        [weak = std::weak_ptr{s}](property<unit>& value) {
+            if (auto s = weak.lock())
+            {
+                s->source = &value;
+            }
+        });
     s->target = *target;
     s->publication = target.intercept(
         [weak = std::weak_ptr<state>{s}](change_request<unit>& request) {
@@ -30,6 +86,13 @@ behavior::behavior(property<unit>& target, ptr<number_animation> animation)
                 return;
             }
             const unit goal = request.value();
+            if (auto notify = s->override_request)
+            {
+                request.defer();
+                s->target = goal;
+                notify(goal);
+                return;
+            }
             if (*s->target == goal)
             {
                 request.defer();
@@ -89,7 +152,7 @@ behavior::behavior(property<unit>& target, ptr<number_animation> animation)
         }
     });
     enabled.value_changed() += [s] {
-        if (!s->owner || *s->owner->enabled)
+        if (!s->owner || *s->owner->enabled || s->override_request)
         {
             return;
         }
@@ -101,6 +164,7 @@ behavior::behavior(property<unit>& target, ptr<number_animation> animation)
         }
         s->publication.publish(*s->target);
     };
+    registrations().push_back(s);
     rollback.committed = true;
 }
 
