@@ -3,6 +3,31 @@
 
 using namespace circle;
 
+TEST_CASE("GridLayout disconnects observations when a child leaves")
+{
+    auto child = make_ptr<item>();
+    child->implicit_width = 20;
+    child->implicit_height = 10;
+    auto other = make_ptr<grid_layout>();
+    {
+        auto grid = make_ptr<grid_layout>();
+        for (int iteration = 0; iteration < 10; ++iteration)
+        {
+            grid->add(child);
+            grid->polish_tree();
+            other->add(child);
+            grid->polish_tree();
+            child->layout().preferred_width = 30 + iteration;
+            other->polish_tree();
+            REQUIRE(*child->width == Approx(30 + iteration));
+        }
+    }
+    child->implicit_width = 80;
+    child->layout().preferred_width = 90;
+    other->polish_tree();
+    REQUIRE(*child->width == Approx(90));
+}
+
 TEST_CASE("GridLayout automatically accommodates a spanning child")
 {
     grid_layout grid;

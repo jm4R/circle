@@ -27,7 +27,12 @@ protected:
 
 private:
     void schedule();
-    std::vector<item_ptr> observed_;
+    struct observation
+    {
+        item_ptr child;
+        std::vector<scoped_connection> connections;
+    };
+    std::vector<observation> observed_;
     bool arranging_{};
 };
 } // namespace circle

@@ -166,8 +166,9 @@ void grid_layout::schedule()
 void grid_layout::polish()
 {
     observed_.erase(std::remove_if(observed_.begin(), observed_.end(),
-                                   [this](auto child) {
-                                       return !child || child->parent != this;
+                                   [this](const auto& value) {
+                                       return !value.child ||
+                                              value.child->parent != this;
                                    }),
                     observed_.end());
     std::vector<cell> cells;
@@ -177,10 +178,12 @@ void grid_layout::polish()
         {
             continue;
         }
-        if (std::find(observed_.begin(), observed_.end(), child) ==
-            observed_.end())
+        if (std::find_if(observed_.begin(), observed_.end(),
+                         [child](const auto& value) {
+                             return value.child == child;
+                         }) == observed_.end())
         {
-            observed_.push_back(child);
+            observed_.push_back({child, {}});
             auto self = item::tracking_from(this);
             const auto changed = [self, child]() mutable {
                 if (self && child && child->parent == self)
@@ -188,9 +191,13 @@ void grid_layout::polish()
                     self->schedule();
                 }
             };
-            child->layout().changed() += changed;
-            child->implicit_width.value_changed() += changed;
-            child->implicit_height.value_changed() += changed;
+            auto& connections = observed_.back().connections;
+            connections.emplace_back(
+                child->layout().changed().connect(changed));
+            connections.emplace_back(
+                child->implicit_width.value_changed().connect(changed));
+            connections.emplace_back(
+                child->implicit_height.value_changed().connect(changed));
         }
         if (child->visible)
         {
