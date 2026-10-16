@@ -368,21 +368,44 @@ void item::render(gfx::context& ctx)
 
 void item::render_content(gfx::context ctx)
 {
+    if (has_negative_z_children())
+    {
+        ctx.canvas->save();
+        if (clip)
+        {
+            ctx.canvas->clipRect(SkRect::MakeWH(*width, *height));
+        }
+        render_children(ctx, true);
+        ctx.canvas->restore();
+    }
+
     draw(ctx);
-    cleanup_children();
+
     ctx.canvas->save();
     if (clip)
     {
         ctx.canvas->clipRect(SkRect::MakeWH(*width, *height));
     }
+    render_children(ctx, false);
+    ctx.canvas->restore();
+}
+
+bool item::has_negative_z_children()
+{
+    cleanup_children();
+    return !children_.empty() && *children_.front()->z < 0;
+}
+
+void item::render_children(gfx::context ctx, bool negative_z)
+{
+    cleanup_children();
     for (auto& child : children_)
     {
-        if (child)
+        if (child && (*child->z < 0) == negative_z)
         {
             child->render(ctx);
         }
     }
-    ctx.canvas->restore();
 }
 
 void item::render_source(gfx::context ctx)

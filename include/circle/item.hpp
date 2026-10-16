@@ -229,6 +229,8 @@ protected:
 
     virtual void draw(gfx::context ctx);
     virtual void render_content(gfx::context ctx);
+    bool has_negative_z_children();
+    void render_children(gfx::context ctx, bool negative_z);
     virtual void invalidate();
 
     virtual void polish() {}

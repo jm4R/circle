@@ -24,18 +24,24 @@ flickable::flickable()
 void flickable::render_content(gfx::context item_ctx)
 {
     ensure_polished();
+
+    if (has_negative_z_children())
+    {
+        item_ctx.canvas->save();
+        item_ctx.canvas->clipRect(SkRect::MakeXYWH(0, 0, width, height));
+        item_ctx.canvas->translate(-static_cast<float>(*content_x),
+                                   -static_cast<float>(*content_y));
+        render_children(item_ctx, true);
+        item_ctx.canvas->restore();
+    }
+
     draw(item_ctx);
 
     item_ctx.canvas->save();
     item_ctx.canvas->clipRect(SkRect::MakeXYWH(0, 0, width, height));
     item_ctx.canvas->translate(-static_cast<float>(*content_x),
                                -static_cast<float>(*content_y));
-
-    for (auto& child : children())
-    {
-        child->render(item_ctx);
-    }
-
+    render_children(item_ctx, false);
     item_ctx.canvas->restore();
 }
 

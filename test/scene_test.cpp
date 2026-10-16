@@ -203,6 +203,29 @@ TEST_CASE("Scene renders into owned raster targets without a window", "[scene]")
     REQUIRE(transparent.pixel_width() == 30);
 }
 
+TEST_CASE("Negative z children render below their parent's content", "[scene]")
+{
+    runtime host_runtime;
+    scene view{20, 20};
+    auto parent = view.content_item->add<rectangle>();
+    parent->width = 20;
+    parent->height = 20;
+    parent->color = color{0xff, 0, 0};
+    auto child = parent->add<rectangle>();
+    child->width = 20;
+    child->height = 20;
+    child->color = color{0, 0, 0xff};
+    child->z = -1;
+
+    raster_target target{20, 20};
+    REQUIRE(view.render(target) == render_result::rendered);
+    REQUIRE(pixel_at(target, 10, 10) == rgba{0xff, 0, 0, 0xff});
+
+    child->z = 0;
+    REQUIRE(view.render(target) == render_result::rendered);
+    REQUIRE(pixel_at(target, 10, 10) == rgba{0, 0, 0xff, 0xff});
+}
+
 TEST_CASE("Scene snapshot uses the frame path, DPR and background options",
           "[scene]")
 {

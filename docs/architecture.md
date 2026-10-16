@@ -310,6 +310,9 @@ state; redraw_on(properties...) connects invalidation and repaint.
 The canvas transform is translation, origin shift, clockwise rotation, scale
 and inverse origin shift. Children draw in already transformed local space,
 never in manually accumulated absolute pixels.
+Children with a negative z value draw before their parent's content; children
+with a non-negative z value draw after it. Within each group, siblings draw in
+stable ascending z order.
 Scale/rotation/opacity never modify layout geometry.
 Ordinary inherited opacity multiplies each item's paint; enabled layers apply
 root opacity once to the completed group. Child opacity stays in the capture.
