@@ -104,7 +104,7 @@ StackView intentionally has its own owned-page lifecycle, not a Container base.
   anchors with layout-managed geometry. Non-fill children keep preferred size
   even when they overflow a smaller cell.
 - Image tiling stays within item bounds; crop/pad can overflow unless clip is set.
-  Image uses fixed nearest-neighbor sampling rather than a public smooth property.
+  Image smooth sampling matches the QML default; mipmap remains unavailable.
   Loading is synchronous.
 - Opacity zero preserves input. Non-layered overlapping children receive opacity
   individually; layer.enabled gives subtree group opacity.
@@ -185,7 +185,7 @@ strings remain English until a library localization mechanism exists.
 |---|---|---|
 | Item | `item` | **partial**: core tree, geometry, anchors, focus, transforms and layer exist; many attached and read-only Qt properties do not. |
 | Rectangle | `rectangle` | **ready** for the used visual primitive subset. |
-| Image | `image` | **partial**: all seven fill modes, alignment and read-only painted sizes exist; loading remains synchronous, without the full async/cache/status API. |
+| Image | `image` | **partial**: all seven fill modes, alignment, smooth sampling and read-only painted sizes exist; loading remains synchronous, without mipmap or the full async/cache/status API. |
 | BorderImage | `border_image` | **partial**: nine-slice source, per-axis `stretch`/`repeat`/`round` tiling and synchronous loading exist; async/cache/mirror/status/progress do not, matching `image`'s gaps. |
 | Text | `text` (alias of `text_item`) | **partial**: `text`, alignment, fitting/minimum sizes, styles and Unicode capitalization exist; `value` is a compatibility alias. Rich text and the full shaped text stack remain outside this subset. |
 | TextInput | `text_input` | **partial**: QML member names and UTF-16 positions, selection, mouse/word selection, clipboard, undo, all echo modes, maximum length, alignment, padding, auto-scroll and the `accepted`/`editing_finished`/`text_edited` signals exist; validators, input masks, `wrap_mode`, overwrite mode and cursor delegates do not. |

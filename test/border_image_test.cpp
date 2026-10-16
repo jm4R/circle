@@ -99,6 +99,7 @@ TEST_CASE("Image fill modes preserve aspect and react to geometry")
     const auto file = write_png("image-fit", 20, 10,
                                 [](SkCanvas& c) { c.clear(SK_ColorRED); });
     image img;
+    REQUIRE(*img.smooth);
     img.source = file.path.string();
     img.width = img.height = 100;
     img.fill_mode = image::preserve_aspect_fit;
@@ -119,6 +120,26 @@ TEST_CASE("Image fill modes preserve aspect and react to geometry")
     REQUIRE(*img.painted_height == Approx(10));
     img.fill_mode = image::tile;
     REQUIRE(pixel(render(img, 100, 100), 30, 90) == SK_ColorRED);
+}
+
+TEST_CASE("Image smooth selects linear filtering")
+{
+    const auto file = write_png("image-smooth", 2, 1, [](SkCanvas& c) {
+        fill(c, 0, 0, 1, 1, SK_ColorBLACK);
+        fill(c, 1, 0, 1, 1, SK_ColorWHITE);
+    });
+
+    image img;
+    img.source = file.path.string();
+    img.width = 4;
+    img.height = 1;
+
+    const auto smooth_pixel = pixel(render(img, 4, 1), 1, 0);
+    REQUIRE(SkColorGetR(smooth_pixel) > 0);
+    REQUIRE(SkColorGetR(smooth_pixel) < 255);
+
+    img.smooth = false;
+    REQUIRE(pixel(render(img, 4, 1), 1, 0) == SK_ColorBLACK);
 }
 
 TEST_CASE("border_image has QML BorderImage-like defaults")

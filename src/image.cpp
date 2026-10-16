@@ -6,6 +6,7 @@
 #include <include/core/SkCanvas.h>
 #include <include/core/SkImage.h>
 #include <include/core/SkPaint.h>
+#include <include/core/SkSamplingOptions.h>
 #include <include/core/SkShader.h>
 #include <include/core/SkSurface.h>
 
@@ -32,7 +33,7 @@ image::image() : impl_{std::make_unique<image_impl>()}
     source_width.value_changed().connect(update);
     source_height.value_changed().connect(update);
     fill_mode.value_changed().connect(update);
-    redraw_on(horizontal_alignment, vertical_alignment);
+    redraw_on(horizontal_alignment, vertical_alignment, smooth);
     source.value_changed().connect([this] {
         impl_->needs_reload = true;
         impl_->cached_snapshot = nullptr;
@@ -101,6 +102,8 @@ void image::draw(gfx::context ctx)
     SkPaint paint;
     paint.setAlphaf(gfx::clamp_opacity(ctx.opacity));
     paint.setAntiAlias(true);
+    const auto sampling = SkSamplingOptions(
+        *smooth ? SkFilterMode::kLinear : SkFilterMode::kNearest);
 
     if (fill_mode == tile || fill_mode == tile_vertically ||
         fill_mode == tile_horizontally)
@@ -122,14 +125,13 @@ void image::draw(gfx::context ctx)
         auto matrix = SkMatrix::Scale(sx, sy);
         matrix.postTranslate(tx, ty);
         paint.setShader(img->makeShader(SkTileMode::kRepeat,
-                                        SkTileMode::kRepeat,
-                                        SkSamplingOptions(), matrix));
+                                        SkTileMode::kRepeat, sampling, matrix));
         ctx.canvas->drawRect(SkRect::MakeWH(*width, *height), paint);
         return;
     }
 
-    ctx.canvas->drawImageRect(img.get(), srcRect, dstRect, SkSamplingOptions(),
-                              &paint, SkCanvas::kStrict_SrcRectConstraint);
+    ctx.canvas->drawImageRect(img.get(), srcRect, dstRect, sampling, &paint,
+                              SkCanvas::kStrict_SrcRectConstraint);
 }
 
 void image::update_painted_size()

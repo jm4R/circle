@@ -44,6 +44,7 @@ public: /*properties*/
     property<fill_mode_t> fill_mode{stretch};
     property<horizontal_alignment_t> horizontal_alignment{align_hcenter};
     property<vertical_alignment_t> vertical_alignment{align_vcenter};
+    property<bool> smooth{true};
     const property<unit>& painted_width{painted_width_};
     const property<unit>& painted_height{painted_height_};
     property<unit>
