@@ -164,9 +164,12 @@ The phases below give dependency order and exit criteria, not promised dates.
    Linux links against a reviewed ABI owner allowlist and audits exported symbols
    after linking; a public-only consumer and real plugins verify the shared path.
    PE/Mach-O export inspection still requires native Windows/macOS validation.
-4. Add small performance baselines for scene traversal, layout/polish, text
-   layout, large text editing, image decode and layer/effect rendering. Record
-   budgets rather than relying on informal visual checks.
+4. **Implemented:** optional native `perf` Release preset measures six cases:
+   scene hit-test traversal, layout/polish, 64 KiB text layout, 1 MiB editing,
+   PNG decode and raster layer/effect rendering. JSON reports include median/p95
+   and investigation budgets; `--check` optionally enforces Release budgets.
+   CI collects reports without timing gates on variable hosted runners.
+   See [workloads and initial measurements](../benchmarks/README.md).
 5. Documentation is now split into user guide, contributor architecture, QML
    migration/coverage and this roadmap. Keep those contracts synchronized with
    implementation and tests; keep past implementation journals in history.

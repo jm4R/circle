@@ -1,0 +1,8 @@
+{
+  "hit_test_1024_leaves": 0.5,
+  "row_layout_256": 2.0,
+  "text_layout_64k": 10.0,
+  "text_edit_1m_insert_undo": 10.0,
+  "png_decode_256": 1.0,
+  "raster_layer_effect_256": 10.0
+}

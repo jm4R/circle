@@ -85,6 +85,8 @@ cmake_dependent_option(
 cmake_dependent_option(CIRCLE_WASM_SMOKE_TEST
     "Generate the browser smoke test (run with emrun)" ON
     "${PROJECT_IS_TOP_LEVEL};EMSCRIPTEN" OFF)
+cmake_dependent_option(CIRCLE_BENCHMARKS "Build headless performance baselines" OFF
+    "NOT EMSCRIPTEN" OFF)
 option(CIRCLE_COVERAGE "Generate the coverage report" OFF)
 
 if (CIRCLE_COVERAGE)
@@ -111,6 +113,10 @@ endif()
 
 if (CIRCLE_BUILD_EXAMPLES)
     add_subdirectory(examples)
+endif()
+
+if (CIRCLE_BENCHMARKS)
+    add_subdirectory(benchmarks)
 endif()
 
 configure_package_config_file(

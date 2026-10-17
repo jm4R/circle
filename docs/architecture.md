@@ -653,3 +653,20 @@ NVIDIA OpenGL on this host, even with `LIBGL_ALWAYS_SOFTWARE=1`; this run theref
 does not establish Mesa coverage. The ELF allowlist accepted 1,377 symbols and
 rejected a probe library exporting an unlisted function. Native PE/Mach-O builds
 and sanitizer/browser CI have not been rerun here.
+
+### Performance baselines
+
+The opt-in native `CIRCLE_BENCHMARKS` target, enabled by the `perf` preset,
+uses the same implementation objects through `circle-test-core` without Catch2.
+It can be built with `CIRCLE_TEST=OFF`. The six cases measure scene hit-test
+traversal, layout/polish, full text layout, large-document edits, PNG decoding
+and raster layer/effect rendering. The harness emits JSON lines with batched
+median/p95 timings, compiler and configuration. `scripts/run_benchmarks.py`
+validates the case inventory, records the host and compares p95 against
+`benchmarks/budgets.json`; `--check` optionally makes overruns fatal on Release.
+
+See [workloads, initial measurements and budget policy](../benchmarks/README.md).
+CI retains a separate Release performance artifact without gating variable
+hosted runners on absolute times. Sanitizer and Debug timings are not the
+reference envelope. GPU, cold I/O, memory and international-text performance
+remain separate measurements rather than implicit claims of this harness.

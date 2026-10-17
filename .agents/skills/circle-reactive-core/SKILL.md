@@ -18,3 +18,5 @@ architecture or API descriptions in this skill.
 - [Lifetime stress coverage and reproduction](../../../docs/architecture.md#lifetime-stress-coverage).
 
 - [Public export annotations, ABI allowlist and internal-test linkage](../../../docs/architecture.md#shared-library-exports).
+
+- [Performance workloads, reproduction and timing budgets](../../../benchmarks/README.md).

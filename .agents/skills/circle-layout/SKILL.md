@@ -12,3 +12,5 @@ architecture or API descriptions in this skill.
 - [Anchors, positioners and layout hints](../../../docs/user-guide.md#item-geometry-and-layout).
 - [Polish and layout implementation contracts](../../../docs/architecture.md#deferred-polish-and-layout).
 - [Models and delegate lifecycle](../../../docs/architecture.md#models-and-delegate-lifecycle).
+
+- [Performance workloads, reproduction and timing budgets](../../../benchmarks/README.md).

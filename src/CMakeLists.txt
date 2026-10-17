@@ -275,7 +275,7 @@ if (EMSCRIPTEN)
     target_compile_options(circle-core-objects PRIVATE "-fexceptions")
 endif()
 
-if (CIRCLE_TEST)
+if (CIRCLE_TEST OR CIRCLE_BENCHMARKS)
     add_library(circle-test-core STATIC $<TARGET_OBJECTS:circle-core-objects>)
     target_include_directories(circle-test-core PUBLIC ${circle_SOURCE_DIR}/include)
     target_compile_definitions(circle-test-core INTERFACE CIRCLE_STATIC)
