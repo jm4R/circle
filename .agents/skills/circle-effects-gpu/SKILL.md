@@ -25,3 +25,5 @@ architecture or API descriptions in this skill.
 - [Read-only state, private writers and notification/binding contracts](../../../docs/user-guide.md#read-only-observable-state).
 
 - [Font cache shutdown, sanitizer limitations and headless discovery](../../../docs/architecture.md#font-cache-shutdown-and-sanitizer-coverage).
+
+- [Current foundation verification and remaining platform checks](../../../docs/roadmap.md#current-foundation-verification).

@@ -183,6 +183,23 @@ Exit criterion: every supported platform configuration has a repeatable build
 and smoke path, sanitizer failures block changes, exported ABI is intentional,
 and the current performance envelope is measurable.
 
+### Current foundation verification
+
+Latest local validation of the foundation changes (GCC 14.3.0 on Linux):
+
+| Configuration | Result |
+| --- | --- |
+| Native raster/dummy | 408 CTest cases passed, including the shared-library consumer. |
+| GCC ASan + UBSan raster/dummy | 408 cases passed with leak detection enabled and no leak suppressions; vptr remains enabled in the public consumer and excluded at the Skia boundary. |
+| Native OpenGL | Eight GPU cases / 208 assertions passed on NVIDIA; repeated dynamic-plugin unload/reload and context replacement also passed. |
+| WebAssembly Debug | Build passed; WebGL/SwiftShader and raster browser smoke tests both passed in temporary Chromium. |
+| Performance Release | All six p95 investigation budgets passed. |
+
+Hosted GitHub Actions runs and native Windows/macOS export inspection remain
+unverified. Local Chromium used a temporary no-sandbox wrapper because this
+container does not provide the browser sandbox; the hosted workflow keeps the
+standard browser configuration. The temporary browser is not a repository asset.
+
 ## Phase 1 — Stabilize reactive and focus contracts
 
 1. **Implemented:** pointer-sized `read_only_property<T>` views keep writers

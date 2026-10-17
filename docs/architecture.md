@@ -727,3 +727,10 @@ the legacy `SDL_VIDEODRIVER=dummy` fallback. GPU tests clear both instead. Inspe
 alone does not guarantee that SDL avoids X11/Wayland and native driver services.
 Local GCC 14 ASan+UBSan verification passed the full 408-case raster suite with
 leak detection enabled and no leak suppressions. Hosted Clang sanitizer jobs remain to be exercised.
+
+The current local [foundation verification matrix](roadmap.md#current-foundation-verification)
+also covers a rebuilt WebAssembly Debug library and both browser smoke paths.
+Temporary Chromium ran WebGL through SwiftShader and the raster path through
+emrun; its local wrapper used `--no-sandbox` for this restricted container.
+The standard CI browser arguments are unchanged. Platform-native PE/Mach-O
+inspection and hosted runner execution still require their own validation.

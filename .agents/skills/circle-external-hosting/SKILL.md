@@ -20,3 +20,5 @@ architecture or API descriptions in this skill.
 - [Public export annotations, ABI allowlist and internal-test linkage](../../../docs/architecture.md#shared-library-exports).
 
 - [Font cache shutdown, sanitizer limitations and headless discovery](../../../docs/architecture.md#font-cache-shutdown-and-sanitizer-coverage).
+
+- [Current foundation verification and remaining platform checks](../../../docs/roadmap.md#current-foundation-verification).
