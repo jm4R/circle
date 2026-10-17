@@ -1,6 +1,7 @@
 #include <circle/text_input.hpp>
 #include <circle/utils/utf8.hpp>
 
+#include "private/input_mask.hpp"
 #include "private/text_layout.hpp"
 
 #include <include/core/SkCanvas.h>
@@ -40,6 +41,18 @@ text_input::text_input()
         }
     };
     text.value_changed() += [this] { update_acceptable_input(); };
+    input_mask.value_changed() += [this](const std::string& mask) {
+        auto parsed = detail::input_mask::parse(mask);
+        mask_ = parsed
+                    ? std::make_unique<detail::input_mask>(std::move(*parsed))
+                    : nullptr;
+        const auto formatted = normalize_assigned_text(*text);
+        if (formatted != *text)
+        {
+            text = formatted;
+        }
+        update_acceptable_input();
+    };
     validator.value_changed() +=
         [this](const tracking_ptr<circle::validator>& assigned) {
             validator_changed_.disconnect();
@@ -52,6 +65,8 @@ text_input::text_input()
         };
     refresh();
 }
+
+text_input::~text_input() = default;
 
 validator::state_t text_input::validation_state(std::string& candidate,
                                                 int& position) const
@@ -66,17 +81,55 @@ validator::state_t text_input::validation_state(std::string& candidate,
 
 void text_input::update_acceptable_input()
 {
-    auto candidate = *text;
+    auto candidate = mask_ ? mask_->strip(*text) : *text;
     int position = utf8::utf16_length(candidate);
     acceptable_input_ =
+        (!mask_ || mask_->is_acceptable(*text)) &&
         validation_state(candidate, position) == validator::acceptable;
 }
 
-bool text_input::accepts_edit(std::string& candidate, std::size_t& cursor) const
+bool text_input::accepts_edit(std::size_t start, std::size_t end,
+                              const std::string& inserted,
+                              std::string& candidate, std::size_t& cursor) const
 {
+    if (mask_)
+    {
+        const auto& current = *text;
+        const auto to_code_points = [&current](std::size_t bytes) {
+            std::size_t count = 0;
+            for (std::size_t offset = 0;
+                 offset < bytes && offset < current.size();
+                 offset = utf8::next_codepoint(current, offset))
+            {
+                ++count;
+            }
+            return count;
+        };
+        const bool backward =
+            inserted.empty() && end == cursor_byte() && start < end;
+        auto edited = mask_->edit(current, to_code_points(start),
+                                  to_code_points(end), inserted, backward);
+        if (!edited)
+        {
+            return false;
+        }
+        candidate = std::move(edited->first);
+        cursor = 0;
+        for (std::size_t i = 0; i < edited->second && cursor < candidate.size();
+             ++i)
+        {
+            cursor = utf8::next_codepoint(candidate, cursor);
+        }
+    }
     if (!*validator)
     {
         return true;
+    }
+    if (mask_)
+    {
+        auto stripped = mask_->strip(candidate);
+        int position = utf8::utf16_length(stripped);
+        return validation_state(stripped, position) != validator::invalid;
     }
     int position = utf8::utf16_length(candidate, cursor);
     const auto original = candidate;
@@ -97,7 +150,7 @@ bool text_input::make_acceptable()
     {
         return true;
     }
-    if (auto observed = *validator)
+    if (auto observed = *validator; observed && !mask_)
     {
         auto fixed = *text;
         observed->fixup(fixed);
@@ -240,7 +293,26 @@ bool text_input::handle_key_press(key_event& ev)
 
 std::string text_input::normalize_assigned_text(std::string value) const
 {
+    if (mask_)
+    {
+        return mask_->format(value);
+    }
     return truncate_to_utf16(value, *maximum_length);
+}
+
+std::size_t text_input::cursor_after_assignment() const
+{
+    if (!mask_)
+    {
+        return text_editor::cursor_after_assignment();
+    }
+    const auto blank = mask_->first_blank(*text);
+    std::size_t bytes = 0;
+    for (std::size_t i = 0; i < blank && bytes < text->size(); ++i)
+    {
+        bytes = utf8::next_codepoint(*text, bytes);
+    }
+    return bytes;
 }
 
 std::string text_input::prepare_insertion(std::string value,

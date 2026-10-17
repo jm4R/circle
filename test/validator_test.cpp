@@ -173,3 +173,79 @@ TEST_CASE("Text input rejects invalid edits and gates accepted")
     input->text = "anything";
     REQUIRE(*input->acceptable_input);
 }
+
+TEST_CASE("Input masks place literals, blanks and case conversions")
+{
+    runtime host_runtime;
+    scene view{400, 100};
+    auto input = view.content_item->add<text_input>();
+    input->input_mask = ">AA-999;_";
+    REQUIRE(input->text == "__-___");
+    REQUIRE(*input->cursor_position == 0);
+    REQUIRE_FALSE(*input->acceptable_input);
+    input->focus = true;
+
+    type_text(view, "a");
+    type_text(view, "1");
+    REQUIRE(input->text == "A_-___");
+    type_text(view, "b");
+    REQUIRE(input->text == "AB-___");
+    REQUIRE(*input->cursor_position == 3);
+    type_text(view, "12");
+    type_text(view, "3");
+    REQUIRE(input->text == "AB-123");
+    REQUIRE(*input->acceptable_input);
+    type_text(view, "4");
+    REQUIRE(input->text == "AB-123");
+
+    press_key(view, key_code::backspace);
+    REQUIRE(input->text == "AB-12_");
+    REQUIRE_FALSE(*input->acceptable_input);
+    press_key(view, key_code::backspace);
+    press_key(view, key_code::backspace);
+    REQUIRE(input->text == "AB-___");
+    REQUIRE(*input->cursor_position == 3);
+    press_key(view, key_code::backspace);
+    REQUIRE(input->text == "A_-___");
+    REQUIRE(*input->cursor_position == 1);
+
+    input->text = "xy-98";
+    REQUIRE(input->text == "XY-98_");
+    input->select(0, 6);
+    type_text(view, "q");
+    REQUIRE(input->text == "Q_-___");
+
+    input->undo();
+    REQUIRE(input->text == "XY-98_");
+}
+
+TEST_CASE("Optional mask positions and masks combine with validators")
+{
+    runtime host_runtime;
+    scene view{400, 100};
+    auto input = view.content_item->add<text_input>();
+    input->input_mask = "009";
+    input->focus = true;
+    type_text(view, "7");
+    REQUIRE(input->text == "7  ");
+    REQUIRE_FALSE(*input->acceptable_input);
+    input->text = "  7";
+    REQUIRE(*input->acceptable_input);
+
+    auto limit = make_ptr<int_validator>();
+    limit->top = 5;
+    input->validator = limit;
+    REQUIRE_FALSE(*input->acceptable_input);
+    limit->top = 10;
+    REQUIRE(*input->acceptable_input);
+    input->select(0, 3);
+    type_text(view, "99");
+    REQUIRE(input->text == "99 ");
+    REQUIRE_FALSE(*input->acceptable_input);
+    input->select(0, 3);
+    type_text(view, "x");
+    REQUIRE(input->text == "99 ");
+
+    input->input_mask = "";
+    REQUIRE(input->text == "99 ");
+}

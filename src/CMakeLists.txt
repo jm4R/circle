@@ -123,6 +123,7 @@ add_library(circle-core-objects OBJECT
     text_input.cpp
     validator.cpp
     private/partial_regex.hpp private/partial_regex.cpp
+    private/input_mask.hpp private/input_mask.cpp
     controls/text_area.cpp
     controls/text_field.cpp
     theme.cpp

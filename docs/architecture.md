@@ -522,7 +522,11 @@ Every edit routed through text_editor::edit_bytes() — typing, IME commit,
 paste, insert(), remove(), clear() and key deletions — first offers the
 resulting text to the `accepts_edit()` hook; TextInput rejects it when its
 validator reports invalid. Assigning `text`, undo and redo bypass the hook.
-`finishes_editing()` gates editing_finished on focus loss. The regular
+`finishes_editing()` gates editing_finished on focus loss. The hook receives
+the edit range, so an input mask (detail::input_mask) rewrites a naive
+insert/delete into overwrite/blanking of fixed code-point positions; the
+editor then records the whole-text replacement as one undo step. With a mask
+the editor buffer, and therefore `text`, is the full masked string. The regular
 expression validator uses detail::partial_regex, a Thompson NFA over code
 points, because std::regex cannot answer "is this a prefix of a match".
 

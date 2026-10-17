@@ -7,9 +7,14 @@
 #include <circle/detail/text_editor.hpp>
 #include <circle/validator.hpp>
 
+#include <memory>
 #include <string>
 
 namespace circle {
+
+namespace detail {
+class input_mask;
+}
 
 // Single-line editable plain text, modeled on QML TextInput. The members it
 // shares with QML TextEdit live in detail::text_editor.
@@ -31,6 +36,9 @@ public: /*properties*/
     property<bool> auto_scroll{true};
     // Observed, not owned; edits producing invalid text are rejected.
     property<tracking_ptr<circle::validator>> validator;
+    // QML input mask syntax. Unlike Qt, `text` keeps the full masked string
+    // including literals and blank characters.
+    property<std::string> input_mask;
 
     const read_only_property<std::string> display_text{display_text_};
     const read_only_property<bool> acceptable_input{acceptable_input_};
@@ -41,6 +49,7 @@ public: /*signals*/
 
 public:
     explicit text_input();
+    ~text_input() override;
 
     void ensure_visible(int position);
 
@@ -52,6 +61,7 @@ protected:
     rect byte_rectangle(std::size_t byte) const override;
     std::size_t byte_at(float x, float y) const override;
     std::string normalize_assigned_text(std::string value) const override;
+    std::size_t cursor_after_assignment() const override;
     std::string prepare_insertion(std::string value,
                                   std::size_t replaced_bytes) const override;
     bool reveals_text() const override;
@@ -59,7 +69,8 @@ protected:
     void before_user_insertion() override;
     void after_user_edit() override;
     void on_focus_lost() override;
-    bool accepts_edit(std::string& candidate,
+    bool accepts_edit(std::size_t start, std::size_t end,
+                      const std::string& inserted, std::string& candidate,
                       std::size_t& cursor) const override;
     bool finishes_editing() override;
     bool handle_key_press(key_event& ev) override;
@@ -94,6 +105,7 @@ private:
     property<std::string> display_text_;
     property<bool> acceptable_input_{true};
     scoped_connection validator_changed_;
+    std::unique_ptr<detail::input_mask> mask_;
     float scroll_{0};
     bool password_echo_editing_{false};
 };

@@ -814,7 +814,7 @@ void text_editor::edit_bytes(std::size_t start, std::size_t end,
     updated.replace(start, end - start, value);
     auto validated = updated;
     auto validated_cursor = cursor;
-    if (!accepts_edit(validated, validated_cursor))
+    if (!accepts_edit(start, end, value, validated, validated_cursor))
     {
         return;
     }

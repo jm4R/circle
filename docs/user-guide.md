@@ -466,6 +466,17 @@ field->validator = port;
 Its pattern subset covers literals, `.`, classes, `\d \w \s` and negations,
 groups, alternation and greedy quantifiers; backreferences and lookaround are
 reported as invalid patterns. TextArea has no validator, as in Qt.
+
+`input_mask` uses the Qt mask syntax (`A a N n X x 9 0 D d # H h B b`,
+`> < !` case switches, `\` escapes and an optional `;blank` suffix). Typing
+overwrites input positions and skips literals, Backspace/Delete blank a
+position, and `acceptable_input` requires every required position. Unlike Qt,
+`text` holds the complete masked string including literals and blank
+characters; validators see the string without blanks, as in Qt.
+
+```cpp
+field->input_mask = ">AA-9999;_";   // text starts as "__-____"
+```
 Masked content cannot be copied/cut. TextEdit adds no_wrap/word_wrap/wrap_anywhere/wrap,
 tab_stop_distance (80), select_by_keyboard, line_count and append().
 It normalizes CR/CRLF and accepts line breaks and tabs.

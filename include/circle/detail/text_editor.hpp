@@ -139,9 +139,12 @@ protected:
     virtual void before_user_insertion() {}
     virtual void after_user_edit() {}
     virtual void on_focus_lost() {}
-    // Validates the text an edit would produce; may rewrite it and the caret
-    // byte. Returning false rejects the edit. Assigning `text` bypasses it.
-    virtual bool accepts_edit(std::string& /*candidate*/,
+    // Validates replacing bytes [start, end) by `inserted`, whose plain
+    // result is `candidate`; may rewrite the candidate and the caret byte.
+    // Returning false rejects the edit. Assigning `text` bypasses it.
+    virtual bool accepts_edit(std::size_t /*start*/, std::size_t /*end*/,
+                              const std::string& /*inserted*/,
+                              std::string& /*candidate*/,
                               std::size_t& /*cursor*/) const
     {
         return true;
