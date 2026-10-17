@@ -187,12 +187,9 @@ void text_edit::draw(gfx::context ctx)
     const auto draw_runs = [&](std::size_t line, const SkPaint& paint) {
         const float left = line_left(line);
         const float baseline = line_top(line) + state.ascent;
-        layout.for_each_run(
-            line, [&](std::size_t start, std::size_t end, float x) {
-                ctx.canvas->drawSimpleText(display.c_str() + start, end - start,
-                                           SkTextEncoding::kUTF8, left + x,
-                                           baseline, *sk_font, paint);
-            });
+        layout.for_each_run(line, [&](const SkTextBlob& blob, float x) {
+            ctx.canvas->drawTextBlob(&blob, left + x, baseline, paint);
+        });
     };
     // Horizontal extent of the display range [first, last) on a line, if the
     // range touches it. A selected line break adds a narrow block.

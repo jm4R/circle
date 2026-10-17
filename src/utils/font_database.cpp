@@ -1,5 +1,7 @@
 #include <circle/utils/font_database.hpp>
 
+#include "private/font_fallback.hpp"
+
 #include <include/core/SkData.h>
 #include <include/core/SkFontMgr.h>
 #include <include/core/SkGraphics.h>
@@ -132,6 +134,16 @@ public:
         }
     }
 
+    sk_sp<SkFontMgr> system_manager()
+    {
+        std::lock_guard<std::mutex> lock{mutex_};
+        if (!manager_)
+        {
+            manager_ = make_system_font_mgr();
+        }
+        return manager_;
+    }
+
     sk_sp<SkTypeface> match(const std::string& family, const SkFontStyle& style)
     {
         const typeface_key key{family, style.weight(),
@@ -202,6 +214,15 @@ shared_font_repository& shared_fonts()
 }
 
 } // namespace
+
+namespace detail {
+
+sk_sp<SkFontMgr> fallback_font_manager()
+{
+    return shared_fonts().system_manager();
+}
+
+} // namespace detail
 
 // ---------------------------------------------------------------------------
 // Pimpl

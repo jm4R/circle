@@ -7,10 +7,15 @@
 #include <circle/item.hpp>
 
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <vector>
 
 namespace circle {
+
+namespace detail {
+class text_layout;
+}
 class CIRCLE_API text_item : public item
 {
 public:
@@ -65,6 +70,8 @@ public: /*properties*/
 
 public:
     explicit text_item();
+    ~text_item() override;
+
     void describe_accessibility(
         accessible_description& description) const override;
 
@@ -75,17 +82,11 @@ private:
     void recalculate_size();
 
 private:
-    struct line_span
-    {
-        std::size_t start;
-        std::size_t length;
-    };
-
     unit text_width_{};
     unit text_height_{};
     float render_font_size_{};
     std::string display_text_;
-    std::vector<line_span> lines_;
+    std::unique_ptr<detail::text_layout> layout_;
     bool recalculating_{false};
 };
 

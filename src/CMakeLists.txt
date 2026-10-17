@@ -79,6 +79,9 @@ add_library(circle-core-objects OBJECT
     private/effect_source_proxy.cpp
     private/control_paint.cpp
     private/text_layout.cpp
+    private/text_shaping.cpp
+    private/text_shaping.hpp
+    private/font_fallback.hpp
     controls/private/spin_box_control.cpp
     controls/private/text_control.cpp
     private/source_layer.cpp
@@ -278,9 +281,20 @@ target_include_directories(circle-core-objects PRIVATE
     ${circle_SOURCE_DIR}/include
     ${CMAKE_CURRENT_LIST_DIR}
 )
+# Native builds shape text with SkShaper/HarfBuzz and segment it with ICU
+# through SkUnicode; WebAssembly keeps the simple glyph-advance path.
+if (TARGET skia::skshaper AND NOT EMSCRIPTEN)
+    set(circle_skia_text skia::skshaper)
+else()
+    set(circle_skia_text)
+endif()
+
 target_link_libraries(circle-core-objects PRIVATE
-    circle-reactive-headers SDL3::SDL3-static skia::skia
+    circle-reactive-headers SDL3::SDL3-static skia::skia ${circle_skia_text}
 )
+if (circle_skia_text)
+    target_compile_definitions(circle-core-objects PRIVATE CIRCLE_TEXT_SHAPING)
+endif()
 target_compile_definitions(circle-core-objects PRIVATE CIRCLE_BUILDING_LIBRARY)
 target_compile_options(circle-core-objects PRIVATE
     $<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-fno-sanitize=vptr>
@@ -300,6 +314,7 @@ if (CIRCLE_TEST OR CIRCLE_BENCHMARKS)
     target_compile_definitions(circle-test-core INTERFACE CIRCLE_STATIC)
     target_link_libraries(circle-test-core PUBLIC
         circle-reactive-headers SDL3::SDL3-static skia::skia
+        ${circle_skia_text}
     )
 endif()
 
@@ -332,6 +347,7 @@ else()
     target_link_libraries(circle-core PRIVATE
         $<BUILD_INTERFACE:SDL3::SDL3-static>
         $<BUILD_INTERFACE:skia::skia>
+        $<BUILD_INTERFACE:${circle_skia_text}>
     )
 endif()
 

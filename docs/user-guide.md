@@ -426,6 +426,13 @@ Loading is synchronous, not background I/O.
 Display text supports alignment, wrap/elide, font fitting/minimum sizes, style
 colors and capitalization. Fit keeps an already-fitting requested font size.
 
+On native platforms Text, TextInput and TextEdit shape text with HarfBuzz:
+kerning, ligatures and complex scripts such as Arabic or Devanagari render
+correctly, missing characters fall back to a system font that has them (emoji,
+CJK, Hebrew…), right-to-left runs are reordered, and wrapping uses Unicode line
+break opportunities (including between CJK ideographs). WebAssembly builds use
+the simpler glyph-advance layout without fallback or bidi reordering.
+
 `text_input` is single-line; `text_edit` is multi-line plain text.
 Both provide selection, clipboard, undo/redo, preedit composition, padding,
 alignment and cursor navigation. Text remains UTF-8; public positions and

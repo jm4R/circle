@@ -131,6 +131,20 @@ void text_layout()
         text.layout(content, *font, detail::text_wrap::word, 480, 80);
         observed = text.line_count();
     });
+
+    // Distinct paragraphs outnumber the shaping cache, so every layout
+    // shapes every paragraph again.
+    std::string unique_content;
+    for (int paragraph = 0; unique_content.size() < 64 * 1024; ++paragraph)
+    {
+        unique_content += "Circle text layout and editing baseline " +
+                          std::to_string(paragraph) + ".\n";
+    }
+    unique_content.resize(64 * 1024);
+    measure("text_layout_64k_unique", 2, [&] {
+        text.layout(unique_content, *font, detail::text_wrap::word, 480, 80);
+        observed = text.line_count();
+    });
 }
 
 void editing()

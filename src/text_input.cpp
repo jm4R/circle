@@ -4,6 +4,7 @@
 
 #include "private/input_mask.hpp"
 #include "private/text_layout.hpp"
+#include "private/text_shaping.hpp"
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkFontMetrics.h>
@@ -11,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace circle {
 namespace {
@@ -24,6 +26,13 @@ std::string truncate_to_utf16(const std::string& value, int units)
 }
 
 } // namespace
+
+struct text_input::shaped_display
+{
+    std::string text;
+    std::vector<std::size_t> offsets;
+    detail::shaped_line line;
+};
 
 text_input::text_input()
 {
@@ -201,11 +210,14 @@ void text_input::draw(gfx::context ctx)
     SkPaint text_paint;
     text_paint.setAntiAlias(true);
     text_paint.setColor(detail::sk_color(*color, ctx.opacity));
-    if (!shown.empty())
+    if (!composed_ || composed_->text != shown)
     {
-        ctx.canvas->drawSimpleText(shown.c_str(), shown.size(),
-                                   SkTextEncoding::kUTF8, left, baseline,
-                                   *sk_font, text_paint);
+        const_cast<text_input*>(this)->reshape();
+    }
+    const auto* blob = composed_->line.blob.get();
+    if (blob)
+    {
+        ctx.canvas->drawTextBlob(blob, left, baseline, text_paint);
     }
 
     if (has_selection() && preedit_text->empty())
@@ -223,9 +235,10 @@ void text_input::draw(gfx::context ctx)
         SkPaint selected_paint = text_paint;
         selected_paint.setColor(
             detail::sk_color(*selected_text_color, ctx.opacity));
-        ctx.canvas->drawSimpleText(shown.c_str(), shown.size(),
-                                   SkTextEncoding::kUTF8, left, baseline,
-                                   *sk_font, selected_paint);
+        if (blob)
+        {
+            ctx.canvas->drawTextBlob(blob, left, baseline, selected_paint);
+        }
         ctx.canvas->restore();
     }
 
@@ -405,14 +418,21 @@ rect text_input::byte_rectangle(std::size_t byte) const
 
 std::size_t text_input::byte_at(float x, float /*y*/) const
 {
-    const auto& value = *text;
-    const float local_x = x - text_left();
-    std::size_t best = 0;
-    float best_distance = std::abs(local_x);
-    for (std::size_t offset = utf8::next_codepoint(value, 0); offset > 0;
-         offset = utf8::next_codepoint(value, offset))
+    if (!committed_)
     {
-        const float distance = std::abs(local_x - measure_to(offset));
+        const_cast<text_input*>(this)->reshape();
+    }
+    const auto& value = *text;
+    const auto& carets = committed_->line.carets;
+    const float local_x = x - text_left();
+    // Display code points map one to one onto source code points.
+    std::size_t best = 0;
+    float best_distance = std::numeric_limits<float>::max();
+    std::size_t index = 0;
+    for (std::size_t offset = 0; index < carets.size();
+         offset = utf8::next_codepoint(value, offset), ++index)
+    {
+        const float distance = std::abs(local_x - carets[index]);
         if (distance < best_distance)
         {
             best = offset;
@@ -521,9 +541,11 @@ text_input::preedit_layout text_input::layout_preedit(float left) const
         }
         return codepoints * mask_size;
     };
+    const float origin = composed_caret(prefix.size());
     const auto width_to = [&](std::size_t source_bytes) {
-        return left + measure_display(
-                          composition.substr(0, display_bytes(source_bytes)));
+        return left +
+               composed_caret(prefix.size() + display_bytes(source_bytes)) -
+               origin;
     };
     const auto selection = preedit_selection_bytes();
     result.selection_left = width_to(selection.first);
@@ -532,24 +554,83 @@ text_input::preedit_layout text_input::layout_preedit(float left) const
     return result;
 }
 
-float text_input::measure_display(const std::string& value) const
+void text_input::reshape()
 {
-    if (value.empty())
-    {
-        return 0.0f;
-    }
     const auto sk_font = detail::make_sk_font(font);
-    if (!sk_font)
+    const auto make = [&](std::string value) {
+        auto result = std::make_unique<shaped_display>();
+        for (std::size_t offset = 0; offset < value.size();
+             offset = utf8::next_codepoint(value, offset))
+        {
+            result->offsets.push_back(offset);
+        }
+        result->offsets.push_back(value.size());
+        if (sk_font)
+        {
+            result->line = detail::shape_line(value, *sk_font,
+                                              detail::is_right_to_left(value));
+        }
+        else
+        {
+            result->line.carets.assign(result->offsets.size(), 0.0f);
+        }
+        result->text = std::move(value);
+        return result;
+    };
+    committed_ = make(display_to(text->size()));
+    composed_ = make(display_with_preedit());
+}
+
+namespace {
+
+float caret_of(const std::string& text, const std::vector<std::size_t>& offsets,
+               const std::vector<float>& carets, std::size_t bytes)
+{
+    if (offsets.empty() || carets.empty())
     {
         return 0.0f;
     }
-    return sk_font->measureText(value.c_str(), value.size(),
-                                SkTextEncoding::kUTF8);
+    bytes = std::min(bytes, text.size());
+    const auto index = static_cast<std::size_t>(
+        std::lower_bound(offsets.begin(), offsets.end(), bytes) -
+        offsets.begin());
+    return carets[std::min(index, carets.size() - 1)];
 }
+
+} // namespace
 
 float text_input::measure_to(std::size_t source_bytes) const
 {
-    return measure_display(display_to(source_bytes));
+    if (!committed_)
+    {
+        const_cast<text_input*>(this)->reshape();
+    }
+    std::size_t display = std::min(source_bytes, text->size());
+    if (echo_mode == no_echo)
+    {
+        display = 0;
+    }
+    else if (masks_text())
+    {
+        std::size_t code_points = 0;
+        for (std::size_t offset = 0; offset < display; ++code_points)
+        {
+            offset = utf8::next_codepoint(*text, offset);
+        }
+        display = code_points * mask_character().size();
+    }
+    return caret_of(committed_->text, committed_->offsets,
+                    committed_->line.carets, display);
+}
+
+float text_input::composed_caret(std::size_t display_bytes) const
+{
+    if (!composed_)
+    {
+        const_cast<text_input*>(this)->reshape();
+    }
+    return caret_of(composed_->text, composed_->offsets, composed_->line.carets,
+                    display_bytes);
 }
 
 float text_input::line_height() const
@@ -608,7 +689,8 @@ float text_input::text_top() const
 void text_input::relayout()
 {
     display_text_ = display_with_preedit();
-    content_width_ = static_cast<unit>(measure_display(*display_text_));
+    reshape();
+    content_width_ = static_cast<unit>(composed_->line.width);
     content_height_ = static_cast<unit>(line_height());
     publish_implicit_size(*content_width + *left_padding + *right_padding,
                           *content_height + *top_padding + *bottom_padding);

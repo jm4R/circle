@@ -1,0 +1,151 @@
+#include "private/text_layout.hpp"
+#include "private/text_shaping.hpp"
+
+#include <circle/runtime.hpp>
+
+#include <catch2/catch.hpp>
+
+#include <numeric>
+#include <string>
+
+using namespace circle;
+using namespace circle::detail;
+
+namespace {
+
+SkFont test_font()
+{
+    circle::font value;
+    value.pixel_size = 16;
+    auto result = make_sk_font(value);
+    REQUIRE(result);
+    return *result;
+}
+
+bool flagged(const std::vector<std::uint8_t>& flags, std::size_t offset,
+             std::uint8_t flag)
+{
+    return (flags[offset] & flag) != 0;
+}
+
+} // namespace
+
+TEST_CASE("Shaped lines agree with logical advances for Latin text")
+{
+    runtime host_runtime;
+    const auto font = test_font();
+    const std::string value = "Shaping office";
+    const auto line = shape_line(value, font, false);
+    REQUIRE(line.blob);
+    REQUIRE(line.carets.size() == value.size() + 1);
+    REQUIRE(line.carets.front() == 0);
+    REQUIRE(line.carets.back() == Approx(line.width));
+    for (std::size_t i = 1; i < line.carets.size(); ++i)
+    {
+        REQUIRE(line.carets[i] >= line.carets[i - 1]);
+    }
+    const auto advances = code_point_advances(value, font);
+    REQUIRE(std::accumulate(advances.begin(), advances.end(), 0.0f) ==
+            Approx(line.width).margin(0.01));
+    REQUIRE(shape_line({}, font, false).carets == std::vector<float>{0.0f});
+}
+
+TEST_CASE("Paragraph direction follows the first strong character")
+{
+    REQUIRE_FALSE(is_right_to_left("123 hello"));
+    REQUIRE(is_right_to_left("12 שלום world"));
+    REQUIRE(is_right_to_left("«مرحبا»"));
+    REQUIRE_FALSE(is_right_to_left("— zażółć"));
+    REQUIRE_FALSE(is_right_to_left(""));
+}
+
+TEST_CASE("Right-to-left runs place carets from the right")
+{
+    runtime host_runtime;
+    if (!text_shaping_available())
+    {
+        SUCCEED("bidirectional shaping is not built in");
+        return;
+    }
+    const auto font = test_font();
+    const std::string hebrew = "שלום";
+    const auto line = shape_line(hebrew, font, true);
+    REQUIRE(line.carets.size() == 5);
+    REQUIRE(line.carets.front() == Approx(line.width));
+    REQUIRE(line.carets.back() == Approx(0.0f));
+    for (std::size_t i = 1; i < line.carets.size(); ++i)
+    {
+        REQUIRE(line.carets[i] <= line.carets[i - 1]);
+    }
+
+    const std::string mixed = "ab שלום";
+    const auto mixed_line = shape_line(mixed, font, false);
+    REQUIRE(mixed_line.carets[0] == Approx(0.0f));
+    REQUIRE(mixed_line.carets[1] > mixed_line.carets[0]);
+    // The Hebrew word is reversed: its first letter sits at its right edge.
+    REQUIRE(mixed_line.carets[3] > mixed_line.carets[6]);
+}
+
+TEST_CASE("Segmentation finds graphemes and line break opportunities")
+{
+    runtime host_runtime;
+    const std::string accented = "e\xcc\x81x";
+    auto flags = segment_text(accented);
+    REQUIRE(flagged(flags, 0, grapheme_start));
+    REQUIRE_FALSE(flagged(flags, 1, grapheme_start));
+    REQUIRE(flagged(flags, 3, grapheme_start));
+
+    const std::string technologist =
+        "\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x92\xbb!";
+    flags = segment_text(technologist);
+    for (std::size_t offset = 1; offset < 11; ++offset)
+    {
+        REQUIRE_FALSE(flagged(flags, offset, grapheme_start));
+    }
+    REQUIRE(flagged(flags, 11, grapheme_start));
+
+    const std::string flags_text =
+        "\xf0\x9f\x87\xb5\xf0\x9f\x87\xb1\xf0\x9f\x87\xa9\xf0\x9f\x87\xaa";
+    flags = segment_text(flags_text);
+    REQUIRE(flagged(flags, 0, grapheme_start));
+    REQUIRE_FALSE(flagged(flags, 4, grapheme_start));
+    REQUIRE(flagged(flags, 8, grapheme_start));
+
+    const std::string words = "hello world";
+    flags = segment_text(words);
+    REQUIRE(flagged(flags, 6, break_opportunity));
+    REQUIRE_FALSE(flagged(flags, 3, break_opportunity));
+    REQUIRE(flagged(flags, 5, whitespace));
+
+    const std::string japanese = "日本語";
+    flags = segment_text(japanese);
+    REQUIRE(flagged(flags, 3, break_opportunity));
+    REQUIRE(flagged(flags, 6, break_opportunity));
+}
+
+TEST_CASE("The ASCII segmentation fast path matches ICU exactly")
+{
+    runtime host_runtime;
+    if (!text_shaping_available())
+    {
+        SUCCEED("ICU segmentation is not built in");
+        return;
+    }
+    const std::string alphabet = "aZ09 .,;:!?'\"";
+    std::uint32_t state = 12345;
+    const auto next = [&] {
+        state = state * 1664525u + 1013904223u;
+        return state >> 8;
+    };
+    for (int sample = 0; sample < 4000; ++sample)
+    {
+        std::string value;
+        const auto length = 1 + next() % 12;
+        for (std::uint32_t i = 0; i < length; ++i)
+        {
+            value.push_back(alphabet[next() % alphabet.size()]);
+        }
+        INFO("text: [" << value << "]");
+        REQUIRE(segment_text(value) == segment_text_with_unicode(value));
+    }
+}

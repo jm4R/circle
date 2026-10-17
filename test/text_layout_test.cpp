@@ -1,5 +1,6 @@
 #include "private/text_capitalization.hpp"
 #include "private/text_layout.hpp"
+#include "private/text_shaping.hpp"
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkFontTypes.h>
@@ -85,14 +86,16 @@ TEST_CASE("text layout covers every byte and keeps empty paragraphs")
     REQUIRE(layout.natural_width() == Approx(measure(font, "ab cd")));
 }
 
-TEST_CASE("text layout advances glyphs like SkFont::measureText")
+TEST_CASE("text layout advances glyphs like the shaped line")
 {
     runtime host_runtime;
     const auto font = test_font();
     text_layout layout;
     const std::string value = "zażółć 🙂 gęślą";
     layout.layout(value, font, text_wrap::none, unlimited, 0);
-    REQUIRE(layout.x_at(value.size()) == Approx(measure(font, value)));
+    const auto shaped = detail::shape_line(value, font, false);
+    REQUIRE(layout.x_at(value.size()) == Approx(shaped.width));
+    REQUIRE(layout.natural_width() == Approx(shaped.width).margin(0.01));
 }
 
 TEST_CASE("text layout word wrap breaks after whitespace")
@@ -146,16 +149,12 @@ TEST_CASE("text layout expands tabs to tab stops and finds nearest bytes")
     layout.layout("a\tb", font, text_wrap::none, unlimited, 80);
     REQUIRE(layout.x_at(2) == Approx(80));
 
-    int runs = 0;
-    layout.for_each_run(0, [&](std::size_t start, std::size_t end, float x) {
-        ++runs;
-        if (start == 2)
-        {
-            REQUIRE(end == 3);
-            REQUIRE(x == Approx(80));
-        }
-    });
-    REQUIRE(runs == 2);
+    std::vector<float> runs;
+    layout.for_each_run(0,
+                        [&](const SkTextBlob&, float x) { runs.push_back(x); });
+    REQUIRE(runs.size() == 2);
+    REQUIRE(runs[0] == 0);
+    REQUIRE(runs[1] == Approx(80));
 
     REQUIRE(layout.byte_at(0, 0) == 0);
     REQUIRE(layout.byte_at(0, 78) == 2);

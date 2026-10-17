@@ -34,7 +34,7 @@ second implementation log.
 | Existing control APIs | Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; DialogButtonBox alignment/position/platform layout. |
 | Existing view/window APIs | ListView sections, headers/footers, variable cells and broader transitions; StackView targeted navigation/attached state/transitions; positioner RTL/alignment/transitions and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
 | Missing components | A richer input-method abstraction, AnchorAnimation and further value interpolators such as ColorAnimation. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
-| Missing mechanisms | Desktop accessibility adapters, KeyNavigation/attached Keys priority, async resource service, localization catalogs, full Unicode shaping/bidi/graphemes, multi-pointer routing, binding-loop detection and broader host/platform services. |
+| Missing mechanisms | Desktop accessibility adapters, KeyNavigation/attached Keys priority, async resource service, localization catalogs, grapheme-aware editing, bidi alignment/mirroring, multi-pointer routing, binding-loop detection and broader host/platform services. |
 | Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |
 
 ### Already available — not backlog
@@ -267,14 +267,18 @@ native accessibility stack.
 
 ## Phase 3 — Make text internationalization correct
 
-1. Add a shaping abstraction backed by SkShaper/HarfBuzz and preserve a simple
-   fast path only where it produces equivalent glyph runs.
+1. **Implemented (native):** detail::text_shaping uses SkShaper/HarfBuzz with
+   font fallback and ICU; Text, TextInput and TextEdit draw shaped blobs and
+   share caret maps. Left-to-right paragraphs shape once and are cached; the
+   only fast path is an ICU-equivalent ASCII line-break segmenter. WebAssembly
+   still uses glyph advances (no HarfBuzz/ICU in its Skia build).
 2. Replace code-point cursor movement with grapheme-cluster boundaries; make
    selection, deletion, hit testing and password masking operate on the same
    boundary model while public positions remain UTF-16 units.
-3. Add Unicode line breaking, script/font fallback runs and bidirectional text.
-   Then implement horizontal direction and alignment consistently in text,
-   editors, positioners and controls.
+3. Unicode line breaking, script/font fallback runs and bidirectional
+   reordering are implemented for rendering and carets. Next: effective
+   horizontal direction/alignment (RTL default alignment, LayoutMirroring) in
+   text, editors, positioners and controls.
 4. Extend the input-method boundary with surrounding text, selection updates,
    cursor/anchor state and keyboard visibility.
 5. Add conformance fixtures for combining marks, emoji ZWJ sequences, Arabic,

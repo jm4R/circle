@@ -4,6 +4,7 @@
 #include <circle/utils/utf8.hpp>
 
 #include <private/gfx.hpp>
+#include <private/text_shaping.hpp>
 
 #include <include/core/SkRefCnt.h>
 
@@ -222,6 +223,7 @@ text_layout::paragraph text_layout::layout_paragraph(std::size_t start,
 {
     paragraph result;
     result.start = start;
+    const std::string_view source{text_.data() + start, end - start};
     std::vector<std::int32_t> codepoints;
     for (auto offset = start; offset < end;
          offset = utf8::next_codepoint(text_, offset))
@@ -232,11 +234,16 @@ text_layout::paragraph text_layout::layout_paragraph(std::size_t start,
     }
     const auto count = codepoints.size();
     result.offsets.push_back(static_cast<std::uint32_t>(end - start));
+    result.right_to_left = is_right_to_left(source);
 
-    std::vector<SkGlyphID> glyphs(count);
-    font_.unicharsToGlyphs(codepoints, glyphs);
-    std::vector<float> advances(count);
-    font_.getWidths(glyphs, advances);
+    // Left-to-right paragraphs are shaped once and their lines cut from the
+    // result; bidirectional ones reshape (and reorder) every line.
+    const bool cut_lines =
+        text_shaping_available() && !contains_right_to_left(source);
+    const auto shaped = cut_lines ? shape_paragraph(source, font_) : nullptr;
+    const auto advances = cut_lines ? code_point_advances(*shaped, source)
+                                    : code_point_advances(source, font_);
+    const auto segments = segment_text(source);
     result.x.assign(count + 1, 0.0f);
 
     const auto advance_at = [&](std::size_t index, float x) {
@@ -248,6 +255,13 @@ text_layout::paragraph text_layout::layout_paragraph(std::size_t start,
         }
         return advances[index];
     };
+    const auto is_tab = [&](std::size_t index) {
+        return codepoints[index] == '\t' && tab_stop_distance_ > 0;
+    };
+
+    // Shapes [first, visible_end) of a line in tab-free pieces and assigns the
+    // caret of every code point from first to last; a final line also gets
+    // the caret after its last code point.
     const auto add_line = [&](std::size_t first, std::size_t last,
                               bool wrapped) {
         auto visible_end = last;
@@ -258,14 +272,54 @@ text_layout::paragraph text_layout::layout_paragraph(std::size_t start,
                 --visible_end;
             }
         }
-        float width = 0;
-        if (visible_end > first)
+        std::vector<shaped_run> runs;
+        float x = 0;
+        float end_caret = 0;
+        auto piece = first;
+        while (piece < visible_end)
         {
-            width = result.x[visible_end - 1] +
-                    advance_at(visible_end - 1, result.x[visible_end - 1]);
+            if (is_tab(piece))
+            {
+                result.x[piece] = x;
+                x += advance_at(piece, x);
+                end_caret = x;
+                ++piece;
+                continue;
+            }
+            auto piece_end = piece;
+            while (piece_end < visible_end && !is_tab(piece_end))
+            {
+                ++piece_end;
+            }
+            const auto begin_byte = result.offsets[piece];
+            const auto end_byte = result.offsets[piece_end];
+            auto line = cut_lines
+                            ? cut_line(*shaped, source, begin_byte, end_byte)
+                            : shape_line(source.substr(begin_byte,
+                                                       end_byte - begin_byte),
+                                         font_, result.right_to_left);
+            for (auto index = piece; index < piece_end; ++index)
+            {
+                result.x[index] = x + line.carets[index - piece];
+            }
+            end_caret = x + line.carets.back();
+            runs.push_back({std::move(line.blob), x});
+            x += line.width;
+            piece = piece_end;
+        }
+        const float width = x;
+        for (auto index = visible_end; index < last; ++index)
+        {
+            result.x[index] = x;
+            x += advance_at(index, x);
+        }
+        if (!wrapped)
+        {
+            result.x[last] = end_caret;
         }
         result.lines.push_back(
             {result.offsets[first], result.offsets[last], width, wrapped});
+        result.runs.push_back(std::move(runs));
         result.content_width = std::max(result.content_width, width);
     };
 
@@ -280,15 +334,22 @@ text_layout::paragraph text_layout::layout_paragraph(std::size_t start,
         wrap_ == text_wrap::word || wrap_ == text_wrap::word_or_anywhere;
     const bool anywhere =
         wrap_ == text_wrap::anywhere || wrap_ == text_wrap::word_or_anywhere;
+    const auto grapheme_at = [&](std::size_t index) {
+        return (segments[result.offsets[index]] & grapheme_start) != 0;
+    };
     std::size_t line_start = 0;
     std::optional<std::size_t> word_break;
     x = 0;
     for (std::size_t current = 0; current < count; ++current)
     {
+        if (current > line_start &&
+            (segments[result.offsets[current]] & break_opportunity))
+        {
+            word_break = current;
+        }
         float advance{};
         while (true)
         {
-            result.x[current] = x;
             advance = advance_at(current, x);
             if (wrap_ == text_wrap::none || is_space(codepoints[current]) ||
                 current == line_start || x + advance <= wrap_width_)
@@ -302,7 +363,16 @@ text_layout::paragraph text_layout::layout_paragraph(std::size_t start,
             }
             else if (anywhere)
             {
-                split = current;
+                // Never split inside a grapheme cluster.
+                auto candidate = current;
+                while (candidate > line_start && !grapheme_at(candidate))
+                {
+                    --candidate;
+                }
+                if (candidate > line_start)
+                {
+                    split = candidate;
+                }
             }
             if (!split)
             {
@@ -314,19 +384,18 @@ text_layout::paragraph text_layout::layout_paragraph(std::size_t start,
             x = 0;
             for (auto moved = *split; moved < current; ++moved)
             {
-                result.x[moved] = x;
                 x += advance_at(moved, x);
             }
         }
         x += advance;
-        if (is_space(codepoints[current]))
-        {
-            word_break = current + 1;
-        }
     }
-    result.x[count] = x;
     add_line(line_start, count, false);
     return result;
+}
+
+bool text_layout::right_to_left_at(std::size_t byte) const
+{
+    return paragraphs_[paragraph_at(byte)].right_to_left;
 }
 
 void text_layout::update_totals()

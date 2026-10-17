@@ -559,8 +559,28 @@ Undo records replaced byte ranges, not whole-document snapshots.
 A lazy per-4-KiB index maps positions; avoid full document scans in cursor observers.
 Multi-line text_layout compares changed byte ranges and relayouts affected
 paragraphs; drawing skips lines outside the clip. Preserve these complexity
-properties when adding editor features. The current glyph-advance layout is not
-full HarfBuzz shaping, bidi or grapheme-aware editing.
+properties when adding editor features.
+
+Shaping lives in detail::text_shaping (`src/private/text_shaping.*`). Native
+builds link `skia::skshaper` (HarfBuzz, SkUnicode/ICU with embedded data) and
+define CIRCLE_TEXT_SHAPING; WebAssembly and Skia installs without the shaping
+archives use glyph advances, simple grapheme rules and break-after-space.
+text_layout shapes each left-to-right paragraph once (cached per thread in a
+1024-entry LRU keyed by font and text), wraps on logical code-point advances
+at Unicode line break opportunities (never inside a grapheme), and cuts each
+line's glyphs out of the paragraph result into an SkTextBlob plus a caret map.
+Paragraphs containing right-to-left characters reshape every line with ICU
+bidi so runs are reordered visually; caret x then need not grow with the
+logical position. The same carets drive x_at(), byte_at(), selection spans
+and drawing, and TextInput keeps two shaped strings (committed and with
+preedit) for the same purpose. Fonts missing a character use the platform
+font manager for per-character fallback. ICU line breaking is replaced by an
+exact ASCII fast path (letters, digits, space and `. , ; : ! ? ' "`), which a
+randomized test checks against ICU.
+
+Installs made before shaping support need `SKIA_INSTALL_ONLY=1
+./scripts/build_skia.sh` to copy the already-built shaping archives and
+`src/base/SkUTF.h` and to regenerate skiaConfig.cmake.
 
 Every edit routed through text_editor::edit_bytes() — typing, IME commit,
 paste, insert(), remove(), clear() and key deletions — first offers the

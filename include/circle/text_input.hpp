@@ -14,6 +14,7 @@ namespace circle {
 
 namespace detail {
 class input_mask;
+struct shaped_line;
 }
 
 // Single-line editable plain text, modeled on QML TextInput. The members it
@@ -93,8 +94,11 @@ private:
     std::string display_to(std::size_t source_bytes) const;
     std::string display_with_preedit() const;
     preedit_layout layout_preedit(float left) const;
-    float measure_display(const std::string& value) const;
+    // Caret x of a byte offset of the committed display text (no preedit).
     float measure_to(std::size_t source_bytes) const;
+    // Caret x of a byte offset of the display text including the preedit.
+    float composed_caret(std::size_t display_bytes) const;
+    void reshape();
     float line_height() const;
     float text_left() const;
     float text_top() const;
@@ -109,6 +113,9 @@ private:
     property<bool> acceptable_input_{true};
     scoped_connection validator_changed_;
     std::unique_ptr<detail::input_mask> mask_;
+    struct shaped_display;
+    std::unique_ptr<shaped_display> committed_;
+    std::unique_ptr<shaped_display> composed_;
     float scroll_{0};
     bool password_echo_editing_{false};
 };

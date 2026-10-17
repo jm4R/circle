@@ -12,6 +12,7 @@
 #include <include/core/SkFontMetrics.h>
 #include <include/core/SkPaint.h>
 #include <include/core/SkRefCnt.h>
+#include <include/core/SkTextBlob.h>
 
 #include <cmath>
 #include <limits>
@@ -73,6 +74,8 @@ text_item::text_item()
     recalculate_size();
 }
 
+text_item::~text_item() = default;
+
 void text_item::draw(gfx::context ctx)
 {
     auto* runtime =
@@ -101,21 +104,25 @@ void text_item::draw(gfx::context ctx)
         SkColorSetARGB(gfx::apply_opacity(c.a, ctx.opacity), c.r, c.g, c.b));
     paint.setAntiAlias(true);
 
-    const auto& str = display_text_;
     const float vertical_offset =
         vertical_alignment == align_bottom    ? *height - text_height_
         : vertical_alignment == align_vcenter ? (*height - text_height_) / 2
                                               : 0;
     float y = baseline + vertical_offset;
-    for (const auto& ln : lines_)
+    const auto line_count = layout_ ? layout_->line_count() : 0;
+    for (std::size_t index = 0; index < line_count; ++index)
     {
-        const char* l = str.c_str() + ln.start;
-        const float lw =
-            skFont.measureText(l, ln.length, SkTextEncoding::kUTF8);
+        const float lw = layout_->line(index).width;
         const float x = horizontal_alignment == align_right ? *width - lw
                         : horizontal_alignment == align_hcenter
                             ? (*width - lw) / 2
                             : 0;
+        const auto draw_line = [&](float dy, const SkPaint& line_paint) {
+            layout_->for_each_run(index, [&](const SkTextBlob& blob,
+                                             float run_x) {
+                ctx.canvas->drawTextBlob(&blob, x + run_x, y + dy, line_paint);
+            });
+        };
         if (style != normal)
         {
             SkPaint decoration = paint;
@@ -129,11 +136,9 @@ void text_item::draw(gfx::context ctx)
                 decoration.setStrokeWidth(2);
             }
             const float offset = style == raised ? 1 : style == sunken ? -1 : 0;
-            ctx.canvas->drawSimpleText(l, ln.length, SkTextEncoding::kUTF8, x,
-                                       y + offset, skFont, decoration);
+            draw_line(offset, decoration);
         }
-        ctx.canvas->drawSimpleText(l, ln.length, SkTextEncoding::kUTF8, x, y,
-                                   skFont, paint);
+        draw_line(0, paint);
 
         if (font.underline || font.strikeout)
         {
@@ -167,7 +172,7 @@ void text_item::recalculate_size()
     {
         text_width_ = text_height_ = {};
         implicit_width = implicit_height = {};
-        lines_.clear();
+        layout_.reset();
         return;
     }
     // implicit_width, assigned below, feeds back into width via BIND_EQ when
@@ -185,7 +190,7 @@ void text_item::recalculate_size()
     {
         text_width_ = text_height_ = {};
         implicit_width = implicit_height = {};
-        lines_.clear();
+        layout_.reset();
         recalculating_ = false;
         return;
     }
@@ -244,29 +249,26 @@ void text_item::recalculate_size()
         metrics.fDescent - metrics.fAscent + metrics.fLeading;
     const float cap_height = metrics.fDescent - metrics.fAscent;
 
-    lines_.clear();
+    layout_.reset();
     unit natural_w{};
+    std::size_t line_count = 0;
     if (!value->empty())
     {
-        detail::text_layout layout;
+        layout_ = std::make_unique<detail::text_layout>();
         const bool wrapping = wrap_mode != no_wrap;
-        layout.layout(display_text_, skFont, to_text_wrap(*wrap_mode),
-                      wrapping ? static_cast<float>(*width)
-                               : std::numeric_limits<float>::infinity(),
-                      0);
-        for (std::size_t index = 0; index < layout.line_count(); ++index)
-        {
-            const auto line = layout.line(index);
-            lines_.push_back({line.start, line.end - line.start});
-        }
-        natural_w = static_cast<unit>(layout.natural_width());
+        layout_->layout(display_text_, skFont, to_text_wrap(*wrap_mode),
+                        wrapping ? static_cast<float>(*width)
+                                 : std::numeric_limits<float>::infinity(),
+                        0);
+        line_count = layout_->line_count();
+        natural_w = static_cast<unit>(layout_->natural_width());
     }
 
     text_width_ = natural_w;
     text_height_ =
-        lines_.empty()
+        line_count == 0
             ? unit{}
-            : static_cast<unit>((lines_.size() - 1) * line_height + cap_height);
+            : static_cast<unit>((line_count - 1) * line_height + cap_height);
 
     implicit_width = natural_w;
     implicit_height = text_height_;

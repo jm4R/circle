@@ -5,6 +5,8 @@
 
 #include <include/core/SkColor.h>
 #include <include/core/SkFont.h>
+#include <include/core/SkRefCnt.h>
+#include <include/core/SkTextBlob.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -38,11 +40,12 @@ struct text_line
     bool wrapped{};
 };
 
-// Breaks UTF-8 text into lines and positions every code point using the
-// font's glyph advances, the same metrics SkCanvas::drawSimpleText uses.
-// There is always at least one line; empty paragraphs produce empty lines.
-// The layout is kept per paragraph, so update() only lays out again the
-// paragraphs an edit touched.
+// Breaks UTF-8 text into lines at Unicode line break opportunities and shapes
+// every line (HarfBuzz, font fallback and bidi reordering where available).
+// Each code point boundary gets the caret position of the shaped line, so
+// drawing, carets and hit testing agree. There is always at least one line;
+// empty paragraphs produce empty lines. The layout is kept per paragraph, so
+// update() only lays out again the paragraphs an edit touched.
 class text_layout
 {
 public:
@@ -69,32 +72,31 @@ public:
     // Nearest caret position of the line to x, measured within the line.
     std::size_t byte_at(std::size_t line, float x) const;
 
-    // Calls f(start, end, x) for every tab-free run of a line.
+    // Calls f(blob, x) for every shaped, tab-free run of a line; blobs are
+    // positioned from their x on the line's baseline.
     template <typename F>
     void for_each_run(std::size_t line, F&& f) const
     {
         const auto& owner = paragraphs_[paragraph_of_line(line)];
-        const auto& value = owner.lines[line - owner.first_line];
-        auto first = index_of(owner, value.start);
-        const auto last = index_of(owner, value.end);
-        for (auto current = first; current <= last; ++current)
+        for (const auto& run : owner.runs[line - owner.first_line])
         {
-            const bool at_tab =
-                current < last && tab_stop_distance_ > 0 &&
-                text_[owner.start + owner.offsets[current]] == '\t';
-            if (current == last || at_tab)
+            if (run.blob)
             {
-                if (current > first)
-                {
-                    f(owner.start + owner.offsets[first],
-                      owner.start + owner.offsets[current], owner.x[first]);
-                }
-                first = current + 1;
+                f(*run.blob, run.x);
             }
         }
     }
 
+    // True when the paragraph holding the byte reads right to left.
+    bool right_to_left_at(std::size_t byte) const;
+
 private:
+    struct shaped_run
+    {
+        sk_sp<SkTextBlob> blob;
+        float x{};
+    };
+
     struct paragraph
     {
         std::size_t start{};
@@ -105,6 +107,9 @@ private:
         std::vector<float> x;
         // Line ranges relative to start.
         std::vector<text_line> lines;
+        // Shaped runs of each line.
+        std::vector<std::vector<shaped_run>> runs;
+        bool right_to_left{};
         float natural_width{};
         float content_width{};
     };

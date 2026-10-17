@@ -21,6 +21,9 @@ else
     SKIA_INSTALL="${SKIA_DIR}/install"
 fi
 BUILD_TYPE="${BUILD_TYPE:-Release}"
+# SKIA_INSTALL_ONLY=1 re-runs only the install step from an existing build
+# directory, without fetching sources or building.
+SKIA_INSTALL_ONLY="${SKIA_INSTALL_ONLY:-0}"
 NUM_JOBS="${NUM_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
 
 # --- Platform detection ---
@@ -224,7 +227,8 @@ build_skia() {
     bin/gn gen "${SKIA_BUILD_DIR}" --args="${gn_args}"
 
     echo "==> Building Skia (${NUM_JOBS} jobs)..."
-    ninja -C "${SKIA_BUILD_DIR}" -j "${NUM_JOBS}" skia modules/svg
+    ninja -C "${SKIA_BUILD_DIR}" -j "${NUM_JOBS}" skia modules/svg \
+        modules/skshaper
 }
 
 # --- Install ---
@@ -253,6 +257,21 @@ install_skia() {
         cp "${SKIA_BUILD_DIR}/obj/modules/svg/libsvg.a" "${SKIA_INSTALL}/lib/"
     fi
 
+    # Text shaping: SkShaper plus, where enabled, SkUnicode, HarfBuzz and ICU
+    # (with its embedded data).
+    local shaping_libraries=(
+        libskshaper.a
+        libskunicode_core.a
+        libskunicode_icu.a
+        libharfbuzz.a
+        libicu.a
+    )
+    for library in "${shaping_libraries[@]}"; do
+        if [ -f "${SKIA_BUILD_DIR}/${library}" ]; then
+            cp "${SKIA_BUILD_DIR}/${library}" "${SKIA_INSTALL}/lib/"
+        fi
+    done
+
     # Copy public headers (preserve directory structure from Skia root)
     # 1. Main public headers
     find include -name '*.h' | while read -r header; do
@@ -278,6 +297,15 @@ install_skia() {
         fi
     done
 
+    # 3. Private source headers that installed module headers include
+    local referenced_sources=(
+        src/base/SkUTF.h
+    )
+    for header in "${referenced_sources[@]}"; do
+        mkdir -p "${SKIA_INSTALL}/${header%/*}"
+        cp "${header}" "${SKIA_INSTALL}/${header}"
+    done
+
     # Generate CMake config
     generate_cmake_config
 
@@ -299,6 +327,16 @@ skia_public_defines() {
     else
         echo SK_DEBUG
     fi
+}
+
+# Public defines of SkShaper and the SkUnicode implementation it links.
+skshaper_public_defines() {
+    cd "${SKIA_SOURCE}"
+    bin/gn desc "${SKIA_BUILD_DIR}" //modules/skshaper:skshaper defines \
+        --blame 2>/dev/null | awk '
+        /^From / { is_public = ($2 ~ /:public_config$/); next }
+        /^ +\(Added by/ { next }
+        is_public && NF { print $1 }'
 }
 
 # --- CMake config generation ---
@@ -328,6 +366,30 @@ if(EXISTS "${SKIA_INSTALL_DIR}/lib/libsvg.a")
     )
     target_link_libraries(skia::svg INTERFACE skia::skia)
     target_include_directories(skia::svg INTERFACE "${SKIA_INSTALL_DIR}")
+endif()
+
+# Text shaping (optional). Static archives are listed dependents first.
+if(EXISTS "${SKIA_INSTALL_DIR}/lib/libskshaper.a")
+    set(_skia_shaping_dependencies)
+    foreach(_skia_library skunicode_icu skunicode_core harfbuzz icu)
+        if(EXISTS "${SKIA_INSTALL_DIR}/lib/lib${_skia_library}.a")
+            add_library(skia::${_skia_library} STATIC IMPORTED)
+            set_target_properties(skia::${_skia_library} PROPERTIES
+                IMPORTED_LOCATION
+                    "${SKIA_INSTALL_DIR}/lib/lib${_skia_library}.a"
+            )
+            list(APPEND _skia_shaping_dependencies skia::${_skia_library})
+        endif()
+    endforeach()
+    add_library(skia::skshaper STATIC IMPORTED)
+    set_target_properties(skia::skshaper PROPERTIES
+        IMPORTED_LOCATION "${SKIA_INSTALL_DIR}/lib/libskshaper.a"
+    )
+    target_link_libraries(skia::skshaper INTERFACE
+        ${_skia_shaping_dependencies} skia::skia)
+    target_include_directories(skia::skshaper INTERFACE "${SKIA_INSTALL_DIR}")
+    target_compile_definitions(skia::skshaper INTERFACE
+        @SKSHAPER_PUBLIC_DEFINES@)
 endif()
 
 # Platform-specific system dependencies
@@ -377,6 +439,10 @@ CMAKEOF
     defines=$(skia_public_defines | tr '\n' ' ' | sed 's/ $//')
     sed -i.bak "s|@SKIA_PUBLIC_DEFINES@|${defines}|" \
         "${SKIA_INSTALL}/lib/cmake/skia/skiaConfig.cmake"
+    local shaper_defines
+    shaper_defines=$(skshaper_public_defines | tr '\n' ' ' | sed 's/ $//')
+    sed -i.bak "s|@SKSHAPER_PUBLIC_DEFINES@|${shaper_defines}|" \
+        "${SKIA_INSTALL}/lib/cmake/skia/skiaConfig.cmake"
     rm -f "${SKIA_INSTALL}/lib/cmake/skia/skiaConfig.cmake.bak"
 }
 
@@ -391,12 +457,14 @@ main() {
 
     detect_platform
     setup_depot_tools
-    setup_skia_source
-    apply_circle_patches
-    if [ "${PLATFORM}" = "wasm" ]; then
-        setup_emsdk
+    if [ "${SKIA_INSTALL_ONLY}" != "1" ]; then
+        setup_skia_source
+        apply_circle_patches
+        if [ "${PLATFORM}" = "wasm" ]; then
+            setup_emsdk
+        fi
+        build_skia
     fi
-    build_skia
     install_skia
 
     echo ""
