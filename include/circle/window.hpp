@@ -14,6 +14,7 @@ namespace circle {
 
 namespace detail {
 class external_drop;
+class web_accessibility;
 }
 
 // A scene presented in a native SDL window and driven by application::exec().
@@ -65,6 +66,7 @@ private:
     gfx::window_context ctx_;
     std::unique_ptr<sdl_target> target_;
     std::unique_ptr<detail::external_drop> external_drop_;
+    std::unique_ptr<detail::web_accessibility> web_accessibility_;
     point last_drop_position_;
     std::function<bool(point)> system_move_hit_test_;
     bool resized_{};

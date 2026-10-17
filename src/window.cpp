@@ -5,6 +5,7 @@
 
 #include "private/drag_session.hpp"
 #include "private/gfx.hpp"
+#include "private/web_accessibility.hpp"
 #include "private/web_text_input.hpp"
 #include "private/window_services.hpp"
 
@@ -77,6 +78,10 @@ window::window(unsigned w, unsigned h, bool borderless)
     height.value_changed() += [this]() { resized_ = true; };
 
     application_->windows_.push_back(this);
+#ifdef __EMSCRIPTEN__
+    web_accessibility_ = std::make_unique<detail::web_accessibility>(*this);
+    set_accessibility_adapter(web_accessibility_.get());
+#endif
 }
 
 window::~window()
@@ -88,6 +93,7 @@ window::~window()
 #ifdef __EMSCRIPTEN__
     detail::stop_web_text_input();
 #endif
+    set_accessibility_adapter(nullptr);
     gfx::window_destroy(ctx_);
 }
 

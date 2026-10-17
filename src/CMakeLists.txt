@@ -142,6 +142,7 @@ add_library(circle-core-objects OBJECT
     utils/utf8.cpp
     private/gfx.hpp private/gfx.cpp
     private/web_text_input.hpp private/web_text_input.cpp
+    private/web_accessibility.hpp private/web_accessibility.cpp
     private/drag_session.hpp private/drag_session.cpp
     private/standard_fonts/Roboto-Bold.ttf.cpp
     private/standard_fonts/Roboto-BoldItalic.ttf.cpp

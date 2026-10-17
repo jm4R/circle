@@ -1,3 +1,5 @@
+#include "private/web_accessibility.hpp"
+
 #include <circle/accessibility.hpp>
 #include <circle/controls/button.hpp>
 #include <circle/controls/check_box.hpp>
@@ -204,4 +206,26 @@ TEST_CASE("Accessibility adapters receive coalesced tree and focus updates")
 
     view.set_accessibility_adapter(nullptr);
     REQUIRE(adapter.detachments == 1);
+}
+
+TEST_CASE("The web adapter maps roles and routes DOM actions to items")
+{
+    runtime host_runtime;
+    scene view{200, 100};
+    auto push = view.content_item->add<button>();
+    push->text = "Go";
+    int clicks = 0;
+    push->clicked += [&] { ++clicks; };
+    detail::web_accessibility adapter{view};
+    view.set_accessibility_adapter(&adapter);
+
+    REQUIRE(std::string{detail::aria_role(accessible_role::check_box)} ==
+            "checkbox");
+    REQUIRE(
+        std::string{detail::aria_role(accessible_role::static_text)}.empty());
+    adapter.perform(1, static_cast<int>(accessible_action::press));
+    REQUIRE(clicks == 1);
+    adapter.perform(7, static_cast<int>(accessible_action::press));
+    REQUIRE(clicks == 1);
+    view.set_accessibility_adapter(nullptr);
 }

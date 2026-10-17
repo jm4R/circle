@@ -538,6 +538,15 @@ so adapters observe settled geometry. Focus notifications are synchronous from
 Actions go through the scene, which checks scene membership, visibility and
 enablement before dispatching to the item.
 
+detail::web_accessibility (WebAssembly windows) serializes the tree to JSON,
+skips DOM work when the serialization is unchanged (caret blinks invalidate
+visually but not semantically), and rebuilds the mirror otherwise. Node ids are
+pre-order indices into the last published tree, so DOM callbacks resolve items
+through tracking pointers and ignore stale ids. The serialization and routing
+also compile natively, which lets headless tests cover them; only the EM_JS
+DOM calls are browser-specific. The browser smoke test activates a button
+through its mirrored element.
+
 ## Text implementation
 
 TextInput and TextEdit share detail::text_editor selection/editing/undo/clipboard/

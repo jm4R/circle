@@ -734,6 +734,13 @@ A platform bridge implements `accessibility_adapter` and registers with
 changes, `focus_changed()` whenever active focus moves, and `detached()` on
 replacement or scene destruction. Headless tests can use a recording adapter.
 
+WebAssembly windows install a built-in adapter that mirrors the tree into a
+visually hidden ARIA DOM subtree owned by the canvas (`aria-owns`), with
+`aria-activedescendant` following active focus. Browser accessibility APIs and
+screen readers read it, and activating or focusing a mirrored element performs
+the corresponding scene action. Native desktop windows do not yet bridge to
+AT-SPI, UI Automation or NSAccessibility; register an adapter for those hosts.
+
 ## Timing and animation
 
 Timer runs on its runtime clock, not an SDL timer thread. Configure interval

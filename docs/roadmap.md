@@ -34,7 +34,7 @@ second implementation log.
 | Existing control APIs | Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; DialogButtonBox alignment/position/platform layout. |
 | Existing view/window APIs | ListView sections, headers/footers, variable cells and broader transitions; StackView targeted navigation/attached state/transitions; positioner RTL/alignment/transitions and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
 | Missing components | A richer input-method abstraction, AnchorAnimation and further value interpolators such as ColorAnimation. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
-| Missing mechanisms | Native accessibility adapters, KeyNavigation/attached Keys priority, async resource service, localization catalogs, full Unicode shaping/bidi/graphemes, multi-pointer routing, binding-loop detection and broader host/platform services. |
+| Missing mechanisms | Desktop accessibility adapters, KeyNavigation/attached Keys priority, async resource service, localization catalogs, full Unicode shaping/bidi/graphemes, multi-pointer routing, binding-loop detection and broader host/platform services. |
 | Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |
 
 ### Already available — not backlog
@@ -254,9 +254,10 @@ longer need provisional property shapes.
    toggles, sliders, spin and combo boxes, tab bars, menus (arrows, Return and
    plain-letter mnemonics), dialogs (Escape rejects) and editors (Menu key or
    Shift+F10 opens the context menu). StackView has no built-in keys, as in Qt.
-4. `accessibility_adapter` and scene actions exist and headless tests use a
-   recording adapter. Add one native platform adapter next, outside control
-   logic.
+4. **Implemented:** `accessibility_adapter` with a recording adapter in
+   headless tests and a WebAssembly ARIA DOM mirror as the first native stack,
+   verified by the browser smoke test. Desktop AT-SPI/UI Automation/
+   NSAccessibility bridges remain future adapters outside control logic.
 5. **Implemented:** `&` mnemonics on button-family controls (Alt routing in
    the scene) and `visual_focus`, which limits focus rings to keyboard reasons.
 

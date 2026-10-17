@@ -1,8 +1,10 @@
 // Browser smoke test, run by emrun with the renderer ("opengl" or "raster")
 // as its argument: renders a window, checks its pixels, clicks it through
-// SDL's event queue and exits via application::quit().
+// SDL's event queue, activates a button through its ARIA DOM mirror and exits
+// via application::quit().
 
 #include <circle/application.hpp>
+#include <circle/controls/button.hpp>
 #include <circle/mouse_area.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/timer.hpp>
@@ -114,6 +116,15 @@ int main(int argc, char* argv[])
         surface->color = clicked_color;
     });
 
+    auto accessible_button = main_window.content_item->add<button>();
+    accessible_button->text = "Smoke";
+    accessible_button->x = 240;
+    accessible_button->y = 190;
+    accessible_button->width = 70;
+    accessible_button->height = 40;
+    int accessible_clicks{};
+    accessible_button->clicked.connect([&] { ++accessible_clicks; });
+
     int step{};
     timer driver;
     driver.interval = 250;
@@ -134,11 +145,28 @@ int main(int argc, char* argv[])
             break;
         }
         case 1:
+        {
             check(clicks == 1, "the click was not delivered");
             check(shows_color(main_window, clicked_color),
                   "frame after the click has an unexpected color");
             check(main_loop_uses_animation_frames(),
                   "main loop left requestAnimationFrame after rendering");
+            const int mirrored = EM_ASM_INT({
+                var element = document.querySelector(
+                    '[role="button"][aria-label="Smoke"]');
+                if (!element)
+                {
+                    return 0;
+                }
+                element.click();
+                return 1;
+            });
+            check(mirrored == 1, "the ARIA mirror lacks the button");
+            break;
+        }
+        case 2:
+            check(accessible_clicks == 1,
+                  "the ARIA mirror did not activate the button");
             std::printf("PASS\n");
             std::fflush(stdout);
             app.quit();
