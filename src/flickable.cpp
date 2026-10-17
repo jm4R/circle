@@ -1,10 +1,17 @@
 #include <circle/flickable.hpp>
 
+#include <circle/easing.hpp>
+#include <circle/number_animation.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
+
 #include <include/core/SkCanvas.h>
 #include <include/core/SkRect.h>
 
 
 #include <algorithm>
+#include <chrono>
+#include <cmath>
 
 namespace circle {
 
@@ -19,6 +26,144 @@ flickable::flickable()
     height.value_changed().connect(clamp);
 
     redraw_on(content_x, content_y, content_width, content_height);
+}
+
+flickable::~flickable() = default;
+
+namespace {
+
+std::uint64_t pointer_time(std::uint64_t timestamp)
+{
+    if (timestamp != 0)
+    {
+        return timestamp;
+    }
+    return static_cast<std::uint64_t>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now().time_since_epoch())
+            .count());
+}
+
+} // namespace
+
+void flickable::set_moving(bool value)
+{
+    if (*moving_ == value)
+    {
+        return;
+    }
+    moving_ = value;
+    if (value)
+    {
+        movement_started();
+    }
+    else
+    {
+        movement_ended();
+    }
+}
+
+void flickable::flick(unit x_velocity, unit y_velocity)
+{
+    cancel_flick();
+    auto* owner = scene() ? &scene()->runtime_service() : runtime::current();
+    const unit limit = *maximum_flick_velocity;
+    const unit deceleration = std::max(unit{1}, *flick_deceleration);
+    x_velocity = can_scroll_horizontally()
+                     ? std::clamp(x_velocity, -limit, limit)
+                     : unit{0};
+    y_velocity = can_scroll_vertically() ? std::clamp(y_velocity, -limit, limit)
+                                         : unit{0};
+    if (!owner || (x_velocity == 0 && y_velocity == 0))
+    {
+        return;
+    }
+    // Constant deceleration from v over T = v / a covers v * T / 2 and follows
+    // an out-quad curve; a bound shortens the distance and stops the flick
+    // there.
+    const auto start_axis = [&](ptr<number_animation>& animation,
+                                property<unit>& position, unit velocity,
+                                unit limit_end) {
+        if (velocity == 0)
+        {
+            return;
+        }
+        const unit speed = std::abs(velocity);
+        const unit distance = speed * speed / (2 * deceleration);
+        const unit target =
+            std::clamp(*position + (velocity > 0 ? distance : -distance),
+                       unit{0}, std::max(unit{0}, limit_end));
+        const unit travelled = std::abs(target - *position);
+        if (travelled < 0.5f)
+        {
+            return;
+        }
+        const unit seconds = std::sqrt(2 * travelled / deceleration);
+        animation = make_ptr<number_animation>(*owner, position);
+        animation->from = *position;
+        animation->to = target;
+        animation->duration =
+            std::max(1, static_cast<int>(std::lround(seconds * 1000)));
+        animation->easing = easing::out_quad;
+        animation->finished += [this] { finish_flick_axis(); };
+        ++flick_axes_;
+    };
+    // Content moves opposite to the finger, so its velocity is negated.
+    start_axis(flick_x_, content_x, -x_velocity, *content_width - *width);
+    start_axis(flick_y_, content_y, -y_velocity, *content_height - *height);
+    if (flick_axes_ == 0)
+    {
+        return;
+    }
+    horizontal_velocity_ = x_velocity;
+    vertical_velocity_ = y_velocity;
+    flicking_ = true;
+    set_moving(true);
+    flick_started();
+    if (flick_x_)
+    {
+        flick_x_->start();
+    }
+    if (flick_y_)
+    {
+        flick_y_->start();
+    }
+}
+
+void flickable::finish_flick_axis()
+{
+    if (flick_axes_ > 0 && --flick_axes_ == 0)
+    {
+        flicking_ = false;
+        horizontal_velocity_ = 0;
+        vertical_velocity_ = 0;
+        flick_ended();
+        set_moving(*dragging_);
+    }
+}
+
+void flickable::cancel_flick()
+{
+    const bool was_flicking = *flicking_;
+    flick_axes_ = 0;
+    if (flick_x_)
+    {
+        flick_x_->stop();
+        flick_x_ = {};
+    }
+    if (flick_y_)
+    {
+        flick_y_->stop();
+        flick_y_ = {};
+    }
+    if (was_flicking)
+    {
+        flicking_ = false;
+        horizontal_velocity_ = 0;
+        vertical_velocity_ = 0;
+        flick_ended();
+        set_moving(*dragging_);
+    }
 }
 
 void flickable::render_content(gfx::context item_ctx)
@@ -59,26 +204,44 @@ void flickable::on_event(event& ev)
         switch (ev.pointer.type)
         {
         case pointer_event_type::press:
-            if (ev.pointer.button == mouse_button::left)
+            if (ev.pointer.button == mouse_button::left && interactive)
             {
+                cancel_flick();
                 dragging_ = true;
+                set_moving(true);
                 drag_last_x_ = local.first;
                 drag_last_y_ = local.second;
+                velocity_.reset({local.first, local.second},
+                                pointer_time(ev.pointer.timestamp));
                 ev.pointer.accepted = true;
             }
             break;
 
         case pointer_event_type::release:
         case pointer_event_type::cancel:
-            if (ev.pointer.button == mouse_button::left ||
-                ev.pointer.type == pointer_event_type::cancel)
+            if (*dragging_ && (ev.pointer.button == mouse_button::left ||
+                               ev.pointer.type == pointer_event_type::cancel))
             {
                 dragging_ = false;
+                horizontal_velocity_ = 0;
+                vertical_velocity_ = 0;
+                const auto velocity = velocity_.velocity();
+                constexpr unit minimum_flick_velocity = 50;
+                if (ev.pointer.type == pointer_event_type::release &&
+                    std::hypot(velocity.x, velocity.y) >=
+                        minimum_flick_velocity)
+                {
+                    flick(velocity.x, velocity.y);
+                }
+                if (!*flicking_)
+                {
+                    set_moving(false);
+                }
             }
             break;
 
         case pointer_event_type::move:
-            if (dragging_)
+            if (*dragging_)
             {
                 const float dx = local.first - drag_last_x_;
                 const float dy = local.second - drag_last_y_;
@@ -89,6 +252,11 @@ void flickable::on_event(event& ev)
 
                 drag_last_x_ = local.first;
                 drag_last_y_ = local.second;
+                velocity_.add({local.first, local.second},
+                              pointer_time(ev.pointer.timestamp));
+                const auto velocity = velocity_.velocity();
+                horizontal_velocity_ = velocity.x;
+                vertical_velocity_ = velocity.y;
             }
             break;
         }
@@ -123,6 +291,7 @@ void flickable::on_event(event& ev)
         dy = 0.0f;
     }
 
+    cancel_flick();
     const auto old_x = *content_x;
     const auto old_y = *content_y;
     content_x = old_x - dx;

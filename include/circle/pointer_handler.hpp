@@ -4,6 +4,7 @@
 
 #include <circle/export.hpp>
 
+#include <circle/detail/velocity_tracker.hpp>
 #include <circle/geometry.hpp>
 #include <circle/item.hpp>
 #include <circle/object.hpp>
@@ -98,6 +99,8 @@ protected:
     };
 
     handler_point make_point(const event& ev) const;
+    // The event timestamp, or the steady clock when the host gave none.
+    static std::uint64_t event_time(std::uint64_t timestamp);
     handler_point make_point(const event& ev,
                              circle::point scene_press) const;
     void remember_point(const handler_point& value)
@@ -125,6 +128,7 @@ private:
 
     grab_state grab_state_{grab_state::none};
     handler_point last_point_;
+    detail::velocity_tracker velocity_;
 
     friend class item;
     friend class scene;

@@ -263,6 +263,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/text.hpp
     ${circle_include_dir}/controls/label.hpp
     ${circle_include_dir}/detail/text_editor.hpp
+    ${circle_include_dir}/detail/velocity_tracker.hpp
     ${circle_include_dir}/text_edit.hpp
     ${circle_include_dir}/text_input.hpp
     ${circle_include_dir}/validator.hpp

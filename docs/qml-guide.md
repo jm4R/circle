@@ -112,8 +112,9 @@ StackView intentionally has its own owned-page lifecycle, not a Container base.
 - Transition references and custom Dialog parts do not transfer ownership.
   Retain external ptr owners. Popup/ListView transitions preserve bindings,
   take precedence over Behavior and restore temporary opacity/scale.
-- The host boundary normalizes mouse/touch/pen but accepts one active pointer
-  sequence per scene. That is not complete Qt multi-point handler support.
+- The host boundary normalizes mouse/touch/pen and routes every device/ID
+  sequence independently, but pointer handlers follow one point each; there is
+  no PinchHandler or other multi-point handler yet.
 - Wayland title-bar movement needs set_system_move_hit_test installed before
   input. A later direct start_system_move cannot supply the compositor serial.
 - Skia effects preserve API intent, not pixel-identical Qt blur kernels.
@@ -192,7 +193,7 @@ strings remain English until a library localization mechanism exists.
 | IntValidator, DoubleValidator, RegularExpressionValidator | `int_validator`, `double_validator`, `regular_expression_validator` | **partial**: QValidator states, bounds, decimals and notation in the C locale; the regex validator supports a documented ECMAScript subset with partial matching. Locale-aware parsing is missing. |
 | TextEdit | `text_edit` | **partial**: plain-text multi-line editing shares the TextInput editing model and adds the four wrap modes, tab stops, line navigation, `line_count`, `select_by_keyboard` and `append()`; rich text, `text_margin`, overwrite mode, cursor delegates and `TextEdit.flickable` do not exist. |
 | MouseArea | `mouse_area` | **partial**: press/click/release/hold/double-click/motion payloads, wheel, cancellation and the drag group exist; accepted-button masks and the full QML propagation/hover API remain incomplete. |
-| Flickable | `flickable` | **partial**: scrolling and clipping exist; bounds behavior, velocity/flick physics and transform-correct deltas remain gaps. |
+| Flickable | `flickable` | **partial**: scrolling, clipping, transform-correct drag deltas, `interactive`, timestamp-based velocity, decelerating flicks (`flick()`, `cancel_flick()`, `flick_deceleration`, `maximum_flick_velocity`), `moving`/`dragging`/`flicking` and movement/flick signals exist; overshoot/bounds behavior, drag thresholds and child-event stealing do not. |
 | Row, Column | `row`, `column` | **partial**: basic positioning, Row `layout_direction` and populate/add/move transitions work; zero-sized children still enter the spacing chain, and `effectiveLayoutDirection`/LayoutMirroring are missing. |
 | Grid | `grid` | **partial**: Qt 6 row/column flow, spacing, geometry behavior, `layout_direction` and populate/add/move transitions exist; alignment remains. |
 | Flow | `flow` | **partial**: Qt 6 flow direction, wrapping, spacing, padding, `layout_direction` and populate/add/move transitions exist. |

@@ -1,6 +1,8 @@
 #include <circle/flickable.hpp>
 
 #include <circle/event.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
 
 #include <catch2/catch.hpp>
 
@@ -171,4 +173,65 @@ TEST_CASE("map_to_window accounts for flickable content offset")
                                                   window_point.second);
     REQUIRE(local_point.first == Approx(2.0f));
     REQUIRE(local_point.second == Approx(3.0f));
+}
+
+TEST_CASE("Flickable flicks with deceleration after a fast drag")
+{
+    runtime host;
+    scene view{200, 200};
+    auto area = view.content_item->add<flickable>();
+    area->width = 200;
+    area->height = 200;
+    area->content_height = 5000;
+    int started = 0;
+    int ended = 0;
+    area->flick_started += [&] { ++started; };
+    area->movement_ended += [&] { ++ended; };
+
+    const auto send = [&](pointer_event_type type, float y,
+                          std::uint64_t milliseconds) {
+        pointer_event ev;
+        ev.type = type;
+        ev.position = {100, y};
+        ev.button = mouse_button::left;
+        ev.buttons = type == pointer_event_type::release ? mouse_buttons::none
+                                                         : mouse_buttons::left;
+        ev.timestamp = milliseconds * 1'000'000;
+        view.send_pointer_event(ev);
+    };
+    send(pointer_event_type::press, 180, 1000);
+    REQUIRE(*area->moving);
+    REQUIRE(*area->dragging);
+    send(pointer_event_type::move, 160, 1010);
+    send(pointer_event_type::move, 140, 1020);
+    send(pointer_event_type::move, 120, 1030);
+    REQUIRE(*area->content_y == Approx(60));
+    REQUIRE(*area->vertical_velocity == Approx(-2000));
+    send(pointer_event_type::release, 120, 1030);
+    REQUIRE_FALSE(*area->dragging);
+    REQUIRE(*area->flicking);
+    REQUIRE(started == 1);
+
+    // 2000 px/s at 1500 px/s² travels 1333 px in 1.33 s.
+    host.advance(std::chrono::milliseconds{667});
+    REQUIRE(*area->content_y > 900);
+    host.advance(std::chrono::milliseconds{700});
+    REQUIRE(*area->content_y == Approx(60 + 4000.0f / 3).margin(1));
+    REQUIRE_FALSE(*area->flicking);
+    REQUIRE_FALSE(*area->moving);
+    REQUIRE(ended == 1);
+
+    area->maximum_flick_velocity = 10000;
+    area->flick(0, -5000);
+    REQUIRE(*area->flicking);
+    host.advance(std::chrono::milliseconds{5000});
+    REQUIRE(*area->content_y == Approx(4800));
+
+    area->flick(0, 2000);
+    host.advance(std::chrono::milliseconds{100});
+    area->cancel_flick();
+    const auto stopped = *area->content_y;
+    host.advance(std::chrono::milliseconds{500});
+    REQUIRE(*area->content_y == stopped);
+    REQUIRE_FALSE(*area->moving);
 }

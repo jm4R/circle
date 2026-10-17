@@ -34,7 +34,7 @@ second implementation log.
 | Existing control APIs | Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; DialogButtonBox alignment/position/platform layout. |
 | Existing view/window APIs | ListView sections, headers/footers, variable cells and broader transitions; StackView targeted navigation/attached state; positioner alignment, LayoutMirroring and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
 | Missing components | A richer input-method abstraction, AnchorAnimation and further value interpolators (vector/rotation). Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
-| Missing mechanisms | Desktop accessibility adapters, KeyNavigation/attached Keys priority, localization catalogs, ICU word boundaries, bidi alignment/mirroring, multi-pointer routing, binding-loop detection and broader host/platform services. |
+| Missing mechanisms | Desktop accessibility adapters, KeyNavigation/attached Keys priority, localization catalogs, ICU word boundaries, bidi alignment/mirroring, multi-point gesture handlers, binding-loop detection and broader host/platform services. |
 | Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |
 
 ### Already available — not backlog
@@ -362,10 +362,12 @@ leaking registrations; state-dependent values stay declarative through bindings.
 
 ## Phase 7 — Broaden input and platform integration
 
-1. Replace the single active pointer sequence with per-device/per-ID routing,
-   independent grabs and multi-point gesture arbitration.
-2. Add velocity tracking and transform-correct flick physics, then multi-point
-   handler filters.
+1. **Implemented:** per-device/per-ID routing with independent item grabs,
+   handler grabs and per-point exclusive arbitration. Multi-point gesture
+   handlers (PinchHandler) remain.
+2. **Implemented:** timestamp-based velocity tracking for handler points and
+   Flickable, transform-correct drag deltas and decelerating flick physics.
+   Multi-point handler filters, overshoot bounds and drag thresholds remain.
 3. Attached Drag/DropArea and incoming SDL external drops exist. Expand the
    neutral data/action API beyond string MIME payloads and address outgoing
    platform drags (which SDL cannot initiate).

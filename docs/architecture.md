@@ -514,10 +514,23 @@ in protected custom-target hooks is internal SPI, not a new-backend adoption API
 
 Scene owns focus, item grabs and independent pointer-handler grabs.
 Native-free payloads cross the public host boundary; SDL translation is optional.
-Mouse/touch/pen share one active sequence per scene. SDL synthetic mouse events
-from touch/pen are filtered. Device/ID stay stable until release/cancel; a second
-simultaneous sequence is rejected. Focus loss or lost releases require
-cancel_pointer_sequence().
+Every device/ID press-to-release sequence is a pointer_route with its own item
+grab, handler grabs and exclusive grabber; exclusive takeover is arbitrated per
+route. An item or handler already grabbed by one route is not offered to
+another point (a second touch on a pressed button is not delivered, as QML
+MouseArea keeps its first point); a press that nothing took does not start a
+route. Routes live in a std::list so references stay valid while events are
+delivered. Hover follows the mouse only. SDL synthetic mouse events from
+touch/pen are filtered. Focus loss or lost releases require
+cancel_pointer_sequence(), which cancels every route.
+
+detail::velocity_tracker estimates velocity from the last 100 ms of samples,
+using event timestamps when hosts supply them and the steady clock otherwise.
+Pointer handlers fill handler_point::velocity (scene units) and Flickable tracks
+its own local-coordinate velocity, so transformed flickables flick along their
+own axes. A flick is one out-quad number_animation per axis: constant
+deceleration a from speed v lasts v/a and travels v²/2a, shortened to stop at
+the content bounds.
 
 Classic item hit-testing and handler collection are separate traversals.
 Enabled scoped handlers are collected transform-correctly on press, including

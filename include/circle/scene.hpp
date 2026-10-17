@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <list>
 #include <optional>
 #include <vector>
 
@@ -176,10 +177,15 @@ protected:
     circle::window* window_{};
 
 private:
-    struct pointer_sequence
+    // One active press-to-release sequence of a pointing device and ID,
+    // with the item and pointer handlers that grabbed it.
+    struct pointer_route
     {
         pointer_device_type device{};
         std::uint64_t id{};
+        item_ptr item_grab;
+        std::vector<tracking_ptr<pointer_handler>> handlers;
+        tracking_ptr<pointer_handler> exclusive;
         bool consumed{};
     };
 
@@ -195,14 +201,20 @@ private:
     void update_input_method_area();
     void on_key_event(key_event& ev);
     bool dispatch_mnemonic(const key_event& ev);
-    void on_mouse_motion(event& ev);
-    void on_mouse_press(event& ev);
-    void on_mouse_release(event& ev);
-    void on_pointer_cancel();
+    void on_mouse_motion(event& ev, pointer_route* route);
+    void on_mouse_press(event& ev, pointer_route& route);
+    void on_mouse_release(event& ev, pointer_route& route);
+    pointer_route* find_route(pointer_device_type device, std::uint64_t id);
+    void erase_route(const pointer_route& route);
+    bool grabbed_by_route(const item* candidate) const;
+    void cancel_route(pointer_route& route);
+    void cancel_route_state(pointer_route& route);
     void on_mouse_wheel(event& ev);
-    void begin_pointer_handlers(event& ev, float scene_x, float scene_y);
-    void update_pointer_handlers(event& ev, bool releasing);
-    bool request_exclusive(pointer_handler& candidate);
+    void begin_pointer_handlers(event& ev, pointer_route& route, float scene_x,
+                                float scene_y);
+    void update_pointer_handlers(event& ev, pointer_route& route,
+                                 bool releasing);
+    bool request_exclusive(pointer_route& route, pointer_handler& candidate);
     void restore_update_after_failed_render(bool was_pending);
     void abort_frame(render_target& target, gfx::context& ctx) noexcept;
     void detach_subtree(item& subtree);
@@ -217,15 +229,13 @@ private:
     circle::runtime* runtime_{};
     bool update_pending_{true};
     bool rendering_{};
-    std::optional<pointer_sequence> pointer_sequence_;
+    // A list keeps route references valid while events are being delivered.
+    std::list<pointer_route> pointer_routes_;
     std::optional<rect> input_method_area_;
     input_method_state input_method_state_;
     item_ptr focused_item_;
-    item_ptr mouse_grab_;
     std::uint64_t pointer_generation_{};
     item_ptr hovered_mouse_area_;
-    std::vector<tracking_ptr<pointer_handler>> pointer_grabs_;
-    tracking_ptr<pointer_handler> exclusive_pointer_grab_;
     std::vector<tracking_ptr<item>> polish_queue_;
     circle::accessibility_adapter* accessibility_adapter_{};
     bool accessibility_dirty_{true};

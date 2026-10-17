@@ -325,63 +325,102 @@ void scene::route_pointer_event(event& ev)
 {
     const auto generation = pointer_generation_;
     auto& pointer = ev.pointer;
-    const bool continues_sequence =
-        pointer_sequence_ && pointer_sequence_->device == pointer.device &&
-        pointer_sequence_->id == pointer.id;
-    if (pointer_sequence_ && !continues_sequence)
-    {
-        pointer.accepted = false;
-        return;
-    }
+    auto* route = find_route(pointer.device, pointer.id);
+    const bool continues_sequence = route != nullptr;
 
     switch (pointer.type)
     {
     case pointer_event_type::move:
-        on_mouse_motion(ev);
+        on_mouse_motion(ev, route);
         break;
     case pointer_event_type::press:
         // Only the first press picks the grabber; further buttons of the
         // same sequence go to it without restarting pointer handlers.
-        if (continues_sequence)
+        if (route)
         {
-            if (mouse_grab_)
+            if (route->item_grab)
             {
-                mouse_grab_->on_event(ev);
+                route->item_grab->on_event(ev);
             }
         }
         else
         {
-            on_mouse_press(ev);
+            pointer_routes_.push_back({pointer.device, pointer.id});
+            on_mouse_press(ev, pointer_routes_.back());
         }
         if (pointer_generation_ != generation)
         {
             break;
         }
-        if (!pointer_sequence_)
+        if (auto* current = find_route(pointer.device, pointer.id))
         {
-            pointer_sequence_ = pointer_sequence{pointer.device, pointer.id};
+            current->consumed |= pointer.accepted;
+            // A press nothing took does not start a sequence.
+            if (!continues_sequence && !pointer.accepted &&
+                !current->item_grab && current->handlers.empty())
+            {
+                erase_route(*current);
+            }
         }
-        pointer_sequence_->consumed |= pointer.accepted;
         break;
     case pointer_event_type::release:
-        on_mouse_release(ev);
+        if (route)
+        {
+            on_mouse_release(ev, *route);
+        }
         break;
     case pointer_event_type::cancel:
-        on_pointer_cancel();
+        if (route)
+        {
+            cancel_route(*route);
+        }
         break;
     }
+    if (pointer_generation_ != generation)
+    {
+        return;
+    }
+    route = find_route(pointer.device, pointer.id);
     // Items only decide on press; the rest of a consumed sequence
     // belongs to Circle regardless of which item it passes over.
-    if (continues_sequence && pointer_sequence_ && pointer_sequence_->consumed)
+    if (continues_sequence && route && route->consumed)
     {
         pointer.accepted = true;
     }
-    if (pointer.type == pointer_event_type::cancel ||
-        (pointer.type == pointer_event_type::release &&
-         pointer.buttons == mouse_buttons::none))
+    if (route && (pointer.type == pointer_event_type::cancel ||
+                  (pointer.type == pointer_event_type::release &&
+                   pointer.buttons == mouse_buttons::none)))
     {
-        pointer_sequence_.reset();
+        erase_route(*route);
     }
+}
+
+scene::pointer_route* scene::find_route(pointer_device_type device,
+                                        std::uint64_t id)
+{
+    for (auto& route : pointer_routes_)
+    {
+        if (route.device == device && route.id == id)
+        {
+            return &route;
+        }
+    }
+    return nullptr;
+}
+
+void scene::erase_route(const pointer_route& route)
+{
+    pointer_routes_.remove_if([&route](const pointer_route& candidate) {
+        return &candidate == &route;
+    });
+}
+
+bool scene::grabbed_by_route(const item* candidate) const
+{
+    return std::any_of(pointer_routes_.begin(), pointer_routes_.end(),
+                       [candidate](const pointer_route& route) {
+                           return route.item_grab.get() == candidate;
+                       });
 }
 
 void scene::on_key_event(key_event& ev)
@@ -501,22 +540,26 @@ bool scene::move_focus(bool forward)
     return true;
 }
 
-void scene::on_mouse_motion(event& ev)
+void scene::on_mouse_motion(event& ev, pointer_route* route)
 {
+    item* grabbed = route ? route->item_grab.get() : nullptr;
     if (ev.pointer.device == pointer_device_type::touch)
     {
-        if (mouse_grab_)
+        if (grabbed)
         {
-            mouse_grab_->on_event(ev);
+            grabbed->on_event(ev);
         }
-        update_pointer_handlers(ev, false);
+        if (route)
+        {
+            update_pointer_handlers(ev, *route, false);
+        }
         return;
     }
 
+    const auto generation = pointer_generation_;
     item* new_hover =
         root_->find_mouse_target(ev.pointer.position.x, ev.pointer.position.y);
     item* old_hover = hovered_mouse_area_.get();
-    item* grabbed = mouse_grab_.get();
 
     if (old_hover && old_hover != new_hover)
     {
@@ -537,39 +580,62 @@ void scene::on_mouse_motion(event& ev)
         new_hover ? item::tracking_from(new_hover) : item_ptr{};
 
     set_cursor(new_hover ? new_hover->cursor.get().c_str() : "default");
-    update_pointer_handlers(ev, false);
+    if (pointer_generation_ == generation && route)
+    {
+        if (auto* current = find_route(ev.pointer.device, ev.pointer.id))
+        {
+            update_pointer_handlers(ev, *current, false);
+        }
+    }
 }
 
-void scene::on_mouse_press(event& ev)
+void scene::on_mouse_press(event& ev, pointer_route& route)
 {
     const auto generation = pointer_generation_;
+    const auto device = ev.pointer.device;
+    const auto id = ev.pointer.id;
     item* target =
         root_->find_mouse_target(ev.pointer.position.x, ev.pointer.position.y);
-    if (target)
+    // An item keeps the one point that pressed it, as QML MouseArea does.
+    if (target && !grabbed_by_route(target))
     {
-        mouse_grab_ = item::tracking_from(target);
+        route.item_grab = item::tracking_from(target);
         target->on_event(ev);
     }
     if (pointer_generation_ != generation)
     {
         return;
     }
-    begin_pointer_handlers(ev, ev.pointer.position.x, ev.pointer.position.y);
+    if (auto* current = find_route(device, id))
+    {
+        begin_pointer_handlers(ev, *current, ev.pointer.position.x,
+                               ev.pointer.position.y);
+    }
 }
 
-void scene::on_mouse_release(event& ev)
+void scene::on_mouse_release(event& ev, pointer_route& route)
 {
     // Releasing one of several held buttons keeps the grab for the rest.
     const bool ends_sequence = ev.pointer.buttons == mouse_buttons::none;
-    if (mouse_grab_)
+    const auto generation = pointer_generation_;
+    const auto device = ev.pointer.device;
+    const auto id = ev.pointer.id;
+    if (auto grabbed = route.item_grab)
     {
-        mouse_grab_->on_event(ev);
+        grabbed->on_event(ev);
+    }
+    if (pointer_generation_ != generation)
+    {
+        return;
+    }
+    if (auto* current = find_route(device, id))
+    {
         if (ends_sequence)
         {
-            mouse_grab_ = {};
+            current->item_grab = {};
         }
+        update_pointer_handlers(ev, *current, ends_sequence);
     }
-    update_pointer_handlers(ev, ends_sequence);
 }
 
 void scene::update_input_method_area()
@@ -605,49 +671,47 @@ void scene::cancel_pointer_sequence()
 {
     runtime_->require_owner_thread();
     ++pointer_generation_;
-    on_pointer_cancel();
-    pointer_sequence_.reset();
+    auto routes = std::move(pointer_routes_);
+    pointer_routes_.clear();
+    for (auto& route : routes)
+    {
+        cancel_route_state(route);
+    }
 }
 
-void scene::on_pointer_cancel()
+void scene::cancel_route(pointer_route& route)
 {
-    if (mouse_grab_)
-    {
-        mouse_grab_->cancel_pointer_state();
-    }
-    mouse_grab_ = {};
+    cancel_route_state(route);
+}
 
-    for (auto& handler : pointer_grabs_)
+void scene::cancel_route_state(pointer_route& route)
+{
+    if (auto grabbed = std::exchange(route.item_grab, {}))
+    {
+        grabbed->cancel_pointer_state();
+    }
+    auto handlers = std::move(route.handlers);
+    route.handlers.clear();
+    route.exclusive = {};
+    for (auto& handler : handlers)
     {
         if (handler)
         {
             handler->cancel_grab();
         }
     }
-    pointer_grabs_.clear();
-    exclusive_pointer_grab_ = {};
 }
 
-void scene::begin_pointer_handlers(event& ev, float scene_x, float scene_y)
+void scene::begin_pointer_handlers(event& ev, pointer_route& route,
+                                   float scene_x, float scene_y)
 {
-    exclusive_pointer_grab_ = {};
-    if (!pointer_grabs_.empty())
-    {
-        for (auto& handler : pointer_grabs_)
-        {
-            if (handler)
-            {
-                handler->cancel_grab();
-            }
-        }
-        pointer_grabs_.clear();
-    }
-
     std::vector<pointer_handler_ptr> candidates;
     root_->collect_pointer_handlers(scene_x, scene_y, candidates);
     for (auto& handler : candidates)
     {
-        if (!handler)
+        // A handler follows one point at a time; others are busy elsewhere.
+        if (!handler ||
+            handler->grab_state_ != pointer_handler::grab_state::none)
         {
             continue;
         }
@@ -656,25 +720,26 @@ void scene::begin_pointer_handlers(event& ev, float scene_x, float scene_y)
         if (result == pointer_handler::event_result::grab_passive)
         {
             handler->set_grab(pointer_handler::grab_state::passive);
-            pointer_grabs_.push_back(handler);
+            route.handlers.push_back(handler);
             ev.pointer.accepted = true;
         }
         else if (result == pointer_handler::event_result::grab_exclusive)
         {
-            if (request_exclusive(*handler))
+            if (request_exclusive(route, *handler))
             {
-                pointer_grabs_.push_back(handler);
+                route.handlers.push_back(handler);
                 ev.pointer.accepted = true;
             }
         }
     }
 }
 
-void scene::update_pointer_handlers(event& ev, bool releasing)
+void scene::update_pointer_handlers(event& ev, pointer_route& route,
+                                    bool releasing)
 {
     std::vector<pointer_handler_ptr> survivors;
-
-    for (auto& handler : pointer_grabs_)
+    auto handlers = route.handlers;
+    for (auto& handler : handlers)
     {
         if (!handler ||
             handler->grab_state_ == pointer_handler::grab_state::none)
@@ -690,7 +755,7 @@ void scene::update_pointer_handlers(event& ev, bool releasing)
         }
         if (result == pointer_handler::event_result::grab_exclusive)
         {
-            request_exclusive(*handler);
+            request_exclusive(route, *handler);
         }
 
         if (handler->grab_state_ != pointer_handler::grab_state::none)
@@ -707,22 +772,21 @@ void scene::update_pointer_handlers(event& ev, bool releasing)
                                       pointer_handler::grab_state::none;
                        }),
         survivors.end());
-    pointer_grabs_ = std::move(survivors);
-    if (releasing || !exclusive_pointer_grab_ ||
-        exclusive_pointer_grab_->grab_state_ ==
-            pointer_handler::grab_state::none)
+    route.handlers = std::move(survivors);
+    if (releasing || !route.exclusive ||
+        route.exclusive->grab_state_ == pointer_handler::grab_state::none)
     {
-        exclusive_pointer_grab_ = {};
+        route.exclusive = {};
     }
 }
 
-bool scene::request_exclusive(pointer_handler& candidate)
+bool scene::request_exclusive(pointer_route& route, pointer_handler& candidate)
 {
-    auto* current = exclusive_pointer_grab_.get();
+    auto* current = route.exclusive.get();
     if (!current)
     {
         candidate.set_grab(pointer_handler::grab_state::exclusive_grab);
-        exclusive_pointer_grab_ = pointer_handler::tracking_from(&candidate);
+        route.exclusive = pointer_handler::tracking_from(&candidate);
         return true;
     }
     if (current == &candidate)
@@ -748,7 +812,7 @@ bool scene::request_exclusive(pointer_handler& candidate)
 
     current->cancel_grab();
     candidate.set_grab(pointer_handler::grab_state::exclusive_grab);
-    exclusive_pointer_grab_ = pointer_handler::tracking_from(&candidate);
+    route.exclusive = pointer_handler::tracking_from(&candidate);
     return true;
 }
 
@@ -781,34 +845,34 @@ void scene::detach_subtree(item& subtree)
         set_active_focus(fallback, circle::focus_reason::other);
     }
 
-    std::vector<tracking_ptr<pointer_handler>> survivors;
-    survivors.reserve(pointer_grabs_.size());
-    for (auto& handler : pointer_grabs_)
+    for (auto& route : pointer_routes_)
     {
-        if (!handler)
+        std::vector<pointer_handler_ptr> survivors;
+        survivors.reserve(route.handlers.size());
+        for (auto& handler : route.handlers)
         {
-            continue;
+            if (!handler)
+            {
+                continue;
+            }
+            if (belongs_to_subtree(handler->parent_.get(), subtree))
+            {
+                handler->cancel_grab();
+                continue;
+            }
+            survivors.push_back(handler);
         }
-        if (belongs_to_subtree(handler->parent_.get(), subtree))
+        route.handlers = std::move(survivors);
+        if (route.exclusive &&
+            belongs_to_subtree(route.exclusive->parent_.get(), subtree))
         {
-            handler->cancel_grab();
-            continue;
+            route.exclusive = {};
         }
-        survivors.push_back(handler);
-    }
-    pointer_grabs_ = std::move(survivors);
-
-    if (exclusive_pointer_grab_ &&
-        belongs_to_subtree(exclusive_pointer_grab_->parent_.get(), subtree))
-    {
-        exclusive_pointer_grab_->cancel_grab();
-        exclusive_pointer_grab_ = {};
-    }
-
-    if (belongs_to_subtree(mouse_grab_.get(), subtree))
-    {
-        mouse_grab_->cancel_pointer_state();
-        mouse_grab_ = {};
+        if (belongs_to_subtree(route.item_grab.get(), subtree))
+        {
+            route.item_grab->cancel_pointer_state();
+            route.item_grab = {};
+        }
     }
 
     if (belongs_to_subtree(hovered_mouse_area_.get(), subtree))

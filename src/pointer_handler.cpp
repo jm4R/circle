@@ -1,5 +1,7 @@
 #include <circle/pointer_handler.hpp>
 
+#include <chrono>
+
 #include <algorithm>
 
 namespace circle {
@@ -55,6 +57,18 @@ bool pointer_handler::accepts_initial_point(float scene_x, float scene_y) const
            local_y < *parent->height + extra;
 }
 
+std::uint64_t pointer_handler::event_time(std::uint64_t timestamp)
+{
+    if (timestamp != 0)
+    {
+        return timestamp;
+    }
+    return static_cast<std::uint64_t>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now().time_since_epoch())
+            .count());
+}
+
 handler_point pointer_handler::make_point(const event& ev) const
 {
     return make_point(ev, ev.pointer.position);
@@ -81,6 +95,7 @@ handler_point pointer_handler::make_point(
     result.pressed_buttons = ev.pointer.buttons;
     result.modifiers = ev.pointer.modifiers;
     result.pressure = ev.pointer.pressure;
+    result.velocity = velocity_.velocity();
     return result;
 }
 
@@ -93,6 +108,15 @@ pointer_handler::event_result pointer_handler::deliver(const event& ev)
         return event_result::release;
     }
 
+    const auto time = event_time(ev.pointer.timestamp);
+    if (ev.pointer.type == pointer_event_type::press)
+    {
+        velocity_.reset(ev.pointer.position, time);
+    }
+    else
+    {
+        velocity_.add(ev.pointer.position, time);
+    }
     last_point_ = make_point(ev);
     return handle_pointer_event(ev, last_point_);
 }

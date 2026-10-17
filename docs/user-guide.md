@@ -577,9 +577,21 @@ taking an exclusive grab, supports axis constraints/snap modes and can collect
 translation with a null target. Passive grabs can coexist with item delivery;
 exclusive takeover obeys both participants' grab permissions.
 
-Scene input accepts mouse, touch and pen payloads but currently only one active
-pointer sequence per scene. SDL filters synthetic mouse duplicates. Focus loss
-or a missing host release must cancel the sequence. Key events propagate from
+Scene input accepts mouse, touch and pen payloads and routes each device/ID
+press-to-release sequence independently, so two fingers can press two buttons
+or drive two handlers at once; an item already pressed by one point ignores the
+others. Handler points report `velocity` in pixels per second (from event
+timestamps when the host provides them). SDL filters synthetic mouse
+duplicates. Focus loss or a missing host release must call
+`cancel_pointer_sequence()`, which cancels every active sequence.
+
+Flickable follows the finger in its own (possibly transformed) coordinates and
+keeps moving after a fast release, decelerating at `flick_deceleration`
+(1500 px/s², with speed limited by `maximum_flick_velocity`) and stopping at
+the content edge. `flick(x, y)` and `cancel_flick()` drive it
+programmatically; `moving`, `dragging`, `flicking`, `horizontal_velocity`,
+`vertical_velocity` and the movement/flick signals report progress, and
+`interactive = false` disables dragging. Key events propagate from
 the focused item; Shortcut supports window/application contexts, chords,
 alternative sequences, repeat and ambiguity.
 

@@ -1230,3 +1230,92 @@ TEST_CASE("Neutral key names do not require an SDL host", "[input][key]")
     REQUIRE(key_name(key_code::f12) == "F12");
     REQUIRE(key_name(key_code::unknown).empty());
 }
+
+TEST_CASE("Simultaneous touch points route to independent grabbers",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{300, 100};
+    auto left = view.content_item->add<button>();
+    left->width = 100;
+    left->height = 100;
+    auto right = view.content_item->add<button>();
+    right->x = 150;
+    right->width = 100;
+    right->height = 100;
+    auto tapped = view.content_item->add<item>();
+    tapped->x = 260;
+    tapped->width = 40;
+    tapped->height = 100;
+    auto tap = tapped->add<tap_handler>();
+    int left_clicks = 0;
+    int right_clicks = 0;
+    int taps = 0;
+    left->clicked += [&] { ++left_clicks; };
+    right->clicked += [&] { ++right_clicks; };
+    tap->tapped += [&](const handler_point&, mouse_button) { ++taps; };
+
+    const auto touch = [&](pointer_event_type type, std::uint64_t id,
+                           point position) {
+        pointer_event ev;
+        ev.type = type;
+        ev.device = pointer_device_type::touch;
+        ev.id = id;
+        ev.position = position;
+        ev.button = mouse_button::left;
+        ev.buttons = type == pointer_event_type::release ? mouse_buttons::none
+                                                         : mouse_buttons::left;
+        view.send_pointer_event(ev);
+        return ev.accepted;
+    };
+
+    REQUIRE(touch(pointer_event_type::press, 1, {50, 50}));
+    REQUIRE(touch(pointer_event_type::press, 2, {200, 50}));
+    REQUIRE(touch(pointer_event_type::press, 3, {280, 50}));
+    REQUIRE(*left->pressed);
+    REQUIRE(*right->pressed);
+    REQUIRE(touch(pointer_event_type::release, 2, {200, 50}));
+    REQUIRE(right_clicks == 1);
+    REQUIRE(*left->pressed);
+    REQUIRE(touch(pointer_event_type::release, 3, {280, 50}));
+    REQUIRE(taps == 1);
+    REQUIRE(touch(pointer_event_type::release, 1, {50, 50}));
+    REQUIRE(left_clicks == 1);
+
+    touch(pointer_event_type::press, 4, {50, 50});
+    touch(pointer_event_type::press, 5, {200, 50});
+    view.cancel_pointer_sequence();
+    REQUIRE_FALSE(*left->pressed);
+    REQUIRE_FALSE(*right->pressed);
+    REQUIRE_FALSE(touch(pointer_event_type::release, 4, {50, 50}));
+    REQUIRE(left_clicks == 1);
+}
+
+TEST_CASE("Pointer handler points report velocity from timestamps",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{300, 100};
+    auto surface = view.content_item->add<item>();
+    surface->width = 300;
+    surface->height = 100;
+    auto drag = surface->add<drag_handler>();
+    drag->target = item_ptr{};
+    const auto send = [&](pointer_event_type type, float x,
+                          std::uint64_t milliseconds) {
+        pointer_event ev;
+        ev.type = type;
+        ev.position = {x, 50};
+        ev.button = mouse_button::left;
+        ev.buttons = type == pointer_event_type::release ? mouse_buttons::none
+                                                         : mouse_buttons::left;
+        ev.timestamp = milliseconds * 1'000'000;
+        view.send_pointer_event(ev);
+    };
+    send(pointer_event_type::press, 10, 100);
+    send(pointer_event_type::move, 30, 110);
+    send(pointer_event_type::move, 50, 120);
+    REQUIRE(drag->centroid->velocity.x == Approx(2000));
+    REQUIRE(drag->centroid->velocity.y == Approx(0));
+    send(pointer_event_type::release, 50, 120);
+}
