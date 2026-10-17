@@ -1,3 +1,5 @@
+#include "private/accessible_value.hpp"
+#include <circle/accessibility.hpp>
 #include <circle/controls/slider.hpp>
 
 #include "private/control_paint.hpp"
@@ -212,6 +214,42 @@ void slider::draw(gfx::context ctx)
                                         center - thumb * 0.5f, thumb, thumb,
                                         thumb * 0.5f, 2, palette.focus);
     }
+}
+
+void slider::increase()
+{
+    const unit step = *step_size == 0 ? unit{0.1f} : *step_size;
+    value = bounded(*value + step);
+}
+
+void slider::decrease()
+{
+    const unit step = *step_size == 0 ? unit{0.1f} : *step_size;
+    value = bounded(*value - step);
+}
+
+void slider::describe_accessibility(accessible_description& description) const
+{
+    control::describe_accessibility(description);
+    description.role = accessible_role::slider;
+    description.value = detail::accessible_number(*value);
+    description.actions |=
+        accessible_action::increase | accessible_action::decrease;
+    if (pressed)
+    {
+        description.states |= accessible_state::pressed;
+    }
+}
+
+bool slider::perform_accessibility_action(accessible_action action)
+{
+    if (action == accessible_action::increase ||
+        action == accessible_action::decrease)
+    {
+        adjust(action == accessible_action::increase ? 1 : -1);
+        return true;
+    }
+    return control::perform_accessibility_action(action);
 }
 
 } // namespace circle

@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <circle/accessibility.hpp>
 #include <circle/controls/dialog.hpp>
 
 namespace circle {
@@ -155,4 +156,11 @@ void dialog::relayout()
                               (footer_height > 0 ? palette.item_spacing : 0));
     }
 }
+void dialog::describe_accessibility(accessible_description& description) const
+{
+    popup::describe_accessibility(description);
+    description.role = accessible_role::dialog;
+    description.name = *title;
+}
+
 } // namespace circle

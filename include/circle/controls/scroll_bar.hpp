@@ -37,6 +37,8 @@ public: /*properties*/
 
 public:
     scroll_bar();
+    void describe_accessibility(
+        accessible_description& description) const override;
 
     bool is_mouse_target() const override;
 

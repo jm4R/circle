@@ -16,6 +16,8 @@ public: /*properties*/
 
 public:
     check_box();
+    void describe_accessibility(
+        accessible_description& description) const override;
 
 protected:
     bool advance_check_state() override;

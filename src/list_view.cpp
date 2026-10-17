@@ -1,3 +1,4 @@
+#include <circle/accessibility.hpp>
 #include <circle/list_view.hpp>
 
 #include <circle/number_animation.hpp>
@@ -339,6 +340,13 @@ void list_view_base::place_highlight(bool animate)
     highlight_motion_->to = destination;
     highlight_motion_->duration = duration;
     highlight_motion_->start();
+}
+
+void list_view_base::describe_accessibility(
+    accessible_description& description) const
+{
+    flickable::describe_accessibility(description);
+    description.role = accessible_role::list;
 }
 
 } // namespace circle

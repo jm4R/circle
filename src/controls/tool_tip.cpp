@@ -1,3 +1,4 @@
+#include <circle/accessibility.hpp>
 #include <circle/controls/tool_tip.hpp>
 
 #include <circle/scene.hpp>
@@ -261,6 +262,13 @@ void tool_tip::draw(gfx::context ctx)
     detail::draw_centered_text(ctx, *text, palette.foreground,
                                palette.control_font_size, 0, 0, *width,
                                *height);
+}
+
+void tool_tip::describe_accessibility(accessible_description& description) const
+{
+    popup::describe_accessibility(description);
+    description.role = accessible_role::tool_tip;
+    description.name = *text;
 }
 
 } // namespace circle

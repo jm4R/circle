@@ -24,6 +24,8 @@ public:
     signal<> accepted, rejected, applied, discarded, help_requested, reset;
 
     dialog();
+    void describe_accessibility(
+        accessible_description& description) const override;
     void accept();
     void reject();
     void done(int value);

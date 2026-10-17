@@ -32,6 +32,8 @@ public: /*properties*/
 
 public:
     bool is_mouse_target() const override;
+    void describe_accessibility(
+        accessible_description& description) const override;
 
 protected:
     // The background's implicit size is its width and the theme's control

@@ -16,6 +16,9 @@ namespace circle {
 
 class render_target;
 class scene;
+class accessibility_adapter;
+struct accessible_node;
+enum class accessible_action : std::uint32_t;
 
 class CIRCLE_API scene_content_item : public item
 {
@@ -116,6 +119,18 @@ public:
     // item accepts the key. Returns false when there is no candidate.
     bool move_focus(bool forward = true);
 
+    // Semantic tree of visible items, rooted at a pane covering the scene.
+    accessible_node accessibility_tree() const;
+    // Performs an assistive-technology action on an item of this scene.
+    bool perform_accessibility_action(item& target, accessible_action action);
+    // Non-owning; the adapter must outlive its registration. Passing nullptr
+    // detaches the current adapter.
+    void set_accessibility_adapter(circle::accessibility_adapter* adapter);
+    circle::accessibility_adapter* accessibility_adapter() const
+    {
+        return accessibility_adapter_;
+    }
+
     // Platform services; no-ops for scenes without a native host.
     virtual void start_text_input(input_method_hints /*hints*/) {}
     virtual void stop_text_input() {}
@@ -170,6 +185,8 @@ private:
     void detach_subtree(item& subtree);
     void set_active_focus(item* target, circle::focus_reason reason);
     void enqueue_polish(item& value);
+    void flush_accessibility();
+    void invalidate_accessibility();
     void drain_polish_queue();
 
 private:
@@ -186,6 +203,8 @@ private:
     std::vector<tracking_ptr<pointer_handler>> pointer_grabs_;
     tracking_ptr<pointer_handler> exclusive_pointer_grab_;
     std::vector<tracking_ptr<item>> polish_queue_;
+    circle::accessibility_adapter* accessibility_adapter_{};
+    bool accessibility_dirty_{true};
 
     friend class item;
 };

@@ -57,6 +57,7 @@ add_library(circle-core-objects OBJECT
     flow.cpp
     focus_scope.cpp
     diagnostics.cpp
+    accessibility.cpp
     glow.cpp
     drop_shadow.cpp
     controls/group_box.cpp
@@ -188,6 +189,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/flow.hpp
     ${circle_include_dir}/focus_scope.hpp
     ${circle_include_dir}/diagnostics.hpp
+    ${circle_include_dir}/accessibility.hpp
     ${circle_include_dir}/glow.hpp
     ${circle_include_dir}/drop_shadow.hpp
     ${circle_include_dir}/controls/group_box.hpp

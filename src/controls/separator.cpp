@@ -1,3 +1,4 @@
+#include <circle/accessibility.hpp>
 #include <circle/controls/separator.hpp>
 
 #include "private/control_paint.hpp"
@@ -47,6 +48,13 @@ void separator::draw(gfx::context ctx)
         detail::fill_rounded_rect(ctx, (*width - line) / 2, 0, line, *height,
                                   line / 2, palette.border);
     }
+}
+
+void separator::describe_accessibility(
+    accessible_description& description) const
+{
+    control::describe_accessibility(description);
+    description.role = accessible_role::separator;
 }
 
 } // namespace circle

@@ -1,5 +1,5 @@
+#include <circle/accessibility.hpp>
 #include <circle/controls/menu.hpp>
-
 
 #include <algorithm>
 
@@ -115,6 +115,12 @@ void menu::focus_next(int direction)
             return;
         }
     }
+}
+
+void menu::describe_accessibility(accessible_description& description) const
+{
+    popup::describe_accessibility(description);
+    description.role = accessible_role::popup_menu;
 }
 
 } // namespace circle

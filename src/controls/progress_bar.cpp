@@ -1,3 +1,5 @@
+#include "private/accessible_value.hpp"
+#include <circle/accessibility.hpp>
 #include <circle/controls/progress_bar.hpp>
 
 #include <circle/scene.hpp>
@@ -138,6 +140,17 @@ void progress_bar::draw(gfx::context ctx)
         detail::fill_rounded_rect(ctx, clipped_left, y,
                                   clipped_right - clipped_left, h,
                                   h * 0.5f, palette.accent);
+}
+
+void progress_bar::describe_accessibility(
+    accessible_description& description) const
+{
+    control::describe_accessibility(description);
+    description.role = accessible_role::progress_bar;
+    if (!indeterminate)
+    {
+        description.value = detail::accessible_number(*value);
+    }
 }
 
 } // namespace circle

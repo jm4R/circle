@@ -18,6 +18,7 @@ C++: there is no QML engine. For detailed comparisons, see the
 - [Component catalogue](#component-catalogue)
 - [Input](#input-and-interactions)
 - [Controls and themes](#controls-themes-and-overlays)
+- [Accessibility](#accessibility)
 - [Timing, animation and Behavior](#timing-and-animation)
 - [Layers, effects and shaders](#layers-effects-and-shaders)
 - [Windows](#windows-and-platform-behavior)
@@ -682,6 +683,42 @@ owner redraws do not restart its delay or timeout. Attached ScrollIndicator
 references bind to Flickable size/position/activity; keep indicator owners alive.
 ScrollBar is interactive; ScrollIndicator is not. ScrollArea composes scrollbars
 and content attachment.
+
+## Accessibility
+
+Every scene exposes a backend-neutral semantic tree. `scene::accessibility_tree()`
+returns an `accessible_node` rooted at a pane covering the scene; each node has
+a role, name, description, value, state and action flags, logical scene bounds
+and children. Invisible items are skipped, and items without a role are
+flattened: their children attach to the nearest described ancestor.
+
+Controls describe themselves: buttons, check boxes, radio buttons, tabs, menu
+items, sliders, spin boxes, combo boxes, progress bars, scroll bars, editors,
+group boxes, popups, dialogs, menus, tool tips, tab bars, separators, ListViews
+and Text items report their QML role, label and value. TextField/TextArea use
+their placeholder as the description, and password fields hide their value.
+Override or hide semantics with the attached `accessible` object, as with QML
+`Accessible`:
+
+```cpp
+#include <circle/accessibility.hpp>
+
+auto& logo = icon->attached<circle::accessible>();
+logo.role = circle::accessible_role::graphic;
+logo.name = "Company logo";
+decoration->attached<circle::accessible>().ignored = true; // children stay
+```
+
+`scene::perform_accessibility_action(item, action)` performs `press`, `toggle`,
+`increase`, `decrease`, `set_focus` and `show_menu` on enabled, visible items.
+Custom items override `item::describe_accessibility()` (call the base first to
+keep focus state) and `item::perform_accessibility_action()`.
+
+A platform bridge implements `accessibility_adapter` and registers with
+`scene::set_accessibility_adapter()` (non-owning). The scene calls
+`tree_changed()` at most once per presented frame after semantic or visual
+changes, `focus_changed()` whenever active focus moves, and `detached()` on
+replacement or scene destruction. Headless tests can use a recording adapter.
 
 ## Timing and animation
 

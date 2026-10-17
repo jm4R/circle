@@ -29,6 +29,8 @@ public: /*properties*/
 
 public:
     progress_bar();
+    void describe_accessibility(
+        accessible_description& description) const override;
     ~progress_bar() override;
     bool is_mouse_target() const override { return false; }
 

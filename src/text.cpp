@@ -1,3 +1,4 @@
+#include <circle/accessibility.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <circle/text.hpp>
@@ -272,6 +273,14 @@ void text_item::recalculate_size()
 
     recalculating_ = false;
     redraw();
+}
+
+void text_item::describe_accessibility(
+    accessible_description& description) const
+{
+    item::describe_accessibility(description);
+    description.role = accessible_role::static_text;
+    description.name = *text;
 }
 
 } // namespace circle

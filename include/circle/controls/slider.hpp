@@ -29,8 +29,14 @@ public: /*signals*/
 
 public:
     slider();
+    void describe_accessibility(
+        accessible_description& description) const override;
+    bool perform_accessibility_action(accessible_action action) override;
 
     float position() const;
+    // QML increase()/decrease(): step_size, or 0.1 when it is zero.
+    void increase();
+    void decrease();
 
 protected:
     void draw(gfx::context ctx) override;

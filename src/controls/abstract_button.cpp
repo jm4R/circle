@@ -1,3 +1,4 @@
+#include <circle/accessibility.hpp>
 #include <circle/controls/abstract_button.hpp>
 #include <circle/controls/button_group.hpp>
 #include <circle/runtime.hpp>
@@ -223,6 +224,39 @@ void abstract_button::activate()
         }
     }
     clicked();
+}
+
+void abstract_button::describe_accessibility(
+    accessible_description& description) const
+{
+    control::describe_accessibility(description);
+    description.role = accessible_role::button;
+    description.name = *text;
+    description.actions |= accessible_action::press;
+    if (pressed)
+    {
+        description.states |= accessible_state::pressed;
+    }
+    if (checkable)
+    {
+        description.states |= accessible_state::checkable;
+        description.actions |= accessible_action::toggle;
+        if (checked)
+        {
+            description.states |= accessible_state::checked;
+        }
+    }
+}
+
+bool abstract_button::perform_accessibility_action(accessible_action action)
+{
+    if (action == accessible_action::press ||
+        (action == accessible_action::toggle && checkable))
+    {
+        activate();
+        return true;
+    }
+    return control::perform_accessibility_action(action);
 }
 
 } // namespace circle

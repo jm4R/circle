@@ -34,7 +34,7 @@ second implementation log.
 | Existing control APIs | Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; DialogButtonBox alignment/position/platform layout. |
 | Existing view/window APIs | ListView sections, headers/footers, variable cells and broader transitions; StackView targeted navigation/attached state/transitions; positioner RTL/alignment/transitions and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
 | Missing components | A richer input-method abstraction, AnchorAnimation and further value interpolators such as ColorAnimation. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
-| Missing mechanisms | Accessibility, KeyNavigation/attached Keys priority, async resource service, localization catalogs, full Unicode shaping/bidi/graphemes, multi-pointer routing, binding-loop detection and broader host/platform services. |
+| Missing mechanisms | Native accessibility adapters, KeyNavigation/attached Keys priority, async resource service, localization catalogs, full Unicode shaping/bidi/graphemes, multi-pointer routing, binding-loop detection and broader host/platform services. |
 | Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |
 
 ### Already available — not backlog
@@ -244,15 +244,17 @@ longer need provisional property shapes.
 
 ## Phase 2 — Accessibility and complete keyboard operation
 
-1. Define a backend-neutral semantic tree with role, name, description, value,
-   state, bounds, actions and parent/child relationships.
-2. Derive default semantics from controls while allowing explicit overrides on
-   items. Make semantic invalidation follow the same ownership and scene rules
-   as visual invalidation.
+1. **Implemented:** a backend-neutral semantic tree (`accessible_node`) with role,
+   name, description, value, state, bounds, actions and children.
+2. **Implemented:** controls describe themselves through
+   `item::describe_accessibility()`, the attached `accessible` overrides role/
+   name/description/ignored, and semantic invalidation follows visual
+   invalidation with a once-per-frame adapter flush.
 3. Implement keyboard-only operation for every standard control, including
    menus, dialogs, tab bars, stack navigation and text controls.
-4. Add one native accessibility adapter first, with a mock adapter used by
-   deterministic headless tests; keep platform adapters outside control logic.
+4. `accessibility_adapter` and scene actions exist and headless tests use a
+   recording adapter. Add one native platform adapter next, outside control
+   logic.
 5. Add mnemonic labels and visible focus indication controlled by focus reason.
 
 Exit criterion: the controls gallery is fully usable without a pointer and its

@@ -10,6 +10,8 @@ class CIRCLE_API radio_button : public abstract_button
 {
 public:
     radio_button();
+    void describe_accessibility(
+        accessible_description& description) const override;
 
 protected:
     void draw(gfx::context ctx) override;

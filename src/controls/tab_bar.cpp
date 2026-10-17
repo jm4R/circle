@@ -1,3 +1,4 @@
+#include <circle/accessibility.hpp>
 #include <circle/controls/tab_bar.hpp>
 
 #include <circle/behavior.hpp>
@@ -224,6 +225,12 @@ void tab_bar::on_theme_changed()
     control::on_theme_changed();
     update_motion();
     relayout();
+}
+
+void tab_bar::describe_accessibility(accessible_description& description) const
+{
+    container::describe_accessibility(description);
+    description.role = accessible_role::page_tab_list;
 }
 
 } // namespace circle

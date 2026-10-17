@@ -1,3 +1,4 @@
+#include <circle/accessibility.hpp>
 #include <circle/controls/combo_box.hpp>
 #include <circle/controls/popup.hpp>
 
@@ -360,6 +361,31 @@ void combo_box::draw_popup(gfx::context ctx)
     detail::stroke_rounded_rect(ctx, 0, 0, *popup_target_->width,
                                 *popup_target_->height, palette.corner_radius,
                                 palette.border_width, palette.border);
+}
+
+void combo_box::describe_accessibility(
+    accessible_description& description) const
+{
+    control::describe_accessibility(description);
+    description.role = accessible_role::combo_box;
+    description.value = *current_text;
+    description.actions |=
+        accessible_action::press | accessible_action::show_menu;
+    if (popup_open)
+    {
+        description.states |= accessible_state::expanded;
+    }
+}
+
+bool combo_box::perform_accessibility_action(accessible_action action)
+{
+    if (action == accessible_action::press ||
+        action == accessible_action::show_menu)
+    {
+        popup_open = !*popup_open;
+        return true;
+    }
+    return control::perform_accessibility_action(action);
 }
 
 } // namespace circle

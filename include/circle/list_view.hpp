@@ -91,6 +91,8 @@ public:
 
 protected:
     list_view_base();
+    void describe_accessibility(
+        accessible_description& description) const override;
 
     bool is_vertical() const { return *orientation == vertical; }
 

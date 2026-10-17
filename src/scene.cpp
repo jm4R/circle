@@ -1,5 +1,7 @@
 #include <circle/scene.hpp>
 
+#include <circle/accessibility.hpp>
+
 #include <circle/pointer_handler.hpp>
 #include <circle/render_target.hpp>
 #include <circle/runtime.hpp>
@@ -64,12 +66,17 @@ scene::~scene()
     runtime_->require_owner_thread();
     runtime_activation activation{*runtime_};
     runtime_->detach_shortcuts(*this);
+    if (auto* adapter = std::exchange(accessibility_adapter_, nullptr))
+    {
+        adapter->detached(*this);
+    }
     detach_subtree(*root_);
 }
 
 void scene::request_update()
 {
     runtime_->require_owner_thread();
+    accessibility_dirty_ = true;
     if (!update_pending_)
     {
         update_pending_ = true;
@@ -128,6 +135,7 @@ render_result scene::render_frame(render_target& target, render_options options,
         root_->polish_tree();
         if (presentation)
         {
+            flush_accessibility();
             update_input_method_area();
             update_pending_ = false;
         }
@@ -807,6 +815,10 @@ void scene::set_active_focus(item* target, circle::focus_reason reason)
         {
             return;
         }
+    }
+    if (accessibility_adapter_)
+    {
+        accessibility_adapter_->focus_changed(*this, target);
     }
 }
 

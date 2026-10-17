@@ -1,3 +1,4 @@
+#include <circle/accessibility.hpp>
 #include <circle/controls/detail/text_control.hpp>
 #include <circle/scene.hpp>
 
@@ -51,6 +52,14 @@ text_control<Editor>::text_control(unit implicit_background_width,
     };
 
     apply_theme();
+}
+
+template <typename Editor>
+void text_control<Editor>::describe_accessibility(
+    accessible_description& description) const
+{
+    Editor::describe_accessibility(description);
+    description.description = *placeholder_text;
 }
 
 template <typename Editor>

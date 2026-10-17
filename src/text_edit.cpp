@@ -1,3 +1,4 @@
+#include <circle/accessibility.hpp>
 #include <circle/text_edit.hpp>
 #include <circle/utils/utf8.hpp>
 
@@ -539,6 +540,18 @@ float text_edit::line_top(std::size_t line) const
 float text_edit::line_height() const
 {
     return layout_->line_height;
+}
+
+void text_edit::describe_accessibility(
+    accessible_description& description) const
+{
+    item::describe_accessibility(description);
+    description.role = accessible_role::editable_text;
+    description.value = *text;
+    description.states |= accessible_state::multi_line;
+    description.states |=
+        read_only ? accessible_state::read_only : accessible_state::editable;
+    description.actions |= accessible_action::set_focus;
 }
 
 } // namespace circle

@@ -13,6 +13,8 @@ class CIRCLE_API menu : public popup
 {
 public:
     menu();
+    void describe_accessibility(
+        accessible_description& description) const override;
 
     tracking_ptr<menu_item> add_item(std::string text);
     int count() const { return static_cast<int>(items_.size()); }

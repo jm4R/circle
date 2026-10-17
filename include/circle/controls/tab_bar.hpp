@@ -27,6 +27,8 @@ public: /*signals*/
 
 public:
     tab_bar();
+    void describe_accessibility(
+        accessible_description& description) const override;
 
     // Convenience helpers creating an owned tab_button / reading one back.
     tracking_ptr<tab_button> add_tab(std::string text);

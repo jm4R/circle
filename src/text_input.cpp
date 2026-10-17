@@ -1,3 +1,4 @@
+#include <circle/accessibility.hpp>
 #include <circle/text_input.hpp>
 #include <circle/utils/utf8.hpp>
 
@@ -635,6 +636,21 @@ void text_input::update_scroll()
         scroll_ = caret_x;
     }
     scroll_ = std::clamp(scroll_, 0.0f, used - available + cursor_width);
+}
+
+void text_input::describe_accessibility(
+    accessible_description& description) const
+{
+    item::describe_accessibility(description);
+    description.role = accessible_role::editable_text;
+    description.value = reveals_text() ? *text : *display_text;
+    description.states |=
+        read_only ? accessible_state::read_only : accessible_state::editable;
+    if (*echo_mode != normal)
+    {
+        description.states |= accessible_state::password;
+    }
+    description.actions |= accessible_action::set_focus;
 }
 
 } // namespace circle

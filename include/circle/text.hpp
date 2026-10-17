@@ -65,6 +65,8 @@ public: /*properties*/
 
 public:
     explicit text_item();
+    void describe_accessibility(
+        accessible_description& description) const override;
 
 protected:
     void draw(gfx::context ctx) override;

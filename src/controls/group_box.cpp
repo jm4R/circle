@@ -1,3 +1,4 @@
+#include <circle/accessibility.hpp>
 #include <circle/controls/group_box.hpp>
 
 #include "private/control_paint.hpp"
@@ -63,6 +64,14 @@ void group_box::on_theme_changed()
 {
     control::on_theme_changed();
     relayout();
+}
+
+void group_box::describe_accessibility(
+    accessible_description& description) const
+{
+    control::describe_accessibility(description);
+    description.role = accessible_role::grouping;
+    description.name = *title;
 }
 
 } // namespace circle

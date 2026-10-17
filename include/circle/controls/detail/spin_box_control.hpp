@@ -26,6 +26,9 @@ public:
 
 protected:
     spin_box_control();
+    void describe_accessibility(
+        accessible_description& description) const override;
+    bool perform_accessibility_action(accessible_action action) override;
 
     void on_event(event& ev) override;
     void update_implicit_size() override;

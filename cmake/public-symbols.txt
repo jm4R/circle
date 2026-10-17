@@ -1,5 +1,7 @@
 # Reviewed public ABI owner families. See docs/architecture.md#shared-library-exports.
 type circle::abstract_button
+type circle::accessibility_adapter
+type circle::accessible
 type circle::anchors
 type circle::animation
 type circle::animation_driver
@@ -123,6 +125,7 @@ type circle::transition_playback
 type circle::validator
 type circle::window
 function circle::dark_theme
+function circle::describe
 function circle::key_name
 function circle::light_theme
 function circle::make_timer_driver

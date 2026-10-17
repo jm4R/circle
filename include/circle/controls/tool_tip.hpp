@@ -17,6 +17,8 @@ public: /*properties*/
 
 public:
     tool_tip();
+    void describe_accessibility(
+        accessible_description& description) const override;
     ~tool_tip() override;
 
     void show(std::string value, int duration = -1);

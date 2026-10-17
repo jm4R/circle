@@ -14,6 +14,8 @@ public: /*properties*/
 
 public:
     group_box();
+    void describe_accessibility(
+        accessible_description& description) const override;
 
     bool is_mouse_target() const override { return false; }
 

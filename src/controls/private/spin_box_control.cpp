@@ -1,5 +1,5 @@
+#include <circle/accessibility.hpp>
 #include <circle/controls/detail/spin_box_control.hpp>
-
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkColor.h>
@@ -178,6 +178,35 @@ void spin_box_control::on_theme_changed()
 {
     control::on_theme_changed();
     relayout();
+}
+
+void spin_box_control::describe_accessibility(
+    accessible_description& description) const
+{
+    control::describe_accessibility(description);
+    description.role = accessible_role::spin_box;
+    description.value = *editor_->text;
+    description.actions |=
+        accessible_action::increase | accessible_action::decrease;
+    if (editable)
+    {
+        description.states |= accessible_state::editable;
+    }
+}
+
+bool spin_box_control::perform_accessibility_action(accessible_action action)
+{
+    if (action == accessible_action::increase)
+    {
+        increase();
+        return true;
+    }
+    if (action == accessible_action::decrease)
+    {
+        decrease();
+        return true;
+    }
+    return control::perform_accessibility_action(action);
 }
 
 } // namespace circle::detail

@@ -1,3 +1,4 @@
+#include <circle/accessibility.hpp>
 #include <circle/controls/menu_item.hpp>
 
 #include "private/control_paint.hpp"
@@ -63,6 +64,13 @@ void menu_item::draw(gfx::context ctx)
                                    shortcut_width,
                                0, *height);
     }
+}
+
+void menu_item::describe_accessibility(
+    accessible_description& description) const
+{
+    abstract_button::describe_accessibility(description);
+    description.role = accessible_role::menu_item;
 }
 
 } // namespace circle

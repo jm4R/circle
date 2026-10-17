@@ -1,3 +1,5 @@
+#include "private/accessible_value.hpp"
+#include <circle/accessibility.hpp>
 #include <circle/controls/scroll_bar.hpp>
 
 #include <circle/reactive/bind.hpp>
@@ -190,6 +192,14 @@ void scroll_bar::draw(gfx::context ctx)
     SkRRect rrect;
     rrect.setRectXY(thumb_rect, r, r);
     ctx.canvas->drawRRect(rrect, paint);
+}
+
+void scroll_bar::describe_accessibility(
+    accessible_description& description) const
+{
+    control::describe_accessibility(description);
+    description.role = accessible_role::scroll_bar;
+    description.value = detail::accessible_number(*position);
 }
 
 } // namespace circle

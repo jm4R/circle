@@ -39,6 +39,9 @@ public: /*signals*/
 
 public:
     abstract_button();
+    void describe_accessibility(
+        accessible_description& description) const override;
+    bool perform_accessibility_action(accessible_action action) override;
     ~abstract_button() override;
 
 protected:

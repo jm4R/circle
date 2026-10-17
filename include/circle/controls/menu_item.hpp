@@ -16,6 +16,8 @@ public: /*signals*/
 
 public:
     menu_item();
+    void describe_accessibility(
+        accessible_description& description) const override;
 
 protected:
     void draw(gfx::context ctx) override;

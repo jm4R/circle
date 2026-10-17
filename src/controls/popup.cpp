@@ -1,3 +1,4 @@
+#include <circle/accessibility.hpp>
 #include <circle/controls/popup.hpp>
 
 #include <circle/pointer_handler.hpp>
@@ -384,6 +385,16 @@ void popup::on_theme_changed()
     {
         attach_to_overlay();
         constrain_to_window();
+    }
+}
+
+void popup::describe_accessibility(accessible_description& description) const
+{
+    control::describe_accessibility(description);
+    description.role = accessible_role::pane;
+    if (modal)
+    {
+        description.states |= accessible_state::modal;
     }
 }
 

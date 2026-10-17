@@ -18,6 +18,7 @@ Old implementation plans in [history](history/README.md) are not API contracts.
 - [Layer/effect caches](#layers-and-effect-caches)
 - [Backends and GPU devices](#backends-devices-and-dpr)
 - [Input](#input-routing)
+- [Accessibility](#accessibility-semantics)
 - [Text](#text-implementation)
 - [Animation and publication ownership](#animation-behavior-and-transitions)
 - [DSL implementation](#declarative-macro-implementation)
@@ -510,6 +511,23 @@ pointer recognition. DropArea selection uses topmost eligible keys, excludes the
 dragged subtree and permits rejection to try lower areas. Coordinates are local
 to the receiver. Incoming SDL drops expose strings/files only at drop time;
 outgoing native drag sessions are a separate missing platform mechanism.
+
+## Accessibility semantics
+
+The semantic tree is computed on demand from the item tree; nothing is cached
+per item. `describe()` combines the virtual `item::describe_accessibility()`
+(controls extend their base) with the derived disabled state and the optional
+attached `accessible` overrides, looked up with `find_attached()` so querying
+never creates attached objects. Bounds are axis-aligned boxes of the four
+mapped corners, so rotation and scrolling are reflected.
+
+Invalidation piggybacks on visual invalidation: every `scene::request_update()`
+marks semantics dirty, and attached-property changes do the same explicitly.
+A presented frame flushes `tree_changed()` once after polish, before painting,
+so adapters observe settled geometry. Focus notifications are synchronous from
+`set_active_focus()`. Adapters must not mutate the tree from these callbacks.
+Actions go through the scene, which checks scene membership, visibility and
+enablement before dispatching to the item.
 
 ## Text implementation
 

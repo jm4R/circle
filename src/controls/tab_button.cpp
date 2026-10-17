@@ -1,3 +1,4 @@
+#include <circle/accessibility.hpp>
 #include <circle/controls/tab_button.hpp>
 
 #include "private/control_paint.hpp"
@@ -41,6 +42,17 @@ void tab_button::draw(gfx::context ctx)
         detail::stroke_rounded_rect(ctx, 2, 2, *width - 4, *height - 6,
                                     std::max(unit{0}, palette.corner_radius - 2),
                                     2, palette.focus);
+}
+
+void tab_button::describe_accessibility(
+    accessible_description& description) const
+{
+    abstract_button::describe_accessibility(description);
+    description.role = accessible_role::page_tab;
+    if (checked)
+    {
+        description.states |= accessible_state::selected;
+    }
 }
 
 } // namespace circle

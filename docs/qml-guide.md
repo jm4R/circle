@@ -206,6 +206,7 @@ strings remain English until a library localization mechanism exists.
 | Connections | `signal::connect` | **ready** as the native C++ mechanism; no standalone compatibility type. |
 | QtObject | `object` | **ready** as the non-visual base object. |
 | qsTr / tr / translation catalogs | application language/dictionary bindings | **partial** temporary native workaround; library catalogs, language switching service and built-in localization are planned, not implemented. |
+| Accessible | `item::attached<accessible>()`, `scene::accessibility_tree()` | **partial**: role, name, description and ignored overrides, control defaults, states, actions and a scene semantic tree with adapter notifications exist; per-property attached flags (checkable, editable, …) are derived rather than assignable, and action signals are dispatched through `scene::perform_accessibility_action()`. |
 | Keys | `item::key_pressed`, `key_released` | **partial**: basic focused-key routing exists; attached priority/forwarding API does not. |
 | Font | `font` | **ready** as a value object for the supported text stack. |
 | Easing | `easing_curve`, `easing` | **ready** for current number animation curves. |

@@ -1,3 +1,4 @@
+#include <circle/accessibility.hpp>
 #include <circle/controls/check_box.hpp>
 
 #include <circle/behavior.hpp>
@@ -143,6 +144,17 @@ void check_box::draw(gfx::context ctx)
     detail::draw_left_text(
         ctx, *text, active ? palette.foreground : palette.foreground_disabled,
         palette.control_font_size, size + palette.item_spacing, 0, *height);
+}
+
+void check_box::describe_accessibility(
+    accessible_description& description) const
+{
+    abstract_button::describe_accessibility(description);
+    description.role = accessible_role::check_box;
+    if (check_state == circle::check_state::partially_checked)
+    {
+        description.states |= accessible_state::mixed;
+    }
 }
 
 } // namespace circle

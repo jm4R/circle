@@ -44,6 +44,8 @@ public: /*signals*/
 
 public:
     popup();
+    void describe_accessibility(
+        accessible_description& description) const override;
     ~popup() override;
 
     void open();

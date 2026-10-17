@@ -12,6 +12,7 @@
 #include <circle/read_only_property.hpp>
 #include <circle/utils/gfx.hpp>
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <type_traits>
@@ -26,6 +27,8 @@ namespace circle {
 class item;
 class pointer_handler;
 using item_ptr = tracking_ptr<item>;
+struct accessible_description;
+enum class accessible_action : std::uint32_t;
 
 namespace detail {
 class drag_session;
@@ -163,6 +166,28 @@ public:
         attached_objects_.emplace_back(type, std::move(created));
         return result;
     }
+
+    // The attached object of type T if one was already created.
+    template <typename T>
+    T* find_attached() const
+    {
+        const std::type_index type{typeid(T)};
+        for (const auto& [key, value] : attached_objects_)
+        {
+            if (key == type)
+            {
+                return static_cast<T*>(value.get());
+            }
+        }
+        return nullptr;
+    }
+
+    // Default accessibility semantics; controls extend the base description
+    // (focusability, focus and enabled state).
+    virtual void
+        describe_accessibility(accessible_description& description) const;
+    // Performs an action other than set_focus; returns whether it applied.
+    virtual bool perform_accessibility_action(accessible_action action);
 
     template <typename T>
     tracking_ptr<T> add()
@@ -303,6 +328,8 @@ private:
     friend class scene;
     friend class mouse_area;
     friend class detail::drag_session;
+    friend class accessible;
+    void request_semantic_update();
     std::uint64_t visual_revision_{1};
     std::uint64_t content_revision_{1};
     unsigned hidden_source_refs_{};

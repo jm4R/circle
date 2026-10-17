@@ -1,3 +1,4 @@
+#include <circle/accessibility.hpp>
 #include <circle/controls/radio_button.hpp>
 
 #include <circle/behavior.hpp>
@@ -84,6 +85,13 @@ void radio_button::draw(gfx::context ctx)
     detail::draw_left_text(
         ctx, *text, active ? palette.foreground : palette.foreground_disabled,
         palette.control_font_size, size + palette.item_spacing, 0, *height);
+}
+
+void radio_button::describe_accessibility(
+    accessible_description& description) const
+{
+    abstract_button::describe_accessibility(description);
+    description.role = accessible_role::radio_button;
 }
 
 } // namespace circle
