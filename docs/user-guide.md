@@ -650,9 +650,16 @@ or an outside press that closes a Dialog through `close_policy` rejects it.
 
 Attached `drag` and `drop_area` implement internal data transfer separately
 from movement. Bind drag activity to a handler, supply keys and MIME strings,
-and accept drop events explicitly. MIME helpers expose text, HTML and URL lists.
+and accept drop events explicitly. MIME helpers expose text, HTML and URL lists,
+and `get_data(format)` returns raw bytes for binary formats. A `payload`
+(`drag_payload::make(value)`, read with `event.payload.get<T>()`) carries any
+C++ value to drop areas of the same process without serializing it.
+`drag_finished(action)` reports the result of a drop.
 Incoming platform drops also work, with data only available at drop time.
-Outgoing platform drag sessions are not implemented.
+With `drag_type = drag::automatic`, activating the drag asks the scene's host to
+run an operating-system drag (`scene::start_platform_drag()`, or
+`embedded_platform_services::start_drag` for embedded views); hosts that cannot
+— including SDL windows — fall back to an internal drag.
 
 ## Controls, themes and overlays
 

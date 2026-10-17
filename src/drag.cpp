@@ -63,6 +63,18 @@ std::string drag_event::get_data_as_string(const std::string& format) const
     return found == mime_data.end() ? std::string{} : found->second;
 }
 
+std::vector<std::byte> drag_event::get_data(const std::string& format) const
+{
+    const auto found = mime_data.find(format);
+    if (found == mime_data.end())
+    {
+        return {};
+    }
+    const auto* bytes =
+        reinterpret_cast<const std::byte*>(found->second.data());
+    return {bytes, bytes + found->second.size()};
+}
+
 void drag_event::accept()
 {
     accepted = true;
@@ -129,6 +141,7 @@ drop_action drag::drop()
     dropping_ = true;
     active = false;
     dropping_ = false;
+    drag_finished(result);
     return result;
 }
 
@@ -140,6 +153,18 @@ void drag::on_active_changed()
         if (!owner)
         {
             return;
+        }
+        if (*drag_type == automatic)
+        {
+            platform_drag_request request{*mime_data, *supported_actions,
+                                          *proposed_action,
+                                          hot_spot_in_scene()};
+            if (const auto result = owner->start_platform_drag(request))
+            {
+                active = false;
+                drag_finished(*result);
+                return;
+            }
         }
         session_ = std::make_unique<detail::drag_session>(*owner, &attachee_);
         update();
@@ -169,6 +194,7 @@ drag_event drag::make_event() const
     event.source = *source;
     event.keys = *keys;
     event.mime_data = *mime_data;
+    event.payload = *payload;
     for (const auto& [format, data] : *mime_data)
     {
         event.formats.push_back(format);

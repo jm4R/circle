@@ -368,9 +368,10 @@ leaking registrations; state-dependent values stay declarative through bindings.
 2. **Implemented:** timestamp-based velocity tracking for handler points and
    Flickable, transform-correct drag deltas and decelerating flick physics.
    Multi-point handler filters, overshoot bounds and drag thresholds remain.
-3. Attached Drag/DropArea and incoming SDL external drops exist. Expand the
-   neutral data/action API beyond string MIME payloads and address outgoing
-   platform drags (which SDL cannot initiate).
+3. **Implemented:** binary MIME access, typed in-process payloads,
+   `drag_finished` and `drag_type` automatic with a host platform-drag hook
+   (scene virtual and embedded service). SDL still cannot initiate outgoing
+   platform drags, so SDL windows drag internally.
 4. Expand suspend/resume, multi-monitor DPR and context-recovery tests on Linux,
    Windows, macOS and WebAssembly.
 

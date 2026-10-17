@@ -19,7 +19,9 @@ namespace circle {
 class render_target;
 class scene;
 class accessibility_adapter;
+enum class drop_action : std::uint32_t;
 struct accessible_node;
+struct platform_drag_request;
 enum class accessible_action : std::uint32_t;
 
 class CIRCLE_API scene_content_item : public item
@@ -167,6 +169,14 @@ public:
         receive(clipboard_text());
     }
     virtual bool has_asynchronous_clipboard() const { return false; }
+    // Runs an operating-system drag for drag_type automatic and returns its
+    // drop action, or nothing when the host cannot (Circle then drags
+    // internally). SDL windows cannot start platform drags.
+    virtual std::optional<drop_action>
+        start_platform_drag(const platform_drag_request& /*request*/)
+    {
+        return std::nullopt;
+    }
 
 protected:
     item& root() { return *root_; }

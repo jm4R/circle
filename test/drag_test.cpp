@@ -7,6 +7,8 @@
 
 #include <catch2/catch.hpp>
 
+#include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -198,4 +200,86 @@ TEST_CASE("File URLs are absolute and percent-encoded")
 {
     REQUIRE(detail::file_url("/a b/ż.txt") == "file:///a%20b/%C5%BC.txt");
     REQUIRE(detail::file_url("C:\\Users\\x.txt") == "file:///C:/Users/x.txt");
+}
+
+TEST_CASE("Drags carry in-process payloads and binary MIME data")
+{
+    struct card
+    {
+        int id;
+        std::string title;
+    };
+    runtime host_runtime;
+    scene view{400, 200};
+    auto target = add_area(view, 0, 200);
+    auto source = view.content_item->add<item>();
+    source->x = 20;
+    source->y = 20;
+    source->width = 10;
+    source->height = 10;
+    auto& dragging = source->attached<drag>();
+    dragging.payload = drag_payload::make(card{7, "Groceries"});
+    dragging.mime_data = mime_data_map{
+        {"application/octet-stream", std::string{"\0\x01\xff", 3}}};
+    int card_id = 0;
+    std::vector<std::byte> bytes;
+    target->dropped += [&](drag_event& event) {
+        if (const auto* value = event.payload.get<card>())
+        {
+            card_id = value->id;
+        }
+        REQUIRE_FALSE(event.payload.get<int>());
+        bytes = event.get_data("application/octet-stream");
+        event.accept(drop_action::copy);
+    };
+    drop_action finished = drop_action::ignore;
+    dragging.drag_finished += [&](drop_action action) { finished = action; };
+    dragging.active = true;
+    REQUIRE(dragging.drop() == drop_action::copy);
+    REQUIRE(card_id == 7);
+    REQUIRE(bytes == std::vector<std::byte>{std::byte{0}, std::byte{1},
+                                            std::byte{0xff}});
+    REQUIRE(finished == drop_action::copy);
+}
+
+TEST_CASE("Automatic drags run host platform drags when available")
+{
+    struct platform_scene : scene
+    {
+        using scene::scene;
+        bool supported{};
+        std::vector<platform_drag_request> requests;
+        std::optional<drop_action>
+            start_platform_drag(const platform_drag_request& request) override
+        {
+            requests.push_back(request);
+            if (!supported)
+            {
+                return std::nullopt;
+            }
+            return drop_action::link;
+        }
+    };
+    runtime host_runtime;
+    platform_scene view{400, 200};
+    auto source = view.content_item->add<item>();
+    auto& dragging = source->attached<drag>();
+    dragging.drag_type = drag::automatic;
+    dragging.mime_data = mime_data_map{{"text/plain", "hello"}};
+    std::vector<drop_action> finished;
+    dragging.drag_finished +=
+        [&](drop_action action) { finished.push_back(action); };
+
+    view.supported = true;
+    dragging.active = true;
+    REQUIRE_FALSE(*dragging.active);
+    REQUIRE(view.requests.size() == 1);
+    REQUIRE(view.requests[0].mime_data.at("text/plain") == "hello");
+    REQUIRE(finished == std::vector<drop_action>{drop_action::link});
+
+    view.supported = false;
+    dragging.active = true;
+    REQUIRE(*dragging.active);
+    REQUIRE(view.requests.size() == 2);
+    dragging.active = false;
 }

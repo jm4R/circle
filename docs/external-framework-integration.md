@@ -236,6 +236,11 @@ keyboard with `scene::set_input_panel_state(visible, rectangle)` (or
 `embedded_view::set_input_panel_state`); applications read it through the
 read-only `input_panel_visible` and `input_panel_rectangle` scene properties.
 
+Embedded hosts that can run operating-system drags set
+`embedded_platform_services::start_drag`; it receives the MIME data, supported
+and proposed actions and the hot spot of a `drag_type = automatic` Drag and
+returns the final drop action (or nothing to let Circle drag internally).
+
 Hosts whose loop sleeps until the next event should call
 `runtime::set_background_wake()` with a thread-safe function that wakes it
 (for example posting a host event); worker threads call it when background

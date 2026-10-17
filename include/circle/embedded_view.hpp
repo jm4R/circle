@@ -2,6 +2,7 @@
 
 #include <circle/export.hpp>
 
+#include <circle/drag.hpp>
 #include <circle/event.hpp>
 #include <circle/item.hpp>
 #include <circle/runtime.hpp>
@@ -40,6 +41,10 @@ struct embedded_platform_services
     std::function<void(std::string_view)> write_clipboard;
     // Surrounding text, caret/anchor and hints whenever they change.
     std::function<void(const input_method_state&)> set_input_method_state;
+    // Runs a host (operating-system) drag for drag_type automatic; return
+    // nothing to let Circle drag internally.
+    std::function<std::optional<drop_action>(const platform_drag_request&)>
+        start_drag;
 };
 
 class CIRCLE_API embedded_view
