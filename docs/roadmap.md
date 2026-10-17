@@ -32,7 +32,7 @@ second implementation log.
 | --- | --- |
 | Existing visual APIs | MouseEvent flags and full MouseArea filtering/propagation; image async/cache/status/progress; shaped/rich text; editor overwrite mode and cursor delegates. |
 | Existing control APIs | Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; full DialogButtonBox Container surface. |
-| Existing view/window APIs | ListView current item/highlight/sections/navigation and broader transitions; StackView targeted navigation/attached state/transitions; positioner RTL/alignment/transitions and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
+| Existing view/window APIs | ListView sections, headers/footers, variable cells and broader transitions; StackView targeted navigation/attached state/transitions; positioner RTL/alignment/transitions and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
 | Missing components | A richer input-method abstraction, AnchorAnimation and further value interpolators such as ColorAnimation. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
 | Missing mechanisms | Accessibility, KeyNavigation/attached Keys priority, async resource service, localization catalogs, full Unicode shaping/bidi/graphemes, multi-pointer routing, binding-loop detection and broader host/platform services. |
 | Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |
@@ -309,9 +309,9 @@ destroyed runtime or retain resources after plugin unload.
 4. Popup `close_policy`, standard dialog buttons and `dialog_button_box` are
    implemented, as is requested versus active focus. DialogButtonBox still
    manages standard buttons only; moving it onto `container` remains.
-5. `grid_layout` and attached scroll indicators are implemented. Finish the
-   common `list_view` navigation/current-item surface and the highest-use
-   ordinary control gaps recorded in the coverage inventory.
+5. `grid_layout`, attached scroll indicators, ListView current item/highlight/
+   key navigation/positioning and CheckBox tristate are implemented. Remaining
+   ordinary control gaps are recorded in the coverage inventory.
 
 Exit criterion: common desktop and embedded forms can be built without private
 helpers or provisional public APIs.

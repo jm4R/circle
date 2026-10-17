@@ -493,7 +493,23 @@ placing it under Flickable does not establish that attachment.
 `list_model<T>` exposes typed rows and insert/remove/change/reset notifications;
 `vector_model<T>` supplies vector-backed storage. Repeater creates every delegate;
 ListView recycles fixed-cell delegates in either orientation. It is not a
-variable-height, sectioned or highlighted view.
+variable-height or sectioned view.
+
+ListView keeps a `current_index` (0 once a model has rows; insertions and
+removals keep the same row current) and publishes `current_item` while that row
+is instantiated. Up/Down (Left/Right when horizontal) move the current row while
+the view has active focus; `key_navigation_wraps` wraps at the ends. Changing the
+current row scrolls it into view. `set_highlight<T>()` creates a view-owned
+highlight under the delegates that moves to the current cell over
+`highlight_move_duration` ms (or at `highlight_move_velocity` px/s when -1).
+`position_view_at_index(index, mode)` with beginning/center/end/visible/contain
+and `index_at(x, y)` work in content coordinates.
+
+```cpp
+auto highlight = view->set_highlight<circle::rectangle>();
+highlight->color = 0xdde8ff;
+view->current_index = 3;
+```
 
 Loader is optional: a `component` factory returns an owned `ptr<item>`, and
 `loader` retains the created item. `set_component<T>(setup)` owns its factory;

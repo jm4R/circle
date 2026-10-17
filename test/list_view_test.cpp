@@ -282,3 +282,79 @@ TEST_CASE("shrinking the model clamps the scroll position")
     REQUIRE(lv->content_height == 200);
     REQUIRE(lv->content_y == 100); // clamped to 200 - 100
 }
+
+TEST_CASE("ListView tracks the current row across model changes")
+{
+    runtime host_runtime;
+    vector_model<int> model{{10, 11, 12, 13}};
+    auto view = make_ptr<list_view<int>>();
+    view->width = 100;
+    view->height = 80;
+    view->cell_size = 20;
+    view->set_delegate<item>([](item&, property<int>&, property<int>&) {});
+    REQUIRE(*view->current_index == -1);
+    view->set_model(model);
+    REQUIRE(*view->current_index == 0);
+    REQUIRE(view->current_item->get());
+
+    view->current_index = 2;
+    model.insert(0, 9);
+    REQUIRE(*view->current_index == 3);
+    model.remove(0, 2);
+    REQUIRE(*view->current_index == 1);
+    model.remove(1);
+    REQUIRE(*view->current_index == 1);
+    REQUIRE(view->index_at(5, 25) == 1);
+    REQUIRE(view->index_at(5, 70) == -1);
+    model.remove(0, 2);
+    REQUIRE(*view->current_index == -1);
+    REQUIRE_FALSE(*view->current_item);
+}
+
+TEST_CASE("ListView keyboard navigation scrolls the current row into view")
+{
+    runtime host_runtime;
+    vector_model<int> model{{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}};
+    auto view = make_ptr<list_view<int>>();
+    view->width = 100;
+    view->height = 60;
+    view->cell_size = 20;
+    view->set_delegate<item>([](item&, property<int>&, property<int>&) {});
+    view->set_model(model);
+    auto highlight = view->set_highlight<item>();
+    REQUIRE(view->highlight_item->get() == highlight.get());
+    REQUIRE(view->children().front() == highlight.get());
+
+    const auto press = [&](key_code key) {
+        key_event ev{key};
+        view->key_pressed(ev);
+        return ev.accepted;
+    };
+    REQUIRE(press(key_code::down));
+    REQUIRE(press(key_code::down));
+    REQUIRE(press(key_code::down));
+    REQUIRE(*view->current_index == 3);
+    REQUIRE(*view->content_y == 20);
+    REQUIRE(*highlight->y == 60);
+    REQUIRE(*highlight->width == 100);
+    REQUIRE(view->current_item->get());
+    REQUIRE(*view->current_item->get()->y == 60);
+
+    view->current_index = 0;
+    REQUIRE_FALSE(press(key_code::up));
+    view->key_navigation_wraps = true;
+    REQUIRE(press(key_code::up));
+    REQUIRE(*view->current_index == 9);
+    REQUIRE(*view->content_y == 140);
+    REQUIRE_FALSE(press(key_code::left));
+
+    view->position_view_at_index(5, list_view_base::center);
+    REQUIRE(*view->content_y == 80);
+    view->position_view_at_beginning();
+    REQUIRE(*view->content_y == 0);
+    view->position_view_at_end();
+    REQUIRE(*view->content_y == 140);
+
+    view->clear_highlight();
+    REQUIRE_FALSE(highlight);
+}

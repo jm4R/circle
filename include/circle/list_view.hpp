@@ -16,16 +16,29 @@
 
 namespace circle {
 
+class number_animation;
+
 class CIRCLE_API list_view_base : public flickable
 {
 protected:
     property<int> count_{0};
+    property<item_ptr> current_item_;
+    property<item_ptr> highlight_item_;
 
 public:
     enum orientation_t
     {
         vertical,
         horizontal
+    };
+
+    enum position_mode_t
+    {
+        beginning,
+        center,
+        end,
+        visible,
+        contain
     };
 
 public: /*properties*/
@@ -37,10 +50,56 @@ public: /*properties*/
     property<tracking_ptr<transition>> add_transition;
     property<tracking_ptr<transition>> displaced;
 
+    // Like QML, a non-empty model starts at index 0; insertions and removals
+    // keep the same row current where possible.
+    property<int> current_index{-1};
+    // The current row's delegate while it is instantiated (visible); the view
+    // recycles delegates, so an off-screen current row has none.
+    const read_only_property<item_ptr> current_item{current_item_};
+    const read_only_property<item_ptr> highlight_item{highlight_item_};
+    property<bool> highlight_follows_current_item{true};
+    // Milliseconds; -1 derives the duration from highlight_move_velocity.
+    property<int> highlight_move_duration{-1};
+    property<unit> highlight_move_velocity{400};
+    property<bool> key_navigation_enabled{true};
+    property<bool> key_navigation_wraps{false};
+
+public:
+    ~list_view_base() override;
+
+    void increment_current_index();
+    void decrement_current_index();
+    void position_view_at_index(int index, position_mode_t mode);
+    void position_view_at_beginning();
+    void position_view_at_end();
+    // Row at a point in content coordinates, or -1.
+    int index_at(unit x, unit y) const;
+
+    // Creates the highlight drawn under the delegates at the current row;
+    // the view owns it.
+    template <typename T>
+    tracking_ptr<T> set_highlight()
+    {
+        static_assert(std::is_base_of_v<item, T>, "Highlight must be an item");
+        auto created = make_ptr<T>();
+        auto result =
+            static_pointer_cast<T>(item::tracking_from(created.get()));
+        install_highlight(std::move(created));
+        return result;
+    }
+    void clear_highlight();
+
 protected:
     list_view_base();
 
     bool is_vertical() const { return *orientation == vertical; }
+
+    virtual item_ptr instance_at(int index) const = 0;
+    // Keeps the same row current across insertions and removals.
+    void shift_current_index(int first, int count, bool inserted);
+    // Repairs the index for the current count, then republishes the current
+    // item and moves the highlight.
+    void refresh_current();
 
     virtual void update_visible() = 0;
 
@@ -48,6 +107,15 @@ protected:
     // view writes only one axis per orientation, so recycled items would
     // keep stale coordinates on the axis it no longer controls.
     virtual void reset_items() = 0;
+
+private:
+    void install_highlight(ptr<item> highlight);
+    void place_highlight(bool animate);
+    rect cell_rectangle(int index) const;
+
+    ptr<item> highlight_owner_;
+    ptr<number_animation> highlight_motion_;
+    bool repairing_current_{};
 };
 
 template <typename T>
@@ -208,6 +276,17 @@ protected:
                 e->transition_finished = false;
             }
         }
+        refresh_current();
+    }
+
+    item_ptr instance_at(int index) const override
+    {
+        const auto found = active_.find(index);
+        if (found == active_.end())
+        {
+            return {};
+        }
+        return item::tracking_from(found->second->instance.get());
     }
 
     void reset_items() override
@@ -253,6 +332,7 @@ private:
             return;
         }
         count_ = model_->size();
+        refresh_current();
         update_visible();
     }
 
@@ -294,6 +374,7 @@ private:
             }
         }
         this->count_ = model_->size();
+        shift_current_index(first, count, inserted);
         updating_model_ = false;
         update_visible();
         added_indices_.clear();

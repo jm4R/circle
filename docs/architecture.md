@@ -288,6 +288,14 @@ including DECLARE/CHILD construction. Geometry changes retarget active
 transitions from currently displayed delegate positions. Do not retain a visual
 delegate as permanent model-row identity across recycling.
 
+Current-row, highlight, keyboard and positioning logic lives in non-template
+list_view_base; list_view<T> only reports instantiated delegates
+(`instance_at`) and row shifts. Because delegates are virtualized,
+`current_item` is null while the current row is off-screen, unlike Qt, which
+keeps the current item instantiated. The highlight is a view-owned first child
+moved by one number_animation and bypasses animation without a scene or with
+reduced motion.
+
 ## Runtime and scheduling
 
 Runtime owns mutable font registrations, shortcut registrations, timer deadlines,
