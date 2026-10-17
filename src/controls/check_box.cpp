@@ -23,10 +23,48 @@ check_box::check_box()
         &behavior_on(indicator_progress_, std::move(animation));
     update_motion();
     checked.value_changed() += [this](bool value) {
+        if (!synchronizing_)
+        {
+            synchronizing_ = true;
+            check_state = value ? circle::check_state::checked
+                                : circle::check_state::unchecked;
+            synchronizing_ = false;
+        }
         indicator_progress_ = value ? 1 : 0;
+    };
+    check_state.value_changed() += [this](circle::check_state state) {
+        if (!synchronizing_)
+        {
+            synchronizing_ = true;
+            checked = state == circle::check_state::checked;
+            synchronizing_ = false;
+        }
+        indicator_progress_ = state == circle::check_state::unchecked ? 0 : 1;
+        redraw();
     };
     redraw_on(indicator_progress_);
     update_implicit_size();
+}
+
+bool check_box::advance_check_state()
+{
+    if (!tristate)
+    {
+        return abstract_button::advance_check_state();
+    }
+    switch (*check_state)
+    {
+    case circle::check_state::unchecked:
+        check_state = circle::check_state::partially_checked;
+        break;
+    case circle::check_state::partially_checked:
+        check_state = circle::check_state::checked;
+        break;
+    case circle::check_state::checked:
+        check_state = circle::check_state::unchecked;
+        break;
+    }
+    return true;
 }
 
 void check_box::update_motion()
@@ -60,10 +98,11 @@ void check_box::draw(gfx::context ctx)
     const bool active = effectively_enabled();
     const float size = std::min<float>(*height, palette.indicator_size);
     const float y = (*height - size) * 0.5f;
-    const color fill = checked ? palette.accent
-                       : pressed ? palette.surface_pressed
-                       : hovered ? palette.surface_hovered
-                                 : palette.surface;
+    const bool partial = check_state == circle::check_state::partially_checked;
+    const color fill = checked || partial ? palette.accent
+                       : pressed          ? palette.surface_pressed
+                       : hovered          ? palette.surface_hovered
+                                          : palette.surface;
     detail::fill_rounded_rect(ctx, 0, y, size, size, 3, fill);
     detail::stroke_rounded_rect(ctx, 0, y, size, size, 3,
                                 active_focus && active ? 2 : palette.border_width,
@@ -73,9 +112,17 @@ void check_box::draw(gfx::context ctx)
     if (progress > 0 && ctx.canvas)
     {
         SkPathBuilder builder;
-        builder.moveTo(size * 0.22f, y + size * 0.52f);
-        builder.lineTo(size * 0.43f, y + size * 0.73f);
-        builder.lineTo(size * 0.80f, y + size * 0.29f);
+        if (partial)
+        {
+            builder.moveTo(size * 0.26f, y + size * 0.5f);
+            builder.lineTo(size * 0.74f, y + size * 0.5f);
+        }
+        else
+        {
+            builder.moveTo(size * 0.22f, y + size * 0.52f);
+            builder.lineTo(size * 0.43f, y + size * 0.73f);
+            builder.lineTo(size * 0.80f, y + size * 0.29f);
+        }
         SkPaint paint;
         paint.setAntiAlias(true);
         paint.setStyle(SkPaint::kStroke_Style);

@@ -154,6 +154,17 @@ bool abstract_button::next_check_state() const
     return !*checked;
 }
 
+bool abstract_button::advance_check_state()
+{
+    const bool next = keeps_checked_on_click() || next_check_state();
+    if (next == *checked)
+    {
+        return false;
+    }
+    checked = next;
+    return true;
+}
+
 bool abstract_button::keeps_checked_on_click() const
 {
     if (!checked)
@@ -201,11 +212,14 @@ void abstract_button::activate()
     }
     if (checkable)
     {
-        const bool next = keeps_checked_on_click() || next_check_state();
-        if (next != *checked)
+        auto self = item::tracking_from(this);
+        if (advance_check_state() && self)
         {
-            checked = next;
             toggled();
+        }
+        if (!self)
+        {
+            return;
         }
     }
     clicked();

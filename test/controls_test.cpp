@@ -278,3 +278,36 @@ TEST_CASE("button family publishes useful implicit sizes")
     REQUIRE(radio.implicit_width > light_theme().indicator_size);
     REQUIRE(toggle.implicit_width > light_theme().indicator_size);
 }
+
+TEST_CASE("check box check_state mirrors checked and cycles when tristate")
+{
+    auto box = make_ptr<driven<check_box>>();
+    box->width = 120;
+    box->height = 24;
+    int toggles = 0;
+    box->toggled += [&] { ++toggles; };
+
+    box->checked = true;
+    REQUIRE(box->check_state == check_state::checked);
+    box->check_state = check_state::partially_checked;
+    REQUIRE_FALSE(*box->checked);
+    box->check_state = check_state::checked;
+    REQUIRE(*box->checked);
+
+    box->press(5, 5);
+    box->release(5, 5);
+    REQUIRE(box->check_state == check_state::unchecked);
+
+    box->tristate = true;
+    box->press(5, 5);
+    box->release(5, 5);
+    REQUIRE(box->check_state == check_state::partially_checked);
+    REQUIRE_FALSE(*box->checked);
+    box->press(5, 5);
+    box->release(5, 5);
+    REQUIRE(box->check_state == check_state::checked);
+    box->press(5, 5);
+    box->release(5, 5);
+    REQUIRE(box->check_state == check_state::unchecked);
+    REQUIRE(toggles == 4);
+}

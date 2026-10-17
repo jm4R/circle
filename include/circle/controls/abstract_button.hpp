@@ -45,6 +45,8 @@ protected:
     void on_event(event& ev) override;
     void cancel_pointer_state() override;
     virtual bool next_check_state() const;
+    // Applies one interactive check-state step; returns whether it changed.
+    virtual bool advance_check_state();
     void activate();
 
 private:

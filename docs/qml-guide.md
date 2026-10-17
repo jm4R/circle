@@ -283,7 +283,7 @@ strings remain English until a library localization mechanism exists.
 
 | QML type/mechanism | Circle equivalent | Remaining limit |
 | --- | --- | --- |
-| CheckBox | check_box | No check_state/tristate/next_check_state. |
+| CheckBox | check_box (`check_state`, `tristate`) | `nextCheckState` is the protected virtual `advance_check_state()`, not an assignable function. |
 | RadioButton | radio_button (`auto_exclusive` by default) | Complete for sibling exclusivity and ButtonGroup membership. |
 | Switch | switch_control | No thumb dragging or full read-only position API. |
 | Slider | slider | No full live/snap/visual-position API. |

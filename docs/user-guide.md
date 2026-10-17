@@ -597,6 +597,9 @@ A release outside cancels. AbstractButton exposes text, checkable, checked,
 clicked, toggled, released, canceled and press_and_hold; toggled has no payload
 and is user-interaction-only. Observe pressed through its property's signal.
 Button adds flat/highlighted; CheckBox and Switch are checkable by default.
+CheckBox also has `check_state` (unchecked/partially_checked/checked, with
+`checked` true only when fully checked) and `tristate`, which makes clicks
+cycle through the partial state.
 RadioButton never toggles itself off and is `auto_exclusive`: checking it
 unchecks auto-exclusive siblings that are not in a ButtonGroup. A
 `button_group` makes buttons under different parents exclusive (or, with
