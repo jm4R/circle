@@ -58,3 +58,36 @@ TEST_CASE("Dialog replaces its button box without retaining old actions")
     box->standard_button(dialog_button_box::yes)->clicked();
     REQUIRE(value.result == dialog::accepted_result);
 }
+
+TEST_CASE("DialogButtonBox is a container of standard and custom buttons")
+{
+    auto box = make_ptr<dialog_button_box>();
+    box->width = 400;
+    box->standard_buttons = dialog_button_box::cancel | dialog_button_box::ok;
+    REQUIRE(*box->count == 2);
+    REQUIRE(box->item_at(0) == box->standard_button(dialog_button_box::ok));
+
+    auto custom = make_ptr<button>();
+    custom->text = "Retry later";
+    custom->attached<dialog_button_box_attached>().button_role =
+        dialog_button_box::reset_role;
+    box->add_item(custom);
+    REQUIRE(*box->count == 3);
+
+    int resets = 0;
+    abstract_button* clicked = nullptr;
+    box->reset += [&] { ++resets; };
+    box->clicked += [&](abstract_button* source) { clicked = source; };
+    custom->clicked();
+    REQUIRE(resets == 1);
+    REQUIRE(clicked == custom.get());
+
+    box->standard_buttons = dialog_button_box::save | dialog_button_box::ok;
+    REQUIRE(*box->count == 3);
+    REQUIRE(box->item_at(0) == box->standard_button(dialog_button_box::ok));
+    REQUIRE(box->item_at(1) == box->standard_button(dialog_button_box::save));
+    REQUIRE(box->item_at(2) == custom.get());
+    REQUIRE_FALSE(box->standard_button(dialog_button_box::cancel));
+    REQUIRE(*box->standard_button(dialog_button_box::ok)->x >
+            *box->standard_button(dialog_button_box::save)->x);
+}

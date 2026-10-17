@@ -670,6 +670,10 @@ query standard_button(), and observe accepted/rejected or integer result codes.
 Its default footer is a DialogButtonBox; role signals include acceptance,
 rejection, apply, discard, help and reset. Default header/footer/content are
 dialog-owned, but custom replacements are only observed: keep an external ptr.
+DialogButtonBox is a `container`: standard buttons are owned entries ordered
+ahead of custom ones, and `add_item(existing_button)` adds an observed custom
+button whose role comes from
+`attached<circle::dialog_button_box_attached>().button_role`.
 
 Menu owns keyboard-navigable MenuItems; each item's triggered() activates it.
 ToolTip supports text/delay/timeout/visible and show/hide, with delay 0 and timeout

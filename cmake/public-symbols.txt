@@ -27,6 +27,7 @@ type circle::detail::text_control<circle::text_input>
 type circle::detail::text_editor
 type circle::dialog
 type circle::dialog_button_box
+type circle::dialog_button_box_attached
 type circle::double_spin_box
 type circle::double_validator
 type circle::drag

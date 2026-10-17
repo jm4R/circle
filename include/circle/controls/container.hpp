@@ -56,6 +56,8 @@ protected:
     virtual void content_changed() {}
     // Called when a content item enters the container, before content_changed.
     virtual void content_added(item& content) { static_cast<void>(content); }
+    // Inserts an item the container owns.
+    void insert_owned(int index, ptr<item> owned);
 
 private:
     struct entry
@@ -65,7 +67,6 @@ private:
         scoped_connection destroyed;
     };
 
-    void insert_owned(int index, ptr<item> owned);
     void insert_entry(int index, item_ptr content, ptr<item> owned);
     void erase_entry(std::size_t position);
     void repair_current_index(int preferred);

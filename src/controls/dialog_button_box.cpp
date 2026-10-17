@@ -1,5 +1,6 @@
-#include <algorithm>
 #include <circle/controls/dialog_button_box.hpp>
+
+#include <algorithm>
 
 namespace circle {
 namespace {
@@ -41,8 +42,7 @@ tracking_ptr<button>
     dialog_button_box::standard_button(standard_button_t value) const
 {
     const auto found = buttons_.find(value);
-    return found == buttons_.end() ? tracking_ptr<button>{}
-                                   : tracking_ptr<button>{found->second};
+    return found == buttons_.end() ? tracking_ptr<button>{} : found->second;
 }
 
 dialog_button_box::button_role_t
@@ -85,8 +85,12 @@ void dialog_button_box::rebuild()
 {
     for (auto it = buttons_.begin(); it != buttons_.end();)
     {
-        if (!(*standard_buttons & it->first))
+        if (!(*standard_buttons & it->first) || !it->second)
         {
+            if (it->second)
+            {
+                remove_item(item::tracking_from(it->second.get()));
+            }
             it = buttons_.erase(it);
         }
         else
@@ -100,50 +104,88 @@ void dialog_button_box::rebuild()
         {
             continue;
         }
-        auto button = make_ptr<circle::button>();
-        button->text = info.text;
-        auto self = item::tracking_from(this);
-        auto child = item::tracking_from(button.get());
-        button->clicked += [self, child, flag = info.flag]() mutable {
-            if (!self || !child)
-            {
-                return;
-            }
-            self->clicked(child.get());
-            if (!self)
-            {
-                return;
-            }
-            switch (button_role(flag))
-            {
-            case accept_role:
-            case yes_role:
-                self->accepted();
-                break;
-            case reject_role:
-            case no_role:
-                self->rejected();
-                break;
-            case destructive_role:
-                self->discarded();
-                break;
-            case apply_role:
-                self->applied();
-                break;
-            case help_role:
-                self->help_requested();
-                break;
-            case reset_role:
-                self->reset();
-                break;
-            default:
-                break;
-            }
-        };
-        add(child);
-        buttons_[info.flag] = std::move(button);
+        int position = 0;
+        for (const auto& [flag, existing] : buttons_)
+        {
+            position += flag < info.flag ? 1 : 0;
+        }
+        auto created = make_ptr<circle::button>();
+        created->text = info.text;
+        created->attached<dialog_button_box_attached>().button_role =
+            button_role(info.flag);
+        auto tracked = static_pointer_cast<circle::button>(
+            item::tracking_from(created.get()));
+        buttons_[info.flag] = tracked;
+        insert_owned(position, std::move(created));
     }
     relayout();
+}
+
+void dialog_button_box::content_added(item& content)
+{
+    auto* clicked_button = dynamic_cast<abstract_button*>(&content);
+    if (!clicked_button)
+    {
+        return;
+    }
+    clicked_button->clicked +=
+        [self = item::tracking_from(this),
+         child = item::tracking_from(clicked_button)]() mutable {
+            auto* box = static_cast<dialog_button_box*>(self.get());
+            if (!box || !child || box->index_of(child.get()) < 0)
+            {
+                return;
+            }
+            auto* source = static_cast<abstract_button*>(child.get());
+            const auto role =
+                *source->attached<dialog_button_box_attached>().button_role;
+            box->clicked(source);
+            if (self)
+            {
+                box->emit_role(role);
+            }
+        };
+    content.implicit_width.value_changed() +=
+        [self = item::tracking_from(this)]() mutable {
+            if (self)
+            {
+                static_cast<dialog_button_box*>(self.get())->relayout();
+            }
+        };
+}
+
+void dialog_button_box::content_changed()
+{
+    relayout();
+}
+
+void dialog_button_box::emit_role(button_role_t role)
+{
+    switch (role)
+    {
+    case accept_role:
+    case yes_role:
+        accepted();
+        break;
+    case reject_role:
+    case no_role:
+        rejected();
+        break;
+    case destructive_role:
+        discarded();
+        break;
+    case apply_role:
+        applied();
+        break;
+    case help_role:
+        help_requested();
+        break;
+    case reset_role:
+        reset();
+        break;
+    default:
+        break;
+    }
 }
 
 void dialog_button_box::relayout()
@@ -155,22 +197,22 @@ void dialog_button_box::relayout()
     arranging_ = true;
     const auto palette = resolved_theme();
     unit natural_width{};
-    for (auto& [flag, button] : buttons_)
+    for (int i = 0; i < *count; ++i)
     {
         natural_width +=
-            std::max(72.f, *button->implicit_width) + palette.item_spacing;
+            std::max(72.f, *item_at(i)->implicit_width) + palette.item_spacing;
     }
-    implicit_width =
-        buttons_.empty() ? 0.f : natural_width - palette.item_spacing;
-    implicit_height = buttons_.empty() ? 0.f : palette.control_height;
+    implicit_width = *count == 0 ? 0.f : natural_width - palette.item_spacing;
+    implicit_height = *count == 0 ? 0.f : palette.control_height;
     unit right = *width;
-    for (auto& [flag, button] : buttons_)
+    for (int i = 0; i < *count; ++i)
     {
-        button->width = std::max(72.f, *button->implicit_width);
-        button->height = palette.control_height;
-        button->x = right - *button->width;
-        button->y = 0;
-        right = *button->x - palette.item_spacing;
+        auto entry = item_at(i);
+        entry->width = std::max(72.f, *entry->implicit_width);
+        entry->height = palette.control_height;
+        entry->x = right - *entry->width;
+        entry->y = 0;
+        right = *entry->x - palette.item_spacing;
     }
     arranging_ = false;
 }

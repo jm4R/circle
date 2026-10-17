@@ -231,7 +231,7 @@ strings remain English until a library localization mechanism exists.
 | ButtonGroup | `button_group`, `item::attached<button_group_attached>()` | **ready**: exclusive/non-exclusive groups across parents, writable `checked_button`, read-only `check_state`, `clicked(button)`, `add_button`/`remove_button` and attached `group`. The `buttons` list is a method plus `buttons_changed`, not an assignable list property. |
 | Label | `label` | **ready** for the supported text and themed-label subset, including the `text` property. |
 | Popup | `popup` | **partial**: overlay, modality, focus-scope behavior with active-focus restoration, close policy, dim and numeric enter/exit transitions exist. |
-| Dialog, DialogButtonBox | `dialog`, `dialog_button_box` | **partial**: standard buttons/roles, result codes and replaceable header/footer/content exist; the full button-box Container API does not. |
+| Dialog, DialogButtonBox | `dialog`, `dialog_button_box` | **partial**: standard buttons/roles, result codes, replaceable header/footer/content, a Container-based button box and attached `button_role` for custom buttons exist; `alignment`, `position` and platform `buttonLayout` ordering do not. |
 | ToolTip | `tool_tip`, `item::attached<tool_tip_attached>()` | **ready** for text, delay, timeout, visible and show/hide, backed by a shared per-scene popup. |
 | ProgressBar | `progress_bar` | **partial**: determinate and animated indeterminate modes plus read-only logical/visual positions work; inherited RTL mirroring is missing. |
 | ScrollIndicator | `scroll_indicator`, `item::attached<scroll_indicator_attached>()` | **ready** for the standalone control and attached horizontal/vertical Flickable bindings with movement activity. |

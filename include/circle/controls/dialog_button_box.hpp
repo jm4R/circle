@@ -3,6 +3,8 @@
 #include <circle/export.hpp>
 
 #include <circle/controls/button.hpp>
+#include <circle/controls/container.hpp>
+
 #include <map>
 
 namespace circle {
@@ -45,7 +47,10 @@ struct standard_button_constants
     };
 };
 
-class CIRCLE_API dialog_button_box : public control,
+// Standard buttons are owned entries kept ahead of custom ones; custom
+// buttons added through the container API are observed and take their role
+// from item::attached<dialog_button_box_attached>().button_role.
+class CIRCLE_API dialog_button_box : public container,
                                      public standard_button_constants
 {
 public:
@@ -63,11 +68,22 @@ public:
 
 protected:
     void on_theme_changed() override;
+    void content_added(item& content) override;
+    void content_changed() override;
 
 private:
     void rebuild();
     void relayout();
-    std::map<standard_button_t, ptr<button>> buttons_;
+    void emit_role(button_role_t role);
+    std::map<standard_button_t, tracking_ptr<button>> buttons_;
     bool arranging_{};
+};
+
+// QML DialogButtonBox.buttonRole attached to a button.
+class CIRCLE_API dialog_button_box_attached : public attached_object
+{
+public:
+    property<standard_button_constants::button_role_t> button_role{
+        standard_button_constants::invalid_role};
 };
 } // namespace circle

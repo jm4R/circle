@@ -31,7 +31,7 @@ second implementation log.
 | Category | Still missing or incomplete |
 | --- | --- |
 | Existing visual APIs | MouseEvent flags and full MouseArea filtering/propagation; image async/cache/status/progress; shaped/rich text; editor overwrite mode and cursor delegates. |
-| Existing control APIs | Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; full DialogButtonBox Container surface. |
+| Existing control APIs | Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; DialogButtonBox alignment/position/platform layout. |
 | Existing view/window APIs | ListView sections, headers/footers, variable cells and broader transitions; StackView targeted navigation/attached state/transitions; positioner RTL/alignment/transitions and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
 | Missing components | A richer input-method abstraction, AnchorAnimation and further value interpolators such as ColorAnimation. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
 | Missing mechanisms | Accessibility, KeyNavigation/attached Keys priority, async resource service, localization catalogs, full Unicode shaping/bidi/graphemes, multi-pointer routing, binding-loop detection and broader host/platform services. |
@@ -306,9 +306,9 @@ destroyed runtime or retain resources after plugin unload.
    `auto_exclusive` replaced the provisional string radio group API.
 3. **Implemented:** `container` with explicit owned/observed entries is the base
    of `tab_bar`, which also gained `position`.
-4. Popup `close_policy`, standard dialog buttons and `dialog_button_box` are
-   implemented, as is requested versus active focus. DialogButtonBox still
-   manages standard buttons only; moving it onto `container` remains.
+4. **Implemented:** Popup `close_policy`, standard dialog buttons, requested
+   versus active focus, and a `container`-based `dialog_button_box` with
+   attached `button_role` for custom buttons.
 5. `grid_layout`, attached scroll indicators, ListView current item/highlight/
    key navigation/positioning and CheckBox tristate are implemented. Remaining
    ordinary control gaps are recorded in the coverage inventory.
