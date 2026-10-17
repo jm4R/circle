@@ -522,7 +522,9 @@ TEST_CASE("Moving a subtree clears input state from its old scene", "[scene]")
 
     REQUIRE(control->scene() == &second);
     REQUIRE_FALSE(first.active_focus_item());
-    REQUIRE_FALSE(*control->focus);
+    REQUIRE(*control->focus);
+    REQUIRE(second.active_focus_item() == control.get());
+    REQUIRE(*control->active_focus);
     REQUIRE_FALSE(*control->hovered);
     REQUIRE_FALSE(*control->pressed);
     REQUIRE_FALSE(*tap->pressed);

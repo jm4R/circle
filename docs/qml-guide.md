@@ -86,7 +86,7 @@ TabBar.activated(index), MenuItem.shortcut and radio group strings are provision
 helpers. Native borderless/system-move helpers do not implement Window.flags.
 
 Do not remove useful provisional APIs before their replacements exist.
-Read-only reactive views, requested/active focus, ButtonGroup, Container for
+ButtonGroup, Container for
 TabBar and replaceable-subcontrol ownership require foundational decisions;
 their current status is in [Roadmap](roadmap.md#foundations-and-unresolved-decisions).
 StackView intentionally has its own owned-page lifecycle, not a Container base.
@@ -183,7 +183,8 @@ strings remain English until a library localization mechanism exists.
 
 | QML type | Circle equivalent | Status and important gap |
 |---|---|---|
-| Item | `item` | **partial**: core tree, geometry, anchors, focus, transforms and layer exist; many attached and read-only Qt properties do not. |
+| Item | `item` | **partial**: core tree, geometry, anchors, requested `focus`/read-only `active_focus`, transforms and layer exist; many attached and read-only Qt properties do not. |
+| FocusScope | `focus_scope` | **complete** for scoped requests, active-focus forwarding, adoption and restoration. Unlike Qt Quick Controls, a plain `control` is not itself a focus scope; Popup is. |
 | Rectangle | `rectangle` | **ready** for the used visual primitive subset. |
 | Image | `image` | **partial**: all seven fill modes, alignment, smooth sampling and read-only painted sizes exist; loading remains synchronous, without mipmap or the full async/cache/status API. |
 | BorderImage | `border_image` | **partial**: nine-slice source, per-axis `stretch`/`repeat`/`round` tiling and synchronous loading exist; async/cache/mirror/status/progress do not, matching `image`'s gaps. |
@@ -225,10 +226,10 @@ strings remain English until a library localization mechanism exists.
 
 | QML type | Circle equivalent | Status and important gap |
 |---|---|---|
-| Control | `control` | **partial**: theme and interaction state exist; derived-state mutability, focus and replaceable-subcontrol contracts remain incomplete. |
+| Control | `control` | **partial**: theme, read-only interaction state and active-focus visuals exist; focus policy and replaceable-subcontrol contracts remain incomplete. |
 | AbstractButton, Button | `abstract_button`, `button` | **partial**: release/cancel/hold signals and inherited `focus_reason` exist; full button-group and remaining control contracts are not complete. |
 | Label | `label` | **ready** for the supported text and themed-label subset, including the `text` property. |
-| Popup | `popup` | **partial**: overlay, modality, focus restoration, close policy, dim and numeric enter/exit transitions exist; requested versus active focus remains unresolved. |
+| Popup | `popup` | **partial**: overlay, modality, focus-scope behavior with active-focus restoration, close policy, dim and numeric enter/exit transitions exist. |
 | Dialog, DialogButtonBox | `dialog`, `dialog_button_box` | **partial**: standard buttons/roles, result codes and replaceable header/footer/content exist; the full button-box Container API does not. |
 | ToolTip | `tool_tip`, `item::attached<tool_tip_attached>()` | **ready** for text, delay, timeout, visible and show/hide, backed by a shared per-scene popup. |
 | ProgressBar | `progress_bar` | **partial**: determinate and animated indeterminate modes plus read-only logical/visual positions work; inherited RTL mirroring is missing. |

@@ -9,6 +9,7 @@
 #include <circle/reactive/bind.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/ptr.hpp>
+#include <circle/read_only_property.hpp>
 #include <circle/utils/gfx.hpp>
 
 #include <memory>
@@ -85,7 +86,11 @@ public: /*properties*/
     property<bool> visible{true};
     property<bool> enabled{true};
     property<bool> clip{false};
+    // Requested focus inside the enclosing focus scope; active_focus reports
+    // whether keyboard input is actually delivered to this item or to an
+    // item inside this focus scope.
     property<bool> focus;
+    const read_only_property<bool> active_focus{active_focus_};
     property<std::string> cursor{"default"};
     property<unit> children_width{0};
     property<unit> children_height{0};
@@ -108,6 +113,11 @@ public:
     ~item() override;
     void force_active_focus(
         circle::focus_reason reason = circle::focus_reason::other);
+
+    bool is_focus_scope() const { return focus_scope_; }
+    // The item holding requested focus inside this focus scope (or inside
+    // this top-level item of a detached tree).
+    item_ptr scoped_focus_item() const { return scoped_focus_; }
 
     void add(item_ptr child);
     void insert(item_ptr child, std::size_t index);
@@ -248,10 +258,6 @@ protected:
     // participating in that scene's pointer routing.
     virtual void cancel_pointer_state() {}
 
-    // Called when the scene adopts focus that was requested (focus = true)
-    // before this item entered it; `focus` itself does not change then.
-    virtual void on_focus_adopted() {}
-
     // Requests polish() before the next render. Deferring matters when
     // reacting to a child being destroyed: before_destroyed fires while the
     // child is still non-null in children(), so acting immediately would
@@ -263,6 +269,9 @@ protected:
 
 protected:
     property<circle::focus_reason> focus_reason_{circle::focus_reason::other};
+    property<bool> active_focus_{false};
+
+    void set_focus_scope(bool enabled) { focus_scope_ = enabled; }
 
     template <typename... Properties>
     void redraw_on(const Properties&... properties)
@@ -298,6 +307,9 @@ private:
     std::vector<ptr<object>> owning_objects_;
     bool children_dirty_{false};
     bool polish_needed_{false};
+    bool focus_scope_{false};
+    circle::focus_reason requested_focus_reason_{circle::focus_reason::other};
+    item_ptr scoped_focus_;
     std::vector<std::pair<std::type_index, std::unique_ptr<attached_object>>>
         attached_objects_;
 
@@ -314,7 +326,13 @@ private:
         std::vector<tracking_ptr<pointer_handler>>& handlers);
     void recalculate_children_rect();
     void notify_theme_changed();
-    void adopt_requested_focus(circle::scene& owner);
+    void on_focus_requested(bool requested);
+    item* enclosing_focus_scope();
+    item* deepest_scoped_focus();
+    bool focus_scope_receives_input() const;
+    void release_scoped_focus();
+    void adopt_requested_focus();
+    void yield_active_focus();
     void polish_subtree();
     bool has_pending_polish() const;
 };

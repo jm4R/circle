@@ -1,8 +1,9 @@
 #include <circle/controls/progress_bar.hpp>
 #include <circle/controls/slider.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
 
 #include <catch2/catch.hpp>
-
 
 using namespace circle;
 
@@ -76,8 +77,7 @@ TEST_CASE("progress bar supports reversed and degenerate ranges")
     REQUIRE(*bar.position == Approx(0.0f));
 
     int position_changes = 0;
-    bar.position.value_changed().connect(
-        [&] { ++position_changes; });
+    bar.position.value_changed().connect([&] { ++position_changes; });
     bar.from = 0;
     REQUIRE(*bar.position == Approx(1.0f));
     REQUIRE(position_changes == 1);
@@ -122,11 +122,15 @@ TEST_CASE("vertical slider increases toward the top")
 
 TEST_CASE("slider keyboard interaction follows range direction")
 {
-    driven_slider slider;
+    runtime host_runtime;
+    scene host{400, 300};
+    auto owned_slider = make_ptr<driven_slider>();
+    auto& slider = *owned_slider;
     slider.from = 10;
     slider.to = 0;
     slider.value = 6;
     slider.step_size = 2;
+    host.content_item->add(owned_slider);
     slider.focus = true;
 
     slider.key(key_code::right);

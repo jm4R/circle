@@ -37,7 +37,7 @@ void tab_button::draw(gfx::context ctx)
     detail::draw_centered_text(
         ctx, *text, active ? palette.foreground : palette.foreground_disabled,
         palette.control_font_size, 0, 0, *width, *height - 2);
-    if (focus && active)
+    if (active_focus && active)
         detail::stroke_rounded_rect(ctx, 2, 2, *width - 4, *height - 6,
                                     std::max(unit{0}, palette.corner_radius - 2),
                                     2, palette.focus);

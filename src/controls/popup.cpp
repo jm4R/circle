@@ -6,6 +6,7 @@
 #include "private/control_paint.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace circle {
 
@@ -121,6 +122,7 @@ private:
 
 popup::popup() : backdrop_{make_ptr<popup_backdrop>(*this)}
 {
+    set_focus_scope(true);
     visible = false;
     popup::update_implicit_size();
 
@@ -317,11 +319,11 @@ void popup::hide_popup()
     visible = false;
     backdrop_->visible = false;
     focus = false;
-    if (take_focus && previous_focus_)
+    if (auto previous = std::exchange(previous_focus_, {});
+        take_focus && previous && previous->scene())
     {
-        previous_focus_->focus = true;
+        previous->force_active_focus(circle::focus_reason::popup);
     }
-    previous_focus_ = {};
 }
 
 void popup::attach_to_overlay()

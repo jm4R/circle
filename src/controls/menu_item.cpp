@@ -37,7 +37,7 @@ void menu_item::draw(gfx::context ctx)
         detail::fill_rounded_rect(ctx, 2, 1, *width - 4, *height - 2,
                                   palette.corner_radius,
                                   palette.surface_pressed);
-    else if (hovered || (focus && active))
+    else if (hovered || (active_focus && active))
         detail::fill_rounded_rect(ctx, 2, 1, *width - 4, *height - 2,
                                   palette.corner_radius,
                                   palette.surface_hovered);

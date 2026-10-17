@@ -28,6 +28,7 @@ add_executable(circle-test
     grid_layout_test.cpp
     input_event_test.cpp
     flow_test.cpp
+    focus_test.cpp
     font_lifetime_test.cpp
     item_test.cpp
     layout_test.cpp

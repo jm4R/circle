@@ -115,7 +115,6 @@ protected:
 
     void on_event(event& ev) override;
     std::optional<rect> input_method_area() const override;
-    void on_focus_adopted() override;
 
     // Geometry of the derived item. relayout() measures the content and
     // publishes content and implicit sizes; the rectangles are local.

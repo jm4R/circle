@@ -41,7 +41,7 @@ text_control<Editor>::text_control(unit implicit_background_width,
         }
         apply_theme();
     };
-    this->focus.value_changed() += [this] { this->redraw(); };
+    this->active_focus.value_changed() += [this] { this->redraw(); };
     hover_enabled.value_changed() += [this](bool enabled_hover) {
         if (!enabled_hover)
         {
@@ -226,7 +226,7 @@ void text_control<Editor>::open_context_menu(point scene_position,
 {
     if (this->active_focus_on_press)
     {
-        this->focus = true;
+        this->force_active_focus(circle::focus_reason::mouse);
     }
     const auto local = this->map_to_local(scene_position.x, scene_position.y);
     const int position = this->position_at(local.first, local.second);
@@ -310,7 +310,7 @@ void text_control<Editor>::draw(gfx::context ctx)
 {
     const auto palette = resolved_theme();
     const bool active = effectively_enabled();
-    const bool editing = this->focus && active;
+    const bool editing = this->active_focus && active;
     const auto area = background_rectangle();
     fill_rounded_rect(ctx, area.x, area.y, area.width, area.height,
                       palette.corner_radius, palette.surface);

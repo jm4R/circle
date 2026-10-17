@@ -21,7 +21,7 @@ abstract_button::abstract_button()
         redraw();
     };
     key_pressed += [this](key_event& ev) {
-        if (!focus || !effectively_enabled() || ev.auto_repeat)
+        if (!active_focus || !effectively_enabled() || ev.auto_repeat)
         {
             return;
         }
@@ -34,7 +34,7 @@ abstract_button::abstract_button()
         }
     };
     key_released += [this](key_event& ev) {
-        if (ev.auto_repeat || !pressed || !focus)
+        if (ev.auto_repeat || !pressed || !active_focus)
         {
             return;
         }

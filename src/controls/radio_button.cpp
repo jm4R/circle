@@ -85,8 +85,8 @@ void radio_button::draw(gfx::context ctx)
                                  : palette.surface;
     detail::fill_rounded_rect(ctx, 0, y, size, size, size * 0.5f, fill);
     detail::stroke_rounded_rect(ctx, 0, y, size, size, size * 0.5f,
-                                focus && active ? 2 : palette.border_width,
-                                focus && active ? palette.focus : palette.border);
+                                active_focus && active ? 2 : palette.border_width,
+                                active_focus && active ? palette.focus : palette.border);
     const float progress = std::clamp(*indicator_progress_, 0.0f, 1.0f);
     if (progress > 0)
     {

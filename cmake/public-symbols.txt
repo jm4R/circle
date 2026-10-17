@@ -36,6 +36,7 @@ type circle::external_opengl_device
 type circle::external_opengl_target
 type circle::flickable
 type circle::flow_item
+type circle::focus_scope
 type circle::font
 type circle::font_database
 type circle::gfx::texture

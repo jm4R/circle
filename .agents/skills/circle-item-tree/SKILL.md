@@ -1,6 +1,6 @@
 ---
 name: circle-item-tree
-description: Reference for Circle's `item` base class — the visual tree node every UI element derives from — covering tree and scene association, ownership, scene-local deferred `polish()` work, invalidation, rendering, transforms, opacity and hit-testing. Use this skill whenever you subclass `item`, add or move children, implement `draw()`/`render_content()`, schedule polish, depend on `item::scene()`/`window()`, or debug stale geometry or repaint behavior.
+description: Reference for Circle's `item` base class — the visual tree node every UI element derives from — covering tree and scene association, ownership, requested/active focus and focus scopes, scene-local deferred `polish()` work, invalidation, rendering, transforms, opacity and hit-testing. Use this skill whenever you subclass `item`, add or move children, implement `draw()`/`render_content()`, schedule polish, depend on `item::scene()`/`window()`, touch `focus`/`active_focus`/`focus_scope`, or debug stale geometry or repaint behavior.
 ---
 
 # Circle item tree
@@ -11,6 +11,8 @@ architecture or API descriptions in this skill.
 
 - [Public ownership and tree usage](../../../docs/user-guide.md#ownership-and-the-visual-tree).
 - [Tree lifecycle and scene association](../../../docs/architecture.md#object-ownership-and-tree-lifecycle).
+- [Focus scopes, requested versus active focus and adoption](../../../docs/architecture.md#scene-association-and-focus);
+  public usage in [keyboard focus](../../../docs/user-guide.md#keyboard-focus).
 - [Scene-local polish](../../../docs/architecture.md#deferred-polish-and-layout).
 - [Rendering, transforms and hit-testing](../../../docs/architecture.md#rendering-hooks-and-transforms).
 

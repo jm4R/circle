@@ -68,10 +68,10 @@ text_editor::text_editor()
         const auto bytes = to_bytes(position);
         set_cursor_bytes(bytes, bytes);
     };
-    focus.value_changed() +=
+    active_focus.value_changed() +=
         [this](bool focused) { on_focus_changed(focused); };
     read_only.value_changed() += [this] {
-        cursor_visible = focus && !read_only;
+        cursor_visible = active_focus && !read_only;
         refresh_can_paste();
         sync_state();
         redraw();
@@ -79,7 +79,7 @@ text_editor::text_editor()
     redraw_on(color, selection_color, selected_text_color, cursor_visible);
 
     key_pressed.connect([this](key_event& ev) {
-        if (focus && handle_key_press(ev))
+        if (active_focus && handle_key_press(ev))
         {
             ev.accepted = true;
         }
@@ -172,12 +172,6 @@ void text_editor::on_focus_changed(bool focused)
     editing_finished();
 }
 
-void text_editor::on_focus_adopted()
-{
-    restart_text_input();
-    refresh_can_paste();
-}
-
 circle::input_method_hints text_editor::effective_input_method_hints() const
 {
     return *input_method_hints;
@@ -185,19 +179,19 @@ circle::input_method_hints text_editor::effective_input_method_hints() const
 
 void text_editor::take_focus_from_press()
 {
-    if (focus && !read_only)
+    if (active_focus && !read_only)
     {
         restart_text_input();
     }
     else if (active_focus_on_press)
     {
-        focus = true;
+        force_active_focus(circle::focus_reason::mouse);
     }
 }
 
 void text_editor::restart_text_input()
 {
-    if (!focus)
+    if (!active_focus)
     {
         return;
     }
@@ -217,14 +211,14 @@ void text_editor::on_event(event& ev)
     switch (ev.type)
     {
     case event_type::input_method:
-        if (focus && !read_only)
+        if (active_focus && !read_only)
         {
             set_preedit(ev.input_method);
             ev.input_method.accepted = true;
         }
         break;
     case event_type::text_input:
-        if (focus && !read_only)
+        if (active_focus && !read_only)
         {
             clear_preedit();
             handle_text_input(ev.text_input.text);
@@ -737,7 +731,7 @@ rect text_editor::position_to_rectangle(int position) const
 
 std::optional<rect> text_editor::input_method_area() const
 {
-    if (!focus)
+    if (!active_focus)
     {
         return {};
     }

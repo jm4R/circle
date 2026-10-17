@@ -198,7 +198,7 @@ All dimensions and coordinates use `unit` (float) in logical pixels. Device
 pixel ratio affects rasterization, not layout or input coordinates.
 Every `item` provides `x`, `y`, `width`, `height`, `implicit_width`,
 `implicit_height`, `visible`, `enabled`, `opacity`, `scale`, `rotation`,
-`transform_origin`, `focus`, `parent` and `anchors`.
+`transform_origin`, `focus`, read-only `active_focus`, `parent` and `anchors`.
 
 Initially width/height follow implicit sizes. Explicit assignment replaces that
 fallback. Text and images publish natural dimensions; containers derive their
@@ -479,6 +479,32 @@ pointer sequence per scene. SDL filters synthetic mouse duplicates. Focus loss
 or a missing host release must cancel the sequence. Key events propagate from
 the focused item; Shortcut supports window/application contexts, chords,
 alternative sequences, repeat and ambiguity.
+
+### Keyboard focus
+
+`focus` requests keyboard focus inside the enclosing focus scope; `active_focus`
+reports whether keys actually reach the item (or, for a scope, an item inside
+it). Setting `focus = true` clears the previous request in the same scope.
+Without explicit scopes, the whole scene behaves as one scope, so assigning
+`focus` moves active focus directly. Requests on detached items are remembered
+and adopted when the subtree enters a scene, unless that scope already has one.
+
+```cpp
+#include <circle/focus_scope.hpp>
+
+auto toolbar = view.content_item->add<circle::focus_scope>();
+auto search = toolbar->add<circle::text_field>();
+search->focus = true;   // remembered inside toolbar, not yet active
+toolbar->focus = true;  // search now has active_focus
+search->force_active_focus(circle::focus_reason::shortcut); // from anywhere
+```
+
+Use `force_active_focus()` when the target sits inside scopes that may not have
+focus; it requests focus in every enclosing scope. Popups are focus scopes:
+opening one with `take_focus` moves active focus into it, and closing restores
+the item that had active focus before it opened. Hiding or disabling an item or
+an ancestor, or removing it from the scene, drops active focus while keeping
+the `focus` request. `scene::active_focus_item()` returns the receiving item.
 
 Attached `drag` and `drop_area` implement internal data transfer separately
 from movement. Bind drag activity to a handler, supply keys and MIME strings,

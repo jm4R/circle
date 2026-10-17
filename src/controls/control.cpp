@@ -7,7 +7,7 @@ namespace circle {
 control::control()
 {
     cursor = "pointer";
-    redraw_on(hovered, pressed);
+    redraw_on(hovered, pressed, active_focus);
     update_implicit_size();
 }
 

@@ -66,8 +66,8 @@ void check_box::draw(gfx::context ctx)
                                  : palette.surface;
     detail::fill_rounded_rect(ctx, 0, y, size, size, 3, fill);
     detail::stroke_rounded_rect(ctx, 0, y, size, size, 3,
-                                focus && active ? 2 : palette.border_width,
-                                focus && active ? palette.focus : palette.border);
+                                active_focus && active ? 2 : palette.border_width,
+                                active_focus && active ? palette.focus : palette.border);
 
     const float progress = std::clamp(*indicator_progress_, 0.0f, 1.0f);
     if (progress > 0 && ctx.canvas)

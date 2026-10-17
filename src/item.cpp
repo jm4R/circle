@@ -14,16 +14,196 @@ namespace circle {
 
 void item::force_active_focus(circle::focus_reason reason)
 {
-    focus_reason_ = reason;
-    if (auto* owner = scene())
+    auto self = tracking_from(this);
+    requested_focus_reason_ = reason;
+    if (!scene())
     {
-        owner->set_focus(this, reason);
+        focus_reason_ = reason;
+    }
+    if (focus)
+    {
+        on_focus_requested(true);
     }
     else
     {
-        focus_reason_ = reason;
         focus = true;
     }
+    for (auto* scope = self ? self->enclosing_focus_scope() : nullptr; scope;
+         scope = scope->enclosing_focus_scope())
+    {
+        if (!scope->parent)
+        {
+            break;
+        }
+        scope->requested_focus_reason_ = reason;
+        if (scope->focus)
+        {
+            scope->on_focus_requested(true);
+        }
+        else
+        {
+            scope->focus = true;
+        }
+    }
+}
+
+item* item::enclosing_focus_scope()
+{
+    for (auto* current = parent.get(); current; current = current->parent.get())
+    {
+        if (current->focus_scope_ || !current->parent)
+        {
+            return current;
+        }
+    }
+    return nullptr;
+}
+
+item* item::deepest_scoped_focus()
+{
+    auto* current = this;
+    while (current->focus_scope_ && current->scoped_focus_)
+    {
+        current = current->scoped_focus_.get();
+    }
+    return current;
+}
+
+bool item::focus_scope_receives_input() const
+{
+    return active_focus_ || (!parent && const_cast<item*>(this)->scene());
+}
+
+void item::on_focus_requested(bool requested)
+{
+    const auto reason =
+        std::exchange(requested_focus_reason_, circle::focus_reason::other);
+    auto* scope = enclosing_focus_scope();
+    if (!requested)
+    {
+        if (scope && scope->scoped_focus_.get() == this)
+        {
+            scope->scoped_focus_ = {};
+        }
+        if (active_focus_)
+        {
+            if (auto* owner = scene())
+            {
+                owner->set_active_focus(
+                    scope && scope->focus_scope_ && scope->parent ? scope
+                                                                  : nullptr,
+                    reason);
+            }
+        }
+        return;
+    }
+    if (!scope)
+    {
+        return;
+    }
+    auto self = tracking_from(this);
+    auto previous = std::exchange(scope->scoped_focus_, self);
+    if (previous && previous.get() != this)
+    {
+        previous->requested_focus_reason_ = reason;
+        previous->focus = false;
+    }
+    if (!self || scope->scoped_focus_ != self)
+    {
+        return;
+    }
+    if (auto* owner = scene(); owner && scope->focus_scope_receives_input())
+    {
+        owner->set_active_focus(deepest_scoped_focus(), reason);
+    }
+}
+
+void item::release_scoped_focus()
+{
+    auto* scope = enclosing_focus_scope();
+    if (!scope || !scope->scoped_focus_)
+    {
+        return;
+    }
+    for (auto* current = scope->scoped_focus_.get(); current;
+         current = current->parent.get())
+    {
+        if (current == this)
+        {
+            scope->scoped_focus_ = {};
+            return;
+        }
+    }
+}
+
+void item::adopt_requested_focus()
+{
+    auto* scope = enclosing_focus_scope();
+    if (!scope)
+    {
+        return;
+    }
+    item_ptr requested;
+    if (!focus_scope_)
+    {
+        requested = std::exchange(scoped_focus_, {});
+    }
+    if (focus)
+    {
+        if (requested && requested.get() != this)
+        {
+            requested->focus = false;
+        }
+        requested = tracking_from(this);
+    }
+    if (!requested || !requested->focus)
+    {
+        return;
+    }
+    if (scope->scoped_focus_ && scope->scoped_focus_ != requested)
+    {
+        requested->focus = false;
+        return;
+    }
+    scope->scoped_focus_ = requested;
+    if (auto* owner = scene(); owner && scope->focus_scope_receives_input())
+    {
+        owner->set_active_focus(requested->deepest_scoped_focus(),
+                                circle::focus_reason::other);
+    }
+}
+
+void item::yield_active_focus()
+{
+    auto* owner = scene();
+    if (!owner || !owner->focused_item_)
+    {
+        return;
+    }
+    bool inside = false;
+    for (auto* current = owner->focused_item_.get(); current;
+         current = current->parent.get())
+    {
+        if (current == this)
+        {
+            inside = true;
+            break;
+        }
+    }
+    if (!inside)
+    {
+        return;
+    }
+    item* fallback = nullptr;
+    for (auto* current = parent.get(); current; current = current->parent.get())
+    {
+        if (current->focus_scope_ && current->parent && current->active_focus_)
+        {
+            fallback = current;
+            break;
+        }
+    }
+    owner->set_active_focus(fallback, circle::focus_reason::other);
 }
 
 constexpr int max_polish_iterations = 1000;
@@ -47,6 +227,14 @@ item::item() : anchors{tracking_from(this)}, layer{*this}
     transform_origin.value_changed() += presentation_changed;
     visible.value_changed() += presentation_changed;
     enabled.value_changed() += presentation_changed;
+    auto yield_when_unavailable = [this](bool available) {
+        if (!available)
+        {
+            yield_active_focus();
+        }
+    };
+    visible.value_changed() += yield_when_unavailable;
+    enabled.value_changed() += yield_when_unavailable;
     z.value_changed().connect([this] {
         if (parent)
         {
@@ -54,21 +242,8 @@ item::item() : anchors{tracking_from(this)}, layer{*this}
             redraw_presentation();
         }
     });
-    focus.value_changed().connect([this](bool value) {
-        auto* owner = scene();
-        if (!owner)
-        {
-            return;
-        }
-        if (value)
-        {
-            owner->set_focus(this);
-        }
-        else if (owner->focused_item() == this)
-        {
-            owner->set_focus(nullptr);
-        }
-    });
+    focus.value_changed().connect(
+        [this](bool requested) { on_focus_requested(requested); });
 }
 
 item::~item()
@@ -115,6 +290,11 @@ void item::insert(item_ptr child, std::size_t index)
     {
         old_scene->detach_subtree(*child);
     }
+    else if (old_scene && child->parent)
+    {
+        child->yield_active_focus();
+    }
+    child->release_scoped_focus();
     // Moving a source between trees must invalidate both cached ancestors.
     if (auto* old = child->parent.get())
     {
@@ -134,10 +314,7 @@ void item::insert(item_ptr child, std::size_t index)
     }
     child->parent = tracking_from(this);
     child->notify_theme_changed();
-    if (new_scene && new_scene != old_scene)
-    {
-        child->adopt_requested_focus(*new_scene);
-    }
+    child->adopt_requested_focus();
     auto* child_ptr = child.get();
     child.before_destroyed().connect(
         [self = tracking_from(this), child_ptr]() mutable {
@@ -649,6 +826,7 @@ bool item::detach_child(item_ptr child)
     {
         owner->detach_subtree(*child);
     }
+    child->release_scoped_focus();
     children_.erase(position);
     child->parent = item_ptr{};
     recalculate_children_rect();
@@ -699,30 +877,6 @@ void item::recalculate_children_rect()
     }
     children_width = max_w;
     children_height = max_h;
-}
-
-void item::adopt_requested_focus(circle::scene& owner)
-{
-    item* requested = nullptr;
-    const auto find_last = [&requested](item& current, auto& self) -> void {
-        if (current.focus)
-        {
-            requested = &current;
-        }
-        for (auto& child : current.children_)
-        {
-            if (child)
-            {
-                self(*child, self);
-            }
-        }
-    };
-    find_last(*this, find_last);
-    if (requested && owner.focused_item() != requested)
-    {
-        owner.set_focus(requested);
-        requested->on_focus_adopted();
-    }
 }
 
 void item::notify_theme_changed()

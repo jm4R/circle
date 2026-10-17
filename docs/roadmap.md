@@ -34,7 +34,7 @@ second implementation log.
 | Existing control APIs | CheckBox tristate; Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar position/attached metadata; full DialogButtonBox Container surface. |
 | Existing view/window APIs | ListView current item/highlight/sections/navigation and broader transitions; StackView targeted navigation/attached state/transitions; positioner RTL/alignment/transitions and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
 | Missing components | ButtonGroup, a shared Container for TabBar, validators/input-method abstraction, AnchorAnimation and further value interpolators such as ColorAnimation. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
-| Missing mechanisms | Accessibility, complete focus traversal/scopes, async resource service, localization catalogs, full Unicode shaping/bidi/graphemes, multi-pointer routing, diagnostics and broader host/platform services. |
+| Missing mechanisms | Accessibility, focus traversal, async resource service, localization catalogs, full Unicode shaping/bidi/graphemes, multi-pointer routing, diagnostics and broader host/platform services. |
 | Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |
 
 ### Already available — not backlog
@@ -124,8 +124,10 @@ Before completing dependent public APIs, resolve:
    a shared non-owning view; owners retain private/protected `property<T>` writers.
    Existing const-reference state, derived control state and decoded image
    dimensions use the view. Signals and bindings preserve publication order.
-2. **Requested versus active focus.** Define scopes, adoption/restoration,
-   traversal and popup focus defaults before removing provisional take_focus.
+2. **Requested versus active focus — resolved.** `focus` is a scoped request,
+   `active_focus` a read-only view; `focus_scope` and Popup are scopes and
+   adoption/restoration follow Qt rules. Popup keeps `take_focus` as its
+   native opt-out until a focus policy exists.
 3. **Ownership of replaceable subcontrols.** Dialog owns defaults and observes
    custom parts. Define an equally explicit contract for other replacements.
    Tracking_ptr alone never defines ownership.
@@ -210,9 +212,10 @@ standard browser configuration. The temporary browser is not a repository asset.
    reads follow ordinary reference lifetime rules; captured bindings follow writer
    movement and destruction. Publication ordering and reentrant callbacks are
    covered by contract tests.
-2. Separate requested `focus` from read-only `active_focus`; define focus scopes,
-   adoption on scene attachment, restoration after popup closure and behavior
-   during reparenting or destruction.
+2. **Implemented:** requested `focus` is exclusive per focus scope and read-only
+   `active_focus` marks the receiving item and its enclosing scopes.
+   `focus_scope`, Popup scopes, Qt adoption on attachment, popup restoration
+   and yielding on hide/disable/reparent/destruction are covered by tests.
 3. Implement deterministic Tab/Shift+Tab traversal, focus reasons and a public
    way to move focus forward/backward. Cover disabled, hidden, overlay and
    dynamically inserted items.
@@ -286,7 +289,7 @@ destroyed runtime or retain resources after plugin unload.
 3. Introduce the `container` base and migrate `tab_bar`; define ownership for
    replaceable subcontrols before exposing them publicly.
 4. Popup `close_policy`, standard dialog buttons and `dialog_button_box` are
-   implemented. Finish requested versus active focus and the remaining
+   implemented, as is requested versus active focus. Finish the remaining
    button-box Container contract.
 5. `grid_layout` and attached scroll indicators are implemented. Finish the
    common `list_view` navigation/current-item surface and the highest-use
@@ -353,7 +356,7 @@ Start with Phase 0 and the first three items of Phase 1:
 2. Explicit export annotations and Linux ABI owner auditing are implemented;
    validate PE/Mach-O exports on native Windows/macOS runners.
 3. `read_only_property<T>` and derived-state migrations are implemented.
-4. Requested versus active focus, followed by Tab/Shift+Tab traversal.
+4. Requested versus active focus is implemented; Tab/Shift+Tab traversal next.
 
 This tranche has the largest leverage: it protects all later work, removes
 several documented API blockers and enables accessibility and control cleanup

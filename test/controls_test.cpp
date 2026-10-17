@@ -191,7 +191,11 @@ TEST_CASE("disabled button cannot activate")
 
 TEST_CASE("button supports keyboard activation")
 {
-    driven<button> control;
+    runtime host_runtime;
+    scene host{400, 300};
+    auto owned_control = make_ptr<driven<button>>();
+    auto& control = *owned_control;
+    host.content_item->add(owned_control);
     control.focus = true;
     int clicks = 0;
     control.clicked += [&] { ++clicks; };
@@ -203,6 +207,8 @@ TEST_CASE("button supports keyboard activation")
 
 TEST_CASE("check box and switch toggle on activation")
 {
+    runtime host_runtime;
+    scene host{400, 300};
     driven<check_box> check;
     check.width = 120;
     check.height = 24;
@@ -210,7 +216,9 @@ TEST_CASE("check box and switch toggle on activation")
     check.release(5, 5);
     REQUIRE(check.checked);
 
-    driven<switch_control> toggle;
+    auto owned_toggle = make_ptr<driven<switch_control>>();
+    auto& toggle = *owned_toggle;
+    host.content_item->add(owned_toggle);
     toggle.focus = true;
     toggle.key(key_code::space);
     REQUIRE(toggle.checked);

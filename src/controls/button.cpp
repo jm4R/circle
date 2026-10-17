@@ -45,7 +45,7 @@ void button::draw(gfx::context ctx)
             ctx, 0, 0, *width, *height, palette.corner_radius,
             palette.border_width, emphasized ? palette.accent_hovered
                                               : palette.border);
-    if (focus && active)
+    if (active_focus && active)
         detail::stroke_rounded_rect(ctx, 2, 2, *width - 4, *height - 4,
                                     std::max(0.0f, palette.corner_radius - 2),
                                     2, palette.focus);

@@ -106,7 +106,7 @@ combo_box::combo_box()
     width.value_changed() += [this] { layout_popup(); };
     height.value_changed() += [this] { layout_popup(); };
     key_pressed += [this](key_event& ev) {
-        if (!focus || !effectively_enabled())
+        if (!active_focus || !effectively_enabled())
         {
             return;
         }
@@ -292,8 +292,8 @@ void combo_box::draw(gfx::context ctx)
                               fill);
     detail::stroke_rounded_rect(
         ctx, 0, 0, *width, *height, palette.corner_radius,
-        focus && active ? 2 : palette.border_width,
-        focus && active ? palette.focus : palette.border);
+        active_focus && active ? 2 : palette.border_width,
+        active_focus && active ? palette.focus : palette.border);
     detail::draw_left_text(
         ctx, *current_text,
         active ? palette.foreground : palette.foreground_disabled,

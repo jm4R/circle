@@ -164,14 +164,32 @@ so later destruction callbacks see the dying owner's anchors neutralized.
 ### Scene association and focus
 
 Item::scene() resolves through the parent chain to scene_content_item.
-Moving/detaching a subtree clears the old scene's focus, hover, item grabs,
+Moving/detaching a subtree clears the old scene's active focus, hover, item grabs,
 pointer-handler grabs and queued-work association. Do not cache a scene pointer
 across reparenting.
 
-A focus=true request made while unattached is adopted when a subtree enters a
-scene; the last such item in tree order wins. No property change occurs at that
-moment. Items starting services on focus must also handle on_focus_adopted()
-(text editors start input-method services here).
+Focus follows the Qt Quick two-level model. `focus` is a writable request that
+is exclusive inside the enclosing focus scope: the nearest ancestor marked with
+`set_focus_scope(true)` (FocusScope, Popup) or, failing that, the top-level item
+of the tree. The scene root is therefore the single implicit scope shared by
+content and overlay, and a detached tree's top item scopes its own requests.
+Each scope records its request in `scoped_focus_item()`.
+
+`active_focus` is a read-only view written only by `scene::set_active_focus()`.
+It is true for the item receiving keys and every real focus scope between it
+and the root. A request becomes active only when its scope already receives
+input; giving a scope active focus forwards it to the deepest recorded request.
+`force_active_focus()` requests focus in the item and every enclosing scope.
+Clearing the active request, hiding/disabling an ancestor, or detaching or
+destroying the subtree moves active focus to the nearest active enclosing focus
+scope (or clears it) while preserving requested `focus` flags.
+
+Inserting a subtree applies Qt's adoption rule: its top-level request (the item
+itself, or the request recorded by its former top item) becomes the new scope's
+request unless that scope already has one, in which case the incoming request is
+cleared. If the scope receives input, the adopted item gains active focus.
+Controls and editors observe `active_focus`, not `focus`, for key handling,
+focus visuals and input-method sessions.
 
 Attached<T>() creates one attached_object per type and item, passing item& when
 supported. Attached objects are destroyed before Item's members. Layout() is

@@ -654,7 +654,18 @@ void scene::detach_subtree(item& subtree)
 {
     if (belongs_to_subtree(focused_item_.get(), subtree))
     {
-        set_focus(nullptr);
+        item* fallback = nullptr;
+        for (auto* current = subtree.parent.get(); current;
+             current = current->parent.get())
+        {
+            if (current->focus_scope_ && current->parent &&
+                current->active_focus_)
+            {
+                fallback = current;
+                break;
+            }
+        }
+        set_active_focus(fallback, circle::focus_reason::other);
     }
 
     std::vector<tracking_ptr<pointer_handler>> survivors;
@@ -718,28 +729,62 @@ void scene::drain_polish_queue()
     }
 }
 
-void scene::set_focus(item* new_focus, circle::focus_reason reason)
+void scene::set_active_focus(item* target, circle::focus_reason reason)
 {
-    if (focused_item_.get() == new_focus)
+    if (focused_item_.get() == target)
     {
         return;
     }
-    if (new_focus)
+    std::vector<item_ptr> gaining;
+    for (auto* current = target; current; current = current->parent.get())
     {
-        new_focus->focus_reason_ = reason;
+        if (current == target || (current->focus_scope_ && current->parent))
+        {
+            gaining.push_back(item::tracking_from(current));
+        }
     }
-    auto old = std::exchange(
-        focused_item_, new_focus ? item::tracking_from(new_focus) : item_ptr{});
+    auto losing = std::exchange(
+        focused_item_, target ? item::tracking_from(target) : item_ptr{});
     // A new text-input session must receive its area even if unchanged.
     input_method_area_.reset();
-    if (old)
+    const auto is_gaining = [&gaining](const item* candidate) {
+        return std::any_of(gaining.begin(), gaining.end(),
+                           [candidate](const auto& entry) {
+                               return entry.get() == candidate;
+                           });
+    };
+    std::vector<item_ptr> lost;
+    for (auto* current = losing.get(); current; current = current->parent.get())
     {
-        old->focus_reason_ = reason;
-        old->focus = false;
+        if ((current == losing.get() || current->focus_scope_) &&
+            current->active_focus_ && !is_gaining(current))
+        {
+            lost.push_back(item::tracking_from(current));
+        }
     }
-    if (new_focus)
+    for (auto& entry : lost)
     {
-        new_focus->focus = true;
+        if (entry)
+        {
+            entry->focus_reason_ = reason;
+            entry->active_focus_ = false;
+        }
+        if (focused_item_.get() != target)
+        {
+            return;
+        }
+    }
+    for (auto it = gaining.rbegin(); it != gaining.rend(); ++it)
+    {
+        if (*it && !(*it)->active_focus_)
+        {
+            (*it)->focus_reason_ = reason;
+            (*it)->active_focus_ = true;
+        }
+        if (focused_item_.get() != target)
+        {
+            return;
+        }
     }
 }
 

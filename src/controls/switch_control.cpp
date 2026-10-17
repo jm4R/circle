@@ -68,7 +68,7 @@ void switch_control::draw(gfx::context ctx)
     const float thumb_x = inset + travel * progress;
     detail::fill_rounded_rect(ctx, thumb_x, y + inset, thumb, thumb,
                               thumb * 0.5f, palette.surface);
-    if (focus && active)
+    if (active_focus && active)
         detail::stroke_rounded_rect(ctx, 0, y, track_w, track_h,
                                     track_h * 0.5f, 2, palette.focus);
     detail::draw_left_text(

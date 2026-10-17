@@ -1,8 +1,9 @@
 #include <circle/controls/combo_box.hpp>
 #include <circle/controls/popup.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
 
 #include <catch2/catch.hpp>
-
 
 using namespace circle;
 
@@ -98,8 +99,12 @@ TEST_CASE("combo box tracks popup dismissal")
 
 TEST_CASE("combo box keyboard navigation activates selections")
 {
-    driven_combo_box combo;
+    runtime host_runtime;
+    scene host{400, 300};
+    auto owned_combo = make_ptr<driven_combo_box>();
+    auto& combo = *owned_combo;
     combo.model = std::vector<std::string>{"One", "Two", "Three"};
+    host.content_item->add(owned_combo);
     combo.focus = true;
     int activated = -1;
     combo.activated += [&](int index) { activated = index; };
@@ -120,8 +125,12 @@ TEST_CASE("combo box keyboard navigation activates selections")
 
 TEST_CASE("combo box escape dismisses its popup")
 {
-    driven_combo_box combo;
+    runtime host_runtime;
+    scene host{400, 300};
+    auto owned_combo = make_ptr<driven_combo_box>();
+    auto& combo = *owned_combo;
     combo.model = std::vector<std::string>{"One"};
+    host.content_item->add(owned_combo);
     combo.focus = true;
     combo.key(key_code::space);
     REQUIRE(combo.popup_open);
