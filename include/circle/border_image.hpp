@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/item.hpp>
 
 #include <memory>
@@ -9,7 +11,7 @@ namespace circle {
 
 struct border_image_impl;
 
-class border_image : public item
+class CIRCLE_API border_image : public item
 {
 public:
     enum class tile_mode_t

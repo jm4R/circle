@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/control.hpp>
 #include <circle/reactive/signal.hpp>
 
@@ -10,7 +12,7 @@ namespace circle {
 
 class combo_popup_target;
 
-class combo_box : public control
+class CIRCLE_API combo_box : public control
 {
 public: /*properties*/
     property<std::vector<std::string>> model;

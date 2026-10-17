@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/render_target.hpp>
 
 #include <cstdint>
@@ -62,7 +64,7 @@ struct external_opengl_framebuffer
 
 class external_opengl_target;
 
-class external_opengl_device
+class CIRCLE_API external_opengl_device
 {
 public:
     explicit external_opengl_device(
@@ -92,7 +94,7 @@ private:
     friend struct external_opengl_device_access;
 };
 
-class external_opengl_target : public render_target
+class CIRCLE_API external_opengl_target : public render_target
 {
 public:
     external_opengl_target(external_opengl_device& device,

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/geometry.hpp>
 
 #include <cstdint>
@@ -355,6 +357,6 @@ struct event
     user_event user_data;
 };
 
-std::string key_name(key_code key);
+CIRCLE_API std::string key_name(key_code key);
 
 } // namespace circle

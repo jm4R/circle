@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/control.hpp>
 
 #include <memory>
@@ -8,7 +10,7 @@ namespace circle {
 
 class timer;
 
-class progress_bar : public control
+class CIRCLE_API progress_bar : public control
 {
 private:
     property<unit> position_{0};

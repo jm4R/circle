@@ -1,10 +1,12 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/abstract_button.hpp>
 
 namespace circle {
 
-class check_box : public abstract_button
+class CIRCLE_API check_box : public abstract_button
 {
 public:
     check_box();

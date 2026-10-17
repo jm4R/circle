@@ -1,11 +1,13 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/item.hpp>
 
 namespace circle {
 struct opacity_mask_impl;
 
-class opacity_mask : public item
+class CIRCLE_API opacity_mask : public item
 {
 public:
     property<item_ptr> source;

@@ -100,6 +100,7 @@ add_subdirectory(src)
 
 if (CIRCLE_TEST)
     enable_testing()
+    add_subdirectory(test/public-api)
     add_subdirectory(test)
 endif()
 

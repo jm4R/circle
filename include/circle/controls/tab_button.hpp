@@ -1,10 +1,12 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/abstract_button.hpp>
 
 namespace circle {
 
-class tab_button : public abstract_button
+class CIRCLE_API tab_button : public abstract_button
 {
 public:
     tab_button();

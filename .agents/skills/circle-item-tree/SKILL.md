@@ -15,3 +15,5 @@ architecture or API descriptions in this skill.
 - [Rendering, transforms and hit-testing](../../../docs/architecture.md#rendering-hooks-and-transforms).
 
 - [Lifetime stress coverage and reproduction](../../../docs/architecture.md#lifetime-stress-coverage).
+
+- [Public export annotations, ABI allowlist and internal-test linkage](../../../docs/architecture.md#shared-library-exports).

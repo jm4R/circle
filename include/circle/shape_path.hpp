@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/color.hpp>
 #include <circle/gradient.hpp>
 #include <circle/path_angle_arc.hpp>
@@ -14,7 +16,7 @@ namespace circle {
 
 using path_element = std::variant<path_line, path_angle_arc>;
 
-class shape_path
+class CIRCLE_API shape_path
 {
 public:
     enum fill_rule_t

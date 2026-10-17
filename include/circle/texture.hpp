@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/geometry.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -29,7 +31,7 @@ struct pixel_buffer
 
 struct texture_impl;
 
-class texture
+class CIRCLE_API texture
 {
 public:
     rect bounds;

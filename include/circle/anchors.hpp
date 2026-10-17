@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/fwd.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/ptr.hpp>
@@ -8,7 +10,7 @@ namespace circle {
 
 using item_ptr = circle::tracking_ptr<item>;
 
-class anchors
+class CIRCLE_API anchors
 {
 public: /*properties*/
     property<unit> left_margin;

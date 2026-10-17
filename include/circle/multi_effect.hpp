@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/color.hpp>
 #include <circle/item.hpp>
 
@@ -7,7 +9,7 @@ namespace circle {
 
 struct multi_effect_impl;
 
-class multi_effect : public item
+class CIRCLE_API multi_effect : public item
 {
 private:
     property<bool> has_proxy_source_{false};

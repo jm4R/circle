@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/control.hpp>
 
 #include <type_traits>
@@ -8,7 +10,7 @@
 
 namespace circle {
 
-class stack_view : public control
+class CIRCLE_API stack_view : public control
 {
 private:
     property<bool> busy_{false};

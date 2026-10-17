@@ -1,12 +1,14 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/number_animation.hpp>
 #include <memory>
 
 namespace circle {
 
 // Owns the supplied animator without copying its configuration or identity.
-class behavior
+class CIRCLE_API behavior
 {
 public:
     behavior(property<unit>& target, ptr<number_animation> animation);

@@ -64,7 +64,12 @@ leaves GL state unspecified; use it only when the engine rebuilds all state.
 Each view owns mutable font registrations, timers, animations and queued input.
 System and built-in font resources are immutable and shared. Independently
 loaded plugins must resolve the same shared `circle-core` library image; do not
-statically embed a separate Circle copy into every plugin. Destroy a plugin
+statically embed a separate Circle copy into every plugin. Public compiled APIs
+use `CIRCLE_API`; consumers receive DLL imports automatically on Windows. Do not
+set `CIRCLE_BUILDING_LIBRARY` or `CIRCLE_STATIC` in a plugin. Internal renderer
+symbols are hidden; include public headers and link `circle::core`.
+See [export architecture](architecture.md#shared-library-exports) for the ABI audit.
+Destroy a plugin
 view before unloading its module, and call `abandon_context()` when a context
 is lost before it can be made current again.
 

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/geometry.hpp>
 #include <circle/item.hpp>
 #include <circle/reactive/property.hpp>
@@ -45,7 +47,7 @@ constexpr drop_action& operator|=(drop_action& lhs, drop_action rhs) noexcept
 using mime_data_map = std::map<std::string, std::string>;
 
 // QML DragEvent, in the coordinates of the receiving drop_area.
-struct drag_event
+struct CIRCLE_API drag_event
 {
     unit x{};
     unit y{};
@@ -72,7 +74,7 @@ struct drag_event
 };
 
 // QML attached Drag: item.attached<drag>().
-class drag : public attached_object
+class CIRCLE_API drag : public attached_object
 {
 public: /*properties*/
     property<bool> active{false};

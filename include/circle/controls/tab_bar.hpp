@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/control.hpp>
 #include <circle/controls/tab_button.hpp>
 
@@ -7,7 +9,7 @@
 
 namespace circle {
 
-class tab_bar : public control
+class CIRCLE_API tab_bar : public control
 {
 public: /*properties*/
     property<int> current_index{-1};

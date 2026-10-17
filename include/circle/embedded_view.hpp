@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/event.hpp>
 #include <circle/item.hpp>
 #include <circle/runtime.hpp>
@@ -38,7 +40,7 @@ struct embedded_platform_services
     std::function<void(std::string_view)> write_clipboard;
 };
 
-class embedded_view
+class CIRCLE_API embedded_view
 {
 public:
     explicit embedded_view(embedded_view_options options = {});

@@ -1,11 +1,13 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/scroll_bar.hpp>
 #include <circle/flickable.hpp>
 
 namespace circle {
 
-class scroll_area : public item
+class CIRCLE_API scroll_area : public item
 {
 public: /*properties*/
     property<unit> content_width{0};

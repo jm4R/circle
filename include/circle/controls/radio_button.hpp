@@ -1,12 +1,14 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/abstract_button.hpp>
 
 #include <string>
 
 namespace circle {
 
-class radio_button : public abstract_button
+class CIRCLE_API radio_button : public abstract_button
 {
 public: /*properties*/
     property<std::string> group;

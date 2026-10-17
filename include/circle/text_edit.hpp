@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/detail/text_editor.hpp>
 
 #include <memory>
@@ -10,7 +12,7 @@ namespace circle {
 // Multi-line editable plain text, modeled on QML TextEdit without rich text:
 // the content is always plain text, so there is no text_format. The members
 // it shares with QML TextInput live in detail::text_editor.
-class text_edit : public detail::text_editor
+class CIRCLE_API text_edit : public detail::text_editor
 {
 public:
     enum wrap_mode_t

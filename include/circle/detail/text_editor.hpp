@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/color.hpp>
 #include <circle/font.hpp>
 #include <circle/geometry.hpp>
@@ -20,7 +22,7 @@ namespace circle::detail {
 // clipboard, input-method and pointer behavior. Text positions count UTF-16
 // code units like QML; the text itself stays UTF-8. Derived items provide
 // the geometry and painting.
-class text_editor : public item
+class CIRCLE_API text_editor : public item
 {
 public:
     enum h_alignment_t

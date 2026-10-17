@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/color.hpp>
 #include <circle/item.hpp>
 
@@ -8,7 +10,7 @@ namespace circle {
 struct inner_shadow_impl;
 
 // A colorized, blurred shadow clipped to the source's alpha.
-class inner_shadow : public item
+class CIRCLE_API inner_shadow : public item
 {
 public:
     property<item_ptr> source;

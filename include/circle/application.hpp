@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/event.hpp>
 #include <circle/fwd.hpp>
 #include <circle/reactive/signal.hpp>
@@ -22,7 +24,7 @@ struct application_options
     sdl_ownership sdl{sdl_ownership::initialize_and_quit};
 };
 
-class application_base
+class CIRCLE_API application_base
 {
 public:
     explicit application_base(application_options options);
@@ -32,7 +34,7 @@ private:
     bool owns_sdl_{};
 };
 
-class application : private application_base, public runtime
+class CIRCLE_API application : private application_base, public runtime
 {
 public:
     explicit application(application_options options = {});

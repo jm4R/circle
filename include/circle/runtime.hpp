@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/fwd.hpp>
 #include <circle/reactive/ptr.hpp>
 #include <circle/reactive/signal.hpp>
@@ -12,7 +14,7 @@
 
 namespace circle {
 
-class runtime_activation
+class CIRCLE_API runtime_activation
 {
 public:
     explicit runtime_activation(circle::runtime& value);
@@ -25,7 +27,7 @@ private:
     circle::runtime* previous_{};
 };
 
-class continuous_render_token
+class CIRCLE_API continuous_render_token
 {
 public:
     continuous_render_token() = default;
@@ -55,7 +57,7 @@ struct runtime_step_result
 // is bound to its construction thread. Circle objects must not outlive their
 // runtime. Multiple runtimes may coexist; runtime_activation temporarily
 // selects the one used by compatibility construction APIs.
-class runtime
+class CIRCLE_API runtime
 {
 public:
     runtime();

@@ -1,11 +1,13 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/positioner.hpp>
 
 namespace circle {
 
 // Places children in a grid. Invisible and zero-sized children take no space.
-class grid : public positioner
+class CIRCLE_API grid : public positioner
 {
 public:
     enum flow_t

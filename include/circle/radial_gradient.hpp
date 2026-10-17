@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/gradient.hpp>
 #include <circle/item.hpp>
 
@@ -10,7 +12,7 @@ namespace circle {
 struct radial_gradient_impl;
 
 // Elliptical gradient filling the item, optionally masked by source alpha.
-class radial_gradient : public item
+class CIRCLE_API radial_gradient : public item
 {
 public:
     property<item_ptr> source;

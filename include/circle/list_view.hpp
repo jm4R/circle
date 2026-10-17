@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/flickable.hpp>
 #include <circle/list_model.hpp>
 #include <circle/transition.hpp>
@@ -12,7 +14,7 @@
 
 namespace circle {
 
-class list_view_base : public flickable
+class CIRCLE_API list_view_base : public flickable
 {
 public:
     enum orientation_t

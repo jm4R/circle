@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/font.hpp>
 #include <circle/utils/gfx.hpp>
 
@@ -12,7 +14,7 @@ namespace circle {
 class runtime;
 struct font_database_impl;
 
-class font_database
+class CIRCLE_API font_database
 {
 public:
     explicit font_database();

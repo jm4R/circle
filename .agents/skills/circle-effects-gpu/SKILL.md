@@ -17,3 +17,5 @@ architecture or API descriptions in this skill.
 - [Borrowed-context integration](../../../docs/external-framework-integration.md).
 
 - [CI, sanitizer presets and software-GL validation limits](../../../docs/architecture.md#continuous-integration).
+
+- [Public export annotations, ABI allowlist and internal-test linkage](../../../docs/architecture.md#shared-library-exports).

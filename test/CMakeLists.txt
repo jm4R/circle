@@ -67,7 +67,7 @@ add_executable(circle-test
 )
 
 target_link_libraries(circle-test PRIVATE
-    circle::core
+    circle-test-core
     Catch2::Catch2
 )
 
@@ -84,7 +84,7 @@ add_executable(circle-gpu-test
 )
 target_include_directories(circle-gpu-test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(circle-gpu-test PRIVATE
-    circle::core
+    circle-test-core
     Catch2::Catch2
     SDL3::SDL3-static
 )

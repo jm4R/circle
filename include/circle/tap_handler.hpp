@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/pointer_handler.hpp>
 
 #include <chrono>
@@ -10,7 +12,7 @@ namespace circle {
 
 class timer;
 
-class tap_handler : public pointer_handler
+class CIRCLE_API tap_handler : public pointer_handler
 {
 public:
     enum class gesture_policy_t

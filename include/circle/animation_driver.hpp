@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/reactive/signal.hpp>
 
 #include <chrono>
@@ -20,7 +22,7 @@ struct animation_tick
     std::function<void(int)> advance;
 };
 
-class animation_driver
+class CIRCLE_API animation_driver
 {
 public:
     virtual ~animation_driver();
@@ -47,7 +49,7 @@ private:
     std::uint64_t epoch_{};
 };
 
-class manual_animation_driver final : public animation_driver
+class CIRCLE_API manual_animation_driver final : public animation_driver
 {
 public:
     void tick(std::chrono::milliseconds delta);
@@ -57,7 +59,7 @@ protected:
     void stopped() override {}
 };
 
-std::unique_ptr<animation_driver> make_timer_driver();
-std::unique_ptr<animation_driver> make_vsync_driver();
+CIRCLE_API std::unique_ptr<animation_driver> make_timer_driver();
+CIRCLE_API std::unique_ptr<animation_driver> make_vsync_driver();
 
 } // namespace circle

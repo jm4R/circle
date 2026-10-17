@@ -1,10 +1,12 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/component.hpp>
 
 namespace circle {
 
-class loader : public circle::item
+class CIRCLE_API loader : public circle::item
 {
 public:
     enum status_t

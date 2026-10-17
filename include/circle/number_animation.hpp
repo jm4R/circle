@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/animation.hpp>
 #include <circle/easing.hpp>
 #include <circle/fwd.hpp>
@@ -14,7 +16,7 @@ namespace circle {
 
 class behavior;
 
-class number_animation : public animation
+class CIRCLE_API number_animation : public animation
 {
 public:
     property<unit> from{std::numeric_limits<unit>::quiet_NaN()};

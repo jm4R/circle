@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/menu_item.hpp>
 #include <circle/controls/popup.hpp>
 
@@ -7,7 +9,7 @@
 
 namespace circle {
 
-class menu : public popup
+class CIRCLE_API menu : public popup
 {
 public:
     menu();

@@ -1,12 +1,14 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/control.hpp>
 
 namespace circle {
 class flickable;
 class timer;
 
-class scroll_indicator : public control
+class CIRCLE_API scroll_indicator : public control
 {
 public:
     enum class orientation_t
@@ -46,7 +48,7 @@ private:
     void update_metrics();
 };
 
-class scroll_indicator_attached : public attached_object
+class CIRCLE_API scroll_indicator_attached : public attached_object
 {
 public:
     property<tracking_ptr<scroll_indicator>> horizontal;

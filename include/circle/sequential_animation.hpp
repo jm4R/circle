@@ -1,8 +1,10 @@
 #pragma once
+
 #include <circle/animation_group.hpp>
+#include <circle/export.hpp>
 
 namespace circle {
-class sequential_animation : public animation_group
+class CIRCLE_API sequential_animation : public animation_group
 {
 public:
     sequential_animation() : animation_group{false} {}

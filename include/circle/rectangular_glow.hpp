@@ -1,12 +1,14 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/color.hpp>
 #include <circle/item.hpp>
 
 namespace circle {
 
 // Fast source-free glow for rectangular and rounded-rectangular content.
-class rectangular_glow : public item
+class CIRCLE_API rectangular_glow : public item
 {
 public:
     property<circle::color> color{white};

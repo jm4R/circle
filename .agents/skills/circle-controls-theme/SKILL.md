@@ -13,3 +13,5 @@ architecture or API descriptions in this skill.
 - [Control composition and theme internals](../../../docs/architecture.md#themes-and-composed-controls).
 - [Qt Quick naming and signal compatibility rules](../../../docs/qml-guide.md#api-compatibility-rules).
 - [Unresolved API foundations](../../../docs/roadmap.md#foundations-and-unresolved-decisions).
+
+- [Public export annotations, ABI allowlist and internal-test linkage](../../../docs/architecture.md#shared-library-exports).

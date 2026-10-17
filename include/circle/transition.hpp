@@ -1,11 +1,13 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/item.hpp>
 #include <circle/number_animation.hpp>
 #include <optional>
 
 namespace circle {
-class transition_playback
+class CIRCLE_API transition_playback
 {
 public:
     ~transition_playback();
@@ -21,7 +23,7 @@ private:
     friend class transition;
 };
 
-class transition : public object
+class CIRCLE_API transition : public object
 {
 public:
     property<bool> enabled{true};

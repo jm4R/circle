@@ -1,11 +1,13 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/item.hpp>
 #include <circle/theme.hpp>
 
 namespace circle {
 
-class control : public item
+class CIRCLE_API control : public item
 {
 public: /*properties*/
     property<bool> hovered{false};

@@ -1,10 +1,12 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/detail/spin_box_control.hpp>
 
 namespace circle {
 
-class spin_box : public detail::spin_box_control
+class CIRCLE_API spin_box : public detail::spin_box_control
 {
 public: /*properties*/
     property<int> from{0};

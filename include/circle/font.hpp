@@ -1,10 +1,12 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/reactive/property.hpp>
 
 namespace circle {
 
-class font
+class CIRCLE_API font
 {
 public:
     enum capitalization_t

@@ -1,12 +1,14 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/positioner.hpp>
 
 namespace circle {
 
 // Places children sequentially and wraps them at an explicit width or height.
 // Invisible and zero-sized children take no space.
-class flow_item : public positioner
+class CIRCLE_API flow_item : public positioner
 {
 public:
     enum flow_t

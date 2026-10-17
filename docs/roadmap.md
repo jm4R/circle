@@ -158,9 +158,12 @@ The phases below give dependency order and exit criteria, not promised dates.
    driver resets and OS suspend/resume remain platform-validation work.
    Configure required status checks in repository settings before treating
    these jobs as a merge gate.
-3. Replace automatic shared-library exports with an explicit `CIRCLE_API`
-   annotation and maintain a public-symbol allowlist. Keep private Skia, SDL and
-   current-context implementation types hidden.
+3. **Implemented:** native public compiled types/functions use explicit
+   `CIRCLE_API`; automatic Windows exports are disabled. Hidden implementation
+   objects feed the shared library and a non-installed internal-test archive.
+   Linux links against a reviewed ABI owner allowlist and audits exported symbols
+   after linking; a public-only consumer and real plugins verify the shared path.
+   PE/Mach-O export inspection still requires native Windows/macOS validation.
 4. Add small performance baselines for scene traversal, layout/polish, text
    layout, large text editing, image decode and layer/effect rendering. Record
    budgets rather than relying on informal visual checks.
@@ -317,7 +320,8 @@ Start with Phase 0 and the first three items of Phase 1:
 
 1. CI plus sanitizer configurations are present; verify hosted runs and enable
    required checks, then extend lifetime stress coverage.
-2. Explicit shared-library export annotations and an ABI audit.
+2. Explicit export annotations and Linux ABI owner auditing are implemented;
+   validate PE/Mach-O exports on native Windows/macOS runners.
 3. `read_only_property<T>` with migrations of existing derived properties.
 4. Requested versus active focus, followed by Tab/Shift+Tab traversal.
 

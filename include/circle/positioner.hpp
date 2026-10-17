@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/item.hpp>
 
 namespace circle {
@@ -7,7 +9,7 @@ namespace circle {
 // Base for items that arrange children in a fixed pattern, mirroring QML's
 // positioners (Row, Column, Grid, Flow). Only places children; does not
 // negotiate their sizes.
-class positioner : public item
+class CIRCLE_API positioner : public item
 {
 public: /*properties*/
     property<unit> spacing;

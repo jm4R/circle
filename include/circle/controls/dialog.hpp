@@ -1,11 +1,13 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/dialog_button_box.hpp>
 #include <circle/controls/label.hpp>
 #include <circle/controls/popup.hpp>
 
 namespace circle {
-class dialog : public popup, public standard_button_constants
+class CIRCLE_API dialog : public popup, public standard_button_constants
 {
 public:
     enum result_t

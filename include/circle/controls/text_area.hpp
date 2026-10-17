@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/detail/text_control.hpp>
 
 #include <vector>
@@ -15,7 +17,7 @@ class scroll_area;
 // ScrollView: it fills the viewport width (and grows wider without
 // wrapping), is at least as tall as the viewport, keeps the cursor visible,
 // and paints its background over the viewport instead of scrolling it.
-class text_area : public detail::text_control<text_edit>
+class CIRCLE_API text_area : public detail::text_control<text_edit>
 {
 public:
     text_area();

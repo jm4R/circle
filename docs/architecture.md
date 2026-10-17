@@ -609,6 +609,47 @@ checks; they do not simulate physical driver resets or OS suspend/resume.
 
 Verified locally with GCC 14: the fresh `ci-gcc` raster suite passed 398 tests,
 including 7,744 assertions in the two lifetime stress cases. The repeated-plugin
-integration passed with `SDL_VIDEODRIVER=offscreen` and software Mesa. These local
+integration passed with `SDL_VIDEODRIVER=offscreen`; that executable does not
+report the actual GL renderer. These local
 runs were not sanitizer-instrumented; hosted Clang/sanitizer and Chromium jobs
 still need runner verification.
+
+### Shared-library exports
+
+Native `circle-core` uses explicit `CIRCLE_API` declarations from
+`circle/export.hpp`: DLL export/import on Windows, default visibility on ELF
+and Mach-O, and an empty annotation for the static Emscripten build.
+`CIRCLE_BUILDING_LIBRARY` is private to compilation of the library;
+`CIRCLE_STATIC` is reserved for internal static consumers. Public compiled
+classes, exported base classes, the two compiled TextControl specializations
+and free functions carry the annotation. Header-only generic templates do not.
+
+`circle-core-objects` compiles the implementation once with hidden visibility.
+The shared library and the non-installed `circle-test-core` archive reuse those
+objects. Internal raster/GPU unit tests link the archive so private renderer
+functions need not become shared ABI. Dynamic plugins and the separate
+`circle-public-api-test` still link `circle::core`; the latter deliberately has
+no backend-header or backend-library dependency.
+
+On Linux, `cmake/public-symbols.txt` is the reviewed allowlist of public type
+and free-function owner families. `cmake/Exports.cmake` generates an ELF version
+script from it, exporting class members and exact public RTTI/vtable names while
+hiding STL instantiations, private nested RTTI, Skia, SDL and current-context
+implementation symbols. A post-link `scripts/audit_symbols.py` check rejects
+symbols outside the allowlist. Add an owner deliberately when introducing a new
+compiled public type or free function; do not widen the list to a namespace.
+The owner list controls exported surface, not compatibility of individual
+signatures or object layouts across releases or toolchains.
+
+Reproduce the ELF audit with
+`python3 scripts/audit_symbols.py build/ci-gcc/src/libcircle-core.so`.
+Windows and macOS use the source annotations but need platform-native export
+inspection in their build validation; the ELF audit does not validate PE/Mach-O.
+
+Export-boundary verification passed locally with GCC 14: 399 headless tests,
+208 assertions in eight GPU integration cases, the dynamic-plugin reload test,
+and an installed `find_package(circle)` public consumer. GPU diagnostics reported
+NVIDIA OpenGL on this host, even with `LIBGL_ALWAYS_SOFTWARE=1`; this run therefore
+does not establish Mesa coverage. The ELF allowlist accepted 1,377 symbols and
+rejected a probe library exporting an unlisted function. Native PE/Mach-O builds
+and sanitizer/browser CI have not been rerun here.

@@ -1,11 +1,13 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/item.hpp>
 #include <functional>
 
 namespace circle {
 
-class component : public object
+class CIRCLE_API component : public object
 {
 public:
     using factory = std::function<ptr<item>()>;

@@ -1,10 +1,12 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/abstract_button.hpp>
 
 namespace circle {
 
-class menu_item : public abstract_button
+class CIRCLE_API menu_item : public abstract_button
 {
 public: /*properties*/
     property<std::string> shortcut;

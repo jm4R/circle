@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/texture.hpp>
 #include <circle/utils/gfx.hpp>
 
@@ -13,7 +15,7 @@ class scene;
 
 // A destination for scene frames. Targets are driven by scene::render(); they
 // hold pixels, not scene state such as theme, focus or popups.
-class render_target
+class CIRCLE_API render_target
 {
 public:
     virtual ~render_target();
@@ -39,7 +41,7 @@ protected:
 };
 
 // CPU framebuffer in gfx::pixel_format::rgba8888_premultiplied layout.
-class raster_target : public render_target
+class CIRCLE_API raster_target : public render_target
 {
 public:
     // Owns a buffer of ceil(width * dpr) x ceil(height * dpr) pixels.
@@ -77,7 +79,7 @@ private:
 // GPU-backed offscreen surface on Circle's shared SDL/OpenGL device. SDL's
 // video subsystem must already be initialized. Throws std::runtime_error when
 // no GPU device is available instead of silently falling back to the CPU.
-class texture_target : public render_target
+class CIRCLE_API texture_target : public render_target
 {
 public:
     texture_target(unsigned width, unsigned height,

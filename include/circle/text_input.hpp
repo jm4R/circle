@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/detail/text_editor.hpp>
 
 #include <string>
@@ -8,7 +10,7 @@ namespace circle {
 
 // Single-line editable plain text, modeled on QML TextInput. The members it
 // shares with QML TextEdit live in detail::text_editor.
-class text_input : public detail::text_editor
+class CIRCLE_API text_input : public detail::text_editor
 {
 public:
     enum echo_mode_t

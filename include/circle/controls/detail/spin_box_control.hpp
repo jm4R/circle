@@ -1,12 +1,14 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/button.hpp>
 #include <circle/controls/control.hpp>
 #include <circle/controls/text_field.hpp>
 
 namespace circle::detail {
 
-class spin_box_control : public control
+class CIRCLE_API spin_box_control : public control
 {
 public: /*properties*/
     property<bool> editable{false};

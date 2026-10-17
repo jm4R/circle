@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/detail/connected_signal.hpp>
 #include <circle/item.hpp>
 #include <cstdint>
@@ -9,7 +11,7 @@ namespace circle {
 class timer;
 class drag_handler;
 
-class mouse_area_drag
+class CIRCLE_API mouse_area_drag
 {
 public:
     enum axis_t
@@ -36,7 +38,7 @@ public:
     friend class mouse_area;
 };
 
-class mouse_area : public item
+class CIRCLE_API mouse_area : public item
 {
 public: /*properties*/
     property<bool> enabled{true};

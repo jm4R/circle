@@ -16,3 +16,5 @@ architecture or API descriptions in this skill.
 - [Borrowed GPU device internals](../../../docs/architecture.md#borrowed-devices).
 
 - [Lifetime stress coverage and reproduction](../../../docs/architecture.md#lifetime-stress-coverage).
+
+- [Public export annotations, ABI allowlist and internal-test linkage](../../../docs/architecture.md#shared-library-exports).

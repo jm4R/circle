@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/button.hpp>
 #include <map>
 
@@ -43,7 +45,8 @@ struct standard_button_constants
     };
 };
 
-class dialog_button_box : public control, public standard_button_constants
+class CIRCLE_API dialog_button_box : public control,
+                                     public standard_button_constants
 {
 public:
     property<unsigned> standard_buttons{no_button};

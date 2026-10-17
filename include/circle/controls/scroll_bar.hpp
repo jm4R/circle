@@ -1,11 +1,13 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/control.hpp>
 #include <circle/reactive/property.hpp>
 
 namespace circle {
 
-class scroll_bar : public control
+class CIRCLE_API scroll_bar : public control
 {
 public:
     enum orientation_t

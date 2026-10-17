@@ -1,10 +1,12 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/control.hpp>
 
 namespace circle {
 
-class separator : public control
+class CIRCLE_API separator : public control
 {
 public:
     enum orientation_t

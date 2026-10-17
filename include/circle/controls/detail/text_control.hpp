@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/menu.hpp>
 #include <circle/text_edit.hpp>
 #include <circle/text_input.hpp>
@@ -16,7 +18,7 @@ namespace circle::detail {
 // the background and placeholder, and styles the editor from the window
 // theme. Instantiated for text_input and text_edit only.
 template <typename Editor>
-class text_control : public Editor
+class CIRCLE_API text_control : public Editor
 {
 public: /*properties*/
     property<std::string> placeholder_text;

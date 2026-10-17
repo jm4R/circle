@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/pointer_handler.hpp>
 
 #include <cstdint>
@@ -7,7 +9,7 @@
 
 namespace circle {
 
-class drag_axis
+class CIRCLE_API drag_axis
 {
 private:
     property<unit> active_value_{0};
@@ -27,7 +29,7 @@ private:
     friend class drag_handler;
 };
 
-class drag_handler : public pointer_handler
+class CIRCLE_API drag_handler : public pointer_handler
 {
 public:
     enum class snap_mode_t

@@ -1,12 +1,14 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/color.hpp>
 #include <circle/item.hpp>
 
 namespace circle {
 struct drop_shadow_impl;
 
-class drop_shadow : public item
+class CIRCLE_API drop_shadow : public item
 {
 public:
     property<item_ptr> source;

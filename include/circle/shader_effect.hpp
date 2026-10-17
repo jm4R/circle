@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/color.hpp>
 #include <circle/item.hpp>
 #include <vector>
@@ -7,7 +9,7 @@
 namespace circle {
 struct shader_effect_impl;
 
-class shader_effect : public item
+class CIRCLE_API shader_effect : public item
 {
 public:
     enum status_t

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/animation.hpp>
 
 #include <memory>
@@ -8,7 +10,7 @@
 
 namespace circle {
 
-class animation_group : public animation
+class CIRCLE_API animation_group : public animation
 {
 public:
     ~animation_group() override;

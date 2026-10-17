@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/control.hpp>
 #include <circle/reactive/signal.hpp>
 
@@ -9,7 +11,7 @@ namespace circle {
 
 class timer;
 
-class abstract_button : public control
+class CIRCLE_API abstract_button : public control
 {
 public: /*properties*/
     property<std::string> text;

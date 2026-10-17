@@ -1,9 +1,11 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/linear_layout.hpp>
 
 namespace circle {
-class grid_layout : public item
+class CIRCLE_API grid_layout : public item
 {
 public:
     enum flow_t

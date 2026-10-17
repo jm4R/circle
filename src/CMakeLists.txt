@@ -23,7 +23,7 @@ else()
     set(circle_library_type SHARED)
 endif()
 
-add_library(circle-core ${circle_library_type}
+add_library(circle-core-objects OBJECT
     anchors.cpp
     animation_driver.cpp
     animation_group.cpp
@@ -255,6 +255,35 @@ add_library(circle-core ${circle_library_type}
     ${circle_include_dir}/utils/utf8.hpp
 )
 
+add_library(circle-core ${circle_library_type}
+    $<TARGET_OBJECTS:circle-core-objects>
+)
+target_include_directories(circle-core-objects PRIVATE
+    ${circle_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_LIST_DIR}
+)
+target_link_libraries(circle-core-objects PRIVATE
+    circle-reactive-headers SDL3::SDL3-static skia::skia
+)
+target_compile_definitions(circle-core-objects PRIVATE CIRCLE_BUILDING_LIBRARY)
+set_target_properties(circle-core-objects PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN YES
+)
+if (EMSCRIPTEN)
+    target_compile_options(circle-core-objects PRIVATE "-fexceptions")
+endif()
+
+if (CIRCLE_TEST)
+    add_library(circle-test-core STATIC $<TARGET_OBJECTS:circle-core-objects>)
+    target_include_directories(circle-test-core PUBLIC ${circle_SOURCE_DIR}/include)
+    target_compile_definitions(circle-test-core INTERFACE CIRCLE_STATIC)
+    target_link_libraries(circle-test-core PUBLIC
+        circle-reactive-headers SDL3::SDL3-static skia::skia
+    )
+endif()
+
 target_include_directories(circle-core PUBLIC
     $<BUILD_INTERFACE:${circle_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
@@ -299,6 +328,10 @@ if (NOT EMSCRIPTEN)
     endif()
 endif()
 
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    include(${PROJECT_SOURCE_DIR}/cmake/Exports.cmake)
+endif()
+
 set_target_properties(circle-core PROPERTIES
     EXPORT_NAME core
     VERSION ${PROJECT_VERSION}
@@ -308,9 +341,7 @@ set_target_properties(circle-core PROPERTIES
 )
 
 if (WIN32)
-    # TODO: replace automatic exports with an explicit CIRCLE_API annotation
-    # before committing to a stable Windows ABI.
-    set_target_properties(circle-core PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
+    set_target_properties(circle-core PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS OFF)
 endif()
 
 if (EMSCRIPTEN)

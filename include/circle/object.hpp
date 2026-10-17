@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/event.hpp>
 #include <circle/fwd.hpp>
 #include <circle/reactive/property.hpp>
@@ -13,7 +15,7 @@ namespace circle {
 class behavior;
 class number_animation;
 
-class object : public circle::enable_tracking_from_this<object>
+class CIRCLE_API object : public circle::enable_tracking_from_this<object>
 {
 public:
     object();

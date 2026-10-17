@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/drag.hpp>
 #include <circle/item.hpp>
 
@@ -8,7 +10,7 @@
 
 namespace circle {
 
-class drop_area : public item
+class CIRCLE_API drop_area : public item
 {
 public:
     class drag_state

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/item.hpp>
 
 #include <vector>
@@ -8,7 +10,7 @@ namespace circle {
 
 // Shared size-negotiating engine for RowLayout and ColumnLayout. Unlike a
 // positioner, a layout owns both the position and size of visible children.
-class linear_layout : public item
+class CIRCLE_API linear_layout : public item
 {
 public:
     enum layout_direction_t

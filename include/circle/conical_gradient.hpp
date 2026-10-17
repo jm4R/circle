@@ -1,12 +1,14 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/gradient.hpp>
 #include <circle/item.hpp>
 
 namespace circle {
 struct conical_gradient_impl;
 
-class conical_gradient : public item
+class CIRCLE_API conical_gradient : public item
 {
 public:
     property<item_ptr> source;

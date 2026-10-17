@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/color.hpp>
 #include <circle/geometry.hpp>
 
@@ -42,7 +44,7 @@ struct theme
     int progress_animation_duration{1000};
 };
 
-bool operator==(const theme& lhs, const theme& rhs) noexcept;
+CIRCLE_API bool operator==(const theme& lhs, const theme& rhs) noexcept;
 inline bool operator!=(const theme& lhs, const theme& rhs) noexcept
 {
     return !(lhs == rhs);
@@ -50,7 +52,7 @@ inline bool operator!=(const theme& lhs, const theme& rhs) noexcept
 
 // Built-in themes are value factories. Copy one, customize it and assign it
 // to window::theme.
-theme light_theme();
-theme dark_theme();
+CIRCLE_API theme light_theme();
+CIRCLE_API theme dark_theme();
 
 } // namespace circle

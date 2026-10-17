@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/reactive/property.hpp>
 
 #include <string>
@@ -8,7 +10,7 @@ struct SDL_Window;
 
 namespace circle {
 
-class screen
+class CIRCLE_API screen
 {
 public:
     enum class orientation_t

@@ -1,12 +1,14 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/popup.hpp>
 
 namespace circle {
 
 class timer;
 
-class tool_tip : public popup
+class CIRCLE_API tool_tip : public popup
 {
 public: /*properties*/
     property<std::string> text;
@@ -40,7 +42,7 @@ private:
     float pending_y_{};
 };
 
-class tool_tip_attached : public attached_object
+class CIRCLE_API tool_tip_attached : public attached_object
 {
 public:
     property<std::string> text;

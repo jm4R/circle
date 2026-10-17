@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/object.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
@@ -9,7 +11,7 @@
 
 namespace circle {
 
-class shortcut : public object
+class CIRCLE_API shortcut : public object
 {
 public:
     enum class shortcut_context

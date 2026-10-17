@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/object.hpp>
 #include <circle/reactive/signal.hpp>
 
@@ -7,7 +9,7 @@
 
 namespace circle {
 
-class timer : public object
+class CIRCLE_API timer : public object
 {
 public: /*properties*/
     property<unsigned> interval;

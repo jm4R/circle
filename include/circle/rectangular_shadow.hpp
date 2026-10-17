@@ -1,11 +1,13 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/color.hpp>
 #include <circle/item.hpp>
 
 namespace circle {
 
-class rectangular_shadow : public item
+class CIRCLE_API rectangular_shadow : public item
 {
 public: /*properties*/
     property<circle::color> color{circle::color{0, 0, 0, 255}};

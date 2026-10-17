@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/color.hpp>
 #include <circle/font.hpp>
 #include <circle/item.hpp>
@@ -9,7 +11,7 @@
 #include <vector>
 
 namespace circle {
-class text_item : public item
+class CIRCLE_API text_item : public item
 {
 public:
     enum wrap_mode_t

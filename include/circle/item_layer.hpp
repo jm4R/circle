@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/geometry.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/ptr.hpp>
@@ -13,7 +15,7 @@ class item;
 class multi_effect;
 struct item_layer_impl;
 
-class item_layer
+class CIRCLE_API item_layer
 {
 public:
     property<bool> enabled{false};

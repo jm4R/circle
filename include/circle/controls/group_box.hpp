@@ -1,10 +1,12 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/control.hpp>
 
 namespace circle {
 
-class group_box : public control
+class CIRCLE_API group_box : public control
 {
 public: /*properties*/
     property<std::string> title;

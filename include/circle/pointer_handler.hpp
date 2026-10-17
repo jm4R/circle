@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/geometry.hpp>
 #include <circle/item.hpp>
 #include <circle/object.hpp>
@@ -10,7 +12,7 @@
 
 namespace circle {
 
-struct handler_point
+struct CIRCLE_API handler_point
 {
     int id{};
     circle::point position;
@@ -37,7 +39,7 @@ enum class grab_transition
     cancel_grab_passive
 };
 
-class pointer_handler : public object
+class CIRCLE_API pointer_handler : public object
 {
 public:
     enum grab_permission : std::uint32_t

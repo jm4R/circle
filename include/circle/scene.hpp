@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/item.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
@@ -15,7 +17,7 @@ namespace circle {
 class render_target;
 class scene;
 
-class scene_content_item : public item
+class CIRCLE_API scene_content_item : public item
 {
 public:
     explicit scene_content_item(circle::scene& owner) : scene_{owner} {}
@@ -52,7 +54,7 @@ enum class render_result
 // Logical host of an item tree: size, theme, overlay, focus, input routing and
 // invalidation. It renders into any render_target and never owns a platform
 // window; circle::window is the SDL-backed scene.
-class scene
+class CIRCLE_API scene
 {
 public: /*properties*/
     property<unit> width;

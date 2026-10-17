@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/fwd.hpp>
 #include <circle/reactive/property.hpp>
 
@@ -22,7 +24,7 @@ enum alignment_flag : std::uint32_t
     align_center = align_hcenter | align_vcenter
 };
 
-class layout_attached
+class CIRCLE_API layout_attached
 {
 public: /*properties*/
     property<std::uint32_t> alignment{align_none};

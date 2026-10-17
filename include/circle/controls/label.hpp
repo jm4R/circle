@@ -1,10 +1,12 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/text.hpp>
 
 namespace circle {
 
-class label : public text
+class CIRCLE_API label : public text
 {
 public:
     label();

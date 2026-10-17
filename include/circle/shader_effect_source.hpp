@@ -1,12 +1,14 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/item.hpp>
 
 namespace circle {
 
 struct shader_effect_source_impl;
 
-class shader_effect_source : public item
+class CIRCLE_API shader_effect_source : public item
 {
 public:
     property<item_ptr> source_item;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/control.hpp>
 #include <circle/reactive/signal.hpp>
 #include <circle/transition.hpp>
@@ -8,7 +10,7 @@ namespace circle {
 
 class popup_backdrop;
 
-class popup : public control
+class CIRCLE_API popup : public control
 {
 public: /*properties*/
     enum close_policy_flag : unsigned

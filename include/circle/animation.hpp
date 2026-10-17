@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/object.hpp>
 #include <circle/reactive/signal.hpp>
 
@@ -10,7 +12,7 @@ namespace circle {
 
 class animation_group;
 
-class animation : public object
+class CIRCLE_API animation : public object
 {
 public:
     property<int> loops{1};

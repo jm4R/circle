@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/anchors.hpp>
 #include <circle/item_layer.hpp>
 #include <circle/layout.hpp>
@@ -28,7 +30,7 @@ namespace detail {
 class drag_session;
 }
 
-class attached_object
+class CIRCLE_API attached_object
 {
 public:
     virtual ~attached_object() = default;
@@ -51,7 +53,7 @@ ptr<T> make_child_object(item& parent)
 
 } // namespace detail
 
-class item : public object
+class CIRCLE_API item : public object
 {
 public:
     enum transform_origin_t

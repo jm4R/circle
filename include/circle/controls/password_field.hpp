@@ -1,11 +1,13 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/button.hpp>
 #include <circle/controls/text_field.hpp>
 
 namespace circle {
 
-class password_field : public text_field
+class CIRCLE_API password_field : public text_field
 {
 public: /*properties*/
     property<bool> password_visible{false};

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/item.hpp>
 #include <circle/reactive/property.hpp>
 
@@ -7,7 +9,7 @@
 
 namespace circle {
 
-class flickable : public item
+class CIRCLE_API flickable : public item
 {
 public: /*properties*/
     property<unit> content_width{0};

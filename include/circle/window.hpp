@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/render_target.hpp>
 #include <circle/scene.hpp>
 #include <circle/screen.hpp>
@@ -15,7 +17,7 @@ class external_drop;
 }
 
 // A scene presented in a native SDL window and driven by application::exec().
-class window : public scene
+class CIRCLE_API window : public scene
 {
 public: /*properties*/
     circle::screen screen;

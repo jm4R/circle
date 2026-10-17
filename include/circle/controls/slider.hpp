@@ -1,11 +1,13 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/controls/control.hpp>
 #include <circle/reactive/signal.hpp>
 
 namespace circle {
 
-class slider : public control
+class CIRCLE_API slider : public control
 {
 public:
     enum orientation_t
