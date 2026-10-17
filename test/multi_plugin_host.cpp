@@ -185,22 +185,38 @@ int main(int argc, char** argv)
         require(std::abs(second->view().animation_value() - 5.0f) < 0.01f,
                 "plugin B clock was not independent");
 
-        require(first->view().queue_event(), "plugin A did not queue an event");
-        first.reset();
-        render(second->view(), 0);
-        first = std::make_unique<module>(argv[1]);
-        first->view().init(context);
-        first->view().set_size(64, 48);
-        render(first->view(), 0);
+        for (int generation = 0; generation < 16; ++generation)
+        {
+            require(first->view().queue_event(),
+                    "plugin A did not queue an event");
+            first.reset();
+            second->view().on_update(0.001f);
+            render(second->view(), 0);
+            first = std::make_unique<module>(argv[1]);
+            require(first->view().circle_core_image() ==
+                        second->view().circle_core_image(),
+                    "reloaded plugin resolved a different circle-core image");
+            first->view().init(context);
+            first->view().set_size(64, 48);
+            first->view().on_update(0.01f);
+            require(std::abs(first->view().animation_value() - 1.0f) < 0.01f,
+                    "reloaded plugin retained an old clock or animation");
+            render(first->view(), 0);
+        }
+        require(std::abs(second->view().animation_value() - 8.2f) < 0.01f,
+                "surviving plugin clock changed during reloads");
 
-        SDL_GL_DestroyContext(context);
-        context = SDL_GL_CreateContext(window);
-        require(context, SDL_GetError());
-        require(SDL_GL_MakeCurrent(window, context), SDL_GetError());
-        first->view().init(context);
-        second->view().init(context);
-        render(first->view(), 0);
-        render(second->view(), 0);
+        for (int generation = 0; generation < 4; ++generation)
+        {
+            SDL_GL_DestroyContext(context);
+            context = SDL_GL_CreateContext(window);
+            require(context, SDL_GetError());
+            require(SDL_GL_MakeCurrent(window, context), SDL_GetError());
+            first->view().init(context);
+            second->view().init(context);
+            render(first->view(), 0);
+            render(second->view(), 0);
+        }
 
         second.reset();
         require(first->view().queue_event(), "plugin A did not queue an event");

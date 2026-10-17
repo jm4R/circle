@@ -14,3 +14,5 @@ architecture or API descriptions in this skill.
 - [Property notification and interception internals](../../../docs/architecture.md#reactive-core).
 - [Playback and publication ownership](../../../docs/architecture.md#animation-behavior-and-transitions).
 - [Pointer ownership and lifetime](../../../docs/architecture.md#object-ownership-and-tree-lifecycle).
+
+- [Lifetime stress coverage and reproduction](../../../docs/architecture.md#lifetime-stress-coverage).

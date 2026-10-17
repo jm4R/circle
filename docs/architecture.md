@@ -591,3 +591,24 @@ The browser job builds the pinned Skia Emscripten toolchain, configures
 An empty browser test set fails CI. Skia caches are invalidated by changes to
 its build script or patches. Failed jobs retain CTest logs as artifacts.
 Windows, macOS and physical-driver recovery still require separate validation.
+
+### Lifetime stress coverage
+
+`test/lifetime_stress_test.cpp` exercises 64 generations of owned subtree
+transfers, 2,048 child destructions and tracking-reference invalidation with
+queued polish. It also replaces runtime graphs 128 times with pending repeating
+timers and animations, checking cancellation, continuous-frame accounting and
+restoration of the surviving runtime. Run just these cases with
+`CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy build/<preset>/test/circle-test "[lifetime]"`.
+They run in the ordinary raster suite, including sanitizer CI.
+
+The GPU `circle-multi-plugin` test additionally reloads one module 16 times
+while another view survives, checks independent clocks and queued-input teardown,
+and recreates the native GL context four times. These are synthetic lifecycle
+checks; they do not simulate physical driver resets or OS suspend/resume.
+
+Verified locally with GCC 14: the fresh `ci-gcc` raster suite passed 398 tests,
+including 7,744 assertions in the two lifetime stress cases. The repeated-plugin
+integration passed with `SDL_VIDEODRIVER=offscreen` and software Mesa. These local
+runs were not sanitizer-instrumented; hosted Clang/sanitizer and Chromium jobs
+still need runner verification.

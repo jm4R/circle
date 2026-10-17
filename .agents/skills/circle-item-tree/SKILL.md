@@ -13,3 +13,5 @@ architecture or API descriptions in this skill.
 - [Tree lifecycle and scene association](../../../docs/architecture.md#object-ownership-and-tree-lifecycle).
 - [Scene-local polish](../../../docs/architecture.md#deferred-polish-and-layout).
 - [Rendering, transforms and hit-testing](../../../docs/architecture.md#rendering-hooks-and-transforms).
+
+- [Lifetime stress coverage and reproduction](../../../docs/architecture.md#lifetime-stress-coverage).

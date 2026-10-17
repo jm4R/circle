@@ -14,3 +14,5 @@ architecture or API descriptions in this skill.
 - [Runtime isolation and host scheduling](../../../docs/architecture.md#runtime-and-scheduling).
 - [Scene dirty/frame algorithm](../../../docs/architecture.md#scene-frame-algorithm).
 - [Borrowed GPU device internals](../../../docs/architecture.md#borrowed-devices).
+
+- [Lifetime stress coverage and reproduction](../../../docs/architecture.md#lifetime-stress-coverage).

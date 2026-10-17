@@ -152,10 +152,12 @@ The phases below give dependency order and exit criteria, not promised dates.
    coverage does not establish physical-GPU or non-Linux platform coverage.
 2. **Sanitizer jobs configured:** native raster CI has separate AddressSanitizer
    and UndefinedBehaviorSanitizer jobs, including shared-library link flags and
-   fail-fast runtime options. Focused lifetime stress tests for item ownership,
-   runtime replacement, plugin unload and context loss remain to be audited and
-   extended. Configure required status checks in repository settings before
-   treating these jobs as a merge gate.
+   fail-fast runtime options. Repeated subtree ownership/polish and runtime
+   replacement stress tests run in that suite. GPU integration additionally
+   repeats plugin unload/reload and synthetic context replacement; physical
+   driver resets and OS suspend/resume remain platform-validation work.
+   Configure required status checks in repository settings before treating
+   these jobs as a merge gate.
 3. Replace automatic shared-library exports with an explicit `CIRCLE_API`
    annotation and maintain a public-symbol allowlist. Keep private Skia, SDL and
    current-context implementation types hidden.
