@@ -12,7 +12,7 @@ TEST_CASE("tab bar selects its first tab and synchronizes checks")
     auto first = bar.add_tab("General");
     auto second = bar.add_tab("Advanced");
 
-    REQUIRE(bar.count() == 2);
+    REQUIRE(*bar.count == 2);
     REQUIRE(bar.current_index == 0);
     REQUIRE(first->checked);
     REQUIRE_FALSE(second->checked);

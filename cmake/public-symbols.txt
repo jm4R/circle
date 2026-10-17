@@ -18,6 +18,7 @@ type circle::column_layout
 type circle::combo_box
 type circle::component
 type circle::conical_gradient
+type circle::container
 type circle::continuous_render_token
 type circle::control
 type circle::detail::spin_box_control

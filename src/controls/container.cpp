@@ -1,0 +1,201 @@
+#include <circle/controls/container.hpp>
+
+#include <algorithm>
+
+namespace circle {
+
+container::container()
+{
+    cursor = "default";
+    current_index.value_changed() += [this](int value) {
+        repair_current_index(value);
+        publish_state();
+    };
+}
+
+void container::add_item(item_ptr content)
+{
+    insert_item(static_cast<int>(items_.size()), std::move(content));
+}
+
+void container::insert_item(int index, item_ptr content)
+{
+    if (!content || content.get() == this)
+    {
+        return;
+    }
+    const int existing = index_of(content.get());
+    if (existing >= 0)
+    {
+        move_item(existing, index);
+        return;
+    }
+    insert_entry(index, std::move(content), {});
+}
+
+void container::insert_owned(int index, ptr<item> owned)
+{
+    auto content = item::tracking_from(owned.get());
+    insert_entry(index, std::move(content), std::move(owned));
+}
+
+void container::insert_entry(int index, item_ptr content, ptr<item> owned)
+{
+    index = std::clamp(index, 0, static_cast<int>(items_.size()));
+    entry added;
+    added.content = content;
+    added.owned = std::move(owned);
+    added.destroyed =
+        content.before_destroyed().connect([this, raw = content.get()] {
+            const int position = index_of(raw);
+            if (position >= 0)
+            {
+                erase_entry(static_cast<std::size_t>(position));
+            }
+        });
+    const int previous_current = *current_index;
+    items_.insert(items_.begin() + index, std::move(added));
+    item::add(content);
+    content_added(*content);
+    if (previous_current < 0)
+    {
+        repair_current_index(0);
+    }
+    else if (index <= previous_current)
+    {
+        repair_current_index(previous_current + 1);
+    }
+    else
+    {
+        repair_current_index(previous_current);
+    }
+    publish_state();
+    content_changed();
+}
+
+void container::move_item(int from, int to)
+{
+    const int size = static_cast<int>(items_.size());
+    if (from < 0 || from >= size)
+    {
+        return;
+    }
+    to = std::clamp(to, 0, size - 1);
+    if (from == to)
+    {
+        return;
+    }
+    const auto current = item_at(*current_index);
+    auto moved = std::move(items_[static_cast<std::size_t>(from)]);
+    items_.erase(items_.begin() + from);
+    items_.insert(items_.begin() + to, std::move(moved));
+    repair_current_index(index_of(current.get()));
+    publish_state();
+    content_changed();
+}
+
+void container::remove_item(const item_ptr& content)
+{
+    const int position = index_of(content.get());
+    if (position >= 0)
+    {
+        erase_entry(static_cast<std::size_t>(position));
+    }
+}
+
+ptr<item> container::take_item(int index)
+{
+    if (index < 0 || index >= static_cast<int>(items_.size()))
+    {
+        return {};
+    }
+    auto owned = std::move(items_[static_cast<std::size_t>(index)].owned);
+    erase_entry(static_cast<std::size_t>(index));
+    return owned;
+}
+
+void container::erase_entry(std::size_t position)
+{
+    const int removed_index = static_cast<int>(position);
+    const int previous_current = *current_index;
+    auto removed = std::move(items_[position]);
+    items_.erase(items_.begin() + removed_index);
+    removed.destroyed.disconnect();
+    if (removed.content && removed.content->parent == this)
+    {
+        detach_child(removed.content);
+    }
+    if (removed_index < previous_current)
+    {
+        repair_current_index(previous_current - 1);
+    }
+    else
+    {
+        repair_current_index(previous_current);
+    }
+    publish_state();
+    content_changed();
+}
+
+item_ptr container::item_at(int index) const
+{
+    if (index < 0 || index >= static_cast<int>(items_.size()))
+    {
+        return {};
+    }
+    return items_[static_cast<std::size_t>(index)].content;
+}
+
+int container::index_of(const item* content) const
+{
+    for (std::size_t i = 0; i < items_.size(); ++i)
+    {
+        if (items_[i].content.get() == content)
+        {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+void container::increment_current_index()
+{
+    if (*current_index + 1 < static_cast<int>(items_.size()))
+    {
+        current_index = *current_index + 1;
+    }
+}
+
+void container::decrement_current_index()
+{
+    if (*current_index > 0)
+    {
+        current_index = *current_index - 1;
+    }
+}
+
+void container::repair_current_index(int preferred)
+{
+    if (repairing_)
+    {
+        return;
+    }
+    const int repaired =
+        items_.empty()
+            ? -1
+            : std::clamp(preferred, 0, static_cast<int>(items_.size()) - 1);
+    if (repaired != *current_index)
+    {
+        repairing_ = true;
+        current_index = repaired;
+        repairing_ = false;
+    }
+}
+
+void container::publish_state()
+{
+    count_ = static_cast<int>(items_.size());
+    current_item_ = item_at(*current_index);
+}
+
+} // namespace circle

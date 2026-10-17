@@ -1,0 +1,101 @@
+#include <circle/controls/container.hpp>
+#include <circle/controls/tab_bar.hpp>
+
+#include <catch2/catch.hpp>
+
+using namespace circle;
+
+TEST_CASE("Container orders observed and owned items with a current index")
+{
+    container box;
+    auto external = make_ptr<item>();
+    box.add_item(external);
+    REQUIRE(*box.count == 1);
+    REQUIRE(*box.current_index == 0);
+    REQUIRE(box.current_item->get() == external.get());
+    REQUIRE(external->parent == &box);
+
+    auto owned = box.add_item<item>();
+    auto front = make_ptr<item>();
+    box.insert_item(0, front);
+    REQUIRE(*box.count == 3);
+    REQUIRE(box.item_at(0) == front.get());
+    REQUIRE(*box.current_index == 1);
+    REQUIRE(box.current_item->get() == external.get());
+
+    box.move_item(1, 2);
+    REQUIRE(box.item_at(2) == external.get());
+    REQUIRE(*box.current_index == 2);
+
+    box.increment_current_index();
+    REQUIRE(*box.current_index == 2);
+    box.decrement_current_index();
+    REQUIRE(box.current_item->get() == owned.get());
+
+    box.remove_item(owned);
+    REQUIRE_FALSE(owned);
+    REQUIRE(*box.count == 2);
+
+    box.remove_item(front);
+    REQUIRE(front);
+    REQUIRE_FALSE(front->parent);
+    REQUIRE(*box.count == 1);
+    REQUIRE(box.current_item->get() == external.get());
+
+    external = {};
+    REQUIRE(*box.count == 0);
+    REQUIRE(*box.current_index == -1);
+    REQUIRE_FALSE(*box.current_item);
+}
+
+TEST_CASE("Taking an owned item returns its ownership")
+{
+    container box;
+    auto created = box.add_item<item>();
+    box.current_index = 5;
+    REQUIRE(*box.current_index == 0);
+
+    auto taken = box.take_item(0);
+    REQUIRE(taken.get() == created.get());
+    REQUIRE(created);
+    REQUIRE_FALSE(created->parent);
+    REQUIRE(*box.count == 0);
+    taken = {};
+    REQUIRE_FALSE(created);
+
+    auto external = make_ptr<item>();
+    box.add_item(external);
+    REQUIRE_FALSE(box.take_item(0));
+    REQUIRE(external);
+}
+
+TEST_CASE("TabBar is a container of tab buttons")
+{
+    tab_bar bar;
+    auto first = bar.add_tab("One");
+    auto custom = make_ptr<tab_button>();
+    custom->text = "Two";
+    bar.add_item(custom);
+    REQUIRE(*bar.count == 2);
+    REQUIRE(bar.tab_at(1) == custom.get());
+    REQUIRE(*first->checked);
+
+    int activated = -1;
+    bar.activated += [&](int index) { activated = index; };
+    custom->clicked();
+    REQUIRE(*bar.current_index == 1);
+    REQUIRE(activated == 1);
+    REQUIRE(*custom->checked);
+    REQUIRE_FALSE(*first->checked);
+
+    bar.move_item(1, 0);
+    REQUIRE(*bar.current_index == 0);
+    REQUIRE(custom->x == 0);
+    REQUIRE(first->x > 0);
+
+    auto taken = make_ptr<tab_button>();
+    bar.add_item(taken);
+    bar.remove_item(taken);
+    taken->clicked();
+    REQUIRE(*bar.current_index == 0);
+}

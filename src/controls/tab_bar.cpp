@@ -34,22 +34,21 @@ protected:
 
 tab_bar::tab_bar()
 {
-    cursor = "default";
     indicator_ = add<tab_indicator>();
     indicator_->height = 3;
     indicator_->visible = false;
     indicator_->z = 1;
     indicator_->x = BIND_EQ(indicator_x_);
-    indicator_->y = BIND((height, bar_height),
-                         (indicator_->height, indicator_height),
-                         bar_height - indicator_height);
+    indicator_->y =
+        BIND((height, bar_height), (indicator_->height, indicator_height),
+             (position, placement),
+             placement == footer ? unit{0} : bar_height - indicator_height);
     auto animation = make_ptr<number_animation>();
     animation->easing = easing::in_out_cubic;
     indicator_behavior_ =
         &behavior_on(indicator_x_, std::move(animation));
     update_motion();
     current_index.value_changed().connect([this] {
-        repair_index();
         synchronize_tabs();
         update_indicator();
     });
@@ -68,56 +67,64 @@ tab_bar::tab_bar()
 
 tracking_ptr<tab_button> tab_bar::add_tab(std::string value)
 {
-    auto result = add<tab_button>();
-    tabs_.push_back(result);
+    auto result = add_item<tab_button>();
     result->text = std::move(value);
-    result->clicked.connect([this, weak = item::tracking_from(result.get())] {
-        for (std::size_t i = 0; i < tabs_.size(); ++i)
-        {
-            if (tabs_[i].get() == weak.get())
-            {
-                current_index = static_cast<int>(i);
-                activated(static_cast<int>(i));
-                return;
-            }
-        }
-    });
-    result->implicit_width.value_changed().connect([this] { relayout(); });
-    if (current_index < 0)
-        current_index = 0;
-    synchronize_tabs();
-    relayout();
     return result;
 }
 
 tracking_ptr<tab_button> tab_bar::tab_at(int index) const
 {
-    if (index < 0 || index >= count())
-        return {};
-    return tabs_[static_cast<std::size_t>(index)];
+    return static_pointer_cast<tab_button>(
+        item::tracking_from(dynamic_cast<tab_button*>(item_at(index).get())));
 }
 
-void tab_bar::repair_index()
+void tab_bar::content_added(item& content)
 {
-    if (repairing_)
-        return;
-    const int repaired = tabs_.empty()
-        ? -1
-        : std::clamp(*current_index, 0, count() - 1);
-    if (repaired != *current_index)
+    auto added = item::tracking_from(&content);
+    if (auto* button = dynamic_cast<abstract_button*>(&content))
     {
-        repairing_ = true;
-        current_index = repaired;
-        repairing_ = false;
+        button->clicked.connect(
+            [self = item::tracking_from(this), added]() mutable {
+                if (!self || !added)
+                {
+                    return;
+                }
+                auto* bar = static_cast<tab_bar*>(self.get());
+                const int index = bar->index_of(added.get());
+                if (index >= 0)
+                {
+                    bar->current_index = index;
+                    bar->activated(index);
+                }
+            });
     }
+    content.implicit_width.value_changed().connect(
+        [self = item::tracking_from(this), added]() mutable {
+            if (self && added)
+            {
+                auto* bar = static_cast<tab_bar*>(self.get());
+                if (bar->index_of(added.get()) >= 0)
+                {
+                    bar->relayout();
+                }
+            }
+        });
+}
+
+void tab_bar::content_changed()
+{
+    synchronize_tabs();
+    relayout();
 }
 
 void tab_bar::synchronize_tabs()
 {
-    for (std::size_t i = 0; i < tabs_.size(); ++i)
+    for (int i = 0; i < *count; ++i)
     {
-        if (tabs_[i])
-            tabs_[i]->checked = static_cast<int>(i) == *current_index;
+        if (auto* button = dynamic_cast<abstract_button*>(item_at(i).get()))
+        {
+            button->checked = i == *current_index;
+        }
     }
 }
 
@@ -126,8 +133,9 @@ void tab_bar::relayout()
     const auto palette = resolved_theme();
     unit next_x = 0;
     unit tallest = palette.control_height;
-    for (auto& tab : tabs_)
+    for (int i = 0; i < *count; ++i)
     {
+        auto tab = item_at(i);
         if (!tab)
             continue;
         tab->x = next_x;
@@ -137,8 +145,10 @@ void tab_bar::relayout()
         next_x += *tab->width + *spacing;
         tallest = std::max(tallest, *tab->height);
     }
-    if (!tabs_.empty())
+    if (*count > 0)
+    {
         next_x -= *spacing;
+    }
     implicit_width = std::max(unit{0}, next_x);
     implicit_height = tallest;
     update_indicator();
@@ -146,7 +156,7 @@ void tab_bar::relayout()
 
 void tab_bar::update_indicator()
 {
-    const auto current = tab_at(*current_index);
+    const auto current = item_at(*current_index);
     if (!current || !indicator_)
     {
         if (indicator_)
@@ -184,22 +194,20 @@ void tab_bar::update_motion()
 
 void tab_bar::move_current(int direction)
 {
-    if (tabs_.empty())
-        return;
-    int next = *current_index;
-    for (int attempt = 0; attempt < count(); ++attempt)
+    const int size = *count;
+    if (size == 0)
     {
-        next = (next + direction + count()) % count();
-        auto candidate = tabs_[static_cast<std::size_t>(next)];
+        return;
+    }
+    int next = *current_index;
+    for (int attempt = 0; attempt < size; ++attempt)
+    {
+        next = (next + direction + size) % size;
+        auto candidate = item_at(next);
         if (candidate && candidate->enabled)
         {
             current_index = next;
-            for (auto& tab : tabs_)
-            {
-                if (tab && tab.get() != candidate.get())
-                    tab->focus = false;
-            }
-            candidate->focus = true;
+            candidate->force_active_focus(circle::focus_reason::other);
             activated(next);
             return;
         }

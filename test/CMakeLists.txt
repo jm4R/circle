@@ -20,6 +20,7 @@ add_executable(circle-test
     drag_test.cpp
     button_group_test.cpp
     combo_box_test.cpp
+    container_test.cpp
     embedded_view_test.cpp
     drag_handler_window_test.cpp
     flickable_test.cpp

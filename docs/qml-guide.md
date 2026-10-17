@@ -86,9 +86,8 @@ TabBar.activated(index) and MenuItem.shortcut are provisional
 helpers. Native borderless/system-move helpers do not implement Window.flags.
 
 Do not remove useful provisional APIs before their replacements exist.
-ButtonGroup, Container for
-TabBar and replaceable-subcontrol ownership require foundational decisions;
-their current status is in [Roadmap](roadmap.md#foundations-and-unresolved-decisions).
+Remaining foundational decisions are tracked in
+[Roadmap](roadmap.md#foundations-and-unresolved-decisions).
 StackView intentionally has its own owned-page lifecycle, not a Container base.
 
 ## Behavioral differences to account for
@@ -237,7 +236,8 @@ strings remain English until a library localization mechanism exists.
 | ScrollIndicator | `scroll_indicator`, `item::attached<scroll_indicator_attached>()` | **ready** for the standalone control and attached horizontal/vertical Flickable bindings with movement activity. |
 | SpinBox | `spin_box` | **partial** integer subset; `double_spin_box` is a Circle floating-point extension, not a Qt Quick Controls DoubleSpinBox type. |
 | Overlay | `window::overlay` | **ready** as the native per-window overlay target; no attached singleton wrapper. |
-| TabBar | `tab_bar` | **partial** pending the common container model and QML position/attached metadata. |
+| Container | `container` | **partial**: `count`, `current_index`, `current_item`, add/insert/move/remove/take, `item_at`, increment/decrement exist with explicit owned-versus-observed entries; `contentModel`/`contentData`/`contentItem` are not exposed. |
+| TabBar | `tab_bar` | **partial**: a `container` with `position` (header/footer) and `spacing`; `add_tab()`/`tab_at()` are convenience helpers. Attached TabBar.index/tabBar/position metadata and content width/height are missing. |
 | StackView | `stack_view` | **partial**: native owned push/pop/replace/clear/get, current item, depth, empty state and focus transfer exist; targeted navigation, attached metadata and transitions are missing. |
 
 ### QtQuick.Layouts

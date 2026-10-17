@@ -31,9 +31,9 @@ second implementation log.
 | Category | Still missing or incomplete |
 | --- | --- |
 | Existing visual APIs | MouseEvent flags and full MouseArea filtering/propagation; image async/cache/status/progress; shaped/rich text; editor validators, masks, overwrite and cursor delegates. |
-| Existing control APIs | CheckBox tristate; Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar position/attached metadata; full DialogButtonBox Container surface. |
+| Existing control APIs | CheckBox tristate; Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; full DialogButtonBox Container surface. |
 | Existing view/window APIs | ListView current item/highlight/sections/navigation and broader transitions; StackView targeted navigation/attached state/transitions; positioner RTL/alignment/transitions and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
-| Missing components | A shared Container for TabBar, validators/input-method abstraction, AnchorAnimation and further value interpolators such as ColorAnimation. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
+| Missing components | Validators/input-method abstraction, AnchorAnimation and further value interpolators such as ColorAnimation. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
 | Missing mechanisms | Accessibility, KeyNavigation/attached Keys priority, async resource service, localization catalogs, full Unicode shaping/bidi/graphemes, multi-pointer routing, binding-loop detection and broader host/platform services. |
 | Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |
 
@@ -83,6 +83,8 @@ See [external integration](external-framework-integration.md) for the full contr
 ### API migration notes
 
 - Replace Popup dismissal booleans with close_policy.
+- `tab_bar::count()` is now the read-only `count` property inherited from
+  `container`; `add_tab()` still returns an owned `tab_button`.
 - Replace `radio_button::group` strings with sibling `auto_exclusive` (the
   RadioButton default) or an explicit `button_group`.
 - Observe `active_focus`, not `focus`, for "receives keys" state; `focus` is now
@@ -134,11 +136,13 @@ Before completing dependent public APIs, resolve:
    `active_focus` a read-only view; `focus_scope` and Popup are scopes and
    adoption/restoration follow Qt rules. Popup keeps `take_focus` as its
    native opt-out until a focus policy exists.
-3. **Ownership of replaceable subcontrols.** Dialog owns defaults and observes
-   custom parts. Define an equally explicit contract for other replacements.
-   Tracking_ptr alone never defines ownership.
-4. **ButtonGroup and Container.** ButtonGroup and `auto_exclusive` replaced the
-   string radio groups. Container belongs under TabBar, not owned-LIFO StackView.
+3. **Ownership of replaceable subcontrols — resolved as a rule.** Created parts
+   are owned, supplied parts are observed (Dialog parts, Container entries).
+   New replaceable parts such as backgrounds must follow the same rule;
+   tracking_ptr alone never defines ownership.
+4. **ButtonGroup and Container — resolved.** ButtonGroup and `auto_exclusive`
+   replaced the string radio groups; `container` is TabBar's base, not
+   owned-LIFO StackView's.
 5. **Diagnostics — resolved for anchors and timers.** Invalid anchors are
    rejected and reported through `report_diagnostic()`; Timer.running is the
    control as in QML. Binding cycles are documented but not detected: the
@@ -296,11 +300,11 @@ destroyed runtime or retain resources after plugin unload.
    `text_input`, `text_field` and `text_area`.
 2. **Implemented:** `button_group` (with attached `group`) and AbstractButton
    `auto_exclusive` replaced the provisional string radio group API.
-3. Introduce the `container` base and migrate `tab_bar`; define ownership for
-   replaceable subcontrols before exposing them publicly.
+3. **Implemented:** `container` with explicit owned/observed entries is the base
+   of `tab_bar`, which also gained `position`.
 4. Popup `close_policy`, standard dialog buttons and `dialog_button_box` are
-   implemented, as is requested versus active focus. Finish the remaining
-   button-box Container contract.
+   implemented, as is requested versus active focus. DialogButtonBox still
+   manages standard buttons only; moving it onto `container` remains.
 5. `grid_layout` and attached scroll indicators are implemented. Finish the
    common `list_view` navigation/current-item surface and the highest-use
    ordinary control gaps recorded in the coverage inventory.

@@ -596,9 +596,17 @@ Dim and dismissal are independent; release-outside policies require modal input
 capture. Nested/concurrent overlay focus and replacement ownership need explicit
 contracts, not assumptions that tracking_ptr owns arbitrary subcontrols.
 
-Default Dialog parts are owned by Dialog; custom header/footer/content parts are
-observed and externally owned. StackView instead owns a LIFO page lifecycle;
-do not force it under a future TabBar Container with incompatible ownership.
+Replaceable parts follow one explicit ownership rule: a part the control creates
+is owned by it, a part supplied as an existing item is observed and its caller
+keeps the owner. Default Dialog parts are owned by Dialog; custom
+header/footer/content parts are observed. Container applies the same rule per
+entry: `add_item<T>()` creates an owned entry, `add_item(item_ptr)` and
+`insert_item()` observe, `remove_item()` destroys only owned entries and
+`take_item()` returns an owned entry's ptr (null for observed ones). Each entry
+also watches its item's destruction so an externally destroyed item leaves the
+list. Container content items are direct visual children; subclasses lay them
+out from `content_changed()` and may add non-content children (TabBar's
+indicator). StackView instead owns a LIFO page lifecycle and is not a Container.
 
 Style motion changes only visual state: logical checked/current_index changes
 immediately. Switch, CheckBox, RadioButton, TabBar indicator and indeterminate

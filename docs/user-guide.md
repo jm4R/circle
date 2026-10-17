@@ -390,7 +390,7 @@ partial compatibility.
 | Scrolling | `flickable`, `scroll_area`, `scroll_bar`, `scroll_indicator` |
 | Buttons | `abstract_button`, `button`, `check_box`, `radio_button`, `switch_control`, `button_group` |
 | Value controls | `slider`, `progress_bar`, `spin_box`, `double_spin_box`, `combo_box` |
-| Containers | `group_box`, `tab_bar`, `tab_button`, `separator` |
+| Containers | `container`, `group_box`, `tab_bar`, `tab_button`, `separator` |
 | Overlays | `popup`, `menu`, `menu_item`, `tool_tip`, `dialog`, `dialog_button_box` |
 | Effects | `multi_effect`, `shader_effect`, `shader_effect_source`, `rectangular_shadow`, `glow`, `rectangular_glow`, `inner_shadow`, `drop_shadow`, `opacity_mask`, `radial_gradient`, `conical_gradient` |
 | Animation | `animation`, `number_animation`, `sequential_animation`, `parallel_animation`, `property_action<T>`, `behavior`, `transition` |
@@ -581,6 +581,23 @@ choices->clicked += [](circle::abstract_button& b) { /* ... */ };
 
 `checked_button` follows the checked member; assigning a member checks it and
 assigning null in an exclusive group clears the selection.
+
+TabBar is a `container`: content items have an order, `count`,
+`current_index` and `current_item`. `add_item<T>()` creates an item the bar owns;
+`add_item(existing)`/`insert_item()` only observe it. `remove_item()` destroys
+owned items and detaches observed ones, while `take_item()` hands an owned item
+back as a `ptr`. Clicking a tab or pressing Left/Right changes `current_index`
+and emits `activated(index)`. `position = tab_bar::footer` moves the indicator
+to the top edge.
+
+```cpp
+auto tabs = view.content_item->add<circle::tab_bar>();
+tabs->add_tab("General");                 // owned tab_button
+auto custom = circle::make_ptr<circle::tab_button>();
+custom->text = "Advanced";
+tabs->add_item(custom);                   // observed; keep `custom` alive
+tabs->current_index = 1;
+```
 
 Slider and ProgressBar support from/to/value, including reversed ranges.
 Slider has step_size and user-only moved. ProgressBar supports determinate and
