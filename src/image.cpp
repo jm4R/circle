@@ -102,8 +102,8 @@ void image::draw(gfx::context ctx)
     SkPaint paint;
     paint.setAlphaf(gfx::clamp_opacity(ctx.opacity));
     paint.setAntiAlias(true);
-    const auto sampling = SkSamplingOptions(
-        *smooth ? SkFilterMode::kLinear : SkFilterMode::kNearest);
+    const auto sampling = SkSamplingOptions(*smooth ? SkFilterMode::kLinear
+                                                    : SkFilterMode::kNearest);
 
     if (fill_mode == tile || fill_mode == tile_vertically ||
         fill_mode == tile_horizontally)
@@ -165,7 +165,7 @@ void image::load(gfx::context ctx)
 {
     gfx::texture_destroy(impl_->ctx);
     impl_->cached_snapshot = nullptr;
-    source_width = source_height = 0.f;
+    source_width_ = source_height_ = 0.f;
     implicit_width = implicit_height = 0.f;
 
     if (source.get().empty())
@@ -188,8 +188,8 @@ void image::load(gfx::context ctx)
         return;
     }
     impl_->cached_source = source.get();
-    source_width = impl_->cached_snapshot->width();
-    source_height = impl_->cached_snapshot->height();
+    source_width_ = impl_->cached_snapshot->width();
+    source_height_ = impl_->cached_snapshot->height();
     implicit_width = source_width;
     implicit_height = source_height;
 

@@ -264,8 +264,8 @@ protected:
 protected:
     property<circle::focus_reason> focus_reason_{circle::focus_reason::other};
 
-    template <typename... T>
-    void redraw_on(const property<T>&... properties)
+    template <typename... Properties>
+    void redraw_on(const Properties&... properties)
     {
         auto on_change = [this] {
             invalidate();

@@ -1,6 +1,6 @@
 ---
 name: circle-reactive-core
-description: Reference for Circle's property<T>, ptr<T>/tracking_ptr<T>, signals, BIND/BIND_EQ, numeric and grouped animations, typed PropertyAction, Behavior and timers. Use whenever writing or reviewing reactive properties, bindings, ownership, signals or animation playback in this repository.
+description: Reference for Circle's property<T>, read_only_property<T>, ptr<T>/tracking_ptr<T>, signals, BIND/BIND_EQ, numeric and grouped animations, typed PropertyAction, Behavior and timers. Use whenever writing or reviewing reactive properties, bindings, ownership, signals or animation playback in this repository.
 ---
 
 # Circle reactive core
@@ -20,5 +20,7 @@ architecture or API descriptions in this skill.
 - [Public export annotations, ABI allowlist and internal-test linkage](../../../docs/architecture.md#shared-library-exports).
 
 - [Performance workloads, reproduction and timing budgets](../../../benchmarks/README.md).
+
+- [Read-only state, private writers and notification/binding contracts](../../../docs/user-guide.md#read-only-observable-state).
 
 - [Font cache shutdown, sanitizer limitations and headless discovery](../../../docs/architecture.md#font-cache-shutdown-and-sanitizer-coverage).

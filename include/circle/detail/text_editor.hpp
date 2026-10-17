@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/color.hpp>
@@ -68,20 +70,21 @@ public: /*properties*/
     property<unit> right_padding{0};
     property<unit> bottom_padding{0};
 
-    const property<int>& length{length_};
-    const property<int>& selection_start{selection_start_};
-    const property<int>& selection_end{selection_end_};
-    const property<std::string>& selected_text{selected_text_};
-    const property<rect>& cursor_rectangle{cursor_rectangle_};
-    const property<unit>& content_width{content_width_};
-    const property<unit>& content_height{content_height_};
-    const property<bool>& can_undo{can_undo_};
-    const property<bool>& can_redo{can_redo_};
+    const read_only_property<int> length{length_};
+    const read_only_property<int> selection_start{selection_start_};
+    const read_only_property<int> selection_end{selection_end_};
+    const read_only_property<std::string> selected_text{selected_text_};
+    const read_only_property<rect> cursor_rectangle{cursor_rectangle_};
+    const read_only_property<unit> content_width{content_width_};
+    const read_only_property<unit> content_height{content_height_};
+    const read_only_property<bool> can_undo{can_undo_};
+    const read_only_property<bool> can_redo{can_redo_};
     // Refreshed when the editor gains focus and after its own clipboard
     // writes; Circle has no clipboard change notification.
-    const property<bool>& can_paste{can_paste_};
-    const property<bool>& input_method_composing{input_method_composing_};
-    const property<std::string>& preedit_text{preedit_text_};
+    const read_only_property<bool> can_paste{can_paste_};
+    const read_only_property<bool> input_method_composing{
+        input_method_composing_};
+    const read_only_property<std::string> preedit_text{preedit_text_};
 
 public: /*signals*/
     signal<> editing_finished;

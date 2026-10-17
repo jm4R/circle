@@ -140,9 +140,9 @@ void mouse_area::cancel_pointer_state()
         hold_timer_->stop();
         hold_timer_ = nullptr;
     }
-    contains_mouse = false;
-    pressed = false;
-    contains_press = false;
+    contains_mouse_ = false;
+    pressed_ = false;
+    contains_press_ = false;
     press_inside_ = false;
     drag.active_ = false;
     if (was_pressed)
@@ -192,13 +192,13 @@ void mouse_area::on_event(event& ev)
         const bool was_inside = *contains_mouse;
         const auto x = ev.pointer.position.x;
         const auto y = ev.pointer.position.y;
-        contains_mouse = contains_point(x, y);
+        contains_mouse_ = contains_point(x, y);
         for (auto* ancestor = parent.get(); ancestor;
              ancestor = ancestor->parent.get())
         {
             if (ancestor->clip && !ancestor->contains_point(x, y))
             {
-                contains_mouse = false;
+                contains_mouse_ = false;
                 break;
             }
         }
@@ -218,7 +218,7 @@ void mouse_area::on_event(event& ev)
     if (ev.pointer.type == pointer_event_type::move)
     {
         update_contains();
-        contains_press = contains_mouse && pressed;
+        contains_press_ = contains_mouse && pressed;
         update_drag(ev.pointer);
         position_changed(mouse);
     }
@@ -262,8 +262,8 @@ void mouse_area::on_event(event& ev)
             return;
         }
         press_inside_ = true;
-        pressed = true;
-        contains_press = true;
+        pressed_ = true;
+        contains_press_ = true;
         ev.pointer.accepted = true;
         dragged_ = false;
         press_position_ = ev.pointer.position;
@@ -288,8 +288,8 @@ void mouse_area::on_event(event& ev)
         {
             hold_timer_->stop();
         }
-        pressed = false;
-        contains_press = false;
+        pressed_ = false;
+        contains_press_ = false;
         drag.active_ = false;
         auto self = item::tracking_from(this);
         released(mouse);

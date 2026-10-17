@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/controls/control.hpp>
@@ -30,10 +32,10 @@ public: /*properties*/
     property<float> size{0.0f};
     property<float> minimum_size{0.0f};
 
-    const property<bool>& horizontal{horizontal_};
-    const property<bool>& vertical{vertical_};
-    const property<float>& visual_position{visual_position_};
-    const property<float>& visual_size{visual_size_};
+    const read_only_property<bool> horizontal{horizontal_};
+    const read_only_property<bool> vertical{vertical_};
+    const read_only_property<float> visual_position{visual_position_};
+    const read_only_property<float> visual_size{visual_size_};
 
 public:
     scroll_indicator();

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/pointer_handler.hpp>
@@ -18,7 +20,7 @@ public: /*properties*/
     property<bool> enabled{true};
     property<unit> minimum{std::numeric_limits<unit>::lowest()};
     property<unit> maximum{std::numeric_limits<unit>::max()};
-    const property<unit>& active_value{active_value_};
+    const read_only_property<unit> active_value{active_value_};
 
 public: /*signals*/
     signal<unit> active_value_changed;
@@ -54,8 +56,8 @@ public: /*properties*/
     drag_axis x_axis;
     drag_axis y_axis;
 
-    const property<handler_point>& centroid{centroid_};
-    const property<circle::point>& active_translation{
+    const read_only_property<handler_point> centroid{centroid_};
+    const read_only_property<circle::point> active_translation{
         active_translation_};
 
 public:

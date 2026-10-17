@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/detail/text_editor.hpp>
@@ -28,7 +30,7 @@ public: /*properties*/
     property<unit> tab_stop_distance{80};
     property<bool> select_by_keyboard{true};
 
-    const property<int>& line_count{line_count_};
+    const read_only_property<int> line_count{line_count_};
 
 public:
     explicit text_edit();

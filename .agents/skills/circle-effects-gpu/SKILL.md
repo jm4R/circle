@@ -22,4 +22,6 @@ architecture or API descriptions in this skill.
 
 - [Performance workloads, reproduction and timing budgets](../../../benchmarks/README.md).
 
+- [Read-only state, private writers and notification/binding contracts](../../../docs/user-guide.md#read-only-observable-state).
+
 - [Font cache shutdown, sanitizer limitations and headless discovery](../../../docs/architecture.md#font-cache-shutdown-and-sanitizer-coverage).

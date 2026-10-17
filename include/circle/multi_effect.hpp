@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/color.hpp>
@@ -44,8 +46,8 @@ public:
     property<unit> mask_spread_at_max{0};
     property<bool> mask_inverted{false};
 
-    const property<bool>& has_proxy_source{has_proxy_source_};
-    const property<rect>& item_rect{item_rect_};
+    const read_only_property<bool> has_proxy_source{has_proxy_source_};
+    const read_only_property<rect> item_rect{item_rect_};
 
     multi_effect();
     ~multi_effect() override;

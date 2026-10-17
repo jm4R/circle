@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/detail/connected_signal.hpp>
@@ -34,17 +36,22 @@ public:
     property<unit> threshold{10};
     property<bool> smoothed{true};
     property<bool> filter_children{false};
-    const property<bool>& active{active_};
+    const read_only_property<bool> active{active_};
     friend class mouse_area;
 };
 
 class CIRCLE_API mouse_area : public item
 {
+private:
+    property<bool> contains_mouse_{false};
+    property<bool> pressed_{false};
+    property<bool> contains_press_{false};
+
 public: /*properties*/
     property<bool> enabled{true};
-    property<bool> contains_mouse;
-    property<bool> pressed;
-    property<bool> contains_press;
+    const read_only_property<bool> contains_mouse{contains_mouse_};
+    const read_only_property<bool> pressed{pressed_};
+    const read_only_property<bool> contains_press{contains_press_};
     property<int> press_and_hold_interval{800};
     mouse_area_drag drag;
 

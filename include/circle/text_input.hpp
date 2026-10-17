@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/detail/text_editor.hpp>
@@ -27,7 +29,7 @@ public: /*properties*/
     property<int> maximum_length{32767};
     property<bool> auto_scroll{true};
 
-    const property<std::string>& display_text{display_text_};
+    const read_only_property<std::string> display_text{display_text_};
 
 public: /*signals*/
     signal<> accepted;

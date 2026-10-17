@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/controls/control.hpp>
@@ -14,10 +16,13 @@ class combo_popup_target;
 
 class CIRCLE_API combo_box : public control
 {
+private:
+    property<std::string> current_text_;
+
 public: /*properties*/
     property<std::vector<std::string>> model;
     property<int> current_index{-1};
-    property<std::string> current_text;
+    const read_only_property<std::string> current_text{current_text_};
     property<bool> popup_open{false};
 
 public: /*signals*/

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/color.hpp>
@@ -26,14 +28,15 @@ private:
 public:
     property<std::string> fragment_shader;
     property<bool> blending{true};
-    const property<status_t>& status{status_};
-    const property<std::string>& log{log_};
+    const read_only_property<status_t> status{status_};
+    const read_only_property<std::string> log{log_};
     shader_effect();
     ~shader_effect() override;
     void set_uniform(std::string name, std::vector<float> values);
     void set_uniform(std::string name, unit value);
     void set_uniform(std::string name, color value);
     void bind_uniform(std::string name, const property<unit>& value);
+    void bind_uniform(std::string name, const read_only_property<unit>& value);
     void set_sampler(std::string name, item_ptr source);
 
 protected:

@@ -59,6 +59,33 @@ The external header-only reactive-cpp dependency supplies `property<T>`,
 `ptr<T>`/`tracking_ptr<T>`, signals and binding providers. Circle objects are
 noncopyable and nonmovable; property movement is a separate dependency feature.
 
+### Read-only property views
+
+`read_only_property<T>` is a pointer-sized, allocation-free view constructed
+from an lvalue `const property<T>&`. The owner keeps the writer private or
+protected. It cannot assign values, rebind itself or convert back to a writable
+property, and temporary writers are rejected. The constructor only stores an
+address, preserving member initialization order for views declared before their
+private writers. Views do not track lifetime or relocation when read directly;
+Circle objects remain nonmovable and normal reference lifetime rules apply.
+
+Notification proxies connect directly to the original signal rather than
+re-emitting, preserving the two-phase notification order. They pass a temporary
+const view of the actual notifying writer to callbacks. This also permits a
+subscription to outlive the original view object without capturing its address.
+`is_any_signal` and `detail::deref_impl` adaptations integrate with reactive-cpp's
+observer and binding protocol; binding captures use its existing `property_ref`
+movement/lifetime behavior. Keep these extension tests when updating reactive-cpp.
+
+Immediate `connect()` tracks destruction and movement while the initial callback
+runs, then subscribes only if the writer survived. It does not dereference the
+original view after that callback. Ordinary signal subscriptions and bindings
+still use explicit/scoped connection ownership. `item::redraw_on` accepts both
+writable properties and the restricted views through their notification API.
+Image dimensions, MouseArea state and control derived state are now published
+through private/protected writers; Slider and ScrollBar retain explicit writable
+`pressed` aliases because Qt specifies that mutability.
+
 ### Notification and binding protocol
 
 Assignment stores the value before value_changing. That first notification phase
@@ -698,5 +725,5 @@ raster case actually receives both the SDL3 `SDL_VIDEO_DRIVER=dummy` setting and
 the legacy `SDL_VIDEODRIVER=dummy` fallback. GPU tests clear both instead. Inspect
 `ctest --show-only=json-v1` when changing this configuration; a raster renderer
 alone does not guarantee that SDL avoids X11/Wayland and native driver services.
-Local GCC 14 ASan+UBSan verification passed the raster suite with
+Local GCC 14 ASan+UBSan verification passed the full 408-case raster suite with
 leak detection enabled and no leak suppressions. Hosted Clang sanitizer jobs remain to be exercised.

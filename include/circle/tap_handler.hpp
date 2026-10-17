@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/pointer_handler.hpp>
@@ -38,10 +40,10 @@ public: /*properties*/
         gesture_policy_t::drag_threshold};
     property<unit> long_press_threshold{0.8f};
 
-    const property<handler_point>& point{point_};
-    const property<bool>& pressed{pressed_};
-    const property<int>& tap_count{tap_count_};
-    const property<unit>& time_held{time_held_};
+    const read_only_property<handler_point> point{point_};
+    const read_only_property<bool> pressed{pressed_};
+    const read_only_property<int> tap_count{tap_count_};
+    const read_only_property<unit> time_held{time_held_};
 
 public: /*signals*/
     signal<const handler_point&, mouse_button> double_tapped;

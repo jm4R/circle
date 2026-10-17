@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/controls/control.hpp>
@@ -22,8 +24,8 @@ public: /*properties*/
     property<unit> value{0};
     property<bool> indeterminate{false};
 
-    const property<unit>& position{position_};
-    const property<unit>& visual_position{visual_position_};
+    const read_only_property<unit> position{position_};
+    const read_only_property<unit> visual_position{visual_position_};
 
 public:
     progress_bar();

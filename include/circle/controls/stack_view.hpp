@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/controls/control.hpp>
@@ -19,10 +21,10 @@ private:
     property<bool> empty_{true};
 
 public: /*properties*/
-    const property<bool>& busy{busy_};
-    const property<item_ptr>& current_item{current_item_};
-    const property<int>& depth{depth_};
-    const property<bool>& empty{empty_};
+    const read_only_property<bool> busy{busy_};
+    const read_only_property<item_ptr> current_item{current_item_};
+    const read_only_property<int> depth{depth_};
+    const read_only_property<bool> empty{empty_};
 
 public:
     stack_view();

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/controls/menu.hpp>
@@ -24,7 +26,7 @@ public: /*properties*/
     property<std::string> placeholder_text;
     property<circle::color> placeholder_text_color;
     property<bool> hover_enabled{true};
-    const property<bool>& hovered{hovered_};
+    const read_only_property<bool> hovered{hovered_};
 
 public:
     bool is_mouse_target() const override;

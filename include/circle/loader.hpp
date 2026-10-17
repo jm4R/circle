@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/component.hpp>
@@ -26,9 +28,9 @@ public:
     property<bool> active{true};
     property<bool> asynchronous{false};
     property<tracking_ptr<component>> source_component;
-    const property<item_ptr>& item{item_};
-    const property<status_t>& status{status_};
-    const property<float>& progress{progress_};
+    const read_only_property<item_ptr> item{item_};
+    const read_only_property<status_t> status{status_};
+    const read_only_property<float> progress{progress_};
     signal<> loaded;
 
     loader();

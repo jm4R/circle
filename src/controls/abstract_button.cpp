@@ -29,7 +29,7 @@ abstract_button::abstract_button()
             ev.key == key_code::return2 || ev.key == key_code::keypad_enter)
         {
             held_ = false;
-            pressed = true;
+            pressed_ = true;
             ev.accepted = true;
         }
     };
@@ -42,7 +42,7 @@ abstract_button::abstract_button()
             ev.key == key_code::return2 || ev.key == key_code::keypad_enter)
         {
             stop_hold_timer();
-            pressed = false;
+            pressed_ = false;
             auto self = item::tracking_from(this);
             released();
             if (self && !self->held_)

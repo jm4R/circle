@@ -50,8 +50,8 @@ void control::on_theme_changed()
 
 void control::cancel_pointer_state()
 {
-    hovered = false;
-    pressed = false;
+    hovered_ = false;
+    pressed_ = false;
 }
 
 void control::on_event(event& ev)
@@ -63,22 +63,22 @@ void control::on_event(event& ev)
 
     if (!effectively_enabled())
     {
-        hovered = false;
-        pressed = false;
+        hovered_ = false;
+        pressed_ = false;
         return;
     }
 
     switch (ev.pointer.type)
     {
     case pointer_event_type::move:
-        hovered = contains_point(ev.pointer.position.x, ev.pointer.position.y);
+        hovered_ = contains_point(ev.pointer.position.x, ev.pointer.position.y);
         break;
     case pointer_event_type::press:
         if (ev.pointer.button == mouse_button::left &&
             contains_point(ev.pointer.position.x, ev.pointer.position.y))
         {
-            hovered = true;
-            pressed = true;
+            hovered_ = true;
+            pressed_ = true;
             force_active_focus(circle::focus_reason::mouse);
             ev.pointer.accepted = true;
         }
@@ -86,9 +86,9 @@ void control::on_event(event& ev)
     case pointer_event_type::release:
         if (ev.pointer.button == mouse_button::left)
         {
-            hovered =
+            hovered_ =
                 contains_point(ev.pointer.position.x, ev.pointer.position.y);
-            pressed = false;
+            pressed_ = false;
         }
         break;
     default:

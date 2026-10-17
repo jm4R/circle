@@ -6,7 +6,6 @@
 #include <include/core/SkPaint.h>
 #include <include/core/SkRRect.h>
 
-
 #include <algorithm>
 
 namespace circle {
@@ -62,7 +61,9 @@ float scroll_bar::visual_position() const
 {
     const float raw_size = std::clamp(*size, 0.0f, 1.0f);
     if (raw_size >= 1.0f)
+    {
         return 0.0f;
+    }
     const float vs = visual_size();
     const float raw_pos = std::clamp(*position, 0.0f, 1.0f - raw_size);
     // Map position [0, 1-raw_size] to visual [0, 1-vs]
@@ -73,11 +74,15 @@ float scroll_bar::visual_position() const
 void scroll_bar::on_event(event& ev)
 {
     if (ev.type != event_type::pointer)
+    {
         return;
+    }
 
     control::on_event(ev);
     if (!effectively_enabled() || !interactive || policy == always_off)
+    {
         return;
+    }
 
     const bool is_vertical = (*orientation == vertical);
 
@@ -88,7 +93,9 @@ void scroll_bar::on_event(event& ev)
         const float my = ev.pointer.position.y;
 
         if (!contains_point(mx, my))
+        {
             return;
+        }
 
         const auto [lx, ly] = map_to_local(mx, my);
         const float track = track_length();
@@ -107,7 +114,7 @@ void scroll_bar::on_event(event& ev)
             drag_offset_ = thumb_len * 0.5f;
             update_position_from_thumb(local, track);
         }
-        pressed = true;
+        pressed_ = true;
     }
     else if (ev.pointer.type == pointer_event_type::move && pressed)
     {
@@ -119,7 +126,7 @@ void scroll_bar::on_event(event& ev)
     else if (ev.pointer.type == pointer_event_type::release &&
              ev.pointer.button == mouse_button::left)
     {
-        pressed = false;
+        pressed_ = false;
     }
 }
 
@@ -129,7 +136,9 @@ void scroll_bar::update_position_from_thumb(float local, float track)
     const float thumb_len = vs * track;
     const float available = track - thumb_len;
     if (available <= 0.0f)
+    {
         return;
+    }
     const float normalized = (local - drag_offset_) / available;
     const float raw_size = std::clamp(*size, 0.0f, 1.0f);
     if (raw_size < 1.0f)
@@ -169,13 +178,13 @@ void scroll_bar::draw(gfx::context ctx)
     }
 
     const auto palette = resolved_theme();
-    auto c = (*pressed || *active) ? palette.foreground
-                                   : palette.foreground_muted;
+    auto c =
+        (*pressed || *active) ? palette.foreground : palette.foreground_muted;
     c.a = (*pressed || *active) ? 0xc8 : 0x80;
 
     SkPaint paint;
-    paint.setColor(SkColorSetARGB(gfx::apply_opacity(c.a, ctx.opacity),
-                                  c.r, c.g, c.b));
+    paint.setColor(
+        SkColorSetARGB(gfx::apply_opacity(c.a, ctx.opacity), c.r, c.g, c.b));
     paint.setAntiAlias(true);
 
     SkRRect rrect;

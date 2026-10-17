@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/geometry.hpp>
@@ -76,7 +78,7 @@ public: /*properties*/
         can_take_over_from_handlers_of_different_type |
         approves_take_over_by_anything};
     property<unit> margin{0};
-    const property<bool>& active{active_};
+    const read_only_property<bool> active{active_};
 
 public: /*signals*/
     signal<const handler_point&> canceled;

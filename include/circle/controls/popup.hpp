@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/controls/control.hpp>
@@ -27,7 +29,7 @@ private:
     property<bool> opened_{false};
 
 public:
-    const property<bool>& opened{opened_};
+    const read_only_property<bool> opened{opened_};
     property<bool> modal{false};
     property<bool> dim{false};
     property<unsigned> close_policy{close_on_escape | close_on_press_outside};

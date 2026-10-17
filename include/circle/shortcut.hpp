@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/object.hpp>
@@ -31,8 +33,8 @@ public: /*properties*/
     property<std::string> sequence;
     property<std::vector<std::string>> sequences;
 
-    const property<std::string>& native_text{native_text_};
-    const property<std::string>& portable_text{portable_text_};
+    const read_only_property<std::string> native_text{native_text_};
+    const read_only_property<std::string> portable_text{portable_text_};
 
 public: /*signals*/
     signal<> activated;

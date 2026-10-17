@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/geometry.hpp>
@@ -86,7 +88,7 @@ public: /*properties*/
         drop_action::copy | drop_action::move | drop_action::link};
     property<drop_action> proposed_action{drop_action::move};
 
-    const property<item_ptr>& target{target_};
+    const read_only_property<item_ptr> target{target_};
 
 public:
     explicit drag(item& attachee);

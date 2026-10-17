@@ -14,3 +14,5 @@ architecture or API descriptions in this skill.
 - [Models and delegate lifecycle](../../../docs/architecture.md#models-and-delegate-lifecycle).
 
 - [Performance workloads, reproduction and timing budgets](../../../benchmarks/README.md).
+
+- [Read-only state, private writers and notification/binding contracts](../../../docs/user-guide.md#read-only-observable-state).

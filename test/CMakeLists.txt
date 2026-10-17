@@ -48,6 +48,7 @@ add_executable(circle-test
     scroll_area_test.cpp
     scene_test.cpp
     runtime_test.cpp
+    read_only_property_test.cpp
     scroll_indicator_test.cpp
     shape_test.cpp
     shader_effect_test.cpp

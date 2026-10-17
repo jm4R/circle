@@ -17,6 +17,7 @@ public:
     };
 
 public: /*properties*/
+    property<bool>& pressed{pressed_};
     property<unit> from{0};
     property<unit> to{1};
     property<unit> value{0};

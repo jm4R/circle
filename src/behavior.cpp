@@ -7,9 +7,13 @@ namespace circle {
 
 struct behavior::state
 {
+    explicit state(const property<bool>& running) : running_view{running} {}
+
     behavior* owner{};
     interceptor_handle<unit> publication;
     property<unit> target;
+    const read_only_property<unit> target_view{target};
+    const read_only_property<bool> running_view;
     std::uint64_t generation{};
     property<unit>* source{};
     scoped_connection moved;
@@ -64,7 +68,9 @@ interceptor_handle<unit> behavior::suspend(property<unit>& target,
 }
 
 behavior::behavior(property<unit>& target, ptr<number_animation> animation)
-    : animation_{std::move(animation)}, state_{std::make_shared<state>()}
+    : animation_{std::move(animation)},
+      state_{animation_ ? std::make_shared<state>(animation_->running)
+                        : nullptr}
 {
     if (!animation_ || *animation_->running || animation_->has_target())
     {
@@ -187,9 +193,14 @@ behavior::~behavior()
     // changes into a partially destroyed owner.
 }
 
-const property<unit>& behavior::target_value() const
+const read_only_property<bool>& behavior::running() const
 {
-    return state_->target;
+    return state_->running_view;
+}
+
+const read_only_property<unit>& behavior::target_value() const
+{
+    return state_->target_view;
 }
 bool behavior::attached() const
 {

@@ -120,9 +120,10 @@ for binding examples and the limits of these alternatives.
 
 Before completing dependent public APIs, resolve:
 
-1. **Observable read-only values.** A number of states still use writable
-   `property<T>`; const observable references are already used elsewhere, but a
-   shared view/private-writer abstraction is missing.
+1. **Observable read-only values — resolved.** `read_only_property<T>` supplies
+   a shared non-owning view; owners retain private/protected `property<T>` writers.
+   Existing const-reference state, derived control state and decoded image
+   dimensions use the view. Signals and bindings preserve publication order.
 2. **Requested versus active focus.** Define scopes, adoption/restoration,
    traversal and popup focus defaults before removing provisional take_focus.
 3. **Ownership of replaceable subcontrols.** Dialog owns defaults and observes
@@ -133,9 +134,9 @@ Before completing dependent public APIs, resolve:
 5. **Diagnostics.** CIRCLE_UB is currently ineffective; invalid anchors and
    binding cycles lack deterministic reporting. Timer.running is writable but
    start/stop own scheduling; normalize that control/state contract.
-6. **Property shape inconsistencies.** Image source dimensions and some control
-   derived states remain writable; font is not `property<font>`; Flow cannot
-   reliably distinguish explicit size from implicit-size fallback.
+6. **Property shape inconsistencies.** Image source dimensions and derived
+   control states now use restricted views. Font is not `property<font>`; Flow
+   cannot reliably distinguish explicit size from implicit-size fallback.
 7. **Scheduling and scale.** Optional native vsync pacing is first-window
    oriented; large Repeater insertion can repeatedly scan siblings. Measure
    these independently from deferred layout batching.
@@ -184,9 +185,14 @@ and the current performance envelope is measurable.
 
 ## Phase 1 — Stabilize reactive and focus contracts
 
-1. Introduce an observable `read_only_property<T>` or property view with a
-   private writer capability. Migrate existing const references and derived
-   control state without changing notification ordering.
+1. **Implemented:** pointer-sized `read_only_property<T>` views keep writers
+   private/protected, adapt notifications without exposing mutable callback
+   payloads, and work directly in BIND/BIND_EQ. Existing const-reference members,
+   Behavior state and derived image/control/view state are migrated. Slider and
+   ScrollBar pressed retain their Qt-compatible writable contract. Direct view
+   reads follow ordinary reference lifetime rules; captured bindings follow writer
+   movement and destruction. Publication ordering and reentrant callbacks are
+   covered by contract tests.
 2. Separate requested `focus` from read-only `active_focus`; define focus scopes,
    adoption on scene attachment, restoration after popup closure and behavior
    during reparenting or destruction.
@@ -329,7 +335,7 @@ Start with Phase 0 and the first three items of Phase 1:
    required checks, then extend lifetime stress coverage.
 2. Explicit export annotations and Linux ABI owner auditing are implemented;
    validate PE/Mach-O exports on native Windows/macOS runners.
-3. `read_only_property<T>` with migrations of existing derived properties.
+3. `read_only_property<T>` and derived-state migrations are implemented.
 4. Requested versus active focus, followed by Tab/Shift+Tab traversal.
 
 This tranche has the largest leverage: it protects all later work, removes

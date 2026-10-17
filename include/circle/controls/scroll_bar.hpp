@@ -24,6 +24,7 @@ public:
     };
 
 public: /*properties*/
+    property<bool>& pressed{pressed_};
     property<orientation_t> orientation{vertical};
     property<policy_t> policy{as_needed};
     property<float> position{0.0f};

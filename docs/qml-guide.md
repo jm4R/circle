@@ -304,3 +304,20 @@ Qt 5 modules. Circle has no Qt runtime dependency.
 - [Qt Quick Layouts](https://doc.qt.io/qt-6/qtquick-layouts-qmlmodule.html)
 - [Qt Quick Effects](https://doc.qt.io/qt-6/qtquick-effects-qmlmodule.html)
 - [Qt 5 Compatibility Graphical Effects](https://doc.qt.io/qt-6/qt5compat-graphicaleffects.html)
+
+### Read-only state migration
+
+Derived observables use `read_only_property<T>` rather than writable properties
+or raw const property references. Read syntax and BIND dependencies remain the
+same; explicitly typed notification callbacks now accept
+`const read_only_property<T>&`. Do not assign derived image source dimensions,
+ListView count, ComboBox current text, control hover or button/MouseArea press
+state. Change their inputs or deliver input events instead. Subclasses publish
+control state through protected writers.
+
+[Slider.pressed](https://doc.qt.io/qt-6/qml-qtquick-controls-slider.html#pressed-prop)
+and [ScrollBar.pressed](https://doc.qt.io/qt-6/qml-qtquick-controls-scrollbar.html#pressed-prop)
+remain writable; [AbstractButton.pressed](https://doc.qt.io/qt-6/qml-qtquick-controls-abstractbutton.html#pressed-prop)
+and [Control.hovered](https://doc.qt.io/qt-6/qml-qtquick-controls-control.html#hovered-prop)
+are observable derived state. This distinction is intentional, not a blanket
+rule making every control state immutable.

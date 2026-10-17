@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/flickable.hpp>
@@ -16,6 +18,9 @@ namespace circle {
 
 class CIRCLE_API list_view_base : public flickable
 {
+protected:
+    property<int> count_{0};
+
 public:
     enum orientation_t
     {
@@ -28,7 +33,7 @@ public: /*properties*/
     // Size of one cell along the scrolling axis: height when vertical, width
     // when horizontal. The other axis is stretched to the viewport.
     property<unit> cell_size{40};
-    property<int> count{0};
+    const read_only_property<int> count{count_};
     property<tracking_ptr<transition>> add_transition;
     property<tracking_ptr<transition>> displaced;
 
@@ -247,7 +252,7 @@ private:
         {
             return;
         }
-        count = model_->size();
+        count_ = model_->size();
         update_visible();
     }
 
@@ -288,7 +293,7 @@ private:
                 added_indices_.insert(index);
             }
         }
-        this->count = model_->size();
+        this->count_ = model_->size();
         updating_model_ = false;
         update_visible();
         added_indices_.clear();

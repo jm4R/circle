@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/drag.hpp>
@@ -21,9 +23,9 @@ public:
         property<item_ptr> source_;
 
     public: /*properties*/
-        const property<unit>& x{x_};
-        const property<unit>& y{y_};
-        const property<item_ptr>& source{source_};
+        const read_only_property<unit> x{x_};
+        const read_only_property<unit> y{y_};
+        const read_only_property<item_ptr> source{source_};
 
         friend class drop_area;
     };
@@ -33,7 +35,7 @@ private:
 
 public: /*properties*/
     property<std::vector<std::string>> keys;
-    const property<bool>& contains_drag{contains_drag_};
+    const read_only_property<bool> contains_drag{contains_drag_};
     drag_state drag;
 
 public: /*signals*/

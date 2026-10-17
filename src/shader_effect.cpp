@@ -68,10 +68,16 @@ void shader_effect::set_uniform(std::string name, color value)
 
 void shader_effect::bind_uniform(std::string name, const property<unit>& value)
 {
+    bind_uniform(std::move(name), read_only_property<unit>{value});
+}
+
+void shader_effect::bind_uniform(std::string name,
+                                 const read_only_property<unit>& value)
+{
     set_uniform(name, *value);
     auto& binding = impl_->bindings[name];
     binding.changed = value.value_changed().connect(
-        [this, name](const property<unit>& value) {
+        [this, name](const read_only_property<unit>& value) {
             impl_->uniforms[name] = {*value};
             redraw();
         });

@@ -3,6 +3,7 @@
 #include <circle/export.hpp>
 
 #include <circle/number_animation.hpp>
+#include <circle/read_only_property.hpp>
 #include <memory>
 
 namespace circle {
@@ -18,8 +19,8 @@ public:
 
     property<bool> enabled{true};
     number_animation& animation() { return *animation_; }
-    const property<bool>& running() const { return animation_->running; }
-    const property<unit>& target_value() const;
+    const read_only_property<bool>& running() const;
+    const read_only_property<unit>& target_value() const;
     bool attached() const;
     void detach();
 

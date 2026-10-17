@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/item.hpp>
@@ -41,18 +43,20 @@ private:
     property<unit> painted_width_{0};
     property<unit> painted_height_{0};
 
+private:
+    property<unit> source_width_{0};
+    property<unit> source_height_{0};
+
 public: /*properties*/
     property<std::string> source;
     property<fill_mode_t> fill_mode{stretch};
     property<horizontal_alignment_t> horizontal_alignment{align_hcenter};
     property<vertical_alignment_t> vertical_alignment{align_vcenter};
     property<bool> smooth{true};
-    const property<unit>& painted_width{painted_width_};
-    const property<unit>& painted_height{painted_height_};
-    property<unit>
-        source_width; // loaded image width  — read-only (set after load)
-    property<unit>
-        source_height; // loaded image height — read-only (set after load)
+    const read_only_property<unit> painted_width{painted_width_};
+    const read_only_property<unit> painted_height{painted_height_};
+    const read_only_property<unit> source_width{source_width_};
+    const read_only_property<unit> source_height{source_height_};
 
 public:
     explicit image();

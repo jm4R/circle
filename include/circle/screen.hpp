@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/reactive/property.hpp>
@@ -43,23 +45,27 @@ private:
         orientation_t::primary_orientation};
 
 public: /*read-only properties*/
-    const property<int>& width{width_};
-    const property<int>& height{height_};
-    const property<int>& desktop_available_width{desktop_available_width_};
-    const property<int>& desktop_available_height{desktop_available_height_};
-    const property<int>& virtual_x{virtual_x_};
-    const property<int>& virtual_y{virtual_y_};
-    const property<int>& virtual_width{virtual_width_};
-    const property<int>& virtual_height{virtual_height_};
-    const property<float>& pixel_density{pixel_density_};
-    const property<float>& logical_pixel_density{logical_pixel_density_};
-    const property<float>& device_pixel_ratio{device_pixel_ratio_};
-    const property<std::string>& name{name_};
-    const property<std::string>& manufacturer{manufacturer_};
-    const property<std::string>& model{model_};
-    const property<std::string>& serial_number{serial_number_};
-    const property<orientation_t>& orientation{orientation_};
-    const property<orientation_t>& primary_orientation{primary_orientation_};
+    const read_only_property<int> width{width_};
+    const read_only_property<int> height{height_};
+    const read_only_property<int> desktop_available_width{
+        desktop_available_width_};
+    const read_only_property<int> desktop_available_height{
+        desktop_available_height_};
+    const read_only_property<int> virtual_x{virtual_x_};
+    const read_only_property<int> virtual_y{virtual_y_};
+    const read_only_property<int> virtual_width{virtual_width_};
+    const read_only_property<int> virtual_height{virtual_height_};
+    const read_only_property<float> pixel_density{pixel_density_};
+    const read_only_property<float> logical_pixel_density{
+        logical_pixel_density_};
+    const read_only_property<float> device_pixel_ratio{device_pixel_ratio_};
+    const read_only_property<std::string> name{name_};
+    const read_only_property<std::string> manufacturer{manufacturer_};
+    const read_only_property<std::string> model{model_};
+    const read_only_property<std::string> serial_number{serial_number_};
+    const read_only_property<orientation_t> orientation{orientation_};
+    const read_only_property<orientation_t> primary_orientation{
+        primary_orientation_};
 
 public:
     screen(const screen&) = delete;

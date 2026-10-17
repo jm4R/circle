@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/read_only_property.hpp>
+
 #include <circle/export.hpp>
 
 #include <circle/item.hpp>
@@ -9,10 +11,14 @@ namespace circle {
 
 class CIRCLE_API control : public item
 {
+protected:
+    property<bool> hovered_{false};
+    property<bool> pressed_{false};
+
 public: /*properties*/
-    property<bool> hovered{false};
-    property<bool> pressed{false};
-    const property<circle::focus_reason>& focus_reason{focus_reason_};
+    const read_only_property<bool> hovered{hovered_};
+    const read_only_property<bool> pressed{pressed_};
+    const read_only_property<circle::focus_reason> focus_reason{focus_reason_};
 
 public:
     control();
