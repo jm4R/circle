@@ -19,6 +19,7 @@ C++: there is no QML engine. For detailed comparisons, see the
 - [Input](#input-and-interactions)
 - [Controls and themes](#controls-themes-and-overlays)
 - [Accessibility](#accessibility)
+- [Background work](#background-work)
 - [Timing, animation and Behavior](#timing-and-animation)
 - [Layers, effects and shaders](#layers-effects-and-shaders)
 - [Windows](#windows-and-platform-behavior)
@@ -416,6 +417,13 @@ Shape owns paths containing typed line/angle-arc commands with fill and stroke
 settings, including dash patterns measured in stroke widths.
 
 Image loads a local source during polish and publishes natural and painted sizes.
+As in QML, `status` (null/ready/loading/error) and `progress` report the load,
+and failures are reported through the diagnostics handler. With
+`asynchronous = true` the file is read and decoded on a worker thread; the item
+shows nothing until `status` becomes ready, a newer source cancels an older
+load, and destroying the item discards its result. Decoded pixels are shared
+through the runtime's bounded `runtime::images()` cache (64 MiB by default;
+`set_capacity()`, `clear()`, `remove(source)`); set `cache = false` to bypass it.
 Fill modes are stretch, preserve_aspect_fit, preserve_aspect_crop, tile,
 tile_vertically, tile_horizontally and pad; horizontal/vertical alignment select
 placement. Tiling stays within the item rectangle; crop/pad may overflow unless
@@ -768,6 +776,24 @@ visually hidden ARIA DOM subtree owned by the canvas (`aria-owns`), with
 screen readers read it, and activating or focusing a mirrored element performs
 the corresponding scene action. Native desktop windows do not yet bridge to
 AT-SPI, UI Automation or NSAccessibility; register an adapter for those hosts.
+
+## Background work
+
+`runtime::run_in_background(work, completion)` runs `work` on a shared worker
+thread and `completion` later on the runtime's owner thread, from `advance()`.
+Work must not touch items or properties; hand results over through captured
+shared state. The returned `task_handle` cancels the completion (work can poll
+`task_cancellation::requested()` to stop early). Exceptions thrown by work are
+reported through the diagnostics handler. A runtime destroyed first never runs
+pending completions. Single-threaded WebAssembly runs the work on the owner
+thread during the next `advance()`.
+
+```cpp
+auto result = std::make_shared<std::string>();
+runtime.run_in_background(
+    [result](const circle::task_cancellation&) { *result = load_report(); },
+    [result, label] { label->text = *result; });
+```
 
 ## Timing and animation
 

@@ -57,6 +57,12 @@ application::application(application_options options)
         continuous_render_changed.connect([this](bool enabled) {
             set_vsync(enabled);
         });
+    // SDL_PushEvent is safe from worker threads and ends SDL_WaitEvent.
+    set_background_wake([] {
+        gfx::event ready{};
+        ready.type = SDL_EVENT_USER;
+        gfx::event_push(ready);
+    });
     last_step_ = std::chrono::steady_clock::now();
 }
 

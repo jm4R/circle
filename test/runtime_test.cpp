@@ -1,15 +1,18 @@
+#include "private/standard_fonts/standard_fonts.hpp"
 #include <circle/application.hpp>
+#include <circle/diagnostics.hpp>
 #include <circle/number_animation.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
-#include <circle/timer.hpp>
 #include <circle/text.hpp>
-#include "private/standard_fonts/standard_fonts.hpp"
+#include <circle/timer.hpp>
 
 #include <catch2/catch.hpp>
 
+#include <atomic>
 #include <chrono>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -386,4 +389,76 @@ TEST_CASE("Timer running property controls scheduling like QML Timer",
     ticker.interval = 5;
     REQUIRE(triggers == 2);
     REQUIRE(*ticker.running);
+}
+
+TEST_CASE("Background work completes on the owner thread", "[runtime][tasks]")
+{
+    runtime host;
+    std::atomic<int> wakes{0};
+    host.set_background_wake([&] { ++wakes; });
+    const auto owner = std::this_thread::get_id();
+    auto result = std::make_shared<std::atomic<int>>(0);
+    std::thread::id completion_thread;
+    int completions = 0;
+    auto handle = host.run_in_background(
+        [result](const task_cancellation&) { result->store(42); },
+        [&] {
+            completion_thread = std::this_thread::get_id();
+            ++completions;
+        });
+    REQUIRE(host.pending_background_tasks() == 1);
+    for (int attempt = 0; attempt < 500 && completions == 0; ++attempt)
+    {
+        host.advance(0ms);
+        std::this_thread::sleep_for(1ms);
+    }
+    REQUIRE(completions == 1);
+    REQUIRE(result->load() == 42);
+    REQUIRE(completion_thread == owner);
+    REQUIRE_FALSE(handle.pending());
+    REQUIRE(host.pending_background_tasks() == 0);
+    REQUIRE(wakes.load() >= 1);
+}
+
+TEST_CASE("Cancelled, failing and orphaned background tasks are contained",
+          "[runtime][tasks]")
+{
+    std::vector<diagnostic> reports;
+    auto previous = set_diagnostic_handler(
+        [&](const diagnostic& value) { reports.push_back(value); });
+    {
+        runtime host;
+        int completions = 0;
+        auto cancelled = host.run_in_background(
+            [](const task_cancellation& cancellation) {
+                while (!cancellation.requested())
+                {
+                    std::this_thread::sleep_for(1ms);
+                }
+            },
+            [&] { ++completions; });
+        cancelled.cancel();
+        host.run_in_background(
+            [](const task_cancellation&) {
+                throw std::runtime_error{"decode failed"};
+            },
+            [&] { ++completions; });
+        for (int attempt = 0;
+             attempt < 500 && host.pending_background_tasks() > 0; ++attempt)
+        {
+            host.advance(0ms);
+            std::this_thread::sleep_for(1ms);
+        }
+        REQUIRE(host.pending_background_tasks() == 0);
+        REQUIRE(completions == 0);
+        REQUIRE(reports.size() == 1);
+        REQUIRE(reports[0].message == "Background task failed: decode failed");
+
+        // Destroying the runtime with work in flight drops its completion.
+        host.run_in_background(
+            [](const task_cancellation&) { std::this_thread::sleep_for(20ms); },
+            [&] { ++completions; });
+    }
+    std::this_thread::sleep_for(40ms);
+    set_diagnostic_handler(std::move(previous));
 }

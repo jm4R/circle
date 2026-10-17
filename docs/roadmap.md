@@ -30,11 +30,11 @@ second implementation log.
 
 | Category | Still missing or incomplete |
 | --- | --- |
-| Existing visual APIs | MouseEvent flags and full MouseArea filtering/propagation; image async/cache/status/progress; shaped/rich text; editor overwrite mode and cursor delegates. |
+| Existing visual APIs | MouseEvent flags and full MouseArea filtering/propagation; image network sources/sourceSize/mipmap; shaped/rich text; editor overwrite mode and cursor delegates. |
 | Existing control APIs | Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; DialogButtonBox alignment/position/platform layout. |
 | Existing view/window APIs | ListView sections, headers/footers, variable cells and broader transitions; StackView targeted navigation/attached state/transitions; positioner alignment/transitions, LayoutMirroring and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
 | Missing components | A richer input-method abstraction, AnchorAnimation and further value interpolators such as ColorAnimation. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
-| Missing mechanisms | Desktop accessibility adapters, KeyNavigation/attached Keys priority, async resource service, localization catalogs, ICU word boundaries, bidi alignment/mirroring, multi-pointer routing, binding-loop detection and broader host/platform services. |
+| Missing mechanisms | Desktop accessibility adapters, KeyNavigation/attached Keys priority, localization catalogs, ICU word boundaries, bidi alignment/mirroring, multi-pointer routing, binding-loop detection and broader host/platform services. |
 | Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |
 
 ### Already available — not backlog
@@ -301,17 +301,22 @@ selection highlights in bidirectional lines are a single logical span.
 
 ## Phase 4 — Move resource loading off the render thread
 
-1. Introduce a runtime-owned task/result service whose worker work never touches
-   the item tree and whose completion is delivered on the runtime owner thread.
-2. Split image I/O, decode and GPU upload. Add status, progress, error and
-   cancellation semantics compatible with item destruction and source changes.
-3. Add a bounded decoded-image cache with explicit keys and memory accounting;
-   keep per-device GPU resources in the existing device-identity caches.
-4. Apply the same service to expensive font discovery or asset preparation only
-   after image lifetime and shutdown behavior are proven.
+1. **Implemented:** `runtime::run_in_background()` with a shared worker pool,
+   owner-thread completions, cancellation, error diagnostics, a thread-safe
+   wake hook and a closed queue after runtime destruction.
+2. **Implemented:** Image I/O and decode run in a pure decoder (on a worker when
+   `asynchronous`); GPU upload stays in Skia at first draw. `status`,
+   `progress`, error diagnostics and cancellation on source change or
+   destruction are covered by tests.
+3. **Implemented:** `runtime::images()` is a bounded LRU cache keyed by source
+   with pixel-byte accounting; GPU resources stay in device caches.
+4. Font discovery still runs synchronously; move it only if profiling shows
+   it matters.
 
 Exit criterion: a slow or failed image load cannot block a frame, publish into a
 destroyed runtime or retain resources after plugin unload.
+Status: met for asynchronous images; worker threads are joined when the
+library unloads and caches belong to runtimes.
 
 ## Phase 5 — Finish the ordinary application surface
 

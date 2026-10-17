@@ -1,6 +1,12 @@
 #include <circle/image.hpp>
+
+#include <circle/diagnostics.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
 #include <private/gfx.hpp>
 #include <private/texture_backend.hpp>
+
+#include "private/image_decode.hpp"
 
 #include <algorithm>
 #include <include/core/SkCanvas.h>
@@ -14,13 +20,26 @@ namespace circle {
 
 struct image_impl
 {
-    gfx::context ctx;
     sk_sp<SkImage> cached_snapshot;
     std::string cached_source;
     bool needs_reload{true};
-
-    ~image_impl() { gfx::texture_destroy(ctx); }
+    task_handle task;
+    // Bumped by every source change so stale asynchronous results are ignored.
+    std::uint64_t generation{};
 };
+
+namespace {
+
+runtime* owner_runtime(image& value)
+{
+    if (auto* owner = value.scene())
+    {
+        return &owner->runtime_service();
+    }
+    return runtime::current();
+}
+
+} // namespace
 
 image::image() : impl_{std::make_unique<image_impl>()}
 {
@@ -35,14 +54,31 @@ image::image() : impl_{std::make_unique<image_impl>()}
     fill_mode.value_changed().connect(update);
     redraw_on(horizontal_alignment, vertical_alignment, smooth);
     source.value_changed().connect([this] {
+        impl_->task.cancel();
+        ++impl_->generation;
         impl_->needs_reload = true;
         impl_->cached_snapshot = nullptr;
         impl_->cached_source.clear();
-        set_polish_needed();
+        if (source->empty())
+        {
+            impl_->needs_reload = false;
+            publish_loaded();
+        }
+        else if (asynchronous)
+        {
+            start_loading();
+        }
+        else
+        {
+            set_polish_needed();
+        }
     });
 }
 
-image::~image() = default;
+image::~image()
+{
+    impl_->task.cancel();
+}
 
 void image::polish()
 {
@@ -161,39 +197,126 @@ void image::update_painted_size()
     painted_height_ = h;
 }
 
-void image::load(gfx::context ctx)
+void image::load(gfx::context)
 {
-    gfx::texture_destroy(impl_->ctx);
+    if (asynchronous && !source->empty())
+    {
+        if (!impl_->task.pending())
+        {
+            start_loading();
+        }
+        return;
+    }
     impl_->cached_snapshot = nullptr;
-    source_width_ = source_height_ = 0.f;
-    implicit_width = implicit_height = 0.f;
-
-    if (source.get().empty())
+    impl_->needs_reload = false;
+    const auto& path = *source;
+    if (path.empty())
     {
-        impl_->needs_reload = false;
+        publish_loaded();
         return;
     }
-
-    gfx::image_init(impl_->ctx, ctx, source.get().c_str());
-    if (!impl_->ctx.surface)
+    auto* services = owner_runtime(*this);
+    if (cache && services)
     {
-        impl_->needs_reload = false;
-        return;
+        impl_->cached_snapshot =
+            detail::image_cache_access::find(services->images(), path);
     }
-
-    impl_->cached_snapshot = impl_->ctx.surface->makeImageSnapshot();
     if (!impl_->cached_snapshot)
     {
-        impl_->needs_reload = false;
+        impl_->cached_snapshot = detail::decode_image_file(path);
+        if (cache && services)
+        {
+            detail::image_cache_access::insert(services->images(), path,
+                                               impl_->cached_snapshot);
+        }
+    }
+    impl_->cached_source = path;
+    publish_loaded();
+}
+
+void image::start_loading()
+{
+    impl_->needs_reload = false;
+    impl_->cached_snapshot = nullptr;
+    auto* services = owner_runtime(*this);
+    const auto path = *source;
+    if (!services)
+    {
+        impl_->needs_reload = true;
+        set_polish_needed();
         return;
     }
-    impl_->cached_source = source.get();
-    source_width_ = impl_->cached_snapshot->width();
-    source_height_ = impl_->cached_snapshot->height();
+    if (cache)
+    {
+        if (auto hit =
+                detail::image_cache_access::find(services->images(), path))
+        {
+            impl_->cached_snapshot = std::move(hit);
+            impl_->cached_source = path;
+            publish_loaded();
+            return;
+        }
+    }
+    status_ = loading;
+    progress_ = 0;
+    source_width_ = source_height_ = 0.f;
+    implicit_width = implicit_height = 0.f;
+    auto decoded = std::make_shared<sk_sp<SkImage>>();
+    const auto generation = impl_->generation;
+    const bool store = *cache;
+    impl_->task = services->run_in_background(
+        [decoded, path](const task_cancellation& cancellation) {
+            if (!cancellation.requested())
+            {
+                *decoded = detail::decode_image_file(path);
+            }
+        },
+        [self = item::tracking_from(this), decoded, path, generation, store,
+         services]() mutable {
+            auto* target = static_cast<image*>(self.get());
+            if (!target || target->impl_->generation != generation)
+            {
+                return;
+            }
+            if (store)
+            {
+                detail::image_cache_access::insert(services->images(), path,
+                                                   *decoded);
+            }
+            target->impl_->cached_snapshot = std::move(*decoded);
+            target->impl_->cached_source = path;
+            target->publish_loaded();
+        });
+}
+
+void image::publish_loaded()
+{
+    const auto& loaded = impl_->cached_snapshot;
+    if (!loaded)
+    {
+        source_width_ = source_height_ = 0.f;
+        implicit_width = implicit_height = 0.f;
+        progress_ = 0;
+        if (source->empty())
+        {
+            status_ = null;
+        }
+        else
+        {
+            status_ = error;
+            report_diagnostic({diagnostic_category::resources,
+                               "Image: Cannot open: " + *source});
+        }
+        redraw();
+        return;
+    }
+    source_width_ = static_cast<unit>(loaded->width());
+    source_height_ = static_cast<unit>(loaded->height());
     implicit_width = source_width;
     implicit_height = source_height;
-
-    impl_->needs_reload = false;
+    progress_ = 1;
+    status_ = ready;
+    redraw();
 }
 
 } // namespace circle

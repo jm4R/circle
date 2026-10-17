@@ -236,6 +236,12 @@ keyboard with `scene::set_input_panel_state(visible, rectangle)` (or
 `embedded_view::set_input_panel_state`); applications read it through the
 read-only `input_panel_visible` and `input_panel_rectangle` scene properties.
 
+Hosts whose loop sleeps until the next event should call
+`runtime::set_background_wake()` with a thread-safe function that wakes it
+(for example posting a host event); worker threads call it when background
+work such as asynchronous image decoding finishes, and the next `advance()` or
+`embedded_view::update()` runs the completion.
+
 ## 2. Drive Circle from the host loop
 
 Three notifications matter:

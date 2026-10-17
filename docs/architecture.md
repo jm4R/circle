@@ -327,7 +327,25 @@ millisecond clock. Repeating timer backlog is coalesced, not replayed without
 bound. Like animations, Timer treats `running` as the control: start()/stop()
 assign it, its change handler schedules or cancels the deadline, and interval
 or repeat changes restart a running timer. Timer callbacks run from advance(), not an SDL timer thread.
-State() reports continuous_frames and the next timer deadline.
+State() reports continuous_frames and the next timer deadline (zero while
+background completions wait).
+
+Background work uses a process-wide pool of at most four lazily started worker
+threads (joined when the library unloads). Each runtime owns a completion
+queue shared with in-flight tasks; workers push finished tasks and call the
+optional `set_background_wake()` hook (application pushes an SDL user event,
+which ends SDL_WaitEvent). advance() drains the queue first, then runs
+completions of tasks that were not cancelled. The runtime destructor closes the
+queue, so late results are dropped instead of touching a destroyed runtime.
+Without pthreads (Emscripten default) the queue receives the task itself and
+advance() runs the work and completion on the owner thread.
+
+Image decoding goes through detail::decode_image_file(), a pure function that
+yields an immutable raster SkImage. The runtime's image_cache keys those
+images by source path with LRU eviction by pixel bytes; GPU textures stay in
+Skia's per-context resource cache, created when an image is first drawn on a
+device. An asynchronous Image bumps a generation counter on every source
+change, so completions of superseded loads are ignored.
 Wake_requested and continuous_render_changed connect this demand to a scheduler.
 Request_continuous_frames() returns a move-only balanced token; legacy Application
 request/release pairs store those tokens.

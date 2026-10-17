@@ -1,0 +1,163 @@
+#include <circle/diagnostics.hpp>
+#include <circle/image.hpp>
+#include <circle/image_cache.hpp>
+#include <circle/runtime.hpp>
+
+#include <include/core/SkCanvas.h>
+#include <include/core/SkImage.h>
+#include <include/core/SkStream.h>
+#include <include/core/SkSurface.h>
+#include <include/encode/SkPngEncoder.h>
+
+#include <catch2/catch.hpp>
+
+#include <chrono>
+#include <filesystem>
+#include <string>
+#include <thread>
+#include <vector>
+
+using namespace circle;
+using namespace std::chrono_literals;
+
+namespace {
+
+struct temporary_png
+{
+    explicit temporary_png(int width, int height)
+        : path{std::filesystem::temp_directory_path() /
+               ("circle-image-" +
+                std::to_string(std::chrono::steady_clock::now()
+                                   .time_since_epoch()
+                                   .count()) +
+                "-" + std::to_string(width) + "x" + std::to_string(height) +
+                ".png")}
+    {
+        const auto surface =
+            SkSurfaces::Raster(SkImageInfo::MakeN32Premul(width, height));
+        surface->getCanvas()->clear(SK_ColorBLUE);
+        const auto encoded = SkPngEncoder::Encode(
+            nullptr, surface->makeImageSnapshot().get(), {});
+        REQUIRE(encoded);
+        SkFILEWStream stream(path.string().c_str());
+        REQUIRE(stream.write(encoded->data(), encoded->size()));
+    }
+    ~temporary_png()
+    {
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+    }
+
+    std::filesystem::path path;
+};
+
+void settle(runtime& host, const std::function<bool()>& done)
+{
+    for (int attempt = 0; attempt < 1000 && !done(); ++attempt)
+    {
+        host.advance(0ms);
+        std::this_thread::sleep_for(1ms);
+    }
+}
+
+class diagnostic_capture
+{
+public:
+    diagnostic_capture()
+        : previous_{set_diagnostic_handler(
+              [this](const diagnostic& value) { messages.push_back(value); })}
+    {
+    }
+    ~diagnostic_capture() { set_diagnostic_handler(std::move(previous_)); }
+
+    std::vector<diagnostic> messages;
+
+private:
+    diagnostic_handler previous_;
+};
+
+} // namespace
+
+TEST_CASE("Synchronous images report status and share the decode cache")
+{
+    runtime host;
+    temporary_png file{12, 7};
+    auto first = make_ptr<image>();
+    REQUIRE(*first->status == image::null);
+    first->source = file.path.string();
+    first->polish_tree();
+    REQUIRE(*first->status == image::ready);
+    REQUIRE(*first->progress == 1.0f);
+    REQUIRE(*first->source_width == 12);
+    REQUIRE(host.images().count() == 1);
+    REQUIRE(host.images().size() == 12u * 7u * 4u);
+
+    auto second = make_ptr<image>();
+    second->source = file.path.string();
+    second->polish_tree();
+    REQUIRE(*second->status == image::ready);
+    REQUIRE(second->texture({}).shares_storage_with(first->texture({})));
+
+    host.images().set_capacity(100);
+    REQUIRE(host.images().count() == 0);
+    auto uncached = make_ptr<image>();
+    uncached->cache = false;
+    uncached->source = file.path.string();
+    uncached->polish_tree();
+    REQUIRE(*uncached->status == image::ready);
+    REQUIRE(host.images().count() == 0);
+}
+
+TEST_CASE("Asynchronous images decode off the owner thread")
+{
+    runtime host;
+    temporary_png file{20, 10};
+    auto picture = make_ptr<image>();
+    picture->asynchronous = true;
+    picture->source = file.path.string();
+    REQUIRE(*picture->status == image::loading);
+    REQUIRE(*picture->implicit_width == 0);
+    settle(host, [&] { return *picture->status != image::loading; });
+    REQUIRE(*picture->status == image::ready);
+    REQUIRE(*picture->implicit_width == 20);
+    REQUIRE(host.pending_background_tasks() == 0);
+
+    // A cached source is ready immediately even when asynchronous.
+    auto again = make_ptr<image>();
+    again->asynchronous = true;
+    again->source = file.path.string();
+    REQUIRE(*again->status == image::ready);
+}
+
+TEST_CASE("Failed, replaced and destroyed image loads stay contained")
+{
+    diagnostic_capture capture;
+    runtime host;
+    temporary_png file{4, 4};
+    auto picture = make_ptr<image>();
+    picture->asynchronous = true;
+    picture->source = "/nonexistent/circle-missing.png";
+    settle(host, [&] { return *picture->status != image::loading; });
+    REQUIRE(*picture->status == image::error);
+    REQUIRE(capture.messages.size() == 1);
+    REQUIRE(capture.messages[0].category == diagnostic_category::resources);
+
+    // A newer source wins over an older load still in flight.
+    picture->source = "/nonexistent/other.png";
+    picture->source = file.path.string();
+    settle(host, [&] { return host.pending_background_tasks() == 0; });
+    REQUIRE(*picture->status == image::ready);
+    REQUIRE(*picture->source_width == 4);
+    REQUIRE(capture.messages.size() == 1);
+
+    host.images().clear();
+    auto doomed = make_ptr<image>();
+    doomed->asynchronous = true;
+    doomed->source = file.path.string();
+    doomed = {};
+    settle(host, [&] { return host.pending_background_tasks() == 0; });
+    REQUIRE(host.images().count() == 0);
+
+    picture->source = std::string{};
+    REQUIRE(*picture->status == image::null);
+}

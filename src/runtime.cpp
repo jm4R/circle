@@ -6,11 +6,15 @@
 #include <circle/shortcut.hpp>
 #include <circle/timer.hpp>
 
+#include "private/background_tasks.hpp"
 #include "private/standard_fonts/standard_fonts.hpp"
+
+#include <circle/diagnostics.hpp>
 
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
+#include <string>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -34,6 +38,7 @@ struct runtime::impl
 
     std::thread::id owner_thread{std::this_thread::get_id()};
     font_database fonts;
+    circle::image_cache images;
     std::unique_ptr<circle::animation_driver> animation_driver;
     scoped_connection animation_running_connection;
     std::vector<tracking_ptr<shortcut>> shortcuts;
@@ -43,6 +48,9 @@ struct runtime::impl
     std::uint64_t next_timer_id{1};
     unsigned continuous_tokens{};
     bool animation_continuous{};
+    std::shared_ptr<detail::completion_queue> completions{
+        std::make_shared<detail::completion_queue>()};
+    std::size_t pending_tasks{};
 };
 
 continuous_render_token::continuous_render_token(runtime& owner)
@@ -106,6 +114,7 @@ runtime::runtime() : impl_{std::make_unique<impl>()}
 runtime::~runtime()
 {
     require_owner_thread();
+    impl_->completions->close();
     impl_->animation_running_connection.disconnect();
     impl_->animation_driver.reset();
     impl_->timers.clear();
@@ -115,6 +124,12 @@ runtime::~runtime()
         live_runtimes.end());
     if (active_runtime == this)
         active_runtime = live_runtimes.empty() ? nullptr : live_runtimes.front();
+}
+
+image_cache& runtime::images()
+{
+    require_owner_thread();
+    return impl_->images;
 }
 
 runtime* runtime::current()
@@ -210,6 +225,40 @@ runtime_step_result runtime::advance(std::chrono::nanoseconds delta)
         impl_->clock_ms += bounded_delta;
     }
 
+    for (auto& task : impl_->completions->take())
+    {
+        detail::run_deferred_work(*task);
+        task->finished.store(true, std::memory_order_release);
+        --impl_->pending_tasks;
+        if (task->cancelled.load(std::memory_order_acquire))
+        {
+            continue;
+        }
+        if (task->error)
+        {
+            try
+            {
+                std::rethrow_exception(task->error);
+            }
+            catch (const std::exception& failure)
+            {
+                report_diagnostic(
+                    {diagnostic_category::resources,
+                     std::string{"Background task failed: "} + failure.what()});
+            }
+            catch (...)
+            {
+                report_diagnostic({diagnostic_category::resources,
+                                   "Background task failed."});
+            }
+            continue;
+        }
+        if (task->completion)
+        {
+            task->completion();
+        }
+    }
+
     for (;;)
     {
         auto next = std::min_element(
@@ -254,6 +303,12 @@ runtime_step_result runtime::state() const
     require_owner_thread();
     runtime_step_result result;
     result.continuous_frames = continuous_frames_requested();
+    if (!impl_->completions->empty() ||
+        (!detail::background_threads_available() && impl_->pending_tasks))
+    {
+        result.next_timer = std::chrono::milliseconds{0};
+        return result;
+    }
     if (!impl_->timers.empty())
     {
         const auto next = std::min_element(
@@ -272,6 +327,49 @@ runtime_step_result runtime::state() const
                         std::numeric_limits<std::int64_t>::max())))};
     }
     return result;
+}
+
+task_handle runtime::run_in_background(
+    std::function<void(const task_cancellation&)> work,
+    std::function<void()> completion)
+{
+    require_owner_thread();
+    auto task = std::make_shared<detail::background_task_state>();
+    task->work = std::move(work);
+    task->completion = std::move(completion);
+    ++impl_->pending_tasks;
+    detail::submit_background_task(task, impl_->completions);
+    if (!detail::background_threads_available())
+    {
+        notify_wake();
+    }
+    return task_handle{std::move(task)};
+}
+
+std::size_t runtime::pending_background_tasks() const
+{
+    require_owner_thread();
+    return impl_->pending_tasks;
+}
+
+void runtime::set_background_wake(std::function<void()> wake)
+{
+    require_owner_thread();
+    impl_->completions->set_wake(std::move(wake));
+}
+
+void task_handle::cancel()
+{
+    if (state_)
+    {
+        state_->cancelled.store(true, std::memory_order_release);
+    }
+}
+
+bool task_handle::pending() const
+{
+    return state_ && !state_->finished.load(std::memory_order_acquire) &&
+           !state_->cancelled.load(std::memory_order_acquire);
 }
 
 continuous_render_token runtime::request_continuous_frames()

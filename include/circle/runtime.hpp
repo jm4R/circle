@@ -2,13 +2,17 @@
 
 #include <circle/export.hpp>
 
+#include <circle/background_task.hpp>
 #include <circle/fwd.hpp>
+#include <circle/image_cache.hpp>
 #include <circle/reactive/ptr.hpp>
 #include <circle/reactive/signal.hpp>
 #include <circle/utils/font_database.hpp>
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 
@@ -71,6 +75,8 @@ public:
 
     font_database& fonts();
     const font_database& fonts() const;
+    // Decoded images shared by this runtime's Image items.
+    circle::image_cache& images();
 
     void install_animation_driver(std::unique_ptr<animation_driver> driver);
     circle::animation_driver& animation_driver();
@@ -82,6 +88,21 @@ public:
 
     continuous_render_token request_continuous_frames();
     bool continuous_frames_requested() const;
+
+    // Runs `work` on a shared worker thread, then `completion` on this
+    // runtime's owner thread during advance(). Work must not touch items,
+    // properties or other owner-thread state; pass results through captured
+    // shared state. Without threads (single-threaded WebAssembly) the work
+    // runs on the owner thread during the next advance(). A runtime that is
+    // destroyed first never runs pending completions.
+    task_handle
+        run_in_background(std::function<void(const task_cancellation&)> work,
+                          std::function<void()> completion);
+    std::size_t pending_background_tasks() const;
+    // Called from worker threads when a completion is ready, so a host
+    // blocked waiting for events can wake and call advance(). application
+    // installs one; embedded hosts that sleep should too.
+    void set_background_wake(std::function<void()> wake);
 
     signal<> wake_requested;
     signal<bool> continuous_render_changed;

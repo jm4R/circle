@@ -63,6 +63,8 @@ add_library(circle-core-objects OBJECT
     drop_shadow.cpp
     controls/group_box.cpp
     image.cpp
+    image_cache.cpp
+    private/image_decode.hpp
     inner_shadow.cpp
     item.cpp
     layout.cpp
@@ -80,6 +82,8 @@ add_library(circle-core-objects OBJECT
     private/control_paint.cpp
     private/text_layout.cpp
     private/text_shaping.cpp
+    private/background_tasks.hpp
+    private/background_tasks.cpp
     private/text_shaping.hpp
     private/font_fallback.hpp
     controls/private/spin_box_control.cpp
@@ -195,10 +199,12 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/focus_scope.hpp
     ${circle_include_dir}/diagnostics.hpp
     ${circle_include_dir}/accessibility.hpp
+    ${circle_include_dir}/background_task.hpp
     ${circle_include_dir}/glow.hpp
     ${circle_include_dir}/drop_shadow.hpp
     ${circle_include_dir}/controls/group_box.hpp
     ${circle_include_dir}/image.hpp
+    ${circle_include_dir}/image_cache.hpp
     ${circle_include_dir}/inner_shadow.hpp
     ${circle_include_dir}/item.hpp
     ${circle_include_dir}/layout.hpp

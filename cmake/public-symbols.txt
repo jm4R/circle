@@ -54,6 +54,7 @@ type circle::grid_layout
 type circle::group_box
 type circle::handler_point
 type circle::image
+type circle::image_cache
 type circle::inner_shadow
 type circle::int_validator
 type circle::item
@@ -111,6 +112,8 @@ type circle::switch_control
 type circle::tab_bar
 type circle::tab_button
 type circle::tap_handler
+type circle::task_cancellation
+type circle::task_handle
 type circle::text_area
 type circle::text_edit
 type circle::text_field
