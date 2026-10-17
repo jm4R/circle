@@ -1,5 +1,6 @@
 #include <catch2/catch.hpp>
 #include <circle/animation_driver.hpp>
+#include <circle/color_animation.hpp>
 #include <circle/number_animation.hpp>
 #include <circle/parallel_animation.hpp>
 #include <circle/runtime.hpp>
@@ -361,4 +362,57 @@ TEST_CASE(
     host.advance(std::chrono::milliseconds{50});
     REQUIRE(*target == 200);
     REQUIRE_FALSE(animation.running);
+}
+
+TEST_CASE("ColorAnimation interpolates channels from the current value",
+          "[animation-group]")
+{
+    runtime host;
+    property<color> fill{color{0, 0, 0, 255}};
+    color_animation fade{fill};
+    fade.to = color{200, 100, 0, 55};
+    fade.duration = 100;
+    int finished = 0;
+    fade.finished += [&] { ++finished; };
+    fade.start();
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE(*fill == color{100, 50, 0, 155});
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE(*fill == color{200, 100, 0, 55});
+    REQUIRE(finished == 1);
+
+    fade.from = color{0, 0, 0, 0};
+    fade.to = color{0, 0, 200, 255};
+    fade.start();
+    host.advance(std::chrono::milliseconds{25});
+    REQUIRE(*fill == color{0, 0, 50, 64});
+    fade.stop();
+    host.advance(std::chrono::milliseconds{100});
+    REQUIRE(*fill == color{0, 0, 50, 64});
+}
+
+TEST_CASE("PauseAnimation delays the next sequential step", "[animation-group]")
+{
+    runtime host;
+    property<unit> x{0};
+    property<color> fill{color{255, 255, 255}};
+    sequential_animation steps;
+    auto move = steps.add<number_animation>(x);
+    move->to = 10;
+    move->duration = 50;
+    auto wait = steps.add<pause_animation>();
+    wait->duration = 100;
+    auto tint = steps.add<color_animation>(fill);
+    tint->to = color{0, 0, 0};
+    tint->duration = 50;
+    steps.start();
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE(*x == 10);
+    host.advance(std::chrono::milliseconds{99});
+    REQUIRE(*fill == color{255, 255, 255});
+    host.advance(std::chrono::milliseconds{26});
+    REQUIRE(fill->r == 128);
+    host.advance(std::chrono::milliseconds{25});
+    REQUIRE(*fill == color{0, 0, 0});
+    REQUIRE_FALSE(steps.running);
 }

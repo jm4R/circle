@@ -4,6 +4,9 @@
 #include <circle/list_model.hpp>
 #include <circle/repeater.hpp>
 #include <circle/row.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
+#include <circle/transition.hpp>
 
 #include <catch2/catch.hpp>
 
@@ -414,4 +417,41 @@ TEST_CASE("Right-to-left positioners mirror placement")
     REQUIRE(*cells->children()[0]->x == 40);
     REQUIRE(*cells->children()[1]->x == 0);
     REQUIRE(*cells->children()[2]->x == 20);
+}
+
+TEST_CASE("Positioners animate populated, added and moved children")
+{
+    runtime host;
+    scene view{400, 100};
+    auto line = view.content_item->add<row>();
+    line->spacing = 10;
+    auto fade_in = make_ptr<transition>();
+    fade_in->animate(&item::opacity, 0, 1, 100);
+    auto slide = make_ptr<transition>();
+    slide->animate(&item::x, {}, {}, 100);
+    line->populate_transition = fade_in;
+    line->add_transition = fade_in;
+    line->move_transition = slide;
+
+    auto first = line->add<item>();
+    first->width = 20;
+    first->height = 10;
+    line->polish_tree();
+    REQUIRE(*first->opacity == 0);
+    host.advance(std::chrono::milliseconds{100});
+    REQUIRE(*first->opacity == 1);
+
+    auto inserted = make_ptr<item>();
+    inserted->width = 30;
+    inserted->height = 10;
+    line->insert(inserted, 0);
+    line->polish_tree();
+    REQUIRE(*inserted->opacity == 0);
+    // The first child slides from 0 towards its new place at 40.
+    REQUIRE(*first->x == Approx(0));
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE(*first->x == Approx(20));
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE(*first->x == Approx(40));
+    REQUIRE(*inserted->opacity == 1);
 }

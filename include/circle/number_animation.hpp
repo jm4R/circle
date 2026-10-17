@@ -36,6 +36,8 @@ public:
 private:
     friend class behavior;
     friend class transition;
+    friend class color_animation;
+    friend class pause_animation;
     struct state;
     std::shared_ptr<state> state_;
     void set_output(std::function<void(unit)> output);

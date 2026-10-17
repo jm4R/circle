@@ -1,5 +1,7 @@
 #include <circle/positioner.hpp>
 
+#include <algorithm>
+
 namespace circle {
 
 positioner::positioner()
@@ -48,6 +50,57 @@ void positioner::place_horizontally(item& child, unit x)
     }
 }
 
+void positioner::run_transitions(
+    const std::vector<std::pair<item_ptr, rect>>& before)
+{
+    std::vector<child_state> current;
+    const bool populating = !populated_;
+    populated_ = true;
+    for (auto child : children())
+    {
+        if (!child || !child->visible)
+        {
+            continue;
+        }
+        const auto known =
+            std::find_if(positioned_.begin(), positioned_.end(),
+                         [&child](const child_state& state) {
+                             return state.child.get() == child.get();
+                         });
+        child_state state{child, {}};
+        if (known != positioned_.end())
+        {
+            state.playback = std::move(known->playback);
+        }
+        const auto previous = std::find_if(
+            before.begin(), before.end(), [&child](const auto& entry) {
+                return entry.first.get() == child.get();
+            });
+        tracking_ptr<transition> spec;
+        std::optional<rect> origin;
+        if (known == positioned_.end())
+        {
+            spec = populating ? *populate_transition : *add_transition;
+        }
+        else if (previous != before.end() && (previous->second.x != *child->x ||
+                                              previous->second.y != *child->y))
+        {
+            spec = *move_transition;
+            origin = previous->second;
+        }
+        if (spec && *spec->enabled && scene())
+        {
+            if (state.playback)
+            {
+                state.playback->stop();
+            }
+            state.playback = spec->run(*child, {}, origin);
+        }
+        current.push_back(std::move(state));
+    }
+    positioned_ = std::move(current);
+}
+
 void positioner::force_layout()
 {
     ensure_polished();
@@ -55,10 +108,20 @@ void positioner::force_layout()
 
 void positioner::polish()
 {
+    std::vector<std::pair<item_ptr, rect>> before;
+    for (const auto& child : children())
+    {
+        if (child && child->visible)
+        {
+            before.emplace_back(child, rect{*child->x, *child->y, *child->width,
+                                            *child->height});
+        }
+    }
     repositioning_ = true;
     content_width_.reset();
     reposition();
     repositioning_ = false;
+    run_transitions(before);
 
     // Outside the guard on purpose: growing changes our own size, and children
     // anchored to us legitimately need another pass because of it.

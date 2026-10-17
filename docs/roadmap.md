@@ -32,8 +32,8 @@ second implementation log.
 | --- | --- |
 | Existing visual APIs | MouseEvent flags and full MouseArea filtering/propagation; image network sources/sourceSize/mipmap; shaped/rich text; editor overwrite mode and cursor delegates. |
 | Existing control APIs | Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; DialogButtonBox alignment/position/platform layout. |
-| Existing view/window APIs | ListView sections, headers/footers, variable cells and broader transitions; StackView targeted navigation/attached state/transitions; positioner alignment/transitions, LayoutMirroring and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
-| Missing components | A richer input-method abstraction, AnchorAnimation and further value interpolators such as ColorAnimation. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
+| Existing view/window APIs | ListView sections, headers/footers, variable cells and broader transitions; StackView targeted navigation/attached state; positioner alignment, LayoutMirroring and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
+| Missing components | A richer input-method abstraction, AnchorAnimation and further value interpolators (vector/rotation). Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
 | Missing mechanisms | Desktop accessibility adapters, KeyNavigation/attached Keys priority, localization catalogs, ICU word boundaries, bidi alignment/mirroring, multi-pointer routing, binding-loop detection and broader host/platform services. |
 | Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |
 
@@ -345,19 +345,17 @@ helpers or provisional public APIs.
 1. Common native `animation` playback, owned groups, runtime clock, cancellation
    and natural completion are implemented. Extend direction/pause/current-time
    semantics only when needed, without replacing the ownership contract.
-2. Sequential/parallel groups and typed immediate PropertyAction are implemented.
-   Pause steps and interpolated color animations remain future extensions.
-   Scale/opacity deliberately use number_animation, not separate render-thread
-   Animator types.
+2. **Implemented:** sequential/parallel groups, typed immediate PropertyAction,
+   `pause_animation` steps and `color_animation`. Scale/opacity deliberately use
+   number_animation, not separate render-thread Animator types.
 3. Current state-dependent UI values deliberately use explicit bindings, not
    a State/PropertyChanges interpreter. Automatic change restoration, anchor
    rollback and state-matching transitions are not planned as a requirement of
    this delivery. Document where the native idiom differs instead of claiming
    full QML state semantics.
-4. Native typed numeric Popup/ListView transitions already exist, but do not
-   provide state matching. The common animation-group lifecycle now exists;
-   extend that foundation to positioners, stack navigation and controls after the general
-   ownership model is covered by destruction and reentrancy tests.
+4. **Implemented:** native typed transitions now also drive StackView
+   push/pop/replace enter/exit and positioner populate/add/move. They still do
+   not provide state matching; control-internal transitions stay style code.
 
 Exit criterion: native animation composition can be interrupted safely without
 leaking registrations; state-dependent values stay declarative through bindings.

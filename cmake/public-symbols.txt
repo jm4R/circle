@@ -15,6 +15,7 @@ type circle::button
 type circle::button_group
 type circle::button_group_attached
 type circle::check_box
+type circle::color_animation
 type circle::column
 type circle::column_layout
 type circle::combo_box
@@ -75,6 +76,7 @@ type circle::object
 type circle::opacity_mask
 type circle::parallel_animation
 type circle::password_field
+type circle::pause_animation
 type circle::pointer_handler
 type circle::popup
 type circle::positioner

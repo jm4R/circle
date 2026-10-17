@@ -1,5 +1,8 @@
-#include <circle/rectangle.hpp>
 #include <circle/controls/stack_view.hpp>
+#include <circle/rectangle.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
+#include <circle/transition.hpp>
 
 #include <catch2/catch.hpp>
 
@@ -168,4 +171,60 @@ TEST_CASE("stack view transfers focus between current pages")
     REQUIRE(popped);
     REQUIRE_FALSE(popped->focus);
     REQUIRE(first_ref->focus);
+}
+
+TEST_CASE("stack view runs push, pop and replace transitions")
+{
+    runtime host;
+    scene view{200, 100};
+    auto stack = view.content_item->add<stack_view>();
+    stack->width = 200;
+    stack->height = 100;
+    auto slide_in = make_ptr<transition>();
+    slide_in->animate(&item::x, 200, 0, 100);
+    auto slide_out = make_ptr<transition>();
+    slide_out->animate(&item::x, 0, -200, 100);
+    stack->push_enter = slide_in;
+    stack->push_exit = slide_out;
+    stack->pop_exit = slide_in;
+    stack->replace_exit = slide_out;
+
+    auto first = stack->push<rectangle>();
+    REQUIRE_FALSE(*stack->busy);
+    auto second = stack->push<rectangle>();
+    REQUIRE(*stack->busy);
+    REQUIRE(*first->visible);
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE(*second->x == Approx(100));
+    REQUIRE(*first->x == Approx(-100));
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE_FALSE(*stack->busy);
+    REQUIRE_FALSE(*first->visible);
+    REQUIRE(*second->x == Approx(0));
+
+    auto popped = stack->pop();
+    REQUIRE(popped.get() == second.get());
+    REQUIRE(popped->parent == stack.get());
+    REQUIRE(*first->visible);
+    REQUIRE(*stack->busy);
+    host.advance(std::chrono::milliseconds{100});
+    REQUIRE_FALSE(popped->parent);
+    REQUIRE_FALSE(*stack->busy);
+
+    auto third = make_ptr<rectangle>();
+    item_ptr replaced{first};
+    stack->replace(std::move(third));
+    REQUIRE(replaced);
+    REQUIRE(*stack->busy);
+    host.advance(std::chrono::milliseconds{100});
+    REQUIRE_FALSE(replaced);
+    REQUIRE_FALSE(*stack->busy);
+
+    // A new operation finishes transitions still running.
+    stack->push<rectangle>();
+    REQUIRE(*stack->busy);
+    stack->push<rectangle>();
+    REQUIRE(*stack->depth == 3);
+    host.advance(std::chrono::milliseconds{100});
+    REQUIRE_FALSE(*stack->busy);
 }

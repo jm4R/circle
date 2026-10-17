@@ -846,6 +846,23 @@ emit finished; natural completion does. Runtime and driver must outlive playback
 Use NumberAnimation on scale/opacity just as on other numeric properties.
 Intermediate values are observable on the owner thread.
 
+### ColorAnimation and PauseAnimation
+
+`color_animation` interpolates a `property<color>` channel by channel (sRGB,
+alpha included) through `easing`; an unset `from` starts at the current value.
+`pause_animation` only waits `duration` milliseconds, which is useful inside a
+sequential group:
+
+```cpp
+#include <circle/color_animation.hpp>
+
+auto steps = circle::make_ptr<circle::sequential_animation>();
+steps->add<circle::pause_animation>()->duration = 200;
+auto fade = steps->add<circle::color_animation>(panel->color);
+fade->to = circle::color{0x2060c0};
+steps->start();
+```
+
 ### PropertyAction
 
 `property_action<T>` assigns an arbitrary typed property immediately when its
@@ -899,11 +916,12 @@ publication or finished; the controlled property may die before the object stori
 Behavior. Callbacks may retarget, stop or destroy playback without stale samples
 or completion events. New driver registrations first advance on the next tick.
 
-### Popup and ListView transitions
+### Popup, ListView, StackView and positioner transitions
 
 `transition` is a typed numeric specification, separate from animation groups.
-Retain its owner while assigned to Popup enter/exit or ListView add_transition/
-displaced. For example, `transition::animate(&item::opacity, 0.f, 1.f, 150)`
+Retain its owner while assigned to Popup enter/exit, ListView add_transition/
+displaced, StackView push/pop/replace enter/exit or positioner
+populate/add/move transitions. For example, `transition::animate(&item::opacity, 0.f, 1.f, 150)`
 adds a specification; multiple specifications play in parallel.
 
 Transitions preserve bindings. Opacity and scale are temporary and restore their
@@ -912,6 +930,21 @@ retain endpoints unless a newer value was requested. Transitions temporarily tak
 precedence over Behavior and release it afterwards, even if Behavior was detached
 or removed mid-playback. ListView geometry changes retarget active playback from
 current delegate positions. This is not a general state/transition engine.
+
+StackView runs `push_enter`/`push_exit`, `pop_enter`/`pop_exit` and
+`replace_enter`/`replace_exit`; the outgoing page stays visible (a popped page
+stays attached even though `pop()` already returned it) until its exit
+finishes, `busy` is true meanwhile, and a new operation finishes running
+transitions first. Row, Column, Grid and Flow run `populate_transition` for the
+children present at their first positioning, `add_transition` for later
+children and `move_transition` from the previous position of children that
+moved:
+
+```cpp
+auto slide = circle::make_ptr<circle::transition>();
+slide->animate(&circle::item::x, {}, {}, 150, circle::easing::out_cubic);
+row->move_transition = slide;   // keep `slide` alive
+```
 
 ## Layers, effects and shaders
 

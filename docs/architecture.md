@@ -244,6 +244,13 @@ the default handler writes to stderr. Tests replace the handler to assert on
 messages.
 
 Positioner is deferred policy over anchors, not a second constraint solver.
+Positioner transitions compare each visible child's geometry before and after
+reposition() and run the transition from the previous rectangle; transition
+playback intercepts the anchor-driven assignments until it finishes, so anchors
+and transitions do not fight. Playbacks are kept per child and restarted on
+the next move. StackView keeps exiting pages in running_ (owning a replaced
+page) until their exit transition finishes.
+
 Right-to-left Row/Grid/Flow anchor children to the positioner's right edge via
 place_horizontally() and report their content width explicitly
 (set_content_width()), because the children's extent then depends on the

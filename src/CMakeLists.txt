@@ -48,6 +48,7 @@ add_library(circle-core-objects OBJECT
     column.cpp
     controls/combo_box.cpp
     number_animation.cpp
+    color_animation.cpp
     transition.cpp
     event.cpp
     font.cpp
@@ -190,6 +191,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/flickable.hpp
     ${circle_include_dir}/font.hpp
     ${circle_include_dir}/number_animation.hpp
+    ${circle_include_dir}/color_animation.hpp
     ${circle_include_dir}/transition.hpp
     ${circle_include_dir}/fwd.hpp
     ${circle_include_dir}/gradient.hpp

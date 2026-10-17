@@ -3,8 +3,11 @@
 #include <circle/export.hpp>
 
 #include <circle/item.hpp>
+#include <circle/transition.hpp>
 
+#include <memory>
 #include <optional>
+#include <vector>
 
 namespace circle {
 
@@ -30,6 +33,12 @@ public: /*properties*/
     // Row, Grid and Flow place children from the right edge when
     // right_to_left; Column ignores it, as in QML.
     property<layout_direction_t> layout_direction{left_to_right};
+    // Observed transitions, as QML populate/add/move: populate for children
+    // present at the first positioning, add for later children, move for
+    // children whose position changes. Keep the transition owners alive.
+    property<tracking_ptr<transition>> populate_transition;
+    property<tracking_ptr<transition>> add_transition;
+    property<tracking_ptr<transition>> move_transition;
 
 public: /*signals*/
     signal<> positioning_complete;
@@ -56,7 +65,17 @@ protected:
     void set_content_width(unit width) { content_width_ = width; }
 
 private:
+    struct child_state
+    {
+        item_ptr child;
+        std::shared_ptr<transition_playback> playback;
+    };
+
+    void run_transitions(const std::vector<std::pair<item_ptr, rect>>& before);
+
     std::optional<unit> content_width_;
+    std::vector<child_state> positioned_;
+    bool populated_{false};
     bool repositioning_{false};
 };
 

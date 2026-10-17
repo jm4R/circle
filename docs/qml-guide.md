@@ -193,9 +193,9 @@ strings remain English until a library localization mechanism exists.
 | TextEdit | `text_edit` | **partial**: plain-text multi-line editing shares the TextInput editing model and adds the four wrap modes, tab stops, line navigation, `line_count`, `select_by_keyboard` and `append()`; rich text, `text_margin`, overwrite mode, cursor delegates and `TextEdit.flickable` do not exist. |
 | MouseArea | `mouse_area` | **partial**: press/click/release/hold/double-click/motion payloads, wheel, cancellation and the drag group exist; accepted-button masks and the full QML propagation/hover API remain incomplete. |
 | Flickable | `flickable` | **partial**: scrolling and clipping exist; bounds behavior, velocity/flick physics and transform-correct deltas remain gaps. |
-| Row, Column | `row`, `column` | **partial**: basic positioning and Row `layout_direction` work; zero-sized children still enter the spacing chain, and transitions plus `effectiveLayoutDirection`/LayoutMirroring are missing. |
-| Grid | `grid` | **partial**: Qt 6 row/column flow, spacing, geometry behavior and `layout_direction` exist; alignment and positioner transitions remain. |
-| Flow | `flow` | **partial**: Qt 6 flow direction, wrapping, spacing, padding and `layout_direction` exist; positioner transitions remain. |
+| Row, Column | `row`, `column` | **partial**: basic positioning, Row `layout_direction` and populate/add/move transitions work; zero-sized children still enter the spacing chain, and `effectiveLayoutDirection`/LayoutMirroring are missing. |
+| Grid | `grid` | **partial**: Qt 6 row/column flow, spacing, geometry behavior, `layout_direction` and populate/add/move transitions exist; alignment remains. |
+| Flow | `flow` | **partial**: Qt 6 flow direction, wrapping, spacing, padding, `layout_direction` and populate/add/move transitions exist. |
 | Repeater | `repeater<T>` / `CHILDREN` | **ready** as a typed native equivalent. |
 | Loader | `loader`, or `ptr<item>` and ordinary C++ control flow | **partial**: the added native factory adapter owns/replaces items, exposes status/progress and defers asynchronous creation to polish. No QML URL loading, interpreter or worker-thread incubation; a wrapper is not required for native dynamic construction. |
 | Timer | `timer` | **ready**: interval, repeat, triggered_on_start, writable `running`, start/stop/restart and restart on interval/repeat change. |
@@ -212,6 +212,7 @@ strings remain English until a library localization mechanism exists.
 | Easing | `easing_curve`, `easing` | **ready** for current number animation curves. |
 | Animation, NumberAnimation | `animation`, `number_animation` | **partial**: common playback/ownership interface and numeric animation exist; paused/direction/current-time and general property lookup are not supplied. |
 | Behavior | `object::behavior_on()` / `behavior` | **ready** for numeric `property<unit>` changes and bindings with an owned `number_animation`; arbitrary property types/animation groups are not supported. |
+| ColorAnimation, PauseAnimation | `color_animation`, `pause_animation` | **ready**: sRGB channel interpolation with easing and an optional `from`, and timed pauses; both compose in groups. |
 | SequentialAnimation, ParallelAnimation | `sequential_animation`, `parallel_animation` | **ready** for native owned/nested groups, loops, cancellation and time propagation; see the [animation guide](user-guide.md#numeric-and-grouped-playback) for the implemented subset. |
 | PropertyAction | `property_action<T>` | **ready** for immediate typed assignments in groups or standalone. |
 | AnchorAnimation | none | **missing**; outside the current implemented animation subset. |
@@ -240,7 +241,7 @@ strings remain English until a library localization mechanism exists.
 | Overlay | `window::overlay` | **ready** as the native per-window overlay target; no attached singleton wrapper. |
 | Container | `container` | **partial**: `count`, `current_index`, `current_item`, add/insert/move/remove/take, `item_at`, increment/decrement exist with explicit owned-versus-observed entries; `contentModel`/`contentData`/`contentItem` are not exposed. |
 | TabBar | `tab_bar` | **partial**: a `container` with `position` (header/footer) and `spacing`; `add_tab()`/`tab_at()` are convenience helpers. Attached TabBar.index/tabBar/position metadata and content width/height are missing. |
-| StackView | `stack_view` | **partial**: native owned push/pop/replace/clear/get, current item, depth, empty state and focus transfer exist; targeted navigation, attached metadata and transitions are missing. |
+| StackView | `stack_view` | **partial**: native owned push/pop/replace/clear/get, current item, depth, empty state, focus transfer and push/pop/replace enter/exit transitions with `busy` exist; targeted navigation and attached metadata are missing. |
 
 ### QtQuick.Layouts
 
