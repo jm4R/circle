@@ -388,7 +388,7 @@ partial compatibility.
 | Models and views | `list_model<T>`, `vector_model<T>`, `repeater<T>`, `list_view<T>` |
 | Dynamic content | `component`, `loader`, `stack_view` |
 | Scrolling | `flickable`, `scroll_area`, `scroll_bar`, `scroll_indicator` |
-| Buttons | `abstract_button`, `button`, `check_box`, `radio_button`, `switch_control` |
+| Buttons | `abstract_button`, `button`, `check_box`, `radio_button`, `switch_control`, `button_group` |
 | Value controls | `slider`, `progress_bar`, `spin_box`, `double_spin_box`, `combo_box` |
 | Containers | `group_box`, `tab_bar`, `tab_button`, `separator` |
 | Overlays | `popup`, `menu`, `menu_item`, `tool_tip`, `dialog`, `dialog_button_box` |
@@ -564,8 +564,23 @@ A release outside cancels. AbstractButton exposes text, checkable, checked,
 clicked, toggled, released, canceled and press_and_hold; toggled has no payload
 and is user-interaction-only. Observe pressed through its property's signal.
 Button adds flat/highlighted; CheckBox and Switch are checkable by default.
-RadioButton never toggles itself off and clears sibling radio buttons in its
-group. Explicit cross-parent ButtonGroup is not available.
+RadioButton never toggles itself off and is `auto_exclusive`: checking it
+unchecks auto-exclusive siblings that are not in a ButtonGroup. A
+`button_group` makes buttons under different parents exclusive (or, with
+`exclusive = false`, reports a tristate `check_state`). It observes buttons and
+never owns them; keep the group alive while it is assigned:
+
+```cpp
+#include <circle/controls/button_group.hpp>
+
+auto choices = view.content_item->add<circle::button_group>();
+first->attached<circle::button_group_attached>().group = choices;
+choices->add_button(*second); // equivalent imperative form
+choices->clicked += [](circle::abstract_button& b) { /* ... */ };
+```
+
+`checked_button` follows the checked member; assigning a member checks it and
+assigning null in an exclusive group clears the selection.
 
 Slider and ProgressBar support from/to/value, including reversed ranges.
 Slider has step_size and user-only moved. ProgressBar supports determinate and

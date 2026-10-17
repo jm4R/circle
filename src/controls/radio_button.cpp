@@ -16,16 +16,14 @@ namespace circle {
 radio_button::radio_button()
 {
     checkable = true;
+    auto_exclusive = true;
     auto animation = make_ptr<number_animation>();
     animation->easing = easing::out_cubic;
     indicator_behavior_ =
         &behavior_on(indicator_progress_, std::move(animation));
     update_motion();
-    checked.value_changed() += [this](bool value) {
-        indicator_progress_ = value ? 1 : 0;
-        if (value)
-            enforce_exclusive();
-    };
+    checked.value_changed() +=
+        [this](bool value) { indicator_progress_ = value ? 1 : 0; };
     redraw_on(indicator_progress_);
     update_implicit_size();
 }
@@ -49,20 +47,6 @@ void radio_button::on_theme_changed()
 bool radio_button::next_check_state() const
 {
     return true;
-}
-
-void radio_button::enforce_exclusive()
-{
-    if (updating_group_ || !parent)
-        return;
-    updating_group_ = true;
-    for (auto& sibling : parent->children())
-    {
-        auto* radio = sibling ? dynamic_cast<radio_button*>(sibling.get()) : nullptr;
-        if (radio && radio != this && *radio->group == *group && radio->checked)
-            radio->checked = false;
-    }
-    updating_group_ = false;
 }
 
 void radio_button::update_implicit_size()

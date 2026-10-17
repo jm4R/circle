@@ -9,7 +9,16 @@
 
 namespace circle {
 
+class button_group;
 class timer;
+
+// Qt::CheckState.
+enum class check_state
+{
+    unchecked,
+    partially_checked,
+    checked
+};
 
 class CIRCLE_API abstract_button : public control
 {
@@ -17,6 +26,9 @@ public: /*properties*/
     property<std::string> text;
     property<bool> checkable{false};
     property<bool> checked{false};
+    // Checkable auto-exclusive buttons sharing a parent and no button_group
+    // behave as one exclusive group.
+    property<bool> auto_exclusive{false};
 
 public: /*signals*/
     signal<> clicked;
@@ -36,9 +48,15 @@ protected:
     void activate();
 
 private:
+    friend class button_group;
+    friend class button_group_attached;
     void start_hold_timer();
     void stop_hold_timer();
+    bool keeps_checked_on_click() const;
+    void uncheck_auto_exclusive_siblings();
+    void leave_button_group();
     ptr<timer> hold_timer_;
+    tracking_ptr<button_group> group_;
     bool held_{};
 };
 

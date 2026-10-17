@@ -154,11 +154,9 @@ COMPONENT(column_layout, buttons_page)
                 disabled->enabled = false;
                 auto first = content->add<radio_button>();
                 first->text = "First radio choice";
-                first->group = "gallery-choice";
                 first->checked = true;
                 auto second = content->add<radio_button>();
                 second->text = "Second radio choice";
-                second->group = "gallery-choice";
             }
             CHILD(group_box, switches)
             {

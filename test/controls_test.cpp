@@ -242,13 +242,13 @@ TEST_CASE("toggled reports interactive checked changes only")
     REQUIRE(toggles == 1);
 }
 
-TEST_CASE("radio buttons are exclusive among sibling group members")
+TEST_CASE("radio buttons are auto-exclusive among siblings")
 {
     auto parent = make_ptr<item>();
     auto first = make_ptr<driven<radio_button>>();
     auto second = make_ptr<driven<radio_button>>();
     auto separate = make_ptr<driven<radio_button>>();
-    separate->group = "other";
+    separate->auto_exclusive = false;
     parent->add(first);
     parent->add(second);
     parent->add(separate);

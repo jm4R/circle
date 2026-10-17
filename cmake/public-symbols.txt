@@ -10,6 +10,8 @@ type circle::attached_object
 type circle::behavior
 type circle::border_image
 type circle::button
+type circle::button_group
+type circle::button_group_attached
 type circle::check_box
 type circle::column
 type circle::column_layout

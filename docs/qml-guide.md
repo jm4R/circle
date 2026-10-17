@@ -82,7 +82,7 @@ popup and ListView instances, not a state/PropertyChanges system.
 
 PasswordField, the generic Separator and floating-point DoubleSpinBox are native
 extensions rather than Qt Quick Controls types. Positioned tooltip helpers,
-TabBar.activated(index), MenuItem.shortcut and radio group strings are provisional
+TabBar.activated(index) and MenuItem.shortcut are provisional
 helpers. Native borderless/system-move helpers do not implement Window.flags.
 
 Do not remove useful provisional APIs before their replacements exist.
@@ -227,7 +227,8 @@ strings remain English until a library localization mechanism exists.
 | QML type | Circle equivalent | Status and important gap |
 |---|---|---|
 | Control | `control` | **partial**: theme, read-only interaction state, active-focus visuals and `focus_policy` (wheel focus behaves as strong focus) exist; replaceable-subcontrol contracts remain incomplete. |
-| AbstractButton, Button | `abstract_button`, `button` | **partial**: release/cancel/hold signals and inherited `focus_reason` exist; full button-group and remaining control contracts are not complete. |
+| AbstractButton, Button | `abstract_button`, `button` | **partial**: release/cancel/hold signals, `auto_exclusive`, ButtonGroup membership and inherited `focus_reason` exist; icon, display and action contracts are not complete. |
+| ButtonGroup | `button_group`, `item::attached<button_group_attached>()` | **ready**: exclusive/non-exclusive groups across parents, writable `checked_button`, read-only `check_state`, `clicked(button)`, `add_button`/`remove_button` and attached `group`. The `buttons` list is a method plus `buttons_changed`, not an assignable list property. |
 | Label | `label` | **ready** for the supported text and themed-label subset, including the `text` property. |
 | Popup | `popup` | **partial**: overlay, modality, focus-scope behavior with active-focus restoration, close policy, dim and numeric enter/exit transitions exist. |
 | Dialog, DialogButtonBox | `dialog`, `dialog_button_box` | **partial**: standard buttons/roles, result codes and replaceable header/footer/content exist; the full button-box Container API does not. |
@@ -282,7 +283,7 @@ strings remain English until a library localization mechanism exists.
 | QML type/mechanism | Circle equivalent | Remaining limit |
 | --- | --- | --- |
 | CheckBox | check_box | No check_state/tristate/next_check_state. |
-| RadioButton / ButtonGroup | radio_button with sibling/string grouping | No cross-parent ButtonGroup or full auto_exclusive model. |
+| RadioButton | radio_button (`auto_exclusive` by default) | Complete for sibling exclusivity and ButtonGroup membership. |
 | Switch | switch_control | No thumb dragging or full read-only position API. |
 | Slider | slider | No full live/snap/visual-position API. |
 | ComboBox | combo_box | String-vector model; no editable/model-role/highlight surface. |

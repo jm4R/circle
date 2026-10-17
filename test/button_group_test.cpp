@@ -1,0 +1,154 @@
+#include <circle/controls/button_group.hpp>
+#include <circle/controls/check_box.hpp>
+#include <circle/controls/radio_button.hpp>
+#include <circle/diagnostics.hpp>
+
+#include <catch2/catch.hpp>
+
+#include <vector>
+
+using namespace circle;
+
+namespace {
+
+template <typename T>
+class clickable : public T
+{
+public:
+    clickable()
+    {
+        this->width = 100;
+        this->height = 24;
+    }
+
+    void click()
+    {
+        send(pointer_event_type::press);
+        send(pointer_event_type::release);
+    }
+
+private:
+    void send(pointer_event_type type)
+    {
+        event ev;
+        ev.type = event_type::pointer;
+        ev.pointer.type = type;
+        ev.pointer.position = {5, 5};
+        ev.pointer.button = mouse_button::left;
+        ev.pointer.buttons = type == pointer_event_type::release
+                                 ? mouse_buttons::none
+                                 : mouse_buttons::left;
+        this->on_event(ev);
+    }
+};
+
+} // namespace
+
+TEST_CASE("Exclusive button groups span parents and track the checked button")
+{
+    auto group_owner = make_ptr<button_group>();
+    auto& group = *group_owner;
+    auto first_parent = make_ptr<item>();
+    auto second_parent = make_ptr<item>();
+    auto first = make_ptr<clickable<check_box>>();
+    auto second = make_ptr<clickable<check_box>>();
+    first_parent->add(first);
+    second_parent->add(second);
+    group.add_button(*first);
+    first->attached<button_group_attached>().group =
+        tracking_ptr<button_group>{};
+    second->attached<button_group_attached>().group =
+        tracking_ptr<button_group>{group_owner};
+    group.add_button(*first);
+    REQUIRE(group.buttons().size() == 2);
+
+    std::vector<abstract_button*> clicked;
+    group.clicked += [&](abstract_button& button) {
+        clicked.push_back(&button);
+    };
+
+    first->click();
+    REQUIRE(*first->checked);
+    REQUIRE(group.checked_button->get() == first.get());
+    second->click();
+    REQUIRE_FALSE(*first->checked);
+    REQUIRE(*second->checked);
+    REQUIRE(group.checked_button->get() == second.get());
+    REQUIRE(group.check_state == check_state::partially_checked);
+
+    second->click();
+    REQUIRE(*second->checked);
+    REQUIRE(clicked ==
+            std::vector<abstract_button*>{first.get(), second.get(),
+                                          second.get()});
+
+    group.checked_button =
+        static_pointer_cast<abstract_button>(item::tracking_from(first.get()));
+    REQUIRE(*first->checked);
+    REQUIRE_FALSE(*second->checked);
+    group.checked_button = tracking_ptr<abstract_button>{};
+    REQUIRE_FALSE(*first->checked);
+    REQUIRE(group.check_state == check_state::unchecked);
+}
+
+TEST_CASE("Non-exclusive groups report a tristate check state")
+{
+    auto group_owner = make_ptr<button_group>();
+    auto& group = *group_owner;
+    group.exclusive = false;
+    auto first = make_ptr<clickable<check_box>>();
+    auto second = make_ptr<clickable<check_box>>();
+    group.add_button(*first);
+    group.add_button(*second);
+
+    first->click();
+    REQUIRE(group.check_state == check_state::partially_checked);
+    second->click();
+    REQUIRE(group.check_state == check_state::checked);
+    second->click();
+    REQUIRE_FALSE(*second->checked);
+    REQUIRE(group.check_state == check_state::partially_checked);
+}
+
+TEST_CASE("Grouped buttons leave groups and auto-exclusive sibling sets")
+{
+    auto parent = make_ptr<item>();
+    auto grouped = make_ptr<clickable<radio_button>>();
+    auto sibling = make_ptr<clickable<radio_button>>();
+    parent->add(grouped);
+    parent->add(sibling);
+    {
+        auto group_owner = make_ptr<button_group>();
+    auto& group = *group_owner;
+        group.add_button(*grouped);
+        grouped->click();
+        sibling->click();
+        REQUIRE(*grouped->checked);
+        REQUIRE(*sibling->checked);
+
+        auto removed = make_ptr<clickable<radio_button>>();
+        group.add_button(*removed);
+        removed->checked = true;
+        REQUIRE_FALSE(*grouped->checked);
+        removed = {};
+        REQUIRE(group.buttons().size() == 1);
+        REQUIRE_FALSE(*group.checked_button);
+    }
+    grouped->checked = true;
+    REQUIRE_FALSE(*sibling->checked);
+}
+
+TEST_CASE("ButtonGroup.group reports non-button owners")
+{
+    std::vector<diagnostic> messages;
+    auto previous = set_diagnostic_handler(
+        [&](const diagnostic& value) { messages.push_back(value); });
+    auto group_owner = make_ptr<button_group>();
+    auto& group = *group_owner;
+    auto plain = make_ptr<item>();
+    plain->attached<button_group_attached>().group =
+        tracking_ptr<button_group>{group_owner};
+    set_diagnostic_handler(std::move(previous));
+    REQUIRE(messages.size() == 1);
+    REQUIRE(group.buttons().empty());
+}

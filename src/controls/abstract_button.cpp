@@ -1,4 +1,5 @@
 #include <circle/controls/abstract_button.hpp>
+#include <circle/controls/button_group.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <circle/timer.hpp>
@@ -13,7 +14,17 @@ abstract_button::abstract_button()
         redraw();
     };
     checkable.value_changed() += [this] { redraw(); };
-    checked.value_changed() += [this] { redraw(); };
+    checked.value_changed() += [this](bool value) {
+        if (group_)
+        {
+            group_->update_checked(*this, value);
+        }
+        else if (value && auto_exclusive)
+        {
+            uncheck_auto_exclusive_siblings();
+        }
+        redraw();
+    };
     enabled.value_changed() += [this](bool value) {
         if (!value)
         {
@@ -143,6 +154,45 @@ bool abstract_button::next_check_state() const
     return !*checked;
 }
 
+bool abstract_button::keeps_checked_on_click() const
+{
+    if (!checked)
+    {
+        return false;
+    }
+    if (group_)
+    {
+        return group_->exclusive;
+    }
+    return auto_exclusive;
+}
+
+void abstract_button::leave_button_group()
+{
+    if (auto group = group_)
+    {
+        group->remove_button(*this);
+    }
+}
+
+void abstract_button::uncheck_auto_exclusive_siblings()
+{
+    if (!parent)
+    {
+        return;
+    }
+    for (auto& sibling : parent->children())
+    {
+        auto* button =
+            sibling ? dynamic_cast<abstract_button*>(sibling.get()) : nullptr;
+        if (button && button != this && button->auto_exclusive &&
+            !button->group_ && button->checkable && button->checked)
+        {
+            button->checked = false;
+        }
+    }
+}
+
 void abstract_button::activate()
 {
     if (!effectively_enabled())
@@ -151,7 +201,7 @@ void abstract_button::activate()
     }
     if (checkable)
     {
-        const bool next = next_check_state();
+        const bool next = keeps_checked_on_click() || next_check_state();
         if (next != *checked)
         {
             checked = next;

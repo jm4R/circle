@@ -33,7 +33,7 @@ second implementation log.
 | Existing visual APIs | MouseEvent flags and full MouseArea filtering/propagation; image async/cache/status/progress; shaped/rich text; editor validators, masks, overwrite and cursor delegates. |
 | Existing control APIs | CheckBox tristate; Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar position/attached metadata; full DialogButtonBox Container surface. |
 | Existing view/window APIs | ListView current item/highlight/sections/navigation and broader transitions; StackView targeted navigation/attached state/transitions; positioner RTL/alignment/transitions and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
-| Missing components | ButtonGroup, a shared Container for TabBar, validators/input-method abstraction, AnchorAnimation and further value interpolators such as ColorAnimation. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
+| Missing components | A shared Container for TabBar, validators/input-method abstraction, AnchorAnimation and further value interpolators such as ColorAnimation. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
 | Missing mechanisms | Accessibility, KeyNavigation/attached Keys priority, async resource service, localization catalogs, full Unicode shaping/bidi/graphemes, multi-pointer routing, binding-loop detection and broader host/platform services. |
 | Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |
 
@@ -83,6 +83,12 @@ See [external integration](external-framework-integration.md) for the full contr
 ### API migration notes
 
 - Replace Popup dismissal booleans with close_policy.
+- Replace `radio_button::group` strings with sibling `auto_exclusive` (the
+  RadioButton default) or an explicit `button_group`.
+- Observe `active_focus`, not `focus`, for "receives keys" state; `focus` is now
+  a scoped request. Use `focus_policy` instead of relying on every control
+  taking click focus. Timer `running` now starts/stops it; use `restart()`
+  where start() previously restarted a running timer.
 - Replace Dialog accept/reject text/visibility helpers and finished/no_result
   with standard buttons and integer result codes. Retain external owners for
   custom Dialog parts.
@@ -131,8 +137,8 @@ Before completing dependent public APIs, resolve:
 3. **Ownership of replaceable subcontrols.** Dialog owns defaults and observes
    custom parts. Define an equally explicit contract for other replacements.
    Tracking_ptr alone never defines ownership.
-4. **ButtonGroup and Container.** Keep provisional radio grouping until
-   ButtonGroup exists. Container belongs under TabBar, not owned-LIFO StackView.
+4. **ButtonGroup and Container.** ButtonGroup and `auto_exclusive` replaced the
+   string radio groups. Container belongs under TabBar, not owned-LIFO StackView.
 5. **Diagnostics — resolved for anchors and timers.** Invalid anchors are
    rejected and reported through `report_diagnostic()`; Timer.running is the
    control as in QML. Binding cycles are documented but not detected: the
@@ -288,7 +294,8 @@ destroyed runtime or retain resources after plugin unload.
 
 1. Add text validators, input masks and validation/error presentation shared by
    `text_input`, `text_field` and `text_area`.
-2. Add `button_group`, then remove the provisional string radio group API.
+2. **Implemented:** `button_group` (with attached `group`) and AbstractButton
+   `auto_exclusive` replaced the provisional string radio group API.
 3. Introduce the `container` base and migrate `tab_bar`; define ownership for
    replaceable subcontrols before exposing them publicly.
 4. Popup `close_policy`, standard dialog buttons and `dialog_button_box` are

@@ -89,6 +89,7 @@ add_library(circle-core-objects OBJECT
     mouse_area.cpp
     controls/menu.cpp
     controls/menu_item.cpp
+    controls/button_group.cpp
     object.cpp
     controls/password_field.cpp
     positioner.cpp
@@ -211,6 +212,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/mouse_area.hpp
     ${circle_include_dir}/controls/menu.hpp
     ${circle_include_dir}/controls/menu_item.hpp
+    ${circle_include_dir}/controls/button_group.hpp
     ${circle_include_dir}/repeater.hpp
     ${circle_include_dir}/object.hpp
     ${circle_include_dir}/controls/password_field.hpp
