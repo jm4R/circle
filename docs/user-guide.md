@@ -433,6 +433,12 @@ CJK, Hebrew…), right-to-left runs are reordered, and wrapping uses Unicode lin
 break opportunities (including between CJK ideographs). WebAssembly builds use
 the simpler glyph-advance layout without fallback or bidi reordering.
 
+Editing follows grapheme clusters, as Qt does: Left/Right, Shift-selection,
+Delete and mouse hit testing never split a cluster such as "é" written with a
+combining accent or a ZWJ emoji sequence, while Backspace removes one code
+point so a combining mark can be removed alone. Password echo shows one mask
+character per cluster. Public positions remain UTF-16 code units.
+
 `text_input` is single-line; `text_edit` is multi-line plain text.
 Both provide selection, clipboard, undo/redo, preedit composition, padding,
 alignment and cursor navigation. Text remains UTF-8; public positions and

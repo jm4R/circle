@@ -105,6 +105,8 @@ private:
         std::vector<std::uint32_t> offsets;
         // Caret position of each offset within its line.
         std::vector<float> x;
+        // Whether each offset starts a grapheme cluster (caret stops).
+        std::vector<bool> graphemes;
         // Line ranges relative to start.
         std::vector<text_line> lines;
         // Shaped runs of each line.

@@ -895,3 +895,71 @@ std::vector<std::uint8_t> segment_text(std::string_view text)
 }
 
 } // namespace circle::detail
+
+namespace circle::detail {
+
+namespace {
+
+constexpr std::size_t grapheme_window = 256;
+
+bool is_continuation(std::string_view text, std::size_t offset)
+{
+    return offset < text.size() &&
+           (static_cast<unsigned char>(text[offset]) & 0xc0u) == 0x80u;
+}
+
+std::size_t align_back(std::string_view text, std::size_t offset)
+{
+    while (offset > 0 && is_continuation(text, offset))
+    {
+        --offset;
+    }
+    return offset;
+}
+
+} // namespace
+
+std::size_t next_grapheme(std::string_view text, std::size_t offset)
+{
+    if (offset >= text.size())
+    {
+        return text.size();
+    }
+    const auto begin = align_back(
+        text, offset > grapheme_window ? offset - grapheme_window : 0);
+    const auto end =
+        std::min(text.size(), align_back(text, offset + grapheme_window));
+    const auto flags = segment_text(text.substr(begin, end - begin));
+    for (auto candidate = offset + 1; candidate <= end; ++candidate)
+    {
+        if (flags[candidate - begin] & grapheme_start)
+        {
+            return candidate;
+        }
+    }
+    return end;
+}
+
+std::size_t previous_grapheme(std::string_view text, std::size_t offset)
+{
+    offset = std::min(offset, text.size());
+    if (offset == 0)
+    {
+        return 0;
+    }
+    const auto begin = align_back(
+        text, offset > grapheme_window ? offset - grapheme_window : 0);
+    const auto end =
+        std::min(text.size(), align_back(text, offset + grapheme_window));
+    const auto flags = segment_text(text.substr(begin, end - begin));
+    for (auto candidate = offset - 1; candidate > begin; --candidate)
+    {
+        if (flags[candidate - begin] & grapheme_start)
+        {
+            return candidate;
+        }
+    }
+    return begin;
+}
+
+} // namespace circle::detail

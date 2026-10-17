@@ -2,9 +2,13 @@
 #include "private/text_shaping.hpp"
 
 #include <circle/runtime.hpp>
+#include <circle/scene.hpp>
+#include <circle/text_edit.hpp>
+#include <circle/text_input.hpp>
 
 #include <catch2/catch.hpp>
 
+#include <limits>
 #include <numeric>
 #include <string>
 
@@ -148,4 +152,62 @@ TEST_CASE("The ASCII segmentation fast path matches ICU exactly")
         INFO("text: [" << value << "]");
         REQUIRE(segment_text(value) == segment_text_with_unicode(value));
     }
+}
+
+TEST_CASE("Editors move and delete by grapheme clusters")
+{
+    runtime host_runtime;
+    scene view{400, 200};
+    auto editor = view.content_item->add<text_edit>();
+    editor->width = 300;
+    editor->height = 100;
+    // "e" + combining acute, a woman technologist ZWJ sequence, then "x".
+    const std::string accented = "e\xcc\x81";
+    const std::string technologist =
+        "\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x92\xbb";
+    editor->text = accented + technologist + "x";
+    editor->force_active_focus();
+    editor->cursor_position = 0;
+    const auto press = [&](key_code key) {
+        key_event ev{key};
+        view.send_key_event(ev);
+    };
+
+    press(key_code::right);
+    REQUIRE(*editor->cursor_position == 2);
+    press(key_code::right);
+    REQUIRE(*editor->cursor_position == 7);
+    press(key_code::left);
+    REQUIRE(*editor->cursor_position == 2);
+
+    press(key_code::delete_key);
+    REQUIRE(*editor->text == accented + "x");
+    press(key_code::backspace);
+    REQUIRE(*editor->text == "ex");
+    REQUIRE(*editor->cursor_position == 1);
+}
+
+TEST_CASE("Hit testing and password masks use grapheme clusters")
+{
+    runtime host_runtime;
+    const auto font = test_font();
+    text_layout layout;
+    const std::string accented = "e\xcc\x81"
+                                 "e\xcc\x81"
+                                 "e\xcc\x81";
+    layout.layout(accented, font, text_wrap::none,
+                  std::numeric_limits<float>::infinity(), 0);
+    for (float x = 0; x < 60; x += 0.5f)
+    {
+        const auto byte = layout.byte_at(0, x);
+        REQUIRE(byte % 3 == 0);
+    }
+
+    scene view{400, 100};
+    auto secret = view.content_item->add<text_input>();
+    secret->echo_mode = text_input::password;
+    secret->text = "a\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x92\xbb";
+    REQUIRE(*secret->display_text == "\xe2\x80\xa2\xe2\x80\xa2");
+    const auto end = secret->position_to_rectangle(*secret->length);
+    REQUIRE(secret->position_at(end.x + 1, 5) == *secret->length);
 }

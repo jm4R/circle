@@ -34,7 +34,7 @@ second implementation log.
 | Existing control APIs | Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; DialogButtonBox alignment/position/platform layout. |
 | Existing view/window APIs | ListView sections, headers/footers, variable cells and broader transitions; StackView targeted navigation/attached state/transitions; positioner RTL/alignment/transitions and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
 | Missing components | A richer input-method abstraction, AnchorAnimation and further value interpolators such as ColorAnimation. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
-| Missing mechanisms | Desktop accessibility adapters, KeyNavigation/attached Keys priority, async resource service, localization catalogs, grapheme-aware editing, bidi alignment/mirroring, multi-pointer routing, binding-loop detection and broader host/platform services. |
+| Missing mechanisms | Desktop accessibility adapters, KeyNavigation/attached Keys priority, async resource service, localization catalogs, ICU word boundaries, bidi alignment/mirroring, multi-pointer routing, binding-loop detection and broader host/platform services. |
 | Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |
 
 ### Already available — not backlog
@@ -272,9 +272,10 @@ native accessibility stack.
    share caret maps. Left-to-right paragraphs shape once and are cached; the
    only fast path is an ICU-equivalent ASCII line-break segmenter. WebAssembly
    still uses glyph advances (no HarfBuzz/ICU in its Skia build).
-2. Replace code-point cursor movement with grapheme-cluster boundaries; make
-   selection, deletion, hit testing and password masking operate on the same
-   boundary model while public positions remain UTF-16 units.
+2. **Implemented:** cursor movement, keyboard selection, Delete, hit testing
+   and password masks use grapheme clusters (Backspace removes a code point, as
+   in Qt); public positions remain UTF-16 units. Word navigation still uses the
+   simple word-character test rather than ICU word boundaries.
 3. Unicode line breaking, script/font fallback runs and bidirectional
    reordering are implemented for rendering and carets. Next: effective
    horizontal direction/alignment (RTL default alignment, LayoutMirroring) in

@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace circle {
 
@@ -116,6 +117,10 @@ private:
     struct shaped_display;
     std::unique_ptr<shaped_display> committed_;
     std::unique_ptr<shaped_display> composed_;
+    // Grapheme cluster starts of `text` and the text they were found in.
+    mutable std::string grapheme_source_;
+    mutable std::vector<std::size_t> graphemes_;
+    const std::vector<std::size_t>& source_graphemes() const;
     float scroll_{0};
     bool password_echo_editing_{false};
 };

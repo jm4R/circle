@@ -1,7 +1,10 @@
 #include <circle/detail/text_editor.hpp>
+
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <circle/utils/utf8.hpp>
+
+#include "private/text_shaping.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -358,7 +361,7 @@ bool text_editor::handle_key_press(key_event& ev)
         }
         else
         {
-            move_cursor(utf8::prev_codepoint(*text, cursor_), extend);
+            move_cursor(detail::previous_grapheme(*text, cursor_), extend);
         }
         return true;
 
@@ -373,7 +376,7 @@ bool text_editor::handle_key_press(key_event& ev)
         }
         else
         {
-            move_cursor(utf8::next_codepoint(*text, cursor_), extend);
+            move_cursor(detail::next_grapheme(*text, cursor_), extend);
         }
         return true;
 
@@ -406,8 +409,10 @@ bool text_editor::handle_key_press(key_event& ev)
         }
         else if (cursor_ < text->size())
         {
+            // Like Qt, Delete removes a grapheme cluster while Backspace
+            // removes one code point, so combining sequences stay editable.
             const auto end = ctrl ? next_word(cursor_)
-                                  : utf8::next_codepoint(*text, cursor_);
+                                  : detail::next_grapheme(*text, cursor_);
             edit_bytes(cursor_, end, {});
         }
         finish_user_edit();

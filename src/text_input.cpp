@@ -422,18 +422,37 @@ std::size_t text_input::byte_at(float x, float /*y*/) const
     {
         const_cast<text_input*>(this)->reshape();
     }
-    const auto& value = *text;
     const auto& carets = committed_->line.carets;
     const float local_x = x - text_left();
-    // Display code points map one to one onto source code points.
+    // Masked display shows one code point per grapheme cluster; otherwise
+    // display code points are the source's, and carets stop at clusters.
+    const auto& starts = source_graphemes();
+    const bool masked = masks_text() && echo_mode != no_echo;
     std::size_t best = 0;
     float best_distance = std::numeric_limits<float>::max();
+    if (masked)
+    {
+        for (std::size_t index = 0;
+             index < carets.size() && index < starts.size(); ++index)
+        {
+            const float distance = std::abs(local_x - carets[index]);
+            if (distance < best_distance)
+            {
+                best = starts[index];
+                best_distance = distance;
+            }
+        }
+        return best;
+    }
+    const auto& value = *text;
     std::size_t index = 0;
     for (std::size_t offset = 0; index < carets.size();
          offset = utf8::next_codepoint(value, offset), ++index)
     {
+        const bool stop =
+            std::binary_search(starts.begin(), starts.end(), offset);
         const float distance = std::abs(local_x - carets[index]);
-        if (distance < best_distance)
+        if (stop && distance < best_distance)
         {
             best = offset;
             best_distance = distance;
@@ -476,19 +495,38 @@ std::string text_input::display_to(std::size_t source_bytes) const
         return source.substr(0, source_bytes);
     }
 
-    const auto mask = mask_character();
+    // One mask per grapheme cluster, the unit carets stop at.
+    const auto& starts = source_graphemes();
+    const auto masked = static_cast<std::size_t>(
+        std::lower_bound(starts.begin(), starts.end() - 1, source_bytes) -
+        starts.begin());
     std::string result;
-    for (std::size_t offset = 0; offset < source_bytes;)
+    const auto mask = mask_character();
+    result.reserve(masked * mask.size());
+    for (std::size_t index = 0; index < masked; ++index)
     {
-        const auto next = utf8::next_codepoint(source, offset);
-        if (next > source_bytes || next == offset)
-        {
-            break;
-        }
         result += mask;
-        offset = next;
     }
     return result;
+}
+
+const std::vector<std::size_t>& text_input::source_graphemes() const
+{
+    if (graphemes_.empty() || grapheme_source_ != *text)
+    {
+        grapheme_source_ = *text;
+        graphemes_.clear();
+        const auto flags = detail::segment_text(grapheme_source_);
+        for (std::size_t offset = 0; offset < grapheme_source_.size(); ++offset)
+        {
+            if (flags[offset] & detail::grapheme_start)
+            {
+                graphemes_.push_back(offset);
+            }
+        }
+        graphemes_.push_back(grapheme_source_.size());
+    }
+    return graphemes_;
 }
 
 std::string text_input::display_with_preedit() const
@@ -612,12 +650,11 @@ float text_input::measure_to(std::size_t source_bytes) const
     }
     else if (masks_text())
     {
-        std::size_t code_points = 0;
-        for (std::size_t offset = 0; offset < display; ++code_points)
-        {
-            offset = utf8::next_codepoint(*text, offset);
-        }
-        display = code_points * mask_character().size();
+        const auto& starts = source_graphemes();
+        const auto masked = static_cast<std::size_t>(
+            std::lower_bound(starts.begin(), starts.end() - 1, display) -
+            starts.begin());
+        display = masked * mask_character().size();
     }
     return caret_of(committed_->text, committed_->offsets,
                     committed_->line.carets, display);

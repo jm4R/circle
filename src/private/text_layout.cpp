@@ -183,7 +183,8 @@ std::size_t text_layout::byte_at(std::size_t line, float x) const
     auto best = first;
     for (auto current = first + 1; current <= last; ++current)
     {
-        if (std::abs(x - owner.x[current]) < std::abs(x - owner.x[best]))
+        if (owner.graphemes[current] &&
+            std::abs(x - owner.x[current]) < std::abs(x - owner.x[best]))
         {
             best = current;
         }
@@ -245,6 +246,12 @@ text_layout::paragraph text_layout::layout_paragraph(std::size_t start,
                                     : code_point_advances(source, font_);
     const auto segments = segment_text(source);
     result.x.assign(count + 1, 0.0f);
+    result.graphemes.resize(count + 1);
+    for (std::size_t index = 0; index <= count; ++index)
+    {
+        result.graphemes[index] =
+            (segments[result.offsets[index]] & grapheme_start) != 0;
+    }
 
     const auto advance_at = [&](std::size_t index, float x) {
         if (codepoints[index] == '\t' && tab_stop_distance_ > 0)

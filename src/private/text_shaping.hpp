@@ -90,6 +90,11 @@ shaped_line cut_line(const shaped_paragraph& paragraph, std::string_view text,
 // Flags for every byte offset of text plus one past its end. Only offsets
 // at code point boundaries carry flags.
 std::vector<std::uint8_t> segment_text(std::string_view text);
+// Grapheme cluster boundary after/before a byte offset, found by segmenting
+// a bounded window around it. Returns the text size or 0 at the ends.
+std::size_t next_grapheme(std::string_view text, std::size_t offset);
+std::size_t previous_grapheme(std::string_view text, std::size_t offset);
+
 // segment_text() without its ASCII fast path, for verifying that path.
 std::vector<std::uint8_t> segment_text_with_unicode(std::string_view text);
 

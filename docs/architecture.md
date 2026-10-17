@@ -578,6 +578,13 @@ font manager for per-character fallback. ICU line breaking is replaced by an
 exact ASCII fast path (letters, digits, space and `. , ; : ! ? ' "`), which a
 randomized test checks against ICU.
 
+Grapheme boundaries come from the same segmentation: text_layout records a
+caret-stop flag per code point and byte_at() only returns stops;
+next_grapheme()/previous_grapheme() segment a bounded window (256 bytes each
+way) around the caret for navigation and Delete, so pathological clusters
+longer than the window degrade to window edges. TextInput caches the grapheme
+starts of `text` for per-cluster password masks and display-to-source mapping.
+
 Installs made before shaping support need `SKIA_INSTALL_ONLY=1
 ./scripts/build_skia.sh` to copy the already-built shaping archives and
 `src/base/SkUTF.h` and to regenerate skiaConfig.cmake.
