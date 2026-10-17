@@ -62,7 +62,15 @@ text_editor::text_editor()
     width.value_changed() += relayout_all;
     height.value_changed() += relayout_all;
 
-    text.value_changed() += [this] { on_text_changed(); };
+    text.value_changed() += [this] {
+        on_text_changed();
+        update_effective_alignment();
+    };
+    horizontal_alignment.value_changed() += [this] {
+        explicit_horizontal_alignment_ = true;
+        update_effective_alignment();
+        refresh();
+    };
     cursor_position.value_changed() += [this](int position) {
         if (syncing_state_)
         {
@@ -591,6 +599,26 @@ void text_editor::paste_text(const std::string& value)
         return;
     }
     edit_bytes(selection_low(), selection_high(), pasted);
+}
+
+void text_editor::reset_horizontal_alignment()
+{
+    explicit_horizontal_alignment_ = false;
+    update_effective_alignment();
+    refresh();
+}
+
+text_editor::h_alignment_t text_editor::alignment_for(bool right_to_left) const
+{
+    return !explicit_horizontal_alignment_ && right_to_left
+               ? align_right
+               : *horizontal_alignment;
+}
+
+void text_editor::update_effective_alignment()
+{
+    effective_horizontal_alignment_ =
+        alignment_for(detail::is_right_to_left(*text));
 }
 
 void text_editor::undo()

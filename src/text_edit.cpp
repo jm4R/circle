@@ -497,9 +497,11 @@ float text_edit::line_left(std::size_t line) const
 {
     const float available =
         static_cast<float>(*width - *left_padding - *right_padding);
-    const float used = layout_->layout.line(line).width;
+    const auto& layout = layout_->layout;
+    const auto value = layout.line(line);
+    const float used = value.width;
     float offset = 0;
-    switch (*horizontal_alignment)
+    switch (alignment_for(layout.right_to_left_at(value.start)))
     {
     case align_right:
         offset = available - used - cursor_width;

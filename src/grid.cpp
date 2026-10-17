@@ -97,13 +97,18 @@ void grid::reposition()
     for (int index = 0; index < layout_count; ++index)
     {
         const auto [row_index, column_index] = cell_for(index);
-        auto& child_anchors = items[static_cast<std::size_t>(index)]->anchors;
-        child_anchors.set_left(parent, anchors::left);
-        child_anchors.left_margin =
-            column_offsets[static_cast<std::size_t>(column_index)];
+        auto& child = *items[static_cast<std::size_t>(index)];
+        place_horizontally(
+            child, column_offsets[static_cast<std::size_t>(column_index)]);
+        auto& child_anchors = child.anchors;
         child_anchors.set_top(parent, anchors::top);
         child_anchors.top_margin =
             row_offsets[static_cast<std::size_t>(row_index)];
+    }
+    if (mirrored())
+    {
+        set_content_width(column_offsets.back() + column_widths.back() +
+                          *right_padding);
     }
 }
 

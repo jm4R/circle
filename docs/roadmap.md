@@ -32,7 +32,7 @@ second implementation log.
 | --- | --- |
 | Existing visual APIs | MouseEvent flags and full MouseArea filtering/propagation; image async/cache/status/progress; shaped/rich text; editor overwrite mode and cursor delegates. |
 | Existing control APIs | Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; DialogButtonBox alignment/position/platform layout. |
-| Existing view/window APIs | ListView sections, headers/footers, variable cells and broader transitions; StackView targeted navigation/attached state/transitions; positioner RTL/alignment/transitions and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
+| Existing view/window APIs | ListView sections, headers/footers, variable cells and broader transitions; StackView targeted navigation/attached state/transitions; positioner alignment/transitions, LayoutMirroring and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
 | Missing components | A richer input-method abstraction, AnchorAnimation and further value interpolators such as ColorAnimation. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
 | Missing mechanisms | Desktop accessibility adapters, KeyNavigation/attached Keys priority, async resource service, localization catalogs, ICU word boundaries, bidi alignment/mirroring, multi-pointer routing, binding-loop detection and broader host/platform services. |
 | Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |
@@ -276,10 +276,12 @@ native accessibility stack.
    and password masks use grapheme clusters (Backspace removes a code point, as
    in Qt); public positions remain UTF-16 units. Word navigation still uses the
    simple word-character test rather than ICU word boundaries.
-3. Unicode line breaking, script/font fallback runs and bidirectional
-   reordering are implemented for rendering and carets. Next: effective
-   horizontal direction/alignment (RTL default alignment, LayoutMirroring) in
-   text, editors, positioners and controls.
+3. **Implemented:** Unicode line breaking, script/font fallback runs and
+   bidirectional reordering for rendering and carets; right-to-left text aligns
+   right unless alignment is assigned (`effective_horizontal_alignment` on
+   Text/TextInput/TextEdit, per paragraph in TextEdit); Row/Grid/Flow gained
+   `layout_direction` (layouts already had it). LayoutMirroring (anchors and
+   control internals) and bidi-aware selection highlights remain.
 4. Extend the input-method boundary with surrounding text, selection updates,
    cursor/anchor state and keyboard visibility.
 5. Add conformance fixtures for combining marks, emoji ZWJ sequences, Arabic,

@@ -690,7 +690,7 @@ float text_input::text_left() const
     float offset = -scroll_;
     if (!*auto_scroll || used <= available)
     {
-        switch (*horizontal_alignment)
+        switch (*effective_horizontal_alignment)
         {
         case align_left:
             offset = 0;

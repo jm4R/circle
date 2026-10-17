@@ -37,6 +37,7 @@ void flow_item::reposition()
     unit x = *left_padding;
     unit y = *top_padding;
     unit line_extent{};
+    unit widest = *left_padding;
 
     for (auto& child : items)
     {
@@ -50,11 +51,11 @@ void flow_item::reposition()
                 line_extent = unit{};
             }
 
-            child->anchors.set_left(parent, anchors::left);
-            child->anchors.left_margin = x;
+            place_horizontally(*child, x);
             child->anchors.set_top(parent, anchors::top);
             child->anchors.top_margin = y;
             x += *child->width + *spacing;
+            widest = std::max(widest, x - *spacing);
             line_extent = std::max(line_extent, *child->height);
         }
         else
@@ -67,13 +68,17 @@ void flow_item::reposition()
                 line_extent = unit{};
             }
 
-            child->anchors.set_left(parent, anchors::left);
-            child->anchors.left_margin = x;
+            place_horizontally(*child, x);
             child->anchors.set_top(parent, anchors::top);
             child->anchors.top_margin = y;
             y += *child->height + *spacing;
             line_extent = std::max(line_extent, *child->width);
+            widest = std::max(widest, x + line_extent);
         }
+    }
+    if (mirrored())
+    {
+        set_content_width(widest + *right_padding);
     }
 }
 

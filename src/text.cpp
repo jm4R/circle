@@ -6,6 +6,7 @@
 
 #include "private/text_capitalization.hpp"
 #include "private/text_layout.hpp"
+#include "private/text_shaping.hpp"
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkFont.h>
@@ -69,7 +70,12 @@ text_item::text_item()
             recalculate_size();
         }
     });
-    redraw_on(horizontal_alignment, vertical_alignment, style, style_color);
+    horizontal_alignment.value_changed().connect([this] {
+        explicit_horizontal_alignment_ = true;
+        update_effective_alignment();
+    });
+    redraw_on(effective_horizontal_alignment_, vertical_alignment, style,
+              style_color);
     color.value_changed().connect([this] { redraw(); });
     recalculate_size();
 }
@@ -113,10 +119,10 @@ void text_item::draw(gfx::context ctx)
     for (std::size_t index = 0; index < line_count; ++index)
     {
         const float lw = layout_->line(index).width;
-        const float x = horizontal_alignment == align_right ? *width - lw
-                        : horizontal_alignment == align_hcenter
-                            ? (*width - lw) / 2
-                            : 0;
+        const auto alignment = *effective_horizontal_alignment_;
+        const float x = alignment == align_right     ? *width - lw
+                        : alignment == align_hcenter ? (*width - lw) / 2
+                                                     : 0;
         const auto draw_line = [&](float dy, const SkPaint& line_paint) {
             layout_->for_each_run(index, [&](const SkTextBlob& blob,
                                              float run_x) {
@@ -184,6 +190,8 @@ void text_item::recalculate_size()
     }
     recalculating_ = true;
     display_text_ = detail::capitalize_text(*text, *font.capitalization);
+    right_to_left_ = detail::is_right_to_left(display_text_);
+    update_effective_alignment();
 
     gfx::font_context f = runtime->fonts().get(font);
     if (!f.typeface)
@@ -275,6 +283,20 @@ void text_item::recalculate_size()
 
     recalculating_ = false;
     redraw();
+}
+
+void text_item::reset_horizontal_alignment()
+{
+    explicit_horizontal_alignment_ = false;
+    update_effective_alignment();
+}
+
+void text_item::update_effective_alignment()
+{
+    effective_horizontal_alignment_ =
+        !explicit_horizontal_alignment_ && right_to_left_
+            ? align_right
+            : *horizontal_alignment;
 }
 
 void text_item::describe_accessibility(

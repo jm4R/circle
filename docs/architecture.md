@@ -244,6 +244,10 @@ the default handler writes to stderr. Tests replace the handler to assert on
 messages.
 
 Positioner is deferred policy over anchors, not a second constraint solver.
+Right-to-left Row/Grid/Flow anchor children to the positioner's right edge via
+place_horizontally() and report their content width explicitly
+(set_content_width()), because the children's extent then depends on the
+positioner's own width and cannot feed its implicit width.
 Row/Column chain visible children to their predecessor; spacing/padding bindings
 keep margin changes reactive. Grid/Flow place own-sized children. Size-negotiating
 layouts intentionally do not derive from Positioner.

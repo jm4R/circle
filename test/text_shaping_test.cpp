@@ -3,6 +3,7 @@
 
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
+#include <circle/text.hpp>
 #include <circle/text_edit.hpp>
 #include <circle/text_input.hpp>
 
@@ -210,4 +211,36 @@ TEST_CASE("Hit testing and password masks use grapheme clusters")
     REQUIRE(*secret->display_text == "\xe2\x80\xa2\xe2\x80\xa2");
     const auto end = secret->position_to_rectangle(*secret->length);
     REQUIRE(secret->position_at(end.x + 1, 5) == *secret->length);
+}
+
+TEST_CASE("Right-to-left text aligns right unless alignment is assigned")
+{
+    runtime host_runtime;
+    text label;
+    label.width = 300;
+    label.text = "שלום";
+    REQUIRE(*label.effective_horizontal_alignment == text::align_right);
+    label.text = "hello";
+    REQUIRE(*label.effective_horizontal_alignment == text::align_left);
+    label.text = "שלום";
+    label.horizontal_alignment = text::align_hcenter;
+    REQUIRE(*label.effective_horizontal_alignment == text::align_hcenter);
+    label.reset_horizontal_alignment();
+    REQUIRE(*label.effective_horizontal_alignment == text::align_right);
+
+    scene view{400, 200};
+    auto editor = view.content_item->add<text_edit>();
+    editor->width = 300;
+    editor->height = 100;
+    editor->text = "hello\nשלום";
+    REQUIRE(*editor->effective_horizontal_alignment == text_edit::align_left);
+    const auto latin = editor->position_to_rectangle(0);
+    const auto hebrew = editor->position_to_rectangle(6);
+    REQUIRE(latin.x < 10);
+    REQUIRE(hebrew.x > 200);
+
+    auto field = view.content_item->add<text_input>();
+    field->width = 300;
+    field->text = "مرحبا";
+    REQUIRE(*field->effective_horizontal_alignment == text_input::align_right);
 }

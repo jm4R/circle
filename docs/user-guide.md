@@ -251,6 +251,10 @@ to restore it.
 
 ### Positioners and size-negotiating layouts
 
+Row, Grid and Flow accept `layout_direction = positioner::right_to_left`, which
+places children from the right edge (Grid cells and Flow lines are mirrored);
+Column has no horizontal direction.
+
 | Container | Use |
 | --- | --- |
 | `row`, `column` | Arrange children at their own sizes; spacing and padding. |
@@ -432,6 +436,11 @@ correctly, missing characters fall back to a system font that has them (emoji,
 CJK, Hebrew…), right-to-left runs are reordered, and wrapping uses Unicode line
 break opportunities (including between CJK ideographs). WebAssembly builds use
 the simpler glyph-advance layout without fallback or bidi reordering.
+
+Right-to-left text (by its first strong character) aligns right while
+`horizontal_alignment` has not been assigned; `effective_horizontal_alignment`
+reports the result and `reset_horizontal_alignment()` restores the automatic
+choice. TextEdit applies this per paragraph.
 
 Editing follows grapheme clusters, as Qt does: Left/Right, Shift-selection,
 Delete and mouse hit testing never split a cluster such as "é" written with a

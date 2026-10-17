@@ -60,6 +60,8 @@ public: /*properties*/
     property<std::string> text;
     property<std::string>& value{text};
     property<wrap_mode_t> wrap_mode{no_wrap};
+    // Right-to-left text aligns right while this has not been assigned, as
+    // in Qt; effective_horizontal_alignment reports the result.
     property<horizontal_alignment_t> horizontal_alignment{align_left};
     property<vertical_alignment_t> vertical_alignment{align_top};
     property<font_size_mode_t> font_size_mode{fixed_size};
@@ -68,9 +70,15 @@ public: /*properties*/
     property<style_t> style{normal};
     property<circle::color> style_color{black};
 
+    const read_only_property<horizontal_alignment_t>
+        effective_horizontal_alignment{effective_horizontal_alignment_};
+
 public:
     explicit text_item();
     ~text_item() override;
+
+    // Forgets an assigned alignment so the text direction decides again.
+    void reset_horizontal_alignment();
 
     void describe_accessibility(
         accessible_description& description) const override;
@@ -82,6 +90,12 @@ private:
     void recalculate_size();
 
 private:
+    void update_effective_alignment();
+
+    property<horizontal_alignment_t> effective_horizontal_alignment_{
+        align_left};
+    bool explicit_horizontal_alignment_{false};
+    bool right_to_left_{false};
     unit text_width_{};
     unit text_height_{};
     float render_font_size_{};

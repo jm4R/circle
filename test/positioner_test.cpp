@@ -1,4 +1,5 @@
 #include <circle/column.hpp>
+#include <circle/grid.hpp>
 #include <circle/item.hpp>
 #include <circle/list_model.hpp>
 #include <circle/repeater.hpp>
@@ -368,4 +369,49 @@ TEST_CASE("a positioner does not re-arm itself after moving its children")
     r->polish_tree();
     REQUIRE(r->repositions == 2);
     REQUIRE(r->width == 60);
+}
+
+TEST_CASE("Right-to-left positioners mirror placement")
+{
+    auto line = make_ptr<row>();
+    line->spacing = 5;
+    line->left_padding = 2;
+    line->right_padding = 3;
+    auto first = line->add<item>();
+    first->width = 10;
+    first->height = 10;
+    auto second = line->add<item>();
+    second->width = 20;
+    second->height = 10;
+    line->layout_direction = positioner::right_to_left;
+    line->polish_tree();
+    REQUIRE(*line->implicit_width == 40);
+    REQUIRE(*first->x == 27);
+    REQUIRE(*second->x == 2);
+
+    line->width = 100;
+    line->polish_tree();
+    REQUIRE(*first->x == 87);
+    REQUIRE(*second->x == 62);
+
+    line->layout_direction = positioner::left_to_right;
+    line->polish_tree();
+    REQUIRE(*first->x == 2);
+    REQUIRE(*second->x == 17);
+    REQUIRE(*first->width == 10);
+
+    auto cells = make_ptr<grid>();
+    cells->columns = 2;
+    cells->layout_direction = positioner::right_to_left;
+    for (int i = 0; i < 3; ++i)
+    {
+        auto cell = cells->add<item>();
+        cell->width = 10 + i * 10;
+        cell->height = 10;
+    }
+    cells->polish_tree();
+    REQUIRE(*cells->implicit_width == 50);
+    REQUIRE(*cells->children()[0]->x == 40);
+    REQUIRE(*cells->children()[1]->x == 0);
+    REQUIRE(*cells->children()[2]->x == 20);
 }

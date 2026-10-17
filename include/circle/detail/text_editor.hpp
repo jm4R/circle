@@ -56,6 +56,7 @@ public: /*properties*/
     property<int> cursor_position{0};
     property<bool> cursor_visible{false};
     property<bool> read_only{false};
+    // Right-to-left text aligns right while this has not been assigned.
     property<h_alignment_t> horizontal_alignment{align_left};
     property<v_alignment_t> vertical_alignment{align_top};
     property<bool> select_by_mouse{true};
@@ -85,6 +86,8 @@ public: /*properties*/
     const read_only_property<bool> input_method_composing{
         input_method_composing_};
     const read_only_property<std::string> preedit_text{preedit_text_};
+    const read_only_property<h_alignment_t> effective_horizontal_alignment{
+        effective_horizontal_alignment_};
 
 public: /*signals*/
     signal<> editing_finished;
@@ -107,6 +110,8 @@ public:
     void remove(int start, int end);
     void move_cursor_selection(int position,
                                selection_mode_t mode = select_characters);
+    // Forgets an assigned alignment so the text direction decides again.
+    void reset_horizontal_alignment();
     int position_at(float x, float y) const;
     rect position_to_rectangle(int position) const;
 
@@ -239,6 +244,10 @@ private:
 protected:
     property<unit> content_width_{0};
     property<unit> content_height_{0};
+    property<h_alignment_t> effective_horizontal_alignment_{align_left};
+
+    // Alignment of a paragraph with the given direction.
+    h_alignment_t alignment_for(bool right_to_left) const;
 
 private:
     std::size_t cursor_{0};
@@ -264,6 +273,8 @@ private:
     mutable bool utf16_index_valid_{false};
 
     std::unique_ptr<timer> caret_timer_;
+    bool explicit_horizontal_alignment_{false};
+    void update_effective_alignment();
 };
 
 } // namespace circle::detail
