@@ -20,8 +20,8 @@ menu_item::menu_item()
 void menu_item::update_implicit_size()
 {
     const auto palette = resolved_theme();
-    const unit text_width = detail::text_width_hint(*text,
-                                                     palette.control_font_size);
+    const unit text_width =
+        detail::text_width_hint(label_text(), palette.control_font_size);
     const unit shortcut_width = shortcut->empty()
         ? unit{0}
         : detail::text_width_hint(*shortcut, palette.control_font_size) +
@@ -51,9 +51,11 @@ void menu_item::draw(gfx::context ctx)
         detail::draw_centered_text(ctx, "✓", ink, palette.control_font_size,
                                    palette.horizontal_padding / 2, 0,
                                    indicator_width, *height);
-    detail::draw_left_text(ctx, *text, ink, palette.control_font_size,
+    detail::draw_left_text(ctx, label_text(), ink, palette.control_font_size,
                            indicator_width + palette.horizontal_padding, 0,
-                           *height);
+                           *height,
+                           detail::text_underline{mnemonic_range().first,
+                                                  mnemonic_range().second});
     if (!shortcut->empty())
     {
         const unit shortcut_width =

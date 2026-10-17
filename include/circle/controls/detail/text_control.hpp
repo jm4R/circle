@@ -57,6 +57,7 @@ protected:
 private:
     void apply_theme();
     void open_context_menu(point scene_position, bool select_word);
+    void show_context_menu(point scene_position);
     void create_context_menu();
     void handle_press_and_hold(const pointer_event& pointer);
 

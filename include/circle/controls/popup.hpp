@@ -44,9 +44,10 @@ public: /*signals*/
 
 public:
     popup();
+    ~popup() override;
+
     void describe_accessibility(
         accessible_description& description) const override;
-    ~popup() override;
 
     void open();
     void close();
@@ -58,6 +59,8 @@ protected:
     void update_implicit_size() override;
     void on_theme_changed() override;
     bool accepts_external_anchor_target(const item& target) const override;
+    // Closing through close_policy (Escape or an outside press/release).
+    virtual void dismiss();
 
 private:
     friend class popup_backdrop;

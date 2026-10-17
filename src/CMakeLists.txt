@@ -56,6 +56,7 @@ add_library(circle-core-objects OBJECT
     grid_layout.cpp
     flow.cpp
     focus_scope.cpp
+    private/mnemonic.hpp private/mnemonic.cpp
     diagnostics.cpp
     accessibility.cpp
     glow.cpp

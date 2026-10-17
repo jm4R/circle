@@ -19,6 +19,23 @@ menu::menu()
         {
             focus_next(ev.key == key_code::down ? 1 : -1);
             ev.accepted = true;
+            return;
+        }
+        const auto modifiers = key_modifiers::control | key_modifiers::meta;
+        if ((ev.modifiers & modifiers) != key_modifiers::none)
+        {
+            return;
+        }
+        // Inside an open menu, mnemonics work without Alt, as in Qt.
+        const auto key = static_cast<std::uint32_t>(ev.key);
+        for (auto& entry : items_)
+        {
+            if (entry && entry->enabled && entry->mnemonic_key() == key)
+            {
+                entry->activate_mnemonic();
+                ev.accepted = true;
+                return;
+            }
         }
     });
 }

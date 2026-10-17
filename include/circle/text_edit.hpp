@@ -34,9 +34,10 @@ public: /*properties*/
 
 public:
     explicit text_edit();
+    ~text_edit() override;
+
     void describe_accessibility(
         accessible_description& description) const override;
-    ~text_edit() override;
 
     // Appends a new paragraph, separated by a line break unless the text is
     // empty.

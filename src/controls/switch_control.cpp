@@ -45,8 +45,9 @@ void switch_control::update_implicit_size()
 {
     const auto palette = resolved_theme();
     const unit track_width = palette.indicator_size * 1.75f;
-    implicit_width = track_width + palette.item_spacing +
-                     detail::text_width_hint(*text, palette.control_font_size);
+    implicit_width =
+        track_width + palette.item_spacing +
+        detail::text_width_hint(label_text(), palette.control_font_size);
     implicit_height = std::max(palette.small_control_height,
                                palette.indicator_size);
 }
@@ -68,12 +69,17 @@ void switch_control::draw(gfx::context ctx)
     const float thumb_x = inset + travel * progress;
     detail::fill_rounded_rect(ctx, thumb_x, y + inset, thumb, thumb,
                               thumb * 0.5f, palette.surface);
-    if (active_focus && active)
-        detail::stroke_rounded_rect(ctx, 0, y, track_w, track_h,
-                                    track_h * 0.5f, 2, palette.focus);
+    if (visual_focus && active)
+    {
+        detail::stroke_rounded_rect(ctx, 0, y, track_w, track_h, track_h * 0.5f,
+                                    2, palette.focus);
+    }
     detail::draw_left_text(
-        ctx, *text, active ? palette.foreground : palette.foreground_disabled,
-        palette.control_font_size, track_w + palette.item_spacing, 0, *height);
+        ctx, label_text(),
+        active ? palette.foreground : palette.foreground_disabled,
+        palette.control_font_size, track_w + palette.item_spacing, 0, *height,
+        detail::text_underline{mnemonic_range().first,
+                               mnemonic_range().second});
 }
 
 } // namespace circle

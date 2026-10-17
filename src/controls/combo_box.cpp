@@ -294,8 +294,8 @@ void combo_box::draw(gfx::context ctx)
                               fill);
     detail::stroke_rounded_rect(
         ctx, 0, 0, *width, *height, palette.corner_radius,
-        active_focus && active ? 2 : palette.border_width,
-        active_focus && active ? palette.focus : palette.border);
+        visual_focus && active ? 2 : palette.border_width,
+        visual_focus && active ? palette.focus : palette.border);
     detail::draw_left_text(
         ctx, *current_text,
         active ? palette.foreground : palette.foreground_disabled,

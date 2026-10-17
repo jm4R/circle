@@ -64,7 +64,7 @@ public:
                     ((policy & popup::close_on_release_outside_parent) &&
                      owner_.outside_parent(pointer.position)))
                 {
-                    owner_.close();
+                    owner_.dismiss();
                 }
             });
         release_observer_->enabled = BIND(
@@ -112,7 +112,7 @@ protected:
               outside_parent));
         if (ev.pointer.button == mouse_button::left && (press || release))
         {
-            owner_.close();
+            owner_.dismiss();
         }
     }
 
@@ -152,7 +152,7 @@ popup::popup() : backdrop_{make_ptr<popup_backdrop>(*this)}
         if (visible && (*close_policy & close_on_escape) &&
             ev.key == key_code::escape)
         {
-            close();
+            dismiss();
             ev.accepted = true;
         }
     });
@@ -184,6 +184,11 @@ void popup::open()
     show_popup();
     changing_visibility_ = false;
     run_transition(true);
+}
+
+void popup::dismiss()
+{
+    close();
 }
 
 void popup::close()

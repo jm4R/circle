@@ -34,6 +34,8 @@ public:
 protected:
     void update_implicit_size() override;
     void on_theme_changed() override;
+    // Escape or an outside click rejects the dialog, as in Qt.
+    void dismiss() override;
 
 private:
     void relayout();

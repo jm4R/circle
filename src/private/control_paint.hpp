@@ -23,11 +23,19 @@ void fill_rounded_rect(gfx::context ctx, float x, float y, float width,
 void stroke_rounded_rect(gfx::context ctx, float x, float y, float width,
                          float height, float radius, float stroke_width,
                          color stroke);
-void draw_centered_text(gfx::context ctx, const std::string& text,
-                        color ink, int pixel_size, float x, float y,
-                        float width, float height);
+// Byte range of text to underline (a mnemonic); start == end draws none.
+struct text_underline
+{
+    std::size_t start{};
+    std::size_t end{};
+};
+
+void draw_centered_text(gfx::context ctx, const std::string& text, color ink,
+                        int pixel_size, float x, float y, float width,
+                        float height, text_underline underline = {});
 void draw_left_text(gfx::context ctx, const std::string& text, color ink,
-                    int pixel_size, float x, float y, float height);
+                    int pixel_size, float x, float y, float height,
+                    text_underline underline = {});
 unit text_width_hint(const std::string& text, int pixel_size);
 
 } // namespace circle::detail

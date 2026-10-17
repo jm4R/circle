@@ -30,10 +30,11 @@ public: /*signals*/
 
 public:
     combo_box();
+    ~combo_box() override;
+
     void describe_accessibility(
         accessible_description& description) const override;
     bool perform_accessibility_action(accessible_action action) override;
-    ~combo_box() override;
 
     int count() const { return static_cast<int>(model->size()); }
 

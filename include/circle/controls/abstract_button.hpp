@@ -5,7 +5,9 @@
 #include <circle/controls/control.hpp>
 #include <circle/reactive/signal.hpp>
 
+#include <cstdint>
 #include <string>
+#include <utility>
 
 namespace circle {
 
@@ -39,12 +41,22 @@ public: /*signals*/
 
 public:
     abstract_button();
+    ~abstract_button() override;
+
     void describe_accessibility(
         accessible_description& description) const override;
     bool perform_accessibility_action(accessible_action action) override;
-    ~abstract_button() override;
+    std::uint32_t mnemonic_key() const override { return mnemonic_key_; }
+    void activate_mnemonic() override;
 
 protected:
+    // The text without mnemonic markup, and the byte range of its mnemonic
+    // character (start == end without one).
+    const std::string& label_text() const { return label_text_; }
+    std::pair<std::size_t, std::size_t> mnemonic_range() const
+    {
+        return {mnemonic_start_, mnemonic_end_};
+    }
     void on_event(event& ev) override;
     void cancel_pointer_state() override;
     virtual bool next_check_state() const;
@@ -62,6 +74,10 @@ private:
     void leave_button_group();
     ptr<timer> hold_timer_;
     tracking_ptr<button_group> group_;
+    std::string label_text_;
+    std::size_t mnemonic_start_{};
+    std::size_t mnemonic_end_{};
+    std::uint32_t mnemonic_key_{};
     bool held_{};
 };
 

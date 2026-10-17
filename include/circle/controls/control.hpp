@@ -14,11 +14,15 @@ class CIRCLE_API control : public item
 protected:
     property<bool> hovered_{false};
     property<bool> pressed_{false};
+    property<bool> visual_focus_{false};
 
 public: /*properties*/
     const read_only_property<bool> hovered{hovered_};
     const read_only_property<bool> pressed{pressed_};
     const read_only_property<circle::focus_reason> focus_reason{focus_reason_};
+    // Active focus gained from the keyboard (Tab, Backtab or a shortcut);
+    // styles draw focus indication only then.
+    const read_only_property<bool> visual_focus{visual_focus_};
     // Tab focus sets active_focus_on_tab; click focus takes active focus on a
     // left press inside the control.
     property<circle::focus_policy> focus_policy{circle::focus_policy::no_focus};

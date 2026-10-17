@@ -1,6 +1,8 @@
 #include <circle/accessibility.hpp>
 #include <circle/controls/abstract_button.hpp>
 #include <circle/controls/button_group.hpp>
+
+#include "private/mnemonic.hpp"
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <circle/timer.hpp>
@@ -10,7 +12,13 @@ namespace circle {
 abstract_button::abstract_button()
 {
     focus_policy = circle::focus_policy::strong_focus;
-    text.value_changed() += [this] {
+    text.value_changed() += [this](const std::string& value) {
+        auto parsed = detail::parse_mnemonic(value);
+        label_text_ = std::move(parsed.display);
+        const bool marked = parsed.underline_start != parsed.none;
+        mnemonic_start_ = marked ? parsed.underline_start : 0;
+        mnemonic_end_ = marked ? parsed.underline_end : 0;
+        mnemonic_key_ = parsed.key;
         update_implicit_size();
         redraw();
     };
@@ -155,6 +163,16 @@ bool abstract_button::next_check_state() const
     return !*checked;
 }
 
+void abstract_button::activate_mnemonic()
+{
+    auto self = item::tracking_from(this);
+    force_active_focus(circle::focus_reason::shortcut);
+    if (self)
+    {
+        activate();
+    }
+}
+
 bool abstract_button::advance_check_state()
 {
     const bool next = keeps_checked_on_click() || next_check_state();
@@ -231,7 +249,7 @@ void abstract_button::describe_accessibility(
 {
     control::describe_accessibility(description);
     description.role = accessible_role::button;
-    description.name = *text;
+    description.name = label_text_;
     description.actions |= accessible_action::press;
     if (pressed)
     {

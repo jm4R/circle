@@ -200,6 +200,15 @@ Keys go to the active item and then its ancestors. An unaccepted Tab press
 `next_item_in_focus_chain()`: a pre-order walk of visible, enabled items in
 `children()` order, pruned at other tab fences and wrapping inside the nearest
 tab fence containing the start (Popup sets `set_tab_fence(true)`) or the root.
+Mnemonics are a scene key stage between application shortcuts and the focus
+chain: Alt+letter/digit (without Ctrl/Meta) matches `item::mnemonic_key()` in a
+pre-order walk of the tab fence containing active focus (or the root), pruned at
+other fences and invisible/disabled subtrees. One match calls
+`activate_mnemonic()`; several cycle focus. AbstractButton parses `&` markup
+into `label_text()` plus an underline range used by the paint helpers.
+Re-requesting focus on the active item updates its reason unless the reason is
+`other`, so `visual_focus` follows the latest keyboard or pointer interaction.
+
 Composite controls that should be one tab stop make themselves a focus scope
 and keep an internal `focus` request (SpinBox forwards to its editor).
 

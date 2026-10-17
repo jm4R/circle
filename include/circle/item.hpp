@@ -189,6 +189,11 @@ public:
     // Performs an action other than set_focus; returns whether it applied.
     virtual bool perform_accessibility_action(accessible_action action);
 
+    // Alt+key mnemonic of the item: a lower-case ASCII letter or digit, or 0.
+    virtual std::uint32_t mnemonic_key() const { return 0; }
+    // Called when the scene routes the item's unique mnemonic to it.
+    virtual void activate_mnemonic() {}
+
     template <typename T>
     tracking_ptr<T> add()
     {

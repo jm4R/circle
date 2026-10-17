@@ -16,9 +16,10 @@ tab_button::tab_button()
 void tab_button::update_implicit_size()
 {
     const auto palette = resolved_theme();
-    implicit_width = std::max(
-        unit{64}, detail::text_width_hint(*text, palette.control_font_size) +
-                      palette.horizontal_padding * 2);
+    implicit_width =
+        std::max(unit{64}, detail::text_width_hint(label_text(),
+                                                   palette.control_font_size) +
+                               palette.horizontal_padding * 2);
     implicit_height = palette.control_height;
 }
 
@@ -36,12 +37,17 @@ void tab_button::draw(gfx::context ctx)
                                   palette.surface_hovered);
 
     detail::draw_centered_text(
-        ctx, *text, active ? palette.foreground : palette.foreground_disabled,
-        palette.control_font_size, 0, 0, *width, *height - 2);
-    if (active_focus && active)
-        detail::stroke_rounded_rect(ctx, 2, 2, *width - 4, *height - 6,
-                                    std::max(unit{0}, palette.corner_radius - 2),
-                                    2, palette.focus);
+        ctx, label_text(),
+        active ? palette.foreground : palette.foreground_disabled,
+        palette.control_font_size, 0, 0, *width, *height - 2,
+        detail::text_underline{mnemonic_range().first,
+                               mnemonic_range().second});
+    if (visual_focus && active)
+    {
+        detail::stroke_rounded_rect(
+            ctx, 2, 2, *width - 4, *height - 6,
+            std::max(unit{0}, palette.corner_radius - 2), 2, palette.focus);
+    }
 }
 
 void tab_button::describe_accessibility(

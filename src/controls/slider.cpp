@@ -189,10 +189,12 @@ void slider::draw(gfx::context ctx)
                                   cy - thumb * 0.5f, thumb, thumb,
                                   thumb * 0.5f,
                                   pressed ? palette.accent_hovered : accent);
-        if (active_focus && active)
+        if (visual_focus && active)
+        {
             detail::stroke_rounded_rect(ctx, center - thumb * 0.5f,
                                         cy - thumb * 0.5f, thumb, thumb,
                                         thumb * 0.5f, 2, palette.focus);
+        }
     }
     else
     {
@@ -209,10 +211,12 @@ void slider::draw(gfx::context ctx)
                                   center - thumb * 0.5f, thumb, thumb,
                                   thumb * 0.5f,
                                   pressed ? palette.accent_hovered : accent);
-        if (active_focus && active)
+        if (visual_focus && active)
+        {
             detail::stroke_rounded_rect(ctx, cx - thumb * 0.5f,
                                         center - thumb * 0.5f, thumb, thumb,
                                         thumb * 0.5f, 2, palette.focus);
+        }
     }
 }
 

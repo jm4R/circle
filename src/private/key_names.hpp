@@ -44,6 +44,7 @@ inline constexpr key_name_entry named_keys[] = {
     {key_code::f10, "F10", {}},
     {key_code::f11, "F11", {}},
     {key_code::f12, "F12", {}},
+    {key_code::menu, "Menu", {}},
 };
 
 } // namespace circle::detail

@@ -49,9 +49,10 @@ public: /*signals*/
 
 public:
     explicit text_input();
+    ~text_input() override;
+
     void describe_accessibility(
         accessible_description& description) const override;
-    ~text_input() override;
 
     void ensure_visible(int position);
 

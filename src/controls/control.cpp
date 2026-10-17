@@ -7,7 +7,16 @@ namespace circle {
 control::control()
 {
     cursor = "pointer";
-    redraw_on(hovered, pressed, active_focus);
+    redraw_on(hovered, pressed, active_focus, visual_focus);
+    auto update_visual_focus = [this] {
+        const auto reason = *focus_reason_;
+        visual_focus_ =
+            *active_focus && (reason == circle::focus_reason::tab ||
+                              reason == circle::focus_reason::backtab ||
+                              reason == circle::focus_reason::shortcut);
+    };
+    active_focus.value_changed() += update_visual_focus;
+    focus_reason_.value_changed() += update_visual_focus;
     focus_policy.value_changed() += [this](circle::focus_policy policy) {
         active_focus_on_tab =
             has_focus_policy(policy, circle::focus_policy::tab_focus);

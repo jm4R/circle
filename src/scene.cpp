@@ -391,6 +391,11 @@ void scene::on_key_event(key_event& ev)
     {
         return;
     }
+    if (is_down && dispatch_mnemonic(ev))
+    {
+        ev.accepted = true;
+        return;
+    }
 
     for (auto current = focused_item_; current && !ev.accepted;
          current = current->parent)
@@ -413,6 +418,69 @@ void scene::on_key_event(key_event& ev)
             (ev.modifiers & key_modifiers::shift) == key_modifiers::none;
         ev.accepted = move_focus(forward);
     }
+}
+
+bool scene::dispatch_mnemonic(const key_event& ev)
+{
+    const auto blocking = key_modifiers::control | key_modifiers::meta;
+    if ((ev.modifiers & key_modifiers::alt) == key_modifiers::none ||
+        (ev.modifiers & blocking) != key_modifiers::none || ev.auto_repeat)
+    {
+        return false;
+    }
+    const auto key = static_cast<std::uint32_t>(ev.key);
+    if (!((key >= 'a' && key <= 'z') || (key >= '0' && key <= '9')))
+    {
+        return false;
+    }
+    item* scope = focused_item_.get();
+    while (scope && !scope->tab_fence_ && scope->parent)
+    {
+        scope = scope->parent.get();
+    }
+    if (!scope)
+    {
+        scope = root_.get();
+    }
+    std::vector<item_ptr> matches;
+    const auto collect = [&](item& current, auto& self) -> void {
+        if (!current.visible || !current.enabled)
+        {
+            return;
+        }
+        if (current.mnemonic_key() == key)
+        {
+            matches.push_back(item::tracking_from(&current));
+        }
+        for (auto& child : current.children_)
+        {
+            if (child && !child->tab_fence_)
+            {
+                self(*child, self);
+            }
+        }
+    };
+    collect(*scope, collect);
+    if (matches.empty())
+    {
+        return false;
+    }
+    if (matches.size() == 1)
+    {
+        matches.front()->activate_mnemonic();
+        return true;
+    }
+    std::size_t next = 0;
+    for (std::size_t i = 0; i < matches.size(); ++i)
+    {
+        if (matches[i] == focused_item_.get())
+        {
+            next = (i + 1) % matches.size();
+            break;
+        }
+    }
+    matches[next]->force_active_focus(circle::focus_reason::shortcut);
+    return true;
 }
 
 bool scene::move_focus(bool forward)
@@ -763,6 +831,10 @@ void scene::set_active_focus(item* target, circle::focus_reason reason)
 {
     if (focused_item_.get() == target)
     {
+        if (target && reason != circle::focus_reason::other)
+        {
+            target->focus_reason_ = reason;
+        }
         return;
     }
     std::vector<item_ptr> gaining;

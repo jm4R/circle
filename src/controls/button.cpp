@@ -15,9 +15,10 @@ button::button()
 void button::update_implicit_size()
 {
     const auto palette = resolved_theme();
-    implicit_width = std::max(
-        unit{72}, detail::text_width_hint(*text, palette.control_font_size) +
-                      palette.horizontal_padding * 2);
+    implicit_width =
+        std::max(unit{72}, detail::text_width_hint(label_text(),
+                                                   palette.control_font_size) +
+                               palette.horizontal_padding * 2);
     implicit_height = palette.control_height;
 }
 
@@ -45,16 +46,20 @@ void button::draw(gfx::context ctx)
             ctx, 0, 0, *width, *height, palette.corner_radius,
             palette.border_width, emphasized ? palette.accent_hovered
                                               : palette.border);
-    if (active_focus && active)
+    if (visual_focus && active)
+    {
         detail::stroke_rounded_rect(ctx, 2, 2, *width - 4, *height - 4,
                                     std::max(0.0f, palette.corner_radius - 2),
                                     2, palette.focus);
+    }
     const color ink =
         !active ? palette.foreground_disabled
         : emphasized ? palette.foreground_on_accent
                      : palette.foreground;
-    detail::draw_centered_text(ctx, *text, ink, palette.control_font_size,
-                               0, 0, *width, *height);
+    detail::draw_centered_text(ctx, label_text(), ink,
+                               palette.control_font_size, 0, 0, *width, *height,
+                               detail::text_underline{mnemonic_range().first,
+                                                      mnemonic_range().second});
 }
 
 } // namespace circle

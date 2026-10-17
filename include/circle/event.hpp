@@ -108,6 +108,7 @@ enum class key_code : std::uint32_t
     page_up = 0x4000004bu,
     page_down = 0x4000004eu,
     return2 = 0x4000009eu,
+    menu = 0x40000065u,
 };
 
 enum class key_modifiers : std::uint32_t

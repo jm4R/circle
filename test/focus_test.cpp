@@ -1,5 +1,9 @@
+#include <circle/accessibility.hpp>
 #include <circle/controls/button.hpp>
+#include <circle/controls/check_box.hpp>
+#include <circle/controls/dialog.hpp>
 #include <circle/controls/group_box.hpp>
+#include <circle/controls/menu.hpp>
 #include <circle/controls/popup.hpp>
 #include <circle/controls/spin_box.hpp>
 #include <circle/controls/text_area.hpp>
@@ -285,4 +289,114 @@ TEST_CASE("Focus policy controls tab stops and click focus")
     target->focus = false;
     view.move_focus(false);
     REQUIRE_FALSE(*target->active_focus);
+}
+
+TEST_CASE("Visual focus follows keyboard focus reasons only")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto first = view.content_item->add<button>();
+    auto second = view.content_item->add<button>();
+    first->force_active_focus(focus_reason::mouse);
+    REQUIRE(*first->active_focus);
+    REQUIRE_FALSE(*first->visual_focus);
+    REQUIRE(press_tab(view));
+    REQUIRE(*second->visual_focus);
+    second->force_active_focus(focus_reason::mouse);
+    REQUIRE_FALSE(*second->visual_focus);
+    first->force_active_focus(focus_reason::shortcut);
+    REQUIRE(*first->visual_focus);
+}
+
+TEST_CASE("Alt mnemonics activate unique matches and cycle ambiguous ones")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto save = view.content_item->add<button>();
+    save->text = "&Save";
+    auto first = view.content_item->add<check_box>();
+    first->text = "&Bold";
+    auto second = view.content_item->add<check_box>();
+    second->text = "&Black && white";
+    int saves = 0;
+    save->clicked += [&] { ++saves; };
+    const auto press_alt = [&](key_code key) {
+        key_event ev{key};
+        ev.modifiers = key_modifiers::left_alt;
+        view.send_key_event(ev);
+        return ev.accepted;
+    };
+
+    REQUIRE(press_alt(key_code::s));
+    REQUIRE(saves == 1);
+    REQUIRE(*save->visual_focus);
+    REQUIRE(save->focus_reason == focus_reason::shortcut);
+
+    REQUIRE(press_alt(key_code::b));
+    REQUIRE(view.active_focus_item() == first.get());
+    REQUIRE_FALSE(*first->checked);
+    REQUIRE(press_alt(key_code::b));
+    REQUIRE(view.active_focus_item() == second.get());
+    REQUIRE_FALSE(press_alt(key_code::x));
+
+    key_event plain{key_code::s};
+    view.send_key_event(plain);
+    REQUIRE(saves == 1);
+
+    REQUIRE(view.accessibility_tree().children[0].name == "Save");
+    REQUIRE(view.accessibility_tree().children[2].name == "Black & white");
+}
+
+TEST_CASE("Dialogs, menus and editors work without a pointer")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    const auto press = [&](key_code key,
+                           key_modifiers modifiers = key_modifiers::none) {
+        key_event ev{key};
+        ev.modifiers = modifiers;
+        view.send_key_event(ev);
+        key_event release{key};
+        release.type = key_event_type::release;
+        release.modifiers = modifiers;
+        view.send_key_event(release);
+        return ev.accepted;
+    };
+
+    auto confirm = view.content_item->add<dialog>();
+    confirm->standard_buttons = dialog::ok | dialog::cancel;
+    int rejected = 0;
+    confirm->rejected += [&] { ++rejected; };
+    confirm->open();
+    REQUIRE(*confirm->active_focus);
+    REQUIRE(press(key_code::escape));
+    REQUIRE(rejected == 1);
+    REQUIRE(confirm->result == dialog::rejected_result);
+
+    auto actions = view.content_item->add<menu>();
+    auto copy = actions->add_item("&Copy");
+    auto paste = actions->add_item("&Paste");
+    int pasted = 0;
+    int copied = 0;
+    copy->triggered += [&] { ++copied; };
+    paste->triggered += [&] { ++pasted; };
+    actions->open();
+    REQUIRE(press(key_code::p));
+    REQUIRE(pasted == 1);
+    REQUIRE_FALSE(*actions->opened);
+    actions->open();
+    REQUIRE(press(key_code::down));
+    press(key_code::return_key);
+    REQUIRE(pasted + copied == 2);
+
+    auto field = view.content_item->add<text_field>();
+    field->text = "editable";
+    field->force_active_focus(focus_reason::tab);
+    REQUIRE(press(key_code::f10, key_modifiers::left_shift));
+    auto* overlay_menu =
+        dynamic_cast<menu*>(view.active_focus_item()->parent.get());
+    REQUIRE(overlay_menu);
+    REQUIRE(*overlay_menu->opened);
+    REQUIRE(press(key_code::escape));
+    REQUIRE(*field->active_focus);
 }

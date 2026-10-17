@@ -250,12 +250,15 @@ longer need provisional property shapes.
    `item::describe_accessibility()`, the attached `accessible` overrides role/
    name/description/ignored, and semantic invalidation follows visual
    invalidation with a once-per-frame adapter flush.
-3. Implement keyboard-only operation for every standard control, including
-   menus, dialogs, tab bars, stack navigation and text controls.
+3. **Implemented:** standard controls operate from the keyboard: buttons,
+   toggles, sliders, spin and combo boxes, tab bars, menus (arrows, Return and
+   plain-letter mnemonics), dialogs (Escape rejects) and editors (Menu key or
+   Shift+F10 opens the context menu). StackView has no built-in keys, as in Qt.
 4. `accessibility_adapter` and scene actions exist and headless tests use a
    recording adapter. Add one native platform adapter next, outside control
    logic.
-5. Add mnemonic labels and visible focus indication controlled by focus reason.
+5. **Implemented:** `&` mnemonics on button-family controls (Alt routing in
+   the scene) and `visual_focus`, which limits focus rings to keyboard reasons.
 
 Exit criterion: the controls gallery is fully usable without a pointer and its
 semantic tree can be validated in headless tests and inspected through one

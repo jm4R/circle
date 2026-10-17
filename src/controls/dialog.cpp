@@ -92,6 +92,11 @@ void dialog::reject()
     done(rejected_result);
 }
 
+void dialog::dismiss()
+{
+    reject();
+}
+
 void dialog::done(int value)
 {
     result = value;

@@ -31,7 +31,7 @@ SkColor sk_color(color c, float opacity)
 
 void draw_text(gfx::context ctx, const std::string& value, color ink,
                int pixel_size, float x, float y, float width, float height,
-               bool centered)
+               bool centered, text_underline underline)
 {
     if (!ctx.canvas || !ctx.runtime_service || value.empty())
         return;
@@ -57,6 +57,27 @@ void draw_text(gfx::context ctx, const std::string& value, color ink,
     ctx.canvas->drawSimpleText(value.data(), value.size(),
                                SkTextEncoding::kUTF8, left, layout.baseline,
                                font, paint);
+    if (underline.start < underline.end && underline.end <= value.size())
+    {
+        const float before = font.measureText(value.data(), underline.start,
+                                              SkTextEncoding::kUTF8);
+        const float marked = font.measureText(value.data() + underline.start,
+                                              underline.end - underline.start,
+                                              SkTextEncoding::kUTF8);
+        SkScalar thickness = 0;
+        SkScalar position = 0;
+        if (!metrics.hasUnderlineThickness(&thickness) || thickness <= 0)
+        {
+            thickness = std::max(1.0f, font.getSize() / 14.0f);
+        }
+        if (!metrics.hasUnderlinePosition(&position))
+        {
+            position = metrics.fDescent * 0.4f;
+        }
+        const float top = layout.baseline + position;
+        ctx.canvas->drawRect(
+            SkRect::MakeXYWH(left + before, top, marked, thickness), paint);
+    }
 }
 
 } // namespace
@@ -96,15 +117,16 @@ void stroke_rounded_rect(gfx::context ctx, float x, float y, float width,
 
 void draw_centered_text(gfx::context ctx, const std::string& text, color ink,
                         int pixel_size, float x, float y, float width,
-                        float height)
+                        float height, text_underline underline)
 {
-    draw_text(ctx, text, ink, pixel_size, x, y, width, height, true);
+    draw_text(ctx, text, ink, pixel_size, x, y, width, height, true, underline);
 }
 
 void draw_left_text(gfx::context ctx, const std::string& text, color ink,
-                    int pixel_size, float x, float y, float height)
+                    int pixel_size, float x, float y, float height,
+                    text_underline underline)
 {
-    draw_text(ctx, text, ink, pixel_size, x, y, 0, height, false);
+    draw_text(ctx, text, ink, pixel_size, x, y, 0, height, false, underline);
 }
 
 unit text_width_hint(const std::string& text, int pixel_size)

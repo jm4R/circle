@@ -580,11 +580,25 @@ inside an open popup stays inside it. `item::next_item_in_focus_chain(forward)`
 exposes the order and `scene::move_focus(forward)` performs the same move
 programmatically, with `focus_reason::tab`/`backtab`.
 
+Controls expose read-only `visual_focus`: active focus gained through Tab,
+Backtab or a shortcut. Styles draw focus rings only for visual focus, so a
+clicked button does not show one; editors highlight their frame whenever they
+have active focus.
+
+Button-family text supports Qt mnemonics: `"&Save"` displays "Save" with the
+"S" underlined and Alt+S focuses (with the shortcut reason) and activates the
+button; `"&&"` is a literal ampersand. When several visible, enabled items share
+a mnemonic, Alt+key cycles focus between them without activating. Inside an
+open menu, the plain letter triggers the item. Mnemonics are searched inside the
+open popup that has focus, otherwise in the scene content.
+
 Controls derive `active_focus_on_tab` and click focus from `focus_policy`
 (`no_focus`, `tab_focus`, `click_focus`, `strong_focus`). Buttons, sliders,
 combo boxes and spin boxes default to `strong_focus`; menu items and passive
 controls to `no_focus`. TextField and TextArea are tab stops; TextArea keeps
 plain Tab for inserting a tab character, so leave it with Shift+Tab or Ctrl+Tab.
+The Menu key or Shift+F10 opens an editor's context menu at the caret. Escape
+or an outside press that closes a Dialog through `close_policy` rejects it.
 
 Attached `drag` and `drop_area` implement internal data transfer separately
 from movement. Bind drag activity to a handler, supply keys and MIME strings,

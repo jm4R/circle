@@ -53,8 +53,9 @@ bool radio_button::next_check_state() const
 void radio_button::update_implicit_size()
 {
     const auto palette = resolved_theme();
-    implicit_width = palette.indicator_size + palette.item_spacing +
-                     detail::text_width_hint(*text, palette.control_font_size);
+    implicit_width =
+        palette.indicator_size + palette.item_spacing +
+        detail::text_width_hint(label_text(), palette.control_font_size);
     implicit_height = std::max(palette.small_control_height,
                                palette.indicator_size);
 }
@@ -69,9 +70,10 @@ void radio_button::draw(gfx::context ctx)
                        : hovered ? palette.surface_hovered
                                  : palette.surface;
     detail::fill_rounded_rect(ctx, 0, y, size, size, size * 0.5f, fill);
-    detail::stroke_rounded_rect(ctx, 0, y, size, size, size * 0.5f,
-                                active_focus && active ? 2 : palette.border_width,
-                                active_focus && active ? palette.focus : palette.border);
+    detail::stroke_rounded_rect(
+        ctx, 0, y, size, size, size * 0.5f,
+        visual_focus && active ? 2 : palette.border_width,
+        visual_focus && active ? palette.focus : palette.border);
     const float progress = std::clamp(*indicator_progress_, 0.0f, 1.0f);
     if (progress > 0)
     {
@@ -83,8 +85,11 @@ void radio_button::draw(gfx::context ctx)
                                          : palette.foreground_disabled);
     }
     detail::draw_left_text(
-        ctx, *text, active ? palette.foreground : palette.foreground_disabled,
-        palette.control_font_size, size + palette.item_spacing, 0, *height);
+        ctx, label_text(),
+        active ? palette.foreground : palette.foreground_disabled,
+        palette.control_font_size, size + palette.item_spacing, 0, *height,
+        detail::text_underline{mnemonic_range().first,
+                               mnemonic_range().second});
 }
 
 void radio_button::describe_accessibility(

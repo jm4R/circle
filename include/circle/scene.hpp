@@ -172,6 +172,7 @@ private:
     void route_pointer_event(event& ev);
     void update_input_method_area();
     void on_key_event(key_event& ev);
+    bool dispatch_mnemonic(const key_event& ev);
     void on_mouse_motion(event& ev);
     void on_mouse_press(event& ev);
     void on_mouse_release(event& ev);
