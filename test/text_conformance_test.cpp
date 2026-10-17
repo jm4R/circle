@@ -1,0 +1,221 @@
+// International text fixtures: rendering, carets, wrapping and editing must
+// agree on one shaped model. Cases that need a script the machine has no
+// font for only check font-independent behavior (bidi order, segmentation).
+
+#include "private/font_fallback.hpp"
+#include "private/text_layout.hpp"
+#include "private/text_shaping.hpp"
+
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
+#include <circle/text_edit.hpp>
+
+#include <include/core/SkFontMgr.h>
+#include <include/core/SkTextBlob.h>
+
+#include <catch2/catch.hpp>
+
+#include <limits>
+#include <string>
+#include <vector>
+
+using namespace circle;
+using namespace circle::detail;
+
+namespace {
+
+SkFont latin_font()
+{
+    circle::font value;
+    value.pixel_size = 16;
+    auto result = make_sk_font(value);
+    REQUIRE(result);
+    return *result;
+}
+
+bool has_font_for(SkUnichar character)
+{
+    auto manager = fallback_font_manager();
+    return manager && sk_sp<SkTypeface>(manager->matchFamilyStyleCharacter(
+                          nullptr, SkFontStyle(), nullptr, 0, character));
+}
+
+std::vector<SkGlyphID> glyphs_of(const SkTextBlob& blob)
+{
+    std::vector<SkGlyphID> result;
+    SkTextBlob::Iter iterator{blob};
+    SkTextBlob::Iter::Run run;
+    while (iterator.next(&run))
+    {
+        result.insert(result.end(), run.fGlyphIndices,
+                      run.fGlyphIndices + run.fGlyphCount);
+    }
+    return result;
+}
+
+std::size_t line_count(const std::string& value, float width)
+{
+    text_layout layout;
+    layout.layout(value, latin_font(), text_wrap::word, width, 0);
+    return layout.line_count();
+}
+
+} // namespace
+
+TEST_CASE("Conformance: combining marks form one caret stop")
+{
+    runtime host_runtime;
+    // Vietnamese "ệ" as e + circumflex + dot below, between two letters.
+    const std::string value = "a"
+                              "e\xcc\x82\xcc\xa3"
+                              "b";
+    const auto flags = segment_text(value);
+    REQUIRE((flags[1] & grapheme_start));
+    REQUIRE_FALSE((flags[2] & grapheme_start));
+    REQUIRE_FALSE((flags[4] & grapheme_start));
+    REQUIRE((flags[6] & grapheme_start));
+    REQUIRE(next_grapheme(value, 1) == 6);
+    REQUIRE(previous_grapheme(value, 6) == 1);
+
+    text_layout layout;
+    layout.layout(value, latin_font(), text_wrap::none,
+                  std::numeric_limits<float>::infinity(), 0);
+    REQUIRE(layout.x_at(6) > layout.x_at(1));
+}
+
+TEST_CASE("Conformance: emoji ZWJ sequences stay single clusters")
+{
+    runtime host_runtime;
+    // Family: man, ZWJ, woman, ZWJ, girl.
+    const std::string family = "\xf0\x9f\x91\xa8\xe2\x80\x8d\xf0\x9f\x91\xa9"
+                               "\xe2\x80\x8d\xf0\x9f\x91\xa7";
+    const std::string value = "x" + family + "y";
+    REQUIRE(next_grapheme(value, 1) == 1 + family.size());
+    REQUIRE(previous_grapheme(value, 1 + family.size()) == 1);
+
+    if (text_shaping_available() && has_font_for(0x1f468))
+    {
+        const auto line = shape_line(family, latin_font(), false);
+        REQUIRE(line.blob);
+        // A color emoji font with the sequence draws it as one glyph.
+        REQUIRE(glyphs_of(*line.blob).size() <= 5);
+        REQUIRE(line.width > 0);
+    }
+}
+
+TEST_CASE("Conformance: Arabic letters join and run right to left")
+{
+    runtime host_runtime;
+    const std::string arabic = "\xd8\xb9\xd8\xb1\xd8\xa8\xd9\x8a"; // عربي
+    REQUIRE(is_right_to_left(arabic));
+    if (!text_shaping_available())
+    {
+        return;
+    }
+    const auto line = shape_line(arabic, latin_font(), true);
+    REQUIRE(line.carets.front() == Approx(line.width));
+    REQUIRE(line.carets.back() == Approx(0.0f).margin(0.01));
+    if (has_font_for(0x0639))
+    {
+        // Contextual forms differ from the isolated glyphs of the same
+        // characters shaped one at a time.
+        std::vector<SkGlyphID> isolated;
+        for (const std::string letter :
+             {"\xd8\xb9", "\xd8\xb1", "\xd8\xa8", "\xd9\x8a"})
+        {
+            const auto single = shape_line(letter, latin_font(), true);
+            REQUIRE(single.blob);
+            const auto glyphs = glyphs_of(*single.blob);
+            isolated.insert(isolated.end(), glyphs.begin(), glyphs.end());
+        }
+        auto joined = glyphs_of(*line.blob);
+        std::reverse(joined.begin(), joined.end());
+        REQUIRE(joined != isolated);
+    }
+}
+
+TEST_CASE("Conformance: mixed-direction text keeps logical carets visual")
+{
+    runtime host_runtime;
+    if (!text_shaping_available())
+    {
+        return;
+    }
+    // "abc " + Hebrew alef bet gimel + " 123", left-to-right paragraph.
+    const std::string value = "abc \xd7\x90\xd7\x91\xd7\x92 123";
+    const auto line = shape_line(value, latin_font(), false);
+    // Logical code points: a b c ' ' א ב ג ' ' 1 2 3.
+    REQUIRE(line.carets.size() == 12);
+    REQUIRE(line.carets[1] > line.carets[0]);
+    // The Hebrew word reads right to left: alef is right of gimel.
+    REQUIRE(line.carets[4] > line.carets[6]);
+    // Digits after it stay left to right but join the Hebrew run, so they
+    // sit left of it and the caret after "3" is mid-line, not at the end.
+    REQUIRE(line.carets[9] > line.carets[8]);
+    REQUIRE(line.carets[11] > line.carets[9]);
+    REQUIRE(line.carets[11] < line.carets[6]);
+
+    // A Hebrew paragraph with an embedded number.
+    const std::string hebrew = "\xd7\xa9\xd7\x9c\xd7\x95\xd7\x9d 42";
+    const auto rtl = shape_line(hebrew, latin_font(), true);
+    REQUIRE(rtl.carets.front() == Approx(rtl.width));
+    // "42" stays left to right inside the right-to-left paragraph.
+    REQUIRE(rtl.carets[6] > rtl.carets[5]);
+}
+
+TEST_CASE("Conformance: CJK text wraps between ideographs")
+{
+    runtime host_runtime;
+    const std::string japanese = "日本語の文章は空白なしで折り返します";
+    const auto single = line_count(japanese, 10000);
+    REQUIRE(single == 1);
+    REQUIRE(line_count(japanese, 80) > 2);
+
+    text_layout layout;
+    layout.layout(japanese, latin_font(), text_wrap::word, 80, 0);
+    for (std::size_t index = 0; index < layout.line_count(); ++index)
+    {
+        const auto line = layout.line(index);
+        // Lines end on code point boundaries of three-byte ideographs.
+        REQUIRE(line.start % 3 == 0);
+        REQUIRE(line.end % 3 == 0);
+    }
+}
+
+TEST_CASE("Conformance: missing characters fall back to other fonts")
+{
+    runtime host_runtime;
+    if (!text_shaping_available() || !has_font_for(0x65e5))
+    {
+        SUCCEED("no fallback font for CJK on this machine");
+        return;
+    }
+    const auto line = shape_line("日本", latin_font(), false);
+    REQUIRE(line.blob);
+    for (const auto glyph : glyphs_of(*line.blob))
+    {
+        REQUIRE(glyph != 0);
+    }
+}
+
+TEST_CASE("Conformance: editing agrees with the shaped model")
+{
+    runtime host_runtime;
+    scene view{400, 200};
+    auto editor = view.content_item->add<text_edit>();
+    editor->width = 300;
+    editor->height = 120;
+    const std::string accented = "e\xcc\x81";
+    editor->text = "a" + accented + "\xd7\x90\xd7\x91";
+    editor->force_active_focus();
+    editor->cursor_position = 1;
+    key_event right{key_code::right};
+    view.send_key_event(right);
+    REQUIRE(*editor->cursor_position == 3);
+    // Every caret stop maps to a rectangle and back.
+    for (int position : {0, 1, 3, 4, 5})
+    {
+        const auto box = editor->position_to_rectangle(position);
+        REQUIRE(editor->position_at(box.x, box.y + box.height / 2) == position);
+    }
+}

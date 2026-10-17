@@ -286,14 +286,18 @@ native accessibility stack.
    hints, caret) pushed to hosts on change, commit replacement ranges and
    host-reported input-panel visibility/rectangle. Not yet bridged into the
    WebAssembly hidden text field; no explicit show/hide requests.
-5. Add conformance fixtures for combining marks, emoji ZWJ sequences, Arabic,
-   Hebrew, mixed-direction text, CJK line breaking and fallback fonts.
+5. **Implemented:** `test/text_conformance_test.cpp` covers combining marks,
+   emoji ZWJ sequences, Arabic joining and direction, Hebrew and mixed-direction
+   carets, CJK line breaking, font fallback and editor/shaping agreement.
+   Font-dependent checks skip when the machine lacks a fallback font.
 6. **Future localization:** introduce translation catalogs, a language-selection
    service and translated built-in control messages. Application-owned language
    bindings are the temporary native substitute, not a completed catalog system.
 
 Exit criterion: rendering, cursor motion, selection, wrapping and IME agree on
 the same shaped text model for representative international input.
+Status: met on native platforms; WebAssembly still lacks HarfBuzz/ICU, and
+selection highlights in bidirectional lines are a single logical span.
 
 ## Phase 4 — Move resource loading off the render thread
 

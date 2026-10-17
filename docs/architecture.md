@@ -599,6 +599,10 @@ validators and masks still apply. Windows poll `SDL_ScreenKeyboardShown()`
 after starting/stopping text input and after each frame, because SDL3 has no
 keyboard visibility event or rectangle.
 
+International behavior is pinned by `test/text_conformance_test.cpp`; its
+font-dependent assertions run only when the platform font manager has a
+fallback font for the script, keeping CI deterministic.
+
 Installs made before shaping support need `SKIA_INSTALL_ONLY=1
 ./scripts/build_skia.sh` to copy the already-built shaping archives and
 `src/base/SkUTF.h` and to regenerate skiaConfig.cmake.
