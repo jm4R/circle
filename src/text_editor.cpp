@@ -235,6 +235,11 @@ void text_editor::on_event(event& ev)
         if (active_focus && !read_only)
         {
             clear_preedit();
+            if (ev.text_input.replacement_length > 0)
+            {
+                replace_around_cursor(ev.text_input.replacement_start,
+                                      ev.text_input.replacement_length);
+            }
             handle_text_input(ev.text_input.text);
             ev.text_input.accepted = true;
         }
@@ -775,6 +780,55 @@ std::optional<rect> text_editor::input_method_area() const
     const auto origin = map_to_scene(area.x, area.y);
     return rect{origin.first, origin.second, area.width,
                 std::max(1.0f, area.height)};
+}
+
+std::optional<input_method_state> text_editor::input_method_query() const
+{
+    const auto area = input_method_area();
+    if (!area)
+    {
+        return {};
+    }
+    input_method_state state;
+    state.enabled = !read_only;
+    state.hints = effective_input_method_hints();
+    state.cursor_rectangle = *area;
+    if (!reveals_text())
+    {
+        return state;
+    }
+    // A bounded window keeps the query cheap for large documents.
+    constexpr std::size_t window = 1024;
+    const auto& value = *text;
+    auto begin = selection_low() > window ? selection_low() - window : 0;
+    auto end = std::min(value.size(), selection_high() + window);
+    while (begin > 0 &&
+           (static_cast<unsigned char>(value[begin]) & 0xc0u) == 0x80u)
+    {
+        --begin;
+    }
+    while (end < value.size() &&
+           (static_cast<unsigned char>(value[end]) & 0xc0u) == 0x80u)
+    {
+        ++end;
+    }
+    state.surrounding_text = value.substr(begin, end - begin);
+    state.cursor_position =
+        utf8::utf16_length(state.surrounding_text, cursor_ - begin);
+    state.anchor_position =
+        utf8::utf16_length(state.surrounding_text, anchor_ - begin);
+    return state;
+}
+
+void text_editor::replace_around_cursor(int start, int length)
+{
+    const int cursor = to_position(cursor_);
+    const int first = std::clamp(cursor + start, 0, *this->length);
+    const int last = std::clamp(first + length, first, *this->length);
+    if (last > first)
+    {
+        edit_bytes(to_bytes(first), to_bytes(last), {});
+    }
 }
 
 void text_editor::publish_implicit_size(unit content_width, unit content_height)

@@ -75,6 +75,7 @@ window::window(unsigned w, unsigned h, bool borderless)
     gfx::window_init(ctx_, w, h, borderless);
     screen.refresh(ctx_.window);
     width.value_changed() += [this]() { resized_ = true; };
+    frame_rendered += [this] { refresh_input_panel(); };
     height.value_changed() += [this]() { resized_ = true; };
 
     application_->windows_.push_back(this);
@@ -244,6 +245,7 @@ void window::start_text_input(input_method_hints hints)
                            has_hint(hints, input_method_hints::multi_line));
     SDL_StartTextInputWithProperties(ctx_.window, properties);
     SDL_DestroyProperties(properties);
+    refresh_input_panel();
 #ifdef __EMSCRIPTEN__
     detail::start_web_text_input(*this, hints);
 #endif
@@ -252,9 +254,20 @@ void window::start_text_input(input_method_hints hints)
 void window::stop_text_input()
 {
     SDL_StopTextInput(ctx_.window);
+    refresh_input_panel();
 #ifdef __EMSCRIPTEN__
     detail::stop_web_text_input();
 #endif
+}
+
+void window::refresh_input_panel()
+{
+    // SDL reports whether a screen keyboard is shown, but not where.
+    const bool shown = SDL_ScreenKeyboardShown(ctx_.window);
+    if (shown != *input_panel_visible)
+    {
+        set_input_panel_state(shown);
+    }
 }
 
 void window::set_text_input_area(rect area)

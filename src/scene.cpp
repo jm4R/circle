@@ -575,15 +575,30 @@ void scene::on_mouse_release(event& ev)
 void scene::update_input_method_area()
 {
     std::optional<rect> area;
+    std::optional<input_method_state> state;
     if (focused_item_)
     {
         area = focused_item_->input_method_area();
+        state = focused_item_->input_method_query();
     }
     if (area && !(area == input_method_area_))
     {
         set_text_input_area(*area);
     }
     input_method_area_ = area;
+    auto current = state ? std::move(*state) : input_method_state{};
+    if (current != input_method_state_)
+    {
+        input_method_state_ = std::move(current);
+        set_input_method_state(input_method_state_);
+    }
+}
+
+void scene::set_input_panel_state(bool visible, rect area)
+{
+    runtime_->require_owner_thread();
+    input_panel_rectangle_ = visible ? area : rect{};
+    input_panel_visible_ = visible;
 }
 
 void scene::cancel_pointer_sequence()

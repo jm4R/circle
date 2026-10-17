@@ -288,6 +288,11 @@ protected:
     // Scene-space cursor rectangle for the host IME while this item edits
     // text with focus.
     virtual std::optional<rect> input_method_area() const { return {}; }
+    // Full input-method state of an editing item; nothing otherwise.
+    virtual std::optional<input_method_state> input_method_query() const
+    {
+        return {};
+    }
 
     // Clears transient hover/press state when this item leaves a scene while
     // participating in that scene's pointer routing.

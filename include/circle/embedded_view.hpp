@@ -38,6 +38,8 @@ struct embedded_platform_services
     std::function<void(rect)> set_input_method_area;
     std::function<std::string()> read_clipboard;
     std::function<void(std::string_view)> write_clipboard;
+    // Surrounding text, caret/anchor and hints whenever they change.
+    std::function<void(const input_method_state&)> set_input_method_state;
 };
 
 class CIRCLE_API embedded_view
@@ -59,6 +61,8 @@ public:
     bool handle_event(wheel_event& value);
     bool handle_event(key_event& value);
     bool handle_event(text_input_event& value);
+    // The host's on-screen keyboard visibility and rectangle (logical).
+    void set_input_panel_state(bool visible, rect area = {});
     bool handle_event(input_method_event& value);
     bool handle_event(event& value);
     // Thread-safe for producers; delivery occurs on the next owner-thread update.

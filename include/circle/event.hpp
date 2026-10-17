@@ -325,6 +325,11 @@ struct mouse_event
 struct text_input_event
 {
     std::string text;
+    // Qt-style commit replacement: before inserting `text`, the editor
+    // removes replacement_length UTF-16 units starting replacement_start
+    // units from the cursor (negative = before it), e.g. for autocorrect.
+    int replacement_start{};
+    int replacement_length{};
     // Monotonic nanoseconds in the host clock domain; zero means unknown.
     std::uint64_t timestamp{};
     bool accepted{};
@@ -338,6 +343,35 @@ struct input_method_event
     // Monotonic nanoseconds in the host clock domain; zero means unknown.
     std::uint64_t timestamp{};
     bool accepted{};
+};
+
+// What the item with active focus tells an input method, in the spirit of
+// QInputMethodQueryEvent. Positions count UTF-16 units of surrounding_text.
+struct input_method_state
+{
+    // An editor with active focus accepts text input.
+    bool enabled{};
+    input_method_hints hints{};
+    // The caret rectangle in logical scene coordinates.
+    rect cursor_rectangle;
+    // Text around the caret: the editor's text up to a bounded window on
+    // each side; empty for hidden (password) text.
+    std::string surrounding_text;
+    int cursor_position{};
+    int anchor_position{};
+
+    bool operator==(const input_method_state& other) const
+    {
+        return enabled == other.enabled && hints == other.hints &&
+               cursor_rectangle == other.cursor_rectangle &&
+               surrounding_text == other.surrounding_text &&
+               cursor_position == other.cursor_position &&
+               anchor_position == other.anchor_position;
+    }
+    bool operator!=(const input_method_state& other) const
+    {
+        return !(*this == other);
+    }
 };
 
 struct timer_event

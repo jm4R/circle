@@ -442,6 +442,12 @@ Right-to-left text (by its first strong character) aligns right while
 reports the result and `reset_horizontal_alignment()` restores the automatic
 choice. TextEdit applies this per paragraph.
 
+Input methods receive a Qt-style query of the focused editor (surrounding text,
+cursor and anchor positions, hints and caret rectangle) and may replace text
+around the caret when committing. A scene's read-only `input_panel_visible`
+and `input_panel_rectangle` follow the on-screen keyboard as reported by the
+host (SDL windows report visibility only).
+
 Editing follows grapheme clusters, as Qt does: Left/Right, Shift-selection,
 Delete and mouse hit testing never split a cluster such as "é" written with a
 combining accent or a ZWJ emoji sequence, while Backspace removes one code

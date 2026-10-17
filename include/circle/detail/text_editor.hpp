@@ -120,6 +120,7 @@ protected:
 
     void on_event(event& ev) override;
     std::optional<rect> input_method_area() const override;
+    std::optional<input_method_state> input_method_query() const override;
 
     // Geometry of the derived item. relayout() measures the content and
     // publishes content and implicit sizes; the rectangles are local.
@@ -211,6 +212,7 @@ private:
     void on_focus_changed(bool focused);
     void handle_pointer_event(pointer_event& ev);
     void handle_text_input(const std::string& value);
+    void replace_around_cursor(int start, int length);
 
     void assign_text(std::string value, std::size_t cursor, std::size_t anchor);
     // Records an undoable replacement of [start, end); without a cursor the

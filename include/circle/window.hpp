@@ -56,6 +56,7 @@ protected:
 
 private:
     class sdl_target;
+    void refresh_input_panel();
 
     void set_vsync(bool enabled);
     void handle_drop_event(const gfx::event& event);

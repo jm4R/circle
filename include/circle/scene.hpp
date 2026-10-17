@@ -5,6 +5,7 @@
 #include <circle/item.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
+#include <circle/read_only_property.hpp>
 #include <circle/theme.hpp>
 
 #include <cstdint>
@@ -59,6 +60,10 @@ enum class render_result
 // window; circle::window is the SDL-backed scene.
 class CIRCLE_API scene
 {
+private:
+    property<bool> input_panel_visible_{false};
+    property<rect> input_panel_rectangle_;
+
 public: /*properties*/
     property<unit> width;
     property<unit> height;
@@ -67,6 +72,10 @@ public: /*properties*/
     // Top-level layer rendered and hit-tested above content_item. Popups,
     // menus, tooltips and modal barriers belong here.
     ptr<scene_content_item> overlay;
+    // Qt.inputMethod.visible / keyboardRectangle, as reported by the host.
+    const read_only_property<bool> input_panel_visible{input_panel_visible_};
+    const read_only_property<rect> input_panel_rectangle{
+        input_panel_rectangle_};
 
 public: /*signals*/
     // Emitted when the scene goes from up to date to pending; repeated
@@ -115,6 +124,17 @@ public:
     void cancel_pointer_sequence();
 
     item_ptr active_focus_item() const { return focused_item_; }
+
+    // State of the focused editor for an input method, refreshed before every
+    // presented frame; `enabled` is false when nothing edits text.
+    const input_method_state& input_method_query() const
+    {
+        return input_method_state_;
+    }
+
+    // Reported by the host: whether an on-screen input panel (virtual
+    // keyboard) is shown, and where, in logical scene coordinates.
+    void set_input_panel_state(bool visible, rect area = {});
     // Moves active focus along the Tab chain, as Tab/Shift+Tab do when no
     // item accepts the key. Returns false when there is no candidate.
     bool move_focus(bool forward = true);
@@ -135,6 +155,8 @@ public:
     virtual void start_text_input(input_method_hints /*hints*/) {}
     virtual void stop_text_input() {}
     virtual void set_text_input_area(rect /*area*/) {}
+    // Called with every changed input_method_query() result.
+    virtual void set_input_method_state(const input_method_state& /*state*/) {}
     virtual void set_cursor(const char* /*cursor_name*/) {}
     virtual std::string clipboard_text() const { return {}; }
     virtual void set_clipboard_text(const std::string& /*text*/) {}
@@ -197,6 +219,7 @@ private:
     bool rendering_{};
     std::optional<pointer_sequence> pointer_sequence_;
     std::optional<rect> input_method_area_;
+    input_method_state input_method_state_;
     item_ptr focused_item_;
     item_ptr mouse_grab_;
     std::uint64_t pointer_generation_{};

@@ -1,9 +1,12 @@
+#include <circle/render_target.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <circle/text_input.hpp>
 #include <circle/utils/utf8.hpp>
 
 #include <catch2/catch.hpp>
+
+#include <vector>
 
 using namespace circle;
 
@@ -379,4 +382,61 @@ TEST_CASE("text input vertical alignment and padding shape the layout")
     input.vertical_alignment = text_input::align_bottom;
     REQUIRE(input.cursor_rectangle->y ==
             Approx(30.0f - 4.0f - *input.content_height));
+}
+
+TEST_CASE("Scenes publish input method state for the focused editor")
+{
+    struct recording_scene : scene
+    {
+        using scene::scene;
+        std::vector<input_method_state> states;
+        void set_input_method_state(const input_method_state& state) override
+        {
+            states.push_back(state);
+        }
+    };
+
+    runtime host_runtime;
+    recording_scene view{400, 100};
+    raster_target target{400, 100};
+    auto input = view.content_item->add<text_input>();
+    input->width = 300;
+    input->height = 30;
+    input->text = "zażółć wrold";
+    input->force_active_focus();
+    input->select(7, 12);
+    view.render(target);
+
+    const auto& state = view.input_method_query();
+    REQUIRE(state.enabled);
+    REQUIRE(state.surrounding_text == "zażółć wrold");
+    REQUIRE(state.cursor_position == 12);
+    REQUIRE(state.anchor_position == 7);
+    REQUIRE(state.cursor_rectangle.height > 0);
+    REQUIRE(view.states.size() == 1);
+
+    text_input_event commit{"world"};
+    commit.replacement_start = -5;
+    commit.replacement_length = 5;
+    input->deselect();
+    view.send_text_input_event(commit);
+    REQUIRE(input->text == "zażółć world");
+    view.render(target);
+    REQUIRE(view.states.size() == 2);
+    REQUIRE(view.input_method_query().cursor_position == 12);
+
+    input->echo_mode = text_input::password;
+    view.render(target);
+    REQUIRE(view.input_method_query().surrounding_text.empty());
+    REQUIRE((view.input_method_query().hints &
+             input_method_hints::hidden_text) != input_method_hints::none);
+
+    input->focus = false;
+    view.render(target);
+    REQUIRE_FALSE(view.input_method_query().enabled);
+
+    REQUIRE_FALSE(*view.input_panel_visible);
+    view.set_input_panel_state(true, {0, 60, 400, 40});
+    REQUIRE(*view.input_panel_visible);
+    REQUIRE(view.input_panel_rectangle->y == 60);
 }

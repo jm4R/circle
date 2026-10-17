@@ -278,7 +278,7 @@ strings remain English until a library localization mechanism exists.
 
 | QML type | Circle equivalent | Status and important gap |
 |---|---|---|
-| InputContext | scene text-input hooks + neutral composition events | **partial**: committed text, preedit text/range and the candidate-area rectangle cross the host boundary. Surrounding-text queries, selection updates and keyboard visibility remain missing. |
+| InputContext / Qt.inputMethod | scene text-input hooks, `scene::input_method_query()`, neutral composition events | **partial**: committed text with replacement ranges, preedit text/range, caret rectangle, surrounding text, cursor/anchor and hints cross the host boundary; host-reported `input_panel_visible`/`input_panel_rectangle` exist. `show()`/`hide()` requests, locale and the WebAssembly surrounding-text bridge are missing. |
 
 ### Additional controls and data transfer
 

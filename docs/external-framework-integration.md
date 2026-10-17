@@ -223,6 +223,19 @@ rectangle changed. Snapshot and layer/source capture do not call host IME
 services. Override the clipboard hooks as well if
 copy and paste must work without an SDL window.
 
+For input methods that need context (prediction, autocorrect, mobile
+keyboards), override `set_input_method_state(const input_method_state&)` or set
+`embedded_platform_services::set_input_method_state`. It is called with every
+changed `scene::input_method_query()` result: `enabled`, `hints`, the caret
+rectangle, a bounded UTF-8 `surrounding_text` window (empty for password
+fields) and UTF-16 `cursor_position`/`anchor_position` within it — the data of
+Qt's `QInputMethodQueryEvent`. Commits may replace surrounding text: set
+`text_input_event::replacement_start` (relative to the cursor, in UTF-16
+units, negative before it) and `replacement_length`. Report an on-screen
+keyboard with `scene::set_input_panel_state(visible, rectangle)` (or
+`embedded_view::set_input_panel_state`); applications read it through the
+read-only `input_panel_visible` and `input_panel_rectangle` scene properties.
+
 ## 2. Drive Circle from the host loop
 
 Three notifications matter:

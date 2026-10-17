@@ -282,8 +282,10 @@ native accessibility stack.
    Text/TextInput/TextEdit, per paragraph in TextEdit); Row/Grid/Flow gained
    `layout_direction` (layouts already had it). LayoutMirroring (anchors and
    control internals) and bidi-aware selection highlights remain.
-4. Extend the input-method boundary with surrounding text, selection updates,
-   cursor/anchor state and keyboard visibility.
+4. **Implemented:** `input_method_state` (surrounding text, cursor/anchor,
+   hints, caret) pushed to hosts on change, commit replacement ranges and
+   host-reported input-panel visibility/rectangle. Not yet bridged into the
+   WebAssembly hidden text field; no explicit show/hide requests.
 5. Add conformance fixtures for combining marks, emoji ZWJ sequences, Arabic,
    Hebrew, mixed-direction text, CJK line breaking and fallback fonts.
 6. **Future localization:** introduce translation catalogs, a language-selection

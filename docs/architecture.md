@@ -589,6 +589,16 @@ way) around the caret for navigation and Delete, so pathological clusters
 longer than the window degrade to window edges. TextInput caches the grapheme
 starts of `text` for per-cluster password masks and display-to-source mapping.
 
+Input-method state is computed with the input-method area after polish on
+presented frames: `item::input_method_query()` (text_editor limits the
+surrounding text to 1024 bytes around the selection and omits it for hidden
+text) is compared with the previous result and pushed through the virtual
+`scene::set_input_method_state()` only when it changed. Commit replacement
+ranges are applied before the committed text as one ordinary edit, so
+validators and masks still apply. Windows poll `SDL_ScreenKeyboardShown()`
+after starting/stopping text input and after each frame, because SDL3 has no
+keyboard visibility event or rectangle.
+
 Installs made before shaping support need `SKIA_INSTALL_ONLY=1
 ./scripts/build_skia.sh` to copy the already-built shaping archives and
 `src/base/SkUTF.h` and to regenerate skiaConfig.cmake.

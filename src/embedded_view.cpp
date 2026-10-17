@@ -38,6 +38,13 @@ public:
         if (services_.set_input_method_area)
             services_.set_input_method_area(area);
     }
+    void set_input_method_state(const input_method_state& state) override
+    {
+        if (services_.set_input_method_state)
+        {
+            services_.set_input_method_state(state);
+        }
+    }
     void set_cursor(const char* name) override
     {
         if (services_.set_cursor)
@@ -198,6 +205,12 @@ bool embedded_view::handle_event(input_method_event& value)
     runtime_activation activation{impl_->owner};
     impl_->view.send_input_method_event(value);
     return value.accepted;
+}
+
+void embedded_view::set_input_panel_state(bool visible, rect area)
+{
+    runtime_activation activation{impl_->owner};
+    impl_->view.set_input_panel_state(visible, area);
 }
 
 bool embedded_view::handle_event(event& value)
