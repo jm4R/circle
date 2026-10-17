@@ -27,6 +27,7 @@ text_control<Editor>::text_control(unit implicit_background_width,
     : implicit_background_width_{implicit_background_width},
       vertical_padding_{vertical_padding}
 {
+    this->active_focus_on_tab = true;
     applied_theme_.color = *this->color;
     applied_theme_.selection_color = *this->selection_color;
     applied_theme_.selected_text_color = *this->selected_text_color;

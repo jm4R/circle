@@ -19,6 +19,9 @@ public: /*properties*/
     const read_only_property<bool> hovered{hovered_};
     const read_only_property<bool> pressed{pressed_};
     const read_only_property<circle::focus_reason> focus_reason{focus_reason_};
+    // Tab focus sets active_focus_on_tab; click focus takes active focus on a
+    // left press inside the control.
+    property<circle::focus_policy> focus_policy{circle::focus_policy::no_focus};
 
 public:
     control();

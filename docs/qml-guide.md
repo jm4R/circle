@@ -183,7 +183,7 @@ strings remain English until a library localization mechanism exists.
 
 | QML type | Circle equivalent | Status and important gap |
 |---|---|---|
-| Item | `item` | **partial**: core tree, geometry, anchors, requested `focus`/read-only `active_focus`, transforms and layer exist; many attached and read-only Qt properties do not. |
+| Item | `item` | **partial**: core tree, geometry, anchors, requested `focus`/read-only `active_focus`, `active_focus_on_tab`, `next_item_in_focus_chain()`, transforms and layer exist; many attached and read-only Qt properties do not. |
 | FocusScope | `focus_scope` | **complete** for scoped requests, active-focus forwarding, adoption and restoration. Unlike Qt Quick Controls, a plain `control` is not itself a focus scope; Popup is. |
 | Rectangle | `rectangle` | **ready** for the used visual primitive subset. |
 | Image | `image` | **partial**: all seven fill modes, alignment, smooth sampling and read-only painted sizes exist; loading remains synchronous, without mipmap or the full async/cache/status API. |
@@ -226,7 +226,7 @@ strings remain English until a library localization mechanism exists.
 
 | QML type | Circle equivalent | Status and important gap |
 |---|---|---|
-| Control | `control` | **partial**: theme, read-only interaction state and active-focus visuals exist; focus policy and replaceable-subcontrol contracts remain incomplete. |
+| Control | `control` | **partial**: theme, read-only interaction state, active-focus visuals and `focus_policy` (wheel focus behaves as strong focus) exist; replaceable-subcontrol contracts remain incomplete. |
 | AbstractButton, Button | `abstract_button`, `button` | **partial**: release/cancel/hold signals and inherited `focus_reason` exist; full button-group and remaining control contracts are not complete. |
 | Label | `label` | **ready** for the supported text and themed-label subset, including the `text` property. |
 | Popup | `popup` | **partial**: overlay, modality, focus-scope behavior with active-focus restoration, close policy, dim and numeric enter/exit transitions exist. |

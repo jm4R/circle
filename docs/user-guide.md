@@ -506,6 +506,19 @@ the item that had active focus before it opened. Hiding or disabling an item or
 an ancestor, or removing it from the scene, drops active focus while keeping
 the `focus` request. `scene::active_focus_item()` returns the receiving item.
 
+Tab and Shift+Tab (also with Ctrl) move active focus when no item in the focus
+chain accepts the key. Candidates are visible, enabled items with
+`active_focus_on_tab`, visited in tree order and wrapping; traversal started
+inside an open popup stays inside it. `item::next_item_in_focus_chain(forward)`
+exposes the order and `scene::move_focus(forward)` performs the same move
+programmatically, with `focus_reason::tab`/`backtab`.
+
+Controls derive `active_focus_on_tab` and click focus from `focus_policy`
+(`no_focus`, `tab_focus`, `click_focus`, `strong_focus`). Buttons, sliders,
+combo boxes and spin boxes default to `strong_focus`; menu items and passive
+controls to `no_focus`. TextField and TextArea are tab stops; TextArea keeps
+plain Tab for inserting a tab character, so leave it with Shift+Tab or Ctrl+Tab.
+
 Attached `drag` and `drop_area` implement internal data transfer separately
 from movement. Bind drag activity to a handler, supply keys and MIME strings,
 and accept drop events explicitly. MIME helpers expose text, HTML and URL lists.

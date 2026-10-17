@@ -34,7 +34,7 @@ second implementation log.
 | Existing control APIs | CheckBox tristate; Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar position/attached metadata; full DialogButtonBox Container surface. |
 | Existing view/window APIs | ListView current item/highlight/sections/navigation and broader transitions; StackView targeted navigation/attached state/transitions; positioner RTL/alignment/transitions and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
 | Missing components | ButtonGroup, a shared Container for TabBar, validators/input-method abstraction, AnchorAnimation and further value interpolators such as ColorAnimation. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
-| Missing mechanisms | Accessibility, focus traversal, async resource service, localization catalogs, full Unicode shaping/bidi/graphemes, multi-pointer routing, diagnostics and broader host/platform services. |
+| Missing mechanisms | Accessibility, KeyNavigation/attached Keys priority, async resource service, localization catalogs, full Unicode shaping/bidi/graphemes, multi-pointer routing, diagnostics and broader host/platform services. |
 | Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |
 
 ### Already available — not backlog
@@ -216,9 +216,10 @@ standard browser configuration. The temporary browser is not a repository asset.
    `active_focus` marks the receiving item and its enclosing scopes.
    `focus_scope`, Popup scopes, Qt adoption on attachment, popup restoration
    and yielding on hide/disable/reparent/destruction are covered by tests.
-3. Implement deterministic Tab/Shift+Tab traversal, focus reasons and a public
-   way to move focus forward/backward. Cover disabled, hidden, overlay and
-   dynamically inserted items.
+3. **Implemented:** deterministic Tab/Shift+Tab traversal with tab/backtab
+   reasons, `active_focus_on_tab`, `next_item_in_focus_chain()`,
+   `scene::move_focus()`, popup tab fences and Control `focus_policy`. Tests
+   cover disabled, hidden, overlay, editor and dynamically inserted items.
 4. **Completed:** `text_item` is exposed through the `text` alias, permitting
    the QML-compatible `text` property; `value` remains a compatibility reference.
 5. Resolve the remaining foundational inconsistencies: make timer running state
@@ -356,7 +357,7 @@ Start with Phase 0 and the first three items of Phase 1:
 2. Explicit export annotations and Linux ABI owner auditing are implemented;
    validate PE/Mach-O exports on native Windows/macOS runners.
 3. `read_only_property<T>` and derived-state migrations are implemented.
-4. Requested versus active focus is implemented; Tab/Shift+Tab traversal next.
+4. Requested versus active focus and Tab/Shift+Tab traversal are implemented.
 
 This tranche has the largest leverage: it protects all later work, removes
 several documented API blockers and enables accessibility and control cleanup

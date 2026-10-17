@@ -383,13 +383,9 @@ void scene::on_key_event(key_event& ev)
     {
         return;
     }
-    if (!focused_item_)
-    {
-        return;
-    }
 
-    item* current = focused_item_.get();
-    while (current && !ev.accepted)
+    for (auto current = focused_item_; current && !ev.accepted;
+         current = current->parent)
     {
         if (is_down)
         {
@@ -399,8 +395,34 @@ void scene::on_key_event(key_event& ev)
         {
             current->key_released(ev);
         }
-        current = current->parent ? current->parent.get() : nullptr;
     }
+
+    const auto blocking = key_modifiers::alt | key_modifiers::meta;
+    if (is_down && !ev.accepted && ev.key == key_code::tab &&
+        (ev.modifiers & blocking) == key_modifiers::none)
+    {
+        const bool forward =
+            (ev.modifiers & key_modifiers::shift) == key_modifiers::none;
+        ev.accepted = move_focus(forward);
+    }
+}
+
+bool scene::move_focus(bool forward)
+{
+    runtime_->require_owner_thread();
+    item_ptr start = focused_item_;
+    if (!start)
+    {
+        start = item::tracking_from(root_.get());
+    }
+    auto next = start->next_item_in_focus_chain(forward);
+    if (!next || !next->active_focus_on_tab)
+    {
+        return false;
+    }
+    next->force_active_focus(forward ? circle::focus_reason::tab
+                                     : circle::focus_reason::backtab);
+    return true;
 }
 
 void scene::on_mouse_motion(event& ev)

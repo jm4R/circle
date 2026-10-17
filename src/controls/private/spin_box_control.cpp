@@ -63,13 +63,19 @@ spin_box_control::spin_box_control()
       increase_owner_{make_ptr<spin_button>(spin_button::plus)},
       decrease_owner_{make_ptr<spin_button>(spin_button::minus)}
 {
+    set_focus_scope(true);
+    focus_policy = circle::focus_policy::strong_focus;
     cursor = "default";
     editor_ = editor_owner_;
     increase_button_ = increase_owner_;
     decrease_button_ = decrease_owner_;
+    editor_->active_focus_on_tab = false;
+    increase_button_->focus_policy = circle::focus_policy::no_focus;
+    decrease_button_->focus_policy = circle::focus_policy::no_focus;
     add(item::tracking_from(editor_.get()));
     add(item::tracking_from(increase_button_.get()));
     add(item::tracking_from(decrease_button_.get()));
+    editor_->focus = true;
 
     increase_button_->clicked.connect([this] { increase(); });
     decrease_button_->clicked.connect([this] { decrease(); });

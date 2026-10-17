@@ -1,3 +1,9 @@
+#include <circle/controls/button.hpp>
+#include <circle/controls/group_box.hpp>
+#include <circle/controls/popup.hpp>
+#include <circle/controls/spin_box.hpp>
+#include <circle/controls/text_area.hpp>
+#include <circle/controls/text_field.hpp>
 #include <circle/focus_scope.hpp>
 #include <circle/item.hpp>
 #include <circle/runtime.hpp>
@@ -8,6 +14,18 @@
 #include <vector>
 
 using namespace circle;
+
+namespace {
+
+bool press_tab(scene& view, key_modifiers modifiers = key_modifiers::none)
+{
+    key_event key{key_code::tab};
+    key.modifiers = modifiers;
+    view.send_key_event(key);
+    return key.accepted;
+}
+
+} // namespace
 
 TEST_CASE("Requested focus is exclusive while active focus follows the scene")
 {
@@ -153,4 +171,118 @@ TEST_CASE("Hidden, disabled and destroyed items yield active focus")
     target = {};
     REQUIRE(view.active_focus_item() == scope.get());
     REQUIRE_FALSE(scope->scoped_focus_item());
+}
+
+TEST_CASE("Tab traversal follows tree order and skips unavailable items")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto first = view.content_item->add<button>();
+    auto group = view.content_item->add<item>();
+    auto nested = group->add<button>();
+    auto hidden = view.content_item->add<button>();
+    hidden->visible = false;
+    auto disabled = view.content_item->add<button>();
+    disabled->enabled = false;
+    auto plain = view.content_item->add<item>();
+    auto last = view.content_item->add<text_field>();
+
+    REQUIRE(press_tab(view));
+    REQUIRE(view.active_focus_item() == first.get());
+    REQUIRE(first->focus_reason == focus_reason::tab);
+    REQUIRE(press_tab(view));
+    REQUIRE(view.active_focus_item() == nested.get());
+    REQUIRE(press_tab(view));
+    REQUIRE(view.active_focus_item() == last.get());
+    REQUIRE(press_tab(view));
+    REQUIRE(view.active_focus_item() == first.get());
+
+    REQUIRE(press_tab(view, key_modifiers::left_shift));
+    REQUIRE(view.active_focus_item() == last.get());
+    REQUIRE(last->focus_reason == focus_reason::backtab);
+
+    plain->active_focus_on_tab = true;
+    REQUIRE(press_tab(view, key_modifiers::left_shift));
+    REQUIRE(view.active_focus_item() == plain.get());
+
+    auto inserted = make_ptr<button>();
+    group->add(inserted);
+    REQUIRE(nested->next_item_in_focus_chain() == inserted.get());
+    REQUIRE(inserted->next_item_in_focus_chain(false) == nested.get());
+}
+
+TEST_CASE("Tab traversal stays inside an open popup")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto outside = view.content_item->add<button>();
+    auto closed = view.content_item->add<popup>();
+    closed->add<button>();
+    auto dialog = view.content_item->add<popup>();
+    auto inside_first = dialog->add<button>();
+    auto inside_second = dialog->add<button>();
+
+    outside->force_active_focus();
+    REQUIRE(press_tab(view));
+    REQUIRE(view.active_focus_item() == outside.get());
+
+    dialog->open();
+    inside_first->force_active_focus();
+    REQUIRE(press_tab(view));
+    REQUIRE(view.active_focus_item() == inside_second.get());
+    REQUIRE(press_tab(view));
+    REQUIRE(view.active_focus_item() == inside_first.get());
+
+    dialog->close();
+    REQUIRE(view.active_focus_item() == outside.get());
+}
+
+TEST_CASE("Editors keep Tab while Shift+Tab and Ctrl+Tab move focus")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto before = view.content_item->add<button>();
+    auto editor = view.content_item->add<text_area>();
+    auto after = view.content_item->add<button>();
+    editor->force_active_focus();
+
+    REQUIRE(press_tab(view));
+    REQUIRE(editor->text == "\t");
+    REQUIRE(view.active_focus_item() == editor.get());
+
+    REQUIRE(press_tab(view, key_modifiers::left_control));
+    REQUIRE(view.active_focus_item() == after.get());
+
+    editor->force_active_focus();
+    REQUIRE(press_tab(view, key_modifiers::left_shift));
+    REQUIRE(view.active_focus_item() == before.get());
+    REQUIRE(editor->text == "\t");
+}
+
+TEST_CASE("Focus policy controls tab stops and click focus")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto spin = view.content_item->add<spin_box>();
+    auto group = view.content_item->add<group_box>();
+    auto target = view.content_item->add<button>();
+
+    REQUIRE_FALSE(*group->active_focus_on_tab);
+    REQUIRE(*target->active_focus_on_tab);
+    REQUIRE(view.move_focus());
+    REQUIRE(*spin->active_focus);
+    REQUIRE(spin->scoped_focus_item());
+    REQUIRE(view.active_focus_item() == spin->scoped_focus_item().get());
+    REQUIRE(view.move_focus());
+    REQUIRE(view.active_focus_item() == target.get());
+
+    target->focus_policy = focus_policy::click_focus;
+    REQUIRE_FALSE(*target->active_focus_on_tab);
+    REQUIRE(view.move_focus());
+    REQUIRE(*spin->active_focus);
+
+    target->focus_policy = focus_policy::no_focus;
+    target->focus = false;
+    view.move_focus(false);
+    REQUIRE_FALSE(*target->active_focus);
 }

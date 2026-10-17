@@ -191,6 +191,14 @@ cleared. If the scope receives input, the adopted item gains active focus.
 Controls and editors observe `active_focus`, not `focus`, for key handling,
 focus visuals and input-method sessions.
 
+Keys go to the active item and then its ancestors. An unaccepted Tab press
+(without Alt/Meta) calls `scene::move_focus()`, which uses
+`next_item_in_focus_chain()`: a pre-order walk of visible, enabled items in
+`children()` order, pruned at other tab fences and wrapping inside the nearest
+tab fence containing the start (Popup sets `set_tab_fence(true)`) or the root.
+Composite controls that should be one tab stop make themselves a focus scope
+and keep an internal `focus` request (SpinBox forwards to its editor).
+
 Attached<T>() creates one attached_object per type and item, passing item& when
 supported. Attached objects are destroyed before Item's members. Layout() is
 older, separately lazy metadata; do not pretend the two storage mechanisms are

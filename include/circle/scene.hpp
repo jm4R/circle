@@ -112,6 +112,9 @@ public:
     void cancel_pointer_sequence();
 
     item_ptr active_focus_item() const { return focused_item_; }
+    // Moves active focus along the Tab chain, as Tab/Shift+Tab do when no
+    // item accepts the key. Returns false when there is no candidate.
+    bool move_focus(bool forward = true);
 
     // Platform services; no-ops for scenes without a native host.
     virtual void start_text_input(input_method_hints /*hints*/) {}

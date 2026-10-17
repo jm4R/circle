@@ -57,6 +57,7 @@ combo_box::~combo_box() = default;
 
 combo_box::combo_box()
 {
+    focus_policy = circle::focus_policy::strong_focus;
     auto popup = make_ptr<combo_popup_target>(*this);
     add(popup);
     popup_target_ = popup;

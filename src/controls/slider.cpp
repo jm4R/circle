@@ -10,6 +10,7 @@ namespace circle {
 
 slider::slider()
 {
+    focus_policy = circle::focus_policy::strong_focus;
     auto range_changed = [this] {
         clamp_value();
         redraw();

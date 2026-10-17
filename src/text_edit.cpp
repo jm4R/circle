@@ -406,7 +406,8 @@ bool text_edit::handle_key_press(key_event& ev)
         return true;
 
     case key_code::tab:
-        if (read_only || ctrl)
+        if (read_only || ctrl ||
+            (ev.modifiers & key_modifiers::shift) != key_modifiers::none)
         {
             return false;
         }

@@ -8,6 +8,7 @@ namespace circle {
 
 menu_item::menu_item()
 {
+    focus_policy = circle::focus_policy::no_focus;
     shortcut.value_changed().connect([this] {
         update_implicit_size();
         redraw();

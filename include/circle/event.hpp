@@ -24,6 +24,23 @@ enum class focus_reason
     no_focus
 };
 
+// Qt::FocusPolicy bit values; wheel_focus is accepted but behaves like
+// strong_focus because wheel events do not move focus.
+enum class focus_policy : std::uint32_t
+{
+    no_focus = 0x0u,
+    tab_focus = 0x1u,
+    click_focus = 0x2u,
+    strong_focus = 0xbu,
+    wheel_focus = 0xfu
+};
+
+constexpr bool has_focus_policy(focus_policy policy, focus_policy flag) noexcept
+{
+    return (static_cast<std::uint32_t>(policy) &
+            static_cast<std::uint32_t>(flag)) != 0;
+}
+
 enum class key_code : std::uint32_t
 {
     unknown = 0x00000000u,

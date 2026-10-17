@@ -7,6 +7,7 @@ namespace circle {
 
 abstract_button::abstract_button()
 {
+    focus_policy = circle::focus_policy::strong_focus;
     text.value_changed() += [this] {
         update_implicit_size();
         redraw();

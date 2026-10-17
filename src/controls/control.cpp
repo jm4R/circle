@@ -8,6 +8,10 @@ control::control()
 {
     cursor = "pointer";
     redraw_on(hovered, pressed, active_focus);
+    focus_policy.value_changed() += [this](circle::focus_policy policy) {
+        active_focus_on_tab =
+            has_focus_policy(policy, circle::focus_policy::tab_focus);
+    };
     update_implicit_size();
 }
 
@@ -79,7 +83,11 @@ void control::on_event(event& ev)
         {
             hovered_ = true;
             pressed_ = true;
-            force_active_focus(circle::focus_reason::mouse);
+            if (has_focus_policy(focus_policy,
+                                 circle::focus_policy::click_focus))
+            {
+                force_active_focus(circle::focus_reason::mouse);
+            }
             ev.pointer.accepted = true;
         }
         break;

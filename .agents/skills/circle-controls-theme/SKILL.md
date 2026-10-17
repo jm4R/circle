@@ -17,3 +17,6 @@ architecture or API descriptions in this skill.
 - [Public export annotations, ABI allowlist and internal-test linkage](../../../docs/architecture.md#shared-library-exports).
 
 - [Read-only state, private writers and notification/binding contracts](../../../docs/user-guide.md#read-only-observable-state).
+
+- [Focus policy, tab stops and active-focus visuals](../../../docs/user-guide.md#keyboard-focus);
+  scope/traversal internals in [scene association and focus](../../../docs/architecture.md#scene-association-and-focus).

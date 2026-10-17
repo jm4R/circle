@@ -123,6 +123,7 @@ private:
 popup::popup() : backdrop_{make_ptr<popup_backdrop>(*this)}
 {
     set_focus_scope(true);
+    set_tab_fence(true);
     visible = false;
     popup::update_implicit_size();
 

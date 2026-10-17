@@ -27,6 +27,8 @@ public: /*properties*/
     property<circle::color> placeholder_text_color;
     property<bool> hover_enabled{true};
     const read_only_property<bool> hovered{hovered_};
+    const read_only_property<circle::focus_reason> focus_reason{
+        this->focus_reason_};
 
 public:
     bool is_mouse_target() const override;

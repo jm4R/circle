@@ -118,6 +118,49 @@ void item::on_focus_requested(bool requested)
     }
 }
 
+item_ptr item::next_item_in_focus_chain(bool forward)
+{
+    item* fence = this;
+    while (!fence->tab_fence_ && fence->parent)
+    {
+        fence = fence->parent.get();
+    }
+    std::vector<item*> order;
+    const auto collect = [&](item& current, auto& self) -> void {
+        if (!current.visible || !current.enabled)
+        {
+            return;
+        }
+        order.push_back(&current);
+        for (auto& child : current.children_)
+        {
+            if (child && !child->tab_fence_)
+            {
+                self(*child, self);
+            }
+        }
+    };
+    collect(*fence, collect);
+    const auto is_candidate = [](const item* candidate) {
+        return candidate->active_focus_on_tab;
+    };
+    const auto count = static_cast<std::ptrdiff_t>(order.size());
+    const auto found = std::find(order.begin(), order.end(), this);
+    std::ptrdiff_t start =
+        found == order.end() ? (forward ? -1 : count) : found - order.begin();
+    const std::ptrdiff_t step = forward ? 1 : -1;
+    for (std::ptrdiff_t visited = 0; visited < count; ++visited)
+    {
+        start = (start + step + count) % count;
+        if (order[static_cast<std::size_t>(start)] != this &&
+            is_candidate(order[static_cast<std::size_t>(start)]))
+        {
+            return tracking_from(order[static_cast<std::size_t>(start)]);
+        }
+    }
+    return tracking_from(this);
+}
+
 void item::release_scoped_focus()
 {
     auto* scope = enclosing_focus_scope();
