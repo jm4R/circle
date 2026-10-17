@@ -169,7 +169,10 @@ void text_editor::on_focus_changed(bool focused)
     on_focus_lost();
     invalidate_layout();
     refresh();
-    editing_finished();
+    if (finishes_editing())
+    {
+        editing_finished();
+    }
 }
 
 circle::input_method_hints text_editor::effective_input_method_hints() const
@@ -807,11 +810,29 @@ void text_editor::edit_bytes(std::size_t start, std::size_t end,
                              const std::string& value, std::size_t cursor,
                              std::size_t anchor)
 {
+    auto updated = *text;
+    updated.replace(start, end - start, value);
+    auto validated = updated;
+    auto validated_cursor = cursor;
+    if (!accepts_edit(validated, validated_cursor))
+    {
+        return;
+    }
+    if (validated != updated)
+    {
+        undo_stack_.push_back({0, *text, validated, cursor_, anchor_,
+                               validated_cursor, validated_cursor});
+        redo_stack_.clear();
+        assign_text(std::move(validated), validated_cursor, validated_cursor);
+        return;
+    }
+    if (validated_cursor != cursor)
+    {
+        cursor = anchor = validated_cursor;
+    }
     undo_stack_.push_back({start, text->substr(start, end - start), value,
                            cursor_, anchor_, cursor, anchor});
     redo_stack_.clear();
-    auto updated = *text;
-    updated.replace(start, end - start, value);
     assign_text(std::move(updated), cursor, anchor);
 }
 

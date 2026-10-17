@@ -444,6 +444,28 @@ programmatic assignments.
 TextInput additionally has echo modes normal/no_echo/password/password_echo_on_edit,
 password_character, maximum_length (32767), auto_scroll, display_text and accepted.
 Enter emits accepted/editing_finished and may propagate to ancestors.
+
+A `validator` (observed, not owned) restricts TextInput, TextField and
+PasswordField like QML: an edit whose result validates as `invalid` is
+rejected, `acceptable_input` reports whether the current text is acceptable,
+and Enter or focus loss emit `accepted`/`editing_finished` only for acceptable
+text, after trying the validator's `fixup()`. Assigning `text` is not validated.
+`int_validator` and `double_validator` (bottom/top, decimals, standard or
+scientific notation) use the C locale; `regular_expression_validator` matches
+the whole input and treats a prefix of a possible match as intermediate.
+
+```cpp
+#include <circle/validator.hpp>
+
+auto port = view.content_item->add<circle::int_validator>();
+port->bottom = 1;
+port->top = 65535;
+field->validator = port;
+```
+
+Its pattern subset covers literals, `.`, classes, `\d \w \s` and negations,
+groups, alternation and greedy quantifiers; backreferences and lookaround are
+reported as invalid patterns. TextArea has no validator, as in Qt.
 Masked content cannot be copied/cut. TextEdit adds no_wrap/word_wrap/wrap_anywhere/wrap,
 tab_stop_distance (80), select_by_keyboard, line_count and append().
 It normalizes CR/CRLF and accepts line breaks and tabs.

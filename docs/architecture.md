@@ -518,6 +518,14 @@ paragraphs; drawing skips lines outside the clip. Preserve these complexity
 properties when adding editor features. The current glyph-advance layout is not
 full HarfBuzz shaping, bidi or grapheme-aware editing.
 
+Every edit routed through text_editor::edit_bytes() — typing, IME commit,
+paste, insert(), remove(), clear() and key deletions — first offers the
+resulting text to the `accepts_edit()` hook; TextInput rejects it when its
+validator reports invalid. Assigning `text`, undo and redo bypass the hook.
+`finishes_editing()` gates editing_finished on focus loss. The regular
+expression validator uses detail::partial_regex, a Thompson NFA over code
+points, because std::regex cannot answer "is this a prefix of a match".
+
 Context-menu touch hold uses a timer and movement threshold. Popup focus keeps
 editor selection; masked text does not expose copy/cut. Clipboard paste availability
 is refreshed on focus and local writes because there is no platform clipboard

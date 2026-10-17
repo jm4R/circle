@@ -28,6 +28,7 @@ type circle::detail::text_editor
 type circle::dialog
 type circle::dialog_button_box
 type circle::double_spin_box
+type circle::double_validator
 type circle::drag
 type circle::drag_axis
 type circle::drag_event
@@ -51,6 +52,7 @@ type circle::group_box
 type circle::handler_point
 type circle::image
 type circle::inner_shadow
+type circle::int_validator
 type circle::item
 type circle::item_layer
 type circle::label
@@ -79,6 +81,7 @@ type circle::raster_target
 type circle::rectangle
 type circle::rectangular_glow
 type circle::rectangular_shadow
+type circle::regular_expression_validator
 type circle::render_target
 type circle::row
 type circle::row_layout
@@ -116,6 +119,7 @@ type circle::tool_tip
 type circle::tool_tip_attached
 type circle::transition
 type circle::transition_playback
+type circle::validator
 type circle::window
 function circle::dark_theme
 function circle::key_name

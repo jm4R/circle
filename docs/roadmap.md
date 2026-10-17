@@ -30,10 +30,10 @@ second implementation log.
 
 | Category | Still missing or incomplete |
 | --- | --- |
-| Existing visual APIs | MouseEvent flags and full MouseArea filtering/propagation; image async/cache/status/progress; shaped/rich text; editor validators, masks, overwrite and cursor delegates. |
+| Existing visual APIs | MouseEvent flags and full MouseArea filtering/propagation; image async/cache/status/progress; shaped/rich text; editor input masks, overwrite and cursor delegates. |
 | Existing control APIs | CheckBox tristate; Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; full DialogButtonBox Container surface. |
 | Existing view/window APIs | ListView current item/highlight/sections/navigation and broader transitions; StackView targeted navigation/attached state/transitions; positioner RTL/alignment/transitions and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
-| Missing components | Validators/input-method abstraction, AnchorAnimation and further value interpolators such as ColorAnimation. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
+| Missing components | Input masks, a richer input-method abstraction, AnchorAnimation and further value interpolators such as ColorAnimation. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
 | Missing mechanisms | Accessibility, KeyNavigation/attached Keys priority, async resource service, localization catalogs, full Unicode shaping/bidi/graphemes, multi-pointer routing, binding-loop detection and broader host/platform services. |
 | Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |
 
@@ -296,8 +296,10 @@ destroyed runtime or retain resources after plugin unload.
 
 ## Phase 5 — Finish the ordinary application surface
 
-1. Add text validators, input masks and validation/error presentation shared by
-   `text_input`, `text_field` and `text_area`.
+1. **Validators implemented:** `int_validator`, `double_validator` and a
+   partial-matching `regular_expression_validator` drive TextInput/TextField
+   `acceptable_input` and gate accepted/editing_finished. Input masks and themed
+   error presentation remain. TextArea has no validator, matching Qt.
 2. **Implemented:** `button_group` (with attached `group`) and AbstractButton
    `auto_exclusive` replaced the provisional string radio group API.
 3. **Implemented:** `container` with explicit owned/observed entries is the base

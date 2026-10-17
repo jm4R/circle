@@ -39,7 +39,81 @@ text_input::text_input()
             text = truncate_to_utf16(*text, maximum);
         }
     };
+    text.value_changed() += [this] { update_acceptable_input(); };
+    validator.value_changed() +=
+        [this](const tracking_ptr<circle::validator>& assigned) {
+            validator_changed_.disconnect();
+            if (auto observed = assigned)
+            {
+                validator_changed_ = observed->changed.connect(
+                    [this] { update_acceptable_input(); });
+            }
+            update_acceptable_input();
+        };
     refresh();
+}
+
+validator::state_t text_input::validation_state(std::string& candidate,
+                                                int& position) const
+{
+    auto observed = *validator;
+    if (!observed)
+    {
+        return validator::acceptable;
+    }
+    return observed->validate(candidate, position);
+}
+
+void text_input::update_acceptable_input()
+{
+    auto candidate = *text;
+    int position = utf8::utf16_length(candidate);
+    acceptable_input_ =
+        validation_state(candidate, position) == validator::acceptable;
+}
+
+bool text_input::accepts_edit(std::string& candidate, std::size_t& cursor) const
+{
+    if (!*validator)
+    {
+        return true;
+    }
+    int position = utf8::utf16_length(candidate, cursor);
+    const auto original = candidate;
+    if (validation_state(candidate, position) == validator::invalid)
+    {
+        return false;
+    }
+    if (candidate != original)
+    {
+        cursor = utf8::byte_offset_for_utf16(candidate, position);
+    }
+    return true;
+}
+
+bool text_input::make_acceptable()
+{
+    if (acceptable_input)
+    {
+        return true;
+    }
+    if (auto observed = *validator)
+    {
+        auto fixed = *text;
+        observed->fixup(fixed);
+        int position = utf8::utf16_length(fixed);
+        if (fixed != *text &&
+            validation_state(fixed, position) == validator::acceptable)
+        {
+            text = std::move(fixed);
+        }
+    }
+    return acceptable_input;
+}
+
+bool text_input::finishes_editing()
+{
+    return make_acceptable();
 }
 
 void text_input::draw(gfx::context ctx)
@@ -152,8 +226,11 @@ bool text_input::handle_key_press(key_event& ev)
     case key_code::return2:
     case key_code::keypad_enter:
         // Like QML, the key itself stays unaccepted and reaches the parents.
-        accepted();
-        editing_finished();
+        if (make_acceptable())
+        {
+            accepted();
+            editing_finished();
+        }
         return false;
 
     default:

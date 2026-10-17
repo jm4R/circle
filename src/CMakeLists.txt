@@ -121,6 +121,8 @@ add_library(circle-core-objects OBJECT
     text_editor.cpp
     text_edit.cpp
     text_input.cpp
+    validator.cpp
+    private/partial_regex.hpp private/partial_regex.cpp
     controls/text_area.cpp
     controls/text_field.cpp
     theme.cpp
@@ -247,6 +249,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/detail/text_editor.hpp
     ${circle_include_dir}/text_edit.hpp
     ${circle_include_dir}/text_input.hpp
+    ${circle_include_dir}/validator.hpp
     ${circle_include_dir}/controls/text_area.hpp
     ${circle_include_dir}/controls/text_field.hpp
     ${circle_include_dir}/theme.hpp

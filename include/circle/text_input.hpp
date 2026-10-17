@@ -5,6 +5,7 @@
 #include <circle/export.hpp>
 
 #include <circle/detail/text_editor.hpp>
+#include <circle/validator.hpp>
 
 #include <string>
 
@@ -28,8 +29,11 @@ public: /*properties*/
     property<std::string> password_character{"•"};
     property<int> maximum_length{32767};
     property<bool> auto_scroll{true};
+    // Observed, not owned; edits producing invalid text are rejected.
+    property<tracking_ptr<circle::validator>> validator;
 
     const read_only_property<std::string> display_text{display_text_};
+    const read_only_property<bool> acceptable_input{acceptable_input_};
 
 public: /*signals*/
     signal<> accepted;
@@ -55,6 +59,9 @@ protected:
     void before_user_insertion() override;
     void after_user_edit() override;
     void on_focus_lost() override;
+    bool accepts_edit(std::string& candidate,
+                      std::size_t& cursor) const override;
+    bool finishes_editing() override;
     bool handle_key_press(key_event& ev) override;
 
 private:
@@ -78,8 +85,15 @@ private:
     float text_left() const;
     float text_top() const;
     void update_scroll();
+    validator::state_t validation_state(std::string& candidate,
+                                        int& position) const;
+    void update_acceptable_input();
+    // Applies the validator's fixup when the text is not yet acceptable.
+    bool make_acceptable();
 
     property<std::string> display_text_;
+    property<bool> acceptable_input_{true};
+    scoped_connection validator_changed_;
     float scroll_{0};
     bool password_echo_editing_{false};
 };

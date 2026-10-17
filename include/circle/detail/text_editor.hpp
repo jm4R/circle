@@ -139,6 +139,15 @@ protected:
     virtual void before_user_insertion() {}
     virtual void after_user_edit() {}
     virtual void on_focus_lost() {}
+    // Validates the text an edit would produce; may rewrite it and the caret
+    // byte. Returning false rejects the edit. Assigning `text` bypasses it.
+    virtual bool accepts_edit(std::string& /*candidate*/,
+                              std::size_t& /*cursor*/) const
+    {
+        return true;
+    }
+    // Whether losing focus reports editing_finished.
+    virtual bool finishes_editing() { return true; }
 
     // Handles keys common to both editors; returns whether it is accepted.
     virtual bool handle_key_press(key_event& ev);

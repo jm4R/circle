@@ -69,6 +69,7 @@ add_executable(circle-test
     text_field_test.cpp
     text_input_test.cpp
     text_layout_test.cpp
+    validator_test.cpp
     main_test.cpp
 )
 
