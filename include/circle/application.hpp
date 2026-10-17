@@ -4,6 +4,7 @@
 
 #include <circle/event.hpp>
 #include <circle/fwd.hpp>
+#include <circle/read_only_property.hpp>
 #include <circle/reactive/signal.hpp>
 #include <circle/runtime.hpp>
 #include <circle/utils/gfx.hpp>
@@ -17,6 +18,15 @@ enum class sdl_ownership
 {
     initialize_and_quit,
     externally_managed
+};
+
+// Qt::ApplicationState.
+enum class application_state
+{
+    suspended,
+    hidden,
+    inactive,
+    active
 };
 
 struct application_options
@@ -36,7 +46,16 @@ private:
 
 class CIRCLE_API application : private application_base, public runtime
 {
+private:
+    property<circle::application_state> application_state_{
+        circle::application_state::active};
+
 public:
+    // QML Application.state. Mobile platforms report background/foreground
+    // transitions; desktops report whether any window has keyboard focus.
+    const read_only_property<circle::application_state> application_state{
+        application_state_};
+
     explicit application(application_options options = {});
     ~application();
 
@@ -71,6 +90,7 @@ private:
     bool quit_{false};
 
     friend class window;
+    friend struct application_test_access;
 };
 
 } // namespace circle

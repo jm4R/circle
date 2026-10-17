@@ -1,4 +1,7 @@
+#include "private/gfx.hpp"
 #include "private/standard_fonts/standard_fonts.hpp"
+
+#include <SDL3/SDL_events.h>
 #include <circle/application.hpp>
 #include <circle/diagnostics.hpp>
 #include <circle/number_animation.hpp>
@@ -461,4 +464,30 @@ TEST_CASE("Cancelled, failing and orphaned background tasks are contained",
     }
     std::this_thread::sleep_for(40ms);
     set_diagnostic_handler(std::move(previous));
+}
+
+namespace circle {
+struct application_test_access
+{
+    static void send(application& app, SDL_EventType type)
+    {
+        gfx::event ev{};
+        ev.type = type;
+        app.handle_sdl_event(ev);
+    }
+};
+} // namespace circle
+
+TEST_CASE("Application state follows platform lifecycle events", "[runtime]")
+{
+    application app;
+    REQUIRE(*app.application_state == application_state::active);
+    application_test_access::send(app, SDL_EVENT_WILL_ENTER_BACKGROUND);
+    REQUIRE(*app.application_state == application_state::inactive);
+    application_test_access::send(app, SDL_EVENT_DID_ENTER_BACKGROUND);
+    REQUIRE(*app.application_state == application_state::suspended);
+    application_test_access::send(app, SDL_EVENT_DID_ENTER_FOREGROUND);
+    REQUIRE(*app.application_state == application_state::active);
+    application_test_access::send(app, SDL_EVENT_WINDOW_FOCUS_LOST);
+    REQUIRE(*app.application_state == application_state::inactive);
 }

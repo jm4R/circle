@@ -201,9 +201,46 @@ void application::set_vsync(bool enabled)
 
 void application::handle_sdl_event(const gfx::event& ev)
 {
-    if (ev.type == SDL_EVENT_QUIT)
+    switch (ev.type)
     {
+    case SDL_EVENT_QUIT:
         quit_ = true;
+        break;
+    case SDL_EVENT_WILL_ENTER_BACKGROUND:
+        application_state_ = circle::application_state::inactive;
+        break;
+    case SDL_EVENT_DID_ENTER_BACKGROUND:
+        // Touches in flight never finish once the platform suspends us.
+        for (auto* window : windows_)
+        {
+            window->cancel_pointer_sequence();
+        }
+        application_state_ = circle::application_state::suspended;
+        break;
+    case SDL_EVENT_WILL_ENTER_FOREGROUND:
+        application_state_ = circle::application_state::inactive;
+        break;
+    case SDL_EVENT_DID_ENTER_FOREGROUND:
+        application_state_ = circle::application_state::active;
+        for (auto* window : windows_)
+        {
+            window->request_update();
+        }
+        break;
+    case SDL_EVENT_WINDOW_FOCUS_GAINED:
+        application_state_ = circle::application_state::active;
+        break;
+    case SDL_EVENT_WINDOW_FOCUS_LOST:
+        if (*application_state_ == circle::application_state::active)
+        {
+            application_state_ = circle::application_state::inactive;
+        }
+        break;
+    case SDL_EVENT_LOW_MEMORY:
+        images().clear();
+        break;
+    default:
+        break;
     }
 
     for (auto* window : windows_)

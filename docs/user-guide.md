@@ -1070,6 +1070,11 @@ program. There is no Qt shader-package loader or custom vertex-shader stage.
 
 ## Windows and platform behavior
 
+`application::application_state` reports Qt's application state: suspended
+and inactive on mobile background transitions, inactive when no window has
+keyboard focus. Entering the background cancels active pointer sequences, and a
+low-memory warning clears `runtime::images()`.
+
 `window{width, height, true}` creates a borderless window.
 borderless() reads its current decoration flag; set_borderless(bool) reports
 whether the backend accepted the change. These are native helpers, not a full

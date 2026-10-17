@@ -372,8 +372,11 @@ leaking registrations; state-dependent values stay declarative through bindings.
    `drag_finished` and `drag_type` automatic with a host platform-drag hook
    (scene virtual and embedded service). SDL still cannot initiate outgoing
    platform drags, so SDL windows drag internally.
-4. Expand suspend/resume, multi-monitor DPR and context-recovery tests on Linux,
-   Windows, macOS and WebAssembly.
+4. `application_state` (Qt Application.state) now follows SDL background/
+   foreground and focus events; backgrounding cancels pointer sequences and
+   low-memory warnings clear the image cache. Platform validation of
+   suspend/resume, multi-monitor DPR and context recovery on Windows, macOS and
+   WebAssembly remains.
 
 Exit criterion: touch-oriented interfaces and native data transfer work without
 special cases in controls or host adapters.
