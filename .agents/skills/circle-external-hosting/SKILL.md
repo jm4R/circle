@@ -18,3 +18,5 @@ architecture or API descriptions in this skill.
 - [Lifetime stress coverage and reproduction](../../../docs/architecture.md#lifetime-stress-coverage).
 
 - [Public export annotations, ABI allowlist and internal-test linkage](../../../docs/architecture.md#shared-library-exports).
+
+- [Font cache shutdown, sanitizer limitations and headless discovery](../../../docs/architecture.md#font-cache-shutdown-and-sanitizer-coverage).

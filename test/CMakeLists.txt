@@ -28,6 +28,7 @@ add_executable(circle-test
     grid_layout_test.cpp
     input_event_test.cpp
     flow_test.cpp
+    font_lifetime_test.cpp
     item_test.cpp
     layout_test.cpp
     lifetime_stress_test.cpp
@@ -73,8 +74,10 @@ target_link_libraries(circle-test PRIVATE
 
 # Window-backed cases create a real (dummy-driven) SDL window; run the whole
 # binary headless so it also works over SSH and in CI.
-catch_discover_tests(circle-test
-    PROPERTIES ENVIRONMENT "CIRCLE_RENDERER=raster;SDL_VIDEODRIVER=dummy")
+catch_discover_tests(circle-test TEST_LIST circle_headless_tests)
+set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/headless.cmake"
+)
 
 # Explicit integration target: requires a working OpenGL display, not a dummy driver.
 add_executable(circle-gpu-test
@@ -117,9 +120,9 @@ if (CIRCLE_GPU_TEST)
     add_test(NAME circle-multi-plugin COMMAND circle-multi-plugin-host
         $<TARGET_FILE:circle-multi-plugin-a>
         $<TARGET_FILE:circle-multi-plugin-b>)
-    # An empty driver overrides the headless SDL_VIDEODRIVER=dummy prefix.
+    # Empty drivers override both SDL3 and legacy SDL2 headless prefixes.
     set_tests_properties(circle-gpu circle-multi-plugin PROPERTIES LABELS gpu
-        ENVIRONMENT "CIRCLE_RENDERER=opengl;SDL_VIDEODRIVER=")
+        ENVIRONMENT "CIRCLE_RENDERER=opengl;SDL_VIDEO_DRIVER=;SDL_VIDEODRIVER=")
 endif()
 
 if (REACTIVE_CPP_COVERAGE)

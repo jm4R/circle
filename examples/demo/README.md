@@ -44,10 +44,10 @@ preloaded into the WebAssembly filesystem; neither depends on the working direct
 ## Automated checks and snapshots
 
 ```sh
-CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy \
+CIRCLE_RENDERER=raster SDL_VIDEO_DRIVER=dummy \
   build/debug/examples/demo/circle-demo --smoke-test
 
-CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy \
+CIRCLE_RENDERER=raster SDL_VIDEO_DRIVER=dummy \
   build/debug/examples/demo/circle-demo --tab 4 --snapshot /tmp/circle-demo.png
 ```
 

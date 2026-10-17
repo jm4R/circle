@@ -22,8 +22,8 @@ public:
 
     font_database(const font_database&) = delete;
     font_database& operator=(const font_database&) = delete;
-    font_database(font_database&&) = default;
-    font_database& operator=(font_database&&) = default;
+    font_database(font_database&&) noexcept;
+    font_database& operator=(font_database&&) noexcept;
 
     void add_file(const char* path);
     void add_memory(const std::byte* data, std::size_t length);

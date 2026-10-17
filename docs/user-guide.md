@@ -46,7 +46,7 @@ add_executable(my_app main.cpp)
 target_link_libraries(my_app PRIVATE circle::core)
 ```
 
-Use `CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy` for native headless runs.
+Use `CIRCLE_RENDERER=raster SDL_VIDEO_DRIVER=dummy` for native headless runs.
 `CIRCLE_RENDERER=auto` tries OpenGL and falls back to raster; `opengl` requires
 OpenGL. Inspect `window::renderer_name()` and `hardware_accelerated()` rather
 than assuming OpenGL implies a physical GPU.
@@ -779,7 +779,7 @@ in-window overlays. See [WebAssembly instructions](../README.md#webassembly-emsc
 For a reproducible raster/GPU image of the same effects scene:
 
 ```sh
-CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy \
+CIRCLE_RENDERER=raster SDL_VIDEO_DRIVER=dummy \
     build/debug/examples/experiments/circle-experiments --snapshot /tmp/circle-raster.png
 CIRCLE_RENDERER=opengl \
     build/debug/examples/experiments/circle-experiments --snapshot /tmp/circle-gpu.png

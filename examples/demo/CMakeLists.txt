@@ -25,6 +25,6 @@ else()
     if (CIRCLE_TEST)
         add_test(NAME circle-demo-smoke COMMAND circle-demo --smoke-test)
         set_tests_properties(circle-demo-smoke PROPERTIES LABELS integration
-            ENVIRONMENT "CIRCLE_RENDERER=raster;SDL_VIDEODRIVER=dummy")
+            ENVIRONMENT "CIRCLE_RENDERER=raster;SDL_VIDEO_DRIVER=dummy;SDL_VIDEODRIVER=dummy")
     endif()
 endif()

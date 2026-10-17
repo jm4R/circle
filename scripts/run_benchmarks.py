@@ -20,7 +20,8 @@ def main():
     parser.add_argument("--output", type=Path, help="write a machine-readable report")
     args = parser.parse_args()
     budgets = json.loads(args.budgets.read_text())
-    environment = dict(os.environ, CIRCLE_RENDERER="raster", SDL_VIDEODRIVER="dummy")
+    environment = dict(os.environ, CIRCLE_RENDERER="raster", SDL_VIDEO_DRIVER="dummy",
+                       SDL_VIDEODRIVER="dummy")
     completed = subprocess.run([str(args.binary.resolve())], env=environment,
                                check=True, capture_output=True, text=True, timeout=180)
     if completed.stderr:

@@ -266,6 +266,9 @@ target_link_libraries(circle-core-objects PRIVATE
     circle-reactive-headers SDL3::SDL3-static skia::skia
 )
 target_compile_definitions(circle-core-objects PRIVATE CIRCLE_BUILDING_LIBRARY)
+target_compile_options(circle-core-objects PRIVATE
+    $<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-fno-sanitize=vptr>
+)
 set_target_properties(circle-core-objects PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     CXX_VISIBILITY_PRESET hidden

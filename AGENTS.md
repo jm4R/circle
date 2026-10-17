@@ -53,7 +53,7 @@ Tests use Catch2 and are headless by default. To run anything (tests or examples
 display — over SSH, in CI, etc. — prefix with:
 
 ```bash
-CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy
+CIRCLE_RENDERER=raster SDL_VIDEO_DRIVER=dummy
 ```
 
 The display-dependent GPU integration test (`circle-gpu-test`) is opt-in: configure with

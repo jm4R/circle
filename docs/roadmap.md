@@ -156,6 +156,10 @@ The phases below give dependency order and exit criteria, not promised dates.
    replacement stress tests run in that suite. GPU integration additionally
    repeats plugin unload/reload and synthetic context replacement; physical
    driver resets and OS suspend/resume remain platform-validation work.
+   Local GCC ASan+UBSan raster validation now passes with leak detection enabled.
+   Skia-facing translation units exclude vptr checks because release Skia lacks
+   RTTI; public-only consumers retain those checks. Allocation hooks, deterministic
+   Catch2 headless setup and last-font-service cache cleanup are covered.
    Configure required status checks in repository settings before treating
    these jobs as a merge gate.
 3. **Implemented:** native public compiled types/functions use explicit

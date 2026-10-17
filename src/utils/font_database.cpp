@@ -2,6 +2,7 @@
 
 #include <include/core/SkData.h>
 #include <include/core/SkFontMgr.h>
+#include <include/core/SkGraphics.h>
 #include <include/core/SkTypeface.h>
 #include <include/ports/SkFontMgr_data.h>
 
@@ -63,7 +64,9 @@ bool has_family(SkFontMgr& manager, const std::string& family)
         std::transform(normalized.begin(), normalized.end(), normalized.begin(),
                        [](unsigned char value) { return std::tolower(value); });
         if (normalized == family)
+        {
             return true;
+        }
     }
     return false;
 }
@@ -86,6 +89,31 @@ sk_sp<SkFontMgr> make_system_font_mgr()
 class shared_font_repository
 {
 public:
+    shared_font_repository()
+    {
+        // Cache statics must outlive the repository and every font database.
+        SkGraphics::PurgeFontCache();
+    }
+
+    void retain_database()
+    {
+        std::lock_guard<std::mutex> lock{mutex_};
+        ++active_databases_;
+    }
+
+    void release_database()
+    {
+        bool last;
+        {
+            std::lock_guard<std::mutex> lock{mutex_};
+            last = --active_databases_ == 0;
+        }
+        if (last)
+        {
+            SkGraphics::PurgeFontCache();
+        }
+    }
+
     void add_memory(const std::byte* data, std::size_t length)
     {
         std::lock_guard<std::mutex> lock{mutex_};
@@ -93,7 +121,9 @@ public:
             registered_data_.begin(), registered_data_.end(),
             [data](const auto& value) { return value->data() == data; });
         if (duplicate != registered_data_.end())
+        {
             return;
+        }
         if (auto value = SkData::MakeWithoutCopy(data, length))
         {
             registered_data_.push_back(std::move(value));
@@ -102,34 +132,43 @@ public:
         }
     }
 
-    sk_sp<SkTypeface> match(const std::string& family,
-                             const SkFontStyle& style)
+    sk_sp<SkTypeface> match(const std::string& family, const SkFontStyle& style)
     {
         const typeface_key key{family, style.weight(),
                                style.slant() != SkFontStyle::kUpright_Slant};
         std::lock_guard<std::mutex> lock{mutex_};
         if (const auto found = cache_.find(key); found != cache_.end())
+        {
             return found->second;
+        }
         if (!manager_)
+        {
             manager_ = make_system_font_mgr();
+        }
         sk_sp<SkTypeface> typeface;
         if (!registered_data_.empty())
         {
             if (!custom_manager_)
+            {
                 custom_manager_ = SkFontMgr_New_Custom_Data(
                     SkSpan(registered_data_.data(), registered_data_.size()));
+            }
             if (!family.empty() && has_family(*custom_manager_, family))
+            {
                 typeface = sk_sp<SkTypeface>(
                     custom_manager_->matchFamilyStyle(family.c_str(), style));
+            }
         }
         if (!typeface && manager_)
         {
             const char* name = family.empty() ? nullptr : family.c_str();
-            typeface = sk_sp<SkTypeface>(
-                manager_->matchFamilyStyle(name, style));
+            typeface =
+                sk_sp<SkTypeface>(manager_->matchFamilyStyle(name, style));
             if (!typeface)
+            {
                 typeface = sk_sp<SkTypeface>(
                     manager_->matchFamilyStyle(nullptr, style));
+            }
         }
         if (!typeface && custom_manager_)
         {
@@ -148,6 +187,7 @@ public:
 
 private:
     std::mutex mutex_;
+    std::size_t active_databases_{};
     std::vector<sk_sp<SkData>> registered_data_;
     sk_sp<SkFontMgr> custom_manager_;
     sk_sp<SkFontMgr> manager_;
@@ -168,6 +208,14 @@ shared_font_repository& shared_fonts()
 // ---------------------------------------------------------------------------
 struct font_database_impl
 {
+    font_database_impl() { shared_fonts().retain_database(); }
+    ~font_database_impl()
+    {
+        typeface_cache.clear();
+        custom_mgr.reset();
+        shared_fonts().release_database();
+    }
+
     std::vector<sk_sp<SkData>> registered_data;
     sk_sp<SkFontMgr> custom_mgr; // bundled fonts (lazy)
     std::string emergency_family;
@@ -177,8 +225,10 @@ struct font_database_impl
     SkFontMgr& custom()
     {
         if (!custom_mgr && !registered_data.empty())
+        {
             custom_mgr = SkFontMgr_New_Custom_Data(
                 SkSpan(registered_data.data(), registered_data.size()));
+        }
         return *custom_mgr;
     }
 
@@ -186,7 +236,9 @@ struct font_database_impl
                               const SkFontStyle& style)
     {
         if (!mgr || !family || !has_family(*mgr, family))
+        {
             return nullptr;
+        }
         return sk_sp<SkTypeface>(mgr->matchFamilyStyle(family, style));
     }
 
@@ -196,17 +248,27 @@ struct font_database_impl
 
         // 1. Bundled custom fonts
         if (!registered_data.empty())
+        {
             if (auto tf = try_mgr(&custom(), fam, style))
+            {
                 return tf;
+            }
+        }
 
         // 2. Emergency family in custom fonts
         if (!emergency_family.empty())
+        {
             if (auto tf = try_mgr(&custom(), emergency_family.c_str(), style))
+            {
                 return tf;
+            }
+        }
 
         // 3. Shared immutable system repository.
         if (auto tf = shared_fonts().match(family, style))
+        {
             return tf;
+        }
 
         // 4. Any bundled font as last resort
         if (!registered_data.empty())
@@ -217,7 +279,9 @@ struct font_database_impl
                 SkString name;
                 custom().getFamilyName(i, &name);
                 if (auto tf = try_mgr(&custom(), name.c_str(), style))
+                {
                     return tf;
+                }
             }
         }
 
@@ -233,6 +297,8 @@ font_database::font_database() : impl_{std::make_unique<font_database_impl>()}
 }
 
 font_database::~font_database() = default;
+font_database::font_database(font_database&&) noexcept = default;
+font_database& font_database::operator=(font_database&&) noexcept = default;
 
 void font_database::add_shared_memory(const std::byte* data, std::size_t length)
 {
@@ -287,7 +353,9 @@ gfx::font_context font_database::get(const font& f)
     const bool is_italic = *f.italic;
     int weight = static_cast<int>(*f.weight);
     if (*f.bold && weight < static_cast<int>(font::bold_))
+    {
         weight = static_cast<int>(font::bold_);
+    }
 
     const typeface_key key{family, weight, is_italic};
 
@@ -300,7 +368,9 @@ gfx::font_context font_database::get(const font& f)
 
         auto tf = impl_->match(family, sk_style);
         if (!tf)
+        {
             return {};
+        }
 
         it = impl_->typeface_cache.emplace(key, std::move(tf)).first;
     }

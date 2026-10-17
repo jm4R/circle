@@ -19,14 +19,14 @@ if (NOT EMSCRIPTEN)
                     "${CMAKE_CURRENT_BINARY_DIR}/offscreen-smoke.ppm")
         set_tests_properties(circle-offscreen-smoke PROPERTIES
             LABELS integration
-            ENVIRONMENT "CIRCLE_RENDERER=raster;SDL_VIDEODRIVER=dummy")
+            ENVIRONMENT "CIRCLE_RENDERER=raster;SDL_VIDEO_DRIVER=dummy;SDL_VIDEODRIVER=dummy")
 
         if (CIRCLE_GPU_TEST)
             add_test(NAME circle-external-sdl-host-smoke
                 COMMAND circle-external-sdl-host --smoke-test)
             set_tests_properties(circle-external-sdl-host-smoke PROPERTIES
                 LABELS "gpu;integration"
-                ENVIRONMENT "SDL_VIDEODRIVER=")
+                ENVIRONMENT "SDL_VIDEO_DRIVER=;SDL_VIDEODRIVER=")
         endif()
     endif()
 endif()

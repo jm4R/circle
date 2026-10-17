@@ -575,9 +575,13 @@ coverage: report which platform paths were actually exercised.
 and manual dispatch. Native Ubuntu jobs use `ci-gcc`, `ci-clang`, `ci-asan` and
 `ci-ubsan` presets. Each runs the raster suite; Clang additionally runs the GPU
 and dynamic-plugin tests under Xvfb with Mesa software GL. This verifies GL
-integration, not hardware acceleration. Sanitizers instrument Circle and its
-CMake-built dependencies; the cached release Skia archive is not instrumented.
-ASan enables leak detection; UBSan stops on its first diagnostic. Repository
+integration, not hardware acceleration. Sanitizer presets instrument Circle and C++ test dependencies; SDL C sources
+and the cached release Skia archive are not instrumented.
+Skia-facing implementation and backend-test translation units disable the UBSan
+`vptr` check because release Skia lacks RTTI; otherwise instrumented inline calls
+would introduce undefined Skia typeinfo symbols. The public-only consumer retains
+`vptr` checking. Other UBSan checks remain active. ASan enables leak detection;
+UBSan stops on its first diagnostic. Repository
 branch rules must require these checks to make failures block merges.
 
 For local reproduction, configure the chosen preset, build `build/<preset>`,
@@ -599,7 +603,7 @@ transfers, 2,048 child destructions and tracking-reference invalidation with
 queued polish. It also replaces runtime graphs 128 times with pending repeating
 timers and animations, checking cancellation, continuous-frame accounting and
 restoration of the surviving runtime. Run just these cases with
-`CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy build/<preset>/test/circle-test "[lifetime]"`.
+`CIRCLE_RENDERER=raster SDL_VIDEO_DRIVER=dummy build/<preset>/test/circle-test "[lifetime]"`.
 They run in the ordinary raster suite, including sanitizer CI.
 
 The GPU `circle-multi-plugin` test additionally reloads one module 16 times
@@ -670,3 +674,29 @@ CI retains a separate Release performance artifact without gating variable
 hosted runners on absolute times. Sanitizer and Debug timings are not the
 reference envelope. GPU, cold I/O, memory and international-text performance
 remain separate measurements rather than implicit claims of this harness.
+
+### Font cache shutdown and sanitizer coverage
+
+Shared immutable font resources count live `font_database_impl` instances rather
+than movable database handles. Destroying an implementation releases its local
+typefaces and custom manager; the last one purges Skia's strike/typeface caches.
+Closing another runtime leaves caches available to surviving font databases.
+The shared repository initializes cache statics before its own construction
+finishes so their shutdown order remains valid. Database move operations live
+out of line because the public header only forward-declares the implementation.
+A Skia-only reproduction confirmed that rendering without font-cache purge
+retained Fontconfig patterns; purging after the last font service removes that
+retention without disabling LeakSanitizer.
+
+The allocation-counting test overrides nothrow new/delete alongside ordinary
+new/delete. This keeps Catch2's nothrow allocations in the same malloc/free family
+as the counter and preserves ASan allocation/deallocation mismatch checking.
+
+Catch2 2.x flattens list-valued discovery properties. `test/headless.cmake` applies
+all environment entries after the generated test list is included, ensuring each
+raster case actually receives both the SDL3 `SDL_VIDEO_DRIVER=dummy` setting and
+the legacy `SDL_VIDEODRIVER=dummy` fallback. GPU tests clear both instead. Inspect
+`ctest --show-only=json-v1` when changing this configuration; a raster renderer
+alone does not guarantee that SDL avoids X11/Wayland and native driver services.
+Local GCC 14 ASan+UBSan verification passed the raster suite with
+leak detection enabled and no leak suppressions. Hosted Clang sanitizer jobs remain to be exercised.

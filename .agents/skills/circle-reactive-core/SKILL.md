@@ -20,3 +20,5 @@ architecture or API descriptions in this skill.
 - [Public export annotations, ABI allowlist and internal-test linkage](../../../docs/architecture.md#shared-library-exports).
 
 - [Performance workloads, reproduction and timing budgets](../../../benchmarks/README.md).
+
+- [Font cache shutdown, sanitizer limitations and headless discovery](../../../docs/architecture.md#font-cache-shutdown-and-sanitizer-coverage).

@@ -66,6 +66,11 @@ add_library(circle-backend-headers INTERFACE)
 target_include_directories(circle-backend-headers INTERFACE
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>
 )
+# Skia's release archive has no RTTI. UBSan vptr checks on its polymorphic
+# classes would introduce undefined Skia typeinfo references at final link.
+target_compile_options(circle-backend-headers INTERFACE
+    $<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-fno-sanitize=vptr>
+)
 target_link_libraries(circle-backend-headers INTERFACE
     SDL3::Headers
     skia::skia

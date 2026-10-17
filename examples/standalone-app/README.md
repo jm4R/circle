@@ -30,7 +30,7 @@ cmake --build --preset debug
 For a headless smoke test on Linux:
 
 ```sh
-CIRCLE_RENDERER=raster SDL_VIDEODRIVER=dummy \
+CIRCLE_RENDERER=raster SDL_VIDEO_DRIVER=dummy \
     ./build/standalone-app/circle-standalone-app --smoke-test
 ```
 
