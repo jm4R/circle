@@ -120,8 +120,10 @@ function circle::light_theme
 function circle::make_timer_driver
 function circle::make_vsync_driver
 function circle::operator==
+function circle::report_diagnostic
 function circle::sdl_input_window_id
 function circle::send_sdl_input_event
+function circle::set_diagnostic_handler
 function circle::to_circle_event
 function circle::to_sdl_event
 function circle::utf8::byte_offset_for_utf16

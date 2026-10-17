@@ -24,3 +24,6 @@ architecture or API descriptions in this skill.
 - [Read-only state, private writers and notification/binding contracts](../../../docs/user-guide.md#read-only-observable-state).
 
 - [Font cache shutdown, sanitizer limitations and headless discovery](../../../docs/architecture.md#font-cache-shutdown-and-sanitizer-coverage).
+
+- [Binding cycles (no detector; only converging cycles settle)](../../../docs/architecture.md#notification-and-binding-protocol)
+  and the [Timer running-as-control contract](../../../docs/user-guide.md#timing-and-animation).

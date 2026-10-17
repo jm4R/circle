@@ -350,3 +350,40 @@ TEST_CASE("A replacement runtime becomes current after the first is destroyed",
     runtime replacement;
     REQUIRE(runtime::current() == &replacement);
 }
+
+TEST_CASE("Timer running property controls scheduling like QML Timer",
+          "[runtime][timer]")
+{
+    runtime host;
+    timer ticker{host};
+    ticker.interval = 10;
+    ticker.repeat = true;
+    int triggers = 0;
+    ticker.triggered.connect([&] { ++triggers; });
+
+    ticker.running = true;
+    REQUIRE(host.state().next_timer == 10ms);
+    host.advance(6ms);
+    ticker.start();
+    REQUIRE(host.state().next_timer == 4ms);
+
+    ticker.restart();
+    REQUIRE(host.state().next_timer == 10ms);
+
+    ticker.interval = 20;
+    REQUIRE(host.state().next_timer == 20ms);
+    host.advance(20ms);
+    REQUIRE(triggers == 1);
+
+    ticker.running = false;
+    REQUIRE_FALSE(host.state().next_timer);
+    host.advance(40ms);
+    REQUIRE(triggers == 1);
+
+    ticker.triggered_on_start = true;
+    ticker.restart();
+    REQUIRE(triggers == 2);
+    ticker.interval = 5;
+    REQUIRE(triggers == 2);
+    REQUIRE(*ticker.running);
+}

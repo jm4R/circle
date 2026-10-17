@@ -86,11 +86,13 @@ private:
         // Keeps the subscription to source item's horizontal_changed alive.
         // Re-assigning or clearing the entry disconnects the previous one.
         scoped_connection conn;
+        mutable bool reported_invalid{};
 
         void reset()
         {
             conn.disconnect();
             item = {};
+            reported_invalid = false;
         }
     };
 
@@ -99,15 +101,19 @@ private:
         item_ptr item;
         vertical_mode mode;
         scoped_connection conn;
+        mutable bool reported_invalid{};
 
         void reset()
         {
             conn.disconnect();
             item = {};
+            reported_invalid = false;
         }
     };
 
     target_relation classify_target(const item_ptr& item) const;
+    bool accepts_target(const item_ptr& source_item, bool conflicting) const;
+    void report_invalid_target(bool& reported) const;
     unit calc_x(const horizontal_entry& entry) const;
     unit calc_y(const vertical_entry& entry) const;
     bool overrides_x() const;

@@ -128,7 +128,7 @@ void scroll_indicator_attached::moved(bool horizontal)
             }
         };
     }
-    activity_timer_->start();
+    activity_timer_->restart();
 }
 
 scroll_indicator::scroll_indicator()

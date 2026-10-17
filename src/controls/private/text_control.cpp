@@ -205,7 +205,7 @@ void text_control<Editor>::handle_press_and_hold(const pointer_event& pointer)
             });
         }
         press_and_hold_position_ = pointer.position;
-        press_and_hold_timer_->start();
+        press_and_hold_timer_->restart();
         return;
     }
     if (!press_and_hold_timer_ || !press_and_hold_timer_->running)

@@ -178,7 +178,7 @@ void tool_tip::show_at(std::string value, float window_x, float window_y)
     if (show_timer_ && *delay > 0)
     {
         show_timer_->interval = *delay;
-        show_timer_->start();
+        show_timer_->restart();
     }
     else
     {
@@ -241,7 +241,7 @@ void tool_tip::show_pending()
     if (hide_timer_ && *timeout > 0)
     {
         hide_timer_->interval = *timeout;
-        hide_timer_->start();
+        hide_timer_->restart();
     }
 }
 

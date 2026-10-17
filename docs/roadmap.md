@@ -34,7 +34,7 @@ second implementation log.
 | Existing control APIs | CheckBox tristate; Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar position/attached metadata; full DialogButtonBox Container surface. |
 | Existing view/window APIs | ListView current item/highlight/sections/navigation and broader transitions; StackView targeted navigation/attached state/transitions; positioner RTL/alignment/transitions and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
 | Missing components | ButtonGroup, a shared Container for TabBar, validators/input-method abstraction, AnchorAnimation and further value interpolators such as ColorAnimation. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
-| Missing mechanisms | Accessibility, KeyNavigation/attached Keys priority, async resource service, localization catalogs, full Unicode shaping/bidi/graphemes, multi-pointer routing, diagnostics and broader host/platform services. |
+| Missing mechanisms | Accessibility, KeyNavigation/attached Keys priority, async resource service, localization catalogs, full Unicode shaping/bidi/graphemes, multi-pointer routing, binding-loop detection and broader host/platform services. |
 | Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |
 
 ### Already available — not backlog
@@ -133,9 +133,10 @@ Before completing dependent public APIs, resolve:
    Tracking_ptr alone never defines ownership.
 4. **ButtonGroup and Container.** Keep provisional radio grouping until
    ButtonGroup exists. Container belongs under TabBar, not owned-LIFO StackView.
-5. **Diagnostics.** CIRCLE_UB is currently ineffective; invalid anchors and
-   binding cycles lack deterministic reporting. Timer.running is writable but
-   start/stop own scheduling; normalize that control/state contract.
+5. **Diagnostics — resolved for anchors and timers.** Invalid anchors are
+   rejected and reported through `report_diagnostic()`; Timer.running is the
+   control as in QML. Binding cycles are documented but not detected: the
+   reactive dependency recurses synchronously, so only converging cycles end.
 6. **Property shape inconsistencies.** Image source dimensions and derived
    control states now use restricted views. Font is not `property<font>`; Flow
    cannot reliably distinguish explicit size from implicit-size fallback.
@@ -222,9 +223,10 @@ standard browser configuration. The temporary browser is not a repository asset.
    cover disabled, hidden, overlay, editor and dynamically inserted items.
 4. **Completed:** `text_item` is exposed through the `text` alias, permitting
    the QML-compatible `text` property; `value` remains a compatibility reference.
-5. Resolve the remaining foundational inconsistencies: make timer running state
-   coherent with animation control, turn anchor contract violations into
-   deterministic diagnostics, and document binding-cycle behavior.
+5. **Implemented:** Timer `running` controls scheduling (start/stop/restart,
+   interval/repeat restarts), anchor contract violations are rejected with
+   deterministic diagnostics, and binding-cycle behavior is documented.
+   Cycle detection itself would require support in the reactive dependency.
 
 Exit criterion: public derived state cannot be assigned accidentally, focus is
 observable and deterministic across every scene mode, and later controls no

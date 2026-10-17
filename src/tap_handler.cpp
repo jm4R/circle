@@ -157,7 +157,7 @@ void tap_handler::start_long_press_timer()
         std::max(1U, static_cast<unsigned>(
                          *long_press_threshold * 1000.0f));
     long_press_timer_->interval = milliseconds;
-    long_press_timer_->start();
+    long_press_timer_->restart();
 }
 
 void tap_handler::stop_long_press_timer()

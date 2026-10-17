@@ -198,7 +198,7 @@ strings remain English until a library localization mechanism exists.
 | Flow | `flow` | **partial**: Qt 6 flow direction, wrapping, spacing and padding exist; RTL and positioner transitions remain. |
 | Repeater | `repeater<T>` / `CHILDREN` | **ready** as a typed native equivalent. |
 | Loader | `loader`, or `ptr<item>` and ordinary C++ control flow | **partial**: the added native factory adapter owns/replaces items, exposes status/progress and defers asynchronous creation to polish. No QML URL loading, interpreter or worker-thread incubation; a wrapper is not required for native dynamic construction. |
-| Timer | `timer` | **ready** for the ordinary timer subset. |
+| Timer | `timer` | **ready**: interval, repeat, triggered_on_start, writable `running`, start/stop/restart and restart on interval/repeat change. |
 | ListView | `list_view<T>` | **partial**: typed model, delegate recycling, two orientations and native `add_transition`/`displaced` transitions exist; highlight, sections, current item and broader view API do not. |
 | ListModel, ListElement | `list_model<T>`, `vector_model<T>` | **ready** as typed native model/row values; no runtime declarative `ListElement` object. |
 | Gradient, GradientStop | `gradient`, `gradient_stop` | **ready** as value types for linear rectangle gradients; object-list mutation API is not QML-shaped. |

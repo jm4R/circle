@@ -16,3 +16,6 @@ architecture or API descriptions in this skill.
 - [Performance workloads, reproduction and timing budgets](../../../benchmarks/README.md).
 
 - [Read-only state, private writers and notification/binding contracts](../../../docs/user-guide.md#read-only-observable-state).
+
+- [Anchor validation and the diagnostics handler](../../../docs/architecture.md#anchors-and-positioners);
+  tests capture messages with `set_diagnostic_handler()`.

@@ -74,7 +74,7 @@ void abstract_button::start_hold_timer()
             press_and_hold();
         }
     };
-    hold_timer_->start();
+    hold_timer_->restart();
 }
 
 void abstract_button::stop_hold_timer()

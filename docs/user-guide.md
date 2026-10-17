@@ -123,7 +123,10 @@ circle::scoped_connection observation =
 
 Keep callback captures valid for the entire subscription lifetime. Property
 notification is synchronous; avoid circular bindings. When a handler changes a
-property, it can immediately trigger other handlers.
+property, it can immediately trigger other handlers. A cycle only terminates if
+its values stop changing (two `BIND_EQ` mirrors do); a cycle that keeps
+computing new values, such as `a = b + 1` with `b = a + 1`, recurses until the
+stack overflows. Circle does not detect binding loops.
 
 ### Read-only observable state
 
@@ -230,6 +233,20 @@ next->anchors.left_margin = 8;
 Available points are left/horizontal_center/right and top/vertical_center/bottom.
 Per-side margins refine placement. Anchors propagate
 synchronously; container repositioning is deferred.
+
+Invalid requests (a null or non-parent/non-sibling target, the item itself, or
+a third anchor on one axis) are ignored and reported through the diagnostics
+handler, as Qt Quick prints warnings:
+
+```cpp
+#include <circle/diagnostics.hpp>
+
+auto previous = circle::set_diagnostic_handler(
+    [](const circle::diagnostic& d) { my_log(d.message); });
+```
+
+The default handler prints `circle: <message>` to stderr; pass an empty handler
+to restore it.
 
 ### Positioners and size-negotiating layouts
 
@@ -581,8 +598,10 @@ and content attachment.
 ## Timing and animation
 
 Timer runs on its runtime clock, not an SDL timer thread. Configure interval
-(milliseconds), repeat and triggered_on_start; use start()/stop() and observe
-triggered/running. A runtime without a window is sufficient. Repeating backlog
+(milliseconds), repeat and triggered_on_start. As in QML, `running` controls the
+timer: assigning it starts or stops scheduling, start() does nothing while
+running, restart() always begins a new interval (firing triggered_on_start
+again) and changing interval or repeat restarts a running timer. A runtime without a window is sufficient. Repeating backlog
 is coalesced and interval has a one-millisecond minimum.
 
 ### Numeric and grouped playback

@@ -1025,7 +1025,7 @@ void text_editor::start_caret_blink()
     show_caret_ = true;
     if (caret_timer_)
     {
-        caret_timer_->start();
+        caret_timer_->restart();
     }
 }
 

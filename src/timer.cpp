@@ -8,32 +8,76 @@ namespace circle {
 
 timer::timer() : timer{runtime::current_required()} {}
 
-timer::timer(circle::runtime& owner) : runtime_{&owner} {}
+timer::timer(circle::runtime& owner) : runtime_{&owner}
+{
+    running.value_changed() += [this](bool value) {
+        if (value)
+        {
+            schedule(true);
+        }
+        else
+        {
+            unschedule();
+        }
+    };
+    const auto reschedule = [this] {
+        if (running)
+        {
+            schedule(false);
+        }
+    };
+    interval.value_changed() += reschedule;
+    repeat.value_changed() += reschedule;
+}
 
 timer::~timer()
 {
-    stop();
+    unschedule();
 }
 
 void timer::start()
 {
     runtime_->require_owner_thread();
-    runtime_->stop_timer(*this);
     running = true;
-    if (triggered_on_start)
-    {
-        triggered();
-        if (!running)
-            return;
-    }
-    id_ = runtime_->start_timer(*this, std::max(1u, *interval), *repeat);
 }
 
 void timer::stop()
 {
     runtime_->require_owner_thread();
-    runtime_->stop_timer(*this);
     running = false;
+}
+
+void timer::restart()
+{
+    runtime_->require_owner_thread();
+    if (running)
+    {
+        schedule(true);
+    }
+    else
+    {
+        running = true;
+    }
+}
+
+void timer::schedule(bool first_tick)
+{
+    runtime_->require_owner_thread();
+    unschedule();
+    if (first_tick && triggered_on_start)
+    {
+        triggered();
+        if (!running || id_)
+        {
+            return;
+        }
+    }
+    id_ = runtime_->start_timer(*this, std::max(1u, *interval), *repeat);
+}
+
+void timer::unschedule()
+{
+    runtime_->stop_timer(*this);
     id_ = {};
 }
 

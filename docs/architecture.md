@@ -97,7 +97,10 @@ cancellable pre-write notification.
 Ordinary value assignment removes a provider even when the visible value does
 not change. Copying a property copies only its current value. The optional
 CIRCLE_PROPERTY_NONCOPYABLE switch disables property copying; this is not the
-default. There is no general binding introspection or cycle detector.
+default. There is no general binding introspection or cycle detector:
+propagation is synchronous recursion, so a cycle whose values stop changing
+(for example two `BIND_EQ` mirrors) settles, while a cycle that keeps producing
+new values recurses until the stack overflows. Break such cycles explicitly.
 
 Font is an aggregate of reactive members with a manually forwarded aggregate
 signal, not `property<font>`. Bind individual members. Do not assume property
@@ -220,7 +223,15 @@ scene B. Render and hit-testing retain ensure_polished() safety nets.
 
 Anchors propagate synchronously. Sources must be the owner parent or a sibling;
 two anchors on one axis derive size as well as position. Three are invalid.
-The CIRCLE_UB marker currently supplies no runtime diagnostic.
+As in Qt, set_*() rejects null, self, non-parent/non-sibling and third-anchor
+requests and reports them through `report_diagnostic()` (category `anchors`).
+A target invalidated later by reparenting contributes zero and is reported once
+until it becomes valid again or the anchor is reset.
+
+Diagnostics are a process-wide synchronous sink (`diagnostics.hpp`), not a
+logging framework: no levels, no throttling beyond what the reporter does, and
+the default handler writes to stderr. Tests replace the handler to assert on
+messages.
 
 Positioner is deferred policy over anchors, not a second constraint solver.
 Row/Column chain visible children to their predecessor; spacing/padding bindings
@@ -291,7 +302,9 @@ rendering and GPU destruction remain owner-thread operations.
 
 Advance accepts nanoseconds and carries sub-millisecond remainder into the
 millisecond clock. Repeating timer backlog is coalesced, not replayed without
-bound. Timer callbacks run from advance(), not an SDL timer thread.
+bound. Like animations, Timer treats `running` as the control: start()/stop()
+assign it, its change handler schedules or cancels the deadline, and interval
+or repeat changes restart a running timer. Timer callbacks run from advance(), not an SDL timer thread.
 State() reports continuous_frames and the next timer deadline.
 Wake_requested and continuous_render_changed connect this demand to a scheduler.
 Request_continuous_frames() returns a move-only balanced token; legacy Application

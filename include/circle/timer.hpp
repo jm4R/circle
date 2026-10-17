@@ -24,11 +24,17 @@ public:
     explicit timer(circle::runtime& owner);
     ~timer();
 
+    // Like QML Timer, `running` is the control: start() and stop() assign it,
+    // start() has no effect on a running timer and restart() always begins a
+    // new interval. Changing interval or repeat while running restarts it.
     void start();
     void stop();
+    void restart();
 
 private:
     void fire(std::uint64_t id);
+    void schedule(bool first_tick);
+    void unschedule();
 
     circle::runtime* runtime_{};
     std::uint64_t id_{};

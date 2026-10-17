@@ -66,7 +66,7 @@ void mouse_area::start_hold_timer()
             }
         }
     };
-    hold_timer_->start();
+    hold_timer_->restart();
 }
 
 point mouse_area::drag_position(point scene) const

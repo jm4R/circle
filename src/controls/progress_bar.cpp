@@ -100,7 +100,7 @@ void progress_bar::update_indeterminate_animation()
         });
     }
     if (!*animation_timer_->running)
-        animation_timer_->start();
+        animation_timer_->restart();
 }
 
 void progress_bar::update_implicit_size()
