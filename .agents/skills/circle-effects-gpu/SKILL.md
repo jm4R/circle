@@ -15,3 +15,5 @@ architecture or API descriptions in this skill.
 - [Backends, lifetime, DPR and recovery](../../../docs/architecture.md#backends-devices-and-dpr).
 - [Runtime and frame scheduling](../../../docs/architecture.md#runtime-and-scheduling).
 - [Borrowed-context integration](../../../docs/external-framework-integration.md).
+
+- [CI, sanitizer presets and software-GL validation limits](../../../docs/architecture.md#continuous-integration).

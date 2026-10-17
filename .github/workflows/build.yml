@@ -1,0 +1,92 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [ci-gcc, ci-clang, ci-asan, ci-ubsan]
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build and display dependencies
+        run: >-
+          sudo apt-get update && sudo apt-get install -y
+          ninja-build clang libfontconfig1-dev libfreetype-dev
+          libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev
+          libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev
+          libxfixes-dev libxss-dev libxtst-dev libxkbcommon-dev
+          xvfb xauth mesa-utils
+      - uses: actions/cache@v4
+        id: skia
+        with:
+          path: third_party/skia/install
+          key: skia-native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build_skia.sh', 'scripts/patches/**') }}
+      - name: Build Skia
+        if: steps.skia.outputs.cache-hit != 'true'
+        run: NUM_JOBS=2 ./scripts/build_skia.sh
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }} -DCIRCLE_GPU_TEST=ON
+      - name: Build
+        run: cmake --build build/${{ matrix.preset }}
+      - name: Raster suite
+        run: ctest --test-dir build/${{ matrix.preset }} -LE gpu --output-on-failure --parallel 2 --no-tests=error
+      - name: GPU and plugin integration under Mesa
+        if: matrix.preset == 'ci-clang'
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: xvfb-run -a ctest --test-dir build/${{ matrix.preset }} -L gpu --output-on-failure --no-tests=error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs-${{ matrix.preset }}
+          path: build/${{ matrix.preset }}/Testing/Temporary/
+
+  wasm:
+    runs-on: ubuntu-24.04
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      # Keep the pinned SDK and source together: the toolchain uses Skia's SDK.
+      - uses: actions/cache@v4
+        id: skia
+        with:
+          path: third_party/skia
+          key: skia-wasm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build_skia.sh', 'scripts/patches/**') }}
+      - name: Build Skia and install pinned emsdk
+        if: steps.skia.outputs.cache-hit != 'true'
+        run: SKIA_TARGET=wasm NUM_JOBS=2 ./scripts/build_skia.sh
+      - name: Configure
+        run: >-
+          cmake --preset wasm-debug -DCIRCLE_BUILD_EXAMPLES=OFF
+          -DCIRCLE_WASM_TEST_BROWSER=${{ steps.chrome.outputs.chrome-path }}
+      - name: Build
+        run: cmake --build build/wasm-debug
+      - name: WebGL and raster browser smoke tests
+        run: ctest --test-dir build/wasm-debug --output-on-failure --no-tests=error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs-wasm
+          path: build/wasm-debug/Testing/Temporary/

@@ -568,3 +568,26 @@ Headless tests use raster + dummy SDL. GPU integration is opt-in
 Browser smoke tests exercise the Emscripten build when Chromium/emrun are available.
 Unit/pixel tests do not establish live Wayland, macOS, Windows or context-loss
 coverage: report which platform paths were actually exercised.
+
+### Continuous integration
+
+[Build and test](../.github/workflows/build.yml) runs on pushes, pull requests
+and manual dispatch. Native Ubuntu jobs use `ci-gcc`, `ci-clang`, `ci-asan` and
+`ci-ubsan` presets. Each runs the raster suite; Clang additionally runs the GPU
+and dynamic-plugin tests under Xvfb with Mesa software GL. This verifies GL
+integration, not hardware acceleration. Sanitizers instrument Circle and its
+CMake-built dependencies; the cached release Skia archive is not instrumented.
+ASan enables leak detection; UBSan stops on its first diagnostic. Repository
+branch rules must require these checks to make failures block merges.
+
+For local reproduction, configure the chosen preset, build `build/<preset>`,
+then run `ctest --test-dir build/<preset> -LE gpu --output-on-failure`.
+Configure with `-DCIRCLE_GPU_TEST=ON` to register display tests and run them
+using `xvfb-run -a ctest --test-dir build/<preset> -L gpu --output-on-failure`.
+GPU tests require Mesa/GL/EGL and X11 development/runtime packages.
+
+The browser job builds the pinned Skia Emscripten toolchain, configures
+`wasm-debug`, and runs both WebGL/SwiftShader and raster smoke tests in Chromium.
+An empty browser test set fails CI. Skia caches are invalidated by changes to
+its build script or patches. Failed jobs retain CTest logs as artifacts.
+Windows, macOS and physical-driver recovery still require separate validation.

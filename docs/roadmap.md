@@ -146,11 +146,16 @@ The phases below give dependency order and exit criteria, not promised dates.
 
 ## Phase 0 — Establish a release-quality baseline
 
-1. Add CI for GCC and Clang native builds, the raster headless suite, the GPU
-   integration suite under a virtual display, and both WebAssembly smoke paths.
-2. Add AddressSanitizer and UndefinedBehaviorSanitizer jobs for the native
-   raster suite; add focused lifetime stress tests for item ownership, runtime
-   replacement, plugin unload and context loss.
+1. **CI configured:** `.github/workflows/build.yml` builds with GCC and Clang,
+   runs the raster headless suite, GPU/plugin integration under Xvfb/Mesa, and
+   both WebAssembly smoke paths. Runner execution remains to be verified; Mesa
+   coverage does not establish physical-GPU or non-Linux platform coverage.
+2. **Sanitizer jobs configured:** native raster CI has separate AddressSanitizer
+   and UndefinedBehaviorSanitizer jobs, including shared-library link flags and
+   fail-fast runtime options. Focused lifetime stress tests for item ownership,
+   runtime replacement, plugin unload and context loss remain to be audited and
+   extended. Configure required status checks in repository settings before
+   treating these jobs as a merge gate.
 3. Replace automatic shared-library exports with an explicit `CIRCLE_API`
    annotation and maintain a public-symbol allowlist. Keep private Skia, SDL and
    current-context implementation types hidden.
@@ -308,7 +313,8 @@ international text, non-blocking resources or stable public contracts.
 
 Start with Phase 0 and the first three items of Phase 1:
 
-1. CI plus sanitizer configurations.
+1. CI plus sanitizer configurations are present; verify hosted runs and enable
+   required checks, then extend lifetime stress coverage.
 2. Explicit shared-library export annotations and an ABI audit.
 3. `read_only_property<T>` with migrations of existing derived properties.
 4. Requested versus active focus, followed by Tab/Shift+Tab traversal.
