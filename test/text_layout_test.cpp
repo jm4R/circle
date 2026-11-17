@@ -16,6 +16,12 @@ using namespace circle;
 using detail::text_layout;
 using detail::text_wrap;
 
+TEST_CASE("Font uses the QML default weight")
+{
+    circle::font value;
+    REQUIRE(*value.weight == font::normal);
+}
+
 TEST_CASE("Font capitalization preserves source text and handles Unicode")
 {
     REQUIRE(detail::capitalize_text("zażółć gęślą ß", font::all_uppercase) ==
