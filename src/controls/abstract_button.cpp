@@ -125,7 +125,14 @@ void abstract_button::on_event(event& ev)
         ev.pointer.type == pointer_event_type::press && pressed)
     {
         held_ = false;
+        double_click_ = ev.pointer.click_count >= 2 &&
+                        ev.pointer.button == mouse_button::left &&
+                        double_clicked.connected();
         start_hold_timer();
+        if (double_click_)
+        {
+            double_clicked();
+        }
     }
     if (ev.type == event_type::pointer &&
         ev.pointer.type == pointer_event_type::cancel)
@@ -146,7 +153,7 @@ void abstract_button::on_event(event& ev)
         {
             auto self = item::tracking_from(this);
             released();
-            if (self && !self->held_)
+            if (self && !self->held_ && !self->double_click_)
             {
                 self->activate();
             }

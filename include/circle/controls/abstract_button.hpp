@@ -3,6 +3,7 @@
 #include <circle/export.hpp>
 
 #include <circle/controls/control.hpp>
+#include <circle/detail/connected_signal.hpp>
 #include <circle/reactive/signal.hpp>
 
 #include <cstdint>
@@ -38,6 +39,9 @@ public: /*signals*/
     signal<> released;
     signal<> canceled;
     signal<> press_and_hold;
+    // As in QML, connecting it makes the second press of a double click emit
+    // double_clicked instead of a second clicked.
+    detail::connected_signal<> double_clicked;
 
 public:
     abstract_button();
@@ -79,6 +83,7 @@ private:
     std::size_t mnemonic_end_{};
     std::uint32_t mnemonic_key_{};
     bool held_{};
+    bool double_click_{};
 };
 
 } // namespace circle

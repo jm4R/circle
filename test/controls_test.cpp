@@ -327,3 +327,41 @@ TEST_CASE("Control implicit widths follow real text metrics")
     narrow_box.text = "iiiiiiii";
     REQUIRE(*wide_box.implicit_width > *narrow_box.implicit_width + 40);
 }
+
+TEST_CASE("button double click emits double_clicked instead of a second click")
+{
+    runtime host_runtime;
+    scene view{200, 100};
+    auto target = view.content_item->add<button>();
+    target->width = 100;
+    target->height = 36;
+    int clicks = 0;
+    int doubles = 0;
+    target->clicked += [&] { ++clicks; };
+
+    const auto send = [&](pointer_event_type type, std::uint8_t count) {
+        pointer_event ev;
+        ev.type = type;
+        ev.position = {10, 10};
+        ev.button = mouse_button::left;
+        ev.buttons = type == pointer_event_type::release ? mouse_buttons::none
+                                                         : mouse_buttons::left;
+        ev.click_count = count;
+        view.send_pointer_event(ev);
+    };
+    const auto double_click = [&] {
+        send(pointer_event_type::press, 1);
+        send(pointer_event_type::release, 1);
+        send(pointer_event_type::press, 2);
+        send(pointer_event_type::release, 2);
+    };
+
+    double_click();
+    REQUIRE(clicks == 2);
+
+    clicks = 0;
+    target->double_clicked += [&] { ++doubles; };
+    double_click();
+    REQUIRE(clicks == 1);
+    REQUIRE(doubles == 1);
+}
