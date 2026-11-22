@@ -230,3 +230,29 @@ TEST_CASE("Component members written after DECLARE and BODY stay public")
     REQUIRE(*component->after_body == 2);
     REQUIRE(*component->declared_child->width == 10);
 }
+
+namespace {
+COMPONENT(circle::item, child_named_add)
+{
+    DECLARE(circle::item, add);
+
+    BODY(child_named_add)
+    {
+        CHILD(circle::item, add)
+        {
+            obj.width = 5;
+        }
+        CHILD(circle::item, undeclared)
+        {
+            obj.width = 7;
+        }
+    }
+};
+} // namespace
+
+TEST_CASE("A declared child may be named add")
+{
+    auto component = circle::make_ptr<child_named_add>();
+    REQUIRE(*component->add->width == 5);
+    REQUIRE(component->children().size() == 2);
+}

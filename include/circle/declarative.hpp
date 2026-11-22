@@ -50,12 +50,14 @@ decltype(auto) anchors_of(T& value)
 template <typename Tag, typename ComponentT, typename RootT, typename ParentT>
 auto c_get_declared_or_add(RootT& root, ParentT& parent)
 {
+    // Through item&, so a child named like item::add cannot hide it.
+    ::circle::item& host = parent;
     if constexpr (circle::detail::fwd_declared<Tag>::value)
     {
         auto& declared = Tag::slot(root);
         if constexpr (std::is_base_of_v<::circle::item, ComponentT>)
         {
-            parent.add(::circle::tracking_ptr{declared});
+            host.add(::circle::tracking_ptr{declared});
         }
         else if (!declared)
         {
@@ -65,7 +67,7 @@ auto c_get_declared_or_add(RootT& root, ParentT& parent)
     }
     else
     {
-        return parent.template add<ComponentT>();
+        return host.template add<ComponentT>();
     }
 }
 
