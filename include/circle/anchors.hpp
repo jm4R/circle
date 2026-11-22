@@ -67,6 +67,7 @@ public:
 
 private:
     friend class mouse_area;
+    friend class item;
     enum class target_relation
     {
         parent,

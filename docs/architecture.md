@@ -236,7 +236,9 @@ two anchors on one axis derive size as well as position. Three are invalid.
 As in Qt, set_*() rejects null, self, non-parent/non-sibling and third-anchor
 requests and reports them through `report_diagnostic()` (category `anchors`).
 A target invalidated later by reparenting contributes zero and is reported once
-until it becomes valid again or the anchor is reset.
+until it becomes valid again or the anchor is reset. Reparenting or detaching
+an item immediately refreshes its anchors and publishes both anchor axes, even
+with unchanged local geometry, so dependent items revalidate their targets too.
 
 Diagnostics are a process-wide synchronous sink (`diagnostics.hpp`), not a
 logging framework: no levels, no throttling beyond what the reporter does, and

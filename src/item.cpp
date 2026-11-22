@@ -399,11 +399,30 @@ void item::insert(item_ptr child, std::size_t index)
     {
         index = children_.size();
     }
+    auto attached = child;
     children_.insert(children_.begin() + static_cast<std::ptrdiff_t>(index),
                      std::move(child));
     children_dirty_ = true;
     recalculate_children_rect();
     children_changed.emit();
+    // Parent changes affect this child's anchors and items anchored to it,
+    // even when its local geometry does not change.
+    if (attached && attached->parent == this)
+    {
+        attached->anchors.recalculate_horizontal();
+    }
+    if (attached && attached->parent == this)
+    {
+        attached->anchors.recalculate_vertical();
+    }
+    if (attached && attached->parent == this)
+    {
+        attached->anchors.horizontal_changed().emit();
+    }
+    if (attached && attached->parent == this)
+    {
+        attached->anchors.vertical_changed().emit();
+    }
 }
 
 void item::insert_after(const item_ptr& sibling, item_ptr child)
@@ -868,6 +887,22 @@ bool item::detach_child(item_ptr child)
     child->parent = item_ptr{};
     recalculate_children_rect();
     children_changed.emit();
+    if (child && !child->parent)
+    {
+        child->anchors.recalculate_horizontal();
+    }
+    if (child && !child->parent)
+    {
+        child->anchors.recalculate_vertical();
+    }
+    if (child && !child->parent)
+    {
+        child->anchors.horizontal_changed().emit();
+    }
+    if (child && !child->parent)
+    {
+        child->anchors.vertical_changed().emit();
+    }
     return true;
 }
 

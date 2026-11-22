@@ -92,3 +92,86 @@ TEST_CASE("Equality-guarded binding cycles settle on the assigned value")
     first = 10;
     REQUIRE(*second == 10);
 }
+
+TEST_CASE("Anchors refresh immediately when their owner is reparented")
+{
+    diagnostic_capture capture;
+    auto first = make_ptr<item>();
+    auto second = make_ptr<item>();
+    auto source = first->add<item>();
+    source->x = 30;
+    source->y = 20;
+    source->width = 40;
+    source->height = 30;
+    auto anchored = first->add<item>();
+    anchored->anchors.set_left(source, anchors::right);
+    anchored->anchors.set_top(source, anchors::bottom);
+    REQUIRE(*anchored->x == 70);
+    REQUIRE(*anchored->y == 50);
+
+    second->add(anchored);
+    REQUIRE(capture.messages.size() == 2);
+    REQUIRE(*anchored->x == 0);
+    REQUIRE(*anchored->y == 0);
+    first->add(anchored);
+    REQUIRE(*anchored->x == 70);
+    REQUIRE(*anchored->y == 50);
+    REQUIRE(capture.messages.size() == 2);
+    second->add(anchored);
+    REQUIRE(capture.messages.size() == 4);
+}
+
+TEST_CASE("Anchors refresh when an unchanged source is reparented")
+{
+    diagnostic_capture capture;
+    auto first = make_ptr<item>();
+    auto second = make_ptr<item>();
+    auto source = first->add<item>();
+    source->x = 30;
+    source->y = 20;
+    source->width = 40;
+    source->height = 30;
+    auto anchored = first->add<item>();
+    anchored->anchors.set_left(source, anchors::right);
+    anchored->anchors.set_top(source, anchors::bottom);
+    REQUIRE(capture.messages.empty());
+
+    second->add(source);
+    REQUIRE(*anchored->x == 0);
+    REQUIRE(*anchored->y == 0);
+    REQUIRE(capture.messages.size() == 2);
+    first->add(source);
+    REQUIRE(*anchored->x == 70);
+    REQUIRE(*anchored->y == 50);
+    REQUIRE(capture.messages.size() == 2);
+}
+
+TEST_CASE("Anchors refresh immediately when an observed child is detached")
+{
+    class detachable_item : public item
+    {
+    public:
+        using item::detach_child;
+    };
+    diagnostic_capture capture;
+    auto outer = make_ptr<item>();
+    auto parent = outer->add<detachable_item>();
+    parent->width = 200;
+    parent->height = 100;
+    auto child = make_ptr<item>();
+    child->width = 20;
+    child->height = 10;
+    parent->add(child);
+    child->anchors.center_in(parent);
+    REQUIRE(*child->x == 90);
+    REQUIRE(*child->y == 45);
+
+    REQUIRE(parent->detach_child(child));
+    REQUIRE(capture.messages.size() == 2);
+    REQUIRE(*child->x == -10);
+    REQUIRE(*child->y == -5);
+    parent->add(child);
+    REQUIRE(*child->x == 90);
+    REQUIRE(*child->y == 45);
+    REQUIRE(capture.messages.size() == 2);
+}
