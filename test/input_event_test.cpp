@@ -1319,3 +1319,39 @@ TEST_CASE("Pointer handler points report velocity from timestamps",
     REQUIRE(drag->centroid->velocity.y == Approx(0));
     send(pointer_event_type::release, 50, 120);
 }
+
+TEST_CASE("A disabled ancestor stops a mouse area from receiving clicks",
+          "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{200, 100};
+    auto panel = view.content_item->add<item>();
+    panel->width = 200;
+    panel->height = 100;
+    auto area = panel->add<mouse_area>();
+    area->width = 200;
+    area->height = 100;
+    int clicks = 0;
+    area->clicked += [&](mouse_event&) { ++clicks; };
+
+    const auto click = [&] {
+        for (auto type :
+             {pointer_event_type::press, pointer_event_type::release})
+        {
+            pointer_event ev;
+            ev.type = type;
+            ev.position = {50, 50};
+            ev.button = mouse_button::left;
+            ev.buttons = type == pointer_event_type::press
+                             ? mouse_buttons::left
+                             : mouse_buttons::none;
+            view.send_pointer_event(ev);
+        }
+    };
+    panel->enabled = false;
+    click();
+    REQUIRE(clicks == 0);
+    panel->enabled = true;
+    click();
+    REQUIRE(clicks == 1);
+}

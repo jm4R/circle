@@ -128,7 +128,15 @@ void mouse_area::update_drag(const pointer_event& pointer)
 
 bool mouse_area::is_mouse_target() const
 {
-    return enabled;
+    // As in Qt Quick, a disabled ancestor disables the whole subtree.
+    for (const item* current = this; current; current = current->parent.get())
+    {
+        if (!current->enabled)
+        {
+            return false;
+        }
+    }
+    return true;
 }
 
 void mouse_area::cancel_pointer_state()
@@ -153,7 +161,7 @@ void mouse_area::cancel_pointer_state()
 
 void mouse_area::on_event(event& ev)
 {
-    if (!enabled)
+    if (!is_mouse_target())
     {
         return;
     }
