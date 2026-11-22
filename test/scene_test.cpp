@@ -10,7 +10,8 @@
 #include <circle/shortcut.hpp>
 #include <circle/tap_handler.hpp>
 
-
+#include <include/core/SkCanvas.h>
+#include <include/core/SkPaint.h>
 #include <include/core/SkSurface.h>
 
 #include <cmath>
@@ -598,4 +599,39 @@ TEST_CASE("Scenes route injected pointer and key events", "[scene]")
     key.accepted = false;
     view.send_key_event(key);
     REQUIRE(helps == 1);
+}
+
+namespace {
+class oversized_painter : public item
+{
+protected:
+    void draw(gfx::context ctx) override
+    {
+        SkPaint paint;
+        paint.setColor(SK_ColorRED);
+        ctx.canvas->drawRect(SkRect::MakeXYWH(-10, -10, 40, 40), paint);
+    }
+};
+} // namespace
+
+TEST_CASE("Clip bounds the item's own painting", "[scene]")
+{
+    runtime host_runtime;
+    scene view{40, 40};
+    auto painter = view.content_item->add<oversized_painter>();
+    painter->x = 10;
+    painter->y = 10;
+    painter->width = 10;
+    painter->height = 10;
+
+    raster_target target{40, 40, 1};
+    REQUIRE(view.render(target, {render_background::transparent}) ==
+            render_result::rendered);
+    REQUIRE(pixel_at(target, 5, 5) == rgba{0xff, 0, 0, 0xff});
+
+    painter->clip = true;
+    REQUIRE(view.render(target, {render_background::transparent}) ==
+            render_result::rendered);
+    REQUIRE(pixel_at(target, 5, 5).a == 0);
+    REQUIRE(pixel_at(target, 15, 15) == rgba{0xff, 0, 0, 0xff});
 }

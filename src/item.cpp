@@ -588,24 +588,17 @@ void item::render(gfx::context& ctx)
 
 void item::render_content(gfx::context ctx)
 {
-    if (has_negative_z_children())
-    {
-        ctx.canvas->save();
-        if (clip)
-        {
-            ctx.canvas->clipRect(SkRect::MakeWH(*width, *height));
-        }
-        render_children(ctx, true);
-        ctx.canvas->restore();
-    }
-
-    draw(ctx);
-
+    // As in Qt Quick, clip bounds the item's own painting and its children.
     ctx.canvas->save();
     if (clip)
     {
         ctx.canvas->clipRect(SkRect::MakeWH(*width, *height));
     }
+    if (has_negative_z_children())
+    {
+        render_children(ctx, true);
+    }
+    draw(ctx);
     render_children(ctx, false);
     ctx.canvas->restore();
 }
