@@ -79,3 +79,18 @@ TEST_CASE("Attached ToolTip shares one popup per scene and observes timing")
     REQUIRE_FALSE(tip.visible);
     REQUIRE(shared->text == "Second");
 }
+
+TEST_CASE("group box takes its implicit size from a single content child")
+{
+    group_box value;
+    value.title = "Box";
+    const auto padding = light_theme().horizontal_padding;
+    auto content = item::tracking_from(value.content_item.get())->add<item>();
+    content->implicit_width = 300;
+    content->implicit_height = 200;
+    REQUIRE(*value.implicit_width == Approx(300 + 2 * padding));
+    REQUIRE(*value.implicit_height > 200 + padding);
+
+    content->implicit_width = 10;
+    REQUIRE(*value.implicit_width == Approx(160));
+}

@@ -26,6 +26,11 @@ protected:
 
 private:
     void relayout();
+    void observe_content();
+    unit content_top() const;
+
+    scoped_connection content_width_changed_;
+    scoped_connection content_height_changed_;
 };
 
 } // namespace circle

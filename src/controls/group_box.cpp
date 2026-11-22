@@ -18,26 +18,60 @@ group_box::group_box() : content_item{make_ptr<item>()}
     });
     width.value_changed().connect([this] { relayout(); });
     height.value_changed().connect([this] { relayout(); });
+    content_item->children_changed.connect([this] { observe_content(); });
     update_implicit_size();
     relayout();
+}
+
+void group_box::observe_content()
+{
+    content_width_changed_.disconnect();
+    content_height_changed_.disconnect();
+    const auto& children = content_item->children();
+    if (children.size() == 1 && children.front())
+    {
+        auto update = [this] { update_implicit_size(); };
+        content_width_changed_ =
+            children.front()->implicit_width.value_changed().connect(update);
+        content_height_changed_ =
+            children.front()->implicit_height.value_changed().connect(update);
+    }
+    update_implicit_size();
+}
+
+unit group_box::content_top() const
+{
+    const auto palette = resolved_theme();
+    return title->empty()
+               ? palette.horizontal_padding
+               : palette.small_control_height + palette.item_spacing / 2;
 }
 
 void group_box::update_implicit_size()
 {
     const auto palette = resolved_theme();
-    implicit_width =
-        std::max(unit{160},
-                 detail::measure_text_width(*title, palette.control_font_size) +
-                     palette.horizontal_padding * 2);
-    implicit_height = 120;
+    // Like a QML Pane, a single content child provides the content size.
+    unit content_width{};
+    unit content_height{};
+    const auto& children = content_item->children();
+    if (children.size() == 1 && children.front())
+    {
+        content_width = *children.front()->implicit_width;
+        content_height = *children.front()->implicit_height;
+    }
+    implicit_width = std::max(
+        {unit{160},
+         detail::measure_text_width(*title, palette.control_font_size) +
+             palette.horizontal_padding * 2,
+         content_width + palette.horizontal_padding * 2});
+    implicit_height = std::max(unit{120}, content_top() + content_height +
+                                              palette.horizontal_padding);
 }
 
 void group_box::relayout()
 {
     const auto palette = resolved_theme();
-    const unit top = title->empty()
-        ? palette.horizontal_padding
-        : palette.small_control_height + palette.item_spacing / 2;
+    const unit top = content_top();
     content_item->x = palette.horizontal_padding;
     content_item->y = top;
     content_item->width =
