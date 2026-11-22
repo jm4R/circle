@@ -228,3 +228,15 @@ TEST_CASE("Text defaults to black like QML Text")
     REQUIRE(*value.color == circle::black);
     REQUIRE(*value.style_color == circle::black);
 }
+
+TEST_CASE("Empty Text keeps the height of one line like QML")
+{
+    circle::runtime host;
+    circle::scene view{200, 100};
+    auto empty = view.content_item->add<circle::text>();
+    auto single = view.content_item->add<circle::text>();
+    single->text = "x";
+    REQUIRE(*empty->implicit_width == 0);
+    REQUIRE(*empty->implicit_height > 0);
+    REQUIRE(*empty->implicit_height == Approx(*single->implicit_height));
+}

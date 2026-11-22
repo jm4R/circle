@@ -273,10 +273,10 @@ void text_item::recalculate_size()
     }
 
     text_width_ = natural_w;
+    // As in QML, empty text is still one line high.
+    const std::size_t visual_lines = std::max<std::size_t>(line_count, 1);
     text_height_ =
-        line_count == 0
-            ? unit{}
-            : static_cast<unit>((line_count - 1) * line_height + cap_height);
+        static_cast<unit>((visual_lines - 1) * line_height + cap_height);
 
     implicit_width = natural_w;
     implicit_height = text_height_;
