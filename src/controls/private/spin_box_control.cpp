@@ -27,29 +27,34 @@ protected:
     {
         button::draw(ctx);
         if (!ctx.canvas)
+        {
             return;
+        }
 
         const auto palette = resolved_theme();
         const auto ink = effectively_enabled() ? palette.foreground
-                                                : palette.foreground_disabled;
+                                               : palette.foreground_disabled;
         const float center_x = static_cast<float>(*width) * 0.5f;
         const float center_y = static_cast<float>(*height) * 0.5f;
-        const float extent = std::max(
-            3.0f, std::min(static_cast<float>(*width),
-                           static_cast<float>(*height)) * 0.14f);
+        const float extent =
+            std::max(3.0f, std::min(static_cast<float>(*width),
+                                    static_cast<float>(*height)) *
+                               0.14f);
 
         SkPaint paint;
         paint.setAntiAlias(true);
         paint.setColor(SkColorSetARGB(gfx::apply_opacity(ink.a, ctx.opacity),
                                       ink.r, ink.g, ink.b));
         paint.setStrokeCap(SkPaint::kRound_Cap);
-        paint.setStrokeWidth(std::max(
-            1.5f, static_cast<float>(palette.border_width) * 1.5f));
-        ctx.canvas->drawLine(center_x - extent, center_y,
-                             center_x + extent, center_y, paint);
+        paint.setStrokeWidth(
+            std::max(1.5f, static_cast<float>(palette.border_width) * 1.5f));
+        ctx.canvas->drawLine(center_x - extent, center_y, center_x + extent,
+                             center_y, paint);
         if (symbol_ == plus)
-            ctx.canvas->drawLine(center_x, center_y - extent,
-                                 center_x, center_y + extent, paint);
+        {
+            ctx.canvas->drawLine(center_x, center_y - extent, center_x,
+                                 center_y + extent, paint);
+        }
     }
 
 private:
@@ -77,8 +82,8 @@ spin_box_control::spin_box_control()
     add(item::tracking_from(decrease_button_.get()));
     editor_->focus = true;
 
-    increase_button_->clicked.connect([this] { increase(); });
-    decrease_button_->clicked.connect([this] { decrease(); });
+    increase_button_->clicked.connect([this] { step(true, true); });
+    decrease_button_->clicked.connect([this] { step(false, true); });
     editor_->editing_finished.connect([this] { commit_editor(); });
     editable.value_changed().connect([this] { refresh_children(); });
     wrap.value_changed().connect([this] { refresh_children(); });
@@ -87,15 +92,17 @@ spin_box_control::spin_box_control()
     height.value_changed().connect([this] { relayout(); });
     key_pressed.connect([this](key_event& ev) {
         if (!effectively_enabled())
+        {
             return;
+        }
         if (ev.key == key_code::up)
         {
-            increase();
+            step(true, true);
             ev.accepted = true;
         }
         else if (ev.key == key_code::down)
         {
-            decrease();
+            step(false, true);
             ev.accepted = true;
         }
     });
@@ -106,12 +113,12 @@ spin_box_control::spin_box_control()
 
 void spin_box_control::increase()
 {
-    step(true);
+    step(true, false);
 }
 
 void spin_box_control::decrease()
 {
-    step(false);
+    step(false, false);
 }
 
 void spin_box_control::update_step_controls(bool can_decrease,
@@ -151,18 +158,19 @@ void spin_box_control::on_event(event& ev)
 {
     control::on_event(ev);
     if (!effectively_enabled() || ev.type != event_type::wheel)
+    {
         return;
-    const float delta = ev.wheel.pixel_delta.y != 0
-                            ? ev.wheel.pixel_delta.y
-                            : ev.wheel.angle_delta.y;
+    }
+    const float delta = ev.wheel.pixel_delta.y != 0 ? ev.wheel.pixel_delta.y
+                                                    : ev.wheel.angle_delta.y;
     if (delta > 0)
     {
-        increase();
+        step(true, true);
         ev.wheel.accepted = true;
     }
     else if (delta < 0)
     {
-        decrease();
+        step(false, true);
         ev.wheel.accepted = true;
     }
 }
@@ -198,12 +206,12 @@ bool spin_box_control::perform_accessibility_action(accessible_action action)
 {
     if (action == accessible_action::increase)
     {
-        increase();
+        step(true, true);
         return true;
     }
     if (action == accessible_action::decrease)
     {
-        decrease();
+        step(false, true);
         return true;
     }
     return control::perform_accessibility_action(action);

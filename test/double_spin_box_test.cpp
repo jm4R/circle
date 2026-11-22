@@ -30,7 +30,8 @@ TEST_CASE("double spin box normalizes range and formats its value")
     REQUIRE_FALSE(value.increase_button()->enabled);
 }
 
-TEST_CASE("double spin box steps, wraps and publishes user modifications")
+TEST_CASE("double spin box steps and wraps programmatically without user "
+          "modifications")
 {
     double_spin_box value;
     value.from = 0;
@@ -42,11 +43,11 @@ TEST_CASE("double spin box steps, wraps and publishes user modifications")
 
     value.increase();
     REQUIRE(value.value == Approx(0.0));
-    REQUIRE(modifications == 1);
+    REQUIRE(modifications == 0);
 
     value.decrease();
     REQUIRE(value.value == Approx(2.0));
-    REQUIRE(modifications == 2);
+    REQUIRE(modifications == 0);
 }
 
 TEST_CASE("double spin box commits valid editor text and repairs invalid text")

@@ -1,4 +1,8 @@
+#include <circle/accessibility.hpp>
+#include <circle/controls/double_spin_box.hpp>
 #include <circle/controls/spin_box.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
 
 #include <catch2/catch.hpp>
 
@@ -28,7 +32,8 @@ TEST_CASE("spin box normalizes its integer range and formats its value")
     REQUIRE_FALSE(value.increase_button()->enabled);
 }
 
-TEST_CASE("spin box steps, wraps and publishes user modifications")
+TEST_CASE(
+    "spin box steps and wraps programmatically without user modifications")
 {
     spin_box value;
     value.from = 0;
@@ -40,11 +45,11 @@ TEST_CASE("spin box steps, wraps and publishes user modifications")
 
     value.increase();
     REQUIRE(value.value == 0);
-    REQUIRE(modifications == 1);
+    REQUIRE(modifications == 0);
 
     value.decrease();
     REQUIRE(value.value == 2);
-    REQUIRE(modifications == 2);
+    REQUIRE(modifications == 0);
 }
 
 TEST_CASE("spin box commits valid editor text and repairs invalid text")
@@ -130,4 +135,82 @@ TEST_CASE("spin box follows descending ranges when stepping and wrapping")
     value.value = 0;
     value.increase();
     REQUIRE(value.value == 10);
+}
+
+TEMPLATE_TEST_CASE(
+    "spin box distinguishes user gestures from public method calls",
+    "[spin-box]", spin_box, double_spin_box)
+{
+    runtime host_runtime;
+    scene view{300, 100};
+    auto value = view.content_item->add<TestType>();
+    value->width = 180;
+    value->from = 0;
+    value->to = 10;
+    value->value = 5;
+    int modifications = 0;
+    value->value_modified += [&] { ++modifications; };
+
+    value->increase();
+    REQUIRE(*value->value == 6);
+    value->decrease();
+    REQUIRE(*value->value == 5);
+    REQUIRE(modifications == 0);
+
+    value->editor()->force_active_focus();
+    key_event up;
+    up.key = key_code::up;
+    view.send_key_event(up);
+    REQUIRE(up.accepted);
+    REQUIRE(*value->value == 6);
+    REQUIRE(modifications == 1);
+
+    auto button = value->increase_button();
+    const auto position =
+        button->map_to_scene(*button->width / 2, *button->height / 2);
+    pointer_event press;
+    press.type = pointer_event_type::press;
+    press.position = {position.first, position.second};
+    press.button = mouse_button::left;
+    press.buttons = mouse_buttons::left;
+    view.send_pointer_event(press);
+    pointer_event release = press;
+    release.type = pointer_event_type::release;
+    release.buttons = mouse_buttons::none;
+    release.accepted = false;
+    view.send_pointer_event(release);
+    REQUIRE(*value->value == 7);
+    REQUIRE(modifications == 2);
+
+    wheel_event wheel;
+    wheel.position = {90, 18};
+    wheel.angle_delta.y = 1;
+    view.send_wheel_event(wheel);
+    REQUIRE(wheel.accepted);
+    REQUIRE(*value->value == 8);
+    REQUIRE(modifications == 3);
+
+    REQUIRE(
+        view.perform_accessibility_action(*value, accessible_action::increase));
+    REQUIRE(*value->value == 9);
+    REQUIRE(modifications == 4);
+
+    value->decrease();
+    REQUIRE(*value->value == 8);
+    REQUIRE(modifications == 4);
+
+    value->editable = true;
+    value->editor()->force_active_focus();
+    key_event select;
+    select.key = key_code::a;
+    select.modifiers = key_modifiers::control;
+    view.send_key_event(select);
+    text_input_event text;
+    text.text = "4";
+    view.send_text_input_event(text);
+    key_event commit;
+    commit.key = key_code::return_key;
+    view.send_key_event(commit);
+    REQUIRE(*value->value == 4);
+    REQUIRE(modifications == 5);
 }

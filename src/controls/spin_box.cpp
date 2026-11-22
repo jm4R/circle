@@ -28,15 +28,15 @@ spin_box::spin_box()
     refresh_children();
 }
 
-void spin_box::step(bool increase)
+void spin_box::step(bool increase, bool user_initiated)
 {
     const long long directed_step =
         *from > *to ? -static_cast<long long>(*step_size) : *step_size;
     const long long delta = increase ? directed_step : -directed_step;
-    set_user_value(static_cast<long long>(*value) + delta);
+    set_value(static_cast<long long>(*value) + delta, user_initiated);
 }
 
-void spin_box::set_user_value(long long candidate)
+void spin_box::set_value(long long candidate, bool user_initiated)
 {
     const long long lower = std::min(*from, *to);
     const long long upper = std::max(*from, *to);
@@ -59,7 +59,10 @@ void spin_box::set_user_value(long long candidate)
     updating_ = true;
     value = static_cast<int>(candidate);
     updating_ = false;
-    value_modified();
+    if (user_initiated)
+    {
+        value_modified();
+    }
 }
 
 void spin_box::normalize_value()
@@ -88,7 +91,7 @@ void spin_box::commit_editor()
         const long long parsed = std::stoll(*field->text, &consumed);
         if (consumed == field->text->size())
         {
-            set_user_value(parsed);
+            set_value(parsed, true);
             update_text();
             return;
         }

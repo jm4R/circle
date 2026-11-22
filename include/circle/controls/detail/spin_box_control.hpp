@@ -34,7 +34,7 @@ protected:
     void update_implicit_size() override;
     void on_theme_changed() override;
 
-    virtual void step(bool increase) = 0;
+    virtual void step(bool increase, bool user_initiated) = 0;
     virtual void commit_editor() = 0;
     virtual void refresh_children() = 0;
     void update_step_controls(bool can_decrease, bool can_increase);

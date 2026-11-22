@@ -34,13 +34,14 @@ double_spin_box::double_spin_box()
     refresh_children();
 }
 
-void double_spin_box::step(bool increase)
+void double_spin_box::step(bool increase, bool user_initiated)
 {
     const double directed_step = *from > *to ? -*step_size : *step_size;
-    set_user_value(*value + (increase ? directed_step : -directed_step));
+    set_value(*value + (increase ? directed_step : -directed_step),
+              user_initiated);
 }
 
-void double_spin_box::set_user_value(double candidate)
+void double_spin_box::set_value(double candidate, bool user_initiated)
 {
     const double lower = std::min(*from, *to);
     const double upper = std::max(*from, *to);
@@ -66,7 +67,10 @@ void double_spin_box::set_user_value(double candidate)
     updating_ = true;
     value = candidate;
     updating_ = false;
-    value_modified();
+    if (user_initiated)
+    {
+        value_modified();
+    }
 }
 
 void double_spin_box::normalize_value()
@@ -98,7 +102,7 @@ void double_spin_box::commit_editor()
         const double parsed = std::stod(*field->text, &consumed);
         if (consumed == field->text->size() && std::isfinite(parsed))
         {
-            set_user_value(parsed);
+            set_value(parsed, true);
             update_text();
             return;
         }

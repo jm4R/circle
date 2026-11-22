@@ -18,10 +18,10 @@ public:
     spin_box();
 
 private:
-    void step(bool increase) override;
+    void step(bool increase, bool user_initiated) override;
     void commit_editor() override;
     void refresh_children() override;
-    void set_user_value(long long candidate);
+    void set_value(long long candidate, bool user_initiated);
     void normalize_value();
     void update_text();
 
