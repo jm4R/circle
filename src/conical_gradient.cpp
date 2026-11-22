@@ -9,6 +9,7 @@
 #include <include/core/SkPaint.h>
 #include <include/core/SkShader.h>
 #include <include/effects/SkGradient.h>
+#include <include/effects/SkRuntimeEffect.h>
 #include <vector>
 
 namespace circle {
@@ -39,8 +40,37 @@ sk_sp<SkShader> gradient_shader(const circle::gradient& gradient,
     const SkGradient::Colors gradient_colors(
         SkSpan(colors.data(), colors.size()),
         SkSpan(positions.data(), positions.size()), SkTileMode::kClamp);
-    return SkShaders::SweepGradient({0, 0}, SkGradient{gradient_colors, {}},
-                                    &unit_circle_to_item);
+    const SkPoint points[] = {{0, 0}, {1, 0}};
+    auto ramp =
+        SkShaders::LinearGradient(points, SkGradient{gradient_colors, {}});
+    // Explicit quadrants avoid GPU atan2 sign errors on the sweep axes.
+    static const auto effect = SkRuntimeEffect::MakeForShader(SkString(R"(
+        uniform shader ramp;
+        half4 main(float2 p) {
+            float angle = 0;
+            if (abs(p.x) > abs(p.y)) {
+                angle = atan(p.y / p.x);
+                if (p.x < 0) {
+                    angle += p.y < 0 ? -3.141592653589793 : 3.141592653589793;
+                }
+            } else if (p.y != 0) {
+                angle = atan(-p.x / p.y) +
+                        (p.y < 0 ? -1.570796326794897 : 1.570796326794897);
+            }
+            float t = angle * 0.159154943091895;
+            if (t < 0) {
+                t += 1;
+            }
+            return ramp.eval(float2(t, 0));
+        }
+    )"));
+    if (!ramp || !effect.effect)
+    {
+        return nullptr;
+    }
+    SkRuntimeShaderBuilder builder(effect.effect);
+    builder.child("ramp") = std::move(ramp);
+    return builder.makeShader(&unit_circle_to_item);
 }
 
 sk_sp<SkShader> mask_shader(const gfx::texture& texture, rect destination)

@@ -12,9 +12,10 @@
 using namespace circle;
 
 namespace {
-sk_sp<SkSurface> render(item& root)
+sk_sp<SkSurface> render(item& root, int width = 100, int height = 100)
 {
-    auto surface = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(100, 100));
+    auto surface =
+        SkSurfaces::Raster(SkImageInfo::MakeN32Premul(width, height));
     REQUIRE(surface);
     surface->getCanvas()->clear(SK_ColorTRANSPARENT);
     gfx::context ctx;
@@ -212,4 +213,35 @@ TEST_CASE("radial gradient source alpha masks the gradient")
     effect.source = source;
     source = nullptr;
     REQUIRE(SkColorGetA(pixel(render(effect), 3, 3)) == 255);
+}
+
+TEST_CASE("ConicalGradient keeps opposite colors distinct on rotated axes")
+{
+    conical_gradient effect;
+    effect.width = 260;
+    effect.height = 140;
+    effect.angle = 45;
+    effect.horizontal_offset = 24;
+    effect.vertical_offset = -18;
+    effect.gradient = gradient{gradient::vertical,
+                               {{0, color{0x06b6d4}},
+                                {0.25f, color{0xa855f7}},
+                                {0.5f, color{0xf97316}},
+                                {0.75f, color{0xec4899}},
+                                {1, color{0x06b6d4}}}};
+    const auto result = render(effect, 260, 140);
+    const auto require_color = [&](int x, int y, color expected) {
+        const auto actual = pixel(result, x, y);
+        REQUIRE(SkColorGetR(actual) == Approx(expected.r).margin(3));
+        REQUIRE(SkColorGetG(actual) == Approx(expected.g).margin(3));
+        REQUIRE(SkColorGetB(actual) == Approx(expected.b).margin(3));
+    };
+    require_color(238, 6, color{0x06b6d4});
+    require_color(212, 20, color{0x06b6d4});
+    require_color(199, 27, color{0x06b6d4});
+    require_color(186, 34, color{0x06b6d4});
+    require_color(173, 41, color{0x06b6d4});
+    require_color(147, 55, color{0xf97316});
+    require_color(134, 62, color{0xf97316});
+    require_color(121, 69, color{0xf97316});
 }
