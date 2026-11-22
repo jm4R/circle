@@ -1,5 +1,6 @@
 #include <circle/drag.hpp>
 #include <circle/drop_area.hpp>
+#include <circle/mouse_area.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 
@@ -282,4 +283,50 @@ TEST_CASE("Automatic drags run host platform drags when available")
     REQUIRE(*dragging.active);
     REQUIRE(view.requests.size() == 2);
     dragging.active = false;
+}
+
+TEST_CASE("MouseArea drag stays active while released drops the Drag")
+{
+    runtime host;
+    scene view{300, 200};
+    auto basket = view.content_item->add<drop_area>();
+    basket->x = 150;
+    basket->width = 100;
+    basket->height = 100;
+    int dropped = 0;
+    basket->dropped += [&](drag_event&) { ++dropped; };
+
+    auto token = view.content_item->add<item>();
+    token->width = token->height = 40;
+    auto& token_drag = token->attached<drag>();
+    auto area = token->add<mouse_area>();
+    area->width = area->height = 40;
+    area->drag.target = token;
+    token_drag.active = BIND_EQ(area->drag.active);
+    bool active_in_released = false;
+    area->released += [&](mouse_event&) {
+        active_in_released = *area->drag.active;
+        token_drag.drop();
+    };
+
+    const auto send = [&](pointer_event_type type, float x) {
+        pointer_event ev;
+        ev.type = type;
+        ev.position = {x, 20};
+        ev.button = mouse_button::left;
+        ev.buttons = type == pointer_event_type::release ? mouse_buttons::none
+                                                         : mouse_buttons::left;
+        view.send_pointer_event(ev);
+    };
+    send(pointer_event_type::press, 20);
+    for (float x = 40; x <= 200; x += 20)
+    {
+        send(pointer_event_type::move, x);
+    }
+    REQUIRE(*area->drag.active);
+    send(pointer_event_type::release, 200);
+
+    REQUIRE(active_in_released);
+    REQUIRE(dropped == 1);
+    REQUIRE_FALSE(*area->drag.active);
 }
