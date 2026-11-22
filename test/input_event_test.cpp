@@ -1355,3 +1355,42 @@ TEST_CASE("A disabled ancestor stops a mouse area from receiving clicks",
     click();
     REQUIRE(clicks == 1);
 }
+
+TEST_CASE("Mouse area accepts only its accepted buttons", "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{200, 100};
+    auto left_only = view.content_item->add<mouse_area>();
+    left_only->width = 100;
+    left_only->height = 100;
+    auto both = view.content_item->add<mouse_area>();
+    both->x = 100;
+    both->width = 100;
+    both->height = 100;
+    both->accepted_buttons = mouse_buttons::left | mouse_buttons::right;
+    int left_only_clicks = 0;
+    int both_clicks = 0;
+    left_only->clicked += [&](mouse_event&) { ++left_only_clicks; };
+    both->clicked += [&](mouse_event&) { ++both_clicks; };
+
+    const auto click = [&](float x, mouse_button button, mouse_buttons held) {
+        pointer_event press;
+        press.type = pointer_event_type::press;
+        press.position = {x, 50};
+        press.button = button;
+        press.buttons = held;
+        view.send_pointer_event(press);
+        pointer_event release = press;
+        release.type = pointer_event_type::release;
+        release.buttons = mouse_buttons::none;
+        release.accepted = false;
+        view.send_pointer_event(release);
+    };
+    click(50, mouse_button::right, mouse_buttons::right);
+    REQUIRE(left_only_clicks == 0);
+    REQUIRE_FALSE(*left_only->pressed);
+    click(150, mouse_button::right, mouse_buttons::right);
+    REQUIRE(both_clicks == 1);
+    click(50, mouse_button::left, mouse_buttons::left);
+    REQUIRE(left_only_clicks == 1);
+}

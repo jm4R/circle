@@ -236,6 +236,14 @@ void mouse_area::on_event(event& ev)
     }
     else if (ev.pointer.type == pointer_event_type::press)
     {
+        const auto button_flag = static_cast<mouse_buttons>(
+            ev.pointer.button == mouse_button{}
+                ? 0u
+                : 1u << (static_cast<unsigned>(ev.pointer.button) - 1));
+        if ((button_flag & *accepted_buttons) == mouse_buttons::none)
+        {
+            return;
+        }
         update_contains();
         if (!contains_mouse)
         {

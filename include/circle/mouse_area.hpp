@@ -53,6 +53,9 @@ public: /*properties*/
     const read_only_property<bool> pressed{pressed_};
     const read_only_property<bool> contains_press{contains_press_};
     property<int> press_and_hold_interval{800};
+    // QML acceptedButtons: presses of other buttons are not accepted and
+    // reach the items below.
+    property<mouse_buttons> accepted_buttons{mouse_buttons::left};
     mouse_area_drag drag;
 
     // QML MouseArea.pressed(mouse), renamed because it collides with the
