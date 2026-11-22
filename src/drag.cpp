@@ -105,6 +105,20 @@ drag::drag(item& attachee) : attachee_{attachee}
     connections_.emplace_back(attachee.x.value_changed().connect(follow));
     connections_.emplace_back(attachee.y.value_changed().connect(follow));
     connections_.emplace_back(hot_spot.value_changed().connect(follow));
+    connections_.emplace_back(proposed_action.value_changed().connect(follow));
+    auto restart = [this] {
+        if (!*active || !session_)
+        {
+            return;
+        }
+        session_->leave();
+        target_ = item_ptr{};
+        update();
+    };
+    connections_.emplace_back(keys.value_changed().connect(restart));
+    connections_.emplace_back(source.value_changed().connect(restart));
+    connections_.emplace_back(
+        supported_actions.value_changed().connect(restart));
 }
 
 drag::~drag()
@@ -137,7 +151,9 @@ drop_action drag::drop()
     {
         return drop_action::ignore;
     }
+    const auto target = session_->target();
     const auto result = session_->drop(hot_spot_in_scene(), make_event());
+    target_ = result == drop_action::ignore ? item_ptr{} : item_ptr{target};
     dropping_ = true;
     active = false;
     dropping_ = false;
@@ -175,7 +191,10 @@ void drag::on_active_changed()
         session_->leave();
     }
     session_.reset();
-    target_ = item_ptr{};
+    if (!dropping_)
+    {
+        target_ = item_ptr{};
+    }
 }
 
 void drag::update()

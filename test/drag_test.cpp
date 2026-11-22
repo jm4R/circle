@@ -89,7 +89,7 @@ TEST_CASE("Drag delivers enter, move, exit and drop to drop areas")
 
     REQUIRE(tile_drag.drop() == drop_action::copy);
     REQUIRE_FALSE(tile_drag.active);
-    REQUIRE_FALSE(*tile_drag.target);
+    REQUIRE(tile_drag.target == item_ptr{right});
     REQUIRE_FALSE(right->contains_drag);
 
     REQUIRE(log.events == std::vector<std::string>{
@@ -329,4 +329,142 @@ TEST_CASE("MouseArea drag stays active while released drops the Drag")
     REQUIRE(active_in_released);
     REQUIRE(dropped == 1);
     REQUIRE_FALSE(*area->drag.active);
+}
+
+TEST_CASE("Drag restarts active sequences when metadata changes")
+{
+    runtime host_runtime;
+    scene view{400, 200};
+    auto area = add_area(view, 0, 100, {"tile"});
+    auto tile = view.content_item->add<item>();
+    tile->width = tile->height = 20;
+    auto alias = view.content_item->add<item>();
+    auto& data = tile->attached<drag>();
+    data.keys = {"tile"};
+    data.supported_actions = drop_action::copy | drop_action::move;
+    int enters{}, exits{};
+    item_ptr last_source;
+    drop_action last_supported{};
+    area->entered += [&](drag_event& event) {
+        ++enters;
+        last_source = event.source;
+        last_supported = event.supported_actions;
+        event.accepted = (event.supported_actions & drop_action::move) !=
+                         drop_action::ignore;
+    };
+    area->exited += [&] { ++exits; };
+    data.start();
+    REQUIRE(area->contains_drag);
+    REQUIRE(enters == 1);
+
+    SECTION("keys")
+    {
+        data.keys = {"wrong"};
+        REQUIRE_FALSE(area->contains_drag);
+        REQUIRE_FALSE(*data.target);
+        REQUIRE(exits == 1);
+        data.keys = {"tile"};
+        REQUIRE(area->contains_drag);
+        REQUIRE(data.target == item_ptr{area});
+        REQUIRE(enters == 2);
+    }
+    SECTION("source identity")
+    {
+        data.source = item_ptr{alias};
+        REQUIRE(area->contains_drag);
+        REQUIRE(last_source == item_ptr{alias});
+        REQUIRE(area->drag.source == item_ptr{alias});
+        REQUIRE(enters == 2);
+        REQUIRE(exits == 1);
+    }
+    SECTION("supported actions")
+    {
+        data.supported_actions = drop_action::copy;
+        REQUIRE_FALSE(area->contains_drag);
+        REQUIRE_FALSE(*data.target);
+        REQUIRE(last_supported == drop_action::copy);
+        REQUIRE(enters == 2);
+        REQUIRE(exits == 1);
+        data.supported_actions = drop_action::copy | drop_action::move;
+        REQUIRE(area->contains_drag);
+        REQUIRE(data.target == item_ptr{area});
+        REQUIRE(enters == 3);
+    }
+}
+
+TEST_CASE("Drag proposed action changes send a move without restarting")
+{
+    runtime host_runtime;
+    scene view{400, 200};
+    auto area = add_area(view, 0, 100);
+    auto tile = view.content_item->add<item>();
+    auto& data = tile->attached<drag>();
+    int enters{}, exits{}, moves{};
+    drop_action last_proposal{};
+    area->entered += [&](drag_event&) { ++enters; };
+    area->exited += [&] { ++exits; };
+    area->position_changed += [&](drag_event& event) {
+        ++moves;
+        last_proposal = event.proposed_action;
+    };
+    data.start();
+    data.proposed_action = drop_action::copy;
+    REQUIRE(enters == 1);
+    REQUIRE(exits == 0);
+    REQUIRE(moves == 1);
+    REQUIRE(last_proposal == drop_action::copy);
+    REQUIRE(area->contains_drag);
+}
+
+TEST_CASE("Drag retains the successful drop target until another sequence")
+{
+    runtime host_runtime;
+    scene view{400, 200};
+    auto area = add_area(view, 0, 100);
+    auto tile = view.content_item->add<item>();
+    bool reject{};
+    area->dropped += [&](drag_event& event) {
+        event.accept(drop_action::copy);
+        event.accepted = !reject;
+    };
+    auto& data = tile->attached<drag>();
+    data.start();
+    REQUIRE(data.drop() == drop_action::copy);
+    REQUIRE_FALSE(data.active);
+    REQUIRE(data.target == item_ptr{area});
+    REQUIRE_FALSE(area->contains_drag);
+    tile->x = 200;
+    REQUIRE(data.target == item_ptr{area});
+    data.start();
+    REQUIRE_FALSE(*data.target);
+    data.cancel();
+    REQUIRE_FALSE(*data.target);
+
+    tile->x = 0;
+    reject = true;
+    data.start();
+    REQUIRE(data.drop() == drop_action::ignore);
+    REQUIRE_FALSE(*data.target);
+    data.start();
+    data.cancel();
+    REQUIRE_FALSE(*data.target);
+    REQUIRE_FALSE(area->contains_drag);
+}
+
+TEST_CASE("Drag retains its completed target without owning it")
+{
+    runtime host_runtime;
+    scene view{400, 200};
+    auto area = make_ptr<drop_area>();
+    view.content_item->add(area);
+    area->width = area->height = 100;
+    area->dropped += [](drag_event& event) { event.accept(drop_action::copy); };
+    auto tile = view.content_item->add<item>();
+    auto& data = tile->attached<drag>();
+    data.start();
+    REQUIRE(data.drop() == drop_action::copy);
+    REQUIRE(data.target == item_ptr{area});
+    area = nullptr;
+    REQUIRE_FALSE(*data.target);
+    REQUIRE_FALSE(data.active);
 }

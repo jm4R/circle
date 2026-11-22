@@ -658,7 +658,11 @@ and accept drop events explicitly. MIME helpers expose text, HTML and URL lists,
 and `get_data(format)` returns raw bytes for binary formats. A `payload`
 (`drag_payload::make(value)`, read with `event.payload.get<T>()`) carries any
 C++ value to drop areas of the same process without serializing it.
-`drag_finished(action)` reports the result of a drop.
+`drag_finished(action)` reports the result of a drop. After an accepted internal
+drop, `target` retains the receiver until the next sequence; an ignored drop or
+cancellation clears it. Changing `keys`, `source` or `supported_actions` during
+an active drag sends leave/enter again, while changing `proposed_action` sends
+a move event with the new proposal.
 Incoming platform drops also work, with data only available at drop time.
 With `drag_type = drag::automatic`, activating the drag asks the scene's host to
 run an operating-system drag (`scene::start_platform_drag()`, or
