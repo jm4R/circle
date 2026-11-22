@@ -1,4 +1,5 @@
 #include <catch2/catch.hpp>
+#include <circle/column_layout.hpp>
 #include <circle/grid_layout.hpp>
 
 using namespace circle;
@@ -89,4 +90,34 @@ TEST_CASE("GridLayout reacts to attached size hints and explicit cells")
     grid.polish_tree();
     REQUIRE(*grid.implicit_width == Approx(61));
     REQUIRE(*child->width == Approx(50));
+}
+
+TEST_CASE("GridLayout derives its maximum from non-filling tracks")
+{
+    auto column = make_ptr<column_layout>();
+    column->width = 200;
+    column->height = 300;
+    column->spacing = 0;
+    auto grid = column->add<grid_layout>();
+    grid->columns = 2;
+    grid->column_spacing = 4;
+    grid->row_spacing = 4;
+    for (int i = 0; i < 4; ++i)
+    {
+        auto cell = grid->add<item>();
+        cell->implicit_width = 30;
+        cell->implicit_height = 20;
+    }
+    auto filler = column->add<item>();
+    filler->layout().fill_width = true;
+    filler->layout().fill_height = true;
+
+    grid->ensure_polished();
+    column->ensure_polished();
+
+    REQUIRE(grid->layout().effective_maximum_width() == Approx(64));
+    REQUIRE(grid->layout().effective_maximum_height() == Approx(44));
+    REQUIRE(grid->height == Approx(44));
+    REQUIRE(filler->y == Approx(44));
+    REQUIRE(filler->height == Approx(256));
 }

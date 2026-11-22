@@ -204,3 +204,32 @@ TEST_CASE("linear layouts ignore invisible children")
     REQUIRE(layout->implicit_width == Approx(9));
     REQUIRE(layout->implicit_height == Approx(12));
 }
+
+TEST_CASE("nested layouts only grow when a child fills that direction")
+{
+    auto column = make_ptr<column_layout>();
+    column->width = 200;
+    column->height = 300;
+    column->spacing = 0;
+    auto header = column->add<row_layout>();
+    auto header_label = header->add<item>();
+    header_label->implicit_width = 50;
+    header_label->implicit_height = 40;
+    auto body = column->add<row_layout>();
+    auto card = body->add<item>();
+    card->layout().fill_width = true;
+    card->layout().fill_height = true;
+
+    header->ensure_polished();
+    body->ensure_polished();
+    column->ensure_polished();
+
+    REQUIRE(header->layout().effective_maximum_height() == Approx(40));
+    REQUIRE(header->layout().effective_maximum_width() == Approx(50));
+    REQUIRE(body->layout().effective_maximum_height() < 0);
+    REQUIRE(header->height == Approx(40));
+    REQUIRE(header->width == Approx(50));
+    REQUIRE(body->y == Approx(40));
+    REQUIRE(body->height == Approx(260));
+    REQUIRE(body->width == Approx(200));
+}

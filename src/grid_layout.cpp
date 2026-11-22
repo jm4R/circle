@@ -21,6 +21,26 @@ struct cell
     int row{}, column{}, rows{1}, columns{1};
 };
 
+// Qt Quick Layouts: a track grows only when filled, so the grid's own
+// maximum is the sum of fill tracks' maxima and other tracks' preferred sizes.
+unit derived_maximum(const std::vector<track>& tracks, unit spacing)
+{
+    if (tracks.empty())
+    {
+        return -1;
+    }
+    unit result = spacing * (tracks.size() - 1);
+    for (const auto& value : tracks)
+    {
+        if (value.fill && value.maximum >= unbounded)
+        {
+            return -1;
+        }
+        result += value.fill ? value.maximum : value.preferred;
+    }
+    return result;
+}
+
 unit sum(const std::vector<track>& tracks, bool preferred, unit spacing)
 {
     unit result = tracks.empty() ? 0 : spacing * (tracks.size() - 1);
@@ -325,14 +345,18 @@ void grid_layout::polish()
                 (*hints.preferred_width < 0 ? *cell.child->implicit_width
                                             : *hints.preferred_width) +
                     hm,
-                *hints.maximum_width < 0 ? -1.f : *hints.maximum_width + hm,
+                hints.effective_maximum_width() < 0
+                    ? -1.f
+                    : hints.effective_maximum_width() + hm,
                 *hints.fill_width, *hints.horizontal_stretch_factor, hspacing);
         measure(vertical_tracks, cell.row, cell.rows,
                 std::max(0.f, *hints.minimum_height) + vm,
                 (*hints.preferred_height < 0 ? *cell.child->implicit_height
                                              : *hints.preferred_height) +
                     vm,
-                *hints.maximum_height < 0 ? -1.f : *hints.maximum_height + vm,
+                hints.effective_maximum_height() < 0
+                    ? -1.f
+                    : hints.effective_maximum_height() + vm,
                 *hints.fill_height, *hints.vertical_stretch_factor, vspacing);
     }
     if (uniform_cell_widths)
@@ -359,6 +383,8 @@ void grid_layout::polish()
             track.preferred = largest;
         }
     }
+    layout().set_derived_maximum(derived_maximum(horizontal_tracks, hspacing),
+                                 derived_maximum(vertical_tracks, vspacing));
     const unit natural_width = sum(horizontal_tracks, true, hspacing);
     const unit natural_height = sum(vertical_tracks, true, vspacing);
     arranging_ = true;
@@ -399,7 +425,7 @@ void grid_layout::polish()
         cell.child->anchors.clear();
         place_axis(cell.child->x, cell.child->width, x, w,
                    *cell.child->implicit_width, *hints.minimum_width,
-                   *hints.preferred_width, *hints.maximum_width,
+                   *hints.preferred_width, hints.effective_maximum_width(),
                    hints.effective_left_margin(),
                    hints.effective_right_margin(), *hints.fill_width,
                    (alignment & align_right) ||
@@ -407,7 +433,7 @@ void grid_layout::polish()
                    alignment & align_hcenter);
         place_axis(cell.child->y, cell.child->height, y, h,
                    *cell.child->implicit_height, *hints.minimum_height,
-                   *hints.preferred_height, *hints.maximum_height,
+                   *hints.preferred_height, hints.effective_maximum_height(),
                    hints.effective_top_margin(),
                    hints.effective_bottom_margin(), *hints.fill_height,
                    alignment & align_bottom,

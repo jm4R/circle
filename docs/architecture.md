@@ -290,7 +290,10 @@ changes through polish. They clear child anchors before owning x/y/width/height.
 
 The solver honors minimum/preferred/maximum, margins, fill and stretch; GridLayout
 also handles explicit/automatic cells, spans, RTL and uniform cells. Extra space
-is consumed by fill-enabled children only. A non-fill child's preferred geometry
+is consumed by fill-enabled children only. As in Qt Quick Layouts, a nested layout
+without an explicit maximum derives one from its children (a filling child's
+maximum, otherwise its preferred size), so a layout grows in a direction only
+when one of its children fills it. A non-fill child's preferred geometry
 can exceed the available cell: that is the existing sizing contract, not a bug
 to fix by secretly shrinking or stretching every child.
 

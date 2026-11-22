@@ -155,14 +155,14 @@ void linear_layout::update_layout()
             horizontal ? *hints.minimum_width : *hints.minimum_height;
         const unit preferred_main =
             horizontal ? *hints.preferred_width : *hints.preferred_height;
-        const unit max_main =
-            horizontal ? *hints.maximum_width : *hints.maximum_height;
+        const unit max_main = horizontal ? hints.effective_maximum_width()
+                                         : hints.effective_maximum_height();
         const unit min_cross =
             horizontal ? *hints.minimum_height : *hints.minimum_width;
         const unit preferred_cross =
             horizontal ? *hints.preferred_height : *hints.preferred_width;
-        const unit max_cross =
-            horizontal ? *hints.maximum_height : *hints.maximum_width;
+        const unit max_cross = horizontal ? hints.effective_maximum_height()
+                                          : hints.effective_maximum_width();
 
         value.main_min = lower_hint(min_main);
         value.main_max = upper_hint(max_main);
@@ -217,6 +217,37 @@ void linear_layout::update_layout()
             implicit_main += value.main_before + uniform_preferred +
                              value.main_after;
         }
+    }
+
+    unit maximum_main = entries.empty() ? unbounded : implicit_main;
+    unit maximum_cross = entries.empty() ? unbounded : unit{0};
+    for (const auto& value : entries)
+    {
+        if (value.fill_main)
+        {
+            maximum_main =
+                value.main_max >= unbounded
+                    ? unbounded
+                    : std::min(unbounded, maximum_main + value.main_max -
+                                              value.main_preferred);
+        }
+        maximum_cross = std::max(
+            maximum_cross,
+            value.cross_before + value.cross_after +
+                (value.fill_cross ? value.cross_max : value.cross_preferred));
+    }
+    const auto derived = [](unit value) {
+        return value >= unbounded ? unit{-1} : value;
+    };
+    if (horizontal)
+    {
+        layout().set_derived_maximum(derived(maximum_main),
+                                     derived(maximum_cross));
+    }
+    else
+    {
+        layout().set_derived_maximum(derived(maximum_cross),
+                                     derived(maximum_main));
     }
 
     if (horizontal)

@@ -61,12 +61,20 @@ public:
     unit effective_top_margin() const;
     unit effective_right_margin() const;
     unit effective_bottom_margin() const;
+    // maximum_width/height when set, otherwise the maximum a nested layout
+    // derives from its children as in Qt Quick Layouts; -1 when unbounded.
+    unit effective_maximum_width() const;
+    unit effective_maximum_height() const;
 
 private:
     friend class linear_layout;
     friend class grid_layout;
     signal<>& changed() { return changed_; }
+    void set_derived_maximum(unit width, unit height);
+
     signal<> changed_;
+    unit derived_maximum_width_{-1};
+    unit derived_maximum_height_{-1};
 };
 
 using layout = layout_attached;

@@ -57,4 +57,25 @@ unit layout_attached::effective_bottom_margin() const
     return effective_margin(*bottom_margin, *margins);
 }
 
+unit layout_attached::effective_maximum_width() const
+{
+    return *maximum_width >= 0 ? *maximum_width : derived_maximum_width_;
+}
+
+unit layout_attached::effective_maximum_height() const
+{
+    return *maximum_height >= 0 ? *maximum_height : derived_maximum_height_;
+}
+
+void layout_attached::set_derived_maximum(unit width, unit height)
+{
+    if (width == derived_maximum_width_ && height == derived_maximum_height_)
+    {
+        return;
+    }
+    derived_maximum_width_ = width;
+    derived_maximum_height_ = height;
+    changed_();
+}
+
 } // namespace circle
