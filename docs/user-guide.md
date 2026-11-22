@@ -705,8 +705,9 @@ choices->add_button(*second); // equivalent imperative form
 choices->clicked += [](circle::abstract_button& b) { /* ... */ };
 ```
 
-`checked_button` follows the checked member; assigning a member checks it and
-assigning null in an exclusive group clears the selection.
+`checked_button` automatically follows the checked member in an exclusive group;
+non-exclusive checking leaves it null. Assigning a member checks it and assigning
+null in an exclusive group clears the selection.
 
 TabBar is a `container`: content items have an order, `count`,
 `current_index` and `current_item`. `add_item<T>()` creates an item the bar owns;

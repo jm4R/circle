@@ -58,7 +58,8 @@ void button_group::add_button(abstract_button& button)
     auto tracked = item::tracking_from(&button);
     member entry;
     entry.button = static_pointer_cast<abstract_button>(tracked);
-    entry.clicked = button.clicked.connect([this, &button] { clicked(button); });
+    entry.clicked =
+        button.clicked.connect([this, &button] { clicked(button); });
     entry.destroyed = tracked.before_destroyed().connect(
         [this, raw = &button] { erase_member(raw); });
     members_.push_back(std::move(entry));
@@ -117,7 +118,7 @@ std::vector<tracking_ptr<abstract_button>> button_group::buttons() const
 
 void button_group::update_checked(abstract_button& button, bool checked)
 {
-    if (updating_)
+    if (updating_ || !exclusive)
     {
         update_check_state();
         return;
@@ -136,8 +137,8 @@ void button_group::update_checked(abstract_button& button, bool checked)
                 }
             }
         }
-        checked_button = static_pointer_cast<abstract_button>(
-            item::tracking_from(&button));
+        checked_button =
+            static_pointer_cast<abstract_button>(item::tracking_from(&button));
     }
     else if (checked_button->get() == &button)
     {
@@ -181,20 +182,22 @@ button_group_attached::button_group_attached(item& owner) : owner_{owner}
             button->leave_button_group();
         }
     };
-    group.value_changed() += [this](const tracking_ptr<button_group>& assigned) {
-        auto value = assigned;
-        auto* button = dynamic_cast<abstract_button*>(&owner_);
-        if (!button)
-        {
-            report_diagnostic({diagnostic_category::other,
-                               "ButtonGroup.group requires an AbstractButton."});
-            return;
-        }
-        if (value)
-        {
-            value->add_button(*button);
-        }
-    };
+    group.value_changed() +=
+        [this](const tracking_ptr<button_group>& assigned) {
+            auto value = assigned;
+            auto* button = dynamic_cast<abstract_button*>(&owner_);
+            if (!button)
+            {
+                report_diagnostic(
+                    {diagnostic_category::other,
+                     "ButtonGroup.group requires an AbstractButton."});
+                return;
+            }
+            if (value)
+            {
+                value->add_button(*button);
+            }
+        };
 }
 
 } // namespace circle

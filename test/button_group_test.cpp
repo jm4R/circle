@@ -63,9 +63,8 @@ TEST_CASE("Exclusive button groups span parents and track the checked button")
     REQUIRE(group.buttons().size() == 2);
 
     std::vector<abstract_button*> clicked;
-    group.clicked += [&](abstract_button& button) {
-        clicked.push_back(&button);
-    };
+    group.clicked +=
+        [&](abstract_button& button) { clicked.push_back(&button); };
 
     first->click();
     REQUIRE(*first->checked);
@@ -78,9 +77,8 @@ TEST_CASE("Exclusive button groups span parents and track the checked button")
 
     second->click();
     REQUIRE(*second->checked);
-    REQUIRE(clicked ==
-            std::vector<abstract_button*>{first.get(), second.get(),
-                                          second.get()});
+    REQUIRE(clicked == std::vector<abstract_button*>{first.get(), second.get(),
+                                                     second.get()});
 
     group.checked_button =
         static_pointer_cast<abstract_button>(item::tracking_from(first.get()));
@@ -119,7 +117,7 @@ TEST_CASE("Grouped buttons leave groups and auto-exclusive sibling sets")
     parent->add(sibling);
     {
         auto group_owner = make_ptr<button_group>();
-    auto& group = *group_owner;
+        auto& group = *group_owner;
         group.add_button(*grouped);
         grouped->click();
         sibling->click();
@@ -151,4 +149,31 @@ TEST_CASE("ButtonGroup.group reports non-button owners")
     set_diagnostic_handler(std::move(previous));
     REQUIRE(messages.size() == 1);
     REQUIRE(group.buttons().empty());
+}
+
+TEST_CASE("Non-exclusive groups leave checked button tracking unset")
+{
+    auto group = make_ptr<button_group>();
+    group->exclusive = false;
+    auto first = make_ptr<clickable<check_box>>();
+    auto second = make_ptr<clickable<check_box>>();
+    first->checked = true;
+    group->add_button(*first);
+    group->add_button(*second);
+    REQUIRE_FALSE(*group->checked_button);
+    REQUIRE(*group->check_state == check_state::partially_checked);
+
+    second->click();
+    REQUIRE_FALSE(*group->checked_button);
+    REQUIRE(*group->check_state == check_state::checked);
+    first->click();
+    REQUIRE_FALSE(*group->checked_button);
+    REQUIRE(*group->check_state == check_state::partially_checked);
+    first->checked = true;
+    REQUIRE_FALSE(*group->checked_button);
+    REQUIRE(*group->check_state == check_state::checked);
+    first->checked = false;
+    second->checked = false;
+    REQUIRE_FALSE(*group->checked_button);
+    REQUIRE(*group->check_state == check_state::unchecked);
 }
