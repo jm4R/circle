@@ -416,3 +416,13 @@ TEST_CASE("PauseAnimation delays the next sequential step", "[animation-group]")
     REQUIRE(*fill == color{0, 0, 0});
     REQUIRE_FALSE(steps.running);
 }
+
+TEST_CASE("NumberAnimation rejects a negative duration")
+{
+    runtime host;
+    property<unit> value{0};
+    number_animation animation(value);
+    animation.duration = 120;
+    animation.duration = -5;
+    REQUIRE(*animation.duration == 120);
+}

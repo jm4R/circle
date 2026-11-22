@@ -40,6 +40,7 @@ private:
     friend class pause_animation;
     struct state;
     std::shared_ptr<state> state_;
+    int accepted_duration_{250};
     void set_output(std::function<void(unit)> output);
     bool has_target() const;
     void restart(unit first, unit last);

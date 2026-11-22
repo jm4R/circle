@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <circle/animation_driver.hpp>
+#include <circle/diagnostics.hpp>
 #include <circle/number_animation.hpp>
 #include <circle/runtime.hpp>
 #include <cmath>
@@ -28,6 +29,18 @@ number_animation::number_animation() : state_{std::make_shared<state>()}
     {
         state_->driver = &owner->animation_driver();
     }
+    // Like QQuickNumberAnimation::setDuration, a negative duration is
+    // rejected and the previous one kept.
+    duration.value_changed() += [this](int value) {
+        if (value >= 0)
+        {
+            accepted_duration_ = value;
+            return;
+        }
+        report_diagnostic({diagnostic_category::other,
+                           "NumberAnimation: Cannot set a duration of < 0"});
+        duration = accepted_duration_;
+    };
     running.value_changed() += [s = state_] {
         auto* owner = s->owner;
         if (!owner)
