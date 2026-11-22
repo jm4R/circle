@@ -308,3 +308,27 @@ TEST_CASE("popup can be positioned below an anchor")
     REQUIRE(value.y == 49.0f);
     REQUIRE(value.opened);
 }
+
+TEST_CASE("Closing a popup that lost focus to another popup keeps that focus")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto origin = view.content_item->add<item>();
+    origin->force_active_focus();
+    auto first = view.content_item->add<popup>();
+    auto first_entry = first->add<item>();
+    auto second = view.content_item->add<popup>();
+
+    first->open();
+    first_entry->force_active_focus();
+    REQUIRE(view.active_focus_item().get() == first_entry.get());
+
+    // A dialog opened from a menu item, after which the menu closes.
+    second->open();
+    REQUIRE(view.active_focus_item().get() == second.get());
+    first->close();
+    REQUIRE(view.active_focus_item().get() == second.get());
+
+    second->close();
+    REQUIRE(view.active_focus_item().get() == origin.get());
+}

@@ -12,6 +12,18 @@
 namespace circle {
 
 namespace {
+bool belongs_to_subtree(const item* candidate, const item& subtree)
+{
+    for (auto* current = candidate; current; current = current->parent.get())
+    {
+        if (current == &subtree)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 class popup_release_observer : public pointer_handler
 {
 public:
@@ -323,13 +335,33 @@ void popup::show_popup()
 
 void popup::hide_popup()
 {
+    auto* owner = scene();
+    const bool had_active_focus =
+        owner && belongs_to_subtree(owner->active_focus_item().get(), *this);
     visible = false;
     backdrop_->visible = false;
     focus = false;
-    if (auto previous = std::exchange(previous_focus_, {});
-        take_focus && previous && previous->scene())
+    auto previous = std::exchange(previous_focus_, {});
+    if (!owner || !take_focus || !previous || !previous->scene())
+    {
+        return;
+    }
+    if (had_active_focus)
     {
         previous->force_active_focus(circle::focus_reason::popup);
+        return;
+    }
+    // Like Qt Quick, a popup that lost focus to another popup (a dialog opened
+    // from a menu item) leaves focus alone; that popup restores ours instead
+    // of an item inside this now hidden popup.
+    for (auto& child : owner->overlay->children())
+    {
+        auto* other = dynamic_cast<popup*>(child.get());
+        if (other && other != this &&
+            belongs_to_subtree(other->previous_focus_.get(), *this))
+        {
+            other->previous_focus_ = previous;
+        }
     }
 }
 
