@@ -228,3 +228,64 @@ TEST_CASE("stack view runs push, pop and replace transitions")
     host.advance(std::chrono::milliseconds{100});
     REQUIRE_FALSE(*stack->busy);
 }
+
+TEST_CASE("stack view completes exit after a popped target is destroyed",
+          "[stack-view][lifetime]")
+{
+    runtime host;
+    scene view{200, 100};
+    auto stack = view.content_item->add<stack_view>();
+    stack->width = 200;
+    stack->height = 100;
+    auto exit = make_ptr<transition>();
+    exit->animate(&item::opacity, 1, 0, 100);
+    stack->pop_exit = exit;
+    auto first = stack->push<rectangle>();
+    stack->push<rectangle>();
+
+    auto popped = stack->pop();
+    item_ptr target{popped};
+    REQUIRE(stack->busy);
+    REQUIRE(target->parent == stack.get());
+    popped = nullptr;
+    REQUIRE_FALSE(target);
+
+    host.advance(std::chrono::milliseconds{100});
+    REQUIRE_FALSE(stack->busy);
+    REQUIRE(stack->depth == 1);
+    REQUIRE(*stack->current_item == first);
+    REQUIRE(first->visible);
+}
+
+TEST_CASE("stack view interrupts exit after a popped target is destroyed",
+          "[stack-view][lifetime]")
+{
+    runtime host;
+    scene view{200, 100};
+    auto stack = view.content_item->add<stack_view>();
+    stack->width = 200;
+    stack->height = 100;
+    auto exit = make_ptr<transition>();
+    exit->animate(&item::opacity, 1, 0, 100);
+    stack->pop_exit = exit;
+    stack->push<rectangle>();
+    stack->push<rectangle>();
+    auto popped = stack->pop();
+    popped = nullptr;
+
+    SECTION("clear ends the orphaned transition")
+    {
+        stack->clear();
+        REQUIRE(stack->empty);
+        REQUIRE_FALSE(stack->busy);
+    }
+    SECTION("push ends the orphaned transition before adding a new page")
+    {
+        auto next = stack->push<rectangle>();
+        REQUIRE(stack->depth == 2);
+        REQUIRE(*stack->current_item == next);
+        REQUIRE_FALSE(stack->busy);
+    }
+    host.advance(std::chrono::milliseconds{200});
+    REQUIRE_FALSE(stack->busy);
+}

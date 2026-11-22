@@ -55,13 +55,15 @@ void stack_view::run_transition(const tracking_ptr<transition>& spec,
     {
         return;
     }
+    const auto* identity = page.get();
     const bool animated = spec && *spec->enabled && scene();
     if (!animated)
     {
         if (exiting)
         {
-            running_.push_back({nullptr, page, removed, std::move(owned)});
-            transition_finished(page.get());
+            running_.push_back(
+                {nullptr, page, identity, removed, std::move(owned)});
+            transition_finished(identity);
         }
         return;
     }
@@ -69,18 +71,19 @@ void stack_view::run_transition(const tracking_ptr<transition>& spec,
     {
         page->visible = true;
     }
-    running_.push_back({nullptr, page, removed && exiting, std::move(owned)});
+    running_.push_back(
+        {nullptr, page, identity, removed && exiting, std::move(owned)});
     busy_ = true;
-    auto playback = spec->run(
-        *page, [self = item::tracking_from(this), raw = page.get()]() mutable {
-            if (self)
-            {
-                static_cast<stack_view*>(self.get())->transition_finished(raw);
-            }
-        });
+    auto playback = spec->run(*page, [self = item::tracking_from(this),
+                                      identity]() mutable {
+        if (self)
+        {
+            static_cast<stack_view*>(self.get())->transition_finished(identity);
+        }
+    });
     for (auto& entry : running_)
     {
-        if (entry.page.get() == page.get() && !entry.playback)
+        if (entry.identity == identity && !entry.playback)
         {
             entry.playback = std::move(playback);
             break;
@@ -92,7 +95,7 @@ void stack_view::transition_finished(const circle::item* page)
 {
     const auto found = std::find_if(running_.begin(), running_.end(),
                                     [page](const running_transition& entry) {
-                                        return entry.page.get() == page;
+                                        return entry.identity == page;
                                     });
     if (found == running_.end())
     {
@@ -123,7 +126,7 @@ void stack_view::finish_transitions()
     while (!running_.empty())
     {
         auto playback = running_.front().playback;
-        const auto* page = running_.front().page.get();
+        const auto* page = running_.front().identity;
         if (playback)
         {
             playback->stop();
@@ -135,7 +138,9 @@ void stack_view::finish_transitions()
 item_ptr stack_view::push(ptr<circle::item> page)
 {
     if (changing_ || !page)
+    {
         return {};
+    }
 
     finish_transitions();
     mutation_guard guard{changing_};
@@ -158,7 +163,9 @@ item_ptr stack_view::push(ptr<circle::item> page)
 ptr<circle::item> stack_view::pop()
 {
     if (changing_ || pages_.size() <= 1)
+    {
         return {};
+    }
 
     finish_transitions();
     mutation_guard guard{changing_};
@@ -180,7 +187,9 @@ ptr<circle::item> stack_view::pop()
 item_ptr stack_view::replace(ptr<circle::item> page)
 {
     if (changing_ || !page)
+    {
         return {};
+    }
 
     finish_transitions();
     mutation_guard guard{changing_};
@@ -212,7 +221,9 @@ item_ptr stack_view::replace(ptr<circle::item> page)
 void stack_view::clear()
 {
     if (changing_ || pages_.empty())
+    {
         return;
+    }
 
     finish_transitions();
     mutation_guard guard{changing_};
@@ -230,7 +241,9 @@ void stack_view::clear()
 item_ptr stack_view::get(int index) const
 {
     if (index < 0 || index >= static_cast<int>(pages_.size()))
+    {
         return {};
+    }
     return item_ptr{pages_[static_cast<std::size_t>(index)]};
 }
 
@@ -254,24 +267,26 @@ void stack_view::publish_state()
 {
     depth_ = static_cast<int>(pages_.size());
     empty_ = pages_.empty();
-    current_item_ =
-        pages_.empty() ? item_ptr{} : item_ptr{pages_.back()};
+    current_item_ = pages_.empty() ? item_ptr{} : item_ptr{pages_.back()};
 }
 
 void stack_view::activate_top(bool take_focus)
 {
-    auto current =
-        pages_.empty() ? item_ptr{} : item_ptr{pages_.back()};
+    auto current = pages_.empty() ? item_ptr{} : item_ptr{pages_.back()};
     for (auto& page : pages_)
     {
         item_ptr child{page};
         const bool active = child == current;
         if (!active)
+        {
             child->focus = false;
+        }
         child->visible = active;
     }
     if (current && take_focus)
+    {
         current->focus = true;
+    }
 }
 
 } // namespace circle

@@ -67,6 +67,8 @@ private:
     {
         std::shared_ptr<transition_playback> playback;
         item_ptr page;
+        // Completion must still identify this entry after page is destroyed.
+        const circle::item* identity{};
         // Removed pages are released when their exit finishes; a replaced
         // page is owned here until then.
         bool removed{};
