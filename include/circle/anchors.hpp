@@ -137,6 +137,8 @@ private:
 private:
     item_ptr item_;
     bool propagating_margins_{};
+    int horizontal_depth_{};
+    int vertical_depth_{};
     bool explicit_left_margin_{};
     bool explicit_right_margin_{};
     bool explicit_top_margin_{};

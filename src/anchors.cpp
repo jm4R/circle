@@ -19,6 +19,15 @@ constexpr const char* horizontal_conflict =
 constexpr const char* vertical_conflict =
     "Cannot specify top, bottom, and verticalCenter anchors at the same time.";
 
+constexpr int max_update_depth = 3;
+
+struct depth_guard
+{
+    explicit depth_guard(int& depth) : depth_{depth} { ++depth_; }
+    ~depth_guard() { --depth_; }
+    int& depth_;
+};
+
 void report_anchor_error(const char* message)
 {
     report_diagnostic({diagnostic_category::anchors, message});
@@ -354,6 +363,15 @@ void anchors::recalculate_horizontal()
     {
         return;
     }
+    // Like QQuickAnchors: a cycle (A anchored to B anchored to A) re-enters
+    // here through horizontal_changed; stop instead of recursing forever.
+    if (horizontal_depth_ >= max_update_depth)
+    {
+        report_anchor_error(
+            "Possible anchor loop detected on horizontal anchor.");
+        return;
+    }
+    const depth_guard guard{horizontal_depth_};
 
     bool changed = false;
 
@@ -379,6 +397,13 @@ void anchors::recalculate_vertical()
     {
         return;
     }
+    if (vertical_depth_ >= max_update_depth)
+    {
+        report_anchor_error(
+            "Possible anchor loop detected on vertical anchor.");
+        return;
+    }
+    const depth_guard guard{vertical_depth_};
 
     bool changed = false;
 

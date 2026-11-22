@@ -3,6 +3,7 @@
 
 #include <catch2/catch.hpp>
 
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -174,4 +175,22 @@ TEST_CASE("Anchors refresh immediately when an observed child is detached")
     REQUIRE(*child->x == 90);
     REQUIRE(*child->y == 45);
     REQUIRE(capture.messages.size() == 2);
+}
+
+TEST_CASE("An anchor cycle is reported instead of recursing forever")
+{
+    diagnostic_capture capture;
+    auto parent = make_ptr<item>();
+    auto first = parent->add<item>();
+    auto second = parent->add<item>();
+    first->width = second->width = 20;
+    first->anchors.set_left(second, anchors::right);
+    second->anchors.set_left(first, anchors::right);
+
+    REQUIRE(std::isfinite(*first->x));
+    REQUIRE(std::isfinite(*second->x));
+    REQUIRE_FALSE(capture.messages.empty());
+    REQUIRE(capture.messages.back().category == diagnostic_category::anchors);
+    REQUIRE(capture.messages.back().message.find("anchor loop") !=
+            std::string::npos);
 }
