@@ -190,6 +190,16 @@ void number_animation::begin()
     {
         return;
     }
+    if (*duration == 0)
+    {
+        // As in Qt, a zero-length animation completes inside start().
+        const auto generation = s->generation;
+        advance(s, 1);
+        if (!s->owner || s->generation != generation || !*running)
+        {
+            return;
+        }
+    }
     if (!s->tick)
     {
         s->tick = std::make_shared<animation_tick>();

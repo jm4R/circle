@@ -417,6 +417,21 @@ TEST_CASE("PauseAnimation delays the next sequential step", "[animation-group]")
     REQUIRE_FALSE(steps.running);
 }
 
+TEST_CASE("Zero-length NumberAnimation completes inside start like Qt")
+{
+    runtime host;
+    property<unit> value{0};
+    number_animation animation(value);
+    animation.to = 50;
+    animation.duration = 0;
+    int finished = 0;
+    animation.finished += [&] { ++finished; };
+    animation.start();
+    REQUIRE(*value == 50);
+    REQUIRE_FALSE(*animation.running);
+    REQUIRE(finished == 1);
+}
+
 TEST_CASE("NumberAnimation rejects a negative duration")
 {
     runtime host;
