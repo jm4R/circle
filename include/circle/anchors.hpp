@@ -64,6 +64,10 @@ public:
     void center_in(item_ptr source_item);
 
     void clear();
+    // Like assigning undefined to a QML anchor line: drops the anchors of one
+    // axis and leaves the other axis alone.
+    void clear_horizontal();
+    void clear_vertical();
 
 private:
     friend class mouse_area;

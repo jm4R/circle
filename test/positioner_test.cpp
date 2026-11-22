@@ -455,3 +455,40 @@ TEST_CASE("Positioners animate populated, added and moved children")
     REQUIRE(*first->x == Approx(40));
     REQUIRE(*inserted->opacity == 1);
 }
+
+TEST_CASE("Column keeps children's x and Row keeps their y, as in Qt Quick")
+{
+    auto col = make_ptr<column>();
+    col->width = 300;
+    auto shifted = col->add<item>();
+    shifted->x = 80;
+    shifted->width = shifted->height = 20;
+    auto right = col->add<item>();
+    right->width = right->height = 20;
+    right->anchors.set_right(item::tracking_from(col.get()), anchors::right);
+    col->ensure_polished();
+    REQUIRE(*shifted->x == 80);
+    REQUIRE(*right->x == 280);
+    REQUIRE(*right->y == 20);
+
+    col->left_padding = 7;
+    col->ensure_polished();
+    REQUIRE(*shifted->x == 87);
+    shifted->x = 10;
+    col->ensure_polished();
+    REQUIRE(*shifted->x == 10);
+
+    auto line = make_ptr<row>();
+    line->height = 100;
+    auto centered = line->add<item>();
+    centered->width = centered->height = 20;
+    centered->anchors.set_vertical_center(item::tracking_from(line.get()),
+                                          anchors::vertical_center);
+    auto lowered = line->add<item>();
+    lowered->y = 30;
+    lowered->width = lowered->height = 20;
+    line->ensure_polished();
+    REQUIRE(*centered->y == 40);
+    REQUIRE(*lowered->y == 30);
+    REQUIRE(*lowered->x == 20);
+}

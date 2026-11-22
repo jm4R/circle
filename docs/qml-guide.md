@@ -99,7 +99,9 @@ StackView intentionally has its own owned-page lifecycle, not a Container base.
 - Loader asynchronous creation means deferred polish on that same thread.
   Native factories/owners are sufficient without Loader; its existence is a
   convenience, not a requirement for dynamic UI.
-- Positioners arrange own-sized children; layouts negotiate size. Do not mix
+- Positioners arrange own-sized children; layouts negotiate size. As in Qt
+  Quick, Column keeps each child's x and horizontal anchors (Row its y and
+  vertical anchors), only shifting them when the cross-axis padding changes. Do not mix
   anchors with layout-managed geometry. Non-fill children keep preferred size
   even when they overflow a smaller cell.
 - Image tiling, crop and pad stay within item bounds, as in Qt Quick.

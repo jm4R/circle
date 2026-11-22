@@ -5,6 +5,7 @@
 #include <circle/item.hpp>
 #include <circle/transition.hpp>
 
+#include <map>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -58,6 +59,9 @@ protected:
     // Anchors a child whose left-to-right left edge is `x` (including
     // left_padding) according to layout_direction.
     void place_horizontally(item& child, unit x);
+    // QQuickColumn/QQuickRow: the cross-axis coordinate stays the child's own;
+    // only a change of the padding moves it, by the change.
+    void apply_cross_padding(item& child, unit padding, bool horizontal);
     bool mirrored() const { return *layout_direction == right_to_left; }
     // Implicit width reported instead of the children's extent; right-to-left
     // placement depends on the positioner's width, so it cannot be derived
@@ -75,6 +79,7 @@ private:
 
     std::optional<unit> content_width_;
     std::vector<child_state> positioned_;
+    std::map<const item*, unit> applied_cross_padding_;
     bool populated_{false};
     bool repositioning_{false};
 };

@@ -328,10 +328,19 @@ void anchors::center_in(item_ptr source_item)
 
 void anchors::clear()
 {
+    clear_horizontal();
+    clear_vertical();
+}
+
+void anchors::clear_horizontal()
+{
     left_.reset();
     horizontal_center_.reset();
     right_.reset();
+}
 
+void anchors::clear_vertical()
+{
     top_.reset();
     vertical_center_.reset();
     bottom_.reset();

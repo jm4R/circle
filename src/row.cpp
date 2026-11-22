@@ -20,10 +20,7 @@ void row::reposition()
             }
             first = false;
             place_horizontally(*child, x);
-            auto& anch = child->anchors;
-            anch.set_top(tracking_from(this), anchors::top);
-            anch.top_margin = BIND_EQ(top_padding);
-            anch.bottom_margin = BIND_EQ(bottom_padding);
+            apply_cross_padding(*child, *top_padding, false);
             x += *child->width;
         }
         set_content_width(x + *right_padding);
@@ -39,7 +36,7 @@ void row::reposition()
         }
 
         class anchors& anch = child->anchors;
-        anch.clear();
+        anch.clear_horizontal();
         if (before)
         {
             anch.set_left(before, anchors::right);
@@ -50,10 +47,7 @@ void row::reposition()
             anch.set_left(tracking_from(this), anchors::left);
             anch.left_margin = BIND_EQ(left_padding);
         }
-        anch.set_top(tracking_from(this), anchors::top);
-        anch.top_margin = BIND_EQ(top_padding);
-        anch.bottom_margin = BIND_EQ(bottom_padding);
-        anch.right_margin = BIND_EQ(right_padding);
+        apply_cross_padding(*child, *top_padding, false);
 
         before = child;
     }

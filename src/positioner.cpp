@@ -37,7 +37,7 @@ void positioner::place_horizontally(item& child, unit x)
     auto& child_anchors = child.anchors;
     const auto parent = tracking_from(this);
     // Switching direction must not leave the other horizontal anchor behind.
-    child_anchors.clear();
+    child_anchors.clear_horizontal();
     if (mirrored())
     {
         child_anchors.set_right(parent, anchors::right);
@@ -48,6 +48,20 @@ void positioner::place_horizontally(item& child, unit x)
         child_anchors.set_left(parent, anchors::left);
         child_anchors.left_margin = x;
     }
+}
+
+void positioner::apply_cross_padding(item& child, unit padding, bool horizontal)
+{
+    const auto found = applied_cross_padding_.find(&child);
+    const unit previous =
+        found == applied_cross_padding_.end() ? unit{0} : found->second;
+    applied_cross_padding_[&child] = padding;
+    if (padding == previous)
+    {
+        return;
+    }
+    auto& coordinate = horizontal ? child.x : child.y;
+    coordinate = *coordinate + padding - previous;
 }
 
 void positioner::run_transitions(
@@ -117,6 +131,16 @@ void positioner::polish()
                                             *child->height});
         }
     }
+    std::map<const item*, unit> still_children;
+    for (const auto& child : children())
+    {
+        const auto found = applied_cross_padding_.find(child.get());
+        if (found != applied_cross_padding_.end())
+        {
+            still_children.insert(*found);
+        }
+    }
+    applied_cross_padding_ = std::move(still_children);
     repositioning_ = true;
     content_width_.reset();
     reposition();

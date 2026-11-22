@@ -23,10 +23,7 @@ void column::reposition()
             anch.set_top(tracking_from(this), anchors::top);
             anch.top_margin = BIND_EQ(top_padding);
         }
-        anch.set_left(tracking_from(this), anchors::left);
-        anch.left_margin = BIND_EQ(left_padding);
-        anch.right_margin = BIND_EQ(right_padding);
-        anch.bottom_margin = BIND_EQ(bottom_padding);
+        apply_cross_padding(*child, *left_padding, true);
 
         before = child;
     }
