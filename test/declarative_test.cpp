@@ -203,3 +203,30 @@ TEST_CASE("Derived COMPONENT supports DECLARE without a new BODY",
     REQUIRE(panel.children().size() == 1);
     REQUIRE_FALSE(panel.unattached_child->parent);
 }
+
+namespace {
+COMPONENT(circle::item, members_after_macros)
+{
+    DECLARE(circle::item, declared_child);
+    circle::property<int> after_declare{1};
+
+    BODY(members_after_macros)
+    {
+        CHILD(circle::item, declared_child)
+        {
+            obj.width = 10;
+        }
+    }
+
+    circle::property<int> after_body{2};
+};
+} // namespace
+
+TEST_CASE("Component members written after DECLARE and BODY stay public")
+{
+    auto component = circle::make_ptr<members_after_macros>();
+    component->after_declare = 3;
+    REQUIRE(*component->after_declare == 3);
+    REQUIRE(*component->after_body == 2);
+    REQUIRE(*component->declared_child->width == 10);
+}

@@ -331,6 +331,9 @@ setup can freely follow declarative construction.
 | `CHILD(type, name)` | Attach/configure a child under the current obj. |
 | `CHILDREN(source, type)` | Repeater over a typed list model. |
 
+Like QML properties, members written anywhere in a COMPONENT stay public,
+including after DECLARE or BODY.
+
 Inside a body, `root` is a tracking pointer to the component and `obj` is a
 reference to the current object. A CHILD block also has `parent` (the enclosing
 item), the child's tracking pointer named by its second argument, and `anchors`

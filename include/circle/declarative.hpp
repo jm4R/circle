@@ -89,7 +89,7 @@ protected:                                                                     \
         }                                                                      \
     };                                                                         \
                                                                                \
-private:
+public:
 
 #define BODY(name)                                                             \
 public:                                                                        \
@@ -99,7 +99,6 @@ public:                                                                        \
         c_body(tracking_from_this<name>(), *this, this->anchors);              \
     }                                                                          \
                                                                                \
-private:                                                                       \
     static void c_body(::circle::tracking_ptr<name> root, name& obj,           \
                        ::circle::anchors& anchors)
 
