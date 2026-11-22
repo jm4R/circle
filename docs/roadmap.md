@@ -31,7 +31,7 @@ second implementation log.
 | Category | Still missing or incomplete |
 | --- | --- |
 | Existing visual APIs | MouseEvent flags and full MouseArea filtering/propagation; image network sources/sourceSize/mipmap; shaped/rich text; editor overwrite mode and cursor delegates. |
-| Existing control APIs | Switch dragging/positions; Slider live/snap/visual position; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; DialogButtonBox alignment/position/platform layout. |
+| Existing control APIs | Switch dragging/positions; Slider live/snap; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; DialogButtonBox alignment/position/platform layout. |
 | Existing view/window APIs | ListView sections, headers/footers, variable cells and broader transitions; StackView targeted navigation/attached state; positioner alignment, LayoutMirroring and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
 | Missing components | A richer input-method abstraction, AnchorAnimation and further value interpolators (vector/rotation). Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
 | Missing mechanisms | Desktop accessibility adapters, KeyNavigation/attached Keys priority, localization catalogs, ICU word boundaries, bidi alignment/mirroring, multi-point gesture handlers, binding-loop detection and broader host/platform services. |

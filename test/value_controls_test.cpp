@@ -153,3 +153,23 @@ TEST_CASE("slider orientation changes its implicit dimensions")
     REQUIRE(control.implicit_width == light_theme().slider_thumb_size);
     REQUIRE(control.implicit_height == 160.0f);
 }
+
+TEST_CASE("slider exposes bindable position and visual position")
+{
+    slider value;
+    value.from = 0;
+    value.to = 200;
+    property<unit> mirrored;
+    mirrored = BIND((value.position, p), p * 10);
+    value.value = 50;
+    REQUIRE(*value.position == Approx(0.25f));
+    REQUIRE(*value.visual_position == Approx(0.25f));
+    REQUIRE(*mirrored == Approx(2.5f));
+
+    value.orientation = slider::vertical;
+    REQUIRE(*value.visual_position == Approx(0.75f));
+
+    value.from = 5;
+    value.to = 5;
+    REQUIRE(*value.position == 0);
+}

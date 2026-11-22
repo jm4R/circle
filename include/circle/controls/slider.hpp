@@ -16,6 +16,10 @@ public:
         vertical
     };
 
+private:
+    property<unit> position_{0};
+    property<unit> visual_position_{0};
+
 public: /*properties*/
     property<bool>& pressed{pressed_};
     property<unit> from{0};
@@ -23,6 +27,10 @@ public: /*properties*/
     property<unit> value{0};
     property<unit> step_size{0};
     property<orientation_t> orientation{horizontal};
+    // QML position/visualPosition: the value as a 0..1 fraction; the visual
+    // one grows upwards for a vertical slider.
+    const read_only_property<unit> position{position_};
+    const read_only_property<unit> visual_position{visual_position_};
 
 public: /*signals*/
     signal<> moved;
@@ -33,7 +41,6 @@ public:
         accessible_description& description) const override;
     bool perform_accessibility_action(accessible_action action) override;
 
-    float position() const;
     // QML increase()/decrease(): step_size, or 0.1 when it is zero.
     void increase();
     void decrease();
@@ -47,6 +54,7 @@ private:
     unit bounded(unit candidate) const;
     unit snapped(unit candidate) const;
     void clamp_value();
+    void update_position();
     void set_from_local(float x, float y, bool notify);
     void adjust(int steps);
     bool clamping_{};

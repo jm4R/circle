@@ -15,6 +15,7 @@ slider::slider()
     focus_policy = circle::focus_policy::strong_focus;
     auto range_changed = [this] {
         clamp_value();
+        update_position();
         redraw();
     };
     from.value_changed() += range_changed;
@@ -22,6 +23,7 @@ slider::slider()
     value.value_changed() += range_changed;
     step_size.value_changed() += [this] { redraw(); };
     orientation.value_changed() += [this] {
+        update_position();
         update_implicit_size();
         redraw();
     };
@@ -51,6 +53,7 @@ slider::slider()
         }
         ev.accepted = true;
     };
+    update_position();
     update_implicit_size();
 }
 
@@ -80,12 +83,14 @@ void slider::clamp_value()
     }
 }
 
-float slider::position() const
+void slider::update_position()
 {
-    const float span = static_cast<float>(*to - *from);
-    if (span == 0)
-        return 0;
-    return std::clamp(static_cast<float>((*value - *from) / span), 0.0f, 1.0f);
+    const unit span = *to - *from;
+    const unit ratio =
+        span == 0 ? unit{0}
+                  : std::clamp((*value - *from) / span, unit{0}, unit{1});
+    position_ = ratio;
+    visual_position_ = orientation == vertical ? 1 - ratio : ratio;
 }
 
 void slider::set_from_local(float x, float y, bool notify)
@@ -171,7 +176,7 @@ void slider::draw(gfx::context ctx)
     const auto palette = resolved_theme();
     const float thumb = palette.slider_thumb_size;
     const float track = palette.slider_track_thickness;
-    const float ratio = position();
+    const float ratio = *position;
     const bool active = effectively_enabled();
     const color accent = active ? palette.accent : palette.foreground_disabled;
 
