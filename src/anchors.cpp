@@ -63,14 +63,36 @@ void anchors::report_invalid_target(bool& reported) const
 
 anchors::anchors(item_ptr parent) : item_{std::move(parent)}
 {
+    // As in QQuickAnchors, margins only feeds the sides not set explicitly,
+    // whatever the assignment order.
     margins.value_changed().connect([this](unit v) {
-        left_margin = v;
-        right_margin = v;
-        top_margin = v;
-        bottom_margin = v;
+        propagating_margins_ = true;
+        if (!explicit_left_margin_)
+        {
+            left_margin = v;
+        }
+        if (!explicit_right_margin_)
+        {
+            right_margin = v;
+        }
+        if (!explicit_top_margin_)
+        {
+            top_margin = v;
+        }
+        if (!explicit_bottom_margin_)
+        {
+            bottom_margin = v;
+        }
+        propagating_margins_ = false;
     });
-    left_margin.value_changed().connect([this] { recalculate_horizontal(); });
-    right_margin.value_changed().connect([this] { recalculate_horizontal(); });
+    left_margin.value_changed().connect([this] {
+        explicit_left_margin_ |= !propagating_margins_;
+        recalculate_horizontal();
+    });
+    right_margin.value_changed().connect([this] {
+        explicit_right_margin_ |= !propagating_margins_;
+        recalculate_horizontal();
+    });
     item_->x.value_changed().connect([this] {
         if (overrides_x())
         {
@@ -96,8 +118,14 @@ anchors::anchors(item_ptr parent) : item_{std::move(parent)}
         }
     });
 
-    top_margin.value_changed().connect([this] { recalculate_vertical(); });
-    bottom_margin.value_changed().connect([this] { recalculate_vertical(); });
+    top_margin.value_changed().connect([this] {
+        explicit_top_margin_ |= !propagating_margins_;
+        recalculate_vertical();
+    });
+    bottom_margin.value_changed().connect([this] {
+        explicit_bottom_margin_ |= !propagating_margins_;
+        recalculate_vertical();
+    });
     item_->y.value_changed().connect([this] {
         if (overrides_y())
         {

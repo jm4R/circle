@@ -131,6 +131,11 @@ private:
 
 private:
     item_ptr item_;
+    bool propagating_margins_{};
+    bool explicit_left_margin_{};
+    bool explicit_right_margin_{};
+    bool explicit_top_margin_{};
+    bool explicit_bottom_margin_{};
 
     horizontal_entry left_;
     horizontal_entry horizontal_center_;
