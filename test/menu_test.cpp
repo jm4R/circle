@@ -53,8 +53,8 @@ TEST_CASE("menu keyboard navigation skips disabled entries")
     value.open();
     REQUIRE(first->focus);
 
-    key_event down{key_code::down, SDL_SCANCODE_DOWN, key_modifiers::none, false,
-                   false};
+    key_event down{key_code::down, SDL_SCANCODE_DOWN, key_modifiers::none,
+                   false, false};
     value.key_pressed(down);
 
     REQUIRE(down.accepted);
@@ -128,4 +128,42 @@ TEST_CASE("Menu item right-aligns its shortcut and reserves room for it")
     const int right_edge = 300 - static_cast<int>(palette.horizontal_padding);
     REQUIRE(rightmost <= right_edge);
     REQUIRE(rightmost >= right_edge - 3);
+}
+
+TEST_CASE("MenuItem paints a font independent check indicator")
+{
+    runtime host_runtime;
+    scene view{80, 32};
+    auto entry = view.content_item->add<menu_item>();
+    entry->width = 80;
+    entry->height = 32;
+    entry->checkable = true;
+    entry->checked = true;
+    raster_target target{80, 32, 1};
+    const auto alpha = [&](int x, int y) {
+        const auto* pixel = static_cast<const std::uint8_t*>(target.pixels()) +
+                            y * target.row_bytes() + x * 4;
+        return pixel[3];
+    };
+    const auto render = [&] {
+        REQUIRE(view.render(target, {render_background::transparent}) ==
+                render_result::rendered);
+    };
+    render();
+    REQUIRE(alpha(14, 17) > 150);
+    REQUIRE(alpha(16, 19) > 150);
+    REQUIRE(alpha(20, 15) > 150);
+    REQUIRE(alpha(22, 13) > 150);
+    REQUIRE(alpha(13, 12) == 0);
+    REQUIRE(alpha(22, 21) == 0);
+
+    entry->checked = false;
+    render();
+    REQUIRE(alpha(16, 19) == 0);
+    entry->checked = true;
+    entry->enabled = false;
+    entry->opacity = 0.5f;
+    render();
+    REQUIRE(alpha(16, 19) >= 80);
+    REQUIRE(alpha(16, 19) <= 135);
 }
