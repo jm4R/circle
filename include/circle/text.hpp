@@ -56,7 +56,7 @@ public:
 
 public: /*properties*/
     circle::font font;
-    property<circle::color> color;
+    property<circle::color> color{circle::black};
     property<std::string> text;
     property<std::string>& value{text};
     property<wrap_mode_t> wrap_mode{no_wrap};

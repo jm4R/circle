@@ -8,6 +8,7 @@
 
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
+#include <circle/text.hpp>
 #include <circle/text_edit.hpp>
 
 #include <include/core/SkFontMgr.h>
@@ -218,4 +219,12 @@ TEST_CASE("Conformance: editing agrees with the shaped model")
         const auto box = editor->position_to_rectangle(position);
         REQUIRE(editor->position_at(box.x, box.y + box.height / 2) == position);
     }
+}
+
+TEST_CASE("Text defaults to black like QML Text")
+{
+    circle::runtime host;
+    circle::text value;
+    REQUIRE(*value.color == circle::black);
+    REQUIRE(*value.style_color == circle::black);
 }

@@ -57,6 +57,7 @@ COMPONENT(rectangle, panel)
             {
                 anchors.center_in(parent);
                 txt->value = BIND_EQ(root->label);
+                txt->color = white;
                 txt->font.pixel_size = parent->radius_top_left;
             }
 
