@@ -8,12 +8,22 @@
 
 #include "private/control_paint.hpp"
 
-
 #include <algorithm>
+#include <optional>
 
 namespace circle {
 
 namespace {
+
+struct tab_state : attached_object
+{
+    // Automatic sizing belongs to the tab even while it is detached.
+    std::optional<unit> assigned_width;
+    item_ptr bar;
+    scoped_connection clicked;
+    scoped_connection width_changed;
+    scoped_connection implicit_width_changed;
+};
 
 class tab_indicator : public control
 {
@@ -24,10 +34,10 @@ protected:
     void draw(gfx::context ctx) override
     {
         const auto palette = resolved_theme();
-        detail::fill_rounded_rect(
-            ctx, 0, 0, *width, *height, *height * 0.5f,
-            effectively_enabled() ? palette.accent
-                                  : palette.foreground_disabled);
+        detail::fill_rounded_rect(ctx, 0, 0, *width, *height, *height * 0.5f,
+                                  effectively_enabled()
+                                      ? palette.accent
+                                      : palette.foreground_disabled);
     }
 };
 
@@ -46,8 +56,7 @@ tab_bar::tab_bar()
              placement == footer ? unit{0} : bar_height - indicator_height);
     auto animation = make_ptr<number_animation>();
     animation->easing = easing::in_out_cubic;
-    indicator_behavior_ =
-        &behavior_on(indicator_x_, std::move(animation));
+    indicator_behavior_ = &behavior_on(indicator_x_, std::move(animation));
     update_motion();
     current_index.value_changed().connect([this] {
         synchronize_tabs();
@@ -57,7 +66,9 @@ tab_bar::tab_bar()
     width.value_changed().connect([this] { relayout(); });
     key_pressed.connect([this](key_event& ev) {
         if (!effectively_enabled())
+        {
             return;
+        }
         if (ev.key == key_code::left || ev.key == key_code::right)
         {
             move_current(ev.key == key_code::right ? 1 : -1);
@@ -82,10 +93,16 @@ tracking_ptr<tab_button> tab_bar::tab_at(int index) const
 
 void tab_bar::content_added(item& content)
 {
+    auto& state = content.attached<tab_state>();
+    if (state.bar == this)
+    {
+        return;
+    }
+    state.bar = item::tracking_from(this);
     auto added = item::tracking_from(&content);
     if (auto* button = dynamic_cast<abstract_button*>(&content))
     {
-        button->clicked.connect(
+        state.clicked = button->clicked.connect(
             [self = item::tracking_from(this), added]() mutable {
                 if (!self || !added)
                 {
@@ -100,7 +117,7 @@ void tab_bar::content_added(item& content)
                 }
             });
     }
-    content.width.value_changed().connect(
+    state.width_changed = content.width.value_changed().connect(
         [self = item::tracking_from(this), added]() mutable {
             if (self && added)
             {
@@ -111,17 +128,18 @@ void tab_bar::content_added(item& content)
                 }
             }
         });
-    content.implicit_width.value_changed().connect(
-        [self = item::tracking_from(this), added]() mutable {
-            if (self && added)
-            {
-                auto* bar = static_cast<tab_bar*>(self.get());
-                if (bar->index_of(added.get()) >= 0)
+    state.implicit_width_changed =
+        content.implicit_width.value_changed().connect(
+            [self = item::tracking_from(this), added]() mutable {
+                if (self && added)
                 {
-                    bar->relayout();
+                    auto* bar = static_cast<tab_bar*>(self.get());
+                    if (bar->index_of(added.get()) >= 0)
+                    {
+                        bar->relayout();
+                    }
                 }
-            }
-        });
+            });
 }
 
 void tab_bar::content_changed()
@@ -161,13 +179,19 @@ void tab_bar::relayout()
     {
         auto tab = item_at(i);
         if (!tab)
+        {
             continue;
+        }
         const auto assigned = assigned_widths_.find(tab.get());
-        const bool explicit_width = assigned != assigned_widths_.end()
-                                        ? *tab->width != assigned->second
-                                        : *tab->width != *tab->implicit_width;
+        auto& state = tab->attached<tab_state>();
+        const unit previous_width =
+            assigned != assigned_widths_.end()
+                ? assigned->second
+                : state.assigned_width.value_or(*tab->implicit_width);
+        const bool explicit_width = *tab->width != previous_width;
         if (explicit_width)
         {
+            state.assigned_width.reset();
             reserved += *tab->width;
         }
         else
@@ -196,6 +220,7 @@ void tab_bar::relayout()
         {
             tab->width = shared;
             assigned_now[tab.get()] = shared;
+            tab->attached<tab_state>().assigned_width = shared;
         }
         tab->height = palette.control_height;
         next_x += *tab->width + *spacing;
@@ -211,13 +236,15 @@ void tab_bar::update_indicator()
     if (!current || !indicator_)
     {
         if (indicator_)
+        {
             indicator_->visible = false;
+        }
         return;
     }
 
     const auto palette = resolved_theme();
-    const unit padding = std::min(
-        palette.horizontal_padding, std::max(unit{0}, *current->width * 0.5f));
+    const unit padding = std::min(palette.horizontal_padding,
+                                  std::max(unit{0}, *current->width * 0.5f));
     const unit target_x = *current->x + padding;
     indicator_->width = std::max(unit{0}, *current->width - padding * 2);
     indicator_->visible = true;
@@ -238,8 +265,7 @@ void tab_bar::update_motion()
     const auto palette = resolved_theme();
     indicator_behavior_->animation().duration =
         palette.medium_animation_duration;
-    indicator_behavior_->enabled = scene() &&
-                                   palette.animations_enabled &&
+    indicator_behavior_->enabled = scene() && palette.animations_enabled &&
                                    palette.medium_animation_duration > 0;
 }
 

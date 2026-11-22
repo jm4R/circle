@@ -46,8 +46,7 @@ TEST_CASE("tab keyboard navigation wraps and skips disabled tabs")
     first->focus = true;
 
     key_event right{key_code::right, SDL_SCANCODE_RIGHT, key_modifiers::none,
-                    false,
-                    false};
+                    false, false};
     bar.key_pressed(right);
     REQUIRE(bar.current_index == 2);
     REQUIRE(third->focus);
@@ -92,4 +91,77 @@ TEST_CASE("tab bar shares its width equally and keeps explicit tab widths")
     bar.add_tab("D");
     REQUIRE(*first->width == Approx(60));
     REQUIRE(*second->width == Approx(80));
+}
+
+TEST_CASE("tab bar keeps automatic widths when a tab is reinserted")
+{
+    auto bar = make_ptr<tab_bar>();
+    bar->width = 300;
+    bar->spacing = 5;
+    auto first = bar->add_tab("One");
+    auto fixed = bar->add_tab("Fixed");
+    fixed->width = 60;
+    auto restored = make_ptr<tab_button>();
+    restored->text = "A longer restored tab";
+    bar->add_item(restored);
+    REQUIRE(*restored->width == Approx(115));
+
+    bar->remove_item(restored);
+    bar->add_item(restored);
+    bar->width = 400;
+    REQUIRE(*first->width == Approx(165));
+    REQUIRE(*restored->width == Approx(165));
+    REQUIRE(*fixed->width == Approx(60));
+}
+
+TEST_CASE("tab bar transfers automatic width state with a detached tab")
+{
+    auto source = make_ptr<tab_bar>();
+    source->width = 300;
+    auto other = source->add_tab("Other");
+    auto tab = source->add_tab("Move me");
+    auto owner = source->take_item(1);
+    REQUIRE(owner.get() == tab.get());
+
+    auto destination = make_ptr<tab_bar>();
+    destination->width = 400;
+    auto first = destination->add_tab("First");
+    SECTION("automatic width remains automatic")
+    {
+        destination->add_item(tab);
+        REQUIRE(*first->width == Approx(200));
+        REQUIRE(*tab->width == Approx(200));
+    }
+    SECTION("width assigned while detached remains explicit")
+    {
+        tab->width = 80;
+        destination->add_item(tab);
+        REQUIRE(*first->width == Approx(320));
+        REQUIRE(*tab->width == Approx(80));
+    }
+}
+
+TEST_CASE("tab bar activates reinserted tabs exactly once")
+{
+    auto bar = make_ptr<tab_bar>();
+    bar->add_tab("First");
+    auto tab = make_ptr<tab_button>();
+    bar->add_item(tab);
+    bar->remove_item(tab);
+    bar->add_item(tab);
+    int activations{};
+    bar->activated += [&](int) { ++activations; };
+
+    tab->clicked();
+    REQUIRE(activations == 1);
+    REQUIRE(*bar->current_index == 1);
+
+    auto destination = make_ptr<tab_bar>();
+    bar->remove_item(tab);
+    destination->add_item(tab);
+    int destination_activations{};
+    destination->activated += [&](int) { ++destination_activations; };
+    tab->clicked();
+    REQUIRE(activations == 1);
+    REQUIRE(destination_activations == 1);
 }
