@@ -125,8 +125,11 @@ void drag_handler::begin_press(const event& ev)
 void drag_handler::begin_drag()
 {
     dragging_ = true;
-    activation_position_ =
+    const auto activation_position =
         pointer_in_target_space(pending_point_.scene_position);
+    // As in Qt Quick, the translation counts from the press, so the target
+    // catches up with the pointer instead of lagging by the drag threshold.
+    drag_origin_ = pointer_in_target_space(press_scene_);
     const auto target_item = *target;
     target_start_ = target_item
                         ? circle::point{*target_item->x, *target_item->y}
@@ -141,24 +144,25 @@ void drag_handler::begin_drag()
     {
         auto desired = target_start_;
         if (*x_axis.enabled)
-            desired.x =
-                activation_position_.x - *target_item->width / 2;
+            desired.x = activation_position.x - *target_item->width / 2;
         if (*y_axis.enabled)
-            desired.y =
-                activation_position_.y - *target_item->height / 2;
+            desired.y = activation_position.y - *target_item->height / 2;
         desired.x = *x_axis.enabled ? constrained(desired.x, x_axis)
                                     : target_start_.x;
         desired.y = *y_axis.enabled ? constrained(desired.y, y_axis)
                                     : target_start_.y;
         snap_translation_ = {desired.x - target_start_.x,
                              desired.y - target_start_.y};
+        drag_origin_ = activation_position;
         x_axis.set_active_value(snap_translation_.x);
         y_axis.set_active_value(snap_translation_.y);
         active_translation_ = snap_translation_;
         update_persistent(
             {persistent_start_.x + snap_translation_.x,
              persistent_start_.y + snap_translation_.y});
+        return;
     }
+    apply_drag(pending_point_.scene_position);
 }
 
 void drag_handler::update_drag(const event& ev)
@@ -167,12 +171,14 @@ void drag_handler::update_drag(const event& ev)
     pending_point_ = current_point;
     centroid_ = current_point;
     remember_point(current_point);
+    apply_drag(current_point.scene_position);
+}
 
-    const auto current =
-        pointer_in_target_space(current_point.scene_position);
-    const circle::point pointer_delta{
-        current.x - activation_position_.x,
-        current.y - activation_position_.y};
+void drag_handler::apply_drag(circle::point scene_position)
+{
+    const auto current = pointer_in_target_space(scene_position);
+    const circle::point pointer_delta{current.x - drag_origin_.x,
+                                      current.y - drag_origin_.y};
 
     circle::point translation;
     if (*target)

@@ -76,13 +76,14 @@ private:
     void begin_press(const event& ev);
     void begin_drag();
     void update_drag(const event& ev);
+    void apply_drag(circle::point scene_position);
     void finish_drag(const event& ev);
     void update_persistent(circle::point value);
     void apply_external_persistent_change();
     void reset_centroid();
 
     circle::point press_scene_;
-    circle::point activation_position_;
+    circle::point drag_origin_;
     circle::point target_start_;
     circle::point persistent_start_;
     circle::point applied_persistent_;

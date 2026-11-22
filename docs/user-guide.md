@@ -576,8 +576,9 @@ hold suppresses the click. A successful system move cancels the gesture.
 Pointer handlers are non-visual scoped objects. Their parent fixes the input
 scope; target is independently writable. TapHandler supports passive/exclusive
 gesture policies and long/multiple taps. DragHandler crosses a threshold before
-taking an exclusive grab, supports axis constraints/snap modes and can collect
-translation with a null target. Passive grabs can coexist with item delivery;
+taking an exclusive grab; as in Qt Quick its translation counts from the press,
+so the target catches up with the pointer on activation. It supports axis
+constraints/snap modes and can collect translation with a null target. Passive grabs can coexist with item delivery;
 exclusive takeover obeys both participants' grab permissions.
 
 Scene input accepts mouse, touch and pen payloads and routes each device/ID

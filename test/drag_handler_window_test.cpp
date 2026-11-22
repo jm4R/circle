@@ -127,11 +127,13 @@ TEST_CASE("Drag handler gesture routing and coordinate-space checks")
     post_button(window_id, SDL_EVENT_MOUSE_BUTTON_DOWN, 20, 20);
     post_button(window_id, SDL_EVENT_MOUSE_BUTTON_UP, 20, 20);
 
+    // As in Qt Quick, the translation counts from the press (20), not from
+    // where the drag threshold was crossed.
     post_button(window_id, SDL_EVENT_MOUSE_BUTTON_DOWN, 20, 20);
     post_motion(window_id, 25, 20);
     post_motion(window_id, 40, 20);
-    post_motion(window_id, 60, 20);
-    post_button(window_id, SDL_EVENT_MOUSE_BUTTON_UP, 70, 20);
+    post_motion(window_id, 45, 20);
+    post_button(window_id, SDL_EVENT_MOUSE_BUTTON_UP, 50, 20);
 
     post_button(window_id, SDL_EVENT_MOUSE_BUTTON_DOWN, 140, 20);
     post_motion(window_id, 160, 20);
@@ -178,12 +180,12 @@ TEST_CASE("Drag handler gesture routing and coordinate-space checks")
 
     require(*free_area->x == 0 && *free_area->y == 120,
             "target=null unexpectedly moved the handler parent");
-    require(same_point(*free_drag->persistent_translation, 40, 40),
+    require(same_point(*free_drag->persistent_translation, 60, 40),
             "target=null did not expose the drag translation");
 
     require(*snap_target->x == 85 && *snap_target->y == 40,
             "snap_always did not center the target on activation");
 
-    require(*scaled_target->x == 20 && *scaled_target->y == 0,
+    require(*scaled_target->x == 30 && *scaled_target->y == 0,
             "Ancestor transform distorted the target-space drag delta");
 }
