@@ -146,8 +146,13 @@ combo_box::combo_box()
             }
             else
             {
-                const int start = *current_index < 0 ? 0 : *current_index;
-                select_item(std::clamp(start + direction, 0, count() - 1));
+                // Like QQuickComboBox, stepping past either end does nothing
+                // and in particular does not emit activated again.
+                const int next = *current_index + direction;
+                if (next >= 0 && next < count())
+                {
+                    select_item(next);
+                }
             }
         }
         else

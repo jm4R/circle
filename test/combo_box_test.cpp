@@ -137,3 +137,24 @@ TEST_CASE("combo box escape dismisses its popup")
     combo.key(key_code::escape);
     REQUIRE_FALSE(combo.popup_open);
 }
+
+TEST_CASE("combo box arrow keys stop at the ends without activating")
+{
+    runtime host_runtime;
+    scene host{400, 300};
+    auto owned_combo = make_ptr<driven_combo_box>();
+    auto& combo = *owned_combo;
+    combo.model = std::vector<std::string>{"One", "Two"};
+    host.content_item->add(owned_combo);
+    combo.focus = true;
+    int activations = 0;
+    combo.activated += [&](int) { ++activations; };
+
+    combo.key(key_code::up);
+    REQUIRE(combo.current_index == 0);
+    REQUIRE(activations == 0);
+    combo.key(key_code::down);
+    combo.key(key_code::down);
+    REQUIRE(combo.current_index == 1);
+    REQUIRE(activations == 1);
+}
