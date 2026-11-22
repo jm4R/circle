@@ -65,7 +65,25 @@ setup_skia_source() {
     git fetch --all --tags
     git checkout "${SKIA_VERSION}"
     echo "==> Syncing Skia dependencies..."
-    python3 tools/git-sync-deps
+    sync_skia_dependencies
+}
+
+# googlesource.com intermittently answers the many parallel dependency clones
+# with HTTP 5xx; git-sync-deps resumes from what is already checked out.
+sync_skia_dependencies() {
+    local max_attempts=4
+    local attempt
+    for attempt in $(seq 1 "${max_attempts}"); do
+        if python3 tools/git-sync-deps; then
+            return
+        fi
+        if [ "${attempt}" -lt "${max_attempts}" ]; then
+            echo "==> Dependency sync failed (attempt ${attempt}/${max_attempts}), retrying..."
+            sleep $((attempt * 15))
+        fi
+    done
+    echo "ERROR: Skia dependency sync failed after ${max_attempts} attempts"
+    exit 1
 }
 
 apply_circle_patches() {

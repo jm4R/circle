@@ -1,13 +1,17 @@
 // A tabbed showcase of Circle's effects, shapes, behaviors and declarative
-// panels/shadows - four self-contained scenes selectable with a TabBar
+// panels/shadows and a grid form selectable with a TabBar
 // instead of separate command-line flags. `--snapshot <path>` still renders
 // the default (first) tab offscreen and writes it to a PNG, which
 // docs/user-guide.md describes for comparing GPU and raster output.
 #include <circle/application.hpp>
 #include <circle/behavior.hpp>
+#include <circle/controls/label.hpp>
+#include <circle/controls/scroll_area.hpp>
 #include <circle/controls/tab_bar.hpp>
+#include <circle/controls/text_area.hpp>
 #include <circle/declarative.hpp>
 #include <circle/glow.hpp>
+#include <circle/grid_layout.hpp>
 #include <circle/inner_shadow.hpp>
 #include <circle/mouse_area.hpp>
 #include <circle/multi_effect.hpp>
@@ -103,6 +107,46 @@ COMPONENT(rectangle, list_panel)
         }
     }
 };
+
+void populate_text_form(item& root)
+{
+    auto grid = root.add<grid_layout>();
+    grid->anchors.fill(item::tracking_from(&root));
+    grid->anchors.margins = 24;
+    grid->columns = 2;
+    grid->column_spacing = 20;
+    grid->row_spacing = 16;
+
+    for (int row = 0; row < 3; ++row)
+    {
+        auto caption = grid->add<label>();
+        caption->value = "pole" + std::to_string(row + 1);
+        caption->layout().row = row;
+        caption->layout().column = 0;
+        caption->layout().alignment = align_top;
+
+        auto scroll = grid->add<scroll_area>();
+        scroll->layout().row = row;
+        scroll->layout().column = 1;
+        scroll->layout().fill_width = true;
+        scroll->layout().fill_height = true;
+        scroll->layout().minimum_width = 200;
+        scroll->layout().minimum_height = 120;
+
+        auto area = scroll->add_content<text_area>();
+        area->wrap_mode = text_edit::word_wrap;
+        area->text = "Pierwsza linia przykladowego tekstu.\n"
+                     "Druga linia zawiera dowolna notatke.\n"
+                     "Trzecia linia czeka na edycje.\n"
+                     "Czwarta linia opisuje kolejny pomysl.\n"
+                     "Piata linia przypomina o przerwie.\n"
+                     "Szosta linia to miejsce na szczegoly.\n"
+                     "Siodma linia moze byc lista zadan.\n"
+                     "Osma linia zawiera krotki komentarz.\n"
+                     "Dziewiata linia jest prawie ostatnia.\n"
+                     "Dziesiata linia konczy ten tekst.";
+    }
+}
 
 void populate_effects(item& root)
 {
@@ -552,10 +596,11 @@ COMPONENT(item, showcase)
             anchors.set_top(parent, anchors::top);
             anchors.set_left(parent, anchors::left);
             anchors.set_right(parent, anchors::right);
+            obj.add_tab("Pola tekstowe");
             obj.add_tab("Effects");
             obj.add_tab("Shapes");
             obj.add_tab("Behaviors");
-            obj.add_tab("Panels & Shadows");
+            obj.add_tab("Panels && Shadows");
         }
 
         CHILD(item, page_host)
@@ -566,28 +611,34 @@ COMPONENT(item, showcase)
             anchors.set_bottom(parent, anchors::bottom);
             obj.clip = true;
 
-            CHILD(item, effects_page)
+            CHILD(item, text_form_page)
             {
                 anchors.fill(parent);
                 obj.visible = BIND((root->tabs->current_index, i), i == 0);
+                populate_text_form(obj);
+            }
+            CHILD(item, effects_page)
+            {
+                anchors.fill(parent);
+                obj.visible = BIND((root->tabs->current_index, i), i == 1);
                 populate_effects(obj);
             }
             CHILD(item, shapes_page)
             {
                 anchors.fill(parent);
-                obj.visible = BIND((root->tabs->current_index, i), i == 1);
+                obj.visible = BIND((root->tabs->current_index, i), i == 2);
                 populate_shapes(obj);
             }
             CHILD(item, behaviors_page)
             {
                 anchors.fill(parent);
-                obj.visible = BIND((root->tabs->current_index, i), i == 2);
+                obj.visible = BIND((root->tabs->current_index, i), i == 3);
                 populate_behaviors(obj);
             }
             CHILD(item, panels_page)
             {
                 anchors.fill(parent);
-                obj.visible = BIND((root->tabs->current_index, i), i == 3);
+                obj.visible = BIND((root->tabs->current_index, i), i == 4);
                 populate_panels_and_shadows(obj);
             }
         }
