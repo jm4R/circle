@@ -7,7 +7,7 @@ void column::reposition()
     item_ptr before{};
     for (auto& child : children())
     {
-        if (!child || !child->visible)
+        if (!child || !takes_part(*child))
         {
             continue;
         }

@@ -10,7 +10,7 @@ void row::reposition()
         bool first = true;
         for (auto& child : children())
         {
-            if (!child || !child->visible)
+            if (!child || !takes_part(*child))
             {
                 continue;
             }
@@ -30,7 +30,7 @@ void row::reposition()
     item_ptr before{};
     for (auto& child : children())
     {
-        if (!child || !child->visible)
+        if (!child || !takes_part(*child))
         {
             continue;
         }

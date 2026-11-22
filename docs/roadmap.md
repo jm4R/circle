@@ -32,7 +32,7 @@ second implementation log.
 | --- | --- |
 | Existing visual APIs | MouseEvent flags and full MouseArea filtering/propagation; image network sources/sourceSize/mipmap; shaped/rich text; editor overwrite mode and cursor delegates. |
 | Existing control APIs | Switch dragging/positions; Slider live/snap; ComboBox editing/roles/highlight; TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; DialogButtonBox alignment/position/platform layout. |
-| Existing view/window APIs | ListView sections, headers/footers, variable cells and broader transitions; StackView targeted navigation/attached state; positioner alignment, LayoutMirroring and Row/Column zero-size skipping; fuller Window visibility/state/screen/flags. |
+| Existing view/window APIs | ListView sections, headers/footers, variable cells and broader transitions; StackView targeted navigation/attached state; positioner alignment and LayoutMirroring; fuller Window visibility/state/screen/flags. |
 | Missing components | A richer input-method abstraction, AnchorAnimation and further value interpolators (vector/rotation). Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
 | Missing mechanisms | Desktop accessibility adapters, KeyNavigation/attached Keys priority, localization catalogs, ICU word boundaries, bidi alignment/mirroring, multi-point gesture handlers, binding-loop detection and broader host/platform services. |
 | Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |

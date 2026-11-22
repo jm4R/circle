@@ -62,6 +62,12 @@ protected:
     // QQuickColumn/QQuickRow: the cross-axis coordinate stays the child's own;
     // only a change of the padding moves it, by the change.
     void apply_cross_padding(item& child, unit padding, bool horizontal);
+    // QQuickBasePositioner skips invisible and zero-sized children: they get
+    // no position and no spacing.
+    static bool takes_part(const item& child)
+    {
+        return *child.visible && *child.width > 0 && *child.height > 0;
+    }
     bool mirrored() const { return *layout_direction == right_to_left; }
     // Implicit width reported instead of the children's extent; right-to-left
     // placement depends on the positioner's width, so it cannot be derived

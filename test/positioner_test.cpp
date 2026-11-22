@@ -492,3 +492,33 @@ TEST_CASE("Column keeps children's x and Row keeps their y, as in Qt Quick")
     REQUIRE(*lowered->y == 30);
     REQUIRE(*lowered->x == 20);
 }
+
+TEST_CASE("Row and Column skip zero-sized children like Qt Quick")
+{
+    auto col = make_ptr<column>();
+    col->spacing = 10;
+    auto first = col->add<item>();
+    first->width = 40;
+    first->height = 20;
+    auto flat = col->add<item>();
+    flat->width = 40;
+    auto thin = col->add<item>();
+    thin->height = 20;
+    auto last = col->add<item>();
+    last->width = 40;
+    last->height = 20;
+    col->ensure_polished();
+    REQUIRE(*last->y == 30);
+    REQUIRE(*col->implicit_height == 50);
+
+    auto line = make_ptr<row>();
+    line->spacing = 10;
+    auto left = line->add<item>();
+    left->width = left->height = 20;
+    auto empty = line->add<item>();
+    empty->height = 20;
+    auto right = line->add<item>();
+    right->width = right->height = 20;
+    line->ensure_polished();
+    REQUIRE(*right->x == 30);
+}
