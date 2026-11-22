@@ -101,7 +101,8 @@ void check_box::draw(gfx::context ctx)
     const float size = std::min<float>(*height, palette.indicator_size);
     const float y = (*height - size) * 0.5f;
     const bool partial = check_state == circle::check_state::partially_checked;
-    const color fill = checked || partial ? palette.accent
+    const color marked = active ? palette.accent : palette.foreground_disabled;
+    const color fill = checked || partial ? marked
                        : pressed          ? palette.surface_pressed
                        : hovered          ? palette.surface_hovered
                                           : palette.surface;
@@ -132,7 +133,7 @@ void check_box::draw(gfx::context ctx)
         paint.setStrokeCap(SkPaint::kRound_Cap);
         paint.setStrokeJoin(SkPaint::kRound_Join);
         paint.setStrokeWidth(2.2f);
-        const auto ink = active ? color{0xffffff} : palette.foreground_disabled;
+        const auto ink = active ? color{0xffffff} : palette.surface;
         paint.setColor(SkColorSetARGB(gfx::apply_opacity(ink.a, ctx.opacity),
                                       ink.r, ink.g, ink.b));
         ctx.canvas->save();

@@ -1,6 +1,7 @@
 #include <catch2/catch.hpp>
 #include <circle/application.hpp>
 #include <circle/controls/button.hpp>
+#include <circle/controls/check_box.hpp>
 #include <circle/controls/popup.hpp>
 #include <circle/mouse_area.hpp>
 #include <circle/rectangle.hpp>
@@ -634,4 +635,23 @@ TEST_CASE("Clip bounds the item's own painting", "[scene]")
             render_result::rendered);
     REQUIRE(pixel_at(target, 5, 5).a == 0);
     REQUIRE(pixel_at(target, 15, 15) == rgba{0xff, 0, 0, 0xff});
+}
+
+TEST_CASE("A disabled checked check box greys out its indicator", "[scene]")
+{
+    runtime host_runtime;
+    scene view{120, 18};
+    auto box = view.content_item->add<check_box>();
+    box->width = 120;
+    box->height = 18;
+    box->checked = true;
+    raster_target target{120, 18, 1};
+
+    REQUIRE(view.render(target) == render_result::rendered);
+    REQUIRE(pixel_at(target, 3, 15) == opaque(light_theme().accent));
+
+    box->enabled = false;
+    REQUIRE(view.render(target) == render_result::rendered);
+    REQUIRE(pixel_at(target, 3, 15) ==
+            opaque(light_theme().foreground_disabled));
 }
