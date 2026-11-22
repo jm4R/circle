@@ -36,5 +36,6 @@ private:
     };
     std::vector<observation> observed_;
     bool arranging_{};
+    bool hints_changed_while_arranging_{};
 };
 } // namespace circle

@@ -1,5 +1,8 @@
 #include <circle/column_layout.hpp>
 #include <circle/row_layout.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
+#include <circle/text.hpp>
 
 #include <catch2/catch.hpp>
 
@@ -232,4 +235,33 @@ TEST_CASE("nested layouts only grow when a child fills that direction")
     REQUIRE(body->y == Approx(40));
     REQUIRE(body->height == Approx(260));
     REQUIRE(body->width == Approx(200));
+}
+
+TEST_CASE("linear layouts follow children re-measured while arranging")
+{
+    runtime host;
+    scene view{300, 400};
+    auto column = view.content_item->add<column_layout>();
+    column->width = 300;
+    column->height = 400;
+    auto note = column->add<text>();
+    note->text = "A wrapped note that needs several lines at small widths.";
+    note->wrap_mode = text::word_wrap;
+    note->layout().fill_width = true;
+    auto below = column->add<item>();
+    below->implicit_height = 20;
+
+    column->polish_tree();
+    REQUIRE(*note->height == Approx(*note->implicit_height));
+    REQUIRE(*below->y > *note->height);
+    const unit wide_height = *note->height;
+
+    column->width = 40;
+    column->polish_tree();
+    REQUIRE(*note->height == Approx(*note->implicit_height));
+    REQUIRE(*note->height > wide_height);
+
+    column->width = 300;
+    column->polish_tree();
+    REQUIRE(*note->height == Approx(wide_height));
 }

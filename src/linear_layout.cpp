@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 namespace circle {
 namespace {
@@ -82,6 +83,20 @@ void linear_layout::schedule_layout()
     }
 }
 
+void linear_layout::child_hints_changed()
+{
+    // A child re-measured while we arrange it (text wrapping to the width we
+    // just gave it) needs another pass, unlike our own geometry writes.
+    if (arranging_)
+    {
+        hints_changed_while_arranging_ = true;
+    }
+    else
+    {
+        set_polish_needed();
+    }
+}
+
 void linear_layout::observe_children()
 {
     observed_children_.erase(
@@ -105,19 +120,19 @@ void linear_layout::observe_children()
         child->implicit_width.value_changed().connect([self, child]() mutable {
             if (self && child && child->parent == self)
             {
-                self->schedule_layout();
+                self->child_hints_changed();
             }
         });
         child->implicit_height.value_changed().connect([self, child]() mutable {
             if (self && child && child->parent == self)
             {
-                self->schedule_layout();
+                self->child_hints_changed();
             }
         });
         child->layout().changed().connect([self, child]() mutable {
             if (self && child && child->parent == self)
             {
-                self->schedule_layout();
+                self->child_hints_changed();
             }
         });
     }
@@ -129,6 +144,10 @@ void linear_layout::polish()
     arranging_ = true;
     update_layout();
     arranging_ = false;
+    if (std::exchange(hints_changed_while_arranging_, false))
+    {
+        set_polish_needed();
+    }
 }
 
 void linear_layout::update_layout()

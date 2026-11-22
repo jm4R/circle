@@ -38,11 +38,13 @@ private:
     struct entry;
 
     void schedule_layout();
+    void child_hints_changed();
     void observe_children();
     void update_layout();
 
     axis axis_;
     bool arranging_{};
+    bool hints_changed_while_arranging_{};
     std::vector<item_ptr> observed_children_;
 };
 

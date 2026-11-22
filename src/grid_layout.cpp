@@ -4,6 +4,7 @@
 #include <cmath>
 #include <limits>
 #include <set>
+#include <utility>
 
 namespace circle {
 namespace {
@@ -177,7 +178,13 @@ grid_layout::grid_layout()
 
 void grid_layout::schedule()
 {
-    if (!arranging_)
+    // Requests made while arranging come from children re-measuring to the
+    // size we just gave them; they need another pass.
+    if (arranging_)
+    {
+        hints_changed_while_arranging_ = true;
+    }
+    else
     {
         set_polish_needed();
     }
@@ -440,6 +447,10 @@ void grid_layout::polish()
                    !(alignment & (align_top | align_bottom)));
     }
     arranging_ = false;
+    if (std::exchange(hints_changed_while_arranging_, false))
+    {
+        set_polish_needed();
+    }
     implicit_width = natural_width;
     implicit_height = natural_height;
 }
