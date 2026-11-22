@@ -432,7 +432,8 @@ tile_vertically, tile_horizontally and pad; horizontal/vertical alignment select
 placement. Tiling, crop and pad stay within the item rectangle. The smooth property defaults to true and
 selects linear sampling; false selects nearest-neighbor sampling.
 BorderImage is nine-slice with independent stretch/repeat/round axes.
-Loading is synchronous, not background I/O.
+Loading is synchronous, not background I/O. A failed source clears the image and
+natural size and reports a resource diagnostic once per load attempt.
 
 ### Text and editing
 

@@ -2,8 +2,10 @@
 #include <catch2/catch.hpp>
 #include <chrono>
 #include <circle/border_image.hpp>
+#include <circle/diagnostics.hpp>
 #include <circle/image.hpp>
 #include <filesystem>
+#include <fstream>
 #include <include/core/SkCanvas.h>
 #include <include/core/SkColor.h>
 #include <include/core/SkData.h>
@@ -13,6 +15,7 @@
 #include <include/core/SkSurface.h>
 #include <include/encode/SkPngEncoder.h>
 #include <utility>
+#include <vector>
 
 using namespace circle;
 
@@ -91,6 +94,22 @@ SkColor pixel(const sk_sp<SkSurface>& surface, int x, int y)
                                 sizeof(result), x, y));
     return result;
 }
+
+class diagnostic_capture
+{
+public:
+    diagnostic_capture()
+        : previous_{set_diagnostic_handler(
+              [this](const diagnostic& value) { messages.push_back(value); })}
+    {
+    }
+    ~diagnostic_capture() { set_diagnostic_handler(std::move(previous_)); }
+
+    std::vector<diagnostic> messages;
+
+private:
+    diagnostic_handler previous_;
+};
 
 } // namespace
 
@@ -399,4 +418,49 @@ TEST_CASE("border_image smooth selects linear filtering")
 
     img->smooth = false;
     REQUIRE(pixel(render(*img, 4, 1), 1, 0) == SK_ColorBLACK);
+}
+
+TEST_CASE("border_image reports failed sources once and recovers",
+          "[resources]")
+{
+    diagnostic_capture capture;
+    const auto valid = write_png("diagnostics-valid", 4, 3,
+                                 [](SkCanvas& c) { c.clear(SK_ColorRED); });
+    temp_file invalid{temp_png_path("diagnostics-invalid")};
+    SECTION("missing file") {}
+    SECTION("undecodable file")
+    {
+        std::ofstream output(invalid.path);
+        output << "This is not an image";
+    }
+
+    auto img = make_ptr<border_image>();
+    img->width = 4;
+    img->height = 3;
+    img->source = valid.path.string();
+    REQUIRE(pixel(render(*img, 4, 3), 0, 0) == SK_ColorRED);
+    REQUIRE(capture.messages.empty());
+
+    img->source = invalid.path.string();
+    REQUIRE(pixel(render(*img, 4, 3), 0, 0) == SK_ColorTRANSPARENT);
+    REQUIRE(*img->source_width == 0);
+    REQUIRE(*img->source_height == 0);
+    REQUIRE(*img->implicit_width == 0);
+    REQUIRE(*img->implicit_height == 0);
+    REQUIRE(capture.messages.size() == 1);
+    REQUIRE(capture.messages.front().category ==
+            diagnostic_category::resources);
+    REQUIRE(capture.messages.front().message.find(invalid.path.string()) !=
+            std::string::npos);
+    render(*img, 4, 3);
+    REQUIRE(capture.messages.size() == 1);
+
+    img->source = "";
+    render(*img, 4, 3);
+    REQUIRE(capture.messages.size() == 1);
+    img->source = valid.path.string();
+    REQUIRE(pixel(render(*img, 4, 3), 0, 0) == SK_ColorRED);
+    REQUIRE(*img->source_width == 4);
+    REQUIRE(*img->source_height == 3);
+    REQUIRE(capture.messages.size() == 1);
 }

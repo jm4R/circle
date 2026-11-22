@@ -1,4 +1,5 @@
 #include <circle/border_image.hpp>
+#include <circle/diagnostics.hpp>
 #include <private/gfx.hpp>
 
 #include <include/core/SkCanvas.h>
@@ -261,6 +262,8 @@ void border_image::load(gfx::context ctx)
     if (!impl_->ctx.surface)
     {
         impl_->needs_reload = false;
+        report_diagnostic({diagnostic_category::resources,
+                           "BorderImage: Cannot open: " + *source});
         return;
     }
 
@@ -268,6 +271,8 @@ void border_image::load(gfx::context ctx)
     if (!impl_->cached_snapshot)
     {
         impl_->needs_reload = false;
+        report_diagnostic({diagnostic_category::resources,
+                           "BorderImage: Cannot open: " + *source});
         return;
     }
     impl_->cached_source = source.get();
