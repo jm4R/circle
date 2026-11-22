@@ -270,6 +270,7 @@ item::item() : anchors{tracking_from(this)}, layer{*this}
     transform_origin.value_changed() += presentation_changed;
     visible.value_changed() += presentation_changed;
     enabled.value_changed() += presentation_changed;
+    enabled.value_changed() += [this] { notify_effective_enabled_changed(); };
     auto yield_when_unavailable = [this](bool available) {
         if (!available)
         {
@@ -913,6 +914,20 @@ void item::recalculate_children_rect()
     }
     children_width = max_w;
     children_height = max_h;
+}
+
+void item::notify_effective_enabled_changed()
+{
+    on_effective_enabled_changed();
+    cleanup_children();
+    for (auto& child : children_)
+    {
+        // A child disabled on its own keeps its effective state.
+        if (child && child->enabled)
+        {
+            child->notify_effective_enabled_changed();
+        }
+    }
 }
 
 void item::notify_theme_changed()

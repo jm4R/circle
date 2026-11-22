@@ -285,6 +285,10 @@ protected:
     // Propagated after entering a scene and when its theme changes.
     virtual void on_theme_changed() {}
 
+    // Called when this item's or an ancestor's enabled changes, so items that
+    // style themselves by effective enabled state can update.
+    virtual void on_effective_enabled_changed() {}
+
     // Scene-space cursor rectangle for the host IME while this item edits
     // text with focus.
     virtual std::optional<rect> input_method_area() const { return {}; }
@@ -371,6 +375,7 @@ private:
         std::vector<tracking_ptr<pointer_handler>>& handlers);
     void recalculate_children_rect();
     void notify_theme_changed();
+    void notify_effective_enabled_changed();
     void on_focus_requested(bool requested);
     item* enclosing_focus_scope();
     item* deepest_scoped_focus();

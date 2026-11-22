@@ -87,3 +87,21 @@ TEST_CASE("text field tracks hover as read-only state")
     move_to({20, 10});
     REQUIRE_FALSE(field->hovered);
 }
+
+TEST_CASE("text field follows the enabled state of its ancestors")
+{
+    auto panel = make_ptr<item>();
+    auto field = panel->add<text_field>();
+
+    panel->enabled = false;
+    REQUIRE(field->color == light_theme().foreground_disabled);
+    REQUIRE(field->placeholder_text_color == light_theme().foreground_disabled);
+
+    panel->enabled = true;
+    REQUIRE(field->color == light_theme().foreground);
+
+    field->enabled = false;
+    panel->enabled = false;
+    panel->enabled = true;
+    REQUIRE(field->color == light_theme().foreground_disabled);
+}

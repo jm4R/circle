@@ -52,13 +52,6 @@ text_control<Editor>::text_control(unit implicit_background_width,
     applied_theme_.pixel_size = *this->font.pixel_size;
 
     this->redraw_on(placeholder_text, placeholder_text_color);
-    this->enabled.value_changed() += [this] {
-        if (!effectively_enabled())
-        {
-            cancel_pointer_state();
-        }
-        apply_theme();
-    };
     this->active_focus.value_changed() += [this] { this->redraw(); };
     hover_enabled.value_changed() += [this](bool enabled_hover) {
         if (!enabled_hover)
@@ -156,6 +149,16 @@ void text_control<Editor>::apply_theme()
 template <typename Editor>
 void text_control<Editor>::on_theme_changed()
 {
+    apply_theme();
+}
+
+template <typename Editor>
+void text_control<Editor>::on_effective_enabled_changed()
+{
+    if (!effectively_enabled())
+    {
+        cancel_pointer_state();
+    }
     apply_theme();
 }
 
