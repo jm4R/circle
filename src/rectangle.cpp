@@ -54,12 +54,10 @@ void rectangle_impl::rebuild_gradient_shader(const circle::gradient& g,
 
 rectangle::rectangle() : impl_{std::make_unique<rectangle_impl>()}
 {
-    radius.value_changed().connect([this](unit v) {
-        radius_top_left = v;
-        radius_top_right = v;
-        radius_bottom_right = v;
-        radius_bottom_left = v;
-    });
+    radius_top_left = BIND_EQ(radius);
+    radius_top_right = BIND_EQ(radius);
+    radius_bottom_right = BIND_EQ(radius);
+    radius_bottom_left = BIND_EQ(radius);
     redraw_on(color, radius_top_left, radius_top_right, radius_bottom_right,
               radius_bottom_left, antialiasing, gradient, border_color,
               border_width, width, height);

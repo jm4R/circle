@@ -27,6 +27,7 @@ add_executable(circle-test
     flickable_test.cpp
     glow_test.cpp
     radial_gradient_test.cpp
+    rectangle_test.cpp
     grid_test.cpp
     image_loading_test.cpp
     grid_layout_test.cpp
