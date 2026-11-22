@@ -1,11 +1,11 @@
 #include <catch2/catch.hpp>
 
+#include "embedded_view_test_access.hpp"
 #include <circle/embedded_view.hpp>
 #include <circle/mouse_area.hpp>
 #include <circle/number_animation.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/text_edit.hpp>
-#include "embedded_view_test_access.hpp"
 
 #include <chrono>
 #include <memory>
@@ -109,10 +109,10 @@ TEST_CASE("Embedded views advance independent runtimes", "[embedded-view]")
     embedded_view second;
     property<unit> first_value{0};
     property<unit> second_value{0};
-    auto first_animation = first.invoke(
-        [&] { return make_ptr<number_animation>(first_value); });
-    auto second_animation = second.invoke(
-        [&] { return make_ptr<number_animation>(second_value); });
+    auto first_animation =
+        first.invoke([&] { return make_ptr<number_animation>(first_value); });
+    auto second_animation =
+        second.invoke([&] { return make_ptr<number_animation>(second_value); });
     first_animation->to = 10;
     second_animation->to = 20;
     first_animation->duration = 100;
@@ -254,4 +254,34 @@ TEST_CASE("Embedded services bridge cursor clipboard and IME",
     REQUIRE(view.handle_event(copy));
     REQUIRE(clipboard == "copy me");
     view.set_platform_services({});
+}
+
+TEST_CASE("Embedded view destruction restores only surviving runtimes",
+          "[embedded-view][runtime][lifetime]")
+{
+    REQUIRE(runtime::current() == nullptr);
+    {
+        embedded_view view;
+        auto content = view.make_content<rectangle>();
+        REQUIRE(runtime::current() != nullptr);
+    }
+    REQUIRE(runtime::current() == nullptr);
+
+    auto first = std::make_unique<embedded_view>();
+    auto second = std::make_unique<embedded_view>();
+    auto* second_runtime = second->invoke([] { return runtime::current(); });
+    first.reset();
+    REQUIRE(runtime::current() == second_runtime);
+    auto content = second->make_content<rectangle>();
+    REQUIRE(content);
+    content.reset();
+    second.reset();
+    REQUIRE(runtime::current() == nullptr);
+
+    runtime host;
+    {
+        embedded_view view;
+        auto content = view.make_content<rectangle>();
+    }
+    REQUIRE(runtime::current() == &host);
 }

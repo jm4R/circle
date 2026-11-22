@@ -1,11 +1,12 @@
 #include <circle/embedded_view.hpp>
 
-#include <circle/render_target.hpp>
 #include "private/current_opengl.hpp"
+#include <circle/render_target.hpp>
 
 #include <cmath>
 #include <deque>
 #include <mutex>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -26,17 +27,23 @@ public:
     void start_text_input(input_method_hints) override
     {
         if (services_.set_text_input_active)
+        {
             services_.set_text_input_active(true);
+        }
     }
     void stop_text_input() override
     {
         if (services_.set_text_input_active)
+        {
             services_.set_text_input_active(false);
+        }
     }
     void set_text_input_area(rect area) override
     {
         if (services_.set_input_method_area)
+        {
             services_.set_input_method_area(area);
+        }
     }
     void set_input_method_state(const input_method_state& state) override
     {
@@ -48,7 +55,9 @@ public:
     void set_cursor(const char* name) override
     {
         if (services_.set_cursor)
+        {
             services_.set_cursor(name);
+        }
     }
     std::string clipboard_text() const override
     {
@@ -58,12 +67,13 @@ public:
     void set_clipboard_text(const std::string& value) override
     {
         if (services_.write_clipboard)
+        {
             services_.write_clipboard(value);
+        }
     }
 
 private:
     embedded_platform_services& services_;
-
 };
 
 struct CIRCLE_PRIVATE_IMPL embedded_view::impl
@@ -100,7 +110,11 @@ embedded_view::~embedded_view()
         impl_->posted_events.clear();
     }
     impl_->services = {};
-    runtime_activation activation{impl_->owner};
+    std::optional<runtime_activation> activation;
+    if (runtime::current() != &impl_->owner)
+    {
+        activation.emplace(impl_->owner);
+    }
     impl_.reset();
 }
 
@@ -120,7 +134,9 @@ void embedded_view::set_size(int logical_width, int logical_height,
 {
     if (logical_width < 0 || logical_height < 0 ||
         !std::isfinite(device_pixel_ratio) || device_pixel_ratio <= 0)
+    {
         throw std::invalid_argument("embedded_view: invalid size or DPR");
+    }
     runtime_activation activation{impl_->owner};
     impl_->view.width = static_cast<unit>(logical_width);
     impl_->view.height = static_cast<unit>(logical_height);
@@ -136,7 +152,9 @@ void embedded_view::update(std::chrono::nanoseconds elapsed)
     }
     runtime_activation activation{impl_->owner};
     for (auto& value : posted)
+    {
         impl_->view.send_event(value);
+    }
     impl_->owner.advance(elapsed);
 }
 
@@ -147,8 +165,7 @@ render_result embedded_view::render(render_options options)
     {
         const auto framebuffer = impl_->opengl->framebuffer(
             static_cast<int>(*impl_->view.width),
-            static_cast<int>(*impl_->view.height),
-            impl_->device_pixel_ratio);
+            static_cast<int>(*impl_->view.height), impl_->device_pixel_ratio);
         if (auto* target =
                 dynamic_cast<external_opengl_target*>(impl_->target.get()))
         {
@@ -161,14 +178,20 @@ render_result embedded_view::render(render_options options)
                 current.stencil_bits != framebuffer.stencil_bits ||
                 current.format != framebuffer.format ||
                 current.origin != framebuffer.origin)
+            {
                 target->set_framebuffer(framebuffer);
+            }
         }
         else
+        {
             impl_->target = std::make_unique<external_opengl_target>(
                 impl_->opengl->device(), framebuffer);
+        }
     }
     if (!impl_->target)
+    {
         return render_result::target_unavailable;
+    }
     return impl_->view.render(*impl_->target, options);
 }
 
@@ -250,13 +273,14 @@ bool embedded_view::post_event(event value)
     std::lock_guard<std::mutex> lock{impl_->posted_mutex};
     if (!impl_->accepting_posted_events ||
         impl_->posted_events.size() >= impl_->options.posted_event_capacity)
+    {
         return false;
+    }
     impl_->posted_events.push_back(std::move(value));
     return true;
 }
 
-void embedded_view::set_platform_services(
-    embedded_platform_services services)
+void embedded_view::set_platform_services(embedded_platform_services services)
 {
     impl_->owner.require_owner_thread();
     impl_->services = std::move(services);
@@ -291,10 +315,14 @@ property<circle::theme>& embedded_view::theme()
 void embedded_view::abandon_context() noexcept
 {
     if (!impl_)
+    {
         return;
+    }
     impl_->target.reset();
     if (impl_->opengl)
+    {
         impl_->opengl->abandon();
+    }
     impl_->opengl.reset();
 }
 
