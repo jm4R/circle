@@ -115,7 +115,7 @@ TEST_CASE("scroll_area sizes its bars from automatically measured content")
     content->width = 150;
     content->height = 400;
 
-    REQUIRE(area->content_height == 0);
+    REQUIRE(area->content_height == 400);
     REQUIRE(area->vertical_scroll_bar()->size == Approx(0.25f));
     REQUIRE(area->horizontal_scroll_bar()->size == 1.0f);
 
