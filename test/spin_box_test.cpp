@@ -99,3 +99,35 @@ TEST_CASE("spin box step symbols do not depend on font glyphs")
     REQUIRE(value.increase_button()->text->empty());
     REQUIRE(value.decrease_button()->text->empty());
 }
+
+TEST_CASE("spin box follows descending ranges when stepping and wrapping")
+{
+    spin_box value;
+    value.from = 100;
+    value.to = 0;
+    value.step_size = 10;
+    value.value = 100;
+
+    REQUIRE(value.increase_button()->enabled);
+    REQUIRE_FALSE(value.decrease_button()->enabled);
+    value.increase();
+    REQUIRE(value.value == 90);
+    value.decrease();
+    REQUIRE(value.value == 100);
+
+    value.value = 0;
+    REQUIRE_FALSE(value.increase_button()->enabled);
+    REQUIRE(value.decrease_button()->enabled);
+    value.wrap = true;
+    REQUIRE(value.increase_button()->enabled);
+    value.increase();
+    REQUIRE(value.value == 100);
+    value.decrease();
+    REQUIRE(value.value == 0);
+
+    value.from = 0;
+    value.to = 100;
+    value.value = 0;
+    value.increase();
+    REQUIRE(value.value == 10);
+}

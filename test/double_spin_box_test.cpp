@@ -102,3 +102,36 @@ TEST_CASE("double spin box step symbols do not depend on font glyphs")
     REQUIRE(value.increase_button()->text->empty());
     REQUIRE(value.decrease_button()->text->empty());
 }
+
+TEST_CASE(
+    "double spin box follows descending ranges when stepping and wrapping")
+{
+    double_spin_box value;
+    value.from = 1.0;
+    value.to = 0.0;
+    value.step_size = 0.25;
+    value.value = 1.0;
+
+    REQUIRE(value.increase_button()->enabled);
+    REQUIRE_FALSE(value.decrease_button()->enabled);
+    value.increase();
+    REQUIRE(value.value == Approx(0.75));
+    value.decrease();
+    REQUIRE(value.value == Approx(1.0));
+
+    value.value = 0.0;
+    REQUIRE_FALSE(value.increase_button()->enabled);
+    REQUIRE(value.decrease_button()->enabled);
+    value.wrap = true;
+    REQUIRE(value.increase_button()->enabled);
+    value.increase();
+    REQUIRE(value.value == Approx(1.0));
+    value.decrease();
+    REQUIRE(value.value == Approx(0.0));
+
+    value.from = 0.0;
+    value.to = 1.0;
+    value.value = 0.0;
+    value.increase();
+    REQUIRE(value.value == Approx(0.25));
+}

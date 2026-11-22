@@ -18,7 +18,9 @@ double_spin_box::double_spin_box()
     step_size.value_changed().connect([this] { refresh_children(); });
     value.value_changed().connect([this] {
         if (!updating_)
+        {
             normalize_value();
+        }
         update_text();
         refresh_children();
     });
@@ -34,8 +36,8 @@ double_spin_box::double_spin_box()
 
 void double_spin_box::step(bool increase)
 {
-    const double magnitude = std::abs(*step_size);
-    set_user_value(*value + (increase ? magnitude : -magnitude));
+    const double directed_step = *from > *to ? -*step_size : *step_size;
+    set_user_value(*value + (increase ? directed_step : -directed_step));
 }
 
 void double_spin_box::set_user_value(double candidate)
@@ -45,16 +47,22 @@ void double_spin_box::set_user_value(double candidate)
     if (wrap)
     {
         if (candidate > upper)
+        {
             candidate = lower;
+        }
         else if (candidate < lower)
+        {
             candidate = upper;
+        }
     }
     candidate = std::clamp(candidate, lower, upper);
     const int precision = std::clamp(*decimals, 0, 12);
     const double factor = std::pow(10.0, precision);
     candidate = std::round(candidate * factor) / factor;
     if (candidate == *value)
+    {
         return;
+    }
     updating_ = true;
     value = candidate;
     updating_ = false;
@@ -64,7 +72,9 @@ void double_spin_box::set_user_value(double candidate)
 void double_spin_box::normalize_value()
 {
     if (updating_)
+    {
         return;
+    }
     const double lower = std::min(*from, *to);
     const double upper = std::max(*from, *to);
     const int precision = std::clamp(*decimals, 0, 12);
@@ -109,9 +119,8 @@ void double_spin_box::update_text()
 
 void double_spin_box::refresh_children()
 {
-    const double lower = std::min(*from, *to);
-    const double upper = std::max(*from, *to);
-    update_step_controls(*value > lower, *value < upper);
+    update_step_controls(*from < *to ? *value > *from : *value < *from,
+                         *from < *to ? *value < *to : *value > *to);
 }
 
 } // namespace circle

@@ -16,7 +16,9 @@ spin_box::spin_box()
     step_size.value_changed().connect([this] { refresh_children(); });
     value.value_changed().connect([this] {
         if (!updating_)
+        {
             normalize_value();
+        }
         update_text();
         refresh_children();
     });
@@ -28,9 +30,9 @@ spin_box::spin_box()
 
 void spin_box::step(bool increase)
 {
-    const long long magnitude =
-        *step_size < 0 ? -static_cast<long long>(*step_size) : *step_size;
-    const long long delta = increase ? magnitude : -magnitude;
+    const long long directed_step =
+        *from > *to ? -static_cast<long long>(*step_size) : *step_size;
+    const long long delta = increase ? directed_step : -directed_step;
     set_user_value(static_cast<long long>(*value) + delta);
 }
 
@@ -41,13 +43,19 @@ void spin_box::set_user_value(long long candidate)
     if (wrap)
     {
         if (candidate > upper)
+        {
             candidate = lower;
+        }
         else if (candidate < lower)
+        {
             candidate = upper;
+        }
     }
     candidate = std::clamp(candidate, lower, upper);
     if (candidate == *value)
+    {
         return;
+    }
     updating_ = true;
     value = static_cast<int>(candidate);
     updating_ = false;
@@ -57,7 +65,9 @@ void spin_box::set_user_value(long long candidate)
 void spin_box::normalize_value()
 {
     if (updating_)
+    {
         return;
+    }
     const int lower = std::min(*from, *to);
     const int upper = std::max(*from, *to);
     const int normalized = std::clamp(*value, lower, upper);
@@ -96,9 +106,8 @@ void spin_box::update_text()
 
 void spin_box::refresh_children()
 {
-    const int lower = std::min(*from, *to);
-    const int upper = std::max(*from, *to);
-    update_step_controls(*value > lower, *value < upper);
+    update_step_controls(*from < *to ? *value > *from : *value < *from,
+                         *from < *to ? *value < *to : *value > *to);
 }
 
 } // namespace circle
