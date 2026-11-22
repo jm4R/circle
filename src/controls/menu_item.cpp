@@ -21,14 +21,14 @@ void menu_item::update_implicit_size()
 {
     const auto palette = resolved_theme();
     const unit text_width =
-        detail::text_width_hint(label_text(), palette.control_font_size);
+        detail::measure_text_width(label_text(), palette.control_font_size);
     // Matches draw(): check indicator, label, a gap and the shortcut.
     const unit indicator_width = palette.horizontal_padding + 12;
     const unit shortcut_width =
-        shortcut->empty()
-            ? unit{0}
-            : palette.horizontal_padding * 2 +
-                  detail::text_width_hint(*shortcut, palette.control_font_size);
+        shortcut->empty() ? unit{0}
+                          : palette.horizontal_padding * 2 +
+                                detail::measure_text_width(
+                                    *shortcut, palette.control_font_size);
     implicit_width =
         std::max(unit{120}, indicator_width + palette.horizontal_padding * 2 +
                                 text_width + shortcut_width);

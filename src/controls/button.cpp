@@ -15,10 +15,10 @@ button::button()
 void button::update_implicit_size()
 {
     const auto palette = resolved_theme();
-    implicit_width =
-        std::max(unit{72}, detail::text_width_hint(label_text(),
-                                                   palette.control_font_size) +
-                               palette.horizontal_padding * 2);
+    implicit_width = std::max(
+        unit{72},
+        detail::measure_text_width(label_text(), palette.control_font_size) +
+            palette.horizontal_padding * 2);
     implicit_height = palette.control_height;
 }
 

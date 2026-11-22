@@ -135,8 +135,21 @@ void draw_right_text(gfx::context ctx, const std::string& text, color ink,
     draw_text(ctx, text, ink, pixel_size, right, y, 0, height, 1.0f, {});
 }
 
-unit text_width_hint(const std::string& text, int pixel_size)
+unit measure_text_width(const std::string& text, int pixel_size)
 {
+    // The same font draw_text() paints with, so implicit sizes fit the text.
+    if (auto* services = runtime::current())
+    {
+        circle::font descriptor;
+        descriptor.pixel_size = pixel_size;
+        auto font_context = services->fonts().get(descriptor);
+        if (font_context.typeface)
+        {
+            SkFont font(sk_ref_sp(font_context.typeface), font_context.size);
+            return font.measureText(text.data(), text.size(),
+                                    SkTextEncoding::kUTF8);
+        }
+    }
     return static_cast<unit>(text.size()) * static_cast<unit>(pixel_size) *
            0.58f;
 }

@@ -250,7 +250,7 @@ void tool_tip::update_implicit_size()
 {
     const auto palette = resolved_theme();
     implicit_width = std::max(
-        unit{32}, detail::text_width_hint(*text, palette.control_font_size) +
+        unit{32}, detail::measure_text_width(*text, palette.control_font_size) +
                       palette.horizontal_padding * 2);
     implicit_height = palette.small_control_height + 4;
 }

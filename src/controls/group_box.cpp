@@ -25,9 +25,10 @@ group_box::group_box() : content_item{make_ptr<item>()}
 void group_box::update_implicit_size()
 {
     const auto palette = resolved_theme();
-    implicit_width = std::max(
-        unit{160}, detail::text_width_hint(*title, palette.control_font_size) +
-                       palette.horizontal_padding * 2);
+    implicit_width =
+        std::max(unit{160},
+                 detail::measure_text_width(*title, palette.control_font_size) +
+                     palette.horizontal_padding * 2);
     implicit_height = 120;
 }
 

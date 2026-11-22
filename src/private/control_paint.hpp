@@ -39,6 +39,7 @@ void draw_left_text(gfx::context ctx, const std::string& text, color ink,
 // Ends the text at `right`, measured with the real font.
 void draw_right_text(gfx::context ctx, const std::string& text, color ink,
                      int pixel_size, float right, float y, float height);
-unit text_width_hint(const std::string& text, int pixel_size);
+// Width of text in the control font; estimated without a runtime.
+unit measure_text_width(const std::string& text, int pixel_size);
 
 } // namespace circle::detail

@@ -311,3 +311,19 @@ TEST_CASE("check box check_state mirrors checked and cycles when tristate")
     REQUIRE(box->check_state == check_state::unchecked);
     REQUIRE(toggles == 4);
 }
+
+TEST_CASE("Control implicit widths follow real text metrics")
+{
+    runtime host_runtime;
+    button wide;
+    wide.text = "WWWWWWWW";
+    button narrow;
+    narrow.text = "iiiiiiii";
+    REQUIRE(*wide.implicit_width > *narrow.implicit_width + 40);
+
+    check_box wide_box;
+    wide_box.text = "WWWWWWWW";
+    check_box narrow_box;
+    narrow_box.text = "iiiiiiii";
+    REQUIRE(*wide_box.implicit_width > *narrow_box.implicit_width + 40);
+}

@@ -89,7 +89,7 @@ void check_box::update_implicit_size()
     const auto palette = resolved_theme();
     implicit_width =
         palette.indicator_size + palette.item_spacing +
-        detail::text_width_hint(label_text(), palette.control_font_size);
+        detail::measure_text_width(label_text(), palette.control_font_size);
     implicit_height = std::max(palette.small_control_height,
                                palette.indicator_size);
 }

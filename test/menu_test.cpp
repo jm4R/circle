@@ -97,24 +97,24 @@ TEST_CASE("tool tip show uses QML timeout semantics")
 TEST_CASE("Menu item right-aligns its shortcut and reserves room for it")
 {
     runtime host_runtime;
-    scene view{200, 32};
+    scene view{300, 32};
     auto entry = view.content_item->add<menu_item>();
-    entry->text = "Cut";
+    entry->text = "Duplicate the selection";
     const unit without_shortcut = *entry->implicit_width;
     entry->shortcut = "Ctrl+X";
     const auto palette = light_theme();
     REQUIRE(*entry->implicit_width >=
             without_shortcut + 2 * palette.horizontal_padding);
-    entry->width = 200;
+    entry->width = 300;
     entry->height = 32;
 
-    raster_target target{200, 32, 1};
+    raster_target target{300, 32, 1};
     REQUIRE(view.render(target, {render_background::transparent}) ==
             render_result::rendered);
     int rightmost = -1;
     for (int y = 0; y < 32; ++y)
     {
-        for (int x = 0; x < 200; ++x)
+        for (int x = 0; x < 300; ++x)
         {
             const auto* pixel =
                 static_cast<const std::uint8_t*>(target.pixels()) +
@@ -125,7 +125,7 @@ TEST_CASE("Menu item right-aligns its shortcut and reserves room for it")
             }
         }
     }
-    const int right_edge = 200 - static_cast<int>(palette.horizontal_padding);
+    const int right_edge = 300 - static_cast<int>(palette.horizontal_padding);
     REQUIRE(rightmost <= right_edge);
     REQUIRE(rightmost >= right_edge - 3);
 }

@@ -262,8 +262,8 @@ void combo_box::update_implicit_size()
     unit widest = 0;
     for (const auto& entry : *model)
     {
-        widest = std::max(
-            widest, detail::text_width_hint(entry, palette.control_font_size));
+        widest = std::max(widest, detail::measure_text_width(
+                                      entry, palette.control_font_size));
     }
     implicit_width =
         std::max(unit{120}, widest + palette.horizontal_padding * 2 + 18);
