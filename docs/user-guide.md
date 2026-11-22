@@ -438,8 +438,8 @@ Loading is synchronous, not background I/O.
 ### Text and editing
 
 `text::text` is the content property; `value` refers to that same property.
-Display text supports alignment, wrap/elide, font fitting/minimum sizes, style
-colors and capitalization. Fit keeps an already-fitting requested font size.
+Display text supports alignment, wrapping, font fitting/minimum sizes, style
+colors and capitalization; elide is not implemented yet. Fit keeps an already-fitting requested font size.
 
 On native platforms Text, TextInput and TextEdit shape text with HarfBuzz:
 kerning, ligatures and complex scripts such as Arabic or Devanagari render
