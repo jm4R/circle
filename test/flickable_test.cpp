@@ -1,4 +1,5 @@
 #include <circle/flickable.hpp>
+#include <circle/mouse_area.hpp>
 
 #include <circle/event.hpp>
 #include <circle/runtime.hpp>
@@ -234,4 +235,32 @@ TEST_CASE("Flickable flicks with deceleration after a fast drag")
     host.advance(std::chrono::milliseconds{500});
     REQUIRE(*area->content_y == stopped);
     REQUIRE_FALSE(*area->moving);
+}
+
+TEST_CASE("Flickable scrolls under a mouse_area without a wheel handler")
+{
+    runtime host;
+    scene view{200, 200};
+    auto area = view.content_item->add<flickable>();
+    area->width = 200;
+    area->height = 200;
+    area->content_height = 1000;
+    auto clickable = area->add<mouse_area>();
+    clickable->width = 200;
+    clickable->height = 1000;
+
+    wheel_event wheel;
+    wheel.position = {100, 100};
+    wheel.angle_delta = {0, -1};
+    view.send_wheel_event(wheel);
+    REQUIRE(wheel.accepted);
+    REQUIRE(*area->content_y == Approx(40));
+
+    int handled = 0;
+    clickable->wheel += [&](wheel_event&) { ++handled; };
+    wheel.accepted = false;
+    view.send_wheel_event(wheel);
+    REQUIRE(handled == 1);
+    REQUIRE(wheel.accepted);
+    REQUIRE(*area->content_y == Approx(40));
 }

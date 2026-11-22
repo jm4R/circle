@@ -64,7 +64,9 @@ public: /*properties*/
     detail::connected_signal<mouse_event&> press_and_hold;
     detail::connected_signal<mouse_event&> double_clicked;
     signal<mouse_event&> position_changed;
-    signal<wheel_event&> wheel;
+    // As in QML, an unconnected wheel signal leaves the event to the items
+    // below, so a mouse_area inside a flickable does not block scrolling.
+    detail::connected_signal<wheel_event&> wheel;
     signal<> canceled;
     signal<> entered;
     signal<> exited;

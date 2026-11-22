@@ -555,7 +555,8 @@ Wayland title-bar movement uses an SDL hit-test installed before the press,
 because only SDL has the required compositor serial.
 
 Keys route from the focused item toward ancestors; wheel stops at the first
-accepting item. A handler grab also marks neutral input accepted. Input-method
+accepting item (a mouse_area accepts it only while its wheel signal is
+connected, as in QML). A handler grab also marks neutral input accepted. Input-method
 preedit is separate from committed UTF-8 text. After polish, presentation frames
 update the focused item's input_method_area only when changed; snapshots/captures
 must not call host IME services.

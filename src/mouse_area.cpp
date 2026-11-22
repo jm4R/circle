@@ -160,6 +160,10 @@ void mouse_area::on_event(event& ev)
 
     if (ev.type == event_type::wheel)
     {
+        if (!wheel.connected())
+        {
+            return;
+        }
         auto value = ev.wheel;
         const auto local = map_to_local(value.position.x, value.position.y);
         value.position = {local.first, local.second};
