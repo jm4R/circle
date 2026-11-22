@@ -36,6 +36,9 @@ void draw_centered_text(gfx::context ctx, const std::string& text, color ink,
 void draw_left_text(gfx::context ctx, const std::string& text, color ink,
                     int pixel_size, float x, float y, float height,
                     text_underline underline = {});
+// Ends the text at `right`, measured with the real font.
+void draw_right_text(gfx::context ctx, const std::string& text, color ink,
+                     int pixel_size, float right, float y, float height);
 unit text_width_hint(const std::string& text, int pixel_size);
 
 } // namespace circle::detail

@@ -1,5 +1,11 @@
 #include <circle/controls/menu.hpp>
 #include <circle/controls/tool_tip.hpp>
+#include <circle/render_target.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
+
+#include <algorithm>
+#include <cstdint>
 
 #include <catch2/catch.hpp>
 
@@ -86,4 +92,40 @@ TEST_CASE("tool tip show uses QML timeout semantics")
     REQUIRE(tip.opened);
     REQUIRE(tip.x == Approx(12.0f));
     REQUIRE(tip.y == Approx(34.0f));
+}
+
+TEST_CASE("Menu item right-aligns its shortcut and reserves room for it")
+{
+    runtime host_runtime;
+    scene view{200, 32};
+    auto entry = view.content_item->add<menu_item>();
+    entry->text = "Cut";
+    const unit without_shortcut = *entry->implicit_width;
+    entry->shortcut = "Ctrl+X";
+    const auto palette = light_theme();
+    REQUIRE(*entry->implicit_width >=
+            without_shortcut + 2 * palette.horizontal_padding);
+    entry->width = 200;
+    entry->height = 32;
+
+    raster_target target{200, 32, 1};
+    REQUIRE(view.render(target, {render_background::transparent}) ==
+            render_result::rendered);
+    int rightmost = -1;
+    for (int y = 0; y < 32; ++y)
+    {
+        for (int x = 0; x < 200; ++x)
+        {
+            const auto* pixel =
+                static_cast<const std::uint8_t*>(target.pixels()) +
+                y * target.row_bytes() + x * 4;
+            if (pixel[3] > 0)
+            {
+                rightmost = std::max(rightmost, x);
+            }
+        }
+    }
+    const int right_edge = 200 - static_cast<int>(palette.horizontal_padding);
+    REQUIRE(rightmost <= right_edge);
+    REQUIRE(rightmost >= right_edge - 3);
 }

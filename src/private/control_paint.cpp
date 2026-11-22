@@ -31,7 +31,7 @@ SkColor sk_color(color c, float opacity)
 
 void draw_text(gfx::context ctx, const std::string& value, color ink,
                int pixel_size, float x, float y, float width, float height,
-               bool centered, text_underline underline)
+               float alignment, text_underline underline)
 {
     if (!ctx.canvas || !ctx.runtime_service || value.empty())
         return;
@@ -47,7 +47,7 @@ void draw_text(gfx::context ctx, const std::string& value, color ink,
     font.getMetrics(&metrics);
     const float text_width =
         font.measureText(value.data(), value.size(), SkTextEncoding::kUTF8);
-    const float left = centered ? x + (width - text_width) * 0.5f : x;
+    const float left = x + (width - text_width) * alignment;
     const auto layout = center_text_vertically(
         metrics.fAscent, metrics.fDescent, y, height);
 
@@ -119,14 +119,20 @@ void draw_centered_text(gfx::context ctx, const std::string& text, color ink,
                         int pixel_size, float x, float y, float width,
                         float height, text_underline underline)
 {
-    draw_text(ctx, text, ink, pixel_size, x, y, width, height, true, underline);
+    draw_text(ctx, text, ink, pixel_size, x, y, width, height, 0.5f, underline);
 }
 
 void draw_left_text(gfx::context ctx, const std::string& text, color ink,
                     int pixel_size, float x, float y, float height,
                     text_underline underline)
 {
-    draw_text(ctx, text, ink, pixel_size, x, y, 0, height, false, underline);
+    draw_text(ctx, text, ink, pixel_size, x, y, 0, height, 0.0f, underline);
+}
+
+void draw_right_text(gfx::context ctx, const std::string& text, color ink,
+                     int pixel_size, float right, float y, float height)
+{
+    draw_text(ctx, text, ink, pixel_size, right, y, 0, height, 1.0f, {});
 }
 
 unit text_width_hint(const std::string& text, int pixel_size)

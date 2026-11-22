@@ -22,12 +22,16 @@ void menu_item::update_implicit_size()
     const auto palette = resolved_theme();
     const unit text_width =
         detail::text_width_hint(label_text(), palette.control_font_size);
-    const unit shortcut_width = shortcut->empty()
-        ? unit{0}
-        : detail::text_width_hint(*shortcut, palette.control_font_size) +
-              palette.horizontal_padding;
-    implicit_width = std::max(unit{120}, text_width + shortcut_width +
-                                            palette.horizontal_padding * 3);
+    // Matches draw(): check indicator, label, a gap and the shortcut.
+    const unit indicator_width = palette.horizontal_padding + 12;
+    const unit shortcut_width =
+        shortcut->empty()
+            ? unit{0}
+            : palette.horizontal_padding * 2 +
+                  detail::text_width_hint(*shortcut, palette.control_font_size);
+    implicit_width =
+        std::max(unit{120}, indicator_width + palette.horizontal_padding * 2 +
+                                text_width + shortcut_width);
     implicit_height = palette.popup_item_height;
 }
 
@@ -58,13 +62,9 @@ void menu_item::draw(gfx::context ctx)
                                                   mnemonic_range().second});
     if (!shortcut->empty())
     {
-        const unit shortcut_width =
-            detail::text_width_hint(*shortcut, palette.control_font_size);
-        detail::draw_left_text(ctx, *shortcut, palette.foreground_muted,
-                               palette.control_font_size,
-                               *width - palette.horizontal_padding -
-                                   shortcut_width,
-                               0, *height);
+        detail::draw_right_text(
+            ctx, *shortcut, palette.foreground_muted, palette.control_font_size,
+            *width - palette.horizontal_padding, 0, *height);
     }
 }
 
