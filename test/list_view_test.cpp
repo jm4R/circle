@@ -358,3 +358,14 @@ TEST_CASE("ListView keyboard navigation scrolls the current row into view")
     view->clear_highlight();
     REQUIRE_FALSE(highlight);
 }
+
+TEST_CASE("list_view visibility can be assigned and bound like any item")
+{
+    runtime host_runtime;
+    auto view = make_ptr<list_view<int>>();
+    property<bool> shown{true};
+    view->visible = BIND_EQ(shown);
+    shown = false;
+    REQUIRE_FALSE(*view->visible);
+    view->position_view_at_index(0, list_view_base::ensure_visible);
+}

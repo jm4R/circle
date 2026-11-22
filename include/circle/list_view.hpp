@@ -32,12 +32,14 @@ public:
         horizontal
     };
 
+    // QML ListView.PositionMode. Visible is named ensure_visible (as Qt's
+    // EnsureVisible scroll hint) so it does not hide item::visible.
     enum position_mode_t
     {
         beginning,
         center,
         end,
-        visible,
+        ensure_visible,
         contain
     };
 

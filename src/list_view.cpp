@@ -143,7 +143,7 @@ void list_view_base::position_view_at_index(int index, position_mode_t mode)
     case end:
         target = finish - viewport;
         break;
-    case visible:
+    case ensure_visible:
         if (finish > scroll && start < scroll + viewport)
         {
             return;
