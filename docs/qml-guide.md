@@ -102,7 +102,7 @@ StackView intentionally has its own owned-page lifecycle, not a Container base.
 - Positioners arrange own-sized children; layouts negotiate size. Do not mix
   anchors with layout-managed geometry. Non-fill children keep preferred size
   even when they overflow a smaller cell.
-- Image tiling stays within item bounds; crop/pad can overflow unless clip is set.
+- Image tiling, crop and pad stay within item bounds, as in Qt Quick.
   Image smooth sampling matches the QML default; mipmap remains unavailable.
   Loading is synchronous.
 - Opacity zero preserves input. Non-layered overlapping children receive opacity

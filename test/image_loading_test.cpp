@@ -1,7 +1,9 @@
 #include <circle/diagnostics.hpp>
 #include <circle/image.hpp>
 #include <circle/image_cache.hpp>
+#include <circle/render_target.hpp>
 #include <circle/runtime.hpp>
+#include <circle/scene.hpp>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkImage.h>
@@ -160,4 +162,28 @@ TEST_CASE("Failed, replaced and destroyed image loads stay contained")
 
     picture->source = std::string{};
     REQUIRE(*picture->status == image::null);
+}
+
+TEST_CASE("PreserveAspectCrop images crop to their bounds without clip")
+{
+    runtime host;
+    temporary_png file{20, 10};
+    scene view{30, 10};
+    auto picture = view.content_item->add<image>();
+    picture->x = 10;
+    picture->width = 10;
+    picture->height = 10;
+    picture->fill_mode = image::preserve_aspect_crop;
+    picture->source = file.path.string();
+
+    raster_target target{30, 10, 1};
+    REQUIRE(view.render(target, {render_background::transparent}) ==
+            render_result::rendered);
+    const auto alpha_at = [&](int x) {
+        return static_cast<const std::uint8_t*>(
+            target.pixels())[5 * target.row_bytes() + x * 4 + 3];
+    };
+    REQUIRE(alpha_at(15) == 0xff);
+    REQUIRE(alpha_at(6) == 0);
+    REQUIRE(alpha_at(24) == 0);
 }

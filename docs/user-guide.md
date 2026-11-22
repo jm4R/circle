@@ -429,8 +429,7 @@ through the runtime's bounded `runtime::images()` cache (64 MiB by default;
 `set_capacity()`, `clear()`, `remove(source)`); set `cache = false` to bypass it.
 Fill modes are stretch, preserve_aspect_fit, preserve_aspect_crop, tile,
 tile_vertically, tile_horizontally and pad; horizontal/vertical alignment select
-placement. Tiling stays within the item rectangle; crop/pad may overflow unless
-the item's clip property is enabled. The smooth property defaults to true and
+placement. Tiling, crop and pad stay within the item rectangle. The smooth property defaults to true and
 selects linear sampling; false selects nearest-neighbor sampling.
 BorderImage is nine-slice with independent stretch/repeat/round axes.
 Loading is synchronous, not background I/O.

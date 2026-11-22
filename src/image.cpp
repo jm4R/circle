@@ -166,6 +166,13 @@ void image::draw(gfx::context ctx)
         return;
     }
 
+    // As in Qt Quick, crop and pad stay within the item even without clip.
+    const bool crop = fill_mode == preserve_aspect_crop || fill_mode == pad;
+    SkAutoCanvasRestore restore(ctx.canvas, crop);
+    if (crop)
+    {
+        ctx.canvas->clipRect(SkRect::MakeWH(*width, *height));
+    }
     ctx.canvas->drawImageRect(img.get(), srcRect, dstRect, sampling, &paint,
                               SkCanvas::kStrict_SrcRectConstraint);
 }
