@@ -67,3 +67,29 @@ TEST_CASE("tab bar repairs invalid indices")
     bar.current_index = -4;
     REQUIRE(bar.current_index == 0);
 }
+
+TEST_CASE("tab bar shares its width equally and keeps explicit tab widths")
+{
+    tab_bar bar;
+    bar.spacing = 0;
+    auto first = bar.add_tab("A");
+    auto second = bar.add_tab("A much longer tab");
+    auto third = bar.add_tab("C");
+    REQUIRE(*bar.implicit_width ==
+            Approx(*first->implicit_width + *second->implicit_width +
+                   *third->implicit_width));
+
+    bar.width = 300;
+    REQUIRE(*first->width == Approx(100));
+    REQUIRE(*second->width == Approx(100));
+    REQUIRE(*third->x == Approx(200));
+
+    first->width = 60;
+    REQUIRE(*first->width == Approx(60));
+    REQUIRE(*second->width == Approx(120));
+    REQUIRE(*third->x == Approx(180));
+
+    bar.add_tab("D");
+    REQUIRE(*first->width == Approx(60));
+    REQUIRE(*second->width == Approx(80));
+}

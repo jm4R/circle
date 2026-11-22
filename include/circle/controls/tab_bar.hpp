@@ -5,6 +5,7 @@
 #include <circle/controls/container.hpp>
 #include <circle/controls/tab_button.hpp>
 
+#include <map>
 #include <string>
 
 namespace circle {
@@ -53,6 +54,8 @@ private:
     tracking_ptr<item> indicator_;
     behavior* indicator_behavior_{};
     bool indicator_initialized_{};
+    bool arranging_{};
+    std::map<const item*, unit> assigned_widths_;
 };
 
 } // namespace circle

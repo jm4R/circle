@@ -54,6 +54,7 @@ tab_bar::tab_bar()
         update_indicator();
     });
     spacing.value_changed().connect([this] { relayout(); });
+    width.value_changed().connect([this] { relayout(); });
     key_pressed.connect([this](key_event& ev) {
         if (!effectively_enabled())
             return;
@@ -99,6 +100,17 @@ void tab_bar::content_added(item& content)
                 }
             });
     }
+    content.width.value_changed().connect(
+        [self = item::tracking_from(this), added]() mutable {
+            if (self && added)
+            {
+                auto* bar = static_cast<tab_bar*>(self.get());
+                if (!bar->arranging_ && bar->index_of(added.get()) >= 0)
+                {
+                    bar->relayout();
+                }
+            }
+        });
     content.implicit_width.value_changed().connect(
         [self = item::tracking_from(this), added]() mutable {
             if (self && added)
@@ -131,27 +143,65 @@ void tab_bar::synchronize_tabs()
 
 void tab_bar::relayout()
 {
+    if (arranging_)
+    {
+        return;
+    }
+    arranging_ = true;
     const auto palette = resolved_theme();
-    unit next_x = 0;
-    unit tallest = palette.control_height;
+    // Like QQuickTabBar: tabs keep an explicit width, the others share the
+    // remaining width equally. Property provenance is not exposed, so a width
+    // differing from the one assigned here (or from the implicit width before
+    // any assignment) counts as explicit.
+    std::vector<std::pair<item_ptr, bool>> tabs;
+    unit reserved{};
+    unit natural{};
+    int resizable{};
     for (int i = 0; i < *count; ++i)
     {
         auto tab = item_at(i);
         if (!tab)
             continue;
+        const auto assigned = assigned_widths_.find(tab.get());
+        const bool explicit_width = assigned != assigned_widths_.end()
+                                        ? *tab->width != assigned->second
+                                        : *tab->width != *tab->implicit_width;
+        if (explicit_width)
+        {
+            reserved += *tab->width;
+        }
+        else
+        {
+            natural += *tab->implicit_width;
+            ++resizable;
+        }
+        tabs.emplace_back(tab, explicit_width);
+    }
+    const unit spacing_total =
+        tabs.empty() ? unit{0} : *spacing * static_cast<unit>(tabs.size() - 1);
+    implicit_width = natural + reserved + spacing_total;
+    implicit_height = palette.control_height;
+
+    const unit shared =
+        resizable > 0 ? std::max(unit{0}, (*width - reserved - spacing_total) /
+                                              static_cast<unit>(resizable))
+                      : unit{0};
+    std::map<const item*, unit> assigned_now;
+    unit next_x = 0;
+    for (auto& [tab, explicit_width] : tabs)
+    {
         tab->x = next_x;
         tab->y = 0;
-        tab->width = *tab->implicit_width;
+        if (!explicit_width)
+        {
+            tab->width = shared;
+            assigned_now[tab.get()] = shared;
+        }
         tab->height = palette.control_height;
         next_x += *tab->width + *spacing;
-        tallest = std::max(tallest, *tab->height);
     }
-    if (*count > 0)
-    {
-        next_x -= *spacing;
-    }
-    implicit_width = std::max(unit{0}, next_x);
-    implicit_height = tallest;
+    assigned_widths_ = std::move(assigned_now);
+    arranging_ = false;
     update_indicator();
 }
 
