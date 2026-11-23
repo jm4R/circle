@@ -41,6 +41,10 @@ public:
                 s->owner->stop();
                 return;
             }
+            if (*s->owner->loops == 0 && !s->owner->managed_)
+            {
+                return;
+            }
             try
             {
                 const T next = *s->owner->value;

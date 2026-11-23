@@ -724,8 +724,11 @@ Only a top-level animation group registers with the clock. Nested children consu
 its elapsed time: sequence carries unused time, parallel advances all children.
 Groups own children, reject cycles and independent child start, and prohibit
 child-list mutation during playback. Instantaneous loops are bounded per tick.
-Zero loops skips output; natural completion alone emits finished. Typed actions
-assign immediately and are not interpolation with duration zero.
+Zero loops skips output. A top-level zero-loop animation keeps its writable running
+control true without a driver registration or finished signal; a managed zero-loop
+child completes internally so its group can advance. Natural completion alone
+emits finished. Typed actions assign immediately and are not interpolation with
+duration zero.
 
 Behavior owns the supplied NumberAnimation without copying its configuration or
 identity. It defers goals and publishes through a revocable property channel,

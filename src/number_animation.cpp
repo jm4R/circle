@@ -177,6 +177,10 @@ void number_animation::begin()
     s->loop = 0;
     if (*loops == 0)
     {
+        if (!managed_)
+        {
+            return;
+        }
         const auto generation = s->generation;
         running = false;
         if (s->owner && s->generation == generation + 1 && !*s->owner->running)

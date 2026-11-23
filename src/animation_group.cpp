@@ -282,6 +282,10 @@ void animation_group::begin()
     }
     s->loop = 0;
     s->cycle_pending = false;
+    if (!*loops && !managed_)
+    {
+        return;
+    }
     if (s->children.empty() || !*loops)
     {
         finish(s);

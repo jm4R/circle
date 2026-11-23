@@ -216,7 +216,7 @@ strings remain English until a library localization mechanism exists.
 | Animation, NumberAnimation | `animation`, `number_animation` | **partial**: common playback/ownership interface and numeric animation exist; paused/direction/current-time and general property lookup are not supplied. |
 | Behavior | `object::behavior_on()` / `behavior` | **ready** for numeric `property<unit>` changes and bindings with an owned `number_animation`; arbitrary property types/animation groups are not supported. |
 | ColorAnimation, PauseAnimation | `color_animation`, `pause_animation` | **ready**: sRGB channel interpolation with easing and an optional `from`, and timed pauses; both compose in groups. |
-| SequentialAnimation, ParallelAnimation | `sequential_animation`, `parallel_animation` | **ready** for native owned/nested groups, loops, cancellation and time propagation; see the [animation guide](user-guide.md#numeric-and-grouped-playback) for the implemented subset. |
+| SequentialAnimation, ParallelAnimation | `sequential_animation`, `parallel_animation` | **ready** for native owned/nested groups, loops (including QML's idle running state for zero loops), cancellation and time propagation; see the [animation guide](user-guide.md#numeric-and-grouped-playback) for the implemented subset. |
 | PropertyAction | `property_action<T>` | **ready** for immediate typed assignments in groups or standalone. |
 | AnchorAnimation | none | **missing**; outside the current implemented animation subset. |
 | OpacityAnimator, ScaleAnimator | `number_animation` on opacity/scale | **partial** deliberate substitute: intermediate reactive values update on the owner thread, not Qt's render-thread-only Animator semantics. Separate types are not implemented by design. |

@@ -912,8 +912,11 @@ animations() and clear() only while stopped. Nested groups use one top-level
 clock. Sequential playback carries unused time into the next child; parallel
 playback waits for the longest child. Do not independently start grouped children.
 
-Loops default to 1; negative means infinite and zero skips playback without
-assigning the target. Empty groups finish immediately. Instantaneous infinite
+Loops default to 1; negative means infinite. With zero loops, a top-level
+animation keeps `running=true` without assigning the target, registering a clock
+tick or emitting `finished`; stop it explicitly before starting another run.
+A zero-loop child is skipped within its group. Empty groups with nonzero loops
+finish immediately. Instantaneous infinite
 groups are bounded to one repetition per tick. Target destruction or stopping
 a child cancels its group on the next advancement. Stop/destruction does not
 emit finished; natural completion does. Runtime and driver must outlive playback.
@@ -953,7 +956,8 @@ show->value = true;
 ```
 
 A standalone action needs no runtime and emits finished synchronously on success.
-Loops zero skips it; use the containing group's loops for repeated assignments.
+Loops zero skips its assignment, keeping a standalone action running until stopped;
+use the containing group's loops for repeated assignments.
 Assignment removes a binding and does not bypass Behavior or restore prior state.
 Target moves are tracked; destruction or interruption cancels completion.
 

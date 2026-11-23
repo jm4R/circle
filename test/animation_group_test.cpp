@@ -3,13 +3,13 @@
 #include <circle/color_animation.hpp>
 #include <circle/number_animation.hpp>
 #include <circle/parallel_animation.hpp>
+#include <circle/property_action.hpp>
 #include <circle/runtime.hpp>
 #include <circle/sequential_animation.hpp>
 
 using namespace circle;
 
-TEST_CASE("Zero-loop numeric animations complete without assigning the target",
-          "[animation-group]")
+TEST_CASE("Zero-loop numeric animations skip assignments", "[animation-group]")
 {
     runtime host;
     property<unit> target{12};
@@ -21,8 +21,12 @@ TEST_CASE("Zero-loop numeric animations complete without assigning the target",
         int finished = 0;
         animation.finished += [&] { ++finished; };
         animation.start();
-        REQUIRE_FALSE(animation.running);
-        REQUIRE(finished == 1);
+        REQUIRE(animation.running);
+        REQUIRE(finished == 0);
+        host.advance(std::chrono::milliseconds{100});
+        REQUIRE(animation.running);
+        REQUIRE(finished == 0);
+        animation.stop();
     }
     SECTION("sequential child")
     {
@@ -440,4 +444,93 @@ TEST_CASE("NumberAnimation rejects a negative duration")
     animation.duration = 120;
     animation.duration = -5;
     REQUIRE(*animation.duration == 120);
+}
+
+TEST_CASE("Zero-loop top-level animations preserve running without scheduling",
+          "[animation-group][zero-loops]")
+{
+    enum class kind
+    {
+        number,
+        tint,
+        pause,
+        action,
+        sequence,
+        parallel,
+        empty_sequence,
+        empty_parallel
+    };
+    runtime host;
+    property<unit> value{12};
+    property<color> fill{color{0x22d3ee}};
+    property<bool> flag{false};
+    const auto type = GENERATE(kind::number, kind::tint, kind::pause,
+                               kind::action, kind::sequence, kind::parallel,
+                               kind::empty_sequence, kind::empty_parallel);
+    ptr<animation> selected;
+    if (type == kind::number)
+    {
+        auto a = make_ptr<number_animation>(value);
+        a->to = 50;
+        a->duration = 40;
+        selected = ptr<animation>{std::move(a)};
+    }
+    else if (type == kind::tint)
+    {
+        auto a = make_ptr<color_animation>(fill);
+        a->to = 0xf59e0b;
+        a->duration = 40;
+        selected = ptr<animation>{std::move(a)};
+    }
+    else if (type == kind::pause)
+    {
+        auto a = make_ptr<pause_animation>();
+        a->duration = 40;
+        selected = ptr<animation>{std::move(a)};
+    }
+    else if (type == kind::action)
+    {
+        auto a = make_ptr<property_action<bool>>(flag);
+        a->value = true;
+        selected = ptr<animation>{std::move(a)};
+    }
+    else
+    {
+        ptr<animation_group> a;
+        if (type == kind::sequence || type == kind::empty_sequence)
+        {
+            a = ptr<animation_group>{make_ptr<sequential_animation>()};
+        }
+        else
+        {
+            a = ptr<animation_group>{make_ptr<parallel_animation>()};
+        }
+        if (type == kind::sequence || type == kind::parallel)
+        {
+            a->add<property_action<bool>>(flag)->value = true;
+        }
+        selected = ptr<animation>{std::move(a)};
+    }
+    int finished = 0;
+    selected->finished += [&] { ++finished; };
+    selected->loops = 0;
+    selected->start();
+    REQUIRE(selected->running);
+    REQUIRE(finished == 0);
+    REQUIRE(*value == 12);
+    REQUIRE(*fill == color{0x22d3ee});
+    REQUIRE_FALSE(flag);
+    REQUIRE_FALSE(host.animation_driver().running());
+    host.advance(std::chrono::milliseconds{100});
+    REQUIRE(selected->running);
+    REQUIRE(finished == 0);
+    selected->stop();
+    REQUIRE_FALSE(selected->running);
+    REQUIRE(finished == 0);
+    selected->loops = 1;
+    selected->start();
+    host.advance(std::chrono::milliseconds{1000});
+    REQUIRE_FALSE(selected->running);
+    REQUIRE(finished == 1);
+    REQUIRE_FALSE(host.animation_driver().running());
 }
