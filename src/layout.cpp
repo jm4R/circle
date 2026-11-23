@@ -57,6 +57,29 @@ unit layout_attached::effective_bottom_margin() const
     return effective_margin(*bottom_margin, *margins);
 }
 
+unit layout_attached::effective_minimum_width() const
+{
+    return *minimum_width >= 0 ? *minimum_width : derived_minimum_width_;
+}
+
+unit layout_attached::effective_minimum_height() const
+{
+    return *minimum_height >= 0 ? *minimum_height : derived_minimum_height_;
+}
+
+void layout_attached::set_derived_minimum(unit width, unit height)
+{
+    width = std::max(unit{0}, width);
+    height = std::max(unit{0}, height);
+    if (width == derived_minimum_width_ && height == derived_minimum_height_)
+    {
+        return;
+    }
+    derived_minimum_width_ = width;
+    derived_minimum_height_ = height;
+    changed_();
+}
+
 unit layout_attached::effective_maximum_width() const
 {
     return *maximum_width >= 0 ? *maximum_width : derived_maximum_width_;

@@ -42,6 +42,16 @@ unit derived_maximum(const std::vector<track>& tracks, unit spacing)
     return result;
 }
 
+unit derived_minimum(const std::vector<track>& tracks, unit spacing)
+{
+    unit result = tracks.empty() ? 0 : spacing * (tracks.size() - 1);
+    for (const auto& value : tracks)
+    {
+        result += value.minimum;
+    }
+    return result;
+}
+
 unit sum(const std::vector<track>& tracks, bool preferred, unit spacing)
 {
     unit result = tracks.empty() ? 0 : spacing * (tracks.size() - 1);
@@ -58,6 +68,10 @@ void measure(std::vector<track>& tracks, int start, int span, unit minimum,
     minimum = std::max(0.f, minimum);
     maximum = maximum < 0 ? unbounded : std::max(minimum, maximum);
     preferred = std::clamp(preferred, minimum, maximum);
+    if (!fill)
+    {
+        minimum = preferred;
+    }
     unit total_min = spacing * (span - 1);
     unit total_preferred = total_min;
     for (int i = start; i < start + span; ++i)
@@ -348,7 +362,7 @@ void grid_layout::polish()
         const auto vm =
             hints.effective_top_margin() + hints.effective_bottom_margin();
         measure(horizontal_tracks, cell.column, cell.columns,
-                std::max(0.f, *hints.minimum_width) + hm,
+                std::max(0.f, hints.effective_minimum_width()) + hm,
                 (*hints.preferred_width < 0 ? *cell.child->implicit_width
                                             : *hints.preferred_width) +
                     hm,
@@ -357,7 +371,7 @@ void grid_layout::polish()
                     : hints.effective_maximum_width() + hm,
                 *hints.fill_width, *hints.horizontal_stretch_factor, hspacing);
         measure(vertical_tracks, cell.row, cell.rows,
-                std::max(0.f, *hints.minimum_height) + vm,
+                std::max(0.f, hints.effective_minimum_height()) + vm,
                 (*hints.preferred_height < 0 ? *cell.child->implicit_height
                                              : *hints.preferred_height) +
                     vm,
@@ -390,6 +404,8 @@ void grid_layout::polish()
             track.preferred = largest;
         }
     }
+    layout().set_derived_minimum(derived_minimum(horizontal_tracks, hspacing),
+                                 derived_minimum(vertical_tracks, vspacing));
     layout().set_derived_maximum(derived_maximum(horizontal_tracks, hspacing),
                                  derived_maximum(vertical_tracks, vspacing));
     const unit natural_width = sum(horizontal_tracks, true, hspacing);
@@ -431,20 +447,20 @@ void grid_layout::polish()
         const auto alignment = *hints.alignment;
         cell.child->anchors.clear();
         place_axis(cell.child->x, cell.child->width, x, w,
-                   *cell.child->implicit_width, *hints.minimum_width,
+                   *cell.child->implicit_width, hints.effective_minimum_width(),
                    *hints.preferred_width, hints.effective_maximum_width(),
                    hints.effective_left_margin(),
                    hints.effective_right_margin(), *hints.fill_width,
                    (alignment & align_right) ||
                        (rtl && !(alignment & (align_left | align_hcenter))),
                    alignment & align_hcenter);
-        place_axis(cell.child->y, cell.child->height, y, h,
-                   *cell.child->implicit_height, *hints.minimum_height,
-                   *hints.preferred_height, hints.effective_maximum_height(),
-                   hints.effective_top_margin(),
-                   hints.effective_bottom_margin(), *hints.fill_height,
-                   alignment & align_bottom,
-                   !(alignment & (align_top | align_bottom)));
+        place_axis(
+            cell.child->y, cell.child->height, y, h,
+            *cell.child->implicit_height, hints.effective_minimum_height(),
+            *hints.preferred_height, hints.effective_maximum_height(),
+            hints.effective_top_margin(), hints.effective_bottom_margin(),
+            *hints.fill_height, alignment & align_bottom,
+            !(alignment & (align_top | align_bottom)));
     }
     arranging_ = false;
     if (std::exchange(hints_changed_while_arranging_, false))

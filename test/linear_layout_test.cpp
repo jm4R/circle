@@ -1,4 +1,5 @@
 #include <circle/column_layout.hpp>
+#include <circle/grid_layout.hpp>
 #include <circle/row_layout.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
@@ -264,4 +265,216 @@ TEST_CASE("linear layouts follow children re-measured while arranging")
     column->width = 300;
     column->polish_tree();
     REQUIRE(*note->height == Approx(wide_height));
+}
+
+TEST_CASE("Nested linear layouts propagate minimum widths through both axes",
+          "[nested-layout-minimum]")
+{
+    auto outer = make_ptr<row_layout>();
+    outer->width = 640;
+    outer->height = 200;
+    outer->spacing = 20;
+    auto group = outer->add<column_layout>();
+    group->layout().preferred_width = 360;
+    auto cards = group->add<row_layout>();
+    cards->spacing = 12;
+    auto first = cards->add<item>();
+    first->layout().minimum_width = 160;
+    first->layout().preferred_width = 200;
+    first->layout().fill_width = true;
+    first->layout().right_margin = 4;
+    auto second = cards->add<item>();
+    second->layout().minimum_width = 140;
+    second->layout().preferred_width = 180;
+    second->layout().fill_width = true;
+    auto sibling = outer->add<item>();
+    sibling->layout().minimum_width = 180;
+    sibling->layout().preferred_width = 600;
+    sibling->layout().fill_width = true;
+    unit minimum = 316;
+    SECTION("Default filling cards") {}
+    SECTION("Hidden card")
+    {
+        second->visible = false;
+        minimum = 164;
+    }
+    SECTION("Margins and a side override")
+    {
+        first->layout().margins = 10;
+        second->layout().margins = 10;
+        minimum = 346;
+    }
+    SECTION("Non-filling card keeps its preferred width")
+    {
+        first->layout().fill_width = false;
+        minimum = 356;
+    }
+    SECTION("Minimum changes after the first layout pass")
+    {
+        outer->polish_tree();
+        second->layout().minimum_width = 200;
+        minimum = 376;
+    }
+    SECTION("Visibility changes after the first layout pass")
+    {
+        second->visible = false;
+        outer->polish_tree();
+        second->visible = true;
+    }
+    outer->polish_tree();
+    REQUIRE(*group->width >= minimum - .01f);
+    REQUIRE(*cards->width >= minimum - .01f);
+    if (second->visible)
+    {
+        REQUIRE(*second->x + *second->width <= *cards->width + .01f);
+    }
+    REQUIRE(*sibling->x >= *group->x + *group->width + 20 - .01f);
+    REQUIRE(*sibling->x + *sibling->width <= *outer->width + .01f);
+}
+
+TEST_CASE("Nested linear layouts propagate minimum heights",
+          "[nested-layout-minimum]")
+{
+    auto outer = make_ptr<column_layout>();
+    outer->width = 240;
+    outer->height = 360;
+    outer->spacing = 12;
+    auto group = outer->add<column_layout>();
+    group->layout().preferred_height = 160;
+    group->spacing = 8;
+    auto first = group->add<item>();
+    first->layout().minimum_height = 120;
+    first->layout().preferred_height = 150;
+    first->layout().fill_height = true;
+    auto second = group->add<item>();
+    second->layout().minimum_height = 100;
+    second->layout().preferred_height = 130;
+    second->layout().fill_height = true;
+    auto sibling = outer->add<item>();
+    sibling->layout().minimum_height = 60;
+    sibling->layout().preferred_height = 400;
+    sibling->layout().fill_height = true;
+    outer->polish_tree();
+    REQUIRE(*group->height >= 228 - .01f);
+    REQUIRE(*second->y + *second->height <= *group->height + .01f);
+    REQUIRE(*sibling->y + *sibling->height <= *outer->height + .01f);
+}
+
+TEST_CASE("GridLayout contributes its minimum to a linear parent",
+          "[nested-layout-minimum]")
+{
+    auto outer = make_ptr<row_layout>();
+    outer->width = 500;
+    outer->height = 200;
+    outer->spacing = 20;
+    auto grid = outer->add<grid_layout>();
+    grid->columns = 2;
+    grid->column_spacing = 10;
+    grid->layout().preferred_width = 200;
+    auto first = grid->add<item>();
+    first->layout().minimum_width = 100;
+    first->layout().preferred_width = 150;
+    first->layout().fill_width = true;
+    auto second = grid->add<item>();
+    second->layout().minimum_width = 140;
+    second->layout().preferred_width = 180;
+    second->layout().fill_width = true;
+    auto sibling = outer->add<item>();
+    sibling->layout().minimum_width = 80;
+    sibling->layout().preferred_width = 600;
+    sibling->layout().fill_width = true;
+    outer->polish_tree();
+    REQUIRE(*grid->width >= 250 - .01f);
+    REQUIRE(*second->x + *second->width <= *grid->width + .01f);
+    REQUIRE(*sibling->x + *sibling->width <= *outer->width + .01f);
+}
+
+TEST_CASE("GridLayout respects a nested linear layouts minimum",
+          "[nested-layout-minimum]")
+{
+    auto grid = make_ptr<grid_layout>();
+    grid->columns = 2;
+    grid->column_spacing = 20;
+    grid->width = 500;
+    grid->height = 200;
+    auto group = grid->add<row_layout>();
+    group->spacing = 8;
+    group->layout().preferred_width = 200;
+    auto first = group->add<item>();
+    first->layout().minimum_width = 110;
+    first->layout().preferred_width = 150;
+    first->layout().fill_width = true;
+    auto second = group->add<item>();
+    second->layout().minimum_width = 130;
+    second->layout().preferred_width = 180;
+    second->layout().fill_width = true;
+    auto sibling = grid->add<item>();
+    sibling->layout().minimum_width = 80;
+    sibling->layout().preferred_width = 600;
+    sibling->layout().fill_width = true;
+    grid->polish_tree();
+    REQUIRE(*group->width >= 248 - .01f);
+    REQUIRE(*second->x + *second->width <= *group->width + .01f);
+    REQUIRE(*sibling->x + *sibling->width <= *grid->width + .01f);
+}
+
+TEST_CASE("GridLayout minimum includes non-filling items in a filled track",
+          "[nested-layout-minimum]")
+{
+    auto outer = make_ptr<row_layout>();
+    outer->width = 140;
+    outer->spacing = 0;
+    auto grid = outer->add<grid_layout>();
+    grid->columns = 1;
+    grid->layout().preferred_width = 80;
+    auto fixed = grid->add<item>();
+    fixed->implicit_width = 80;
+    auto filling = grid->add<item>();
+    filling->implicit_width = 20;
+    filling->layout().fill_width = true;
+    auto sibling = outer->add<item>();
+    sibling->layout().minimum_width = 20;
+    sibling->layout().preferred_width = 200;
+    sibling->layout().fill_width = true;
+    outer->polish_tree();
+    REQUIRE(*grid->width >= 80 - .01f);
+    REQUIRE(*filling->width >= 80 - .01f);
+    REQUIRE(*sibling->x + *sibling->width <= *outer->width + .01f);
+}
+
+TEST_CASE("Explicit nested minimum overrides derived bounds and can reset",
+          "[nested-layout-minimum]")
+{
+    auto outer = make_ptr<row_layout>();
+    outer->width = 200;
+    outer->spacing = 0;
+    auto nested = outer->add<row_layout>();
+    nested->layout().preferred_width = 100;
+    nested->layout().minimum_width = 120;
+    auto child = nested->add<item>();
+    child->layout().minimum_width = 100;
+    child->layout().preferred_width = 100;
+    child->layout().fill_width = true;
+    auto sibling = outer->add<item>();
+    sibling->layout().minimum_width = 20;
+    sibling->layout().preferred_width = 300;
+    sibling->layout().fill_width = true;
+    outer->polish_tree();
+    REQUIRE(nested->width == Approx(120));
+    REQUIRE(nested->layout().minimum_width == Approx(120));
+    nested->layout().minimum_width = -1;
+    outer->polish_tree();
+    REQUIRE(nested->width == Approx(100));
+    REQUIRE(nested->layout().minimum_width == Approx(-1));
+    nested->layout().minimum_width = 0;
+    outer->polish_tree();
+    REQUIRE(nested->width == Approx(50));
+    REQUIRE(nested->layout().minimum_width == Approx(0));
+    nested->layout().minimum_width = -1;
+    child->visible = false;
+    outer->polish_tree();
+    REQUIRE(nested->width == Approx(50));
+    child->visible = true;
+    outer->polish_tree();
+    REQUIRE(nested->width == Approx(100));
 }

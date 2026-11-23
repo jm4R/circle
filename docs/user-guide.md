@@ -274,8 +274,11 @@ implicit-size fallback.
 
 `item::layout()` lazily provides minimum/preferred/maximum sizes, fill flags,
 alignment, common/per-side margins, stretch factors, row/column and spans.
-Negative size hints select defaults: zero minimum, implicit preferred size and
-unbounded maximum. A negative side margin inherits the common margin.
+Negative size hints select defaults: zero minimum and unbounded maximum for
+ordinary items, content-derived minimum/maximum for nested layouts, and implicit
+preferred size. Explicit minimum/maximum hints override the derived layout
+bounds; resetting a hint to a negative value restores them. A negative side
+margin inherits the common margin.
 Row/column default to -1 (automatic placement), spans to one.
 
 ```cpp

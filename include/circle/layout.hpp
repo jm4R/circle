@@ -70,9 +70,14 @@ private:
     friend class linear_layout;
     friend class grid_layout;
     signal<>& changed() { return changed_; }
+    unit effective_minimum_width() const;
+    unit effective_minimum_height() const;
+    void set_derived_minimum(unit width, unit height);
     void set_derived_maximum(unit width, unit height);
 
     signal<> changed_;
+    unit derived_minimum_width_{};
+    unit derived_minimum_height_{};
     unit derived_maximum_width_{-1};
     unit derived_maximum_height_{-1};
 };

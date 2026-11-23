@@ -170,14 +170,14 @@ void linear_layout::update_layout()
             horizontal ? *child->implicit_width : *child->implicit_height;
         const unit implicit_cross =
             horizontal ? *child->implicit_height : *child->implicit_width;
-        const unit min_main =
-            horizontal ? *hints.minimum_width : *hints.minimum_height;
+        const unit min_main = horizontal ? hints.effective_minimum_width()
+                                         : hints.effective_minimum_height();
         const unit preferred_main =
             horizontal ? *hints.preferred_width : *hints.preferred_height;
         const unit max_main = horizontal ? hints.effective_maximum_width()
                                          : hints.effective_maximum_height();
-        const unit min_cross =
-            horizontal ? *hints.minimum_height : *hints.minimum_width;
+        const unit min_cross = horizontal ? hints.effective_minimum_height()
+                                          : hints.effective_minimum_width();
         const unit preferred_cross =
             horizontal ? *hints.preferred_height : *hints.preferred_width;
         const unit max_cross = horizontal ? hints.effective_maximum_height()
@@ -185,14 +185,14 @@ void linear_layout::update_layout()
 
         value.main_min = lower_hint(min_main);
         value.main_max = upper_hint(max_main);
-        value.main_preferred = bounded(
-            preferred_hint(preferred_main, implicit_main), value.main_min,
-            value.main_max);
+        value.main_preferred =
+            bounded(preferred_hint(preferred_main, implicit_main),
+                    value.main_min, value.main_max);
         value.cross_min = lower_hint(min_cross);
         value.cross_max = upper_hint(max_cross);
-        value.cross_preferred = bounded(
-            preferred_hint(preferred_cross, implicit_cross), value.cross_min,
-            value.cross_max);
+        value.cross_preferred =
+            bounded(preferred_hint(preferred_cross, implicit_cross),
+                    value.cross_min, value.cross_max);
         value.main_before = horizontal ? hints.effective_left_margin()
                                        : hints.effective_top_margin();
         value.main_after = horizontal ? hints.effective_right_margin()
@@ -213,28 +213,41 @@ void linear_layout::update_layout()
     unit implicit_main{};
     unit implicit_cross{};
     unit uniform_preferred{};
+    unit minimum_main{};
+    unit minimum_cross{};
+    unit uniform_minimum{};
     for (const auto& value : entries)
     {
-        uniform_preferred = std::max(uniform_preferred,
-                                     value.main_preferred);
-        implicit_main += value.main_before + value.main_preferred +
-                         value.main_after;
-        implicit_cross =
-            std::max(implicit_cross, value.cross_before +
-                                         value.cross_preferred +
-                                         value.cross_after);
+        uniform_preferred = std::max(uniform_preferred, value.main_preferred);
+        uniform_minimum = std::max(uniform_minimum, value.main_min);
+        minimum_main +=
+            value.main_before + value.main_after +
+            (value.fill_main ? value.main_min : value.main_preferred);
+        minimum_cross = std::max(
+            minimum_cross,
+            value.cross_before + value.cross_after +
+                (value.fill_cross ? value.cross_min : value.cross_preferred));
+        implicit_main +=
+            value.main_before + value.main_preferred + value.main_after;
+        implicit_cross = std::max(implicit_cross, value.cross_before +
+                                                      value.cross_preferred +
+                                                      value.cross_after);
     }
     if (entries.size() > 1)
     {
         implicit_main += *spacing * static_cast<unit>(entries.size() - 1);
+        minimum_main += *spacing * static_cast<unit>(entries.size() - 1);
     }
     if (*uniform_cell_sizes && !entries.empty())
     {
         implicit_main = *spacing * static_cast<unit>(entries.size() - 1);
+        minimum_main = *spacing * static_cast<unit>(entries.size() - 1);
         for (const auto& value : entries)
         {
-            implicit_main += value.main_before + uniform_preferred +
-                             value.main_after;
+            implicit_main +=
+                value.main_before + uniform_preferred + value.main_after;
+            minimum_main +=
+                value.main_before + uniform_minimum + value.main_after;
         }
     }
 
@@ -260,11 +273,13 @@ void linear_layout::update_layout()
     };
     if (horizontal)
     {
+        layout().set_derived_minimum(minimum_main, minimum_cross);
         layout().set_derived_maximum(derived(maximum_main),
                                      derived(maximum_cross));
     }
     else
     {
+        layout().set_derived_minimum(minimum_cross, minimum_main);
         layout().set_derived_maximum(derived(maximum_cross),
                                      derived(maximum_main));
     }
@@ -300,9 +315,9 @@ void linear_layout::update_layout()
             common_min = std::max(common_min, value.main_min);
             common_max = std::min(common_max, value.main_max);
         }
-        const unit common = bounded(
-            target_items / static_cast<unit>(entries.size()), common_min,
-            common_max);
+        const unit common =
+            bounded(target_items / static_cast<unit>(entries.size()),
+                    common_min, common_max);
         for (auto& value : entries)
         {
             value.main_size = common;
