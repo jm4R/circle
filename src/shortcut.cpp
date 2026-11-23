@@ -169,7 +169,10 @@ shortcut::shortcut(circle::scene& owner)
 
 shortcut::~shortcut()
 {
-    runtime_->unregister_shortcut(this);
+    if (runtime_)
+    {
+        runtime_->unregister_shortcut(this);
+    }
 }
 
 bool shortcut::matches(const circle::scene& event_scene,

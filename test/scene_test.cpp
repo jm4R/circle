@@ -533,6 +533,19 @@ TEST_CASE("Moving a subtree clears input state from its old scene", "[scene]")
     REQUIRE(canceled_grabs == 1);
 }
 
+TEST_CASE("Shortcuts may outlive their scene and runtime", "[scene]")
+{
+    ptr<shortcut> save;
+    {
+        application app;
+        scene view{100, 100};
+        save = make_ptr<shortcut>(view);
+        save->sequence = "Ctrl+S";
+    }
+    save->sequence = "Ctrl+Shift+S";
+    REQUIRE_NOTHROW(save.reset());
+}
+
 TEST_CASE("Scenes route injected pointer and key events", "[scene]")
 {
     application app;

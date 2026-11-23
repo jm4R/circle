@@ -118,6 +118,14 @@ runtime::~runtime()
     impl_->animation_running_connection.disconnect();
     impl_->animation_driver.reset();
     impl_->timers.clear();
+    for (auto& entry : impl_->shortcuts)
+    {
+        if (entry)
+        {
+            entry->owner_ = nullptr;
+            entry->runtime_ = nullptr;
+        }
+    }
     impl_->shortcuts.clear();
     live_runtimes.erase(
         std::remove(live_runtimes.begin(), live_runtimes.end(), this),
