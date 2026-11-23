@@ -616,7 +616,12 @@ Pointer handlers are non-visual scoped objects. Their parent fixes the input
 scope; target is independently writable. TapHandler supports passive/exclusive
 gesture policies and long/multiple taps. DragHandler crosses a threshold before
 taking an exclusive grab; as in Qt Quick its translation counts from the press,
-so the target catches up with the pointer on activation. It supports axis
+so the target catches up with the pointer on activation. Its active_translation
+is zero at activation, updates from subsequent samples and resets when the grab
+ends; persistent_translation accumulates the increments and remains afterward.
+Translation describes pointer movement independently of the constrained target
+position. Axis bounds also constrain accumulated/external persistent_translation;
+assigning that property does not reposition the target. It supports axis
 constraints/snap modes and can collect translation with a null target. Passive grabs can coexist with item delivery;
 exclusive takeover obeys both participants' grab permissions.
 

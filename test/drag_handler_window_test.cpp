@@ -50,9 +50,8 @@ void post_motion(SDL_WindowID window, float x, float y)
     require(circle::gfx::event_push(value), "Could not post mouse motion");
 }
 
-circle::ptr<circle::item> make_area(circle::window& window, float x,
-                                    float y, float width = 100,
-                                    float height = 80)
+circle::ptr<circle::item> make_area(circle::window& window, float x, float y,
+                                    float width = 100, float height = 80)
 {
     auto result = circle::make_ptr<circle::item>();
     result->x = x;
@@ -90,14 +89,15 @@ TEST_CASE("Drag handler gesture routing and coordinate-space checks")
     tap->canceled.connect([&] { ++tap_cancels; });
     drag->active.value_changed().connect([&] {
         if (*drag->active)
+        {
             ++drag_activations;
+        }
     });
     drag->x_axis.active_value_changed.connect(
         [&](unit delta) { x_delta_sum += delta; });
 
     auto constrained_area = make_area(window, 120, 0);
-    auto constrained_drag =
-        make_ptr<drag_handler>(*constrained_area);
+    auto constrained_drag = make_ptr<drag_handler>(*constrained_area);
     constrained_drag->x_axis.maximum = 150;
     constrained_drag->y_axis.enabled = false;
 
@@ -163,19 +163,18 @@ TEST_CASE("Drag handler gesture routing and coordinate-space checks")
             "DragHandler active state did not bracket the drag");
     require(*basic_area->x == 30 && *basic_area->y == 0,
             "Default target did not follow the pointer");
-    require(same_point(*drag->active_translation, 30, 0) &&
-                same_point(*drag->persistent_translation, 30, 0),
-            "Drag translations did not retain the completed gesture");
-    require(*drag->x_axis.active_value == 30 &&
-                x_delta_sum == 30,
+    require(
+        same_point(*drag->active_translation, 0, 0) &&
+            same_point(*drag->persistent_translation, 30, 0),
+        "Drag translations did not reset active and retain persistent state");
+    require(*drag->x_axis.active_value == 0 && x_delta_sum == 30,
             "x_axis active value or delta signal was incorrect");
     require(*drag->centroid == handler_point{},
             "Drag centroid did not reset after release");
 
-    require(*constrained_area->x == 150 &&
-                *constrained_area->y == 0,
+    require(*constrained_area->x == 150 && *constrained_area->y == 0,
             "Axis constraint or disabled y axis was ignored");
-    require(same_point(*constrained_drag->active_translation, 30, 0),
+    require(same_point(*constrained_drag->active_translation, 0, 0),
             "Constrained active translation was incorrect");
 
     require(*free_area->x == 0 && *free_area->y == 120,

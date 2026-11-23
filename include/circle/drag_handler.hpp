@@ -85,8 +85,6 @@ private:
     circle::point press_scene_;
     circle::point drag_origin_;
     circle::point target_start_;
-    circle::point persistent_start_;
-    circle::point applied_persistent_;
     circle::point snap_translation_;
     handler_point pending_point_;
     mouse_button pressed_button_{};
