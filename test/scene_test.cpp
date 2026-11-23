@@ -665,6 +665,40 @@ TEST_CASE("z changes stacking order but not the order of children", "[scene]")
     REQUIRE(*right->x == 20);
 }
 
+TEST_CASE("MouseArea tracks the pointer only while pressed without hover",
+          "[scene]")
+{
+    application app;
+    scene view{200, 100};
+    auto area = view.content_item->add<mouse_area>();
+    area->x = 10;
+    area->y = 10;
+    area->width = 30;
+    area->height = 30;
+    std::string log;
+    area->entered.connect([&] { log += "E"; });
+    area->exited.connect([&] { log += "X"; });
+    area->clicked.connect([&](mouse_event&) { log += "C"; });
+
+    view.send_event(motion_event(20, 20));
+    view.send_event(motion_event(150, 20));
+    REQUIRE(log.empty());
+
+    view.send_event(button_event(pointer_event_type::press, 20, 20));
+    view.send_event(motion_event(150, 20));
+    view.send_event(motion_event(20, 20));
+    view.send_event(button_event(pointer_event_type::release, 20, 20));
+    REQUIRE(log == "EXECX");
+    REQUIRE_FALSE(*area->contains_mouse);
+
+    log.clear();
+    area->hover_enabled = true;
+    view.send_event(motion_event(20, 20));
+    REQUIRE(log == "E");
+    area->hover_enabled = false;
+    REQUIRE(log == "EX");
+}
+
 TEST_CASE("Scenes route injected pointer and key events", "[scene]")
 {
     application app;
@@ -674,6 +708,7 @@ TEST_CASE("Scenes route injected pointer and key events", "[scene]")
     area->y = 10;
     area->width = 30;
     area->height = 30;
+    area->hover_enabled = true;
     int clicks = 0;
     area->clicked.connect([&] { ++clicks; });
 

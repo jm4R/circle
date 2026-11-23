@@ -49,6 +49,8 @@ private:
 
 public: /*properties*/
     property<bool> enabled{true};
+    // Like Qt, without hover the area tracks the pointer only while pressed.
+    property<bool> hover_enabled{false};
     const read_only_property<bool> contains_mouse{contains_mouse_};
     const read_only_property<bool> pressed{pressed_};
     const read_only_property<bool> contains_press{contains_press_};

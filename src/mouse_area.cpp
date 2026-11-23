@@ -12,6 +12,13 @@ namespace circle {
 
 mouse_area::mouse_area() : filter_drag_{make_ptr<drag_handler>(*this)}
 {
+    hover_enabled.value_changed() += [this](bool value) {
+        if (!value && !pressed && contains_mouse)
+        {
+            contains_mouse_ = false;
+            exited();
+        }
+    };
     enabled.value_changed() += [this](bool value) {
         if (!value)
         {
@@ -229,6 +236,10 @@ void mouse_area::on_event(event& ev)
 
     if (ev.pointer.type == pointer_event_type::move)
     {
+        if (!hover_enabled && !pressed)
+        {
+            return;
+        }
         update_contains();
         contains_press_ = contains_mouse && pressed;
         update_drag(ev.pointer);
@@ -323,6 +334,11 @@ void mouse_area::on_event(event& ev)
         if (self)
         {
             self->drag.active_ = false;
+        }
+        if (self && !self->hover_enabled && self->contains_mouse)
+        {
+            self->contains_mouse_ = false;
+            self->exited();
         }
     }
 }
