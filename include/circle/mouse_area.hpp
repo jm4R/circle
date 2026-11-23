@@ -91,6 +91,7 @@ private:
     void update_drag(const pointer_event& pointer);
     point drag_position(point scene) const;
     bool press_inside_{};
+    mouse_buttons pressed_buttons_{mouse_buttons::none};
     bool double_click_{};
     bool held_{};
     std::uint64_t pointer_generation_{};

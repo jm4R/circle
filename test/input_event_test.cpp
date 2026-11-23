@@ -524,7 +524,7 @@ TEST_CASE("Mouse area reports presses through pressed_changed",
     bool reject = false;
     area->pressed_changed += [&](mouse_event& mouse) {
         last = mouse;
-        REQUIRE_FALSE(*area->pressed);
+        REQUIRE(*area->pressed);
         mouse.accepted = !reject;
     };
 

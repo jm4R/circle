@@ -32,6 +32,7 @@ add_executable(circle-test
     image_loading_test.cpp
     grid_layout_test.cpp
     input_event_test.cpp
+    mouse_area_buttons_test.cpp
     diagnostics_test.cpp
     flow_test.cpp
     focus_test.cpp

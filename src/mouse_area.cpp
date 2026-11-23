@@ -9,6 +9,13 @@
 #include <private/gfx.hpp>
 
 namespace circle {
+namespace {
+void notify_state(property<bool>& state)
+{
+    // The private writer owns this mutable signal and defers its emission.
+    const_cast<signal<property<bool>&>&>(state.value_changed())(state);
+}
+} // namespace
 
 mouse_area::mouse_area() : filter_drag_{make_ptr<drag_handler>(*this)}
 {
@@ -159,6 +166,7 @@ void mouse_area::cancel_pointer_state()
     pressed_ = false;
     contains_press_ = false;
     press_inside_ = false;
+    pressed_buttons_ = mouse_buttons::none;
     drag.active_ = false;
     if (was_pressed)
     {
@@ -264,7 +272,26 @@ void mouse_area::on_event(event& ev)
         held_ = false;
         auto self = item::tracking_from(this);
         const auto generation = ++pointer_generation_;
+        const bool was_pressed = *pressed;
+        const bool was_inside = *contains_press;
         press_inside_ = true;
+        pressed_buttons_ |= button_flag;
+        {
+            // Qt updates the getters before pressed(mouse), then notifies
+            // bindings after the handler has accepted or rejected it.
+            signal_blocker pressed_notification{pressed_.value_changed()};
+            signal_blocker inside_notification{contains_press_.value_changed()};
+            pressed_ = true;
+            if (!self || self->pointer_generation_ != generation)
+            {
+                return;
+            }
+            contains_press_ = true;
+        }
+        if (!self || self->pointer_generation_ != generation)
+        {
+            return;
+        }
         pressed_changed(mouse);
         if (!self || self->pointer_generation_ != generation)
         {
@@ -273,6 +300,41 @@ void mouse_area::on_event(event& ev)
         if (!mouse.accepted)
         {
             press_inside_ = false;
+            pressed_buttons_ = mouse_buttons::none;
+            {
+                signal_blocker pressed_notification{pressed_.value_changed()};
+                signal_blocker inside_notification{
+                    contains_press_.value_changed()};
+                pressed_ = false;
+                if (!self || self->pointer_generation_ != generation)
+                {
+                    return;
+                }
+                contains_press_ = false;
+            }
+            if (!self || self->pointer_generation_ != generation)
+            {
+                return;
+            }
+            drag.active_ = false;
+            if (hold_timer_)
+            {
+                hold_timer_->stop();
+            }
+            if (!hover_enabled && contains_mouse)
+            {
+                contains_mouse_ = false;
+                exited();
+            }
+            if (!self || self->pointer_generation_ != generation)
+            {
+                return;
+            }
+            notify_state(pressed_);
+            if (self && self->pointer_generation_ == generation)
+            {
+                notify_state(contains_press_);
+            }
             return;
         }
         if (ev.pointer.click_count == 2)
@@ -288,13 +350,22 @@ void mouse_area::on_event(event& ev)
             mouse.accepted = true;
             mouse.is_click = false;
         }
-        if (!mouse.accepted)
+        if (!was_pressed)
         {
-            return;
+            notify_state(pressed_);
+            if (!self || self->pointer_generation_ != generation)
+            {
+                return;
+            }
         }
-        press_inside_ = true;
-        pressed_ = true;
-        contains_press_ = true;
+        if (!was_inside)
+        {
+            notify_state(contains_press_);
+            if (!self || self->pointer_generation_ != generation)
+            {
+                return;
+            }
+        }
         ev.pointer.accepted = true;
         dragged_ = false;
         press_position_ = ev.pointer.position;
@@ -307,42 +378,83 @@ void mouse_area::on_event(event& ev)
     }
     else if (ev.pointer.type == pointer_event_type::release)
     {
-        // pressed means any button is down, so the press ends with the last
-        // one.
-        if (!press_inside_ || ev.pointer.buttons != mouse_buttons::none)
+        const auto button_flag = static_cast<mouse_buttons>(
+            ev.pointer.button == mouse_button{}
+                ? 0u
+                : 1u << (static_cast<unsigned>(ev.pointer.button) - 1));
+        if ((pressed_buttons_ & button_flag) == mouse_buttons::none)
         {
             return;
         }
-        press_inside_ = false;
+        pressed_buttons_ =
+            static_cast<mouse_buttons>(static_cast<unsigned>(pressed_buttons_) &
+                                       ~static_cast<unsigned>(button_flag));
+        const bool still_pressed = pressed_buttons_ != mouse_buttons::none;
+        press_inside_ = still_pressed;
         update_contains();
-        if (hold_timer_)
+        if (!still_pressed && hold_timer_)
         {
             hold_timer_->stop();
         }
         auto self = item::tracking_from(this);
-        // Like QQuickMouseArea, released comes before pressed turns false,
-        // and drag stays active through it, so the QML idiom
-        // `onReleased: target.Drag.drop()` still drops.
-        released(mouse);
-        if (self)
+        const auto generation = pointer_generation_;
+        const bool was_pressed = *pressed;
+        const bool was_inside = *contains_press;
         {
-            self->pressed_ = false;
-            self->contains_press_ = false;
+            // released(mouse) observes the new state before its change
+            // notifications; drag remains active until after clicked.
+            signal_blocker pressed_notification{pressed_.value_changed()};
+            signal_blocker inside_notification{contains_press_.value_changed()};
+            pressed_ = still_pressed;
+            if (!self || self->pointer_generation_ != generation)
+            {
+                return;
+            }
+            contains_press_ = contains_mouse && still_pressed;
         }
-        if (self && self->contains_mouse && !self->dragged_ &&
-            !self->double_click_ && !self->held_)
+        if (!self || self->pointer_generation_ != generation)
+        {
+            return;
+        }
+        released(mouse);
+        if (!self || self->pointer_generation_ != generation)
+        {
+            return;
+        }
+        if (was_pressed != *pressed)
+        {
+            notify_state(pressed_);
+            if (!self || self->pointer_generation_ != generation)
+            {
+                return;
+            }
+        }
+        if (was_inside != *contains_press)
+        {
+            notify_state(contains_press_);
+            if (!self || self->pointer_generation_ != generation)
+            {
+                return;
+            }
+        }
+        if (contains_mouse && !dragged_ && !double_click_ && !held_)
         {
             mouse.is_click = true;
-            self->clicked(mouse);
+            clicked(mouse);
         }
-        if (self)
+        if (!self || self->pointer_generation_ != generation)
         {
-            self->drag.active_ = false;
+            return;
         }
-        if (self && !self->hover_enabled && self->contains_mouse)
+        double_click_ = false;
+        if (!still_pressed)
         {
-            self->contains_mouse_ = false;
-            self->exited();
+            drag.active_ = false;
+            if (!hover_enabled && contains_mouse)
+            {
+                contains_mouse_ = false;
+                exited();
+            }
         }
     }
 }

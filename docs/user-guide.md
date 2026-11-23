@@ -578,6 +578,10 @@ destroy removed pages. Navigation from reentrant mutation callbacks is ignored.
 MouseArea provides press/click/release/hold/double-click/motion event payloads,
 wheel, cancellation and a drag group. Its pressed property is distinct from
 `pressed_changed(mouse_event&)`, which carries an accept/ignore decision.
+Each accepted button produces its own release and click; unaccepted buttons do
+not prolong `pressed`. Rejecting a press clears the accepted sequence. Payload
+handlers observe the updated `pressed`/`contains_press` state, while their change
+notifications follow the payload handler. Drag remains active during release.
 An accepted double click suppresses its subsequent ordinary click; an accepted
 hold suppresses the click. A successful system move cancels the gesture.
 
