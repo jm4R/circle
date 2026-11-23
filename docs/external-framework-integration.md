@@ -340,8 +340,10 @@ scene.send_pointer_event(event);
 An SDL host may include the optional
 `<circle/sdl_input_adapter.hpp>` and call
 `send_sdl_input_event(scene, event)`; its result says whether Circle consumed
-the translated event. Other frameworks do not need SDL headers or SDL
-initialization. The SDL adapter drops synthetic mouse events
+the translated event. This entry point reconstructs held mouse buttons in event
+order for each scene/device. The standalone `to_circle_event()` converter is
+stateless and reads SDL's current mouse cache for a button event. Other frameworks
+do not need SDL headers or SDL initialization. The SDL adapter drops synthetic mouse events
 generated from touch and pen input so that one physical action is delivered
 once. Resize, expose and display-scale events remain host lifecycle events; the
 input adapter deliberately does not resize targets.

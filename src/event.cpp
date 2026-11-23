@@ -1,5 +1,6 @@
 #include <circle/sdl_input_adapter.hpp>
 
+#include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 
 #include <private/gfx.hpp>
@@ -10,6 +11,7 @@
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_pen.h>
 
+#include <algorithm>
 #include <cctype>
 
 namespace circle {
@@ -157,6 +159,20 @@ pointer_event pointer_from_pen_touch(const SDL_PenTouchEvent& source)
 }
 
 } // namespace
+
+struct detail::sdl_input_adapter
+{
+    static mouse_buttons buttons_before(const scene& target, std::uint64_t id)
+    {
+        target.runtime_service().require_owner_thread();
+        const auto state =
+            std::find_if(target.mouse_button_states_.begin(),
+                         target.mouse_button_states_.end(),
+                         [id](const auto& value) { return value.first == id; });
+        return state != target.mouse_button_states_.end() ? state->second
+                                                          : mouse_buttons::none;
+    }
+};
 
 bool detail::register_circle_events()
 {
@@ -344,6 +360,21 @@ bool send_sdl_input_event(scene& target, const SDL_Event& source)
     switch (translated.type)
     {
     case event_type::pointer:
+        if (source.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
+            source.type == SDL_EVENT_MOUSE_BUTTON_UP)
+        {
+            // SDL_GetMouseState reflects the end of the pumped batch, which
+            // can include presses and releases later than this event.
+            const auto previous =
+                static_cast<unsigned>(detail::sdl_input_adapter::buttons_before(
+                    target, translated.pointer.id));
+            const auto changed =
+                static_cast<unsigned>(button_mask(source.button.button));
+            translated.pointer.buttons = static_cast<mouse_buttons>(
+                source.type == SDL_EVENT_MOUSE_BUTTON_DOWN
+                    ? previous | changed
+                    : previous & ~changed);
+        }
         target.send_pointer_event(translated.pointer);
         return translated.pointer.accepted;
     case event_type::wheel:

@@ -33,6 +33,7 @@ add_executable(circle-test
     grid_layout_test.cpp
     input_event_test.cpp
     mouse_area_buttons_test.cpp
+    sdl_buttons_test.cpp
     diagnostics_test.cpp
     flow_test.cpp
     focus_test.cpp

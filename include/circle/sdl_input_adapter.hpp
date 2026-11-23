@@ -16,6 +16,8 @@ namespace detail {
 bool register_circle_events();
 }
 
+// Stateless snapshot conversion; use send_sdl_input_event for ordered button
+// masks across a stream of queued SDL events.
 CIRCLE_API event to_circle_event(const SDL_Event& event,
                                  size touch_extent = {1, 1});
 CIRCLE_API SDL_Event to_sdl_event(const event& event) noexcept;

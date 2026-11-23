@@ -12,9 +12,13 @@
 #include <functional>
 #include <list>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace circle {
+namespace detail {
+struct sdl_input_adapter;
+}
 
 class render_target;
 class scene;
@@ -241,6 +245,7 @@ private:
     bool rendering_{};
     // A list keeps route references valid while events are being delivered.
     std::list<pointer_route> pointer_routes_;
+    std::vector<std::pair<std::uint64_t, mouse_buttons>> mouse_button_states_;
     std::optional<rect> input_method_area_;
     input_method_state input_method_state_;
     item_ptr focused_item_;
@@ -251,6 +256,7 @@ private:
     bool accessibility_dirty_{true};
 
     friend class item;
+    friend struct detail::sdl_input_adapter;
 };
 
 } // namespace circle

@@ -528,6 +528,10 @@ in protected custom-target hooks is internal SPI, not a new-backend adoption API
 
 Scene owns focus, item grabs and independent pointer-handler grabs.
 Native-free payloads cross the public host boundary; SDL translation is optional.
+Scene retains the latest mouse-button mask per device even for unconsumed input.
+The SDL adapter applies each button delta to this history; motion and neutral
+pointer input replace it, and pointer cancellation clears it. This avoids reading
+SDL's final pumped state for earlier events in the same batch.
 Every device/ID press-to-release sequence is a pointer_route with its own item
 grab, handler grabs and exclusive grabber; exclusive takeover is arbitrated per
 route. An item or handler already grabbed by one route is not offered to

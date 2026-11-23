@@ -327,6 +327,30 @@ void scene::route_pointer_event(event& ev)
 {
     const auto generation = pointer_generation_;
     auto& pointer = ev.pointer;
+    if (pointer.device == pointer_device_type::mouse)
+    {
+        const auto state = std::find_if(mouse_button_states_.begin(),
+                                        mouse_button_states_.end(),
+                                        [&pointer](const auto& value) {
+                                            return value.first == pointer.id;
+                                        });
+        if (pointer.type == pointer_event_type::cancel ||
+            pointer.buttons == mouse_buttons::none)
+        {
+            if (state != mouse_button_states_.end())
+            {
+                mouse_button_states_.erase(state);
+            }
+        }
+        else if (state != mouse_button_states_.end())
+        {
+            state->second = pointer.buttons;
+        }
+        else
+        {
+            mouse_button_states_.emplace_back(pointer.id, pointer.buttons);
+        }
+    }
     auto* route = find_route(pointer.device, pointer.id);
     const bool continues_sequence = route != nullptr;
 
@@ -691,6 +715,7 @@ void scene::cancel_pointer_sequence()
 {
     runtime_->require_owner_thread();
     ++pointer_generation_;
+    mouse_button_states_.clear();
     auto routes = std::move(pointer_routes_);
     pointer_routes_.clear();
     for (auto& route : routes)
