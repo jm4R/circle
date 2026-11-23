@@ -472,3 +472,20 @@ TEST_CASE("text input word navigation stops at separators like Qt")
     press_key(fixture.view, key_code::delete_key, ctrl);
     REQUIRE(*input.text == ".bar(baz, qux");
 }
+
+TEST_CASE("text input ignores Ctrl+Home and Ctrl+End like QQuickTextInput")
+{
+    editing_fixture fixture;
+    auto& input = *fixture.input;
+    input.text = "hello world";
+    input.cursor_position = 5;
+    REQUIRE_FALSE(
+        press_key(fixture.view, key_code::end, key_modifiers::left_control));
+    REQUIRE_FALSE(
+        press_key(fixture.view, key_code::home,
+                  key_modifiers::left_control | key_modifiers::left_shift));
+    REQUIRE(*input.cursor_position == 5);
+    REQUIRE(input.selected_text->empty());
+    REQUIRE(press_key(fixture.view, key_code::end, key_modifiers::left_shift));
+    REQUIRE(*input.selected_text == " world");
+}

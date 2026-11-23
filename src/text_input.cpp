@@ -279,13 +279,25 @@ bool text_input::handle_key_press(key_event& ev)
 {
     const bool extend =
         (ev.modifiers & key_modifiers::shift) != key_modifiers::none;
+    const bool ctrl =
+        (ev.modifiers & key_modifiers::control) != key_modifiers::none;
     switch (ev.key)
     {
+    // Like QQuickTextInput, Ctrl+Home/End (document moves) do nothing in a
+    // single-line field.
     case key_code::home:
+        if (ctrl)
+        {
+            return false;
+        }
         move_cursor(0, extend);
         return true;
 
     case key_code::end:
+        if (ctrl)
+        {
+            return false;
+        }
         move_cursor(text->size(), extend);
         return true;
 
