@@ -117,10 +117,12 @@ combo_box::combo_box()
         {
             popup_open = false;
         }
-        else if (ev.key == key_code::space || ev.key == key_code::return_key ||
-                 ev.key == key_code::return2 ||
-                 ev.key == key_code::keypad_enter)
+        else if (ev.key == key_code::space ||
+                 (popup_open && (ev.key == key_code::return_key ||
+                                 ev.key == key_code::return2 ||
+                                 ev.key == key_code::keypad_enter)))
         {
+            // Like QQuickComboBox, Return and Enter only accept an open popup.
             if (popup_open && highlighted_index_ >= 0)
             {
                 select_item(highlighted_index_);

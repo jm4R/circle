@@ -183,3 +183,24 @@ TEST_CASE("combo box jumps with Home, End and first letters like Qt")
     REQUIRE(activations == 5);
     REQUIRE_FALSE(combo.popup_open);
 }
+
+TEST_CASE("combo box opens on Space but not on Return like Qt")
+{
+    runtime host_runtime;
+    scene host{400, 300};
+    auto owned_combo = make_ptr<driven_combo_box>();
+    auto& combo = *owned_combo;
+    combo.model = std::vector<std::string>{"One", "Two"};
+    host.content_item->add(owned_combo);
+    combo.focus = true;
+    combo.key(key_code::return_key);
+    REQUIRE_FALSE(combo.popup_open);
+    combo.key(key_code::keypad_enter);
+    REQUIRE_FALSE(combo.popup_open);
+    combo.key(key_code::space);
+    REQUIRE(combo.popup_open);
+    combo.key(key_code::down);
+    combo.key(key_code::keypad_enter);
+    REQUIRE_FALSE(combo.popup_open);
+    REQUIRE(combo.current_index == 1);
+}
