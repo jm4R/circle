@@ -594,17 +594,34 @@ void scene::on_mouse_press(event& ev, pointer_route& route)
     const auto generation = pointer_generation_;
     const auto device = ev.pointer.device;
     const auto id = ev.pointer.id;
-    item* target =
-        root_->find_mouse_target(ev.pointer.position.x, ev.pointer.position.y);
-    // An item keeps the one point that pressed it, as QML MouseArea does.
-    if (target && !grabbed_by_route(target))
+    // As in Qt Quick, a press nobody accepts (a MouseArea ignoring that
+    // button, a rejected pressed handler) goes on to the items below.
+    std::vector<item_ptr> candidates;
+    root_->collect_items_at(ev.pointer.position.x, ev.pointer.position.y,
+                            candidates);
+    for (auto& candidate : candidates)
     {
-        route.item_grab = item::tracking_from(target);
-        target->on_event(ev);
-    }
-    if (pointer_generation_ != generation)
-    {
-        return;
+        if (!candidate || !candidate->is_mouse_target())
+        {
+            continue;
+        }
+        // An item keeps the one point that pressed it, as QML MouseArea does.
+        if (grabbed_by_route(candidate.get()))
+        {
+            break;
+        }
+        route.item_grab = candidate;
+        ev.pointer.accepted = false;
+        candidate->on_event(ev);
+        if (pointer_generation_ != generation)
+        {
+            return;
+        }
+        if (ev.pointer.accepted)
+        {
+            break;
+        }
+        route.item_grab = {};
     }
     if (auto* current = find_route(device, id))
     {

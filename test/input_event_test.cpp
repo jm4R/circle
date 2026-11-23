@@ -1394,3 +1394,40 @@ TEST_CASE("Mouse area accepts only its accepted buttons", "[input][scene]")
     click(50, mouse_button::left, mouse_buttons::left);
     REQUIRE(left_only_clicks == 1);
 }
+
+TEST_CASE("An unaccepted press reaches the item below", "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{200, 100};
+    auto below = view.content_item->add<mouse_area>();
+    below->width = 200;
+    below->height = 100;
+    auto above = view.content_item->add<mouse_area>();
+    above->width = 200;
+    above->height = 100;
+    above->accepted_buttons = mouse_buttons::right;
+    int below_clicks = 0;
+    int above_clicks = 0;
+    below->clicked += [&](mouse_event&) { ++below_clicks; };
+    above->clicked += [&](mouse_event&) { ++above_clicks; };
+
+    const auto click = [&](mouse_button button, mouse_buttons held) {
+        pointer_event press;
+        press.type = pointer_event_type::press;
+        press.position = {50, 50};
+        press.button = button;
+        press.buttons = held;
+        view.send_pointer_event(press);
+        pointer_event release = press;
+        release.type = pointer_event_type::release;
+        release.buttons = mouse_buttons::none;
+        release.accepted = false;
+        view.send_pointer_event(release);
+    };
+    click(mouse_button::left, mouse_buttons::left);
+    REQUIRE(below_clicks == 1);
+    REQUIRE(above_clicks == 0);
+    click(mouse_button::right, mouse_buttons::right);
+    REQUIRE(above_clicks == 1);
+    REQUIRE(below_clicks == 1);
+}
