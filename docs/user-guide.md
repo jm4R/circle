@@ -561,7 +561,8 @@ view->current_index = 3;
 
 Loader is optional: a `component` factory returns an owned `ptr<item>`, and
 `loader` retains the created item. `set_component<T>(setup)` owns its factory;
-an externally assigned `source_component` must retain its own owner.
+setup may be mutable and retains its captured state between creations. An
+externally assigned `source_component` must retain its own owner.
 Loader exposes active, asynchronous and observable item/status/progress, plus
 loaded(). Status is null/loading/ready/error and progress is currently 0 or 1.
 Loaded geometry follows the Loader size, with the child's natural size supplying

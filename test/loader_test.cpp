@@ -1,6 +1,8 @@
 #include <catch2/catch.hpp>
 #include <circle/loader.hpp>
 #include <circle/rectangle.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
 
 using namespace circle;
 
@@ -44,4 +46,24 @@ TEST_CASE("Loader defers asynchronous creation and reports factory errors")
     value.source_component = broken;
     value.ensure_polished();
     REQUIRE(value.status == loader::error);
+}
+
+TEST_CASE("Loader preserves mutable component setup state between loads",
+          "[loader]")
+{
+    runtime host;
+    scene view{100, 100};
+    auto value = view.content_item->add<loader>();
+    value->set_component<item>([generation = 0](item& child) mutable {
+        child.width = static_cast<unit>(++generation);
+    });
+    REQUIRE(value->status == loader::ready);
+    REQUIRE(*value->item);
+    REQUIRE((*value->item)->width == Approx(1));
+    value->active = false;
+    REQUIRE_FALSE(*value->item);
+    REQUIRE(value->status == loader::null);
+    value->active = true;
+    REQUIRE(value->status == loader::ready);
+    REQUIRE((*value->item)->width == Approx(2));
 }

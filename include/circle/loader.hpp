@@ -39,7 +39,7 @@ public:
     template <typename T, typename Setup>
     void set_component(Setup setup)
     {
-        auto next = make_ptr<component>([setup = std::move(setup)] {
+        auto next = make_ptr<component>([setup = std::move(setup)]() mutable {
             auto value = make_ptr<T>();
             setup(*value);
             return ptr<circle::item>{std::move(value)};
