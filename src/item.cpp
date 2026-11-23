@@ -839,24 +839,31 @@ item* item::find_mouse_target(float parent_x, float parent_y)
     const auto ordered = paint_order();
 
     const auto [cx, cy] = to_children_space(lx, ly);
-    for (auto it = ordered.rbegin(); it != ordered.rend(); ++it)
+    auto child = ordered.rbegin();
+    for (; child != ordered.rend() && *(*child)->z >= 0; ++child)
     {
-        if (auto* target = (*it)->find_mouse_target(cx, cy))
+        if (auto* target = (*child)->find_mouse_target(cx, cy))
         {
             return target;
         }
     }
-
     if (is_mouse_target() && contains_local(lx, ly))
     {
         return this;
+    }
+    for (; child != ordered.rend(); ++child)
+    {
+        if (auto* target = (*child)->find_mouse_target(cx, cy))
+        {
+            return target;
+        }
     }
 
     return nullptr;
 }
 
 void item::collect_items_at(float parent_x, float parent_y,
-                            std::vector<item_ptr>& found)
+                            std::vector<item_ptr>& found, bool pointer_order)
 {
     if (!visible)
     {
@@ -873,13 +880,25 @@ void item::collect_items_at(float parent_x, float parent_y,
     const auto ordered = paint_order();
 
     const auto [cx, cy] = to_children_space(lx, ly);
+    bool visited_self = false;
+    const auto visit_self = [&] {
+        if (contains_local(lx, ly))
+        {
+            found.push_back(tracking_from(this));
+        }
+        visited_self = true;
+    };
     for (auto it = ordered.rbegin(); it != ordered.rend(); ++it)
     {
-        (*it)->collect_items_at(cx, cy, found);
+        if (pointer_order && !visited_self && *(*it)->z < 0)
+        {
+            visit_self();
+        }
+        (*it)->collect_items_at(cx, cy, found, pointer_order);
     }
-    if (contains_local(lx, ly))
+    if (!visited_self)
     {
-        found.push_back(tracking_from(this));
+        visit_self();
     }
 }
 

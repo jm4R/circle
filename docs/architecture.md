@@ -446,7 +446,9 @@ and inverse origin shift. Children draw in already transformed local space,
 never in manually accumulated absolute pixels.
 Children with a negative z value draw before their parent's content; children
 with a non-negative z value draw after it. Within each group, siblings draw in
-stable ascending z order.
+stable ascending z order. Pointer targeting visits non-negative children first,
+then the item, then negative children; rejected presses continue through that
+order. Hover still selects a containing child/ancestor branch independently.
 Scale/rotation/opacity never modify layout geometry.
 Ordinary inherited opacity multiplies each item's paint; enabled layers apply
 root opacity once to the completed group. Child opacity stays in the capture.
@@ -552,8 +554,9 @@ route. Routes live in a std::list so references stay valid while events are
 delivered. Hover uses a separate path: the top eligible item and its containing
 eligible ancestors. Protected `is_hover_target()` and `on_hover(bool)` hooks let
 items opt in and clear hover without canceling a pointer grab. MouseArea requires
-hover_enabled for this path. An item grab restricts hover to the grabber's branch;
-the grabber also remains tracked when hover is disabled, so release can clear its
+hover_enabled for this path. An item grab restricts hover to the grabber's branch.
+Previously hovered descendants keep their state without new motion delivery until
+the parent's grab ends; siblings cannot acquire hover. The grabber remains tracked when hover is disabled, so release can clear its
 state. MouseArea.enabled rejects new presses but preserves an accepted sequence.
 Item visibility/enabled changes reset input and focus for the unavailable subtree;
 cancellation callbacks may reset the scene's route list, so route references are

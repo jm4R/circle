@@ -590,8 +590,15 @@ remains consumed; explicitly setting `mouse.accepted=false` still passes it
 below. Containment callbacks may remove their item. Destruction removes the
 item's routes without emitting canceled or hover signals on the dying item.
 
+Press targeting visits children with nonnegative z before their parent and negative
+z children after it. A parent's rejected press can therefore reach a negative
+child. This also applies when the child extends beyond its parent's bounds,
+subject to clipping.
+
 `hover_enabled` defaults to false. With hover enabled, the top eligible sibling
-and its containing hover-enabled ancestors receive hover; a sibling with hover
+and its containing hover-enabled ancestors receive hover. During a parent's grab,
+previously hovered descendants retain their state without receiving motion;
+a sibling with hover
 disabled still accepts presses but lets hover pass below it. Scene refreshes this
 path before rendering after visibility, stacking, geometry or clipping changes,
 even without a new pointer move. `mouse_area::enabled` affects that area's own

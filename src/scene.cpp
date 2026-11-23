@@ -659,6 +659,17 @@ bool scene::update_hover(bool deliver_motion)
                                return value.get() == candidate;
                            });
     };
+    if (grabbed)
+    {
+        for (auto& value : hovered_items_)
+        {
+            if (value && value != grabbed && value->is_hover_target() &&
+                belongs_to_subtree(value.get(), *grabbed))
+            {
+                next.push_back(value);
+            }
+        }
+    }
     auto previous = hovered_items_;
     hovered_items_ = next;
     if (grabbed && !includes(next, grabbed.get()))
@@ -695,7 +706,8 @@ bool scene::update_hover(bool deliver_motion)
         motion.pointer = pointer;
         for (auto& value : next)
         {
-            if (value)
+            if (value && !(grabbed && value != grabbed &&
+                           belongs_to_subtree(value.get(), *grabbed)))
             {
                 value->on_event(motion);
                 accepted |= motion.pointer.accepted;
@@ -730,7 +742,7 @@ void scene::on_mouse_press(event& ev, pointer_route& route)
     // button, a rejected pressed handler) goes on to the items below.
     std::vector<item_ptr> candidates;
     root_->collect_items_at(ev.pointer.position.x, ev.pointer.position.y,
-                            candidates);
+                            candidates, true);
     for (auto& candidate : candidates)
     {
         if (!candidate || !candidate->is_mouse_target())

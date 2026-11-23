@@ -402,7 +402,8 @@ private:
     std::pair<float, float> origin_offset() const;
     std::pair<float, float> to_local(float parent_x, float parent_y) const;
     void collect_items_at(float parent_x, float parent_y,
-                          std::vector<item_ptr>& found);
+                          std::vector<item_ptr>& found,
+                          bool pointer_order = false);
     bool contains_local(float local_x, float local_y) const;
     void register_pointer_handler(pointer_handler* handler);
     void unregister_pointer_handler(pointer_handler* handler);
