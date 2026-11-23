@@ -560,7 +560,13 @@ the parent's grab ends; siblings cannot acquire hover. The grabber remains track
 state. MouseArea.enabled rejects new presses but preserves an accepted sequence.
 Item visibility/enabled changes reset input and focus for the unavailable subtree;
 cancellation callbacks may reset the scene's route list, so route references are
-not reused across a changed pointer generation.
+not reused across a changed pointer generation. Handler grabs are registered in
+routes before their change notifications; callbacks may reset the scene without
+leaving an untracked grab. Handler generation checks also revoke stale notifications
+when a callback destroys or regrabs the handler. Exclusive acquisition keeps the
+passive grab until release; cancellation publishes for each held grab before their
+release notifications. A touch release advances other active handlers at their
+stationary point, preserving incremental translation accumulation.
 Scene retains the latest pointer position. Visual invalidation marks hover dirty;
 a frame refreshes that path after polish. A render without visual changes leaves
 the existing hover state intact, matching a bare QML MouseArea after release. This updates stationary pointers after geometry,

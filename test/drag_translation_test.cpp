@@ -105,3 +105,126 @@ TEST_CASE("Persistent drag translation accumulates constrained increments",
     CHECK(*target.tile->x == 80);
     CHECK(*target.tile->y == 60);
 }
+
+TEST_CASE(
+    "Disabling a grabbed drag handler waits for release without cancellation",
+    "[input][drag-lifecycle]")
+{
+    runtime host;
+    int cancels = 0;
+    scene view{1000, 800};
+    drag_target target{view};
+    target.handler->canceled += [&] { ++cancels; };
+    send(view, pointer_event_type::press, 130, 95);
+    send(view, pointer_event_type::move, 180, 135);
+    target.handler->enabled = false;
+    send(view, pointer_event_type::move, 190, 145);
+    CHECK(target.handler->active);
+    CHECK(*target.tile->x == 130);
+    CHECK(*target.tile->y == 100);
+    CHECK(cancels == 0);
+    send(view, pointer_event_type::release, 190, 145);
+    CHECK_FALSE(target.handler->active);
+    CHECK(*target.handler->active_translation == point{});
+    CHECK(cancels == 0);
+}
+
+TEST_CASE(
+    "Releasing a touch advances the other grabbed touch's stationary sample",
+    "[input][drag-lifecycle]")
+{
+    runtime host;
+    scene view{1000, 800};
+    drag_target left{view}, right{view};
+    right.tile->x = 480;
+    right.bounds();
+    const auto touch = [&](pointer_event_type type, int id, float x, float y) {
+        pointer_event e;
+        e.device = pointer_device_type::touch;
+        e.id = id;
+        e.type = type;
+        e.position = {x, y};
+        e.button = mouse_button::left;
+        e.buttons = type == pointer_event_type::release ? mouse_buttons::none
+                                                        : mouse_buttons::left;
+        view.send_pointer_event(e);
+    };
+    touch(pointer_event_type::press, 1, 130, 95);
+    touch(pointer_event_type::press, 2, 530, 95);
+    touch(pointer_event_type::move, 1, 180, 135);
+    touch(pointer_event_type::move, 1, 230, 165);
+    touch(pointer_event_type::move, 2, 490, 185);
+    REQUIRE(right.handler->active);
+    REQUIRE(*right.handler->active_translation == point{});
+    touch(pointer_event_type::release, 1, 230, 165);
+    CHECK(right.handler->active);
+    CHECK(*right.handler->active_translation == point{-40, 90});
+    CHECK(*right.handler->persistent_translation == point{20, 90});
+    touch(pointer_event_type::move, 2, 580, 135);
+    CHECK(*right.handler->persistent_translation == point{110, 50});
+    touch(pointer_event_type::release, 2, 580, 135);
+    CHECK_FALSE(right.handler->active);
+}
+
+TEST_CASE("Canceling a drag releases both its passive and exclusive grabs",
+          "[input][drag-lifecycle]")
+{
+    runtime host;
+    int cancels = 0;
+    std::vector<grab_transition> transitions;
+    scene view{1000, 800};
+    drag_target target{view};
+    target.handler->canceled += [&] { ++cancels; };
+    target.handler->grab_changed +=
+        [&](grab_transition type, const handler_point&) {
+            transitions.push_back(type);
+        };
+    send(view, pointer_event_type::press, 130, 95);
+    send(view, pointer_event_type::move, 180, 135);
+    pointer_event cancel;
+    cancel.type = pointer_event_type::cancel;
+    view.send_pointer_event(cancel);
+    CHECK_FALSE(target.handler->active);
+    CHECK(*target.handler->active_translation == point{});
+    CHECK(cancels == 2);
+    const std::vector<grab_transition> expected{
+        grab_transition::grab_passive,
+        grab_transition::grab_exclusive,
+        grab_transition::cancel_grab_exclusive,
+        grab_transition::cancel_grab_exclusive,
+        grab_transition::ungrab_exclusive,
+        grab_transition::ungrab_passive};
+    CHECK(transitions == expected);
+}
+
+TEST_CASE("Grab notifications can reset the scene without keeping a stale grab",
+          "[input][handler-grab-lifetime]")
+{
+    runtime host;
+    scene view{1000, 800};
+    drag_target target{view};
+    const bool during_passive = GENERATE(true, false);
+    bool interrupted = false;
+    target.handler->grab_changed += [&](grab_transition type,
+                                        const handler_point&) {
+        const auto selected = during_passive ? grab_transition::grab_passive
+                                             : grab_transition::grab_exclusive;
+        if (!interrupted && type == selected)
+        {
+            interrupted = true;
+            view.cancel_pointer_sequence();
+        }
+    };
+    send(view, pointer_event_type::press, 130, 95);
+    if (!during_passive)
+    {
+        send(view, pointer_event_type::move, 180, 135);
+    }
+    REQUIRE(interrupted);
+    REQUIRE_FALSE(target.handler->active);
+    send(view, pointer_event_type::press, *target.tile->x + 50,
+         *target.tile->y + 35);
+    send(view, pointer_event_type::move, *target.tile->x + 80,
+         *target.tile->y + 35);
+    REQUIRE(target.handler->active);
+}

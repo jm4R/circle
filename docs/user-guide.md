@@ -623,12 +623,18 @@ Translation describes pointer movement independently of the constrained target
 position. Axis bounds also constrain accumulated/external persistent_translation;
 assigning that property does not reposition the target. It supports axis
 constraints/snap modes and can collect translation with a null target. Passive grabs can coexist with item delivery;
-exclusive takeover obeys both participants' grab permissions.
+exclusive takeover obeys both participants' grab permissions. An exclusive grab
+retains its passive grab; normal completion releases exclusive then passive.
+Cancellation notifies both held grabs, matching Qt 6.10's two canceled signals
+for an activated DragHandler. Disabling a grabbed handler's own enabled pauses
+its motion delivery until release, without canceled; parent availability changes
+still cancel it.
 
 Scene input accepts mouse, touch and pen payloads and routes each device/ID
 press-to-release sequence independently, so two fingers can press two buttons
 or drive two handlers at once; an item already pressed by one point ignores the
-others. Handler points report `velocity` in pixels per second (from event
+others. Releasing one touch updates stationary samples of the other active
+handlers before ending that point's sequence. Handler points report `velocity` in pixels per second (from event
 timestamps when the host provides them). SDL filters synthetic mouse
 duplicates. Its Emscripten adapter reverses SDL's normalization against the
 last canvas coordinate, preserving browser touch positions without size drift.

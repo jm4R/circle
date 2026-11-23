@@ -225,7 +225,7 @@ strings remain English until a library localization mechanism exists.
 | ShaderEffect | `shader_effect` | **partial**: native SkSL fragment shaders, reactive uniforms and texture inputs work on raster/Ganesh; no Qt `.qsb` packages or custom vertex shaders. |
 | Shortcut | `shortcut` | **partial**: window/application contexts, text chords, alternatives, auto-repeat and ambiguity work; StandardKey, multi-stroke sequences and native text translation are missing. |
 | TapHandler | `tap_handler` | **partial**: passive/exclusive gesture policies, mouse button and modifier filters, point/press/tap state, multi-tap and long press work; device filters, per-frame `time_held` and `exclusive_signals` are missing. |
-| DragHandler | `drag_handler` | **partial**: single-point threshold recognition, exclusive grabbing, target/null translations, Qt-style active/persistent translation publication, axis constraints, snap modes and point velocity work; multi-point/device filters remain missing. Attached `Drag` and `DropArea` exist as separate data-transfer APIs, including incoming external drops. |
+| DragHandler | `drag_handler` | **partial**: single-point threshold recognition, retained passive/exclusive grabs, paused delivery while disabled, target/null translations, Qt-style active/persistent translation publication, axis constraints, snap modes and point velocity work; multi-point/device filters remain missing. Attached `Drag` and `DropArea` exist as separate data-transfer APIs, including incoming external drops. |
 
 ### QtQuick.Controls
 

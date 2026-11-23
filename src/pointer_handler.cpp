@@ -3,6 +3,7 @@
 #include <chrono>
 
 #include <algorithm>
+#include <utility>
 
 namespace circle {
 
@@ -28,19 +29,25 @@ pointer_handler::pointer_handler(item& parent_item)
 pointer_handler::~pointer_handler()
 {
     if (parent_)
+    {
         parent_->unregister_pointer_handler(this);
+    }
 }
 
 bool pointer_handler::effectively_enabled() const
 {
     if (!enabled || !parent_)
+    {
         return false;
+    }
 
     for (const item* current = parent_.get(); current;
          current = current->parent.get())
     {
         if (!current->enabled || !current->visible)
+        {
             return false;
+        }
     }
     return true;
 }
@@ -48,7 +55,9 @@ bool pointer_handler::effectively_enabled() const
 bool pointer_handler::accepts_initial_point(float scene_x, float scene_y) const
 {
     if (!effectively_enabled())
+    {
         return false;
+    }
 
     const auto [local_x, local_y] = parent_->map_to_local(scene_x, scene_y);
     const auto extra = std::max(unit{0}, *margin);
@@ -74,8 +83,8 @@ handler_point pointer_handler::make_point(const event& ev) const
     return make_point(ev, ev.pointer.position);
 }
 
-handler_point pointer_handler::make_point(
-    const event& ev, circle::point scene_press) const
+handler_point pointer_handler::make_point(const event& ev,
+                                          circle::point scene_press) const
 {
     handler_point result;
     result.id = static_cast<int>(ev.pointer.id);
@@ -86,7 +95,7 @@ handler_point pointer_handler::make_point(
     if (parent_)
     {
         const auto local = parent_->map_to_local(result.scene_position.x,
-                                                result.scene_position.y);
+                                                 result.scene_position.y);
         result.position = {local.first, local.second};
         const auto local_press =
             parent_->map_to_local(scene_press.x, scene_press.y);
@@ -101,10 +110,22 @@ handler_point pointer_handler::make_point(
 
 pointer_handler::event_result pointer_handler::deliver(const event& ev)
 {
+    if (!enabled && grab_state_ != grab_state::none)
+    {
+        if (ev.pointer.type == pointer_event_type::release)
+        {
+            last_point_ = make_point(ev);
+            handle_grab_canceled(last_point_);
+            return event_result::release;
+        }
+        return event_result::ignore;
+    }
     if (!effectively_enabled())
     {
         if (grab_state_ != grab_state::none)
+        {
             cancel_grab();
+        }
         return event_result::release;
     }
 
@@ -124,46 +145,113 @@ pointer_handler::event_result pointer_handler::deliver(const event& ev)
 void pointer_handler::set_grab(grab_state state)
 {
     if (grab_state_ == state)
+    {
         return;
-    if (grab_state_ != grab_state::none)
-        release_grab();
-
+    }
+    auto self = tracking_from(this);
+    if (grab_state_ == grab_state::passive &&
+        state == grab_state::exclusive_grab)
+    {
+        retained_passive_ = true;
+    }
+    else
+    {
+        if (grab_state_ != grab_state::none)
+        {
+            const auto previous = grab_generation_;
+            release_grab();
+            if (!self || grab_generation_ != previous + 1)
+            {
+                return;
+            }
+        }
+        retained_passive_ = false;
+    }
+    const auto generation = ++grab_generation_;
+    const auto point = last_point_;
     grab_state_ = state;
     active_ = state == grab_state::exclusive_grab;
+    if (!self || grab_generation_ != generation)
+    {
+        return;
+    }
     grab_changed(state == grab_state::exclusive_grab
                      ? grab_transition::grab_exclusive
                      : grab_transition::grab_passive,
-                 last_point_);
+                 point);
 }
 
 void pointer_handler::release_grab()
 {
     if (grab_state_ == grab_state::none)
+    {
         return;
-
-    const auto transition =
-        grab_state_ == grab_state::exclusive_grab
-            ? grab_transition::ungrab_exclusive
-            : grab_transition::ungrab_passive;
+    }
+    auto self = tracking_from(this);
+    const auto generation = ++grab_generation_;
+    const auto transition = grab_state_ == grab_state::exclusive_grab
+                                ? grab_transition::ungrab_exclusive
+                                : grab_transition::ungrab_passive;
+    const bool also_passive = std::exchange(retained_passive_, false);
+    const auto point = last_point_;
     grab_state_ = grab_state::none;
     active_ = false;
-    grab_changed(transition, last_point_);
+    if (!self || grab_generation_ != generation)
+    {
+        return;
+    }
+    grab_changed(transition, point);
+    if (self && grab_generation_ == generation && also_passive)
+    {
+        grab_changed(grab_transition::ungrab_passive, point);
+    }
 }
 
 void pointer_handler::cancel_grab()
 {
     if (grab_state_ == grab_state::none)
+    {
         return;
-
-    const auto transition =
-        grab_state_ == grab_state::exclusive_grab
-            ? grab_transition::cancel_grab_exclusive
-            : grab_transition::cancel_grab_passive;
+    }
+    auto self = tracking_from(this);
+    const auto generation = ++grab_generation_;
+    const bool exclusive = grab_state_ == grab_state::exclusive_grab;
+    const auto transition = exclusive ? grab_transition::cancel_grab_exclusive
+                                      : grab_transition::cancel_grab_passive;
+    const bool also_passive = std::exchange(retained_passive_, false);
+    const auto point = last_point_;
     grab_state_ = grab_state::none;
     active_ = false;
-    handle_grab_canceled(last_point_);
-    canceled(last_point_);
-    grab_changed(transition, last_point_);
+    if (!self || grab_generation_ != generation)
+    {
+        return;
+    }
+    handle_grab_canceled(point);
+    if (!self || grab_generation_ != generation)
+    {
+        return;
+    }
+    // Each held grab publishes cancellation before its release notification.
+    for (int i = 0; i < (also_passive ? 2 : 1); ++i)
+    {
+        canceled(point);
+        if (!self || grab_generation_ != generation)
+        {
+            return;
+        }
+        grab_changed(transition, point);
+        if (!self || grab_generation_ != generation)
+        {
+            return;
+        }
+    }
+    grab_changed(exclusive ? grab_transition::ungrab_exclusive
+                           : grab_transition::ungrab_passive,
+                 point);
+    if (self && grab_generation_ == generation && also_passive)
+    {
+        grab_changed(grab_transition::ungrab_passive, point);
+    }
 }
 
 } // namespace circle
