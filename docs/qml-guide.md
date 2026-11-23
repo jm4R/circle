@@ -231,7 +231,7 @@ strings remain English until a library localization mechanism exists.
 
 | QML type | Circle equivalent | Status and important gap |
 |---|---|---|
-| Control | `control` | **partial**: theme, read-only interaction state, `visual_focus` and `focus_policy` (wheel focus behaves as strong focus) exist; replaceable-subcontrol contracts remain incomplete. |
+| Control | `control` | **partial**: theme, read-only interaction state, `visual_focus`, `focus_policy` (wheel focus behaves as strong focus) and `wheel_enabled` (false by default; Slider and SpinBox step on the wheel when enabled) exist; replaceable-subcontrol contracts remain incomplete. |
 | AbstractButton, Button | `abstract_button`, `button` | **partial**: release/cancel/hold/double-click signals, `auto_exclusive`, ButtonGroup membership, `&` mnemonics (underline always shown) and inherited `focus_reason` exist; icon, display and action contracts are not complete. |
 | ButtonGroup | `button_group`, `item::attached<button_group_attached>()` | **ready**: exclusive/non-exclusive groups across parents, writable `checked_button`, read-only `check_state`, `clicked(button)`, `add_button`/`remove_button` and attached `group`. The `buttons` list is a method plus `buttons_changed`, not an assignable list property. |
 | Label | `label` | **ready** for the supported text and themed-label subset, including the `text` property. |

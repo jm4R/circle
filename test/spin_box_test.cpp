@@ -144,6 +144,7 @@ TEMPLATE_TEST_CASE(
     runtime host_runtime;
     scene view{300, 100};
     auto value = view.content_item->add<TestType>();
+    value->wheel_enabled = true;
     value->width = 180;
     value->from = 0;
     value->to = 10;
@@ -213,4 +214,20 @@ TEMPLATE_TEST_CASE(
     view.send_key_event(commit);
     REQUIRE(*value->value == 4);
     REQUIRE(modifications == 5);
+}
+
+TEST_CASE("spin box ignores the wheel unless wheel_enabled like Qt")
+{
+    runtime host_runtime;
+    scene view{300, 100};
+    auto value = view.content_item->add<spin_box>();
+    value->width = 180;
+    value->value = 5;
+    event wheel{};
+    wheel.type = event_type::wheel;
+    wheel.wheel.position = {90, 18};
+    wheel.wheel.angle_delta = {0, 1};
+    view.send_event(wheel);
+    REQUIRE(*value->value == 5);
+    REQUIRE_FALSE(wheel.wheel.accepted);
 }

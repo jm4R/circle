@@ -192,3 +192,31 @@ TEST_CASE("slider exposes bindable position and visual position")
     value.to = 5;
     REQUIRE(*value.position == 0);
 }
+
+TEST_CASE("slider ignores the wheel unless wheel_enabled like Qt")
+{
+    runtime host_runtime;
+    scene host{400, 300};
+    auto owned_slider = make_ptr<slider>();
+    auto& value = *owned_slider;
+    value.width = 200;
+    value.value = 0.5f;
+    host.content_item->add(owned_slider);
+    int moves = 0;
+    value.moved += [&] { ++moves; };
+
+    event wheel{};
+    wheel.type = event_type::wheel;
+    wheel.wheel.position = {100, 10};
+    wheel.wheel.angle_delta = {0, -1};
+    host.send_event(wheel);
+    REQUIRE(value.value == 0.5f);
+    REQUIRE_FALSE(wheel.wheel.accepted);
+
+    value.wheel_enabled = true;
+    wheel.wheel.accepted = false;
+    host.send_event(wheel);
+    REQUIRE(value.value == Approx(0.4f));
+    REQUIRE(moves == 1);
+    REQUIRE(wheel.wheel.accepted);
+}

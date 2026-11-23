@@ -26,6 +26,9 @@ public: /*properties*/
     // Tab focus sets active_focus_on_tab; click focus takes active focus on a
     // left press inside the control.
     property<circle::focus_policy> focus_policy{circle::focus_policy::no_focus};
+    // Like Control.wheelEnabled: off by default, so the wheel reaches the
+    // Flickable underneath.
+    property<bool> wheel_enabled{false};
 
 public:
     control();

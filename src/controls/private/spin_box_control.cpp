@@ -157,7 +157,8 @@ void spin_box_control::relayout()
 void spin_box_control::on_event(event& ev)
 {
     control::on_event(ev);
-    if (!effectively_enabled() || ev.type != event_type::wheel)
+    if (!effectively_enabled() || ev.type != event_type::wheel ||
+        !wheel_enabled)
     {
         return;
     }
