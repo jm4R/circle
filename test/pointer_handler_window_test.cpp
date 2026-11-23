@@ -70,8 +70,8 @@ public:
     int cancellations{};
 
 protected:
-    event_result handle_pointer_event(
-        const circle::event& ev, const circle::handler_point&) override
+    event_result handle_pointer_event(const circle::event& ev,
+                                      const circle::handler_point&) override
     {
         if (ev.pointer.type == circle::pointer_event_type::press)
         {
@@ -123,8 +123,8 @@ TEST_CASE("Pointer handler grab routing between overlapping handlers")
     lower->width = 120;
     lower->height = 100;
     window.content_item->add(item::tracking_from(lower.get()));
-    auto passive = make_ptr<probe_handler>(
-        *lower, probe_handler::behavior::passive);
+    auto passive =
+        make_ptr<probe_handler>(*lower, probe_handler::behavior::passive);
 
     auto upper = make_ptr<item>();
     upper->width = 120;
@@ -144,8 +144,8 @@ TEST_CASE("Pointer handler grab routing between overlapping handlers")
     application.quit();
     application.exec();
 
-    require(clicks == 2,
-            "Independent handlers blocked the existing item target");
+    require(clicks == 1,
+            "An exclusive handler did not cancel the pending item click");
     require(passive->presses == 2 && drag->presses == 2,
             "Overlapping passive handlers did not both receive presses");
     require(drag->motions == 1 && passive->motions == 1,

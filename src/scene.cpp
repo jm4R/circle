@@ -1018,14 +1018,19 @@ bool scene::request_exclusive(pointer_route& route, pointer_handler& candidate)
 {
     const auto generation = pointer_generation_;
     auto next = pointer_handler::tracking_from(&candidate);
-    auto* current = route.exclusive.get();
-    if (current == &candidate)
+    auto current = route.exclusive;
+    if (current.get() == &candidate)
     {
         return true;
     }
+    if (route.item_grab && (*candidate.grab_permissions &
+                            pointer_handler::can_take_over_from_items) == 0)
+    {
+        return false;
+    }
     if (current)
     {
-        const bool same_type = typeid(*current) == typeid(candidate);
+        const bool same_type = typeid(*current.get()) == typeid(candidate);
         const auto take =
             same_type
                 ? pointer_handler::can_take_over_from_handlers_of_same_type
@@ -1041,6 +1046,17 @@ bool scene::request_exclusive(pointer_route& route, pointer_handler& candidate)
         {
             return false;
         }
+    }
+    if (auto previous = std::exchange(route.item_grab, {}))
+    {
+        previous->cancel_pointer_state();
+        if (pointer_generation_ != generation || !next)
+        {
+            return false;
+        }
+    }
+    if (current)
+    {
         current->cancel_grab();
         if (pointer_generation_ != generation || !next)
         {

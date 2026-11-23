@@ -589,11 +589,15 @@ overlapping scopes; non-visual handlers must not occlude controls/MouseAreas.
 Tracking references preserve a gesture outside bounds without extending lifetime.
 
 Passive grabs coexist with item/exclusive grabs. Exclusive takeover requires
-both request permission and incumbent approval. Active means exclusive, not
+both request permission and incumbent approval. Taking over an item also requires
+can_take_over_from_items. Scene clears the item grab before canceling its pointer
+state, then checks scene generation and candidate lifetime before granting the
+handler its exclusive grab. A canceled callback may reset input or destroy the
+candidate without leaving a stale grab. Active means exclusive, not
 merely observed. TapHandler's default drag_threshold is passive; its bound-based
 policies request exclusive access. DragHandler maps translations to target-parent
 coordinates, honors axis constraints and permits a null target. Full multi-point,
-velocity, device filters and classic-grab takeover are not implemented.
+velocity and device filters are not implemented.
 
 MouseArea composed gestures honor acceptance: disconnected/rejecting handlers
 do not consume a normal click; accepted double-click/hold suppresses that click.

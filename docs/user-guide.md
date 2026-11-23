@@ -630,7 +630,9 @@ is local to the current handler scope and refreshes after target movement;
 press_position keeps its initial local value. Axis bounds also constrain accumulated/external persistent_translation;
 assigning that property does not reposition the target. It supports axis
 constraints/snap modes and can collect translation with a null target. Passive grabs can coexist with item delivery;
-exclusive takeover obeys both participants' grab permissions. An exclusive grab
+exclusive takeover obeys both participants' grab permissions. Taking an item grab
+also requires can_take_over_from_items and cancels that item's pending press before
+activating the handler, so the drag cannot also click the item. An exclusive grab
 retains its passive grab; normal completion releases exclusive then passive.
 Cancellation notifies both held grabs, matching Qt 6.10's two canceled signals
 for an activated DragHandler. Disabling a grabbed handler's own enabled pauses
