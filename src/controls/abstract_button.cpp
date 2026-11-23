@@ -3,9 +3,12 @@
 #include <circle/controls/button_group.hpp>
 
 #include "private/mnemonic.hpp"
+
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <circle/timer.hpp>
+
+#include <algorithm>
 
 namespace circle {
 
@@ -50,6 +53,10 @@ abstract_button::abstract_button()
         {
             held_ = false;
             pressed_ = true;
+            if (auto_repeat)
+            {
+                start_hold_timer();
+            }
             ev.accepted = true;
         }
     };
@@ -84,6 +91,36 @@ void abstract_button::start_hold_timer()
         return;
     }
     hold_timer_ = make_ptr<timer>(*owner);
+    if (auto_repeat)
+    {
+        // QQuickAbstractButton waits the delay, then repeats every interval:
+        // each repeat is a release and a click while the button stays down.
+        hold_timer_->interval =
+            static_cast<unsigned>(std::max(1, *auto_repeat_delay));
+        hold_timer_->triggered += [this, repeating = false]() mutable {
+            if (!pressed || !effectively_enabled())
+            {
+                return;
+            }
+            if (!repeating)
+            {
+                repeating = true;
+                hold_timer_->interval =
+                    static_cast<unsigned>(std::max(1, *auto_repeat_interval));
+                hold_timer_->repeat = true;
+                hold_timer_->restart();
+                return;
+            }
+            auto self = item::tracking_from(this);
+            released();
+            if (self)
+            {
+                activate();
+            }
+        };
+        hold_timer_->restart();
+        return;
+    }
     hold_timer_->interval = 800;
     hold_timer_->triggered += [this] {
         if (pressed && effectively_enabled())
@@ -146,7 +183,12 @@ void abstract_button::on_event(event& ev)
         // pointer is over it.
         if (pointer_down_)
         {
+            const bool was_inside = *pressed;
             pressed_ = *hovered;
+            if (*pressed && !was_inside && auto_repeat)
+            {
+                start_hold_timer();
+            }
         }
         if (!hovered)
         {

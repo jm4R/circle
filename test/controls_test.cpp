@@ -412,3 +412,36 @@ TEST_CASE("held button is pressed only while the pointer is over it like Qt")
     box->release(10, 10);
     REQUIRE(log == "+-+-RC");
 }
+
+TEST_CASE("auto-repeat buttons click repeatedly while held like Qt")
+{
+    runtime host_runtime;
+    scene host{200, 100};
+    auto owned = make_ptr<driven<button>>();
+    auto& stepper = *owned;
+    stepper.width = 60;
+    stepper.height = 30;
+    stepper.auto_repeat = true;
+    host.content_item->add(owned);
+    int clicks = 0;
+    int holds = 0;
+    stepper.clicked += [&] { ++clicks; };
+    stepper.press_and_hold += [&] { ++holds; };
+
+    const auto run_for = [&](int milliseconds) {
+        for (int elapsed = 0; elapsed < milliseconds; elapsed += 10)
+        {
+            host_runtime.advance(std::chrono::milliseconds{10});
+        }
+    };
+    stepper.press(5, 5);
+    run_for(350);
+    REQUIRE(clicks == 0);
+    run_for(100);
+    REQUIRE(clicks == 1);
+    run_for(600);
+    REQUIRE(clicks == 7);
+    stepper.release(5, 5);
+    REQUIRE(clicks == 8);
+    REQUIRE(holds == 0);
+}

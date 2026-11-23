@@ -32,6 +32,11 @@ public: /*properties*/
     // Checkable auto-exclusive buttons sharing a parent and no button_group
     // behave as one exclusive group.
     property<bool> auto_exclusive{false};
+    // Like Qt: while held, clicked repeats every auto_repeat_interval ms after
+    // auto_repeat_delay ms, instead of press_and_hold.
+    property<bool> auto_repeat{false};
+    property<int> auto_repeat_delay{300};
+    property<int> auto_repeat_interval{100};
 
 public: /*signals*/
     signal<> clicked;
