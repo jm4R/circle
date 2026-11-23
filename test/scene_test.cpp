@@ -11,6 +11,7 @@
 #include <circle/scene.hpp>
 #include <circle/shortcut.hpp>
 #include <circle/tap_handler.hpp>
+#include <circle/text_input.hpp>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkPaint.h>
@@ -713,6 +714,44 @@ TEST_CASE("MouseArea emits released while still pressed like Qt", "[scene]")
     view.send_event(button_event(pointer_event_type::press, 20, 20));
     view.send_event(button_event(pointer_event_type::release, 20, 20));
     REQUIRE(log == "PRpC");
+}
+
+TEST_CASE("Focused text editors override colliding shortcuts like Qt",
+          "[scene]")
+{
+    application app;
+    scene view{200, 100};
+    auto field = view.content_item->add<text_input>();
+    auto other = view.content_item->add<item>();
+    std::string log;
+    shortcut select_all{view};
+    select_all.sequence = "Ctrl+A";
+    select_all.activated.connect([&] { log += "A"; });
+    shortcut letter{view};
+    letter.sequence = "K";
+    letter.activated.connect([&] { log += "K"; });
+    shortcut save{view};
+    save.sequence = "Ctrl+S";
+    save.activated.connect([&] { log += "S"; });
+    const auto press = [&](key_code code, key_modifiers modifiers) {
+        key_event ev{code};
+        ev.modifiers = modifiers;
+        view.send_key_event(ev);
+    };
+
+    field->text = "hello";
+    field->force_active_focus();
+    press(key_code::a, key_modifiers::left_control);
+    press(key_code::k, key_modifiers::none);
+    press(key_code::s, key_modifiers::left_control);
+    REQUIRE(log == "S");
+    REQUIRE(*field->selected_text == "hello");
+
+    log.clear();
+    other->force_active_focus();
+    press(key_code::a, key_modifiers::left_control);
+    press(key_code::k, key_modifiers::none);
+    REQUIRE(log == "AK");
 }
 
 TEST_CASE("Scenes route injected pointer and key events", "[scene]")

@@ -463,7 +463,9 @@ bool scene::grabbed_by_route(const item* candidate) const
 void scene::on_key_event(key_event& ev)
 {
     const bool is_down = ev.type == key_event_type::press;
-    if (is_down && runtime_->dispatch_shortcut(*this, ev))
+    const bool overridden =
+        focused_item_ && focused_item_->overrides_shortcut(ev);
+    if (is_down && !overridden && runtime_->dispatch_shortcut(*this, ev))
     {
         return;
     }

@@ -160,6 +160,7 @@ protected:
 
     // Handles keys common to both editors; returns whether it is accepted.
     virtual bool handle_key_press(key_event& ev);
+    bool overrides_shortcut(const key_event& ev) const override;
 
     // Layout, cursor rectangle, observable state and repaint, in that order.
     void refresh();

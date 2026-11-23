@@ -883,6 +883,11 @@ void item::collect_items_at(float parent_x, float parent_y,
     }
 }
 
+bool item::overrides_shortcut(const key_event&) const
+{
+    return false;
+}
+
 bool item::detach_child(item_ptr child)
 {
     if (!child || child->parent != this)

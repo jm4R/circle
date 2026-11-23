@@ -217,6 +217,9 @@ public:
     // Alt+key mnemonic of the item, normalized by case like Qt's
     // QKeySequence::mnemonic, or 0.
     virtual std::uint32_t mnemonic_key() const { return 0; }
+    // Like Qt's ShortcutOverride: true when the focused item handles this key
+    // itself, so window shortcuts do not take it.
+    virtual bool overrides_shortcut(const key_event& ev) const;
     // Called when the scene routes the item's unique mnemonic to it.
     virtual void activate_mnemonic() {}
 

@@ -346,6 +346,55 @@ void text_editor::handle_pointer_event(pointer_event& ev)
     }
 }
 
+// QQuickTextInput/QQuickTextEdit accept ShortcutOverride for printable text,
+// caret movement and the standard editing sequences.
+bool text_editor::overrides_shortcut(const key_event& ev) const
+{
+    if (!active_focus)
+    {
+        return false;
+    }
+    const auto modifiers = ev.modifiers;
+    const bool ctrl =
+        (modifiers & key_modifiers::control) != key_modifiers::none;
+    const bool alt = (modifiers & key_modifiers::alt) != key_modifiers::none;
+    const bool meta = (modifiers & key_modifiers::meta) != key_modifiers::none;
+    if (alt || meta)
+    {
+        return false;
+    }
+    switch (ev.key)
+    {
+    case key_code::left:
+    case key_code::right:
+    case key_code::home:
+    case key_code::end:
+    case key_code::backspace:
+    case key_code::delete_key:
+        return true;
+    default:
+        break;
+    }
+    const auto code = static_cast<std::uint32_t>(ev.key);
+    if (!ctrl)
+    {
+        // Printable characters; SDL marks other keys with the scancode bit.
+        return code >= 0x20 && code < 0x40000000u && code != 0x7f;
+    }
+    switch (ev.key)
+    {
+    case key_code::a:
+    case key_code::c:
+    case key_code::v:
+    case key_code::x:
+    case key_code::y:
+    case key_code::z:
+        return true;
+    default:
+        return false;
+    }
+}
+
 bool text_editor::handle_key_press(key_event& ev)
 {
     const bool shift =
