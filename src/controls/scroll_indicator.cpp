@@ -26,6 +26,16 @@ scroll_indicator_attached::scroll_indicator_attached(item& owner)
         content->content_x.value_changed().connect([this] { moved(true); });
     y_changed_ =
         content->content_y.value_changed().connect([this] { moved(false); });
+    movement_ended_ = content->movement_ended.connect([this] {
+        if (horizontal_)
+        {
+            horizontal_->active = false;
+        }
+        if (vertical_)
+        {
+            vertical_->active = false;
+        }
+    });
 }
 
 scroll_indicator_attached::~scroll_indicator_attached()
@@ -118,6 +128,10 @@ void scroll_indicator_attached::moved(bool horizontal)
         activity_timer_ = make_ptr<timer>(*runtime);
         activity_timer_->interval = 200;
         activity_timer_->triggered += [this] {
+            if (owner_ && owner_->moving)
+            {
+                return;
+            }
             if (horizontal_)
             {
                 horizontal_->active = false;

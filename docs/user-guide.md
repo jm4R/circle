@@ -761,7 +761,9 @@ ToolTip supports text/delay/timeout/visible and show/hide, with delay 0 and time
 owner redraws do not restart its delay or timeout. As in Qt, it is centered
 above its owner, flips below when there is no room and stays 6 px inside the
 window. Attached ScrollIndicator references bind to Flickable
-size/position/activity; keep indicator owners alive.
+size/position/activity; keep indicator owners alive. Offset changes activate
+attached indicators for 200 ms. Once activated, they remain active while the
+Flickable is moving and deactivate when movement ends.
 ScrollBar is interactive; ScrollIndicator is not. ScrollArea composes scrollbars
 and content attachment.
 

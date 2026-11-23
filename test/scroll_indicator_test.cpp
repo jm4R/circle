@@ -1,4 +1,5 @@
 #include <circle/controls/scroll_indicator.hpp>
+#include <circle/scene.hpp>
 #include <circle/theme.hpp>
 
 #include <catch2/catch.hpp>
@@ -101,4 +102,43 @@ TEST_CASE("Attached ScrollIndicator follows viewport content and scrolling")
     attached.vertical = circle::tracking_ptr<circle::scroll_indicator>{};
     content.content_y = 60;
     REQUIRE(*vertical->position == Approx(.2));
+}
+
+TEST_CASE("Attached ScrollIndicator stays active during a stationary drag")
+{
+    runtime host_runtime;
+    scene view{200, 150};
+    auto content = view.content_item->add<flickable>();
+    content->width = 200;
+    content->height = 150;
+    content->content_width = 600;
+    content->content_height = 450;
+    content->maximum_flick_velocity = 0;
+    auto horizontal = content->add<scroll_indicator>();
+    auto vertical = content->add<scroll_indicator>();
+    auto& attached = content->attached<scroll_indicator_attached>();
+    attached.horizontal = horizontal;
+    attached.vertical = vertical;
+    pointer_event pointer;
+    pointer.type = pointer_event_type::press;
+    pointer.position = {100, 100};
+    pointer.button = mouse_button::left;
+    pointer.buttons = mouse_buttons::left;
+    view.send_pointer_event(pointer);
+    pointer.type = pointer_event_type::move;
+    pointer.position = {70, 70};
+    view.send_pointer_event(pointer);
+    REQUIRE(content->moving);
+    REQUIRE(content->dragging);
+    REQUIRE(horizontal->active);
+    REQUIRE(vertical->active);
+    host_runtime.advance(std::chrono::milliseconds{500});
+    REQUIRE(horizontal->active);
+    REQUIRE(vertical->active);
+    pointer.type = pointer_event_type::release;
+    pointer.buttons = mouse_buttons::none;
+    view.send_pointer_event(pointer);
+    REQUIRE_FALSE(content->moving);
+    REQUIRE_FALSE(horizontal->active);
+    REQUIRE_FALSE(vertical->active);
 }

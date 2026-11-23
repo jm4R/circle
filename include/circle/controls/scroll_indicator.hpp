@@ -67,6 +67,7 @@ private:
     tracking_ptr<scroll_indicator> vertical_;
     scoped_connection x_changed_;
     scoped_connection y_changed_;
+    scoped_connection movement_ended_;
     ptr<timer> activity_timer_;
 };
 
