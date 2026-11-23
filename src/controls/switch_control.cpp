@@ -48,8 +48,10 @@ void switch_control::update_implicit_size()
     implicit_width =
         track_width + palette.item_spacing +
         detail::measure_text_width(label_text(), palette.control_font_size);
-    implicit_height = std::max(palette.small_control_height,
-                               palette.indicator_size);
+    implicit_height =
+        std::max(palette.small_control_height, palette.indicator_size) +
+        detail::extra_label_lines_height(label_text(),
+                                         palette.control_font_size);
 }
 
 void switch_control::draw(gfx::context ctx)

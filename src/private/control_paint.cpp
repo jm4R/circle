@@ -13,6 +13,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace circle::detail {
 
@@ -46,6 +49,25 @@ shaped_line shape_label(const std::string& value, const SkFont& font)
     return shape_line(value, font, is_right_to_left(value));
 }
 
+// Lines of a label: like a Qt Quick Text in a control, "\n" breaks lines.
+std::vector<std::pair<std::size_t, std::size_t>>
+    label_lines(const std::string& value)
+{
+    std::vector<std::pair<std::size_t, std::size_t>> lines;
+    std::size_t begin = 0;
+    while (true)
+    {
+        const auto end = value.find('\n', begin);
+        lines.emplace_back(begin,
+                           end == std::string::npos ? value.size() : end);
+        if (end == std::string::npos)
+        {
+            return lines;
+        }
+        begin = end + 1;
+    }
+}
+
 void draw_text(gfx::context ctx, const std::string& value, color ink,
                int pixel_size, float x, float y, float width, float height,
                float alignment, text_underline underline)
@@ -62,41 +84,52 @@ void draw_text(gfx::context ctx, const std::string& value, color ink,
     SkFont font(sk_ref_sp(font_context.typeface), font_context.size);
     SkFontMetrics metrics{};
     font.getMetrics(&metrics);
-    const auto shaped = shape_label(value, font);
-    const float left = x + (width - shaped.width) * alignment;
+    const auto lines = label_lines(value);
+    const float line_height = metrics.fDescent - metrics.fAscent;
     const auto layout = center_text_vertically(
-        metrics.fAscent, metrics.fDescent, y, height);
+        metrics.fAscent,
+        metrics.fAscent + line_height * static_cast<float>(lines.size()), y,
+        height);
 
     SkPaint paint;
     paint.setAntiAlias(true);
     paint.setColor(sk_color(ink, ctx.opacity));
-    if (shaped.blob)
+    for (std::size_t index = 0; index < lines.size(); ++index)
     {
-        ctx.canvas->drawTextBlob(shaped.blob, left, layout.baseline, paint);
-    }
-    if (underline.start < underline.end && underline.end <= value.size() &&
-        !shaped.carets.empty())
-    {
-        const auto last = shaped.carets.size() - 1;
-        const float start_caret = shaped.carets[std::min(
-            last, code_points_before(value, underline.start))];
-        const float end_caret = shaped.carets[std::min(
-            last, code_points_before(value, underline.end))];
-        SkScalar thickness = 0;
-        SkScalar position = 0;
-        if (!metrics.hasUnderlineThickness(&thickness) || thickness <= 0)
+        const auto [begin, end] = lines[index];
+        const std::string line = value.substr(begin, end - begin);
+        const auto shaped = shape_label(line, font);
+        const float left = x + (width - shaped.width) * alignment;
+        const float baseline =
+            layout.baseline + line_height * static_cast<float>(index);
+        if (shaped.blob)
         {
-            thickness = std::max(1.0f, font.getSize() / 14.0f);
+            ctx.canvas->drawTextBlob(shaped.blob, left, baseline, paint);
         }
-        if (!metrics.hasUnderlinePosition(&position))
+        if (underline.start < underline.end && underline.start >= begin &&
+            underline.end <= end && !shaped.carets.empty())
         {
-            position = metrics.fDescent * 0.4f;
+            const auto last = shaped.carets.size() - 1;
+            const float start_caret = shaped.carets[std::min(
+                last, code_points_before(line, underline.start - begin))];
+            const float end_caret = shaped.carets[std::min(
+                last, code_points_before(line, underline.end - begin))];
+            SkScalar thickness = 0;
+            SkScalar position = 0;
+            if (!metrics.hasUnderlineThickness(&thickness) || thickness <= 0)
+            {
+                thickness = std::max(1.0f, font.getSize() / 14.0f);
+            }
+            if (!metrics.hasUnderlinePosition(&position))
+            {
+                position = metrics.fDescent * 0.4f;
+            }
+            ctx.canvas->drawRect(
+                SkRect::MakeXYWH(left + std::min(start_caret, end_caret),
+                                 baseline + position,
+                                 std::abs(end_caret - start_caret), thickness),
+                paint);
         }
-        const float top = layout.baseline + position;
-        ctx.canvas->drawRect(
-            SkRect::MakeXYWH(left + std::min(start_caret, end_caret), top,
-                             std::abs(end_caret - start_caret), thickness),
-            paint);
     }
 }
 
@@ -166,11 +199,47 @@ unit measure_text_width(const std::string& text, int pixel_size)
         if (font_context.typeface)
         {
             SkFont font(sk_ref_sp(font_context.typeface), font_context.size);
-            return shape_label(text, font).width;
+            unit widest{};
+            for (const auto [begin, end] : label_lines(text))
+            {
+                widest = std::max(
+                    widest,
+                    unit{shape_label(text.substr(begin, end - begin), font)
+                             .width});
+            }
+            return widest;
         }
     }
-    return static_cast<unit>(text.size()) * static_cast<unit>(pixel_size) *
-           0.58f;
+    unit widest{};
+    for (const auto [begin, end] : label_lines(text))
+    {
+        widest = std::max(widest, static_cast<unit>(end - begin));
+    }
+    return widest * static_cast<unit>(pixel_size) * 0.58f;
+}
+
+unit extra_label_lines_height(const std::string& text, int pixel_size)
+{
+    const auto extra_lines =
+        static_cast<unit>(std::count(text.begin(), text.end(), '\n'));
+    if (extra_lines == 0)
+    {
+        return 0;
+    }
+    if (auto* services = runtime::current())
+    {
+        circle::font descriptor;
+        descriptor.pixel_size = pixel_size;
+        auto font_context = services->fonts().get(descriptor);
+        if (font_context.typeface)
+        {
+            SkFont font(sk_ref_sp(font_context.typeface), font_context.size);
+            SkFontMetrics metrics{};
+            font.getMetrics(&metrics);
+            return extra_lines * (metrics.fDescent - metrics.fAscent);
+        }
+    }
+    return extra_lines * static_cast<unit>(pixel_size) * 1.2f;
 }
 
 } // namespace circle::detail

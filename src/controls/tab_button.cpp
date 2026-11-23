@@ -20,7 +20,9 @@ void tab_button::update_implicit_size()
         unit{64},
         detail::measure_text_width(label_text(), palette.control_font_size) +
             palette.horizontal_padding * 2);
-    implicit_height = palette.control_height;
+    implicit_height =
+        palette.control_height + detail::extra_label_lines_height(
+                                     label_text(), palette.control_font_size);
 }
 
 void tab_button::draw(gfx::context ctx)

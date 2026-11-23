@@ -365,3 +365,22 @@ TEST_CASE("button double click emits double_clicked instead of a second click")
     REQUIRE(clicks == 1);
     REQUIRE(doubles == 1);
 }
+
+TEST_CASE("Control labels break lines at newlines like Qt")
+{
+    runtime host_runtime;
+    button single;
+    single.text = "Line";
+    button wide;
+    wide.text = "Longer line";
+    button double_line;
+    double_line.text = "Line\nLonger line";
+    REQUIRE(*double_line.implicit_width == Approx(*wide.implicit_width));
+    REQUIRE(*double_line.implicit_height > *single.implicit_height + 10);
+
+    check_box box;
+    box.text = "One";
+    const auto one_line = *box.implicit_height;
+    box.text = "One\nTwo\nThree";
+    REQUIRE(*box.implicit_height > one_line + 20);
+}
