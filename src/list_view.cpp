@@ -50,7 +50,7 @@ list_view_base::list_view_base()
         }
     });
 
-    key_pressed.connect([this](key_event& ev) {
+    key_pressed.connect_own([this](key_event& ev) {
         if (!key_navigation_enabled || !enabled || *count == 0)
         {
             return;

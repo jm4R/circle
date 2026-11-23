@@ -16,7 +16,7 @@ menu::menu()
         if (value && !items_.empty())
             focus_next(1);
     });
-    key_pressed.connect([this](key_event& ev) {
+    key_pressed.connect_own([this](key_event& ev) {
         if (ev.key == key_code::down || ev.key == key_code::up)
         {
             focus_next(ev.key == key_code::down ? 1 : -1);

@@ -64,7 +64,7 @@ tab_bar::tab_bar()
     });
     spacing.value_changed().connect([this] { relayout(); });
     width.value_changed().connect([this] { relayout(); });
-    key_pressed.connect([this](key_event& ev) {
+    key_pressed.connect_own([this](key_event& ev) {
         if (!effectively_enabled())
         {
             return;

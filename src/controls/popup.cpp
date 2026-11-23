@@ -150,7 +150,7 @@ popup::popup() : backdrop_{make_ptr<popup_backdrop>(*this)}
         backdrop_->redraw();
         redraw();
     });
-    key_pressed.connect([this](key_event& ev) {
+    key_pressed.connect_own([this](key_event& ev) {
         if (visible && (*close_policy & close_on_escape) &&
             ev.key == key_code::escape)
         {

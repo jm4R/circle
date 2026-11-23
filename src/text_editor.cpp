@@ -89,7 +89,7 @@ text_editor::text_editor()
     };
     redraw_on(color, selection_color, selected_text_color, cursor_visible);
 
-    key_pressed.connect([this](key_event& ev) {
+    key_pressed.connect_own([this](key_event& ev) {
         if (active_focus && handle_key_press(ev))
         {
             ev.accepted = true;

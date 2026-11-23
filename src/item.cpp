@@ -12,6 +12,30 @@
 
 namespace circle {
 
+namespace detail {
+
+key_signal::key_signal() : alive_{std::make_shared<bool>(true)} {}
+
+key_signal::~key_signal()
+{
+    *alive_ = false;
+}
+
+void key_signal::emit(key_event& ev)
+{
+    const auto alive = alive_;
+    const bool accepted_before = ev.accepted;
+    signal<key_event&>::emit(ev);
+    // Only an acceptance by the connected handlers stops the item's own
+    // handling; an event re-sent already accepted still reaches it.
+    if (*alive && (accepted_before || !ev.accepted))
+    {
+        own_.emit(ev);
+    }
+}
+
+} // namespace detail
+
 void item::force_active_focus(circle::focus_reason reason)
 {
     auto self = tracking_from(this);

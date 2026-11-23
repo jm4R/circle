@@ -55,6 +55,31 @@ ptr<T> make_child_object(item& parent)
     }
 }
 
+// Key signal with QML Keys semantics (BeforeItem priority): connected
+// handlers run first, and the item's own handling (connect_own) runs only for
+// events they leave unaccepted.
+class CIRCLE_API key_signal : public signal<key_event&>
+{
+public:
+    key_signal();
+    ~key_signal();
+    key_signal(const key_signal&) = delete;
+    key_signal& operator=(const key_signal&) = delete;
+
+    void emit(key_event& ev);
+    void operator()(key_event& ev) { emit(ev); }
+
+    template <typename F>
+    connection connect_own(F&& f) const
+    {
+        return own_.connect(std::forward<F>(f));
+    }
+
+private:
+    signal<key_event&> own_;
+    std::shared_ptr<bool> alive_;
+};
+
 } // namespace detail
 
 class CIRCLE_API item : public object
@@ -102,8 +127,8 @@ public: /*properties*/
     circle::item_layer layer;
 
 public: /*signals*/
-    signal<key_event&> key_pressed;
-    signal<key_event&> key_released;
+    detail::key_signal key_pressed;
+    detail::key_signal key_released;
     signal<> visual_changed;
 
     // Fired when a child is added, inserted or destroyed. A destroyed

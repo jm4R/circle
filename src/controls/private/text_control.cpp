@@ -29,7 +29,7 @@ text_control<Editor>::text_control(unit implicit_background_width,
       vertical_padding_{vertical_padding}
 {
     this->active_focus_on_tab = true;
-    this->key_pressed += [this](key_event& ev) {
+    this->key_pressed.connect_own([this](key_event& ev) {
         const auto others =
             key_modifiers::control | key_modifiers::alt | key_modifiers::meta;
         const bool shift_only =
@@ -44,7 +44,7 @@ text_control<Editor>::text_control(unit implicit_background_width,
         const auto anchor = this->map_to_scene(caret.x, caret.y + caret.height);
         show_context_menu({anchor.first, anchor.second});
         ev.accepted = true;
-    };
+    });
     applied_theme_.color = *this->color;
     applied_theme_.selection_color = *this->selection_color;
     applied_theme_.selected_text_color = *this->selected_text_color;

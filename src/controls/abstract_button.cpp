@@ -44,7 +44,7 @@ abstract_button::abstract_button()
         }
         redraw();
     };
-    key_pressed += [this](key_event& ev) {
+    key_pressed.connect_own([this](key_event& ev) {
         if (!active_focus || !effectively_enabled() || ev.auto_repeat)
         {
             return;
@@ -59,8 +59,8 @@ abstract_button::abstract_button()
             }
             ev.accepted = true;
         }
-    };
-    key_released += [this](key_event& ev) {
+    });
+    key_released.connect_own([this](key_event& ev) {
         if (ev.auto_repeat || !pressed || !active_focus)
         {
             return;
@@ -77,7 +77,7 @@ abstract_button::abstract_button()
             }
             ev.accepted = true;
         }
-    };
+    });
 }
 
 abstract_button::~abstract_button() = default;

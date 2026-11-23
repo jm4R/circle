@@ -273,3 +273,25 @@ TEST_CASE("text edit word moves stop at line breaks like QTextCursor")
     REQUIRE(edit.text == "abc  \ndef");
     REQUIRE(edit.cursor_position == 6);
 }
+
+TEST_CASE("application key handlers run before the item's own like QML Keys")
+{
+    editing_fixture fixture;
+    auto& edit = *fixture.edit;
+    int sent = 0;
+    edit.key_pressed += [&](key_event& ev) {
+        if (ev.key == key_code::return_key &&
+            (ev.modifiers & key_modifiers::shift) == key_modifiers::none)
+        {
+            ++sent;
+            ev.accepted = true;
+        }
+    };
+    type_text(fixture.view, "hi");
+    REQUIRE(press_key(fixture.view, key_code::return_key));
+    REQUIRE(sent == 1);
+    REQUIRE(edit.text == "hi");
+    REQUIRE(
+        press_key(fixture.view, key_code::return_key, key_modifiers::shift));
+    REQUIRE(edit.text == "hi\n");
+}

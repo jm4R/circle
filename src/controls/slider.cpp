@@ -27,7 +27,7 @@ slider::slider()
         update_implicit_size();
         redraw();
     };
-    key_pressed += [this](key_event& ev) {
+    key_pressed.connect_own([this](key_event& ev) {
         if (!active_focus || !effectively_enabled())
             return;
         // Like QQuickSlider, only the arrows along the orientation step.
@@ -54,7 +54,7 @@ slider::slider()
             return;
         }
         ev.accepted = true;
-    };
+    });
     update_position();
     update_implicit_size();
 }

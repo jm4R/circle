@@ -108,7 +108,7 @@ combo_box::combo_box()
         });
     width.value_changed() += [this] { layout_popup(); };
     height.value_changed() += [this] { layout_popup(); };
-    key_pressed += [this](key_event& ev) {
+    key_pressed.connect_own([this](key_event& ev) {
         if (!active_focus || !effectively_enabled())
         {
             return;
@@ -175,7 +175,7 @@ combo_box::combo_box()
             return;
         }
         ev.accepted = true;
-    };
+    });
 
     update_implicit_size();
     layout_popup();

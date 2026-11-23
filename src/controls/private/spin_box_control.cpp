@@ -119,7 +119,7 @@ spin_box_control::spin_box_control()
     enabled.value_changed().connect([this] { refresh_children(); });
     width.value_changed().connect([this] { relayout(); });
     height.value_changed().connect([this] { relayout(); });
-    key_pressed.connect([this](key_event& ev) {
+    key_pressed.connect_own([this](key_event& ev) {
         if (!effectively_enabled())
         {
             return;
