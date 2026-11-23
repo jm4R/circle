@@ -489,3 +489,15 @@ TEST_CASE("text input ignores Ctrl+Home and Ctrl+End like QQuickTextInput")
     REQUIRE(press_key(fixture.view, key_code::end, key_modifiers::left_shift));
     REQUIRE(*input.selected_text == " world");
 }
+
+TEST_CASE("text input emits editing_finished before accepted like Qt")
+{
+    editing_fixture fixture;
+    auto& input = *fixture.input;
+    input.text = "done";
+    std::string log;
+    input.editing_finished += [&] { log += "F"; };
+    input.accepted += [&] { log += "A"; };
+    press_key(fixture.view, key_code::return_key);
+    REQUIRE(log == "FA");
+}

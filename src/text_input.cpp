@@ -305,10 +305,15 @@ bool text_input::handle_key_press(key_event& ev)
     case key_code::return2:
     case key_code::keypad_enter:
         // Like QML, the key itself stays unaccepted and reaches the parents.
+        // QQuickTextInput emits editingFinished before accepted.
         if (make_acceptable())
         {
-            accepted();
+            auto self = item::tracking_from(this);
             editing_finished();
+            if (self)
+            {
+                accepted();
+            }
         }
         return false;
 
