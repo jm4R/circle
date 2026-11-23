@@ -349,9 +349,6 @@ std::size_t text_input::cursor_after_assignment() const
 std::string text_input::prepare_insertion(std::string value,
                                           std::size_t replaced_bytes) const
 {
-    value.erase(std::remove_if(value.begin(), value.end(),
-                               [](char c) { return c == '\n' || c == '\r'; }),
-                value.end());
     const int replaced =
         utf8::utf16_length(text->substr(selection_low(), replaced_bytes));
     return truncate_to_utf16(value, *maximum_length - *length + replaced);
@@ -622,8 +619,24 @@ void text_input::reshape()
         result->offsets.push_back(value.size());
         if (sk_font)
         {
-            result->line = detail::shape_line(value, *sk_font,
-                                              detail::is_right_to_left(value));
+            // Like QQuickTextInput, line breaks stay in the text but take no
+            // space on the single line; a zero-width space keeps the code
+            // point count, so carets still match the source.
+            std::string shaped;
+            shaped.reserve(value.size());
+            for (const char unit : value)
+            {
+                if (unit == '\n' || unit == '\r')
+                {
+                    shaped += "\u200b";
+                }
+                else
+                {
+                    shaped += unit;
+                }
+            }
+            result->line = detail::shape_line(shaped, *sk_font,
+                                              detail::is_right_to_left(shaped));
         }
         else
         {

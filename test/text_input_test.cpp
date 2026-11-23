@@ -501,3 +501,19 @@ TEST_CASE("text input emits editing_finished before accepted like Qt")
     press_key(fixture.view, key_code::return_key);
     REQUIRE(log == "FA");
 }
+
+TEST_CASE("text input keeps pasted line breaks without width like Qt")
+{
+    editing_fixture fixture;
+    auto& input = *fixture.input;
+    input.maximum_length = 6;
+    fixture.view.clipboard = "two\nlines";
+    press_key(fixture.view, key_code::v, key_modifiers::left_control);
+    REQUIRE(*input.text == "two\nli");
+
+    tracking_ptr<text_input> plain =
+        fixture.view.content_item->add<text_input>();
+    plain->font.pixel_size = 16;
+    plain->text = "twoli";
+    REQUIRE(*input.implicit_width == Approx(*plain->implicit_width));
+}
