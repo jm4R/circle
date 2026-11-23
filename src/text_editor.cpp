@@ -1036,6 +1036,61 @@ std::size_t text_editor::word_end(std::size_t bytes) const
     return bytes;
 }
 
+namespace {
+
+bool is_space_codepoint(std::uint32_t value)
+{
+    return value == ' ' || (value >= '\t' && value <= '\r') || value == 0xa0 ||
+           (value >= 0x2000 && value <= 0x200a) || value == 0x2028 ||
+           value == 0x2029 || value == 0x3000;
+}
+
+// QTextEngine::atWordSeparator: punctuation that forms its own word stop.
+bool is_word_separator(std::uint32_t value)
+{
+    switch (value)
+    {
+    case '.':
+    case ',':
+    case '?':
+    case '!':
+    case '@':
+    case '#':
+    case '$':
+    case ':':
+    case ';':
+    case '-':
+    case '<':
+    case '>':
+    case '[':
+    case ']':
+    case '(':
+    case ')':
+    case '{':
+    case '}':
+    case '=':
+    case '/':
+    case '+':
+    case '%':
+    case '&':
+    case '^':
+    case '*':
+    case '\'':
+    case '"':
+    case '`':
+    case '~':
+    case '|':
+    case '\\':
+        return true;
+    default:
+        return false;
+    }
+}
+
+} // namespace
+
+// Like QTextLayout::previousCursorPosition(SkipWords): skip spaces, then a
+// run of separators or a run of other characters.
 std::size_t text_editor::previous_word(std::size_t bytes) const
 {
     if (!reveals_text())
@@ -1043,14 +1098,30 @@ std::size_t text_editor::previous_word(std::size_t bytes) const
         return 0;
     }
     const auto& value = *text;
-    while (bytes > 0 && !utf8::is_word_codepoint(utf8::decode_codepoint(
-                            value, utf8::prev_codepoint(value, bytes))))
+    const auto before = [&](std::size_t at) {
+        return utf8::decode_codepoint(value, utf8::prev_codepoint(value, at));
+    };
+    while (bytes > 0 && is_space_codepoint(before(bytes)))
     {
         bytes = utf8::prev_codepoint(value, bytes);
     }
-    return word_start(bytes);
+    if (bytes > 0 && is_word_separator(before(bytes)))
+    {
+        while (bytes > 0 && is_word_separator(before(bytes)))
+        {
+            bytes = utf8::prev_codepoint(value, bytes);
+        }
+        return bytes;
+    }
+    while (bytes > 0 && !is_space_codepoint(before(bytes)) &&
+           !is_word_separator(before(bytes)))
+    {
+        bytes = utf8::prev_codepoint(value, bytes);
+    }
+    return bytes;
 }
 
+// Like QTextLayout::nextCursorPosition(SkipWords).
 std::size_t text_editor::next_word(std::size_t bytes) const
 {
     if (!reveals_text())
@@ -1058,9 +1129,29 @@ std::size_t text_editor::next_word(std::size_t bytes) const
         return text->size();
     }
     const auto& value = *text;
-    bytes = word_end(bytes);
-    while (bytes < value.size() &&
-           !utf8::is_word_codepoint(utf8::decode_codepoint(value, bytes)))
+    const auto at = [&](std::size_t offset) {
+        return utf8::decode_codepoint(value, offset);
+    };
+    while (bytes < value.size() && is_space_codepoint(at(bytes)))
+    {
+        bytes = utf8::next_codepoint(value, bytes);
+    }
+    if (bytes < value.size() && is_word_separator(at(bytes)))
+    {
+        while (bytes < value.size() && is_word_separator(at(bytes)))
+        {
+            bytes = utf8::next_codepoint(value, bytes);
+        }
+    }
+    else
+    {
+        while (bytes < value.size() && !is_space_codepoint(at(bytes)) &&
+               !is_word_separator(at(bytes)))
+        {
+            bytes = utf8::next_codepoint(value, bytes);
+        }
+    }
+    while (bytes < value.size() && is_space_codepoint(at(bytes)))
     {
         bytes = utf8::next_codepoint(value, bytes);
     }

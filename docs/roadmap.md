@@ -274,8 +274,9 @@ native accessibility stack.
    still uses glyph advances (no HarfBuzz/ICU in its Skia build).
 2. **Implemented:** cursor movement, keyboard selection, Delete, hit testing
    and password masks use grapheme clusters (Backspace removes a code point, as
-   in Qt); public positions remain UTF-16 units. Word navigation still uses the
-   simple word-character test rather than ICU word boundaries.
+   in Qt); public positions remain UTF-16 units. Word navigation follows Qt's
+   QTextLayout SkipWords rules (spaces, separator runs, other runs) rather than
+   ICU word boundaries.
 3. **Implemented:** Unicode line breaking, script/font fallback runs and
    bidirectional reordering for rendering and carets; right-to-left text aligns
    right unless alignment is assigned (`effective_horizontal_alignment` on

@@ -440,3 +440,35 @@ TEST_CASE("Scenes publish input method state for the focused editor")
     REQUIRE(*view.input_panel_visible);
     REQUIRE(view.input_panel_rectangle->y == 60);
 }
+
+TEST_CASE("text input word navigation stops at separators like Qt")
+{
+    editing_fixture fixture;
+    auto& input = *fixture.input;
+    input.text = "foo.bar(baz, qux) end";
+    input.cursor_position = 0;
+    const auto ctrl = key_modifiers::left_control;
+    std::vector<int> stops;
+    for (int i = 0; i < 4; ++i)
+    {
+        press_key(fixture.view, key_code::right, ctrl);
+        stops.push_back(*input.cursor_position);
+    }
+    REQUIRE(stops == std::vector<int>{3, 4, 7, 8});
+    press_key(fixture.view, key_code::end);
+    stops.clear();
+    for (int i = 0; i < 4; ++i)
+    {
+        press_key(fixture.view, key_code::left, ctrl);
+        stops.push_back(*input.cursor_position);
+    }
+    REQUIRE(stops == std::vector<int>{18, 16, 13, 11});
+
+    press_key(fixture.view, key_code::end);
+    press_key(fixture.view, key_code::backspace, ctrl);
+    press_key(fixture.view, key_code::backspace, ctrl);
+    REQUIRE(*input.text == "foo.bar(baz, qux");
+    press_key(fixture.view, key_code::home);
+    press_key(fixture.view, key_code::delete_key, ctrl);
+    REQUIRE(*input.text == ".bar(baz, qux");
+}
