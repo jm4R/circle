@@ -180,6 +180,43 @@ bool sequence_matches(const std::string& value, const key_event& event)
            parsed->modifiers == normalized_modifiers(event.modifiers);
 }
 
+// QKeySequence::PortableText: Qt's modifier order and key names, and an
+// empty text for a sequence that does not parse.
+std::string portable_text_of(std::string_view sequence)
+{
+    const auto parsed = parse_sequence(sequence);
+    if (!parsed)
+    {
+        return {};
+    }
+    std::string text;
+    if (parsed->modifiers & modifier_meta)
+    {
+        text += "Meta+";
+    }
+    if (parsed->modifiers & modifier_ctrl)
+    {
+        text += "Ctrl+";
+    }
+    if (parsed->modifiers & modifier_alt)
+    {
+        text += "Alt+";
+    }
+    if (parsed->modifiers & modifier_shift)
+    {
+        text += "Shift+";
+    }
+    switch (parsed->key)
+    {
+    case key_code::escape:
+        return text + "Esc";
+    case key_code::delete_key:
+        return text + "Del";
+    default:
+        return text + key_name(parsed->key);
+    }
+}
+
 } // namespace
 
 shortcut::shortcut(circle::scene& owner)
@@ -222,8 +259,8 @@ bool shortcut::matches(const circle::scene& event_scene,
 
 void shortcut::update_text()
 {
-    portable_text_ = *sequence;
-    native_text_ = *sequence;
+    portable_text_ = portable_text_of(*sequence);
+    native_text_ = *portable_text_;
 }
 
 } // namespace circle

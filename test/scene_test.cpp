@@ -600,6 +600,29 @@ TEST_CASE("Shortcut sequences can name the plus key like QKeySequence",
     REQUIRE(zooms == 1);
 }
 
+TEST_CASE("Shortcut text is normalized like QKeySequence portable text",
+          "[scene]")
+{
+    application app;
+    scene view{100, 100};
+    shortcut value{view};
+    const auto text_of = [&](const char* sequence) {
+        value.sequence = sequence;
+        REQUIRE(*value.native_text == *value.portable_text);
+        return *value.portable_text;
+    };
+    REQUIRE(text_of("ctrl+s") == "Ctrl+S");
+    REQUIRE(text_of(" Ctrl + S ") == "Ctrl+S");
+    REQUIRE(text_of("shift+ctrl+alt+meta+a") == "Meta+Ctrl+Alt+Shift+A");
+    REQUIRE(text_of("ctrl+return") == "Ctrl+Return");
+    REQUIRE(text_of("ctrl+escape") == "Ctrl+Esc");
+    REQUIRE(text_of("ctrl+pgup") == "Ctrl+PgUp");
+    REQUIRE(text_of("Ctrl++") == "Ctrl++");
+    REQUIRE(text_of("Ctrl+").empty());
+    REQUIRE(text_of("A+B").empty());
+    REQUIRE(text_of("").empty());
+}
+
 TEST_CASE("Scenes route injected pointer and key events", "[scene]")
 {
     application app;
