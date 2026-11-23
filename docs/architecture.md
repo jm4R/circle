@@ -462,7 +462,11 @@ Item.layer and ShaderEffectSource each own a source_layer capture.
 Its immutable gfx::texture result retains backend storage and logical bounds,
 not a mutable layer or public Skia object. Captures validate source/bounds/
 resolution/DPR/device identity and content revisions, polishing before sampling.
-Live=false freezes content, not invalid configuration or a lost GPU device.
+Item.layer live=false freezes content but configuration can invalidate its snapshot.
+ShaderEffectSource preserves its frozen texture across bounds/resolution changes;
+those take effect on explicit schedule_update or resumed live sampling. Its
+completion signal covers the initial capture and explicit scheduled updates.
+DPR changes or a lost device invalidate frozen backend storage.
 
 Effect_source_proxy reuses an enabled layer or childless texture provider
 when bounds/padding allow it; Image exposes its decoded snapshot. Otherwise

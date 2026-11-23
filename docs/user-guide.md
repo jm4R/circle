@@ -1039,7 +1039,11 @@ A frozen layer (`live = false`) updates only after schedule_update(), except
 when configuration, DPR or device changes invalidate the snapshot.
 
 `shader_effect_source` adds source_item, hide_source, recursive and
-scheduled_update_completed. Hide_source suppresses ordinary source painting
+scheduled_update_completed. With live=false, source_rect and texture_size changes
+stay pending until schedule_update() or live=true; the cached texture keeps its
+previous pixels, bounds and resolution. The first successful capture and each
+explicit scheduled update emit scheduled_update_completed. Configuration and
+live changes alone do not emit it. Hide_source suppresses ordinary source painting
 without disabling hit-testing. Capturing an invisible or zero-opacity root works;
 displaying its snapshot does not forward input. Recursive reads sample the last
 completed image (transparent initially); live feedback uses a 16 ms runtime timer.

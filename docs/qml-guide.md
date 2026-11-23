@@ -265,7 +265,7 @@ strings remain English until a library localization mechanism exists.
 
 | QML type | Circle equivalent | Status and important gap |
 |---|---|---|
-| Item.layer / ShaderEffectSource | `item.layer`, `shader_effect_source` | **partial**: live/frozen captures, explicit updates, source bounds/resolution and feedback exist; layer.effect accepts MultiEffect only, without the full Qt texture-format/sampling surface. |
+| Item.layer / ShaderEffectSource | `item.layer`, `shader_effect_source` | **partial**: live/frozen captures, explicit updates, source bounds/resolution and feedback exist; frozen ShaderEffectSource defers configuration until scheduleUpdate or resumed live playback; layer.effect accepts MultiEffect only, without the full Qt texture-format/sampling surface. |
 | MultiEffect | `multi_effect` | **ready** for the documented source/blur/shadow/color/mask subset; Skia kernels are not pixel-identical to Qt. |
 | RectangularShadow | `rectangular_shadow` | **ready** for the source-free rounded-rectangle shadow subset. |
 | Glow | `glow` | **ready** for the supported Qt 5 compatibility semantics. |

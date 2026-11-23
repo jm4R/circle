@@ -656,3 +656,62 @@ TEST_CASE("capture rejects cycles without recursive rendering", "[effects]")
     source->source_item = root;
     REQUIRE(SkColorGetA(pixel(source->texture({}), 5, 5)) == 0);
 }
+
+TEST_CASE("Frozen shader source keeps configuration until scheduled",
+          "[effects][frozen-configuration]")
+{
+    auto source = make_ptr<rectangle>();
+    source->width = 40;
+    source->height = 20;
+    source->color = red;
+    auto right = source->add<rectangle>();
+    right->x = 20;
+    right->width = right->height = 20;
+    right->color = blue;
+    shader_effect_source capture;
+    capture.source_item = source;
+    int completed = 0;
+    capture.scheduled_update_completed += [&] { ++completed; };
+    auto first = capture.texture({});
+    REQUIRE(completed == 1);
+    capture.live = false;
+    REQUIRE(capture.texture({}).shares_storage_with(first));
+    REQUIRE(completed == 1);
+    capture.source_rect = rect{20, 0, 20, 20};
+    capture.texture_size = size{10, 10};
+    REQUIRE(capture.texture({}).shares_storage_with(first));
+    REQUIRE(completed == 1);
+    capture.schedule_update();
+    auto next = capture.texture({});
+    REQUIRE(next.width() == 10);
+    REQUIRE(next.bounds == rect{20, 0, 20, 20});
+    REQUIRE(pixel(next, 5, 5) == SK_ColorBLUE);
+    REQUIRE(completed == 2);
+    capture.source_rect = rect{-20, 0, 80, 20};
+    capture.texture_size = size{80, 20};
+    REQUIRE(capture.texture({}).shares_storage_with(next));
+    capture.live = true;
+    auto resumed = capture.texture({});
+    REQUIRE(resumed.width() == 80);
+    REQUIRE(SkColorGetA(pixel(resumed, 5, 5)) == 0);
+    REQUIRE(pixel(resumed, 25, 5) == SK_ColorRED);
+    REQUIRE(completed == 2);
+}
+
+TEST_CASE("Frozen shader source delays invalid configuration until refresh",
+          "[effects][frozen-configuration]")
+{
+    auto source = make_ptr<rectangle>();
+    source->width = source->height = 20;
+    source->color = red;
+    shader_effect_source capture;
+    capture.source_item = source;
+    capture.live = false;
+    auto first = capture.texture({});
+    capture.texture_size = size{1e20f, 1e20f};
+    REQUIRE(capture.texture({}).shares_storage_with(first));
+    capture.schedule_update();
+    REQUIRE_FALSE(capture.texture({}));
+    capture.texture_size = size{10, 10};
+    REQUIRE(capture.texture({}).width() == 10);
+}
