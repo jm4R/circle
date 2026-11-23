@@ -21,27 +21,35 @@ public:
 tool_tip_attached::tool_tip_attached(item& owner)
     : owner_{item::tracking_from(&owner)}
 {
-    visible.value_changed() += [this] { update(); };
+    visibility_ = visible.intercept([this](change_request<bool>& request) {
+        request.defer();
+        requested_visible_ = request.value();
+        update();
+    });
     text.value_changed() += [this] {
-        if (visible)
+        if (visible && shared_ && owner_ &&
+            static_cast<shared_tool_tip*>(shared_.get())->owner == owner_)
         {
-            update();
+            shared_->text = *text;
+            shared_->reposition_attached(*owner_);
         }
     };
     delay.value_changed() += [this] {
-        if (visible)
+        if (visible && shared_ &&
+            static_cast<shared_tool_tip*>(shared_.get())->owner == owner_)
         {
-            update();
+            shared_->delay = *delay;
         }
     };
     timeout.value_changed() += [this] {
-        if (visible)
+        if (visible && shared_ &&
+            static_cast<shared_tool_tip*>(shared_.get())->owner == owner_)
         {
-            update();
+            shared_->timeout = *timeout;
         }
     };
     owner_changed_ = owner.visual_changed.connect([this] {
-        if (visible)
+        if (requested_visible_)
         {
             if (shared_ && shared_->scene() == owner_->scene() &&
                 static_cast<shared_tool_tip*>(shared_.get())->owner == owner_)
@@ -65,7 +73,8 @@ tool_tip_attached::tool_tip_attached(item& owner)
 
 tool_tip_attached::~tool_tip_attached()
 {
-    closed_.disconnect();
+    shared_visibility_.disconnect();
+    visibility_.reset();
     if (shared_ &&
         static_cast<shared_tool_tip*>(shared_.get())->owner == owner_)
     {
@@ -75,34 +84,16 @@ tool_tip_attached::~tool_tip_attached()
 
 void tool_tip_attached::show(std::string value, int duration)
 {
-    text = std::move(value);
-    timeout = duration;
-    if (visible)
-    {
-        update();
-    }
-    else
-    {
-        visible = true;
-    }
-}
-
-void tool_tip_attached::hide()
-{
-    visible = false;
-}
-
-void tool_tip_attached::update()
-{
-    if (shared_ &&
-        static_cast<shared_tool_tip*>(shared_.get())->owner == owner_)
-    {
-        closed_.disconnect();
-        shared_->hide();
-    }
-    if (!visible || !owner_ || !owner_->scene() || !owner_->visible)
+    if (!owner_ || !owner_->scene() || !owner_->visible)
     {
         return;
+    }
+    requested_visible_ = true;
+    if (shared_ && shared_->scene() != owner_->scene() &&
+        static_cast<shared_tool_tip*>(shared_.get())->owner == owner_)
+    {
+        shared_visibility_.disconnect();
+        shared_->hide();
     }
     auto* owner_scene = owner_->scene();
     shared_tool_tip* shared = nullptr;
@@ -119,15 +110,62 @@ void tool_tip_attached::update()
     }
     if (shared->owner && shared->owner != owner_)
     {
-        shared->owner->attached<tool_tip_attached>().hide();
+        auto previous_owner = shared->owner;
+        previous_owner->attached<tool_tip_attached>().hide();
+        if (previous_owner)
+        {
+            auto& previous = previous_owner->attached<tool_tip_attached>();
+            previous.shared_visibility_.disconnect();
+            previous.visibility_.publish(false);
+        }
     }
     shared->owner = owner_;
     shared_ = item::tracking_from(shared);
-    closed_.disconnect();
-    closed_ = shared->closed.connect([this] { visible = false; });
+    shared_visibility_.disconnect();
+    shared_visibility_ =
+        shared->visible.value_changed().connect([this](bool value) {
+            if (!shared_ ||
+                static_cast<shared_tool_tip*>(shared_.get())->owner != owner_)
+            {
+                return;
+            }
+            if (!value)
+            {
+                requested_visible_ = false;
+            }
+            visibility_.publish(value);
+        });
     shared->delay = *delay;
-    shared->timeout = *timeout;
-    shared->show_attached(*text, *owner_);
+    shared->timeout = duration >= 0 ? duration : *timeout;
+    shared->show_attached(std::move(value), *owner_);
+    visibility_.publish(*shared->visible);
+}
+
+void tool_tip_attached::hide()
+{
+    requested_visible_ = false;
+    if (shared_ &&
+        static_cast<shared_tool_tip*>(shared_.get())->owner == owner_)
+    {
+        shared_->hide();
+        visibility_.publish(*shared_->visible);
+    }
+    else
+    {
+        visibility_.publish(false);
+    }
+}
+
+void tool_tip_attached::update()
+{
+    if (requested_visible_)
+    {
+        show(*text);
+    }
+    else
+    {
+        hide();
+    }
 }
 
 tool_tip::tool_tip()
@@ -139,6 +177,32 @@ tool_tip::tool_tip()
         update_implicit_size();
         redraw();
     });
+    timeout.value_changed().connect([this] {
+        if (hide_timer_)
+        {
+            hide_timer_->stop();
+            if (opened && *timeout > 0)
+            {
+                hide_timer_->interval = *timeout;
+                hide_timer_->restart();
+            }
+        }
+    });
+    opened.value_changed().connect([this](bool value) {
+        if (value)
+        {
+            ensure_timers();
+            if (hide_timer_ && *timeout > 0)
+            {
+                hide_timer_->interval = *timeout;
+                hide_timer_->restart();
+            }
+        }
+        else if (hide_timer_)
+        {
+            hide_timer_->stop();
+        }
+    });
     update_implicit_size();
 }
 
@@ -146,20 +210,11 @@ tool_tip::~tool_tip() = default;
 
 void tool_tip::show(std::string value, int duration)
 {
-    text = std::move(value);
-    timeout = duration;
-    pending_x_ = *x;
-    pending_y_ = *y;
-    ensure_timers();
-    if (show_timer_)
+    if (duration >= 0)
     {
-        show_timer_->stop();
+        timeout = duration;
     }
-    if (hide_timer_)
-    {
-        hide_timer_->stop();
-    }
-    show_pending();
+    show_at(std::move(value), *x, *y);
 }
 
 void tool_tip::show_at(std::string value, float window_x, float window_y)
@@ -171,6 +226,11 @@ void tool_tip::show_at(std::string value, float window_x, float window_y)
     if (show_timer_)
     {
         show_timer_->stop();
+    }
+    if (visible)
+    {
+        popup::open_at(pending_x_, pending_y_);
+        return;
     }
     if (hide_timer_)
     {
@@ -286,11 +346,6 @@ void tool_tip::ensure_timers()
 void tool_tip::show_pending()
 {
     popup::open_at(pending_x_, pending_y_);
-    if (hide_timer_ && *timeout > 0)
-    {
-        hide_timer_->interval = *timeout;
-        hide_timer_->restart();
-    }
 }
 
 void tool_tip::update_implicit_size()

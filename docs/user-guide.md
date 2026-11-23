@@ -758,9 +758,16 @@ button whose role comes from
 Menu owns keyboard-navigable MenuItems; each item's triggered() activates it.
 ToolTip supports text/delay/timeout/visible and show/hide, with delay 0 and timeout
 -1 defaults. `item::attached<tool_tip_attached>()` uses one shared popup per scene;
-owner redraws do not restart its delay or timeout. As in Qt, it is centered
-above its owner, flips below when there is no room and stays 6 px inside the
-window. Attached ScrollIndicator references bind to Flickable
+owner redraws and text updates do not restart its delay or timeout. Attached
+`visible` reflects the popup's actual visibility, including the delay, without
+removing a visibility binding when it times out. `show()` uses the configured
+timeout when no nonnegative duration is supplied; attached `show()` overrides
+the displayed text and duration without changing that owner's configured
+properties. Changing an open tooltip's timeout restarts the deadline, or
+cancels it for a nonpositive value. Its timeout starts after the enter transition.
+As in Qt, an attached tooltip is centered above its owner, flips below when
+there is no room and stays 6 px inside the window.
+Attached ScrollIndicator references bind to Flickable
 size/position/activity; keep indicator owners alive. Offset changes activate
 attached indicators for 200 ms. Once activated, they remain active while the
 Flickable is moving and deactivate when movement ends.

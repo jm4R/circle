@@ -66,9 +66,11 @@ private:
     void update();
     item_ptr owner_;
     tracking_ptr<circle::tool_tip> shared_;
-    scoped_connection closed_;
+    scoped_connection shared_visibility_;
     scoped_connection owner_changed_;
     scoped_connection visibility_changed_;
+    interceptor_handle<bool> visibility_;
+    bool requested_visible_{};
 };
 
 } // namespace circle
