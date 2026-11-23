@@ -616,9 +616,14 @@ Pointer handlers are non-visual scoped objects. Their parent fixes the input
 scope; target is independently writable. TapHandler supports passive/exclusive
 gesture policies and long/multiple taps. DragHandler crosses a threshold before
 taking an exclusive grab; as in Qt Quick its translation counts from the press,
-so the target catches up with the pointer on activation. Its active_translation
+so the target catches up with the pointer on activation. An enabled component
+must exceed drag_threshold; a dominant movement along a disabled axis keeps the
+handler passive until the direction turns toward an enabled one. Equal diagonal
+components can activate the remaining enabled axis. Its active_translation
 is zero at activation, updates from subsequent samples and resets when the grab
 ends; persistent_translation accumulates the increments and remains afterward.
+Release at the last sampled position does not publish another translation sample;
+a changed release position supplies the final sample.
 Translation uses logical scene units independently of the constrained target
 position, even with transformed targets/ancestors or target=null. Centroid position
 is local to the current handler scope and refreshes after target movement;

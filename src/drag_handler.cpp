@@ -311,7 +311,7 @@ void drag_handler::apply_drag(circle::point scene_position)
 
 void drag_handler::finish_drag(const event& ev)
 {
-    if (dragging_)
+    if (dragging_ && !(pending_point_.scene_position == ev.pointer.position))
     {
         update_drag(ev);
     }
@@ -382,13 +382,26 @@ pointer_handler::event_result
             return event_result::grab_exclusive;
         }
 
-        const auto dx = *x_axis.enabled
-                            ? pending_point_.scene_position.x - press_scene_.x
-                            : 0.0f;
-        const auto dy = *y_axis.enabled
-                            ? pending_point_.scene_position.y - press_scene_.y
-                            : 0.0f;
-        if (std::hypot(dx, dy) <= std::max(0, *drag_threshold))
+        auto dx = pending_point_.scene_position.x - press_scene_.x;
+        auto dy = pending_point_.scene_position.y - press_scene_.y;
+        if (!*x_axis.enabled)
+        {
+            if (std::abs(dx) > std::abs(dy))
+            {
+                dy = 0;
+            }
+            dx = 0;
+        }
+        if (!*y_axis.enabled)
+        {
+            if (std::abs(dy) > std::abs(dx))
+            {
+                dx = 0;
+            }
+            dy = 0;
+        }
+        if (std::max(std::abs(dx), std::abs(dy)) <=
+            std::max(0, *drag_threshold))
         {
             return event_result::grab_passive;
         }
