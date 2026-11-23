@@ -4,6 +4,8 @@
 
 #include <circle/controls/popup.hpp>
 
+#include <utility>
+
 namespace circle {
 
 class timer;
@@ -36,6 +38,9 @@ protected:
 private:
     friend class tool_tip_attached;
     void reposition_below(const item& anchor, unit gap = 6);
+    std::pair<float, float> attached_position(const item& anchor) const;
+    void show_attached(std::string value, const item& anchor);
+    void reposition_attached(const item& anchor);
     void ensure_timers();
     void show_pending();
 

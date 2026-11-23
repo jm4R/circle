@@ -757,8 +757,10 @@ button whose role comes from
 Menu owns keyboard-navigable MenuItems; each item's triggered() activates it.
 ToolTip supports text/delay/timeout/visible and show/hide, with delay 0 and timeout
 -1 defaults. `item::attached<tool_tip_attached>()` uses one shared popup per scene;
-owner redraws do not restart its delay or timeout. Attached ScrollIndicator
-references bind to Flickable size/position/activity; keep indicator owners alive.
+owner redraws do not restart its delay or timeout. As in Qt, it is centered
+above its owner, flips below when there is no room and stays 6 px inside the
+window. Attached ScrollIndicator references bind to Flickable
+size/position/activity; keep indicator owners alive.
 ScrollBar is interactive; ScrollIndicator is not. ScrollArea composes scrollbars
 and content attachment.
 

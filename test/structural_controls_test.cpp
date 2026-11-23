@@ -67,7 +67,7 @@ TEST_CASE("Attached ToolTip shares one popup per scene and observes timing")
     animated_child->opacity = .5f;
     host_runtime.advance(std::chrono::milliseconds{25});
     REQUIRE(shared->opened);
-    REQUIRE(*shared->x == 20);
+    REQUIRE(*shared->x == std::max(6.f, 20 - *shared->width / 2));
     host_runtime.advance(std::chrono::milliseconds{50});
     animated_child->opacity = 1.f;
     REQUIRE(shared->opened);
@@ -78,6 +78,47 @@ TEST_CASE("Attached ToolTip shares one popup per scene and observes timing")
     next.show("Second");
     REQUIRE_FALSE(tip.visible);
     REQUIRE(shared->text == "Second");
+}
+
+TEST_CASE("Attached ToolTip is centered above its owner and flips below")
+{
+    circle::runtime host_runtime;
+    circle::scene view{300, 200};
+    auto shown_tip = [&](circle::item& owner) -> circle::tool_tip& {
+        owner.attached<circle::tool_tip_attached>().show("Save (Ctrl+S)");
+        for (auto child : view.overlay->children())
+        {
+            if (auto found = dynamic_cast<circle::tool_tip*>(child.get()))
+            {
+                return *found;
+            }
+        }
+        FAIL("no shared tool tip");
+        throw;
+    };
+    auto place = [&](float x, float y) {
+        auto owner = view.content_item->add<circle::item>();
+        owner->x = x;
+        owner->y = y;
+        owner->width = 80;
+        owner->height = 25;
+        return owner;
+    };
+
+    auto bottom = place(100, 150);
+    auto& tip = shown_tip(*bottom);
+    REQUIRE(tip.opened);
+    REQUIRE(*tip.x == Approx(140 - *tip.width / 2));
+    REQUIRE(*tip.y == Approx(150 - *tip.height - 3));
+
+    auto top = place(10, 2);
+    shown_tip(*top);
+    REQUIRE(*tip.x == Approx(std::max(6.f, 50 - *tip.width / 2)));
+    REQUIRE(*tip.y == Approx(2 + 25 + 3));
+
+    auto right = place(250, 100);
+    shown_tip(*right);
+    REQUIRE(*tip.x == Approx(300 - 6 - *tip.width));
 }
 
 TEST_CASE("group box takes its implicit size from a single content child")

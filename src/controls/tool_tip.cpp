@@ -46,7 +46,7 @@ tool_tip_attached::tool_tip_attached(item& owner)
             if (shared_ && shared_->scene() == owner_->scene() &&
                 static_cast<shared_tool_tip*>(shared_.get())->owner == owner_)
             {
-                shared_->reposition_below(*owner_);
+                shared_->reposition_attached(*owner_);
             }
             else
             {
@@ -127,7 +127,7 @@ void tool_tip_attached::update()
     closed_ = shared->closed.connect([this] { visible = false; });
     shared->delay = *delay;
     shared->timeout = *timeout;
-    shared->show_below(*text, *owner_);
+    shared->show_attached(*text, *owner_);
 }
 
 tool_tip::tool_tip()
@@ -207,6 +207,53 @@ void tool_tip::reposition_below(const item& anchor, unit gap)
         y = owner ? std::clamp(pending_y_, 0.f,
                                std::max(0.f, *owner->height - *height))
                   : pending_y_;
+    }
+}
+
+// Qt Quick Controls centers an attached ToolTip above its parent, flips it
+// below when it does not fit and keeps it within the window margins.
+std::pair<float, float> tool_tip::attached_position(const item& anchor) const
+{
+    constexpr float spacing = 3;
+    constexpr float margin = 6;
+    const auto origin = anchor.map_to_scene(0, 0);
+    const float tip_width = *width;
+    const float tip_height = *height;
+    float tip_x = origin.first + (*anchor.width - tip_width) / 2;
+    float tip_y = origin.second - tip_height - spacing;
+    auto* owner = const_cast<item&>(anchor).scene();
+    if (!owner)
+    {
+        return {tip_x, tip_y};
+    }
+    const float below_y = origin.second + *anchor.height + spacing;
+    if (tip_y < margin && below_y + tip_height <= *owner->height - margin)
+    {
+        tip_y = below_y;
+    }
+    tip_x = std::clamp(tip_x, margin,
+                       std::max(margin, *owner->width - tip_width - margin));
+    tip_y = std::clamp(tip_y, margin,
+                       std::max(margin, *owner->height - tip_height - margin));
+    return {tip_x, tip_y};
+}
+
+void tool_tip::show_attached(std::string value, const item& anchor)
+{
+    text = std::move(value);
+    const auto position = attached_position(anchor);
+    show_at(*text, position.first, position.second);
+}
+
+void tool_tip::reposition_attached(const item& anchor)
+{
+    const auto position = attached_position(anchor);
+    pending_x_ = position.first;
+    pending_y_ = position.second;
+    if (visible)
+    {
+        x = pending_x_;
+        y = pending_y_;
     }
 }
 
