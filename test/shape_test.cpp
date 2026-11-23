@@ -206,6 +206,27 @@ TEST_CASE("path_angle_arc clamps huge sweeps and ignores non-finite arcs")
     REQUIRE_FALSE(is_dark(render_pixel(ignored, 70, 50)));
 }
 
+TEST_CASE("zero-length paths stroke nothing like Qt Quick Shapes")
+{
+    auto cap = GENERATE(shape_path::square_cap, shape_path::round_cap);
+    shape_path dot{50, 50, {path_line{50, 50}}};
+    dot.fill_color = argb(0);
+    dot.stroke_color = black;
+    dot.stroke_width = 10;
+    dot.cap_style = cap;
+    shape_path zero_radius;
+    zero_radius.fill_color = argb(0);
+    zero_radius.stroke_color = black;
+    zero_radius.stroke_width = 10;
+    zero_radius.cap_style = cap;
+    zero_radius.add(path_angle_arc{80, 80, 0, 0, 0, 360});
+
+    shape value;
+    value.paths = std::vector{dot, zero_radius};
+    REQUIRE_FALSE(is_dark(render_pixel(value, 50, 50)));
+    REQUIRE_FALSE(is_dark(render_pixel(value, 80, 80)));
+}
+
 TEST_CASE("path_angle_arc move_to_start controls connection to previous element")
 {
     shape_path connected{10, 50};

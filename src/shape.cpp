@@ -149,6 +149,14 @@ sk_sp<SkShader> build_fill_gradient(const circle::gradient& gradient,
         points.data(), SkGradient{gradient_colors, {}});
 }
 
+// Qt Quick Shapes stroke nothing for a path whose points all coincide, while
+// Skia would draw its caps.
+bool has_length(const SkPath& path)
+{
+    const auto bounds = path.getBounds();
+    return bounds.width() > 0 || bounds.height() > 0;
+}
+
 bool valid_dash_pattern(const std::vector<unit>& pattern)
 {
     return pattern.size() >= 2 && pattern.size() % 2 == 0 &&
@@ -251,7 +259,8 @@ void shape::draw(gfx::context ctx)
             ctx.canvas->drawPath(path, paint);
         }
 
-        if (!model.stroke_color.is_transparent() && model.stroke_width >= 0)
+        if (!model.stroke_color.is_transparent() && model.stroke_width >= 0 &&
+            has_length(path))
         {
             SkPaint paint;
             paint.setAntiAlias(antialiasing);
