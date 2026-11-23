@@ -177,3 +177,23 @@ TEST_CASE("Non-exclusive groups leave checked button tracking unset")
     REQUIRE_FALSE(*group->checked_button);
     REQUIRE(*group->check_state == check_state::unchecked);
 }
+
+TEST_CASE("Removing the checked button from a group unchecks it")
+{
+    auto first = make_ptr<radio_button>();
+    auto second = make_ptr<radio_button>();
+    button_group group;
+    group.add_button(*first);
+    group.add_button(*second);
+    first->checked = true;
+    REQUIRE(group.checked_button->get() == first.get());
+
+    group.remove_button(*first);
+    REQUIRE_FALSE(*first->checked);
+    REQUIRE_FALSE(*group.checked_button);
+    second->checked = true;
+    REQUIRE_FALSE(*first->checked);
+
+    group.remove_button(*first);
+    REQUIRE(*second->checked);
+}

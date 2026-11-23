@@ -77,6 +77,12 @@ void button_group::remove_button(abstract_button& button)
     {
         return;
     }
+    // Like QQuickButtonGroup, removing the checked button clears the
+    // selection by unchecking it.
+    if (checked_button->get() == &button)
+    {
+        checked_button = tracking_ptr<abstract_button>{};
+    }
     button.group_ = {};
     erase_member(&button);
 }
