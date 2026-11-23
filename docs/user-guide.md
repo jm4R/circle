@@ -585,6 +585,10 @@ handlers observe the updated `pressed`/`contains_press` state, while their chang
 notifications follow the payload handler. Drag remains active during release.
 An accepted double click suppresses its subsequent ordinary click; an accepted
 hold suppresses the click. A successful system move cancels the gesture.
+If a pressed handler hides, disables or unloads its target, the accepted press
+remains consumed; explicitly setting `mouse.accepted=false` still passes it
+below. Containment callbacks may remove their item. Destruction removes the
+item's routes without emitting canceled or hover signals on the dying item.
 
 `hover_enabled` defaults to false. With hover enabled, the top eligible sibling
 and its containing hover-enabled ancestors receive hover; a sibling with hover

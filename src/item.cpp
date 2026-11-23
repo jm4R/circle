@@ -397,7 +397,7 @@ void item::insert(item_ptr child, std::size_t index)
             }
             if (auto* owner = child_ptr->scene())
             {
-                owner->detach_subtree(*child_ptr);
+                owner->detach_subtree(*child_ptr, true);
             }
             self->children_dirty_ = true;
             self->recalculate_children_rect();

@@ -153,6 +153,13 @@ ancestor chains. Protected detach_child() is for children separately owned by
 a subclass; it refuses children stored in the base `add<T>()` owning storage.
 Children() can temporarily contain null slots until compaction.
 
+Permanent item destruction silently removes that item's own pointer grab and hover entries;
+transient unavailability or scene changes cancel the living item's input state.
+Containment publication checks tracking lifetime and pointer generation after
+notifications and entered/exited handlers. An accepted press is committed before
+its payload handler, so removal inside that handler cannot fall through as a new
+press on an underlying item; explicit rejection still propagates.
+
 Item emits children_changed, child_geometry_changed and
 child_visibility_changed without interpreting them. Layout policy does not
 belong in Item. Subscribers must disconnect observations when a child leaves;

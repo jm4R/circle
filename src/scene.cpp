@@ -977,7 +977,7 @@ void scene::on_mouse_wheel(event& ev)
     }
 }
 
-void scene::detach_subtree(item& subtree)
+void scene::detach_subtree(item& subtree, bool destroying)
 {
     if (belongs_to_subtree(focused_item_.get(), subtree))
     {
@@ -1025,10 +1025,13 @@ void scene::detach_subtree(item& subtree)
         }
         if (belongs_to_subtree(route.item_grab.get(), subtree))
         {
-            route.item_grab->cancel_pointer_state();
-            if (pointer_generation_ != generation)
+            if (!destroying || route.item_grab.get() != &subtree)
             {
-                return;
+                route.item_grab->cancel_pointer_state();
+                if (pointer_generation_ != generation)
+                {
+                    return;
+                }
             }
             route.item_grab = {};
         }
@@ -1048,7 +1051,7 @@ void scene::detach_subtree(item& subtree)
         hovered_items_.end());
     for (auto& value : departed)
     {
-        if (value)
+        if (value && (!destroying || value.get() != &subtree))
         {
             value->on_hover(false);
         }

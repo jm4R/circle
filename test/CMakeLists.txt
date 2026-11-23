@@ -36,6 +36,7 @@ add_executable(circle-test
     sdl_buttons_test.cpp
     hover_routing_test.cpp
     grab_hover_test.cpp
+    reentrant_input_test.cpp
     diagnostics_test.cpp
     flow_test.cpp
     focus_test.cpp

@@ -23,8 +23,7 @@ mouse_area::mouse_area() : filter_drag_{make_ptr<drag_handler>(*this)}
         redraw();
         if (!value && !pressed && contains_mouse)
         {
-            contains_mouse_ = false;
-            exited();
+            on_hover(false);
         }
     };
     enabled.value_changed() += [this] { redraw(); };
@@ -183,7 +182,8 @@ void mouse_area::on_hover(bool inside)
 
 void mouse_area::cancel_pointer_state()
 {
-    ++pointer_generation_;
+    auto self = item::tracking_from(this);
+    const auto generation = ++pointer_generation_;
     const bool was_pressed = *pressed || press_inside_;
     if (hold_timer_)
     {
@@ -191,12 +191,24 @@ void mouse_area::cancel_pointer_state()
         hold_timer_ = nullptr;
     }
     contains_mouse_ = false;
+    if (!self || self->pointer_generation_ != generation)
+    {
+        return;
+    }
     pressed_ = false;
+    if (!self || self->pointer_generation_ != generation)
+    {
+        return;
+    }
     contains_press_ = false;
+    if (!self || self->pointer_generation_ != generation)
+    {
+        return;
+    }
     press_inside_ = false;
     pressed_buttons_ = mouse_buttons::none;
     drag.active_ = false;
-    if (was_pressed)
+    if (self && self->pointer_generation_ == generation && was_pressed)
     {
         canceled();
     }
@@ -244,16 +256,26 @@ void mouse_area::on_event(event& ev)
     last_mouse_ = mouse;
 
     const auto update_contains = [this, &ev] {
+        auto self = item::tracking_from(this);
+        const auto generation = pointer_generation_;
         const bool was_inside = *contains_mouse;
         const auto x = ev.pointer.position.x;
         const auto y = ev.pointer.position.y;
         contains_mouse_ = contains_point(x, y);
+        if (!self || self->pointer_generation_ != generation)
+        {
+            return false;
+        }
         for (auto* ancestor = parent.get(); ancestor;
              ancestor = ancestor->parent.get())
         {
             if (ancestor->clip && !ancestor->contains_point(x, y))
             {
                 contains_mouse_ = false;
+                if (!self || self->pointer_generation_ != generation)
+                {
+                    return false;
+                }
                 break;
             }
         }
@@ -268,6 +290,7 @@ void mouse_area::on_event(event& ev)
                 exited();
             }
         }
+        return self && self->pointer_generation_ == generation;
     };
 
     if (ev.pointer.type == pointer_event_type::move)
@@ -276,10 +299,22 @@ void mouse_area::on_event(event& ev)
         {
             return;
         }
-        update_contains();
+        if (!update_contains())
+        {
+            return;
+        }
+        auto self = item::tracking_from(this);
+        const auto generation = pointer_generation_;
         contains_press_ = contains_mouse && pressed;
+        if (!self || self->pointer_generation_ != generation)
+        {
+            return;
+        }
         update_drag(ev.pointer);
-        position_changed(mouse);
+        if (self && self->pointer_generation_ == generation)
+        {
+            position_changed(mouse);
+        }
     }
     else if (ev.pointer.type == pointer_event_type::press)
     {
@@ -295,7 +330,10 @@ void mouse_area::on_event(event& ev)
         {
             return;
         }
-        update_contains();
+        if (!update_contains())
+        {
+            return;
+        }
         if (!contains_mouse)
         {
             return;
@@ -307,6 +345,8 @@ void mouse_area::on_event(event& ev)
         const bool was_pressed = *pressed;
         const bool was_inside = *contains_press;
         press_inside_ = true;
+        // Keep an accepted press consumed if its handler removes the target.
+        ev.pointer.accepted = true;
         pressed_buttons_ |= button_flag;
         {
             // Qt updates the getters before pressed(mouse), then notifies
@@ -325,6 +365,7 @@ void mouse_area::on_event(event& ev)
             return;
         }
         pressed_changed(mouse);
+        ev.pointer.accepted = mouse.accepted;
         if (!self || self->pointer_generation_ != generation)
         {
             return;
@@ -355,8 +396,7 @@ void mouse_area::on_event(event& ev)
             }
             if (!hover_enabled && contains_mouse)
             {
-                contains_mouse_ = false;
-                exited();
+                on_hover(false);
             }
             if (!self || self->pointer_generation_ != generation)
             {
@@ -423,7 +463,10 @@ void mouse_area::on_event(event& ev)
                                        ~static_cast<unsigned>(button_flag));
         const bool still_pressed = pressed_buttons_ != mouse_buttons::none;
         press_inside_ = still_pressed;
-        update_contains();
+        if (!update_contains())
+        {
+            return;
+        }
         if (!still_pressed && hold_timer_)
         {
             hold_timer_->stop();
@@ -484,8 +527,7 @@ void mouse_area::on_event(event& ev)
             drag.active_ = false;
             if (!hover_enabled && contains_mouse)
             {
-                contains_mouse_ = false;
-                exited();
+                on_hover(false);
             }
         }
     }
