@@ -42,6 +42,8 @@ struct runtime::impl
     std::unique_ptr<circle::animation_driver> animation_driver;
     scoped_connection animation_running_connection;
     std::vector<tracking_ptr<shortcut>> shortcuts;
+    std::vector<const shortcut*> previous_shortcut_matches;
+    std::size_t ambiguous_shortcut_turn{};
     std::vector<timer_record> timers;
     std::uint64_t clock_ms{};
     std::chrono::nanoseconds clock_remainder{};
@@ -483,18 +485,27 @@ bool runtime::dispatch_shortcut(scene& owner, key_event& event)
     }
 
     event.accepted = true;
+    // Like QShortcutMap, newer shortcuts come first and repeated presses of
+    // an ambiguous sequence notify one candidate at a time in turn.
+    std::reverse(matches.begin(), matches.end());
+    std::vector<const shortcut*> match_identities;
+    for (const auto& candidate : matches)
+    {
+        match_identities.push_back(candidate.get());
+    }
+    if (match_identities != impl_->previous_shortcut_matches)
+    {
+        impl_->previous_shortcut_matches = std::move(match_identities);
+        impl_->ambiguous_shortcut_turn = 0;
+    }
+    auto chosen = matches[impl_->ambiguous_shortcut_turn++ % matches.size()];
     if (matches.size() == 1)
     {
-        if (matches.front())
-            matches.front()->activated();
+        chosen->activated();
     }
     else
     {
-        for (auto& candidate : matches)
-        {
-            if (candidate)
-                candidate->activated_ambiguously();
-        }
+        chosen->activated_ambiguously();
     }
     return true;
 }

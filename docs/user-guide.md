@@ -597,7 +597,8 @@ programmatically; `moving`, `dragging`, `flicking`, `horizontal_velocity`,
 `vertical_velocity` and the movement/flick signals report progress, and
 `interactive = false` disables dragging. Key events propagate from
 the focused item; Shortcut supports window/application contexts, chords,
-alternative sequences, repeat and ambiguity.
+alternative sequences, repeat and ambiguity (as in Qt, repeated presses of an
+ambiguous sequence notify one shortcut at a time, newest first).
 
 ### Keyboard focus
 

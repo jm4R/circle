@@ -546,6 +546,36 @@ TEST_CASE("Shortcuts may outlive their scene and runtime", "[scene]")
     REQUIRE_NOTHROW(save.reset());
 }
 
+TEST_CASE("Ambiguous shortcuts notify one candidate per press in turn",
+          "[scene]")
+{
+    application app;
+    scene view{100, 100};
+    shortcut older{view};
+    shortcut newer{view};
+    shortcut unique{view};
+    older.sequence = "Ctrl+K";
+    newer.sequence = "Ctrl+K";
+    unique.sequence = "Ctrl+U";
+    std::string order;
+    older.activated_ambiguously.connect([&] { order += "o"; });
+    newer.activated_ambiguously.connect([&] { order += "n"; });
+    unique.activated.connect([&] { order += "u"; });
+    const auto press = [&](char letter) {
+        key_event key{static_cast<key_code>(letter)};
+        key.modifiers = key_modifiers::left_control;
+        view.send_key_event(key);
+        REQUIRE(key.accepted);
+    };
+
+    press('k');
+    press('k');
+    press('k');
+    press('u');
+    press('k');
+    REQUIRE(order == "nonun");
+}
+
 TEST_CASE("Scenes route injected pointer and key events", "[scene]")
 {
     application app;
