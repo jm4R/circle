@@ -309,4 +309,14 @@ TEST_CASE("editable spin box validates and commits typed text like Qt")
     other->force_active_focus();
     REQUIRE(*value->value == 0);
     REQUIRE(*editor->text == "0");
+
+    value->force_active_focus();
+    editor->select_all();
+    type("9");
+    type("9");
+    type("9");
+    key_event enter{key_code::return_key};
+    view.send_key_event(enter);
+    REQUIRE(*value->value == 100);
+    REQUIRE(*editor->text == "100");
 }

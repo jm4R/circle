@@ -134,6 +134,14 @@ spin_box_control::spin_box_control()
             step(false, true);
             ev.accepted = true;
         }
+        else if (*editable && (ev.key == key_code::return_key ||
+                               ev.key == key_code::return2 ||
+                               ev.key == key_code::keypad_enter))
+        {
+            // The editor lets Return through; like QQuickSpinBox, the spin
+            // box then commits even intermediate text.
+            commit_editor();
+        }
     });
 
     update_implicit_size();
