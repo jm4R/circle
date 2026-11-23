@@ -65,7 +65,9 @@ bool check_box::advance_check_state()
         check_state = circle::check_state::unchecked;
         break;
     }
-    return true;
+    // QQuickCheckBox::nextCheckState sets a tri-state box's checkState
+    // directly, so cycling it never emits toggled.
+    return false;
 }
 
 void check_box::update_motion()

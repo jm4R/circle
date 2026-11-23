@@ -311,7 +311,8 @@ TEST_CASE("check box check_state mirrors checked and cycles when tristate")
     box->press(5, 5);
     box->release(5, 5);
     REQUIRE(box->check_state == check_state::unchecked);
-    REQUIRE(toggles == 4);
+    // Like QQuickCheckBox, only the non-tristate click emitted toggled.
+    REQUIRE(toggles == 1);
 }
 
 TEST_CASE("Control implicit widths follow real text metrics")

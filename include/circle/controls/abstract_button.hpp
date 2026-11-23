@@ -64,7 +64,8 @@ protected:
     void on_event(event& ev) override;
     void cancel_pointer_state() override;
     virtual bool next_check_state() const;
-    // Applies one interactive check-state step; returns whether it changed.
+    // Applies one interactive check-state step; returns whether toggled is
+    // emitted.
     virtual bool advance_check_state();
     // Keys that press and click the focused button: Space, as in Qt's
     // QPlatformTheme::ButtonPressKeys.
