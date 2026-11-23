@@ -38,6 +38,7 @@ add_executable(circle-test
     grab_hover_test.cpp
     reentrant_input_test.cpp
     negative_z_input_test.cpp
+    easing_test.cpp
     diagnostics_test.cpp
     flow_test.cpp
     focus_test.cpp

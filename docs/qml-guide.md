@@ -212,7 +212,7 @@ strings remain English until a library localization mechanism exists.
 | Accessible | `item::attached<accessible>()`, `scene::accessibility_tree()` | **partial**: role, name, description and ignored overrides, control defaults, states, actions and a scene semantic tree with adapter notifications exist; per-property attached flags (checkable, editable, …) are derived rather than assignable, and action signals are dispatched through `scene::perform_accessibility_action()`. |
 | Keys | `item::key_pressed`, `key_released` | **partial**: focused-key routing exists and connected handlers run before the item's own key handling (QML's default `BeforeItem` priority); an attached priority/forwarding API does not. |
 | Font | `font` | **ready** as a value object for the supported text stack. |
-| Easing | `easing_curve`, `easing` | **ready** for current number animation curves. |
+| Easing | `easing_curve`, `easing` | **ready** for current number animation curves: the supplied polynomial, Expo, Circ, Back, Elastic and Bounce variants match default QEasingCurve samples on [0, 1]; custom easing parameters are not exposed. |
 | Animation, NumberAnimation | `animation`, `number_animation` | **partial**: common playback/ownership interface and numeric animation exist; paused/direction/current-time and general property lookup are not supplied. |
 | Behavior | `object::behavior_on()` / `behavior` | **ready** for numeric `property<unit>` changes and bindings with an owned `number_animation`; arbitrary property types/animation groups are not supported. |
 | ColorAnimation, PauseAnimation | `color_animation`, `pause_animation` | **ready**: sRGB channel interpolation with easing and an optional `from`, and timed pauses; both compose in groups. |
