@@ -369,3 +369,16 @@ TEST_CASE("list_view visibility can be assigned and bound like any item")
     REQUIRE_FALSE(*view->visible);
     view->position_view_at_index(0, list_view_base::ensure_visible);
 }
+
+TEST_CASE("vector_model of bool returns stable references")
+{
+    vector_model<bool> flags({true, false, true});
+    flags.append(false);
+    const bool& first = flags.at(0);
+    flags.set(1, true);
+    REQUIRE(first);
+    REQUIRE(flags.at(1));
+    REQUIRE(&flags.at(2) == &flags.at(2));
+    flags[3] = true;
+    REQUIRE(flags.at(3));
+}

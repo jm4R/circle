@@ -2,6 +2,7 @@
 
 #include <circle/reactive/signal.hpp>
 
+#include <type_traits>
 #include <vector>
 
 namespace circle {
@@ -26,22 +27,76 @@ public:
 template <typename T>
 class vector_model : public list_model<T>
 {
+    // std::vector<bool> packs bits, so its elements cannot be returned by
+    // reference; bool values are stored in a box instead.
+    struct boxed
+    {
+        T value;
+    };
+    static constexpr bool packed = std::is_same_v<T, bool>;
+    using element = std::conditional_t<packed, boxed, T>;
+
+    static const T& unbox(const element& value)
+    {
+        if constexpr (packed)
+        {
+            return value.value;
+        }
+        else
+        {
+            return value;
+        }
+    }
+    static T& unbox(element& value)
+    {
+        if constexpr (packed)
+        {
+            return value.value;
+        }
+        else
+        {
+            return value;
+        }
+    }
+    static element wrap(T value)
+    {
+        if constexpr (packed)
+        {
+            return element{value};
+        }
+        else
+        {
+            return value;
+        }
+    }
+    static std::vector<element> box(std::vector<T> values)
+    {
+        if constexpr (packed)
+        {
+            return std::vector<element>(values.begin(), values.end());
+        }
+        else
+        {
+            return values;
+        }
+    }
+
 public:
     vector_model() = default;
-    explicit vector_model(std::vector<T> data) : data_(std::move(data)) {}
+    explicit vector_model(std::vector<T> data) : data_(box(std::move(data))) {}
 
     int size() const override { return static_cast<int>(data_.size()); }
-    const T& at(int index) const override { return data_[index]; }
+    const T& at(int index) const override { return unbox(data_[index]); }
 
     void append(T value)
     {
-        data_.push_back(std::move(value));
+        data_.push_back(wrap(std::move(value)));
         this->rows_inserted(static_cast<int>(data_.size()) - 1, 1);
     }
 
     void insert(int index, T value)
     {
-        data_.insert(data_.begin() + index, std::move(value));
+        data_.insert(data_.begin() + index, wrap(std::move(value)));
         this->rows_inserted(index, 1);
     }
 
@@ -53,7 +108,7 @@ public:
 
     void set(int index, T value)
     {
-        data_[index] = std::move(value);
+        unbox(data_[index]) = std::move(value);
         this->data_changed(index, index);
     }
 
@@ -65,17 +120,23 @@ public:
 
     void reset(std::vector<T> data)
     {
-        data_ = std::move(data);
+        data_ = box(std::move(data));
         this->model_reset();
     }
 
-    const std::vector<T>& data() const { return data_; }
+    // Not available for bool, whose values are boxed.
+    template <typename U = T,
+              std::enable_if_t<!std::is_same_v<U, bool>, int> = 0>
+    const std::vector<T>& data() const
+    {
+        return data_;
+    }
 
-    T& operator[](int index) { return data_[index]; }
-    const T& operator[](int index) const { return data_[index]; }
+    T& operator[](int index) { return unbox(data_[index]); }
+    const T& operator[](int index) const { return unbox(data_[index]); }
 
 private:
-    std::vector<T> data_;
+    std::vector<element> data_;
 };
 
 } // namespace circle
