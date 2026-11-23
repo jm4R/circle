@@ -319,12 +319,16 @@ void mouse_area::on_event(event& ev)
         {
             hold_timer_->stop();
         }
-        pressed_ = false;
-        contains_press_ = false;
         auto self = item::tracking_from(this);
-        // Like QQuickMouseArea, drag stays active through released, so the
-        // QML idiom `onReleased: target.Drag.drop()` still drops.
+        // Like QQuickMouseArea, released comes before pressed turns false,
+        // and drag stays active through it, so the QML idiom
+        // `onReleased: target.Drag.drop()` still drops.
         released(mouse);
+        if (self)
+        {
+            self->pressed_ = false;
+            self->contains_press_ = false;
+        }
         if (self && self->contains_mouse && !self->dragged_ &&
             !self->double_click_ && !self->held_)
         {

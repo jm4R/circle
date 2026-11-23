@@ -699,6 +699,22 @@ TEST_CASE("MouseArea tracks the pointer only while pressed without hover",
     REQUIRE(log == "EX");
 }
 
+TEST_CASE("MouseArea emits released while still pressed like Qt", "[scene]")
+{
+    application app;
+    scene view{200, 100};
+    auto area = view.content_item->add<mouse_area>();
+    area->width = area->height = 50;
+    std::string log;
+    area->pressed.value_changed().connect(
+        [&](bool value) { log += value ? "P" : "p"; });
+    area->released.connect([&](mouse_event&) { log += "R"; });
+    area->clicked.connect([&](mouse_event&) { log += "C"; });
+    view.send_event(button_event(pointer_event_type::press, 20, 20));
+    view.send_event(button_event(pointer_event_type::release, 20, 20));
+    REQUIRE(log == "PRpC");
+}
+
 TEST_CASE("Scenes route injected pointer and key events", "[scene]")
 {
     application app;
