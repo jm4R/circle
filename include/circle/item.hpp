@@ -335,6 +335,8 @@ protected:
     // Detaches a non-owned child while leaving its external ptr alive.
     bool detach_child(item_ptr child);
     void cleanup_children();
+    // Children in stacking order: stable by z, otherwise declaration order.
+    const std::vector<item*>& paint_order();
 
 private:
     friend class anchors;
@@ -352,9 +354,11 @@ private:
     mutable std::unique_ptr<circle::layout_attached> layout_;
     std::vector<ptr<item>> owning_items_;
     std::vector<item_ptr> children_;
+    std::vector<item*> paint_order_;
     std::vector<tracking_ptr<pointer_handler>> pointer_handlers_;
     std::vector<ptr<object>> owning_objects_;
     bool children_dirty_{false};
+    bool paint_order_dirty_{true};
     bool polish_needed_{false};
     bool focus_scope_{false};
     bool tab_fence_{false};

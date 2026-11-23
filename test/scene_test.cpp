@@ -6,6 +6,7 @@
 #include <circle/mouse_area.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/render_target.hpp>
+#include <circle/row.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <circle/shortcut.hpp>
@@ -621,6 +622,47 @@ TEST_CASE("Shortcut text is normalized like QKeySequence portable text",
     REQUIRE(text_of("Ctrl+").empty());
     REQUIRE(text_of("A+B").empty());
     REQUIRE(text_of("").empty());
+}
+
+TEST_CASE("z changes stacking order but not the order of children", "[scene]")
+{
+    application app;
+    scene view{100, 100};
+    auto first = view.content_item->add<mouse_area>();
+    auto second = view.content_item->add<mouse_area>();
+    for (auto* area : {first.get(), second.get()})
+    {
+        area->width = area->height = 50;
+    }
+    std::string hits;
+    first->clicked.connect([&] { hits += "1"; });
+    second->clicked.connect([&] { hits += "2"; });
+    const auto click = [&] {
+        view.send_event(button_event(pointer_event_type::press, 20, 20));
+        view.send_event(button_event(pointer_event_type::release, 20, 20));
+    };
+
+    click();
+    first->z = 1;
+    click();
+    first->z = 0;
+    click();
+    REQUIRE(hits == "212");
+    REQUIRE(view.content_item->children().front() == first.get());
+
+    auto positioned = view.content_item->add<row>();
+    auto left = positioned->add<item>();
+    auto middle = positioned->add<item>();
+    auto right = positioned->add<item>();
+    for (auto* cell : {left.get(), middle.get(), right.get()})
+    {
+        cell->width = cell->height = 10;
+    }
+    middle->z = 5;
+    positioned->force_layout();
+    REQUIRE(*left->x == 0);
+    REQUIRE(*middle->x == 10);
+    REQUIRE(*right->x == 20);
 }
 
 TEST_CASE("Scenes route injected pointer and key events", "[scene]")

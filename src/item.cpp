@@ -282,7 +282,7 @@ item::item() : anchors{tracking_from(this)}, layer{*this}
     z.value_changed().connect([this] {
         if (parent)
         {
-            parent->children_dirty_ = true;
+            parent->paint_order_dirty_ = true;
             redraw_presentation();
         }
     });
@@ -293,6 +293,7 @@ item::item() : anchors{tracking_from(this)}, layer{*this}
 item::~item()
 {
     children_.clear();
+    paint_order_dirty_ = true;
     owning_items_.clear();
 }
 
@@ -345,6 +346,7 @@ void item::insert(item_ptr child, std::size_t index)
         old->children_.erase(
             std::remove(old->children_.begin(), old->children_.end(), child),
             old->children_.end());
+        old->paint_order_dirty_ = true;
         auto owned = std::find_if(
             old->owning_items_.begin(), old->owning_items_.end(),
             [&](const auto& entry) { return entry.get() == child.get(); });
@@ -625,14 +627,13 @@ void item::render_content(gfx::context ctx)
 
 bool item::has_negative_z_children()
 {
-    cleanup_children();
-    return !children_.empty() && *children_.front()->z < 0;
+    const auto& ordered = paint_order();
+    return !ordered.empty() && *ordered.front()->z < 0;
 }
 
 void item::render_children(gfx::context ctx, bool negative_z)
 {
-    cleanup_children();
-    for (auto& child : children_)
+    for (auto* child : paint_order())
     {
         if (child && (*child->z < 0) == negative_z)
         {
@@ -774,10 +775,10 @@ void item::collect_pointer_handlers(
     }
 
     ensure_polished();
-    cleanup_children();
+    const auto ordered = paint_order();
 
     const auto [cx, cy] = to_children_space(lx, ly);
-    for (auto it = children_.rbegin(); it != children_.rend(); ++it)
+    for (auto it = ordered.rbegin(); it != ordered.rend(); ++it)
     {
         (*it)->collect_pointer_handlers(cx, cy, handlers);
     }
@@ -808,10 +809,10 @@ item* item::find_mouse_target(float parent_x, float parent_y)
     }
 
     ensure_polished();
-    cleanup_children();
+    const auto ordered = paint_order();
 
     const auto [cx, cy] = to_children_space(lx, ly);
-    for (auto it = children_.rbegin(); it != children_.rend(); ++it)
+    for (auto it = ordered.rbegin(); it != ordered.rend(); ++it)
     {
         if (auto* target = (*it)->find_mouse_target(cx, cy))
         {
@@ -842,10 +843,10 @@ void item::collect_items_at(float parent_x, float parent_y,
     }
 
     ensure_polished();
-    cleanup_children();
+    const auto ordered = paint_order();
 
     const auto [cx, cy] = to_children_space(lx, ly);
-    for (auto it = children_.rbegin(); it != children_.rend(); ++it)
+    for (auto it = ordered.rbegin(); it != ordered.rend(); ++it)
     {
         (*it)->collect_items_at(cx, cy, found);
     }
@@ -884,6 +885,7 @@ bool item::detach_child(item_ptr child)
     }
     child->release_scoped_focus();
     children_.erase(position);
+    paint_order_dirty_ = true;
     child->parent = item_ptr{};
     recalculate_children_rect();
     children_changed.emit();
@@ -914,11 +916,30 @@ void item::cleanup_children()
             std::remove_if(children_.begin(), children_.end(),
                            [](const auto& c) { return c.get() == nullptr; }),
             children_.end());
-        std::stable_sort(
-            children_.begin(), children_.end(),
-            [](const auto& a, const auto& b) { return *a->z < *b->z; });
         children_dirty_ = false;
+        paint_order_dirty_ = true;
     }
+}
+
+// Like Qt Quick, z only changes the stacking order; children() keeps the
+// declaration order that positioners and focus chains use.
+const std::vector<item*>& item::paint_order()
+{
+    cleanup_children();
+    if (paint_order_dirty_)
+    {
+        paint_order_.clear();
+        paint_order_.reserve(children_.size());
+        for (auto& child : children_)
+        {
+            paint_order_.push_back(child.get());
+        }
+        std::stable_sort(
+            paint_order_.begin(), paint_order_.end(),
+            [](const item* a, const item* b) { return *a->z < *b->z; });
+        paint_order_dirty_ = false;
+    }
+    return paint_order_;
 }
 
 void item::draw(gfx::context ctx)
