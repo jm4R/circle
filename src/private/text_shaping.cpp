@@ -14,6 +14,9 @@
 #    include <modules/skshaper/include/SkShaper_skunicode.h>
 #    include <modules/skunicode/include/SkUnicode.h>
 #    include <modules/skunicode/include/SkUnicode_icu.h>
+
+// From the ICU library built into Skia's skunicode.
+extern "C" std::int32_t u_toupper(std::int32_t code_point);
 #endif
 
 #include <algorithm>
@@ -880,6 +883,16 @@ std::vector<std::uint8_t> segment_text_with_unicode(std::string_view text)
     }
 #endif
     return segment_simply(text);
+}
+
+std::uint32_t upper_case(std::uint32_t code_point)
+{
+#ifdef CIRCLE_TEXT_SHAPING
+    return static_cast<std::uint32_t>(
+        u_toupper(static_cast<std::int32_t>(code_point)));
+#else
+    return code_point;
+#endif
 }
 
 std::vector<std::uint8_t> segment_text(std::string_view text)

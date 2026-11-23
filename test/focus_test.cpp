@@ -308,6 +308,26 @@ TEST_CASE("Visual focus follows keyboard focus reasons only")
     REQUIRE(*first->visual_focus);
 }
 
+TEST_CASE("Alt mnemonics accept non-ASCII letters like Qt")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto turtle = view.content_item->add<button>();
+    turtle->text = "&\xc5\xbb\xc3\xb3\xc5\x82w";
+    int turtles = 0;
+    turtle->clicked += [&] { ++turtles; };
+    key_event ev{static_cast<key_code>(0x17c)};
+    ev.modifiers = key_modifiers::left_alt;
+    view.send_key_event(ev);
+    REQUIRE(ev.accepted);
+    REQUIRE(turtles == 1);
+    key_event other{static_cast<key_code>(0x17a)};
+    other.modifiers = key_modifiers::left_alt;
+    view.send_key_event(other);
+    REQUIRE_FALSE(other.accepted);
+    REQUIRE(turtles == 1);
+}
+
 TEST_CASE("Alt mnemonics activate unique matches and cycle ambiguous ones")
 {
     runtime host_runtime;

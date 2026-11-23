@@ -1,6 +1,8 @@
 #include <circle/accessibility.hpp>
 #include <circle/controls/menu.hpp>
 
+#include "private/mnemonic.hpp"
+
 #include <algorithm>
 
 namespace circle {
@@ -27,10 +29,12 @@ menu::menu()
             return;
         }
         // Inside an open menu, mnemonics work without Alt, as in Qt.
-        const auto key = static_cast<std::uint32_t>(ev.key);
+        const auto key =
+            detail::mnemonic_key_of(static_cast<std::uint32_t>(ev.key));
         for (auto& entry : items_)
         {
-            if (entry && entry->enabled && entry->mnemonic_key() == key)
+            if (key != 0 && entry && entry->enabled &&
+                entry->mnemonic_key() == key)
             {
                 entry->activate_mnemonic();
                 ev.accepted = true;

@@ -39,6 +39,9 @@ enum text_segment_flag : std::uint8_t
 // code-point rules.
 bool text_shaping_available();
 
+// Simple upper-case mapping of a code point; unchanged without ICU.
+std::uint32_t upper_case(std::uint32_t code_point);
+
 // Paragraph direction from the first strong character (Unicode rule P2).
 bool is_right_to_left(std::string_view text);
 

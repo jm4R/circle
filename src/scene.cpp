@@ -1,5 +1,7 @@
 #include <circle/scene.hpp>
 
+#include "private/mnemonic.hpp"
+
 #include <circle/accessibility.hpp>
 
 #include <circle/pointer_handler.hpp>
@@ -467,8 +469,9 @@ bool scene::dispatch_mnemonic(const key_event& ev)
     {
         return false;
     }
-    const auto key = static_cast<std::uint32_t>(ev.key);
-    if (!((key >= 'a' && key <= 'z') || (key >= '0' && key <= '9')))
+    const auto key =
+        detail::mnemonic_key_of(static_cast<std::uint32_t>(ev.key));
+    if (key == 0)
     {
         return false;
     }

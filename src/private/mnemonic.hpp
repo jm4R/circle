@@ -16,10 +16,15 @@ struct mnemonic_text
     // Byte range of the underlined code point in display, or none.
     std::size_t underline_start{none};
     std::size_t underline_end{none};
-    // Lower-case ASCII letter or digit, or 0 without a usable mnemonic.
+    // mnemonic_key_of() the marked character, or 0 without a usable mnemonic.
     std::uint32_t key{};
 };
 
 mnemonic_text parse_mnemonic(const std::string& text);
+
+// Case-insensitive key for a mnemonic character or a pressed key: ASCII
+// letters in lower case, digits, and other letters (as in Qt's
+// QKeySequence::mnemonic) in upper case; 0 for anything else.
+std::uint32_t mnemonic_key_of(std::uint32_t code_point);
 
 } // namespace circle::detail
