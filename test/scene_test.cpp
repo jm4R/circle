@@ -576,6 +576,30 @@ TEST_CASE("Ambiguous shortcuts notify one candidate per press in turn",
     REQUIRE(order == "nonun");
 }
 
+TEST_CASE("Shortcut sequences can name the plus key like QKeySequence",
+          "[scene]")
+{
+    application app;
+    scene view{100, 100};
+    shortcut zoom_in{view};
+    shortcut plus{view};
+    zoom_in.sequence = "Ctrl++";
+    plus.sequence = "+";
+    int zooms = 0;
+    int pluses = 0;
+    zoom_in.activated.connect([&] { ++zooms; });
+    plus.activated.connect([&] { ++pluses; });
+
+    key_event key{key_code{'+'}};
+    key.modifiers = key_modifiers::left_control;
+    view.send_key_event(key);
+    REQUIRE(zooms == 1);
+    key = key_event{key_code{'+'}};
+    view.send_key_event(key);
+    REQUIRE(pluses == 1);
+    REQUIRE(zooms == 1);
+}
+
 TEST_CASE("Scenes route injected pointer and key events", "[scene]")
 {
     application app;

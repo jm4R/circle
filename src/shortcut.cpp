@@ -77,7 +77,8 @@ std::string lower(std::string value)
     return value;
 }
 
-std::optional<parsed_sequence> parse_sequence(std::string_view source)
+std::optional<parsed_sequence> parse_tokens(std::string_view source,
+                                            bool key_expected)
 {
     parsed_sequence result;
     bool has_key = false;
@@ -133,7 +134,29 @@ std::optional<parsed_sequence> parse_sequence(std::string_view source)
         begin = end + 1;
     }
 
-    return has_key ? std::optional{result} : std::nullopt;
+    return has_key == key_expected ? std::optional{result} : std::nullopt;
+}
+
+std::optional<parsed_sequence> parse_sequence(std::string_view source)
+{
+    const auto text = trim(source);
+    if (text == "+")
+    {
+        return parsed_sequence{key_code{'+'}, modifier_none};
+    }
+    // Like QKeySequence, a trailing "++" is a modifier delimiter followed by
+    // the plus key itself.
+    if (text.size() > 2 && text.compare(text.size() - 2, 2, "++") == 0)
+    {
+        auto result = parse_tokens(
+            std::string_view{text}.substr(0, text.size() - 2), false);
+        if (result)
+        {
+            result->key = key_code{'+'};
+        }
+        return result;
+    }
+    return parse_tokens(text, true);
 }
 
 unsigned normalized_modifiers(key_modifiers modifiers)
