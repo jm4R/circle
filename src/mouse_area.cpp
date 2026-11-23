@@ -27,13 +27,7 @@ mouse_area::mouse_area() : filter_drag_{make_ptr<drag_handler>(*this)}
             exited();
         }
     };
-    enabled.value_changed() += [this](bool value) {
-        redraw();
-        if (!value)
-        {
-            cancel_pointer_state();
-        }
-    };
+    enabled.value_changed() += [this] { redraw(); };
     filter_drag_->enabled =
         BIND((enabled, enabled_value), (drag.filter_children, filter),
              (drag.target, target), enabled_value && filter && bool(target));
@@ -210,7 +204,7 @@ void mouse_area::cancel_pointer_state()
 
 void mouse_area::on_event(event& ev)
 {
-    if (!is_mouse_target())
+    if (!is_mouse_target() && (ev.type != event_type::pointer || !pressed))
     {
         return;
     }
@@ -289,6 +283,10 @@ void mouse_area::on_event(event& ev)
     }
     else if (ev.pointer.type == pointer_event_type::press)
     {
+        if (!is_mouse_target())
+        {
+            return;
+        }
         const auto button_flag = static_cast<mouse_buttons>(
             ev.pointer.button == mouse_button{}
                 ? 0u

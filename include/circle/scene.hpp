@@ -253,6 +253,7 @@ private:
     std::uint64_t pointer_generation_{};
     std::vector<item_ptr> hovered_items_;
     std::optional<pointer_event> hover_pointer_;
+    bool hover_dirty_{true};
     std::vector<tracking_ptr<item>> polish_queue_;
     circle::accessibility_adapter* accessibility_adapter_{};
     bool accessibility_dirty_{true};

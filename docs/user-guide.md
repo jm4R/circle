@@ -590,7 +590,11 @@ and its containing hover-enabled ancestors receive hover; a sibling with hover
 disabled still accepts presses but lets hover pass below it. Scene refreshes this
 path before rendering after visibility, stacking, geometry or clipping changes,
 even without a new pointer move. `mouse_area::enabled` affects that area's own
-input; disabling an ancestor's Item.enabled affects the entire subtree.
+input. Changing it does not cancel an already accepted sequence: motion and
+release still reach the grabber. Disabling Item.enabled or hiding an item or
+ancestor cancels that subtree's active input. During an item grab, sibling hover
+is suppressed; the grabber remains in hover bookkeeping until its sequence ends,
+so a subsequent frame can transfer hover correctly after release.
 
 Pointer handlers are non-visual scoped objects. Their parent fixes the input
 scope; target is independently writable. TapHandler supports passive/exclusive

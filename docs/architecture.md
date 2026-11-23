@@ -541,9 +541,15 @@ route. Routes live in a std::list so references stay valid while events are
 delivered. Hover uses a separate path: the top eligible item and its containing
 eligible ancestors. Protected `is_hover_target()` and `on_hover(bool)` hooks let
 items opt in and clear hover without canceling a pointer grab. MouseArea requires
-hover_enabled for this path; a grabbed item continues receiving actual motion.
-Scene retains the latest pointer position and refreshes the hover path after
-polish before rendering. This updates stationary pointers after geometry,
+hover_enabled for this path. An item grab restricts hover to the grabber's branch;
+the grabber also remains tracked when hover is disabled, so release can clear its
+state. MouseArea.enabled rejects new presses but preserves an accepted sequence.
+Item visibility/enabled changes reset input and focus for the unavailable subtree;
+cancellation callbacks may reset the scene's route list, so route references are
+not reused across a changed pointer generation.
+Scene retains the latest pointer position. Visual invalidation marks hover dirty;
+a frame refreshes that path after polish. A render without visual changes leaves
+the existing hover state intact, matching a bare QML MouseArea after release. This updates stationary pointers after geometry,
 visibility, enabled, stacking or clipping changes without synthesizing motion
 payloads. SDL synthetic mouse events from
 touch/pen are filtered. Focus loss or lost releases require

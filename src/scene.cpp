@@ -212,6 +212,10 @@ render_result scene::render_frame(render_target& target, render_options options,
 
     if (presentation)
     {
+        if (hover_dirty_)
+        {
+            request_update();
+        }
         frame_rendered();
     }
     return render_result::rendered;
@@ -605,8 +609,14 @@ bool scene::update_hover(bool deliver_motion)
 {
     if (!hover_pointer_)
     {
+        hover_dirty_ = false;
         return false;
     }
+    if (!deliver_motion && !hover_dirty_)
+    {
+        return false;
+    }
+    hover_dirty_ = false;
     const auto pointer = *hover_pointer_;
     const auto generation = pointer_generation_;
     item_ptr grabbed;
@@ -615,11 +625,18 @@ bool scene::update_hover(bool deliver_motion)
         grabbed = route->item_grab;
     }
     std::vector<item_ptr> hits;
-    root_->collect_items_at(pointer.position.x, pointer.position.y, hits);
+    if (grabbed)
+    {
+        hits.push_back(grabbed);
+    }
+    else
+    {
+        root_->collect_items_at(pointer.position.x, pointer.position.y, hits);
+    }
     std::vector<item_ptr> next;
     for (auto& candidate : hits)
     {
-        if (candidate && candidate->is_hover_target())
+        if (candidate && (candidate == grabbed || candidate->is_hover_target()))
         {
             for (auto* current = candidate.get(); current;
                  current = current->parent.get())
@@ -642,6 +659,10 @@ bool scene::update_hover(bool deliver_motion)
     };
     auto previous = hovered_items_;
     hovered_items_ = next;
+    if (grabbed && !includes(next, grabbed.get()))
+    {
+        hovered_items_.push_back(grabbed);
+    }
     for (auto& value : previous)
     {
         if (value && !includes(next, value.get()) && value != grabbed)
@@ -972,6 +993,7 @@ void scene::detach_subtree(item& subtree)
         set_active_focus(fallback, circle::focus_reason::other);
     }
 
+    const auto generation = pointer_generation_;
     for (auto& route : pointer_routes_)
     {
         std::vector<pointer_handler_ptr> survivors;
@@ -985,6 +1007,10 @@ void scene::detach_subtree(item& subtree)
             if (belongs_to_subtree(handler->parent_.get(), subtree))
             {
                 handler->cancel_grab();
+                if (pointer_generation_ != generation)
+                {
+                    return;
+                }
                 continue;
             }
             survivors.push_back(handler);
@@ -998,6 +1024,10 @@ void scene::detach_subtree(item& subtree)
         if (belongs_to_subtree(route.item_grab.get(), subtree))
         {
             route.item_grab->cancel_pointer_state();
+            if (pointer_generation_ != generation)
+            {
+                return;
+            }
             route.item_grab = {};
         }
     }

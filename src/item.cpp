@@ -270,15 +270,18 @@ item::item() : anchors{tracking_from(this)}, layer{*this}
     transform_origin.value_changed() += presentation_changed;
     visible.value_changed() += presentation_changed;
     enabled.value_changed() += presentation_changed;
-    enabled.value_changed() += [this] { notify_effective_enabled_changed(); };
-    auto yield_when_unavailable = [this](bool available) {
+    const auto reset_when_unavailable = [this](bool available) {
         if (!available)
         {
-            yield_active_focus();
+            if (auto* owner = scene())
+            {
+                owner->detach_subtree(*this);
+            }
         }
     };
-    visible.value_changed() += yield_when_unavailable;
-    enabled.value_changed() += yield_when_unavailable;
+    visible.value_changed() += reset_when_unavailable;
+    enabled.value_changed() += reset_when_unavailable;
+    enabled.value_changed() += [this] { notify_effective_enabled_changed(); };
     z.value_changed().connect([this] {
         if (parent)
         {
@@ -1031,6 +1034,7 @@ void item::redraw_presentation()
     }
     else if (auto* owner = scene())
     {
+        owner->hover_dirty_ = true;
         owner->request_update();
     }
     notifying_visual_ = false;

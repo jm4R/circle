@@ -35,6 +35,7 @@ add_executable(circle-test
     mouse_area_buttons_test.cpp
     sdl_buttons_test.cpp
     hover_routing_test.cpp
+    grab_hover_test.cpp
     diagnostics_test.cpp
     flow_test.cpp
     focus_test.cpp
