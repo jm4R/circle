@@ -52,6 +52,8 @@ private:
     void layout_popup();
     void toggle_popup();
     void select_item(int index);
+    void move_to(int index);
+    int next_item_starting_with(key_code key) const;
     void draw_popup(gfx::context ctx);
     int popup_index_at(float device_x, float device_y) const;
 

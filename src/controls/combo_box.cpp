@@ -9,6 +9,7 @@
 #include <include/core/SkPathBuilder.h>
 
 #include <algorithm>
+#include <cctype>
 
 namespace circle {
 
@@ -155,6 +156,18 @@ combo_box::combo_box()
                 }
             }
         }
+        else if (ev.key == key_code::home || ev.key == key_code::end)
+        {
+            if (model->empty())
+            {
+                return;
+            }
+            move_to(ev.key == key_code::home ? 0 : count() - 1);
+        }
+        else if (const int found = next_item_starting_with(ev.key); found >= 0)
+        {
+            move_to(found);
+        }
         else
         {
             return;
@@ -225,6 +238,44 @@ void combo_box::toggle_popup()
         return;
     }
     popup_open = !*popup_open;
+}
+
+void combo_box::move_to(int index)
+{
+    if (popup_open)
+    {
+        highlighted_index_ = index;
+        redraw();
+    }
+    else if (index != *current_index)
+    {
+        select_item(index);
+    }
+}
+
+// Like QQuickComboBox's keyboard search: the next item after the current one
+// whose text starts with the typed letter, wrapping around.
+int combo_box::next_item_starting_with(key_code key) const
+{
+    const auto letter = static_cast<std::uint32_t>(key);
+    if (!((letter >= 'a' && letter <= 'z') || (letter >= '0' && letter <= '9')))
+    {
+        return -1;
+    }
+    const int start = popup_open && highlighted_index_ >= 0 ? highlighted_index_
+                                                            : *current_index;
+    for (int step = 1; step <= count(); ++step)
+    {
+        const int index = ((start + step) % count() + count()) % count();
+        const auto& value = (*model)[static_cast<std::size_t>(index)];
+        if (!value.empty() &&
+            static_cast<std::uint32_t>(std::tolower(
+                static_cast<unsigned char>(value.front()))) == letter)
+        {
+            return index;
+        }
+    }
+    return -1;
 }
 
 void combo_box::select_item(int index)

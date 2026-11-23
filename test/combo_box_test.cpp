@@ -158,3 +158,28 @@ TEST_CASE("combo box arrow keys stop at the ends without activating")
     REQUIRE(combo.current_index == 1);
     REQUIRE(activations == 1);
 }
+
+TEST_CASE("combo box jumps with Home, End and first letters like Qt")
+{
+    runtime host_runtime;
+    scene host{400, 300};
+    auto owned_combo = make_ptr<driven_combo_box>();
+    auto& combo = *owned_combo;
+    combo.model = std::vector<std::string>{"Apple", "Banana", "Blueberry",
+                                           "Cherry", "Date"};
+    host.content_item->add(owned_combo);
+    combo.focus = true;
+    int activations = 0;
+    combo.activated += [&](int) { ++activations; };
+
+    std::string trace;
+    for (const auto key : {key_code::end, key_code::home, key_code::b,
+                           key_code::b, key_code::b, key_code::z})
+    {
+        combo.key(key);
+        trace += std::to_string(*combo.current_index);
+    }
+    REQUIRE(trace == "401211");
+    REQUIRE(activations == 5);
+    REQUIRE_FALSE(combo.popup_open);
+}
