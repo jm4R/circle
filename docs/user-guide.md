@@ -619,8 +619,10 @@ taking an exclusive grab; as in Qt Quick its translation counts from the press,
 so the target catches up with the pointer on activation. Its active_translation
 is zero at activation, updates from subsequent samples and resets when the grab
 ends; persistent_translation accumulates the increments and remains afterward.
-Translation describes pointer movement independently of the constrained target
-position. Axis bounds also constrain accumulated/external persistent_translation;
+Translation uses logical scene units independently of the constrained target
+position, even with transformed targets/ancestors or target=null. Centroid position
+is local to the current handler scope and refreshes after target movement;
+press_position keeps its initial local value. Axis bounds also constrain accumulated/external persistent_translation;
 assigning that property does not reposition the target. It supports axis
 constraints/snap modes and can collect translation with a null target. Passive grabs can coexist with item delivery;
 exclusive takeover obeys both participants' grab permissions. An exclusive grab

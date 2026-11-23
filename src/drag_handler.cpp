@@ -214,12 +214,7 @@ void drag_handler::begin_drag()
         snap_translation_ = {desired.x - target_start_.x,
                              desired.y - target_start_.y};
         drag_origin_ = activation_position;
-        target_item->x = desired.x;
-        if (!self || !target_item)
-        {
-            return;
-        }
-        target_item->y = desired.y;
+        apply_drag(pending_point_.scene_position);
         if (self)
         {
             dragging_ = true;
@@ -250,10 +245,9 @@ void drag_handler::apply_drag(circle::point scene_position)
                                       current.y - drag_origin_.y};
     if (dragging_)
     {
-        const auto press = pointer_in_target_space(press_scene_);
         const circle::point translation{
-            *x_axis.enabled ? current.x - press.x : 0.f,
-            *y_axis.enabled ? current.y - press.y : 0.f};
+            *x_axis.enabled ? scene_position.x - press_scene_.x : 0.f,
+            *y_axis.enabled ? scene_position.y - press_scene_.y : 0.f};
         const auto previous = *active_translation_;
         const circle::point accumulated{
             constrained(persistent_translation->x + translation.x - previous.x,
@@ -303,6 +297,16 @@ void drag_handler::apply_drag(circle::point scene_position)
         return;
     }
     target_item->y = desired.y;
+    if (self && parent)
+    {
+        auto point = *centroid_;
+        const auto local = parent->map_to_local(point.scene_position.x,
+                                                point.scene_position.y);
+        point.position = {local.first, local.second};
+        pending_point_ = point;
+        remember_point(point);
+        centroid_ = point;
+    }
 }
 
 void drag_handler::finish_drag(const event& ev)

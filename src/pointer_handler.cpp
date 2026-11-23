@@ -80,7 +80,9 @@ std::uint64_t pointer_handler::event_time(std::uint64_t timestamp)
 
 handler_point pointer_handler::make_point(const event& ev) const
 {
-    return make_point(ev, ev.pointer.position);
+    return make_point(ev, ev.pointer.type == pointer_event_type::press
+                              ? ev.pointer.position
+                              : last_point_.scene_press_position);
 }
 
 handler_point pointer_handler::make_point(const event& ev,
@@ -97,9 +99,16 @@ handler_point pointer_handler::make_point(const event& ev,
         const auto local = parent_->map_to_local(result.scene_position.x,
                                                  result.scene_position.y);
         result.position = {local.first, local.second};
-        const auto local_press =
-            parent_->map_to_local(scene_press.x, scene_press.y);
-        result.press_position = {local_press.first, local_press.second};
+        if (ev.pointer.type == pointer_event_type::press)
+        {
+            const auto local_press =
+                parent_->map_to_local(scene_press.x, scene_press.y);
+            result.press_position = {local_press.first, local_press.second};
+        }
+        else
+        {
+            result.press_position = last_point_.press_position;
+        }
     }
     result.pressed_buttons = ev.pointer.buttons;
     result.modifiers = ev.pointer.modifiers;
