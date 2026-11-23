@@ -22,6 +22,33 @@ struct cell
     int row{}, column{}, rows{1}, columns{1};
 };
 
+void normalize_uniform_tracks(std::vector<track>& tracks)
+{
+    if (tracks.empty())
+    {
+        return;
+    }
+    unit minimum{};
+    unit maximum = unbounded;
+    unit preferred{};
+    for (const auto& value : tracks)
+    {
+        minimum = std::max(minimum, value.minimum);
+        maximum =
+            std::min(maximum, value.fill ? value.maximum : value.preferred);
+        preferred += value.preferred;
+    }
+    maximum = std::max(minimum, maximum);
+    preferred = std::clamp(preferred / static_cast<unit>(tracks.size()),
+                           minimum, maximum);
+    for (auto& value : tracks)
+    {
+        value.minimum = minimum;
+        value.preferred = preferred;
+        value.maximum = maximum;
+    }
+}
+
 // Qt Quick Layouts: a track grows only when filled, so the grid's own
 // maximum is the sum of fill tracks' maxima and other tracks' preferred sizes.
 unit derived_maximum(const std::vector<track>& tracks, unit spacing)
@@ -112,11 +139,12 @@ void distribute(std::vector<track>& tracks, unit available, unit spacing,
     }
     if (uniform && !tracks.empty())
     {
-        const auto common = std::max(
-            0.f, (available - spacing * (tracks.size() - 1)) / tracks.size());
+        const unit common = std::max(
+            tracks.front().minimum,
+            (available - spacing * (tracks.size() - 1)) / tracks.size());
         for (auto& value : tracks)
         {
-            value.size = std::clamp(common, value.minimum, value.maximum);
+            value.size = common;
         }
         return;
     }
@@ -382,27 +410,11 @@ void grid_layout::polish()
     }
     if (uniform_cell_widths)
     {
-        unit largest{};
-        for (auto& track : horizontal_tracks)
-        {
-            largest = std::max(largest, track.preferred);
-        }
-        for (auto& track : horizontal_tracks)
-        {
-            track.preferred = largest;
-        }
+        normalize_uniform_tracks(horizontal_tracks);
     }
     if (uniform_cell_heights)
     {
-        unit largest{};
-        for (auto& track : vertical_tracks)
-        {
-            largest = std::max(largest, track.preferred);
-        }
-        for (auto& track : vertical_tracks)
-        {
-            track.preferred = largest;
-        }
+        normalize_uniform_tracks(vertical_tracks);
     }
     layout().set_derived_minimum(derived_minimum(horizontal_tracks, hspacing),
                                  derived_minimum(vertical_tracks, vspacing));

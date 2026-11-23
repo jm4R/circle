@@ -293,7 +293,12 @@ Layouts own child geometry and clear child anchors. Do not mix layout-managed
 geometry with anchors or competing bindings. Only fill-enabled children consume
 extra space; a non-fill child keeps its preferred size even when it overflows a
 smaller cell. Linear spacing defaults to 5. Layout direction, alignment, stretch
-and uniform-cell options are supported.
+and uniform-cell options are supported. Uniform cells include margins; children
+still honor fill, maximum size and alignment inside them. Their common minimum
+is the largest cell minimum, their maximum is the smallest cell maximum (raised
+to the common minimum if necessary), and their preferred hint is the bounded
+average of cell preferences. An explicitly sized layout can have larger cells
+while the children remain capped at their own maxima.
 
 ## Declarative DSL
 

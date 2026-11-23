@@ -108,9 +108,9 @@ void linear_layout::observe_children()
 
     for (auto& child : children())
     {
-        if (!child || std::find(observed_children_.begin(),
-                                observed_children_.end(), child) !=
-                          observed_children_.end())
+        if (!child ||
+            std::find(observed_children_.begin(), observed_children_.end(),
+                      child) != observed_children_.end())
         {
             continue;
         }
@@ -212,14 +212,24 @@ void linear_layout::update_layout()
 
     unit implicit_main{};
     unit implicit_cross{};
-    unit uniform_preferred{};
+    unit uniform_preferred_sum{};
+    unit uniform_maximum = unbounded;
     unit minimum_main{};
     unit minimum_cross{};
     unit uniform_minimum{};
     for (const auto& value : entries)
     {
-        uniform_preferred = std::max(uniform_preferred, value.main_preferred);
-        uniform_minimum = std::max(uniform_minimum, value.main_min);
+        const unit margins = value.main_before + value.main_after;
+        uniform_preferred_sum += value.main_preferred + margins;
+        uniform_minimum =
+            std::max(uniform_minimum,
+                     (value.fill_main ? value.main_min : value.main_preferred) +
+                         margins);
+        uniform_maximum =
+            std::min(uniform_maximum,
+                     (value.fill_main ? std::max(value.main_min, value.main_max)
+                                      : value.main_preferred) +
+                         margins);
         minimum_main +=
             value.main_before + value.main_after +
             (value.fill_main ? value.main_min : value.main_preferred);
@@ -240,22 +250,27 @@ void linear_layout::update_layout()
     }
     if (*uniform_cell_sizes && !entries.empty())
     {
-        implicit_main = *spacing * static_cast<unit>(entries.size() - 1);
-        minimum_main = *spacing * static_cast<unit>(entries.size() - 1);
-        for (const auto& value : entries)
-        {
-            implicit_main +=
-                value.main_before + uniform_preferred + value.main_after;
-            minimum_main +=
-                value.main_before + uniform_minimum + value.main_after;
-        }
+        uniform_maximum = std::max(uniform_minimum, uniform_maximum);
+        const unit count = static_cast<unit>(entries.size());
+        const unit preferred = bounded(uniform_preferred_sum / count,
+                                       uniform_minimum, uniform_maximum);
+        implicit_main = preferred * count + *spacing * (count - 1);
+        minimum_main = uniform_minimum * count + *spacing * (count - 1);
     }
 
     unit maximum_main = entries.empty() ? unbounded : implicit_main;
+    if (*uniform_cell_sizes && !entries.empty())
+    {
+        maximum_main =
+            uniform_maximum >= unbounded
+                ? unbounded
+                : uniform_maximum * static_cast<unit>(entries.size()) +
+                      *spacing * static_cast<unit>(entries.size() - 1);
+    }
     unit maximum_cross = entries.empty() ? unbounded : unit{0};
     for (const auto& value : entries)
     {
-        if (value.fill_main)
+        if (value.fill_main && !*uniform_cell_sizes)
         {
             maximum_main =
                 value.main_max >= unbounded
@@ -306,21 +321,20 @@ void linear_layout::update_layout()
     }
     const unit target_items = std::max(unit{0}, available_main - reserved);
 
+    unit uniform_cell{};
     if (*uniform_cell_sizes && !entries.empty())
     {
-        unit common_min{};
-        unit common_max = unbounded;
-        for (const auto& value : entries)
-        {
-            common_min = std::max(common_min, value.main_min);
-            common_max = std::min(common_max, value.main_max);
-        }
-        const unit common =
-            bounded(target_items / static_cast<unit>(entries.size()),
-                    common_min, common_max);
+        const unit count = static_cast<unit>(entries.size());
+        uniform_cell = std::max(
+            uniform_minimum, (available_main - *spacing * (count - 1)) / count);
         for (auto& value : entries)
         {
-            value.main_size = common;
+            const unit extent = std::max(
+                unit{0}, uniform_cell - value.main_before - value.main_after);
+            const unit maximum = value.fill_main
+                                     ? std::max(value.main_min, value.main_max)
+                                     : value.main_preferred;
+            value.main_size = std::min(extent, maximum);
         }
     }
     else
@@ -338,15 +352,13 @@ void linear_layout::update_layout()
             unit weight_sum{};
             for (const auto& value : entries)
             {
-                const unit room = delta > 0
-                                      ? value.main_max - value.main_size
-                                      : value.main_size - value.main_min;
+                const unit room = delta > 0 ? value.main_max - value.main_size
+                                            : value.main_size - value.main_min;
                 if (value.fill_main && room > epsilon)
                 {
                     weight_sum += value.stretch >= 0
                                       ? static_cast<unit>(value.stretch)
-                                      : std::max(unit{1},
-                                                 value.main_preferred);
+                                      : std::max(unit{1}, value.main_preferred);
                 }
             }
             if (weight_sum <= epsilon)
@@ -357,17 +369,16 @@ void linear_layout::update_layout()
             unit applied{};
             for (auto& value : entries)
             {
-                const unit room = delta > 0
-                                      ? value.main_max - value.main_size
-                                      : value.main_size - value.main_min;
+                const unit room = delta > 0 ? value.main_max - value.main_size
+                                            : value.main_size - value.main_min;
                 if (!value.fill_main || room <= epsilon)
                 {
                     continue;
                 }
-                const unit weight = value.stretch >= 0
-                                        ? static_cast<unit>(value.stretch)
-                                        : std::max(unit{1},
-                                                   value.main_preferred);
+                const unit weight =
+                    value.stretch >= 0
+                        ? static_cast<unit>(value.stretch)
+                        : std::max(unit{1}, value.main_preferred);
                 unit change = delta * weight / weight_sum;
                 change = delta > 0 ? std::min(change, room)
                                    : std::max(change, -room);
@@ -385,10 +396,9 @@ void linear_layout::update_layout()
     auto place_cross = [&](entry& value, unit size) {
         const unit extent = std::max(
             unit{0}, available_cross - value.cross_before - value.cross_after);
-        const unit child_size = value.fill_cross
-                                    ? bounded(extent, value.cross_min,
-                                              value.cross_max)
-                                    : value.cross_preferred;
+        const unit child_size =
+            value.fill_cross ? bounded(extent, value.cross_min, value.cross_max)
+                             : value.cross_preferred;
         unit position = value.cross_before;
         if (horizontal)
         {
@@ -398,8 +408,7 @@ void linear_layout::update_layout()
             }
             else if (!has_alignment(value.alignment, align_top))
             {
-                position = value.cross_before +
-                           (extent - child_size) / unit{2};
+                position = value.cross_before + (extent - child_size) / unit{2};
             }
             value.child->y = position;
             value.child->height = child_size;
@@ -418,8 +427,7 @@ void linear_layout::update_layout()
             }
             else if (has_alignment(value.alignment, align_hcenter))
             {
-                position = value.cross_before +
-                           (extent - child_size) / unit{2};
+                position = value.cross_before + (extent - child_size) / unit{2};
             }
             value.child->x = position;
             value.child->width = child_size;
@@ -427,7 +435,45 @@ void linear_layout::update_layout()
         }
     };
 
-    if (horizontal && *layout_direction == right_to_left)
+    if (*uniform_cell_sizes && !entries.empty())
+    {
+        unit cursor{};
+        for (auto& value : entries)
+        {
+            value.child->anchors.clear();
+            const unit outer =
+                value.main_before + value.main_size + value.main_after;
+            unit position = cursor;
+            const bool at_end = has_alignment(
+                value.alignment, horizontal ? align_right : align_bottom);
+            const bool centered =
+                horizontal ? has_alignment(value.alignment, align_hcenter)
+                           : !has_alignment(value.alignment, align_top);
+            if (at_end)
+            {
+                position += uniform_cell - outer;
+            }
+            else if (centered)
+            {
+                position += (uniform_cell - outer) / unit{2};
+            }
+            if (horizontal && *layout_direction == right_to_left)
+            {
+                position = available_main - position - outer;
+            }
+            if (horizontal)
+            {
+                value.child->x = position + value.main_before;
+            }
+            else
+            {
+                value.child->y = position + value.main_before;
+            }
+            place_cross(value, value.main_size);
+            cursor += uniform_cell + *spacing;
+        }
+    }
+    else if (horizontal && *layout_direction == right_to_left)
     {
         unit cursor = available_main;
         for (auto& value : entries)

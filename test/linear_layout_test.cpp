@@ -184,6 +184,8 @@ TEST_CASE("linear layouts support uniform cells")
     auto second = layout->add<item>();
     first->implicit_width = 10;
     second->implicit_width = 30;
+    first->layout().fill_width = true;
+    second->layout().fill_width = true;
 
     layout->ensure_polished();
 

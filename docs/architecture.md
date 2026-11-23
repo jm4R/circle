@@ -298,6 +298,10 @@ children contribute their minimum; fixed children contribute their preferred
 size. Linear and grid parents use those bounds during measurement and placement,
 while explicit attached minima override them. Updates coalesce through the same
 child-hint notifications used for preferred sizes.
+Uniform layout cells negotiate common bounds from outer hints including margins,
+and a bounded average preferred hint. Placement keeps equal cell extents while
+respecting each child's fill policy, maximum and alignment inside the cell.
+The same rule applies along either linear axis and to grid rows/columns.
 As in Qt Quick Layouts, a nested layout without an explicit maximum derives one
 from its children (a filling child's maximum, otherwise its preferred size),
 so a layout grows in a direction only when one of its children fills it. A non-fill child's preferred geometry
