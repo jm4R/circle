@@ -120,7 +120,7 @@ TEST_CASE("vertical slider increases toward the top")
     REQUIRE(slider.value == Approx(0.0f));
 }
 
-TEST_CASE("slider keyboard interaction follows range direction")
+TEST_CASE("slider keyboard interaction steps like QQuickSlider")
 {
     runtime host_runtime;
     scene host{400, 300};
@@ -133,14 +133,33 @@ TEST_CASE("slider keyboard interaction follows range direction")
     host.content_item->add(owned_slider);
     slider.focus = true;
 
+    // Like QQuickSlider: value += stepSize regardless of the range direction.
     slider.key(key_code::right);
-    REQUIRE(slider.value == 4.0f);
+    REQUIRE(slider.value == 8.0f);
     slider.key(key_code::left);
-    REQUIRE(slider.value == 6.0f);
+    slider.key(key_code::left);
+    REQUIRE(slider.value == 4.0f);
     slider.key(key_code::end);
-    REQUIRE(slider.value == 0.0f);
     slider.key(key_code::home);
-    REQUIRE(slider.value == 10.0f);
+    slider.key(key_code::up);
+    REQUIRE(slider.value == 4.0f);
+
+    slider.from = 0;
+    slider.to = 1000;
+    slider.value = 500;
+    slider.step_size = 0;
+    slider.key(key_code::right);
+    REQUIRE(slider.value == Approx(500.1f));
+
+    slider.orientation = circle::slider::vertical;
+    slider.step_size = 1;
+    slider.value = 5;
+    slider.key(key_code::up);
+    slider.key(key_code::right);
+    REQUIRE(slider.value == 6.0f);
+    slider.key(key_code::down);
+    slider.key(key_code::down);
+    REQUIRE(slider.value == 4.0f);
 }
 
 TEST_CASE("slider orientation changes its implicit dimensions")

@@ -30,23 +30,25 @@ slider::slider()
     key_pressed += [this](key_event& ev) {
         if (!active_focus || !effectively_enabled())
             return;
+        // Like QQuickSlider, only the arrows along the orientation step.
+        const bool vertical = *orientation == slider::vertical;
         switch (ev.key)
         {
         case key_code::left:
-        case key_code::down:
-            adjust(-1);
-            break;
         case key_code::right:
+            if (vertical)
+            {
+                return;
+            }
+            adjust(ev.key == key_code::right ? 1 : -1);
+            break;
         case key_code::up:
-            adjust(1);
-            break;
-        case key_code::home:
-            value = *from;
-            moved();
-            break;
-        case key_code::end:
-            value = *to;
-            moved();
+        case key_code::down:
+            if (!vertical)
+            {
+                return;
+            }
+            adjust(ev.key == key_code::up ? 1 : -1);
             break;
         default:
             return;
@@ -119,12 +121,10 @@ void slider::set_from_local(float x, float y, bool notify)
 
 void slider::adjust(int steps)
 {
-    const unit span = *to - *from;
-    if (span == 0)
-        return;
-    const unit step = *step_size > 0 ? *step_size : std::abs(span) / 100;
-    const unit direction = span > 0 ? 1 : -1;
-    const unit updated = snapped(*value + direction * step * steps);
+    // QQuickSlider::increase()/decrease(): stepSize in value units (0.1 when
+    // zero), clamped to the range but not snapped.
+    const unit step = *step_size != 0 ? *step_size : unit{0.1f};
+    const unit updated = bounded(*value + step * static_cast<unit>(steps));
     if (updated != *value)
     {
         value = updated;
