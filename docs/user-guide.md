@@ -743,7 +743,9 @@ press/release outside/outside-parent dismissal; release policies only act on
 modal popups. `dim` initially follows modal. `open_at()`/`open_below()`
 place within scene bounds. Focus is restored on close; enter/exit hold tracking
 references to native transitions. `opened` becomes false when closing starts;
-`closed()` follows the exit transition.
+`closed()` follows the exit transition. A `visible` binding survives internal
+opening, closing and dismissal; it can request another cycle after the source
+changes again. `visible` stays true through exit and becomes false at its end.
 
 Dialog defaults to modeless with no standard buttons. Configure standard_buttons,
 query standard_button(), and observe accepted/rejected or integer result codes.
@@ -763,7 +765,9 @@ owner redraws and text updates do not restart its delay or timeout. Attached
 removing a visibility binding when it times out. `show()` uses the configured
 timeout when no nonnegative duration is supplied; attached `show()` overrides
 the displayed text and duration without changing that owner's configured
-properties. Changing an open tooltip's timeout restarts the deadline, or
+properties. A local tooltip also honors delay for a `visible` binding and
+inherited `open()`, and `close()` cancels a pending delayed show.
+Changing an open tooltip's timeout restarts the deadline, or
 cancels it for a nonpositive value. Its timeout starts after the enter transition.
 As in Qt, an attached tooltip is centered above its owner, flips below when
 there is no room and stays 6 px inside the window.

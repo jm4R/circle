@@ -141,19 +141,9 @@ popup::popup() : backdrop_{make_ptr<popup_backdrop>(*this)}
     popup::update_implicit_size();
 
     dim = BIND_EQ(modal);
-    visible.value_changed().connect([this](bool value) {
-        if (changing_visibility_)
-        {
-            return;
-        }
-        if (value)
-        {
-            open();
-        }
-        else
-        {
-            close();
-        }
+    visibility_ = visible.intercept([this](change_request<bool>& request) {
+        request.defer();
+        set_visible(request.value());
     });
     dim.value_changed() += [this] { backdrop_->redraw(); };
     modal.value_changed().connect([this] {
@@ -176,26 +166,14 @@ void popup::update_implicit_size()
     implicit_height = 80;
 }
 
-popup::~popup() = default;
+popup::~popup()
+{
+    visibility_.reset();
+}
 
 void popup::open()
 {
-    if (visible && !closing_ && (opened || playback_))
-    {
-        return;
-    }
-    if (playback_)
-    {
-        playback_->stop();
-    }
-    playback_.reset();
-    ++transition_generation_;
-    closing_ = false;
-    about_to_show();
-    changing_visibility_ = true;
-    show_popup();
-    changing_visibility_ = false;
-    run_transition(true);
+    set_visible(true);
 }
 
 void popup::dismiss()
@@ -205,23 +183,46 @@ void popup::dismiss()
 
 void popup::close()
 {
-    if ((!visible && !opened && !playback_) || closing_)
+    set_visible(false);
+}
+
+void popup::set_visible(bool value)
+{
+    if (value)
     {
-        return;
+        if (visible && !closing_ && (opened || playback_))
+        {
+            return;
+        }
+        if (playback_)
+        {
+            playback_->stop();
+        }
+        playback_.reset();
+        ++transition_generation_;
+        closing_ = false;
+        about_to_show();
+        show_popup();
+        run_transition(true);
     }
-    if (playback_)
+    else
     {
-        playback_->stop();
+        if ((!visible && !opened && !playback_) || closing_)
+        {
+            return;
+        }
+        if (playback_)
+        {
+            playback_->stop();
+        }
+        playback_.reset();
+        ++transition_generation_;
+        closing_ = true;
+        about_to_hide();
+        opened_ = false;
+        visibility_.publish(true);
+        run_transition(false);
     }
-    playback_.reset();
-    ++transition_generation_;
-    closing_ = true;
-    about_to_hide();
-    opened_ = false;
-    changing_visibility_ = true;
-    visible = true;
-    changing_visibility_ = false;
-    run_transition(false);
 }
 
 void popup::run_transition(bool entering)
@@ -267,9 +268,7 @@ void popup::finish_enter()
 void popup::finish_exit()
 {
     playback_.reset();
-    changing_visibility_ = true;
     hide_popup();
-    changing_visibility_ = false;
     closing_ = false;
     closed();
 }
@@ -326,7 +325,7 @@ void popup::show_popup()
     attach_to_overlay();
     constrain_to_window();
     backdrop_->visible = true;
-    visible = true;
+    visibility_.publish(true);
     if (take_focus)
     {
         force_active_focus(circle::focus_reason::popup);
@@ -338,7 +337,7 @@ void popup::hide_popup()
     auto* owner = scene();
     const bool had_active_focus =
         owner && belongs_to_subtree(owner->active_focus_item().get(), *this);
-    visible = false;
+    visibility_.publish(false);
     backdrop_->visible = false;
     focus = false;
     auto previous = std::exchange(previous_focus_, {});

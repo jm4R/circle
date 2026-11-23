@@ -1,5 +1,6 @@
 #include <circle/behavior.hpp>
 #include <circle/controls/popup.hpp>
+#include <circle/controls/tool_tip.hpp>
 
 #include <catch2/catch.hpp>
 #include <circle/runtime.hpp>
@@ -331,4 +332,143 @@ TEST_CASE("Closing a popup that lost focus to another popup keeps that focus")
 
     second->close();
     REQUIRE(view.active_focus_item().get() == origin.get());
+}
+
+TEST_CASE("Popup visibility binding survives repeated source changes",
+          "[visibility-regression]")
+{
+    runtime host_runtime;
+    property<bool> requested{false};
+    scene view{400, 200};
+    auto value = view.content_item->add<popup>();
+    value->visible = BIND_EQ(requested);
+    for (int iteration = 0; iteration < 3; ++iteration)
+    {
+        requested = true;
+        REQUIRE(value->opened);
+        requested = false;
+        REQUIRE_FALSE(value->visible);
+        REQUIRE_FALSE(value->opened);
+    }
+}
+
+TEST_CASE("Popup methods and Escape preserve its visibility binding",
+          "[visibility-regression]")
+{
+    runtime host_runtime;
+    property<bool> requested{false};
+    scene view{400, 200};
+    auto value = view.content_item->add<popup>();
+    value->visible = BIND_EQ(requested);
+    requested = true;
+    REQUIRE(value->opened);
+    SECTION("Close method")
+    {
+        value->close();
+    }
+    SECTION("Escape key")
+    {
+        key_event key;
+        key.key = key_code::escape;
+        view.send_key_event(key);
+        REQUIRE(key.accepted);
+    }
+    REQUIRE_FALSE(value->visible);
+    REQUIRE(requested);
+    requested = false;
+    requested = true;
+    REQUIRE(value->opened);
+}
+
+TEST_CASE("Popup visibility publishes only actual transition boundaries",
+          "[visibility-regression]")
+{
+    runtime host_runtime;
+    property<bool> requested{false};
+    scene view{400, 200};
+    auto value = view.content_item->add<popup>();
+    auto enter = make_ptr<transition>();
+    auto exit = make_ptr<transition>();
+    enter->animate(&item::opacity, 0, 1, 100);
+    exit->animate(&item::opacity, 1, 0, 100);
+    value->enter = enter;
+    value->exit = exit;
+    value->visible = BIND_EQ(requested);
+    std::vector<bool> visibility;
+    value->visible.value_changed() +=
+        [&](bool visible) { visibility.push_back(visible); };
+    requested = true;
+    REQUIRE(value->visible);
+    REQUIRE_FALSE(value->opened);
+    host_runtime.advance(std::chrono::milliseconds{100});
+    REQUIRE(value->opened);
+    requested = false;
+    REQUIRE_FALSE(value->opened);
+    REQUIRE(value->visible);
+    REQUIRE(visibility == std::vector<bool>{true});
+    host_runtime.advance(std::chrono::milliseconds{25});
+    requested = true;
+    host_runtime.advance(std::chrono::milliseconds{100});
+    REQUIRE(value->opened);
+    REQUIRE(visibility == std::vector<bool>{true});
+    requested = false;
+    host_runtime.advance(std::chrono::milliseconds{100});
+    REQUIRE_FALSE(value->visible);
+    REQUIRE(visibility == (std::vector<bool>{true, false}));
+}
+
+TEST_CASE("Local ToolTip visible binding honors delay and survives timeout",
+          "[visibility-regression]")
+{
+    runtime host_runtime;
+    property<bool> requested{false};
+    scene view{400, 200};
+    auto tip = view.content_item->add<tool_tip>();
+    tip->delay = 50;
+    tip->timeout = 100;
+    tip->visible = BIND_EQ(requested);
+    requested = true;
+    REQUIRE_FALSE(tip->visible);
+    host_runtime.advance(std::chrono::milliseconds{50});
+    REQUIRE(tip->opened);
+    host_runtime.advance(std::chrono::milliseconds{100});
+    REQUIRE_FALSE(tip->visible);
+    REQUIRE(requested);
+    requested = false;
+    requested = true;
+    host_runtime.advance(std::chrono::milliseconds{50});
+    REQUIRE(tip->opened);
+    requested = false;
+    REQUIRE_FALSE(tip->visible);
+}
+
+TEST_CASE(
+    "Local ToolTip inherited methods honor delay and pending cancellation",
+    "[visibility-regression]")
+{
+    runtime host_runtime;
+    scene view{400, 200};
+    auto tip = view.content_item->add<tool_tip>();
+    tip->delay = 50;
+    int shows = 0;
+    tip->about_to_show += [&] { ++shows; };
+    popup* base = tip.get();
+    SECTION("Derived reference")
+    {
+        tip->open();
+    }
+    SECTION("Base reference")
+    {
+        base->open();
+    }
+    REQUIRE_FALSE(tip->visible);
+    host_runtime.advance(std::chrono::milliseconds{25});
+    base->close();
+    host_runtime.advance(std::chrono::milliseconds{100});
+    REQUIRE_FALSE(tip->visible);
+    REQUIRE(shows == 0);
+    base->open();
+    host_runtime.advance(std::chrono::milliseconds{50});
+    REQUIRE(tip->opened);
+    REQUIRE(shows == 1);
 }

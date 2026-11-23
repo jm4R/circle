@@ -34,6 +34,7 @@ public:
 protected:
     void draw(gfx::context ctx) override;
     void update_implicit_size() override;
+    void set_visible(bool value) override;
 
 private:
     friend class tool_tip_attached;
@@ -42,6 +43,7 @@ private:
     void show_attached(std::string value, const item& anchor);
     void reposition_attached(const item& anchor);
     void ensure_timers();
+    void schedule_show();
     void show_pending();
 
     ptr<timer> show_timer_;

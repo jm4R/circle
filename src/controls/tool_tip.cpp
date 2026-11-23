@@ -222,6 +222,33 @@ void tool_tip::show_at(std::string value, float window_x, float window_y)
     text = std::move(value);
     pending_x_ = window_x;
     pending_y_ = window_y;
+    schedule_show();
+}
+
+void tool_tip::set_visible(bool value)
+{
+    if (value)
+    {
+        pending_x_ = *x;
+        pending_y_ = *y;
+        schedule_show();
+    }
+    else
+    {
+        if (show_timer_)
+        {
+            show_timer_->stop();
+        }
+        if (hide_timer_)
+        {
+            hide_timer_->stop();
+        }
+        popup::set_visible(false);
+    }
+}
+
+void tool_tip::schedule_show()
+{
     ensure_timers();
     if (show_timer_)
     {
@@ -229,7 +256,7 @@ void tool_tip::show_at(std::string value, float window_x, float window_y)
     }
     if (visible)
     {
-        popup::open_at(pending_x_, pending_y_);
+        show_pending();
         return;
     }
     if (hide_timer_)
@@ -319,14 +346,6 @@ void tool_tip::reposition_attached(const item& anchor)
 
 void tool_tip::hide()
 {
-    if (show_timer_)
-    {
-        show_timer_->stop();
-    }
-    if (hide_timer_)
-    {
-        hide_timer_->stop();
-    }
     close();
 }
 
@@ -345,7 +364,9 @@ void tool_tip::ensure_timers()
 
 void tool_tip::show_pending()
 {
-    popup::open_at(pending_x_, pending_y_);
+    x = pending_x_;
+    y = pending_y_;
+    popup::set_visible(true);
 }
 
 void tool_tip::update_implicit_size()

@@ -57,6 +57,7 @@ public:
 protected:
     void draw(gfx::context ctx) override;
     void update_implicit_size() override;
+    virtual void set_visible(bool value);
     void on_theme_changed() override;
     bool accepts_external_anchor_target(const item& target) const override;
     // Closing through close_policy (Escape or an outside press/release).
@@ -79,7 +80,7 @@ private:
     item_ptr original_parent_;
     std::shared_ptr<transition_playback> playback_;
     bool closing_{};
-    bool changing_visibility_{};
+    interceptor_handle<bool> visibility_;
     std::uint64_t transition_generation_{};
 };
 

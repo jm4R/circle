@@ -735,6 +735,13 @@ Most controls paint directly through Skia rather than creating hidden text/
 rectangle subtrees. Compose actual objects where they add behavior: editor-derived
 fields/areas, spin boxes, group boxes and overlays. Label derives from Text.
 
+Popup intercepts `visible` requests and routes property writes and open/close
+through its protected `set_visible()` hook. Internal visibility publications
+use the interceptor handle so they preserve the source binding and expose
+actual transition state. ToolTip overrides the hook to delay all opening paths
+and cancel pending shows on close; its timer enters through the base hook after
+the delay has elapsed.
+
 Overlay is last in render order and first in hit-testing. Popup moves there,
 constrains/flips placement, manages modal backdrop and saves/restores focus.
 Dim and dismissal are independent; release-outside policies require modal input
