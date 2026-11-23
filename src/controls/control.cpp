@@ -61,6 +61,11 @@ void control::on_theme_changed()
     redraw();
 }
 
+void control::on_hover(bool inside)
+{
+    hovered_ = inside && effectively_enabled();
+}
+
 void control::cancel_pointer_state()
 {
     hovered_ = false;

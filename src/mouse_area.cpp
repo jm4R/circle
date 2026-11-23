@@ -20,6 +20,7 @@ void notify_state(property<bool>& state)
 mouse_area::mouse_area() : filter_drag_{make_ptr<drag_handler>(*this)}
 {
     hover_enabled.value_changed() += [this](bool value) {
+        redraw();
         if (!value && !pressed && contains_mouse)
         {
             contains_mouse_ = false;
@@ -27,6 +28,7 @@ mouse_area::mouse_area() : filter_drag_{make_ptr<drag_handler>(*this)}
         }
     };
     enabled.value_changed() += [this](bool value) {
+        redraw();
         if (!value)
         {
             cancel_pointer_state();
@@ -142,6 +144,10 @@ void mouse_area::update_drag(const pointer_event& pointer)
 
 bool mouse_area::is_mouse_target() const
 {
+    if (!enabled)
+    {
+        return false;
+    }
     // As in Qt Quick, a disabled ancestor disables the whole subtree.
     for (const item* current = this; current; current = current->parent.get())
     {
@@ -151,6 +157,34 @@ bool mouse_area::is_mouse_target() const
         }
     }
     return true;
+}
+
+bool mouse_area::is_hover_target() const
+{
+    return hover_enabled && is_mouse_target();
+}
+
+void mouse_area::on_hover(bool inside)
+{
+    auto self = item::tracking_from(this);
+    const bool was_inside = *contains_mouse;
+    contains_mouse_ = inside;
+    if (!self)
+    {
+        return;
+    }
+    contains_press_ = contains_mouse && pressed;
+    if (self && was_inside != *contains_mouse)
+    {
+        if (contains_mouse)
+        {
+            entered();
+        }
+        else
+        {
+            exited();
+        }
+    }
 }
 
 void mouse_area::cancel_pointer_state()

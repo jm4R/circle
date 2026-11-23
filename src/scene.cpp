@@ -135,6 +135,8 @@ render_result scene::render_frame(render_target& target, render_options options,
     {
         // Changes made while polishing belong to this frame.
         root_->polish_tree();
+        update_hover(false);
+        root_->polish_tree();
         if (presentation)
         {
             flush_accessibility();
@@ -327,6 +329,11 @@ void scene::route_pointer_event(event& ev)
 {
     const auto generation = pointer_generation_;
     auto& pointer = ev.pointer;
+    if (pointer.device != pointer_device_type::touch &&
+        pointer.type != pointer_event_type::cancel)
+    {
+        hover_pointer_ = pointer;
+    }
     if (pointer.device == pointer_device_type::mouse)
     {
         const auto state = std::find_if(mouse_button_states_.begin(),
@@ -584,29 +591,7 @@ void scene::on_mouse_motion(event& ev, pointer_route* route)
     }
 
     const auto generation = pointer_generation_;
-    item* new_hover =
-        root_->find_mouse_target(ev.pointer.position.x, ev.pointer.position.y);
-    item* old_hover = hovered_mouse_area_.get();
-
-    if (old_hover && old_hover != new_hover)
-    {
-        old_hover->on_event(ev);
-    }
-
-    if (new_hover)
-    {
-        new_hover->on_event(ev);
-    }
-
-    if (grabbed && grabbed != new_hover && grabbed != old_hover)
-    {
-        grabbed->on_event(ev);
-    }
-
-    hovered_mouse_area_ =
-        new_hover ? item::tracking_from(new_hover) : item_ptr{};
-
-    set_cursor(new_hover ? new_hover->cursor.get().c_str() : "default");
+    ev.pointer.accepted |= update_hover(true);
     if (pointer_generation_ == generation && route)
     {
         if (auto* current = find_route(ev.pointer.device, ev.pointer.id))
@@ -614,6 +599,103 @@ void scene::on_mouse_motion(event& ev, pointer_route* route)
             update_pointer_handlers(ev, *current, false);
         }
     }
+}
+
+bool scene::update_hover(bool deliver_motion)
+{
+    if (!hover_pointer_)
+    {
+        return false;
+    }
+    const auto pointer = *hover_pointer_;
+    const auto generation = pointer_generation_;
+    item_ptr grabbed;
+    if (auto* route = find_route(pointer.device, pointer.id))
+    {
+        grabbed = route->item_grab;
+    }
+    std::vector<item_ptr> hits;
+    root_->collect_items_at(pointer.position.x, pointer.position.y, hits);
+    std::vector<item_ptr> next;
+    for (auto& candidate : hits)
+    {
+        if (candidate && candidate->is_hover_target())
+        {
+            for (auto* current = candidate.get(); current;
+                 current = current->parent.get())
+            {
+                if (current->is_hover_target() &&
+                    current->contains_point(pointer.position.x,
+                                            pointer.position.y))
+                {
+                    next.push_back(item::tracking_from(current));
+                }
+            }
+            break;
+        }
+    }
+    const auto includes = [](const auto& values, const item* candidate) {
+        return std::any_of(values.begin(), values.end(),
+                           [candidate](const auto& value) {
+                               return value.get() == candidate;
+                           });
+    };
+    auto previous = hovered_items_;
+    hovered_items_ = next;
+    for (auto& value : previous)
+    {
+        if (value && !includes(next, value.get()) && value != grabbed)
+        {
+            value->on_hover(false);
+            if (pointer_generation_ != generation)
+            {
+                return false;
+            }
+        }
+    }
+    for (auto it = next.rbegin(); it != next.rend(); ++it)
+    {
+        if (*it)
+        {
+            (*it)->on_hover(true);
+            if (pointer_generation_ != generation)
+            {
+                return false;
+            }
+        }
+    }
+    bool accepted = false;
+    if (deliver_motion)
+    {
+        event motion;
+        motion.type = event_type::pointer;
+        motion.pointer = pointer;
+        for (auto& value : next)
+        {
+            if (value)
+            {
+                value->on_event(motion);
+                accepted |= motion.pointer.accepted;
+                if (pointer_generation_ != generation)
+                {
+                    return false;
+                }
+            }
+        }
+        if (grabbed && !includes(next, grabbed.get()))
+        {
+            grabbed->on_event(motion);
+            accepted |= motion.pointer.accepted;
+            if (pointer_generation_ != generation)
+            {
+                return false;
+            }
+        }
+    }
+    auto* cursor_target =
+        root_->find_mouse_target(pointer.position.x, pointer.position.y);
+    set_cursor(cursor_target ? cursor_target->cursor.get().c_str() : "default");
+    return accepted;
 }
 
 void scene::on_mouse_press(event& ev, pointer_route& route)
@@ -920,10 +1002,27 @@ void scene::detach_subtree(item& subtree)
         }
     }
 
-    if (belongs_to_subtree(hovered_mouse_area_.get(), subtree))
+    std::vector<item_ptr> departed;
+    hovered_items_.erase(
+        std::remove_if(hovered_items_.begin(), hovered_items_.end(),
+                       [&](const auto& value) {
+                           if (belongs_to_subtree(value.get(), subtree))
+                           {
+                               departed.push_back(value);
+                               return true;
+                           }
+                           return !value;
+                       }),
+        hovered_items_.end());
+    for (auto& value : departed)
     {
-        hovered_mouse_area_->cancel_pointer_state();
-        hovered_mouse_area_ = {};
+        if (value)
+        {
+            value->on_hover(false);
+        }
+    }
+    if (!departed.empty())
+    {
         set_cursor("default");
     }
 }

@@ -45,6 +45,8 @@ protected:
     void on_event(event& ev) override;
     void on_theme_changed() override;
     void on_effective_enabled_changed() override;
+    bool is_hover_target() const override;
+    void on_hover(bool inside) override;
     void cancel_pointer_state() override;
     void publish_implicit_size(unit content_width,
                                unit content_height) override;

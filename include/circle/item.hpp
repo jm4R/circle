@@ -299,6 +299,9 @@ protected:
         return {};
     }
 
+    virtual bool is_hover_target() const { return is_mouse_target(); }
+    virtual void on_hover(bool /*inside*/) {}
+
     // Clears transient hover/press state when this item leaves a scene while
     // participating in that scene's pointer routing.
     virtual void cancel_pointer_state() {}

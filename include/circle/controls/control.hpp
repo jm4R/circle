@@ -40,6 +40,7 @@ protected:
     bool effectively_enabled() const;
     virtual void update_implicit_size();
     void on_theme_changed() override;
+    void on_hover(bool inside) override;
     void cancel_pointer_state() override;
     void on_event(event& ev) override;
 };

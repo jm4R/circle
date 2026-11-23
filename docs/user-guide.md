@@ -585,6 +585,13 @@ notifications follow the payload handler. Drag remains active during release.
 An accepted double click suppresses its subsequent ordinary click; an accepted
 hold suppresses the click. A successful system move cancels the gesture.
 
+`hover_enabled` defaults to false. With hover enabled, the top eligible sibling
+and its containing hover-enabled ancestors receive hover; a sibling with hover
+disabled still accepts presses but lets hover pass below it. Scene refreshes this
+path before rendering after visibility, stacking, geometry or clipping changes,
+even without a new pointer move. `mouse_area::enabled` affects that area's own
+input; disabling an ancestor's Item.enabled affects the entire subtree.
+
 Pointer handlers are non-visual scoped objects. Their parent fixes the input
 scope; target is independently writable. TapHandler supports passive/exclusive
 gesture policies and long/multiple taps. DragHandler crosses a threshold before

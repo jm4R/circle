@@ -216,6 +216,7 @@ private:
     void on_key_event(key_event& ev);
     bool dispatch_mnemonic(const key_event& ev);
     void on_mouse_motion(event& ev, pointer_route* route);
+    bool update_hover(bool deliver_motion);
     void on_mouse_press(event& ev, pointer_route& route);
     void on_mouse_release(event& ev, pointer_route& route);
     pointer_route* find_route(pointer_device_type device, std::uint64_t id);
@@ -250,7 +251,8 @@ private:
     input_method_state input_method_state_;
     item_ptr focused_item_;
     std::uint64_t pointer_generation_{};
-    item_ptr hovered_mouse_area_;
+    std::vector<item_ptr> hovered_items_;
+    std::optional<pointer_event> hover_pointer_;
     std::vector<tracking_ptr<item>> polish_queue_;
     circle::accessibility_adapter* accessibility_adapter_{};
     bool accessibility_dirty_{true};

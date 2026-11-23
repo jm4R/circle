@@ -538,7 +538,14 @@ route. An item or handler already grabbed by one route is not offered to
 another point (a second touch on a pressed button is not delivered, as QML
 MouseArea keeps its first point); a press that nothing took does not start a
 route. Routes live in a std::list so references stay valid while events are
-delivered. Hover follows the mouse only. SDL synthetic mouse events from
+delivered. Hover uses a separate path: the top eligible item and its containing
+eligible ancestors. Protected `is_hover_target()` and `on_hover(bool)` hooks let
+items opt in and clear hover without canceling a pointer grab. MouseArea requires
+hover_enabled for this path; a grabbed item continues receiving actual motion.
+Scene retains the latest pointer position and refreshes the hover path after
+polish before rendering. This updates stationary pointers after geometry,
+visibility, enabled, stacking or clipping changes without synthesizing motion
+payloads. SDL synthetic mouse events from
 touch/pen are filtered. Focus loss or lost releases require
 cancel_pointer_sequence(), which cancels every route.
 

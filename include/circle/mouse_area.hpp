@@ -83,6 +83,8 @@ public:
     bool is_mouse_target() const override;
 
 protected:
+    bool is_hover_target() const override;
+    void on_hover(bool inside) override;
     void cancel_pointer_state() override;
     void on_event(event& ev) override;
 

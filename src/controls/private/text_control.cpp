@@ -54,6 +54,7 @@ text_control<Editor>::text_control(unit implicit_background_width,
     this->redraw_on(placeholder_text, placeholder_text_color);
     this->active_focus.value_changed() += [this] { this->redraw(); };
     hover_enabled.value_changed() += [this](bool enabled_hover) {
+        this->redraw();
         if (!enabled_hover)
         {
             hovered_ = false;
@@ -160,6 +161,18 @@ void text_control<Editor>::on_effective_enabled_changed()
         cancel_pointer_state();
     }
     apply_theme();
+}
+
+template <typename Editor>
+bool text_control<Editor>::is_hover_target() const
+{
+    return hover_enabled && effectively_enabled();
+}
+
+template <typename Editor>
+void text_control<Editor>::on_hover(bool inside)
+{
+    hovered_ = inside && hover_enabled && effectively_enabled();
 }
 
 template <typename Editor>
