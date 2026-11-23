@@ -288,11 +288,18 @@ runtime_step_result runtime::advance(std::chrono::nanoseconds delta)
         {
             auto repeated = record;
             const auto interval = std::max(1u, record.interval);
-            repeated.deadline =
-                impl_->clock_ms >
-                        std::numeric_limits<std::uint64_t>::max() - interval
-                    ? std::numeric_limits<std::uint64_t>::max()
-                    : impl_->clock_ms + interval;
+            const auto limit = std::numeric_limits<std::uint64_t>::max();
+            // Like QTimerInfoList, the next timeout follows the previous one,
+            // so late frames do not accumulate drift; a timer that fell more
+            // than an interval behind restarts from now.
+            const auto after_previous = record.deadline > limit - interval
+                                            ? limit
+                                            : record.deadline + interval;
+            repeated.deadline = after_previous >= impl_->clock_ms
+                                    ? after_previous
+                                    : (impl_->clock_ms > limit - interval
+                                           ? limit
+                                           : impl_->clock_ms + interval);
             impl_->timers.push_back(repeated);
         }
         if (record.owner && record.owner->id_ == record.id)

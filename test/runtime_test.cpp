@@ -506,3 +506,19 @@ TEST_CASE("Timers may outlive their runtime")
     REQUIRE_NOTHROW(idle.reset());
     REQUIRE_NOTHROW(running.reset());
 }
+
+TEST_CASE("Repeating timers keep their period across coarse frames like Qt")
+{
+    circle::runtime host;
+    circle::timer ticker{host};
+    ticker.interval = 100;
+    ticker.repeat = true;
+    int fired = 0;
+    ticker.triggered.connect([&] { ++fired; });
+    ticker.start();
+    for (int frame = 0; frame < 63; ++frame)
+    {
+        host.advance(std::chrono::milliseconds{16});
+    }
+    REQUIRE(fired == 10);
+}
