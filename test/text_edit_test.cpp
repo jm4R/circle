@@ -132,8 +132,9 @@ TEST_CASE("text edit inserts line breaks and tabs from the keyboard")
     REQUIRE(edit.line_count == 2);
     REQUIRE(finished == 0);
 
+    // Like QTextDocument, typing after a line break is one undo step.
     REQUIRE(press_key(fixture.view, key_code::z, key_modifiers::control));
-    REQUIRE(edit.text == "ab\nc");
+    REQUIRE(edit.text == "ab\n");
 
     edit.focus = false;
     REQUIRE(finished == 1);

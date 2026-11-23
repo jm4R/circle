@@ -917,10 +917,58 @@ void text_editor::edit_bytes(std::size_t start, std::size_t end,
     {
         cursor = anchor = validated_cursor;
     }
-    undo_stack_.push_back({start, text->substr(start, end - start), value,
-                           cursor_, anchor_, cursor, anchor});
+    record_undo({start, text->substr(start, end - start), value, cursor_,
+                 anchor_, cursor, anchor});
     redo_stack_.clear();
     assign_text(std::move(updated), cursor, anchor);
+}
+
+void text_editor::record_undo(undo_step step)
+{
+    // Like Qt's undo stacks, consecutive typing is one step and consecutive
+    // deleting another; moving the caret in between starts a new step.
+    if (!undo_stack_.empty() && redo_stack_.empty())
+    {
+        auto& previous = undo_stack_.back();
+        const bool continues = previous.cursor_after == step.cursor_before &&
+                               previous.anchor_after == step.anchor_before &&
+                               step.cursor_before == step.anchor_before;
+        // A line break is a step of its own, as QTextDocument starts a new
+        // block for it.
+        const bool typing =
+            step.removed.empty() && !step.inserted.empty() &&
+            previous.removed.empty() && !previous.inserted.empty() &&
+            step.start == previous.start + previous.inserted.size() &&
+            step.inserted.find('\n') == std::string::npos &&
+            previous.inserted.back() != '\n';
+        const bool deleting = step.inserted.empty() && !step.removed.empty() &&
+                              previous.inserted.empty() &&
+                              !previous.removed.empty();
+        if (continues && typing)
+        {
+            previous.inserted += step.inserted;
+            previous.cursor_after = step.cursor_after;
+            previous.anchor_after = step.anchor_after;
+            return;
+        }
+        if (continues && deleting &&
+            step.start + step.removed.size() == previous.start)
+        {
+            previous.start = step.start;
+            previous.removed.insert(0, step.removed);
+            previous.cursor_after = step.cursor_after;
+            previous.anchor_after = step.anchor_after;
+            return;
+        }
+        if (continues && deleting && step.start == previous.start)
+        {
+            previous.removed += step.removed;
+            previous.cursor_after = step.cursor_after;
+            previous.anchor_after = step.anchor_after;
+            return;
+        }
+    }
+    undo_stack_.push_back(std::move(step));
 }
 
 void text_editor::set_cursor_bytes(std::size_t cursor, std::size_t anchor)

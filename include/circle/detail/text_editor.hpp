@@ -223,6 +223,8 @@ private:
                     const std::string& value, std::size_t cursor,
                     std::size_t anchor);
     void remove_selection();
+    // Pushes an undo step, merging runs of typing or deleting like Qt.
+    void record_undo(undo_step step);
     void ensure_utf16_index() const;
 
     void set_preedit(const input_method_event& event);

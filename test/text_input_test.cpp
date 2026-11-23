@@ -517,3 +517,30 @@ TEST_CASE("text input keeps pasted line breaks without width like Qt")
     plain->text = "twoli";
     REQUIRE(*input.implicit_width == Approx(*plain->implicit_width));
 }
+
+TEST_CASE("text input undo merges typing and deleting runs like Qt")
+{
+    editing_fixture fixture;
+    auto& input = *fixture.input;
+    for (const char letter : std::string("hello world"))
+    {
+        type_text(fixture.view, std::string(1, letter));
+    }
+    press_key(fixture.view, key_code::backspace);
+    press_key(fixture.view, key_code::backspace);
+    REQUIRE(*input.text == "hello wor");
+    press_key(fixture.view, key_code::z, key_modifiers::left_control);
+    REQUIRE(*input.text == "hello world");
+    press_key(fixture.view, key_code::z, key_modifiers::left_control);
+    REQUIRE(input.text->empty());
+
+    for (const char letter : std::string("ab"))
+    {
+        type_text(fixture.view, std::string(1, letter));
+    }
+    press_key(fixture.view, key_code::left);
+    type_text(fixture.view, "x");
+    REQUIRE(*input.text == "axb");
+    press_key(fixture.view, key_code::z, key_modifiers::left_control);
+    REQUIRE(*input.text == "ab");
+}
