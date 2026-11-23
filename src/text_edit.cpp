@@ -435,21 +435,17 @@ void text_edit::move_vertically(int lines, bool extend_selection)
                         ? preferred_x_
                         : line_left(line) + layout.x_at(display);
 
-    const auto target_line = static_cast<long long>(line) + lines;
-    std::size_t target{};
-    if (target_line < 0)
+    // Like QQuickTextEdit, moving past the first or last line clamps to that
+    // line instead of jumping to the document start or end.
+    const auto last_line = static_cast<long long>(layout.line_count()) - 1;
+    const auto target_line =
+        std::clamp(static_cast<long long>(line) + lines, 0LL, last_line);
+    if (target_line == static_cast<long long>(line))
     {
-        target = 0;
+        return;
     }
-    else if (target_line >= static_cast<long long>(layout.line_count()))
-    {
-        target = text->size();
-    }
-    else
-    {
-        const auto row = static_cast<std::size_t>(target_line);
-        target = source_offset(layout.byte_at(row, x - line_left(row)));
-    }
+    const auto row = static_cast<std::size_t>(target_line);
+    const auto target = source_offset(layout.byte_at(row, x - line_left(row)));
     move_cursor(target, extend_selection);
     preferred_x_ = x;
     preferred_x_cursor_ = cursor_byte();

@@ -158,8 +158,14 @@ TEST_CASE("text edit moves vertically keeping the preferred column")
     REQUIRE(press_key(fixture.view, key_code::up));
     REQUIRE(press_key(fixture.view, key_code::up));
     REQUIRE(edit.cursor_position == 5);
+    // Like QQuickTextEdit, Up on the first line leaves the cursor alone.
     REQUIRE(press_key(fixture.view, key_code::up));
-    REQUIRE(edit.cursor_position == 0);
+    REQUIRE(edit.cursor_position == 5);
+    press_key(fixture.view, key_code::down);
+    press_key(fixture.view, key_code::down);
+    REQUIRE(press_key(fixture.view, key_code::down));
+    REQUIRE(edit.cursor_position == 15);
+    edit.cursor_position = 0;
 
     REQUIRE(press_key(fixture.view, key_code::end));
     REQUIRE(edit.cursor_position == 6);
