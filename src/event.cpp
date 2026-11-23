@@ -24,7 +24,9 @@ Uint32 sdl_circle_event = invalid_event;
 mouse_buttons button_mask(Uint8 button)
 {
     if (button == 0 || button > 32)
+    {
         return mouse_buttons::none;
+    }
     return static_cast<mouse_buttons>(1u << (button - 1u));
 }
 
@@ -41,8 +43,7 @@ pointer_event pointer_from_mouse_motion(const SDL_MouseMotionEvent& source)
     result.position = {source.x, source.y};
     result.buttons = static_cast<mouse_buttons>(source.state);
     result.modifiers = current_modifiers();
-    result.pressure =
-        result.buttons == mouse_buttons::none ? 0.0f : 1.0f;
+    result.pressure = result.buttons == mouse_buttons::none ? 0.0f : 1.0f;
     result.timestamp = source.timestamp;
     return result;
 }
@@ -60,9 +61,13 @@ pointer_event pointer_from_mouse_button(const SDL_MouseButtonEvent& source)
     auto pressed =
         static_cast<std::uint32_t>(SDL_GetMouseState(nullptr, nullptr));
     if (result.type == pointer_event_type::press)
+    {
         pressed |= changed;
+    }
     else
+    {
         pressed &= ~changed;
+    }
     result.buttons = static_cast<mouse_buttons>(pressed);
     result.modifiers = current_modifiers();
     result.pressure = result.type == pointer_event_type::press ? 1.0f : 0.0f;
@@ -92,13 +97,17 @@ pointer_event pointer_from_touch(const SDL_TouchFingerEvent& source,
     }
     result.device = pointer_device_type::touch;
     result.id = source.fingerID;
+#ifdef __EMSCRIPTEN__
+    // SDL's browser backend normalizes against the last canvas coordinate.
+    extent.width = std::max(0.f, extent.width - 1.f);
+    extent.height = std::max(0.f, extent.height - 1.f);
+#endif
     result.position = {source.x * extent.width, source.y * extent.height};
     result.button = mouse_button::left;
-    result.buttons =
-        result.type == pointer_event_type::release ||
-                result.type == pointer_event_type::cancel
-            ? mouse_buttons::none
-            : mouse_buttons::left;
+    result.buttons = result.type == pointer_event_type::release ||
+                             result.type == pointer_event_type::cancel
+                         ? mouse_buttons::none
+                         : mouse_buttons::left;
     result.modifiers = current_modifiers();
     result.pressure = source.pressure;
     result.timestamp = source.timestamp;
@@ -116,8 +125,7 @@ pointer_event pointer_from_pen_motion(const SDL_PenMotionEvent& source)
                          ? mouse_buttons::left
                          : mouse_buttons::none;
     result.modifiers = current_modifiers();
-    result.pressure =
-        result.buttons == mouse_buttons::none ? 0.0f : 1.0f;
+    result.pressure = result.buttons == mouse_buttons::none ? 0.0f : 1.0f;
     result.timestamp = source.timestamp;
     return result;
 }
@@ -148,10 +156,9 @@ pointer_event pointer_from_pen_touch(const SDL_PenTouchEvent& source)
     result.id = source.which;
     result.position = {source.x, source.y};
     result.button = mouse_button::left;
-    result.buttons =
-        result.type == pointer_event_type::press
-            ? mouse_buttons::left
-            : mouse_buttons::none;
+    result.buttons = result.type == pointer_event_type::press
+                         ? mouse_buttons::left
+                         : mouse_buttons::none;
     result.modifiers = current_modifiers();
     result.pressure = result.type == pointer_event_type::press ? 1.0f : 0.0f;
     result.timestamp = source.timestamp;
@@ -200,8 +207,7 @@ event to_circle_event(const SDL_Event& source, size touch_extent)
         result.type = static_cast<event_type>(source.user.code);
         if (result.type == event_type::timer)
         {
-            result.timer.id =
-                static_cast<std::uint32_t>(source.user.reserved);
+            result.timer.id = static_cast<std::uint32_t>(source.user.reserved);
         }
         else if (result.type == event_type::user)
         {
@@ -247,8 +253,7 @@ event to_circle_event(const SDL_Event& source, size touch_extent)
     case SDL_EVENT_MOUSE_WHEEL:
     {
         result.type = event_type::wheel;
-        result.wheel.position = {source.wheel.mouse_x,
-                                 source.wheel.mouse_y};
+        result.wheel.position = {source.wheel.mouse_x, source.wheel.mouse_y};
         const float direction =
             source.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.0f : 1.0f;
         result.wheel.angle_delta = {-source.wheel.x * direction,
@@ -296,13 +301,8 @@ SDL_Event to_sdl_event(const event& source) noexcept
     SDL_Event result{};
     result.type = sdl_circle_event;
     result.user = SDL_UserEvent{
-        sdl_circle_event,
-        0,
-        0,
-        0,
-        static_cast<Sint32>(source.type),
-        nullptr,
-        nullptr,
+        sdl_circle_event, 0,       0, 0, static_cast<Sint32>(source.type),
+        nullptr,          nullptr,
     };
 
     if (source.type == event_type::timer)
@@ -355,8 +355,7 @@ std::uint32_t sdl_input_window_id(const SDL_Event& source) noexcept
 
 bool send_sdl_input_event(scene& target, const SDL_Event& source)
 {
-    auto translated =
-        to_circle_event(source, {*target.width, *target.height});
+    auto translated = to_circle_event(source, {*target.width, *target.height});
     switch (translated.type)
     {
     case event_type::pointer:

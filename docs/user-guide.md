@@ -625,7 +625,9 @@ press-to-release sequence independently, so two fingers can press two buttons
 or drive two handlers at once; an item already pressed by one point ignores the
 others. Handler points report `velocity` in pixels per second (from event
 timestamps when the host provides them). SDL filters synthetic mouse
-duplicates. `send_sdl_input_event()` reconstructs button masks in delivery order
+duplicates. Its Emscripten adapter reverses SDL's normalization against the
+last canvas coordinate, preserving browser touch positions without size drift.
+`send_sdl_input_event()` reconstructs button masks in delivery order
 per scene and mouse ID, including presses that no item consumes; it does not use
 the mouse state at the end of an SDL event batch. Motion and neutral pointer
 events supply authoritative masks. Focus loss or a missing host release must call

@@ -7,6 +7,7 @@
 #include <circle/controls/button.hpp>
 #include <circle/mouse_area.hpp>
 #include <circle/rectangle.hpp>
+#include <circle/sdl_input_adapter.hpp>
 #include <circle/timer.hpp>
 #include <circle/window.hpp>
 
@@ -15,6 +16,7 @@
 #include <SDL3/SDL.h>
 #include <emscripten/emscripten.h>
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -95,6 +97,20 @@ int main(int argc, char* argv[])
     setenv("CIRCLE_RENDERER", argv[1], 1);
 
     application app;
+    SDL_Event touch{};
+    touch.type = SDL_EVENT_FINGER_DOWN;
+    touch.tfinger.x = 100.f / 319.f;
+    touch.tfinger.y = 80.f / 239.f;
+    auto position = to_circle_event(touch, {320, 240}).pointer.position;
+    check(std::abs(position.x - 100.f) < .0001f &&
+              std::abs(position.y - 80.f) < .0001f,
+          "browser touch normalization changed logical coordinates");
+    touch.tfinger.x = touch.tfinger.y = 1;
+    position = to_circle_event(touch, {320, 240}).pointer.position;
+    check(position == point{319, 239}, "touch endpoint is outside the canvas");
+    position = to_circle_event(touch, {1, 1}).pointer.position;
+    check(position == point{}, "single-pixel touch extent is not at zero");
+
     window main_window{320, 240};
     const auto backend = main_window.renderer_name();
     std::printf("renderer: %s\n", backend.c_str());
