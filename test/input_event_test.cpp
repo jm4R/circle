@@ -2,6 +2,7 @@
 #include <circle/controls/menu.hpp>
 #include <circle/controls/text_field.hpp>
 #include <circle/drag_handler.hpp>
+#include <circle/flickable.hpp>
 #include <circle/mouse_area.hpp>
 #include <circle/render_target.hpp>
 #include <circle/runtime.hpp>
@@ -1192,7 +1193,7 @@ TEST_CASE("SDL adapter copies and normalizes input payloads", "[input][sdl]")
     source.wheel.direction = SDL_MOUSEWHEEL_FLIPPED;
     translated = to_circle_event(source);
     REQUIRE(translated.type == event_type::wheel);
-    REQUIRE(translated.wheel.angle_delta == (point{-2, 3}));
+    REQUIRE(translated.wheel.angle_delta == (point{2, 3}));
 
     source = {};
     source.type = SDL_EVENT_PEN_AXIS;
@@ -1430,4 +1431,41 @@ TEST_CASE("An unaccepted press reaches the item below", "[input][scene]")
     click(mouse_button::right, mouse_buttons::right);
     REQUIRE(above_clicks == 1);
     REQUIRE(below_clicks == 1);
+}
+
+TEST_CASE("SDL wheel directions move Flickable towards the requested edge",
+          "[input][sdl]")
+{
+    runtime host_runtime;
+    scene view{200, 100};
+    auto content = view.content_item->add<flickable>();
+    content->width = 200;
+    content->height = 100;
+    content->content_width = 800;
+    content->content_height = 600;
+
+    SDL_Event source{};
+    source.type = SDL_EVENT_MOUSE_WHEEL;
+    source.wheel.mouse_x = 50;
+    source.wheel.mouse_y = 50;
+    source.wheel.x = 2;
+    source.wheel.y = -3;
+    SECTION("Normal SDL direction")
+    {
+        source.wheel.direction = SDL_MOUSEWHEEL_NORMAL;
+    }
+    SECTION("Flipped SDL direction")
+    {
+        source.wheel.direction = SDL_MOUSEWHEEL_FLIPPED;
+        source.wheel.x *= -1;
+        source.wheel.y *= -1;
+    }
+    REQUIRE(send_sdl_input_event(view, source));
+    REQUIRE(content->content_x == Approx(80));
+    REQUIRE(content->content_y == Approx(120));
+    source.wheel.x *= -1;
+    source.wheel.y *= -1;
+    REQUIRE(send_sdl_input_event(view, source));
+    REQUIRE(content->content_x == Approx(0));
+    REQUIRE(content->content_y == Approx(0));
 }

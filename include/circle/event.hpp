@@ -280,7 +280,8 @@ struct wheel_event
     point position{};
     // Logical scene pixels, when the platform provides precise scrolling.
     point pixel_delta{};
-    // Platform-independent scroll steps, not degrees or Qt angleDelta units.
+    // Platform-independent scroll steps, positive left/up, not degrees or
+    // Qt angleDelta units.
     point angle_delta{};
     key_modifiers modifiers{};
     wheel_phase phase{};

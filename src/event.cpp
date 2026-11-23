@@ -235,7 +235,7 @@ event to_circle_event(const SDL_Event& source, size touch_extent)
                                  source.wheel.mouse_y};
         const float direction =
             source.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.0f : 1.0f;
-        result.wheel.angle_delta = {source.wheel.x * direction,
+        result.wheel.angle_delta = {-source.wheel.x * direction,
                                     source.wheel.y * direction};
         result.wheel.modifiers = current_modifiers();
         result.wheel.timestamp = source.wheel.timestamp;
