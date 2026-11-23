@@ -194,8 +194,12 @@ validator::state_t double_validator::validate(std::string& input,
         const double limit = std::max(std::abs(*bottom), std::abs(*top));
         if (std::isfinite(limit) && limit < 1e18)
         {
+            // QDoubleValidator: the largest intermediate value has as many
+            // integer digits as the widest bound, e.g. 999.99 for 100 and
+            // two decimals.
             const double magnitude =
-                std::pow(10.0, digit_count(static_cast<long long>(limit)));
+                std::pow(10.0, digit_count(static_cast<long long>(limit))) -
+                std::pow(10.0, -*decimals);
             if (std::abs(entered) > magnitude)
             {
                 return invalid;

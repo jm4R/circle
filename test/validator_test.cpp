@@ -88,6 +88,10 @@ TEST_CASE("Double validator limits decimals, notation and magnitude")
     CHECK(check(value, "1e1") == validator::invalid);
     CHECK(check(value, "500") == validator::intermediate);
     CHECK(check(value, "5000") == validator::invalid);
+    // QDoubleValidator keeps at most as many integer digits as the widest
+    // bound allows, minus one decimal step: 999.99 here.
+    CHECK(check(value, "999.99") == validator::intermediate);
+    CHECK(check(value, "1000") == validator::invalid);
 }
 
 TEST_CASE("Partial regular expressions distinguish prefixes from matches")
