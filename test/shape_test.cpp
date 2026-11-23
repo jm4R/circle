@@ -10,6 +10,8 @@
 
 #include <catch2/catch.hpp>
 
+#include <limits>
+
 using namespace circle;
 
 namespace {
@@ -178,6 +180,30 @@ TEST_CASE("path_angle_arc renders a full clockwise circle")
     REQUIRE(is_dark(render_pixel(value, 50, 70)));
     REQUIRE(is_dark(render_pixel(value, 30, 50)));
     REQUIRE(is_dark(render_pixel(value, 50, 30)));
+}
+
+TEST_CASE("path_angle_arc clamps huge sweeps and ignores non-finite arcs")
+{
+    auto ring = [](unit sweep) {
+        shape_path path;
+        path.fill_color = argb(0);
+        path.stroke_color = black;
+        path.stroke_width = 3;
+        path.add(path_angle_arc{50, 50, 20, 20, 0, sweep, true});
+        return path;
+    };
+
+    shape clamped;
+    clamped.paths = std::vector{ring(1e30f)};
+    REQUIRE(clamped.bounding_rect().width == Approx(40));
+    REQUIRE(is_dark(render_pixel(clamped, 50, 30)));
+    REQUIRE(is_dark(render_pixel(clamped, 30, 50)));
+
+    shape ignored;
+    ignored.paths = std::vector{ring(std::numeric_limits<unit>::infinity()),
+                                ring(std::numeric_limits<unit>::quiet_NaN())};
+    REQUIRE(ignored.bounding_rect().width == 0);
+    REQUIRE_FALSE(is_dark(render_pixel(ignored, 70, 50)));
 }
 
 TEST_CASE("path_angle_arc move_to_start controls connection to previous element")
