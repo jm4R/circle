@@ -491,3 +491,18 @@ TEST_CASE("Application state follows platform lifecycle events", "[runtime]")
     application_test_access::send(app, SDL_EVENT_WINDOW_FOCUS_LOST);
     REQUIRE(*app.application_state == application_state::inactive);
 }
+
+TEST_CASE("Timers may outlive their runtime")
+{
+    circle::ptr<circle::timer> idle;
+    circle::ptr<circle::timer> running;
+    {
+        circle::runtime host;
+        idle = circle::make_ptr<circle::timer>(host);
+        running = circle::make_ptr<circle::timer>(host);
+        running->interval = 10;
+        running->start();
+    }
+    REQUIRE_NOTHROW(idle.reset());
+    REQUIRE_NOTHROW(running.reset());
+}

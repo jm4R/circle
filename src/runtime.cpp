@@ -45,6 +45,7 @@ struct runtime::impl
     std::vector<const shortcut*> previous_shortcut_matches;
     std::size_t ambiguous_shortcut_turn{};
     std::vector<timer_record> timers;
+    std::shared_ptr<const void> lifetime{std::make_shared<char>()};
     std::uint64_t clock_ms{};
     std::chrono::nanoseconds clock_remainder{};
     std::uint64_t next_timer_id{1};
@@ -526,6 +527,11 @@ void runtime::notify_wake()
 {
     require_owner_thread();
     wake_requested();
+}
+
+std::weak_ptr<const void> runtime::lifetime() const
+{
+    return impl_->lifetime;
 }
 
 void runtime::require_owner_thread() const

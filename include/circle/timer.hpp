@@ -6,6 +6,7 @@
 #include <circle/reactive/signal.hpp>
 
 #include <cstdint>
+#include <memory>
 
 namespace circle {
 
@@ -37,6 +38,7 @@ private:
     void unschedule();
 
     circle::runtime* runtime_{};
+    std::weak_ptr<const void> runtime_lifetime_;
     std::uint64_t id_{};
 
     friend class runtime;

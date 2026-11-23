@@ -8,7 +8,8 @@ namespace circle {
 
 timer::timer() : timer{runtime::current_required()} {}
 
-timer::timer(circle::runtime& owner) : runtime_{&owner}
+timer::timer(circle::runtime& owner)
+    : runtime_{&owner}, runtime_lifetime_{owner.lifetime()}
 {
     running.value_changed() += [this](bool value) {
         if (value)
@@ -77,6 +78,12 @@ void timer::schedule(bool first_tick)
 
 void timer::unschedule()
 {
+    // Like a QTimer outliving its application, a timer may outlive its
+    // runtime; there is nothing left to unschedule then.
+    if (runtime_lifetime_.expired())
+    {
+        return;
+    }
     runtime_->stop_timer(*this);
     id_ = {};
 }

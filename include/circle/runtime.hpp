@@ -115,6 +115,8 @@ private:
     std::unique_ptr<impl> impl_;
 
     void release_continuous_frames();
+    // Expires when this runtime is destroyed.
+    std::weak_ptr<const void> lifetime() const;
     std::uint64_t start_timer(timer& owner, unsigned interval, bool repeat);
     void stop_timer(timer& owner);
     void register_shortcut(tracking_ptr<shortcut> value);
