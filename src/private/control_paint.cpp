@@ -1,4 +1,5 @@
 #include "control_paint.hpp"
+#include "text_shaping.hpp"
 
 #include <circle/runtime.hpp>
 #include <circle/font.hpp>
@@ -11,6 +12,7 @@
 #include <include/core/SkRefCnt.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace circle::detail {
 
@@ -29,6 +31,21 @@ SkColor sk_color(color c, float opacity)
     return SkColorSetARGB(gfx::apply_opacity(c.a, opacity), c.r, c.g, c.b);
 }
 
+std::size_t code_points_before(const std::string& value, std::size_t offset)
+{
+    return static_cast<std::size_t>(
+        std::count_if(value.begin(), value.begin() + offset, [](char unit) {
+            return (static_cast<unsigned char>(unit) & 0xc0) != 0x80;
+        }));
+}
+
+// Control labels are shaped like Text, so fallback fonts and bidirectional
+// runs render instead of missing-glyph boxes.
+shaped_line shape_label(const std::string& value, const SkFont& font)
+{
+    return shape_line(value, font, is_right_to_left(value));
+}
+
 void draw_text(gfx::context ctx, const std::string& value, color ink,
                int pixel_size, float x, float y, float width, float height,
                float alignment, text_underline underline)
@@ -45,25 +62,26 @@ void draw_text(gfx::context ctx, const std::string& value, color ink,
     SkFont font(sk_ref_sp(font_context.typeface), font_context.size);
     SkFontMetrics metrics{};
     font.getMetrics(&metrics);
-    const float text_width =
-        font.measureText(value.data(), value.size(), SkTextEncoding::kUTF8);
-    const float left = x + (width - text_width) * alignment;
+    const auto shaped = shape_label(value, font);
+    const float left = x + (width - shaped.width) * alignment;
     const auto layout = center_text_vertically(
         metrics.fAscent, metrics.fDescent, y, height);
 
     SkPaint paint;
     paint.setAntiAlias(true);
     paint.setColor(sk_color(ink, ctx.opacity));
-    ctx.canvas->drawSimpleText(value.data(), value.size(),
-                               SkTextEncoding::kUTF8, left, layout.baseline,
-                               font, paint);
-    if (underline.start < underline.end && underline.end <= value.size())
+    if (shaped.blob)
     {
-        const float before = font.measureText(value.data(), underline.start,
-                                              SkTextEncoding::kUTF8);
-        const float marked = font.measureText(value.data() + underline.start,
-                                              underline.end - underline.start,
-                                              SkTextEncoding::kUTF8);
+        ctx.canvas->drawTextBlob(shaped.blob, left, layout.baseline, paint);
+    }
+    if (underline.start < underline.end && underline.end <= value.size() &&
+        !shaped.carets.empty())
+    {
+        const auto last = shaped.carets.size() - 1;
+        const float start_caret = shaped.carets[std::min(
+            last, code_points_before(value, underline.start))];
+        const float end_caret = shaped.carets[std::min(
+            last, code_points_before(value, underline.end))];
         SkScalar thickness = 0;
         SkScalar position = 0;
         if (!metrics.hasUnderlineThickness(&thickness) || thickness <= 0)
@@ -76,7 +94,9 @@ void draw_text(gfx::context ctx, const std::string& value, color ink,
         }
         const float top = layout.baseline + position;
         ctx.canvas->drawRect(
-            SkRect::MakeXYWH(left + before, top, marked, thickness), paint);
+            SkRect::MakeXYWH(left + std::min(start_caret, end_caret), top,
+                             std::abs(end_caret - start_caret), thickness),
+            paint);
     }
 }
 
@@ -146,8 +166,7 @@ unit measure_text_width(const std::string& text, int pixel_size)
         if (font_context.typeface)
         {
             SkFont font(sk_ref_sp(font_context.typeface), font_context.size);
-            return font.measureText(text.data(), text.size(),
-                                    SkTextEncoding::kUTF8);
+            return shape_label(text, font).width;
         }
     }
     return static_cast<unit>(text.size()) * static_cast<unit>(pixel_size) *

@@ -2,6 +2,7 @@
 // agree on one shaped model. Cases that need a script the machine has no
 // font for only check font-independent behavior (bidi order, segmentation).
 
+#include "private/control_paint.hpp"
 #include "private/font_fallback.hpp"
 #include "private/text_layout.hpp"
 #include "private/text_shaping.hpp"
@@ -197,6 +198,20 @@ TEST_CASE("Conformance: missing characters fall back to other fonts")
     {
         REQUIRE(glyph != 0);
     }
+}
+
+TEST_CASE("Conformance: control labels use shaping and font fallback")
+{
+    runtime host_runtime;
+    if (!text_shaping_available() || !has_font_for(0x65e5))
+    {
+        SUCCEED("no fallback font for CJK on this machine");
+        return;
+    }
+    const auto line = shape_line("日本", latin_font(), false);
+    REQUIRE(measure_text_width("日本", 16) == Approx(line.width));
+    REQUIRE(measure_text_width("Save", 16) ==
+            Approx(shape_line("Save", latin_font(), false).width));
 }
 
 TEST_CASE("Conformance: editing agrees with the shaped model")
