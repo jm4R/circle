@@ -88,6 +88,7 @@ private:
     std::uint32_t mnemonic_key_{};
     bool held_{};
     bool double_click_{};
+    bool pointer_down_{};
 };
 
 } // namespace circle

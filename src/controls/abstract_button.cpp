@@ -107,6 +107,7 @@ void abstract_button::stop_hold_timer()
 void abstract_button::cancel_pointer_state()
 {
     const bool was_pressed = *pressed;
+    pointer_down_ = false;
     stop_hold_timer();
     control::cancel_pointer_state();
     if (was_pressed)
@@ -117,11 +118,12 @@ void abstract_button::cancel_pointer_state()
 
 void abstract_button::on_event(event& ev)
 {
-    const bool was_pressed = *pressed;
+    const bool was_pointer_down = pointer_down_;
     control::on_event(ev);
     if (ev.type == event_type::pointer &&
         ev.pointer.type == pointer_event_type::press && pressed)
     {
+        pointer_down_ = true;
         held_ = false;
         double_click_ = ev.pointer.click_count >= 2 &&
                         ev.pointer.button == mouse_button::left &&
@@ -138,14 +140,24 @@ void abstract_button::on_event(event& ev)
         cancel_pointer_state();
     }
     if (ev.type == event_type::pointer &&
-        ev.pointer.type == pointer_event_type::move && !hovered)
+        ev.pointer.type == pointer_event_type::move)
     {
-        stop_hold_timer();
+        // Like QQuickAbstractButton, a held button is pressed only while the
+        // pointer is over it.
+        if (pointer_down_)
+        {
+            pressed_ = *hovered;
+        }
+        if (!hovered)
+        {
+            stop_hold_timer();
+        }
     }
     if (ev.type == event_type::pointer &&
         ev.pointer.type == pointer_event_type::release &&
-        ev.pointer.button == mouse_button::left && was_pressed)
+        ev.pointer.button == mouse_button::left && was_pointer_down)
     {
+        pointer_down_ = false;
         stop_hold_timer();
         if (hovered && effectively_enabled())
         {

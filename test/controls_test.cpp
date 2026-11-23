@@ -387,3 +387,28 @@ TEST_CASE("Control labels break lines at newlines like Qt")
     box.text = "One\nTwo\nThree";
     REQUIRE(*box.implicit_height > one_line + 20);
 }
+
+TEST_CASE("held button is pressed only while the pointer is over it like Qt")
+{
+    auto box = make_ptr<driven<button>>();
+    box->width = 100;
+    box->height = 40;
+    std::string log;
+    box->pressed.value_changed() +=
+        [&](bool value) { log += value ? "+" : "-"; };
+    box->released += [&] { log += "R"; };
+    box->canceled += [&] { log += "X"; };
+    box->clicked += [&] { log += "C"; };
+
+    box->press(10, 10);
+    box->move(200, 10);
+    box->release(200, 10);
+    REQUIRE(log == "+-X");
+
+    log.clear();
+    box->press(10, 10);
+    box->move(200, 10);
+    box->move(10, 10);
+    box->release(10, 10);
+    REQUIRE(log == "+-+-RC");
+}
