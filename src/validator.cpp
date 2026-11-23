@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <optional>
+#include <string>
 
 namespace circle {
 
@@ -80,11 +81,22 @@ validator::state_t int_validator::validate(std::string& input,
     {
         return acceptable;
     }
+    // QIntValidator: an out-of-range value stays intermediate while it has
+    // no more characters than the bound it overshoots, so it can still be
+    // edited into range.
+    const auto digits = [](long long bound) {
+        return bound == 0 ? std::size_t{1}
+                          : std::to_string(bound < 0 ? -bound : bound).size();
+    };
     if (entered >= 0)
     {
-        return entered > *top && -entered < *bottom ? invalid : intermediate;
+        return entered > *top && -entered < *bottom &&
+                       input.size() > digits(*top)
+                   ? invalid
+                   : intermediate;
     }
-    return entered < *bottom ? invalid : intermediate;
+    return entered < *bottom && input.size() > digits(*bottom) ? invalid
+                                                               : intermediate;
 }
 
 double_validator::double_validator()

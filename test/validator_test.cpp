@@ -55,7 +55,11 @@ TEST_CASE("Int validator follows QIntValidator states")
     CHECK(check(value, "5") == validator::intermediate);
     CHECK(check(value, "25") == validator::acceptable);
     CHECK(check(value, "250") == validator::acceptable);
-    CHECK(check(value, "251") == validator::invalid);
+    // Qt 6 keeps overshooting values editable while they have no more
+    // characters than the bound.
+    CHECK(check(value, "251") == validator::intermediate);
+    CHECK(check(value, "999") == validator::intermediate);
+    CHECK(check(value, "2510") == validator::invalid);
     CHECK(check(value, "2a") == validator::invalid);
     CHECK(check(value, "99999999999999999999") == validator::invalid);
 
@@ -63,6 +67,7 @@ TEST_CASE("Int validator follows QIntValidator states")
     CHECK(check(value, "-") == validator::intermediate);
     CHECK(check(value, "-49") == validator::acceptable);
     CHECK(check(value, "-51") == validator::invalid);
+    CHECK(check(value, "-500") == validator::invalid);
 }
 
 TEST_CASE("Double validator limits decimals, notation and magnitude")
@@ -151,6 +156,12 @@ TEST_CASE("Text input rejects invalid edits and gates accepted")
     type_text(view, "4");
     type_text(view, "2");
     type_text(view, "7");
+    // Like Qt 6, an overshooting value with top's digit count stays editable.
+    REQUIRE(input->text == "427");
+    REQUIRE_FALSE(*input->acceptable_input);
+    type_text(view, "7");
+    REQUIRE(input->text == "427");
+    press_key(view, key_code::backspace);
     REQUIRE(input->text == "42");
     REQUIRE(*input->acceptable_input);
 
