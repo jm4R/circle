@@ -925,8 +925,9 @@ void text_editor::edit_bytes(std::size_t start, std::size_t end,
 
 void text_editor::record_undo(undo_step step)
 {
-    // Like Qt's undo stacks, consecutive typing is one step and consecutive
-    // deleting another; moving the caret in between starts a new step.
+    // Like Qt's undo stacks, consecutive typing is one step (also after it
+    // replaced a selection) and consecutive deleting another; moving the
+    // caret in between starts a new step.
     if (!undo_stack_.empty() && redo_stack_.empty())
     {
         auto& previous = undo_stack_.back();
@@ -937,7 +938,7 @@ void text_editor::record_undo(undo_step step)
         // block for it.
         const bool typing =
             step.removed.empty() && !step.inserted.empty() &&
-            previous.removed.empty() && !previous.inserted.empty() &&
+            !previous.inserted.empty() &&
             step.start == previous.start + previous.inserted.size() &&
             step.inserted.find('\n') == std::string::npos &&
             previous.inserted.back() != '\n';

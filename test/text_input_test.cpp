@@ -543,4 +543,12 @@ TEST_CASE("text input undo merges typing and deleting runs like Qt")
     REQUIRE(*input.text == "axb");
     press_key(fixture.view, key_code::z, key_modifiers::left_control);
     REQUIRE(*input.text == "ab");
+
+    input.text = "hello world";
+    input.select(6, 11);
+    type_text(fixture.view, "X");
+    type_text(fixture.view, "Y");
+    press_key(fixture.view, key_code::z, key_modifiers::left_control);
+    REQUIRE(*input.text == "hello world");
+    REQUIRE(*input.selected_text == "world");
 }
