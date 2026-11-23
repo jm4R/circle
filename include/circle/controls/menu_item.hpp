@@ -20,6 +20,8 @@ public:
         accessible_description& description) const override;
 
 protected:
+    // QQuickMenuItem also clicks on Return and Enter.
+    bool accepts_click_key(key_code key) const override;
     void draw(gfx::context ctx) override;
     void update_implicit_size() override;
 };

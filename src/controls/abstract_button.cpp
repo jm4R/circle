@@ -46,8 +46,7 @@ abstract_button::abstract_button()
         {
             return;
         }
-        if (ev.key == key_code::space || ev.key == key_code::return_key ||
-            ev.key == key_code::return2 || ev.key == key_code::keypad_enter)
+        if (accepts_click_key(ev.key))
         {
             held_ = false;
             pressed_ = true;
@@ -59,8 +58,7 @@ abstract_button::abstract_button()
         {
             return;
         }
-        if (ev.key == key_code::space || ev.key == key_code::return_key ||
-            ev.key == key_code::return2 || ev.key == key_code::keypad_enter)
+        if (accepts_click_key(ev.key))
         {
             stop_hold_timer();
             pressed_ = false;
@@ -189,6 +187,11 @@ bool abstract_button::advance_check_state()
     }
     checked = next;
     return true;
+}
+
+bool abstract_button::accepts_click_key(key_code key) const
+{
+    return key == key_code::space;
 }
 
 bool abstract_button::keeps_checked_on_click() const

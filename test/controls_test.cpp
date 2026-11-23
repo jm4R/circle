@@ -200,9 +200,11 @@ TEST_CASE("button supports keyboard activation")
     int clicks = 0;
     control.clicked += [&] { ++clicks; };
 
+    // Like Qt Quick Controls, Space clicks a button; Return and Enter do not.
     control.key(key_code::space);
     control.key(key_code::return_key);
-    REQUIRE(clicks == 2);
+    control.key(key_code::keypad_enter);
+    REQUIRE(clicks == 1);
 }
 
 TEST_CASE("check box and switch toggle on activation")

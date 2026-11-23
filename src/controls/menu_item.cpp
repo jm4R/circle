@@ -96,4 +96,10 @@ void menu_item::describe_accessibility(
     description.role = accessible_role::menu_item;
 }
 
+bool menu_item::accepts_click_key(key_code key) const
+{
+    return key == key_code::space || key == key_code::return_key ||
+           key == key_code::return2 || key == key_code::keypad_enter;
+}
+
 } // namespace circle

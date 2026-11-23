@@ -66,6 +66,9 @@ protected:
     virtual bool next_check_state() const;
     // Applies one interactive check-state step; returns whether it changed.
     virtual bool advance_check_state();
+    // Keys that press and click the focused button: Space, as in Qt's
+    // QPlatformTheme::ButtonPressKeys.
+    virtual bool accepts_click_key(key_code key) const;
     void activate();
 
 private:

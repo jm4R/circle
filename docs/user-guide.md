@@ -695,8 +695,8 @@ Themes contain semantic colors, metrics and motion durations. Separate scenes
 can use separate themes. Controls follow destination themes after reparenting.
 Reduced motion disables style timers and settles animated visual state.
 
-Buttons activate on left release inside the control or Space/Enter while focused.
-A release outside cancels. AbstractButton exposes text, checkable, checked,
+Buttons activate on left release inside the control or Space while focused
+(menu items also on Return/Enter, as in Qt). A release outside cancels. AbstractButton exposes text, checkable, checked,
 clicked, toggled, released, canceled and press_and_hold; toggled has no payload
 and is user-interaction-only. Observe pressed through its property's signal.
 Button adds flat/highlighted; CheckBox and Switch are checkable by default.
