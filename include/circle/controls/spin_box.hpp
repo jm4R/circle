@@ -3,6 +3,7 @@
 #include <circle/export.hpp>
 
 #include <circle/controls/detail/spin_box_control.hpp>
+#include <circle/validator.hpp>
 
 namespace circle {
 
@@ -26,6 +27,8 @@ private:
     void update_text();
 
     bool updating_{};
+    // The Basic style's IntValidator bounded by from and to.
+    ptr<int_validator> editor_validator_;
 };
 
 } // namespace circle

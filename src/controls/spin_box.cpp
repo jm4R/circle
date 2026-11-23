@@ -7,7 +7,11 @@ namespace circle {
 
 spin_box::spin_box()
 {
+    editor_validator_ = make_ptr<int_validator>();
+    editor()->validator = item::tracking_from(editor_validator_.get());
     auto range_changed = [this] {
+        editor_validator_->bottom = std::min(*from, *to);
+        editor_validator_->top = std::max(*from, *to);
         normalize_value();
         refresh_children();
     };
@@ -23,7 +27,7 @@ spin_box::spin_box()
         refresh_children();
     });
 
-    normalize_value();
+    range_changed();
     update_text();
     refresh_children();
 }
@@ -84,21 +88,23 @@ void spin_box::normalize_value()
 
 void spin_box::commit_editor()
 {
-    auto field = editor();
+    // QQuickSpinBox::valueFromText parses with QLocale::toInt, so text that is
+    // not a number (empty, a lone sign) commits 0, clamped to the range.
+    long long parsed = 0;
     try
     {
         std::size_t consumed = 0;
-        const long long parsed = std::stoll(*field->text, &consumed);
-        if (consumed == field->text->size())
+        const auto& typed = *editor()->text;
+        const long long candidate = std::stoll(typed, &consumed);
+        if (consumed == typed.size())
         {
-            set_value(parsed, true);
-            update_text();
-            return;
+            parsed = candidate;
         }
     }
     catch (...)
     {
     }
+    set_value(parsed, true);
     update_text();
 }
 

@@ -52,7 +52,7 @@ TEST_CASE(
     REQUIRE(modifications == 0);
 }
 
-TEST_CASE("spin box commits valid editor text and repairs invalid text")
+TEST_CASE("spin box commits editor text, non-numbers as 0 like Qt")
 {
     spin_box value;
     value.editor()->text = "42";
@@ -60,10 +60,11 @@ TEST_CASE("spin box commits valid editor text and repairs invalid text")
     REQUIRE(value.value == 42);
     REQUIRE(value.editor()->text == "42");
 
+    // QQuickSpinBox::valueFromText uses QLocale::toInt, which yields 0.
     value.editor()->text = "not a number";
     value.editor()->editing_finished();
-    REQUIRE(value.value == 42);
-    REQUIRE(value.editor()->text == "42");
+    REQUIRE(value.value == 0);
+    REQUIRE(value.editor()->text == "0");
 }
 
 TEST_CASE("spin box editable state and bounds update its children")
@@ -269,4 +270,43 @@ TEST_CASE("holding a spin box indicator repeats like Qt")
     REQUIRE(*value->value == 8);
     hold(350);
     REQUIRE(*value->value == 8);
+}
+
+TEST_CASE("editable spin box validates and commits typed text like Qt")
+{
+    runtime host_runtime;
+    scene view{300, 100};
+    auto value = view.content_item->add<spin_box>();
+    value->width = 180;
+    value->from = -20;
+    value->to = 100;
+    value->value = 5;
+    value->editable = true;
+    auto other = view.content_item->add<item>();
+    int modified = 0;
+    value->value_modified += [&] { ++modified; };
+    auto editor = value->editor();
+    const auto type = [&](const char* text) {
+        text_input_event ev{text};
+        view.send_text_input_event(ev);
+    };
+
+    value->force_active_focus();
+    editor->select_all();
+    type("x");
+    REQUIRE(*editor->text == "5");
+    editor->select_all();
+    type("-");
+    type("3");
+    REQUIRE(*value->value == 5);
+    other->force_active_focus();
+    REQUIRE(*value->value == -3);
+    REQUIRE(modified == 1);
+
+    value->force_active_focus();
+    editor->select_all();
+    type("-");
+    other->force_active_focus();
+    REQUIRE(*value->value == 0);
+    REQUIRE(*editor->text == "0");
 }

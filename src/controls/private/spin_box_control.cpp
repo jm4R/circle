@@ -107,6 +107,13 @@ spin_box_control::spin_box_control()
         });
     }
     editor_->editing_finished.connect([this] { commit_editor(); });
+    // Like QQuickSpinBox, losing focus commits even intermediate text.
+    editor_->active_focus.value_changed().connect([this](bool focused) {
+        if (!focused && *editable)
+        {
+            commit_editor();
+        }
+    });
     editable.value_changed().connect([this] { refresh_children(); });
     wrap.value_changed().connect([this] { refresh_children(); });
     enabled.value_changed().connect([this] { refresh_children(); });
