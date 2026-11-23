@@ -252,3 +252,24 @@ TEST_CASE("text edit places input-method text on the cursor line")
     REQUIRE(edit.text == "one\ntwożą");
     REQUIRE_FALSE(edit.input_method_composing);
 }
+
+TEST_CASE("text edit word moves stop at line breaks like QTextCursor")
+{
+    editing_fixture fixture;
+    auto& edit = *fixture.edit;
+    const auto ctrl = key_modifiers::control;
+    edit.text = "abc def\nghi";
+    edit.cursor_position = 8;
+    press_key(fixture.view, key_code::left, ctrl);
+    REQUIRE(edit.cursor_position == 7);
+    press_key(fixture.view, key_code::right, ctrl);
+    REQUIRE(edit.cursor_position == 8);
+    press_key(fixture.view, key_code::backspace, ctrl);
+    REQUIRE(edit.text == "abc defghi");
+
+    edit.text = "abc  \n  def";
+    edit.cursor_position = 8;
+    press_key(fixture.view, key_code::backspace, ctrl);
+    REQUIRE(edit.text == "abc  \ndef");
+    REQUIRE(edit.cursor_position == 6);
+}

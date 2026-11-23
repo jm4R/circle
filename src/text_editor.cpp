@@ -1149,7 +1149,13 @@ std::size_t text_editor::previous_word(std::size_t bytes) const
     const auto before = [&](std::size_t at) {
         return utf8::decode_codepoint(value, utf8::prev_codepoint(value, at));
     };
-    while (bytes > 0 && is_space_codepoint(before(bytes)))
+    // A line break is a stop of its own, as for QTextCursor's words.
+    if (bytes > 0 && before(bytes) == '\n')
+    {
+        return bytes - 1;
+    }
+    while (bytes > 0 && is_space_codepoint(before(bytes)) &&
+           before(bytes) != '\n')
     {
         bytes = utf8::prev_codepoint(value, bytes);
     }
@@ -1180,7 +1186,12 @@ std::size_t text_editor::next_word(std::size_t bytes) const
     const auto at = [&](std::size_t offset) {
         return utf8::decode_codepoint(value, offset);
     };
-    while (bytes < value.size() && is_space_codepoint(at(bytes)))
+    if (bytes < value.size() && at(bytes) == '\n')
+    {
+        return bytes + 1;
+    }
+    while (bytes < value.size() && is_space_codepoint(at(bytes)) &&
+           at(bytes) != '\n')
     {
         bytes = utf8::next_codepoint(value, bytes);
     }
@@ -1199,7 +1210,8 @@ std::size_t text_editor::next_word(std::size_t bytes) const
             bytes = utf8::next_codepoint(value, bytes);
         }
     }
-    while (bytes < value.size() && is_space_codepoint(at(bytes)))
+    while (bytes < value.size() && is_space_codepoint(at(bytes)) &&
+           at(bytes) != '\n')
     {
         bytes = utf8::next_codepoint(value, bytes);
     }
