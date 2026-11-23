@@ -231,3 +231,42 @@ TEST_CASE("spin box ignores the wheel unless wheel_enabled like Qt")
     REQUIRE(*value->value == 5);
     REQUIRE_FALSE(wheel.wheel.accepted);
 }
+
+TEST_CASE("holding a spin box indicator repeats like Qt")
+{
+    runtime host_runtime;
+    scene view{300, 100};
+    auto value = view.content_item->add<spin_box>();
+    value->width = 180;
+    value->to = 100;
+    int modified = 0;
+    value->value_modified += [&] { ++modified; };
+    const point plus{170, *value->height / 2};
+    const auto pointer = [&](pointer_event_type type) {
+        event ev{};
+        ev.type = event_type::pointer;
+        ev.pointer.type = type;
+        ev.pointer.position = plus;
+        ev.pointer.button = mouse_button::left;
+        ev.pointer.buttons = type == pointer_event_type::press
+                                 ? mouse_buttons::left
+                                 : mouse_buttons::none;
+        view.send_event(ev);
+    };
+    const auto hold = [&](int milliseconds) {
+        pointer(pointer_event_type::press);
+        for (int elapsed = 0; elapsed < milliseconds; elapsed += 10)
+        {
+            host_runtime.advance(std::chrono::milliseconds{10});
+        }
+        pointer(pointer_event_type::release);
+    };
+
+    hold(1050);
+    REQUIRE(*value->value == 7);
+    REQUIRE(modified == 7);
+    hold(50);
+    REQUIRE(*value->value == 8);
+    hold(350);
+    REQUIRE(*value->value == 8);
+}

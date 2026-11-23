@@ -1,10 +1,12 @@
 #pragma once
 
 #include <circle/export.hpp>
+#include <circle/timer.hpp>
 
 #include <circle/controls/button.hpp>
 #include <circle/controls/control.hpp>
 #include <circle/controls/text_field.hpp>
+#include <circle/timer.hpp>
 
 namespace circle::detail {
 
@@ -41,6 +43,7 @@ protected:
 
 private:
     void relayout();
+    void start_press_repeat(bool increase);
 
     ptr<text_field> editor_owner_;
     ptr<button> increase_owner_;
@@ -48,6 +51,8 @@ private:
     tracking_ptr<text_field> editor_;
     tracking_ptr<button> increase_button_;
     tracking_ptr<button> decrease_button_;
+    ptr<timer> press_repeat_;
+    bool press_repeated_{};
 };
 
 } // namespace circle::detail

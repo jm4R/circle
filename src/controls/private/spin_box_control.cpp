@@ -1,5 +1,7 @@
 #include <circle/accessibility.hpp>
 #include <circle/controls/detail/spin_box_control.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkColor.h>
@@ -82,8 +84,28 @@ spin_box_control::spin_box_control()
     add(item::tracking_from(decrease_button_.get()));
     editor_->focus = true;
 
-    increase_button_->clicked.connect([this] { step(true, true); });
-    decrease_button_->clicked.connect([this] { step(false, true); });
+    // Like QQuickSpinBox, a held indicator repeats after a delay and the
+    // release steps only when no repeat has started.
+    for (const bool increase : {true, false})
+    {
+        auto& indicator = increase ? increase_button_ : decrease_button_;
+        indicator->pressed.value_changed().connect([this, increase](bool down) {
+            if (down)
+            {
+                start_press_repeat(increase);
+            }
+            else
+            {
+                press_repeat_ = nullptr;
+            }
+        });
+        indicator->clicked.connect([this, increase] {
+            if (!press_repeated_)
+            {
+                step(increase, true);
+            }
+        });
+    }
     editor_->editing_finished.connect([this] { commit_editor(); });
     editable.value_changed().connect([this] { refresh_children(); });
     wrap.value_changed().connect([this] { refresh_children(); });
@@ -109,6 +131,30 @@ spin_box_control::spin_box_control()
 
     update_implicit_size();
     relayout();
+}
+
+void spin_box_control::start_press_repeat(bool increase)
+{
+    press_repeated_ = false;
+    auto* owner = scene() ? &scene()->runtime_service() : runtime::current();
+    if (!owner)
+    {
+        return;
+    }
+    press_repeat_ = make_ptr<timer>(*owner);
+    press_repeat_->interval = 300;
+    press_repeat_->triggered += [this, increase] {
+        if (!press_repeated_)
+        {
+            press_repeated_ = true;
+            press_repeat_->interval = 100;
+            press_repeat_->repeat = true;
+            press_repeat_->restart();
+            return;
+        }
+        step(increase, true);
+    };
+    press_repeat_->start();
 }
 
 void spin_box_control::increase()
