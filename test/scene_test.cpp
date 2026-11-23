@@ -752,6 +752,13 @@ TEST_CASE("Focused text editors override colliding shortcuts like Qt",
     press(key_code::a, key_modifiers::left_control);
     press(key_code::k, key_modifiers::none);
     REQUIRE(log == "AK");
+
+    log.clear();
+    field->read_only = true;
+    field->force_active_focus();
+    press(key_code::a, key_modifiers::left_control);
+    press(key_code::k, key_modifiers::none);
+    REQUIRE(log == "AK");
 }
 
 TEST_CASE("Scenes route injected pointer and key events", "[scene]")

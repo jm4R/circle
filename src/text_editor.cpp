@@ -350,7 +350,8 @@ void text_editor::handle_pointer_event(pointer_event& ev)
 // caret movement and the standard editing sequences.
 bool text_editor::overrides_shortcut(const key_event& ev) const
 {
-    if (!active_focus)
+    // A read-only editor overrides nothing, as in Qt.
+    if (!active_focus || read_only)
     {
         return false;
     }
