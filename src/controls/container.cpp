@@ -125,7 +125,8 @@ void container::erase_entry(std::size_t position)
     {
         detach_child(removed.content);
     }
-    if (removed_index < previous_current)
+    if (removed_index < previous_current ||
+        (removed_index == previous_current && removed_index > 0))
     {
         repair_current_index(previous_current - 1);
     }

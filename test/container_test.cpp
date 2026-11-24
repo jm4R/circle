@@ -99,3 +99,30 @@ TEST_CASE("TabBar is a container of tab buttons")
     taken->clicked();
     REQUIRE(*bar.current_index == 0);
 }
+
+TEST_CASE("Removing the current item selects the previous one like QML")
+{
+    tab_bar bar;
+    std::vector<tracking_ptr<tab_button>> tabs;
+    for (const char* name : {"a", "b", "c", "d"})
+    {
+        tabs.push_back(bar.add_tab(name));
+    }
+    bar.current_index = 1;
+    bar.remove_item(tabs[1]);
+    REQUIRE(*bar.current_index == 0);
+    REQUIRE(bar.current_item->get() == tabs[0].get());
+    REQUIRE(*tabs[0]->checked);
+
+    bar.remove_item(tabs[0]);
+    REQUIRE(*bar.current_index == 0);
+    REQUIRE(bar.current_item->get() == tabs[2].get());
+
+    bar.current_index = 1;
+    bar.remove_item(tabs[3]);
+    REQUIRE(*bar.current_index == 0);
+    REQUIRE(bar.current_item->get() == tabs[2].get());
+
+    bar.remove_item(tabs[2]);
+    REQUIRE(*bar.current_index == -1);
+}
