@@ -1,10 +1,12 @@
 #include <circle/behavior.hpp>
+#include <circle/controls/combo_box.hpp>
 #include <circle/controls/popup.hpp>
 #include <circle/controls/tool_tip.hpp>
 
 #include <catch2/catch.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
+#include <circle/shortcut.hpp>
 
 #include <SDL3/SDL_keycode.h>
 
@@ -471,4 +473,58 @@ TEST_CASE(
     host_runtime.advance(std::chrono::milliseconds{50});
     REQUIRE(tip->opened);
     REQUIRE(shows == 1);
+}
+
+TEST_CASE("Open popups block window shortcuts like Qt Quick Controls")
+{
+    runtime host_runtime;
+    scene view{400, 200};
+    shortcut undo{view};
+    shortcut global{view};
+    undo.sequence = "Ctrl+Z";
+    global.sequence = "Ctrl+Q";
+    global.context = shortcut::shortcut_context::application_shortcut;
+    int undos = 0, globals = 0;
+    undo.activated += [&] { ++undos; };
+    global.activated += [&] { ++globals; };
+    const auto press = [&](char letter) {
+        key_event key{static_cast<key_code>(letter)};
+        key.modifiers = key_modifiers::left_control;
+        view.send_key_event(key);
+    };
+
+    auto menu_like = view.content_item->add<popup>();
+    auto tip = view.content_item->add<tool_tip>();
+    auto combo = view.content_item->add<combo_box>();
+    combo->model = std::vector<std::string>{"a", "b"};
+
+    menu_like->open();
+    press('z');
+    press('q');
+    REQUIRE(undos == 0);
+    REQUIRE(globals == 1);
+
+    menu_like->close_policy = popup::close_on_press_outside;
+    press('z');
+    REQUIRE(undos == 1);
+    menu_like->modal = true;
+    press('z');
+    REQUIRE(undos == 1);
+    menu_like->close();
+    press('z');
+    REQUIRE(undos == 2);
+
+    tip->delay = 0;
+    tip->open();
+    REQUIRE(tip->visible);
+    press('z');
+    REQUIRE(undos == 3);
+    tip->close();
+
+    combo->popup_open = true;
+    press('z');
+    REQUIRE(undos == 3);
+    combo->popup_open = false;
+    press('z');
+    REQUIRE(undos == 4);
 }

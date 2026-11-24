@@ -1,5 +1,7 @@
 #include <circle/shortcut.hpp>
 
+#include <circle/controls/popup.hpp>
+#include <circle/controls/tool_tip.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 
@@ -217,6 +219,25 @@ std::string portable_text_of(std::string_view sequence)
     }
 }
 
+// Like QQuickShortcutContext: an open popup that is modal or closes on Escape
+// blocks window shortcuts outside it (these never belong to a popup), while
+// tool tips never block.
+bool blocked_by_popup(const circle::scene& owner)
+{
+    if (!owner.overlay)
+    {
+        return false;
+    }
+    const auto& children = owner.overlay->children();
+    return std::any_of(children.begin(), children.end(), [](const auto& child) {
+        const auto* candidate = dynamic_cast<const popup*>(child.get());
+        return candidate && *candidate->visible &&
+               !dynamic_cast<const tool_tip*>(candidate) &&
+               (*candidate->modal ||
+                (*candidate->close_policy & popup::close_on_escape));
+    });
+}
+
 } // namespace
 
 shortcut::shortcut(circle::scene& owner)
@@ -242,7 +263,8 @@ bool shortcut::matches(const circle::scene& event_scene,
     {
         return false;
     }
-    if (*context == shortcut_context::window_shortcut && owner_ != &event_scene)
+    if (*context == shortcut_context::window_shortcut &&
+        (owner_ != &event_scene || blocked_by_popup(event_scene)))
     {
         return false;
     }
