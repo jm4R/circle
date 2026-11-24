@@ -551,7 +551,8 @@ variable-height or sectioned view.
 
 ListView keeps a `current_index` (0 once a model has rows; insertions and
 removals keep the same row current) and publishes `current_item` while that row
-is instantiated. Up/Down (Left/Right when horizontal) move the current row while
+is instantiated. A model reset or a new model scrolls back to the beginning and
+then brings the current row into view. Up/Down (Left/Right when horizontal) move the current row while
 the view has active focus; `key_navigation_wraps` wraps at the ends. Changing the
 current row scrolls it into view. `set_highlight<T>()` creates a view-owned
 highlight under the delegates that moves to the current cell over

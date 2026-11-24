@@ -284,6 +284,33 @@ TEST_CASE("shrinking the model clamps the scroll position")
     REQUIRE(lv->content_y == 100); // clamped to 200 - 100
 }
 
+TEST_CASE("resetting the model scrolls back to the beginning like Qt Quick")
+{
+    vector_model<int> model{std::vector<int>(50, 0)};
+    auto lv = make_view(model, 200, 100, 40);
+    lv->content_y = 600;
+    lv->ensure_polished();
+    REQUIRE(lv->content_y == 600);
+
+    model.reset(std::vector<int>(50, 1));
+    REQUIRE(lv->current_index == 0);
+    REQUIRE(lv->content_y == 0);
+
+    // The current row is brought back into view after the reset.
+    lv->current_index = 20;
+    lv->content_y = 0;
+    model.reset(std::vector<int>(50, 2));
+    REQUIRE(lv->current_index == 20);
+    REQUIRE(lv->content_y == 20 * 40 + 40 - 100);
+
+    // Assigning another model starts from the beginning too.
+    vector_model<int> other{std::vector<int>(50, 3)};
+    lv->current_index = 0;
+    lv->content_y = 600;
+    lv->set_model(other);
+    REQUIRE(lv->content_y == 0);
+}
+
 TEST_CASE("ListView tracks the current row across model changes")
 {
     runtime host_runtime;

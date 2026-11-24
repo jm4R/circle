@@ -253,6 +253,22 @@ void list_view_base::refresh_current()
     place_highlight(true);
 }
 
+void list_view_base::reset_position()
+{
+    if (is_vertical())
+    {
+        content_y = 0;
+    }
+    else
+    {
+        content_x = 0;
+    }
+    if (*current_index >= 0)
+    {
+        position_view_at_index(*current_index, contain);
+    }
+}
+
 void list_view_base::install_highlight(ptr<item> highlight)
 {
     clear_highlight();

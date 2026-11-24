@@ -104,6 +104,9 @@ protected:
     // Repairs the index for the current count, then republishes the current
     // item and moves the highlight.
     void refresh_current();
+    // Like QML after a model reset, returns to the beginning of the content
+    // and then brings the current row into view.
+    void reset_position();
 
     virtual void update_visible() = 0;
 
@@ -144,8 +147,10 @@ public:
         model_connections_.emplace_back(model.model_reset.connect([this] {
             reset_items();
             on_model_changed();
+            reset_position();
         }));
         on_model_changed();
+        reset_position();
     }
 
     template <typename ItemType>
