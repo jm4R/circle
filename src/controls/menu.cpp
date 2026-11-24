@@ -12,9 +12,20 @@ menu::menu()
     implicit_width = 160;
     implicit_height = 0;
 
+    // Like Qt Quick's Menu, an opened menu has no current item until the
+    // keyboard or the pointer picks one.
     opened.value_changed().connect([this](bool value) {
-        if (value && !items_.empty())
-            focus_next(1);
+        if (!value)
+        {
+            return;
+        }
+        for (auto& entry : items_)
+        {
+            if (entry)
+            {
+                entry->focus = false;
+            }
+        }
     });
     key_pressed.connect_own([this](key_event& ev) {
         if (ev.key == key_code::down || ev.key == key_code::up)
@@ -108,10 +119,7 @@ void menu::relayout()
 
 void menu::focus_next(int direction)
 {
-    if (items_.empty())
-        return;
-
-    int current = direction > 0 ? -1 : count();
+    int current = -1;
     for (int i = 0; i < count(); ++i)
     {
         if (items_[static_cast<std::size_t>(i)] &&
@@ -121,10 +129,15 @@ void menu::focus_next(int direction)
             break;
         }
     }
-    for (int attempt = 0; attempt < count(); ++attempt)
+    if (current < 0 && direction < 0)
     {
-        current = (current + direction + count()) % count();
-        auto candidate = items_[static_cast<std::size_t>(current)];
+        return;
+    }
+    for (int candidate_index = current + direction;
+         candidate_index >= 0 && candidate_index < count();
+         candidate_index += direction)
+    {
+        auto candidate = items_[static_cast<std::size_t>(candidate_index)];
         if (candidate && candidate->enabled)
         {
             for (auto& entry : items_)

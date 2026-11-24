@@ -51,15 +51,50 @@ TEST_CASE("menu keyboard navigation skips disabled entries")
     auto third = value.add_item("Third");
     disabled->enabled = false;
     value.open();
+    const auto press = [&](key_code key) {
+        key_event ev{key, SDL_SCANCODE_UNKNOWN, key_modifiers::none, false,
+                     false};
+        value.key_pressed(ev);
+        return ev.accepted;
+    };
+
+    REQUIRE(press(key_code::down));
     REQUIRE(first->focus);
-
-    key_event down{key_code::down, SDL_SCANCODE_DOWN, key_modifiers::none,
-                   false, false};
-    value.key_pressed(down);
-
-    REQUIRE(down.accepted);
+    REQUIRE(press(key_code::down));
     REQUIRE_FALSE(first->focus);
     REQUIRE(third->focus);
+}
+
+TEST_CASE("menu opens without a current item and arrows stop at the ends")
+{
+    menu value;
+    auto first = value.add_item("First");
+    auto second = value.add_item("Second");
+    value.open();
+    REQUIRE_FALSE(first->focus);
+    REQUIRE_FALSE(second->focus);
+
+    const auto press = [&](key_code key) {
+        key_event ev{key, SDL_SCANCODE_UNKNOWN, key_modifiers::none, false,
+                     false};
+        value.key_pressed(ev);
+    };
+    press(key_code::up);
+    REQUIRE_FALSE(first->focus);
+    REQUIRE_FALSE(second->focus);
+    press(key_code::down);
+    press(key_code::down);
+    press(key_code::down);
+    REQUIRE(second->focus);
+    REQUIRE_FALSE(first->focus);
+    press(key_code::up);
+    press(key_code::up);
+    REQUIRE(first->focus);
+    REQUIRE_FALSE(second->focus);
+
+    value.close();
+    value.open();
+    REQUIRE_FALSE(first->focus);
 }
 
 TEST_CASE("tool tip can show immediately without taking mouse input")

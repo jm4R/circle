@@ -823,6 +823,8 @@ button whose role comes from
 `attached<circle::dialog_button_box_attached>().button_role`.
 
 Menu owns keyboard-navigable MenuItems; each item's triggered() activates it.
+As in Qt Quick, an opened menu has no current item: Down selects the first
+enabled item, and Up/Down skip disabled items without wrapping.
 ToolTip supports text/delay/timeout/visible and show/hide, with delay 0 and timeout
 -1 defaults. `item::attached<tool_tip_attached>()` uses one shared popup per scene;
 owner redraws and text updates do not restart its delay or timeout. Attached
