@@ -1,9 +1,16 @@
 #include <circle/controls/scroll_area.hpp>
 #include <circle/controls/text_area.hpp>
+#include <circle/controls/text_field.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 
 #include <catch2/catch.hpp>
+
+#include <include/core/SkCanvas.h>
+#include <include/core/SkSurface.h>
+
+#include <string>
+#include <vector>
 
 using namespace circle;
 
@@ -16,6 +23,32 @@ bool press_key(scene& view, key_code key)
     ev.key = key;
     view.send_key_event(ev);
     return ev.accepted;
+}
+
+// Counts opaque pixels of the item rendered on a transparent surface that
+// lie inside the given surface rectangle.
+int opaque_pixels(item& value, int left, int top, int right, int bottom)
+{
+    auto surface = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(300, 200));
+    REQUIRE(surface);
+    surface->getCanvas()->clear(SK_ColorTRANSPARENT);
+    gfx::context context;
+    context.canvas = surface->getCanvas();
+    context.surface = surface.get();
+    value.render(context);
+
+    std::vector<SkColor> pixels(300 * 200);
+    REQUIRE(surface->readPixels(SkImageInfo::MakeN32Premul(300, 200),
+                                pixels.data(), 300 * sizeof(SkColor), 0, 0));
+    int count = 0;
+    for (int y = top; y < bottom; ++y)
+    {
+        for (int x = left; x < right; ++x)
+        {
+            count += SkColorGetA(pixels[y * 300 + x]) != 0;
+        }
+    }
+    return count;
 }
 
 } // namespace
@@ -120,4 +153,33 @@ TEST_CASE("text area in a scroll area behaves like a QML ScrollView child")
     REQUIRE(area->width > viewport->width);
     area->wrap_mode = text_edit::wrap_anywhere;
     REQUIRE(area->width == viewport->width);
+}
+
+TEST_CASE("Text controls clip their text to the padded area like Qt Quick")
+{
+    runtime host_runtime;
+    scene view{300, 200};
+    std::string lines;
+    for (int line = 0; line < 10; ++line)
+    {
+        lines += "Overflowing line\n";
+    }
+
+    auto area = view.content_item->add<text_area>();
+    area->text = lines;
+    area->width = 150;
+    area->height = 40;
+    view.content_item->polish_tree();
+    REQUIRE(*area->implicit_height > 100);
+    REQUIRE(opaque_pixels(*area, 0, 0, 150, 40) > 0);
+    REQUIRE(opaque_pixels(*area, 0, 41, 300, 200) == 0);
+
+    auto field = view.content_item->add<text_field>();
+    field->text = "A long single line that does not fit into the field";
+    field->auto_scroll = false;
+    field->width = 80;
+    field->height = 30;
+    view.content_item->polish_tree();
+    REQUIRE(opaque_pixels(*field, 0, 0, 80, 30) > 0);
+    REQUIRE(opaque_pixels(*field, 82, 0, 300, 200) == 0);
 }

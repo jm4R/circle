@@ -4,6 +4,8 @@
 
 #include "private/control_paint.hpp"
 
+#include <include/core/SkCanvas.h>
+
 #include <algorithm>
 #include <type_traits>
 
@@ -376,7 +378,17 @@ void text_control<Editor>::draw(gfx::context ctx)
         draw_left_text(ctx, *placeholder_text, *placeholder_text_color,
                        *this->font.pixel_size, first.x, first.y, first.height);
     }
+    // Like QML TextField and TextArea, the text and cursor are clipped to
+    // the padded area, independently of the clip property.
+    const auto content = SkRect::MakeLTRB(
+        static_cast<float>(area.x + *this->left_padding),
+        static_cast<float>(area.y + *this->top_padding),
+        static_cast<float>(area.x + area.width - *this->right_padding + 1),
+        static_cast<float>(area.y + area.height - *this->bottom_padding));
+    ctx.canvas->save();
+    ctx.canvas->clipRect(content);
     Editor::draw(ctx);
+    ctx.canvas->restore();
 }
 
 template class text_control<text_input>;
