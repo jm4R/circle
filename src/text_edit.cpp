@@ -430,7 +430,9 @@ bool text_edit::handle_key_press(key_event& ev)
     case key_code::return_key:
     case key_code::return2:
     case key_code::keypad_enter:
-        if (read_only)
+        if (read_only ||
+            (ev.modifiers & (key_modifiers::control | key_modifiers::alt |
+                             key_modifiers::meta)) != key_modifiers::none)
         {
             return false;
         }

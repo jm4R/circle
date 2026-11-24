@@ -136,6 +136,21 @@ TEST_CASE("text edit inserts line breaks and tabs from the keyboard")
     REQUIRE(press_key(fixture.view, key_code::z, key_modifiers::control));
     REQUIRE(edit.text == "ab\n");
 
+    // Like QQuickTextEdit, only a plain or shifted Return/Enter breaks the
+    // line; with Ctrl, Alt or Meta the key is left to the parents.
+    edit.text = "x";
+    edit.cursor_position = 1;
+    REQUIRE(
+        press_key(fixture.view, key_code::return_key, key_modifiers::shift));
+    for (auto modifiers : {key_modifiers::left_control, key_modifiers::left_alt,
+                           key_modifiers::left_meta})
+    {
+        REQUIRE_FALSE(press_key(fixture.view, key_code::return_key, modifiers));
+        REQUIRE_FALSE(
+            press_key(fixture.view, key_code::keypad_enter, modifiers));
+    }
+    REQUIRE(edit.text == "x\n");
+
     edit.focus = false;
     REQUIRE(finished == 1);
 
