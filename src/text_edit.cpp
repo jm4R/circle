@@ -76,6 +76,19 @@ text_edit::text_edit() : layout_{std::make_unique<layout_state>()}
     };
     wrap_mode.value_changed() += relayout_all;
     tab_stop_distance.value_changed() += relayout_all;
+    // As in QQuickTextEdit, select_by_keyboard follows !read_only until it is
+    // set explicitly.
+    read_only.value_changed() += [this] {
+        if (!explicit_select_by_keyboard_)
+        {
+            deriving_select_by_keyboard_ = true;
+            select_by_keyboard = !*read_only;
+            deriving_select_by_keyboard_ = false;
+        }
+    };
+    select_by_keyboard.value_changed() += [this] {
+        explicit_select_by_keyboard_ |= !deriving_select_by_keyboard_;
+    };
     refresh();
 }
 
@@ -354,6 +367,27 @@ bool text_edit::handle_key_press(key_event& ev)
     const auto page_lines = [&] {
         return std::max(1, static_cast<int>(visible_height() / line_height()));
     };
+
+    switch (ev.key)
+    {
+    case key_code::left:
+    case key_code::right:
+    case key_code::up:
+    case key_code::down:
+    case key_code::page_up:
+    case key_code::page_down:
+    case key_code::home:
+    case key_code::end:
+        // Like QQuickTextEdit without TextSelectableByKeyboard, the caret
+        // stays put and the key goes on to the parent.
+        if (!keyboard_selection_enabled())
+        {
+            return false;
+        }
+        break;
+    default:
+        break;
+    }
 
     switch (ev.key)
     {

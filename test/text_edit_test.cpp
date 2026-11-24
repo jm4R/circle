@@ -191,9 +191,48 @@ TEST_CASE("text edit keyboard selection honors select_by_keyboard")
 
     edit.select_by_keyboard = false;
     edit.cursor_position = 0;
-    REQUIRE(press_key(fixture.view, key_code::right, key_modifiers::shift));
+    REQUIRE_FALSE(
+        press_key(fixture.view, key_code::right, key_modifiers::shift));
     REQUIRE(edit.selected_text->empty());
-    REQUIRE(edit.cursor_position == 1);
+    REQUIRE(edit.cursor_position == 0);
+}
+
+TEST_CASE("text edit select_by_keyboard follows read_only until assigned")
+{
+    editing_fixture fixture;
+    auto& edit = *fixture.edit;
+    edit.text = "one\ntwo\nthree";
+    edit.force_active_focus();
+
+    edit.read_only = true;
+    REQUIRE_FALSE(edit.select_by_keyboard);
+    for (const auto key :
+         {key_code::down, key_code::right, key_code::end, key_code::page_down})
+    {
+        REQUIRE_FALSE(press_key(fixture.view, key));
+    }
+    REQUIRE_FALSE(
+        press_key(fixture.view, key_code::end, key_modifiers::control));
+    REQUIRE_FALSE(
+        press_key(fixture.view, key_code::down, key_modifiers::shift));
+    REQUIRE(edit.cursor_position == 0);
+    REQUIRE(edit.selected_text->empty());
+    REQUIRE(press_key(fixture.view, key_code::a, key_modifiers::control));
+    REQUIRE(edit.selected_text == "one\ntwo\nthree");
+
+    edit.read_only = false;
+    REQUIRE(edit.select_by_keyboard);
+    edit.cursor_position = 0;
+    REQUIRE(press_key(fixture.view, key_code::down));
+    REQUIRE(edit.cursor_position == 4);
+
+    edit.select_by_keyboard = false;
+    edit.read_only = true;
+    edit.read_only = false;
+    REQUIRE_FALSE(edit.select_by_keyboard);
+    edit.cursor_position = 0;
+    REQUIRE_FALSE(press_key(fixture.view, key_code::down));
+    REQUIRE(edit.cursor_position == 0);
 }
 
 TEST_CASE("text edit pastes multi-line text and appends paragraphs")

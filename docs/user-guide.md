@@ -531,7 +531,9 @@ field->input_mask = ">AA-9999;_";   // text starts as "__-____"
 ```
 Masked content cannot be copied/cut. TextEdit adds no_wrap/word_wrap/wrap_anywhere/wrap,
 tab_stop_distance (80), select_by_keyboard, line_count and append().
-It normalizes CR/CRLF and accepts line breaks and tabs.
+It normalizes CR/CRLF and accepts line breaks and tabs. As in QML, select_by_keyboard
+defaults to `!read_only` until assigned; when false, arrow/Home/End/Page keys neither move
+the caret nor are accepted, so a read-only TextArea leaves them to its parent.
 
 TextField and TextArea add themed backgrounds and placeholders; their colors,
 font size and padding follow the scene theme until explicitly assigned.

@@ -28,6 +28,8 @@ public:
 public: /*properties*/
     property<wrap_mode_t> wrap_mode{no_wrap};
     property<unit> tab_stop_distance{80};
+    // Follows !read_only until assigned, as in QML; when false, navigation
+    // keys neither move the caret nor are accepted.
     property<bool> select_by_keyboard{true};
 
     const read_only_property<int> line_count{line_count_};
@@ -76,6 +78,8 @@ private:
 
     property<int> line_count_{1};
     std::unique_ptr<layout_state> layout_;
+    bool explicit_select_by_keyboard_{};
+    bool deriving_select_by_keyboard_{};
     // Horizontal target kept while the cursor moves across lines.
     float preferred_x_{};
     std::size_t preferred_x_cursor_{};
