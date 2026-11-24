@@ -158,6 +158,22 @@ TEST_CASE("button flat and highlighted states match the QML surface")
             SkColorSetARGB(accent.a, accent.r, accent.g, accent.b));
 }
 
+TEST_CASE("checked button is drawn like a highlighted one")
+{
+    button control;
+    control.width = 100;
+    control.height = 36;
+    control.flat = true;
+    control.checkable = true;
+    control.checked = true;
+    const auto accent = light_theme().accent;
+    REQUIRE(center_pixel(control) ==
+            SkColorSetARGB(accent.a, accent.r, accent.g, accent.b));
+
+    control.checked = false;
+    REQUIRE(center_pixel(control) == SK_ColorTRANSPARENT);
+}
+
 TEST_CASE("button cancels a click released outside")
 {
     driven<button> control;
