@@ -183,3 +183,15 @@ TEST_CASE("Text controls clip their text to the padded area like Qt Quick")
     REQUIRE(opaque_pixels(*field, 0, 0, 80, 30) > 0);
     REQUIRE(opaque_pixels(*field, 82, 0, 300, 200) == 0);
 }
+
+TEST_CASE("text area implicit width includes its placeholder like Qt Quick")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto area = view.content_item->add<text_area>();
+    const auto empty_width = *area->implicit_width;
+    area->placeholder_text = std::string(80, 'x');
+    REQUIRE(*area->implicit_width > empty_width + 100);
+    area->placeholder_text = "";
+    REQUIRE(area->implicit_width == empty_width);
+}

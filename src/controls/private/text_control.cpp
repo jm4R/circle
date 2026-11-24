@@ -54,6 +54,13 @@ text_control<Editor>::text_control(unit implicit_background_width,
     applied_theme_.pixel_size = *this->font.pixel_size;
 
     this->redraw_on(placeholder_text, placeholder_text_color);
+    if constexpr (std::is_same_v<Editor, text_edit>)
+    {
+        placeholder_text.value_changed() += [this] {
+            this->invalidate_layout();
+            this->refresh();
+        };
+    }
     this->active_focus.value_changed() += [this] { this->redraw(); };
     hover_enabled.value_changed() += [this](bool enabled_hover) {
         this->redraw();
@@ -114,7 +121,17 @@ void text_control<Editor>::publish_implicit_size(unit content_width,
                                                  unit content_height)
 {
     unit width = std::max(implicit_background_width_, content_width);
-    if constexpr (std::is_same_v<Editor, text_input>)
+    if constexpr (std::is_same_v<Editor, text_edit>)
+    {
+        if (!placeholder_text->empty())
+        {
+            width =
+                std::max(width, measure_text_width(*placeholder_text,
+                                                   *this->font.pixel_size) +
+                                    *this->left_padding + *this->right_padding);
+        }
+    }
+    else
     {
         width = implicit_background_width_ > 0 ? implicit_background_width_
                                                : content_width;
