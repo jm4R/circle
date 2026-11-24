@@ -174,12 +174,13 @@ TEST_CASE("text edit moves vertically keeping the preferred column")
     REQUIRE(press_key(fixture.view, key_code::up));
     REQUIRE(press_key(fixture.view, key_code::up));
     REQUIRE(edit.cursor_position == 5);
-    // Like QQuickTextEdit, Up on the first line leaves the cursor alone.
-    REQUIRE(press_key(fixture.view, key_code::up));
+    // Like QQuickTextEdit, Up on the first line leaves the cursor alone and
+    // the unused key goes on to the parent.
+    REQUIRE_FALSE(press_key(fixture.view, key_code::up));
     REQUIRE(edit.cursor_position == 5);
     press_key(fixture.view, key_code::down);
     press_key(fixture.view, key_code::down);
-    REQUIRE(press_key(fixture.view, key_code::down));
+    REQUIRE_FALSE(press_key(fixture.view, key_code::down));
     REQUIRE(edit.cursor_position == 15);
     edit.cursor_position = 0;
 
@@ -191,6 +192,46 @@ TEST_CASE("text edit moves vertically keeping the preferred column")
     REQUIRE(edit.cursor_position == 10);
     REQUIRE(press_key(fixture.view, key_code::page_up));
     REQUIRE(edit.cursor_position == 0);
+}
+
+TEST_CASE("text edit leaves unused arrow keys to its parents like Qt Quick")
+{
+    editing_fixture fixture;
+    auto& edit = *fixture.edit;
+    std::string parent_keys;
+    fixture.view.content_item->key_pressed.connect([&](key_event& ev) {
+        parent_keys += ev.key == key_code::up     ? "U"
+                       : ev.key == key_code::down ? "D"
+                       : ev.key == key_code::left ? "L"
+                                                  : "R";
+    });
+    const auto shift = key_modifiers::left_shift;
+    edit.text = "abc\ndef";
+
+    edit.cursor_position = 1;
+    REQUIRE_FALSE(press_key(fixture.view, key_code::up));
+    REQUIRE_FALSE(press_key(fixture.view, key_code::up, shift));
+    REQUIRE(edit.selection_start == edit.selection_end);
+    edit.cursor_position = 0;
+    REQUIRE_FALSE(press_key(fixture.view, key_code::left));
+    REQUIRE_FALSE(press_key(fixture.view, key_code::left, shift));
+    edit.cursor_position = 5;
+    REQUIRE_FALSE(press_key(fixture.view, key_code::down));
+    REQUIRE(edit.cursor_position == 5);
+    REQUIRE(parent_keys == "UULLD");
+
+    // Shift+Down on the last line selects to the end (QTextCursor::End).
+    REQUIRE(press_key(fixture.view, key_code::down, shift));
+    REQUIRE(edit.selection_start == 5);
+    REQUIRE(edit.selection_end == 7);
+    REQUIRE_FALSE(press_key(fixture.view, key_code::down, shift));
+    REQUIRE(press_key(fixture.view, key_code::left));
+    REQUIRE(edit.cursor_position == 5);
+    REQUIRE(edit.selection_start == edit.selection_end);
+    edit.cursor_position = 7;
+    REQUIRE_FALSE(press_key(fixture.view, key_code::right));
+    REQUIRE(press_key(fixture.view, key_code::left));
+    REQUIRE(parent_keys == "UULLDDR");
 }
 
 TEST_CASE("text edit keyboard selection honors select_by_keyboard")

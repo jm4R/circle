@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <tuple>
 
 namespace circle {
 namespace {
@@ -389,15 +390,34 @@ bool text_edit::handle_key_press(key_event& ev)
         break;
     }
 
+    // Like QQuickTextControl's ignoreUnusedNavigationEvents, arrows that
+    // move neither the cursor nor the anchor go on to the parent.
+    const auto selection_state = [this] {
+        return std::make_tuple(cursor_byte(), selection_low(),
+                               selection_high());
+    };
+    const auto state_before = selection_state();
+
     switch (ev.key)
     {
+    case key_code::left:
+    case key_code::right:
+        text_editor::handle_key_press(ev);
+        return selection_state() != state_before;
+
     case key_code::up:
         move_vertically(-1, extend);
-        return true;
+        return selection_state() != state_before;
 
     case key_code::down:
         move_vertically(1, extend);
-        return true;
+        // Shift+Down on the last line selects to the end, as
+        // QTextCursor::End does for QKeySequence::SelectNextLine.
+        if (extend && selection_state() == state_before)
+        {
+            move_cursor(text->size(), true);
+        }
+        return selection_state() != state_before;
 
     case key_code::page_up:
         move_vertically(-page_lines(), extend);
