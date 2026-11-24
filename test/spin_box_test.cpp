@@ -98,6 +98,25 @@ TEST_CASE("spin box lays out full-height step buttons around its editor")
     REQUIRE(value.increase_button()->height == Approx(36.0f));
 }
 
+TEMPLATE_TEST_CASE("spin box centers its value without editor padding like Qt",
+                   "", spin_box, double_spin_box)
+{
+    runtime host_runtime;
+    scene view{300, 100};
+    auto value = view.content_item->add<TestType>();
+    value->width = 110;
+    value->value = 10;
+    const auto editor = value->editor();
+
+    REQUIRE(editor->horizontal_alignment == text_input::align_hcenter);
+    REQUIRE(editor->left_padding == 0);
+    REQUIRE(editor->right_padding == 0);
+
+    view.theme = dark_theme();
+    REQUIRE(editor->left_padding == 0);
+    REQUIRE(editor->right_padding == 0);
+}
+
 TEST_CASE("spin box step symbols do not depend on font glyphs")
 {
     spin_box value;

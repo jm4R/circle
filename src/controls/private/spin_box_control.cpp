@@ -63,10 +63,36 @@ private:
     symbol_t symbol_;
 };
 
+// Like the TextInput contentItem of a Qt Quick SpinBox: centered text and no
+// horizontal padding of its own, so narrow spin boxes still show their value.
+class spin_editor final : public text_field
+{
+public:
+    spin_editor()
+    {
+        horizontal_alignment = align_hcenter;
+        clear_horizontal_padding();
+    }
+
+protected:
+    void on_theme_changed() override
+    {
+        text_field::on_theme_changed();
+        clear_horizontal_padding();
+    }
+
+private:
+    void clear_horizontal_padding()
+    {
+        left_padding = 0;
+        right_padding = 0;
+    }
+};
+
 } // namespace
 
 spin_box_control::spin_box_control()
-    : editor_owner_{make_ptr<text_field>()},
+    : editor_owner_{make_ptr<spin_editor>()},
       increase_owner_{make_ptr<spin_button>(spin_button::plus)},
       decrease_owner_{make_ptr<spin_button>(spin_button::minus)}
 {
