@@ -75,8 +75,9 @@ combo_box::combo_box()
         layout_popup();
         redraw();
     };
+    // Like QQuickComboBox, an assigned index is kept as is: -1 or an index
+    // past the end selects nothing. Only model changes repair the index.
     current_index.value_changed() += [this] {
-        repair_index();
         update_current_text();
         redraw();
     };

@@ -67,6 +67,26 @@ TEST_CASE("combo box repairs its index when the model shrinks")
     REQUIRE_FALSE(combo.popup_open);
 }
 
+TEST_CASE("combo box keeps an assigned index without a current item")
+{
+    combo_box combo;
+    combo.model = std::vector<std::string>{"One", "Two", "Three"};
+    combo.current_index = -1;
+    REQUIRE(combo.current_index == -1);
+    REQUIRE(combo.current_text->empty());
+
+    combo.current_index = 5;
+    REQUIRE(combo.current_index == 5);
+    REQUIRE(combo.current_text->empty());
+
+    combo.current_index = 1;
+    REQUIRE(combo.current_text == "Two");
+    combo.current_index = -1;
+    combo.model = std::vector<std::string>{"Alpha", "Beta"};
+    REQUIRE(combo.current_index == 0);
+    REQUIRE(combo.current_text == "Alpha");
+}
+
 TEST_CASE("combo box opens by mouse and exposes popup hit target")
 {
     driven_combo_box combo;
