@@ -22,6 +22,8 @@ void text_area::attach_to(scroll_area& view)
         (width, area_width), (content_width, text_width), (left_padding, left),
         (right_padding, right), (cursor_rectangle, caret),
         std::max(area_width, text_width + caret.width + left + right));
+    view.implicit_width = BIND_EQ(implicit_width);
+    view.implicit_height = BIND_EQ(implicit_height);
 
     auto repaint = [this] { redraw(); };
     scroll_view_connections_.emplace_back(
@@ -33,6 +35,19 @@ void text_area::attach_to(scroll_area& view)
     scroll_view_connections_.emplace_back(
         viewport->height.value_changed().connect(repaint));
     cursor_rectangle.value_changed() += [this] { ensure_cursor_visible(); };
+    invalidate_layout();
+    refresh();
+}
+
+void text_area::publish_implicit_size(unit content_width, unit content_height)
+{
+    // Like the QML TextArea, whose implicit width follows its laid-out
+    // content, a wrapped area in a scroll_area is as wide as its lines.
+    if (scroll_view_ && *wrap_mode != no_wrap)
+    {
+        content_width = *this->content_width + *left_padding + *right_padding;
+    }
+    text_control::publish_implicit_size(content_width, content_height);
 }
 
 void text_area::ensure_cursor_visible()

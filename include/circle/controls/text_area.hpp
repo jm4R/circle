@@ -25,6 +25,8 @@ public:
 protected:
     rect background_rectangle() const override;
     float visible_height() const override;
+    void publish_implicit_size(unit content_width,
+                               unit content_height) override;
 
 private:
     friend class scroll_area;

@@ -195,3 +195,31 @@ TEST_CASE("text area implicit width includes its placeholder like Qt Quick")
     area->placeholder_text = "";
     REQUIRE(area->implicit_width == empty_width);
 }
+
+TEST_CASE("scroll area takes its implicit size from its text area like Qt "
+          "Quick")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto scroll = view.content_item->add<scroll_area>();
+    scroll->width = 200;
+    scroll->height = 100;
+    auto area = scroll->add_content<text_area>();
+    REQUIRE(scroll->implicit_width == area->implicit_width);
+    REQUIRE(scroll->implicit_height == area->implicit_height);
+
+    area->text = "1\n2\n3\n4\n5\n6\n7\n8\n9\n10";
+    REQUIRE(*scroll->implicit_height > 100);
+    REQUIRE(scroll->implicit_height == area->implicit_height);
+
+    std::string words;
+    for (int word = 0; word < 40; ++word)
+    {
+        words += "word ";
+    }
+    area->text = words;
+    REQUIRE(*scroll->implicit_width > 200);
+    area->wrap_mode = text_edit::wrap;
+    REQUIRE(*scroll->implicit_width <= 200);
+    REQUIRE(scroll->implicit_width == area->implicit_width);
+}
