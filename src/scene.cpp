@@ -475,8 +475,9 @@ void scene::on_key_event(key_event& ev)
         return;
     }
 
-    for (auto current = focused_item_; current && !ev.accepted;
-         current = current->parent)
+    // Like Qt, the parent is read only for an unaccepted event, so a handler
+    // may destroy the item it runs on after accepting the key.
+    for (auto current = focused_item_; current && !ev.accepted;)
     {
         if (is_down)
         {
@@ -486,6 +487,11 @@ void scene::on_key_event(key_event& ev)
         {
             current->key_released(ev);
         }
+        if (ev.accepted || !current)
+        {
+            break;
+        }
+        current = current->parent;
     }
 
     const auto blocking =

@@ -241,8 +241,7 @@ TEST_CASE("Scene snapshot uses the frame path, DPR and background options",
     red->height = 6;
     red->color = color{0xff, 0, 0};
 
-    const auto snapshot =
-        view.snapshot(2.0f, {render_background::transparent});
+    const auto snapshot = view.snapshot(2.0f, {render_background::transparent});
     REQUIRE(snapshot);
     REQUIRE(snapshot.width() == 20);
     REQUIRE(snapshot.height() == 12);
@@ -514,8 +513,7 @@ TEST_CASE("Moving a subtree clears input state from its old scene", "[scene]")
     tap->canceled.connect([&](const handler_point&) { ++canceled_grabs; });
 
     first.send_event(motion_event(20, 20));
-    first.send_event(
-        button_event(pointer_event_type::press, 20, 20));
+    first.send_event(button_event(pointer_event_type::press, 20, 20));
     REQUIRE(*control->hovered);
     REQUIRE(*control->pressed);
     REQUIRE(*control->focus);
@@ -829,6 +827,41 @@ TEST_CASE("Scenes route injected pointer and key events", "[scene]")
     key.accepted = false;
     view.send_key_event(key);
     REQUIRE(helps == 1);
+}
+
+TEST_CASE("A key handler may destroy the focused item after accepting the key",
+          "[scene]")
+{
+    application app;
+    scene view{100, 100};
+    int parent_keys = 0;
+    view.content_item->key_pressed.connect([&](key_event&) { ++parent_keys; });
+    auto owned = make_ptr<item>();
+    view.content_item->add(tracking_ptr<item>{owned});
+    owned->key_pressed.connect([&](key_event& ev) {
+        ev.accepted = true;
+        owned = nullptr;
+    });
+    owned->focus = true;
+    REQUIRE(view.active_focus_item() == owned.get());
+
+    key_event key{key_code::backspace};
+    view.send_key_event(key);
+    REQUIRE_FALSE(owned);
+    REQUIRE(key.accepted);
+    REQUIRE(parent_keys == 0);
+
+    auto released = make_ptr<item>();
+    view.content_item->add(tracking_ptr<item>{released});
+    released->key_released.connect([&](key_event& ev) {
+        ev.accepted = true;
+        released = nullptr;
+    });
+    released->focus = true;
+    key_event release{key_code::backspace};
+    release.type = key_event_type::release;
+    view.send_key_event(release);
+    REQUIRE_FALSE(released);
 }
 
 namespace {
