@@ -241,7 +241,7 @@ TEST_CASE("Tab traversal stays inside an open popup")
     REQUIRE(view.active_focus_item() == outside.get());
 }
 
-TEST_CASE("Editors keep Tab while Shift+Tab and Ctrl+Tab move focus")
+TEST_CASE("Editors keep Tab while Shift+Tab moves focus and Ctrl+Tab does not")
 {
     runtime host_runtime;
     scene view{400, 300};
@@ -254,7 +254,14 @@ TEST_CASE("Editors keep Tab while Shift+Tab and Ctrl+Tab move focus")
     REQUIRE(editor->text == "\t");
     REQUIRE(view.active_focus_item() == editor.get());
 
-    REQUIRE(press_tab(view, key_modifiers::left_control));
+    REQUIRE_FALSE(press_tab(view, key_modifiers::left_control));
+    REQUIRE_FALSE(press_tab(view, key_modifiers::left_control |
+                                      key_modifiers::left_shift));
+    REQUIRE(view.active_focus_item() == editor.get());
+    REQUIRE(editor->text == "\t");
+
+    after->force_active_focus();
+    REQUIRE_FALSE(press_tab(view, key_modifiers::right_control));
     REQUIRE(view.active_focus_item() == after.get());
 
     editor->force_active_focus();

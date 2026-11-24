@@ -488,7 +488,8 @@ void scene::on_key_event(key_event& ev)
         }
     }
 
-    const auto blocking = key_modifiers::alt | key_modifiers::meta;
+    const auto blocking =
+        key_modifiers::control | key_modifiers::alt | key_modifiers::meta;
     if (is_down && !ev.accepted && ev.key == key_code::tab &&
         (ev.modifiers & blocking) == key_modifiers::none)
     {

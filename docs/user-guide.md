@@ -713,7 +713,8 @@ Controls derive `active_focus_on_tab` and click focus from `focus_policy`
 (`no_focus`, `tab_focus`, `click_focus`, `strong_focus`). Buttons, sliders,
 combo boxes and spin boxes default to `strong_focus`; menu items and passive
 controls to `no_focus`. TextField and TextArea are tab stops; TextArea keeps
-plain Tab for inserting a tab character, so leave it with Shift+Tab or Ctrl+Tab.
+plain Tab for inserting a tab character, so leave it with Shift+Tab. As in Qt
+Quick, Tab with Ctrl or Alt never moves focus, leaving it to shortcuts.
 The Menu key or Shift+F10 opens an editor's context menu at the caret. Escape
 or an outside press that closes a Dialog through `close_policy` rejects it.
 
