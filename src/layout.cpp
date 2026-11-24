@@ -10,6 +10,20 @@ unit effective_margin(unit side, unit all)
     return std::max(unit{0}, side >= 0 ? side : all);
 }
 
+unit effective_maximum(unit explicit_maximum, unit derived_maximum,
+                       unit explicit_preferred, unit explicit_minimum)
+{
+    if (explicit_maximum >= 0)
+    {
+        return explicit_maximum;
+    }
+    if (derived_maximum < 0)
+    {
+        return derived_maximum;
+    }
+    return std::max({derived_maximum, explicit_preferred, explicit_minimum});
+}
+
 } // namespace
 
 layout_attached::layout_attached()
@@ -82,12 +96,14 @@ void layout_attached::set_derived_minimum(unit width, unit height)
 
 unit layout_attached::effective_maximum_width() const
 {
-    return *maximum_width >= 0 ? *maximum_width : derived_maximum_width_;
+    return effective_maximum(*maximum_width, derived_maximum_width_,
+                             *preferred_width, *minimum_width);
 }
 
 unit layout_attached::effective_maximum_height() const
 {
-    return *maximum_height >= 0 ? *maximum_height : derived_maximum_height_;
+    return effective_maximum(*maximum_height, derived_maximum_height_,
+                             *preferred_height, *minimum_height);
 }
 
 void layout_attached::set_derived_maximum(unit width, unit height)

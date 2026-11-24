@@ -480,3 +480,39 @@ TEST_CASE("Explicit nested minimum overrides derived bounds and can reset",
     outer->polish_tree();
     REQUIRE(nested->width == Approx(100));
 }
+
+TEST_CASE("Explicit nested preferred and minimum widen the derived maximum "
+          "like Qt Quick",
+          "[nested-layout-maximum]")
+{
+    auto outer = make_ptr<row_layout>();
+    outer->width = 800;
+    outer->spacing = 0;
+    auto nested = outer->add<column_layout>();
+    auto wide_child = nested->add<item>();
+    wide_child->implicit_width = 63;
+    wide_child->implicit_height = 20;
+    auto narrow_child = nested->add<item>();
+    narrow_child->implicit_width = 50;
+    narrow_child->implicit_height = 20;
+    auto sibling = outer->add<item>();
+    sibling->layout().fill_width = true;
+
+    outer->polish_tree();
+    REQUIRE(nested->width == Approx(63));
+
+    nested->layout().preferred_width = 130;
+    outer->polish_tree();
+    REQUIRE(nested->width == Approx(130));
+    REQUIRE(sibling->x == Approx(130));
+
+    nested->layout().maximum_width = 100;
+    outer->polish_tree();
+    REQUIRE(nested->width == Approx(100));
+
+    nested->layout().maximum_width = -1;
+    nested->layout().preferred_width = -1;
+    nested->layout().minimum_width = 130;
+    outer->polish_tree();
+    REQUIRE(nested->width == Approx(130));
+}
