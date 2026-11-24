@@ -149,8 +149,12 @@ void positioner::polish()
 
     // Outside the guard on purpose: growing changes our own size, and children
     // anchored to us legitimately need another pass because of it.
-    implicit_width = content_width_ ? *content_width_ : *children_width;
-    implicit_height = children_height;
+    implicit_width = content_width_
+                         ? *content_width_
+                         : std::max(*left_padding + *right_padding,
+                                    *children_width + *right_padding);
+    implicit_height = std::max(*top_padding + *bottom_padding,
+                               *children_height + *bottom_padding);
     positioning_complete();
 }
 

@@ -522,3 +522,49 @@ TEST_CASE("Row and Column skip zero-sized children like Qt Quick")
     line->ensure_polished();
     REQUIRE(*right->x == 30);
 }
+
+TEST_CASE(
+    "Positioners include trailing padding in their implicit size like Qt Quick")
+{
+    const auto pad = [](positioner& value) {
+        value.top_padding = 5;
+        value.bottom_padding = 7;
+        value.left_padding = 2;
+        value.right_padding = 3;
+    };
+
+    auto col = make_ptr<column>();
+    pad(*col);
+    auto cell = col->add<item>();
+    cell->width = cell->height = 10;
+    col->polish_tree();
+    REQUIRE(*col->implicit_width == 15);
+    REQUIRE(*col->implicit_height == 22);
+
+    auto empty = make_ptr<column>();
+    pad(*empty);
+    empty->polish_tree();
+    REQUIRE(*empty->implicit_width == 5);
+    REQUIRE(*empty->implicit_height == 12);
+
+    auto line = make_ptr<row>();
+    pad(*line);
+    line->spacing = 4;
+    auto first = line->add<item>();
+    first->width = first->height = 10;
+    auto second = line->add<item>();
+    second->width = 10;
+    second->height = 12;
+    line->polish_tree();
+    REQUIRE(*line->implicit_width == 29);
+    REQUIRE(*line->implicit_height == 24);
+
+    auto cells = make_ptr<grid>();
+    pad(*cells);
+    cells->columns = 2;
+    auto only = cells->add<item>();
+    only->width = only->height = 10;
+    cells->polish_tree();
+    REQUIRE(*cells->implicit_width == 15);
+    REQUIRE(*cells->implicit_height == 22);
+}
