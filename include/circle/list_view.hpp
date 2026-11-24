@@ -293,10 +293,32 @@ protected:
         return item::tracking_from(found->second->instance.get());
     }
 
+    // Like QML, a reset leaves the old delegates alive until the next polish,
+    // so a delegate's own handler that resets the model can still read its
+    // index (-1 by then) and data.
     void reset_items() override
     {
+        for (auto& [index, value] : active_)
+        {
+            retire(std::move(value));
+        }
+        for (auto& value : pool_)
+        {
+            retire(std::move(value));
+        }
         active_.clear();
         pool_.clear();
+        if (!retired_.empty())
+        {
+            set_polish_needed();
+        }
+    }
+
+    void polish() override
+    {
+        list_view_base::polish();
+        retired_.clear();
+        cleanup_children();
     }
 
 private:
@@ -342,6 +364,14 @@ private:
         count_ = model_->size();
         refresh_current();
         update_visible();
+    }
+
+    void retire(std::unique_ptr<entry> value)
+    {
+        value->instance->visible = false;
+        reset_presentation(*value);
+        value->index = -1;
+        retired_.push_back(std::move(value));
     }
 
     void reset_presentation(entry& value)
@@ -405,6 +435,7 @@ private:
 
     std::vector<std::unique_ptr<entry>> pool_;
     std::map<int, std::unique_ptr<entry>> active_;
+    std::vector<std::unique_ptr<entry>> retired_;
     std::vector<scoped_connection> model_connections_;
     std::set<int> added_indices_;
     bool updating_model_{};

@@ -7,6 +7,7 @@
 #include <catch2/catch.hpp>
 
 #include <algorithm>
+#include <functional>
 #include <vector>
 
 using namespace circle;
@@ -398,4 +399,37 @@ TEST_CASE("list_view delegates are set up with their row data like QML")
     view->set_model(model);
     REQUIRE(seen ==
             std::vector<std::pair<int, int>>{{0, 10}, {1, 11}, {2, 12}});
+}
+
+TEST_CASE("list_view keeps a delegate alive while its handler resets the model")
+{
+    runtime host_runtime;
+    vector_model<int> model{{10, 11, 12}};
+    auto view = make_ptr<list_view<int>>();
+    view->width = view->height = 200;
+    view->cell_size = 20;
+    std::function<void()> pressed_second_row;
+    tracking_ptr<item> second_row;
+    view->set_delegate<item>(
+        [&](item& delegate, property<int>& index, property<int>& data) {
+            if (*index != 1 || second_row)
+            {
+                return;
+            }
+            second_row = item::tracking_from(&delegate);
+            pressed_second_row = [&model, &index, &data] {
+                model.reset({20, 21});
+                REQUIRE(*index == -1);
+                REQUIRE(*data == 11);
+            };
+        });
+    view->set_model(model);
+    REQUIRE(second_row);
+    auto handler = pressed_second_row;
+    handler();
+    REQUIRE(second_row);
+    REQUIRE_FALSE(*second_row->visible);
+    view->polish_tree();
+    REQUIRE_FALSE(second_row);
+    REQUIRE(*view->count == 2);
 }
