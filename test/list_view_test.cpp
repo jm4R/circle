@@ -382,3 +382,20 @@ TEST_CASE("vector_model of bool returns stable references")
     flags[3] = true;
     REQUIRE(flags.at(3));
 }
+
+TEST_CASE("list_view delegates are set up with their row data like QML")
+{
+    runtime host_runtime;
+    vector_model<int> model{{10, 11, 12}};
+    auto view = make_ptr<list_view<int>>();
+    view->width = view->height = 200;
+    view->cell_size = 20;
+    std::vector<std::pair<int, int>> seen;
+    view->set_delegate<item>(
+        [&](item&, property<int>& index, property<int>& data) {
+            seen.emplace_back(*index, *data);
+        });
+    view->set_model(model);
+    REQUIRE(seen ==
+            std::vector<std::pair<int, int>>{{0, 10}, {1, 11}, {2, 12}});
+}

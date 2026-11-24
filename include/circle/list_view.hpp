@@ -218,7 +218,7 @@ protected:
         {
             if (active_.count(i) == 0)
             {
-                auto e = take_or_create();
+                auto e = take_or_create(i);
                 e->index = i;
                 e->data = model_->at(i);
                 e->instance->visible = true;
@@ -312,7 +312,7 @@ private:
         std::shared_ptr<transition_playback> playback;
     };
 
-    std::unique_ptr<entry> take_or_create()
+    std::unique_ptr<entry> take_or_create(int index)
     {
         if (!pool_.empty())
         {
@@ -322,6 +322,10 @@ private:
         }
         // Create new entry: delegate called once, bindings set up
         auto e = std::make_unique<entry>();
+        // Like a QML delegate, a new instance starts from its row's data,
+        // so its initial state does not animate once it joins the scene.
+        e->index = index;
+        e->data = model_->at(index);
         e->instance = factory_();
         setup_(*e->instance, e->index, e->data);
         e->initialized = true;
