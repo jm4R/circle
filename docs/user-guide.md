@@ -803,7 +803,8 @@ SpinBox is integer; DoubleSpinBox is a native floating-point extension.
 ComboBox uses a string-vector model and emits activated(index) on user selection.
 
 Popup moves into the scene overlay, avoiding clipped content ancestors. Modal
-popups block background input. `close_policy` chooses Escape and
+popups block background input; a press that closes a non-modal popup (a Menu or
+the ComboBox list) still reaches the item below, as in Qt. `close_policy` chooses Escape and
 press/release outside/outside-parent dismissal; release policies only act on
 modal popups. `dim` initially follows modal. `open_at()`/`open_below()`
 place within scene bounds. Focus is restored on close; enter/exit hold tracking

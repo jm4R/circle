@@ -19,6 +19,7 @@ public:
     explicit combo_popup_target(combo_box& owner) : owner_{owner}
     {
         take_focus = false;
+        close_policy = close_on_escape | close_on_press_outside_parent;
     }
 
     bool is_mouse_target() const override

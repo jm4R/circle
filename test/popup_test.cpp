@@ -1,5 +1,6 @@
 #include <circle/behavior.hpp>
 #include <circle/controls/combo_box.hpp>
+#include <circle/controls/control.hpp>
 #include <circle/controls/popup.hpp>
 #include <circle/controls/tool_tip.hpp>
 
@@ -235,6 +236,79 @@ TEST_CASE("Popup outside-parent policy tests its original visual parent")
     value->modal = false;
     value->modal = true;
     REQUIRE_FALSE(*value->dim);
+}
+
+TEST_CASE("A press closing a non-modal popup reaches the content below")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto target = view.content_item->add<control>();
+    target->x = target->y = 200;
+    target->width = target->height = 80;
+    auto value = view.content_item->add<popup>();
+    value->width = value->height = 100;
+    value->open();
+    const auto press = [&](float x, float y) {
+        pointer_event pointer;
+        pointer.type = pointer_event_type::press;
+        pointer.button = mouse_button::left;
+        pointer.buttons = mouse_buttons::left;
+        pointer.position = {x, y};
+        view.send_pointer_event(pointer);
+    };
+    const auto release = [&](float x, float y) {
+        pointer_event pointer;
+        pointer.type = pointer_event_type::release;
+        pointer.button = mouse_button::left;
+        pointer.position = {x, y};
+        view.send_pointer_event(pointer);
+    };
+
+    press(220, 220);
+    REQUIRE_FALSE(value->opened);
+    REQUIRE(target->pressed);
+    release(220, 220);
+
+    value->modal = true;
+    value->open();
+    press(220, 220);
+    REQUIRE_FALSE(value->opened);
+    REQUIRE_FALSE(target->pressed);
+    release(220, 220);
+}
+
+TEST_CASE("Pressing another combo box closes the open popup and opens its own")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto first = view.content_item->add<combo_box>();
+    auto second = view.content_item->add<combo_box>();
+    for (auto* combo : {first.get(), second.get()})
+    {
+        combo->width = 120;
+        combo->height = 30;
+        combo->model = std::vector<std::string>{"One", "Two", "Three"};
+    }
+    second->x = 200;
+    const auto click = [&](float x, float y) {
+        pointer_event pointer;
+        pointer.type = pointer_event_type::press;
+        pointer.button = mouse_button::left;
+        pointer.buttons = mouse_buttons::left;
+        pointer.position = {x, y};
+        view.send_pointer_event(pointer);
+        pointer.type = pointer_event_type::release;
+        pointer.buttons = mouse_buttons::none;
+        view.send_pointer_event(pointer);
+    };
+
+    click(60, 15);
+    REQUIRE(first->popup_open);
+    click(260, 15);
+    REQUIRE_FALSE(first->popup_open);
+    REQUIRE(second->popup_open);
+    click(260, 15);
+    REQUIRE_FALSE(second->popup_open);
 }
 
 TEST_CASE("popup open and close keep visibility and signals in sync")

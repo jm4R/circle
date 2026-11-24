@@ -109,8 +109,9 @@ protected:
         {
             return;
         }
-        // A visible backdrop blocks the content below it.
-        ev.pointer.accepted = true;
+        // As in Qt Quick, only a modal popup blocks the content below it; a
+        // press that closes a non-modal popup still reaches that content.
+        ev.pointer.accepted = *owner_.modal;
         const auto policy = *owner_.close_policy;
         const bool outside_parent = owner_.outside_parent(ev.pointer.position);
         const bool press = ev.pointer.type == pointer_event_type::press &&
