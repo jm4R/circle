@@ -357,6 +357,34 @@ TEST_CASE("a subclass cannot detach a child owned by the base item")
     REQUIRE(child->parent == parent.get());
 }
 
+TEST_CASE("insert indexes skip children destroyed by their external owner")
+{
+    auto parent = make_ptr<item>();
+    auto destroyed = make_ptr<item>();
+    auto first = make_ptr<item>();
+    auto second = make_ptr<item>();
+    parent->add(destroyed);
+    parent->add(first);
+    parent->add(second);
+    destroyed.reset();
+
+    auto inserted = make_ptr<item>();
+    parent->insert(inserted, 1);
+    auto after = make_ptr<item>();
+    parent->insert_after(first, after);
+
+    std::vector<const item*> live;
+    for (const auto& child : parent->children())
+    {
+        if (child)
+        {
+            live.push_back(child.get());
+        }
+    }
+    REQUIRE(live == std::vector<const item*>{first.get(), after.get(),
+                                             inserted.get(), second.get()});
+}
+
 TEST_CASE("map_to_window and map_to_local are inverse through transforms")
 {
     auto root = make_ptr<item>();

@@ -424,6 +424,8 @@ void item::insert(item_ptr child, std::size_t index)
             self->recalculate_children_rect();
             self->child_visibility_changed.emit();
         });
+    // Like QQuickItem::childItems, indexes count only live children.
+    cleanup_children();
     if (index > children_.size())
     {
         index = children_.size();
@@ -456,6 +458,7 @@ void item::insert(item_ptr child, std::size_t index)
 
 void item::insert_after(const item_ptr& sibling, item_ptr child)
 {
+    cleanup_children();
     std::size_t index = children_.size();
     for (std::size_t i = 0; i < children_.size(); ++i)
     {
