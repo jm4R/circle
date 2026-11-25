@@ -565,7 +565,10 @@ routes before their change notifications; callbacks may reset the scene without
 leaving an untracked grab. Handler generation checks also revoke stale notifications
 when a callback destroys or regrabs the handler. Exclusive acquisition keeps the
 passive grab until release; cancellation publishes for each held grab before their
-release notifications. A touch release advances other active handlers at their
+release notifications. DragHandler publishes its remembered point before centroid
+notifications and checks its lifetime before continuing motion/release work;
+a callback may unload the handler through Loader. Resetting the centroid is
+the last member access in its cleanup path for the same reason. A touch release advances other active handlers at their
 stationary point, preserving incremental translation accumulation.
 Scene retains the latest pointer position. Visual invalidation marks hover dirty;
 a frame refreshes that path after polish. A render without visual changes leaves

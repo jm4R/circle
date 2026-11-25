@@ -59,6 +59,7 @@ add_executable(circle-test
     pointer_handler_window_test.cpp
     handler_item_takeover_test.cpp
     handler_filters_test.cpp
+    drag_callback_lifetime_test.cpp
     popup_test.cpp
     popup_window_test.cpp
     progress_bar_window_test.cpp

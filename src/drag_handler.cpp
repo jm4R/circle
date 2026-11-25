@@ -171,13 +171,13 @@ void drag_handler::begin_press(const event& ev)
     pressed_button_ = ev.pointer.button;
     press_scene_ = {ev.pointer.position.x, ev.pointer.position.y};
     pending_point_ = make_point(ev, press_scene_);
-    centroid_ = pending_point_;
     remember_point(pending_point_);
 
     const auto target_item = *target;
     press_was_outside_target_ =
         target_item &&
         !target_item->contains_point(press_scene_.x, press_scene_.y);
+    centroid_ = pending_point_;
 }
 
 void drag_handler::begin_drag()
@@ -195,8 +195,20 @@ void drag_handler::begin_drag()
                         : circle::point{};
     snap_translation_ = {};
     x_axis.set_active_value(0);
+    if (!self)
+    {
+        return;
+    }
     y_axis.set_active_value(0);
+    if (!self)
+    {
+        return;
+    }
     active_translation_ = circle::point{};
+    if (!self)
+    {
+        return;
+    }
 
     if (should_snap())
     {
@@ -234,9 +246,13 @@ void drag_handler::update_drag(const event& ev)
 {
     const auto current_point = make_point(ev, press_scene_);
     pending_point_ = current_point;
-    centroid_ = current_point;
     remember_point(current_point);
-    apply_drag(current_point.scene_position);
+    auto self = tracking_from(this);
+    centroid_ = current_point;
+    if (self)
+    {
+        apply_drag(current_point.scene_position);
+    }
 }
 
 void drag_handler::apply_drag(circle::point scene_position)
@@ -313,9 +329,14 @@ void drag_handler::apply_drag(circle::point scene_position)
 
 void drag_handler::finish_drag(const event& ev)
 {
+    auto self = tracking_from(this);
     if (dragging_ && !(pending_point_.scene_position == ev.pointer.position))
     {
         update_drag(ev);
+        if (!self)
+        {
+            return;
+        }
     }
     pressed_ = false;
     dragging_ = false;
@@ -351,8 +372,8 @@ void drag_handler::apply_external_persistent_change()
 
 void drag_handler::reset_centroid()
 {
-    centroid_ = handler_point{};
     pending_point_ = {};
+    centroid_ = handler_point{};
 }
 
 pointer_handler::event_result
@@ -376,8 +397,13 @@ pointer_handler::event_result
         }
 
         pending_point_ = make_point(ev, press_scene_);
-        centroid_ = pending_point_;
         remember_point(pending_point_);
+        auto self = tracking_from(this);
+        centroid_ = pending_point_;
+        if (!self)
+        {
+            return event_result::release;
+        }
         if (*active)
         {
             update_drag(ev);
