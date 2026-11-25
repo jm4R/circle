@@ -553,7 +553,9 @@ float text_edit::line_left(std::size_t line) const
     const auto value = layout.line(line);
     const float used = value.width;
     float offset = 0;
-    switch (alignment_for(layout.right_to_left_at(value.start)))
+    // Like QQuickTextEdit, every paragraph follows the alignment chosen for
+    // the whole text, whatever its own direction.
+    switch (*effective_horizontal_alignment)
     {
     case align_right:
         offset = available - used - cursor_width;

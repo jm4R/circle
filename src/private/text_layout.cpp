@@ -400,11 +400,6 @@ text_layout::paragraph text_layout::layout_paragraph(std::size_t start,
     return result;
 }
 
-bool text_layout::right_to_left_at(std::size_t byte) const
-{
-    return paragraphs_[paragraph_at(byte)].right_to_left;
-}
-
 void text_layout::update_totals()
 {
     line_count_ = 0;

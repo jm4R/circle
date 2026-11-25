@@ -237,7 +237,14 @@ TEST_CASE("Right-to-left text aligns right unless alignment is assigned")
     const auto latin = editor->position_to_rectangle(0);
     const auto hebrew = editor->position_to_rectangle(6);
     REQUIRE(latin.x < 10);
-    REQUIRE(hebrew.x > 200);
+    // Like QQuickTextEdit, the Hebrew paragraph follows the text's left
+    // alignment; its logical start is its right end.
+    REQUIRE(hebrew.x < 100);
+
+    editor->text = "שלום\nhello";
+    REQUIRE(*editor->effective_horizontal_alignment == text_edit::align_right);
+    REQUIRE(editor->position_to_rectangle(0).x > 250);
+    REQUIRE(editor->position_to_rectangle(5).x > 200);
 
     auto field = view.content_item->add<text_input>();
     field->width = 300;

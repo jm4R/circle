@@ -87,9 +87,6 @@ public:
         }
     }
 
-    // True when the paragraph holding the byte reads right to left.
-    bool right_to_left_at(std::size_t byte) const;
-
 private:
     struct shaped_run
     {

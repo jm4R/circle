@@ -280,7 +280,8 @@ native accessibility stack.
 3. **Implemented:** Unicode line breaking, script/font fallback runs and
    bidirectional reordering for rendering and carets; right-to-left text aligns
    right unless alignment is assigned (`effective_horizontal_alignment` on
-   Text/TextInput/TextEdit, per paragraph in TextEdit); Row/Grid/Flow gained
+   Text/TextInput/TextEdit, one alignment for all TextEdit paragraphs like Qt
+   Quick); Row/Grid/Flow gained
    `layout_direction` (layouts already had it). LayoutMirroring (anchors and
    control internals) and bidi-aware selection highlights remain.
 4. **Implemented:** `input_method_state` (surrounding text, cursor/anchor,
