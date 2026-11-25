@@ -142,11 +142,14 @@ combo_box::combo_box()
             const int direction = ev.key == key_code::down ? 1 : -1;
             if (popup_open)
             {
-                const int start =
-                    highlighted_index_ < 0 ? 0 : highlighted_index_;
-                highlighted_index_ =
-                    std::clamp(start + direction, 0, count() - 1);
-                redraw();
+                // Like QQuickComboBox, an open popup without a highlighted
+                // item highlights the first one on Down and ignores Up.
+                const int next = highlighted_index_ + direction;
+                if (next >= 0 && next < count())
+                {
+                    highlighted_index_ = next;
+                    redraw();
+                }
             }
             else
             {

@@ -226,6 +226,30 @@ TEST_CASE("combo box opens on Space but not on Return like Qt")
     REQUIRE(combo.current_index == 1);
 }
 
+TEST_CASE("combo box popup without a current item starts at the first one")
+{
+    runtime host_runtime;
+    scene host{400, 300};
+    auto owned_combo = make_ptr<driven_combo_box>();
+    auto& combo = *owned_combo;
+    combo.model = std::vector<std::string>{"One", "Two", "Three"};
+    combo.current_index = -1;
+    host.content_item->add(owned_combo);
+    combo.focus = true;
+
+    combo.key(key_code::space);
+    REQUIRE(combo.popup_open);
+    combo.key(key_code::up);
+    combo.key(key_code::return_key);
+    REQUIRE_FALSE(combo.popup_open);
+    REQUIRE(combo.current_index == -1);
+
+    combo.key(key_code::space);
+    combo.key(key_code::down);
+    combo.key(key_code::return_key);
+    REQUIRE(combo.current_index == 0);
+}
+
 TEST_CASE("combo box clips long text before its indicator like Qt")
 {
     runtime host_runtime;
