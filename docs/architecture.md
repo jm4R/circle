@@ -299,12 +299,16 @@ changes through polish. They clear child anchors before owning x/y/width/height.
 
 The solver honors minimum/preferred/maximum, margins, fill and stretch; GridLayout
 also handles explicit/automatic cells, spans, RTL and uniform cells. Extra space
-grows fill-enabled children. Linear cell allocation contracts independently of
+grows fill-enabled children. Shared nonuniform cell allocation contracts independently of
 stretch below preferred sizes, using a smooth preference/minimum interpolation.
 Above preferred sizes it transitions toward positive stretch ratios, applies caps,
 and lets bounded children align inside cells when space exceeds their maxima.
 All-zero factors use preferred-size proportions; zero factors beside positive
 ones preserve preferred size until the remaining cell allocation requires more.
+The private layout_allocation.hpp solver serves both linear layouts and grid
+tracks. A grid track takes the largest measured single-cell maximum, including
+unbounded hints, while placement still bounds each individual item. Explicit
+left/right alignment mirrors with RTL and keeps physical side margins.
 Nested layouts publish derived minimum
 bounds through attached metadata, including child margins and spacing. Filling
 children contribute their minimum; fixed children contribute their preferred

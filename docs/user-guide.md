@@ -274,11 +274,15 @@ implicit-size fallback.
 
 `item::layout()` lazily provides minimum/preferred/maximum sizes, fill flags,
 alignment, common/per-side margins, stretch factors, row/column and spans.
-Linear layouts shrink from preferred sizes toward minima independently of stretch
-factors. Growth transitions from preferred-size proportions toward positive
+Linear layouts and GridLayout tracks shrink from preferred sizes toward minima
+independently of stretch factors. Growth transitions from preferred-size proportions toward positive
 stretch ratios, respecting maxima. Zero factors use the default proportions
 when no positive factor exists. After all children reach their maxima, cells
 still consume the available space and align the bounded children within them.
+A grid track combines the maxima of its items; a smaller cap on one item does
+not constrain a larger item in the same track. An unbounded filling item keeps
+the track unbounded. Logical left/right alignment follows RTL while per-side
+margins retain their physical sides.
 Negative size hints select defaults: zero minimum and unbounded maximum for
 ordinary items, content-derived minimum/maximum for nested layouts, and implicit
 preferred size. Explicit minimum/maximum hints override the derived layout

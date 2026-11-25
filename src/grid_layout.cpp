@@ -1,5 +1,7 @@
 #include <circle/grid_layout.hpp>
 
+#include "private/layout_allocation.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -13,8 +15,9 @@ constexpr int maximum_tracks = 4096;
 
 struct track
 {
-    unit minimum{}, preferred{}, maximum{unbounded}, size{}, stretch{};
-    bool fill{};
+    unit minimum{}, preferred{}, maximum{unbounded}, size{};
+    int stretch{-1};
+    bool fill{}, maximum_measured{};
 };
 struct cell
 {
@@ -113,30 +116,27 @@ void measure(std::vector<track>& tracks, int start, int span, unit minimum,
         value.preferred += std::max(0.f, preferred - total_preferred) / span;
         value.preferred = std::max(value.minimum, value.preferred);
         value.fill |= fill;
-        value.stretch = std::max(
-            value.stretch, stretch >= 0 ? static_cast<unit>(stretch) / span
-                                        : preferred / span);
-        if (span == 1 && fill)
+        if (stretch > 0)
         {
-            value.maximum = std::min(value.maximum, maximum);
+            value.stretch = std::max(value.stretch, stretch);
+        }
+        if (span == 1)
+        {
+            const auto child_maximum = fill ? maximum : preferred;
+            value.maximum = value.maximum_measured
+                                ? std::max(value.maximum, child_maximum)
+                                : child_maximum;
+            value.maximum_measured = true;
         }
         value.maximum = std::max(value.minimum, value.maximum);
+        value.preferred =
+            std::clamp(value.preferred, value.minimum, value.maximum);
     }
 }
 
 void distribute(std::vector<track>& tracks, unit available, unit spacing,
                 bool uniform)
 {
-    unit largest{};
-    for (auto& value : tracks)
-    {
-        largest = std::max(largest, value.preferred);
-    }
-    for (auto& value : tracks)
-    {
-        value.size = std::clamp(uniform ? largest : value.preferred,
-                                value.minimum, value.maximum);
-    }
     if (uniform && !tracks.empty())
     {
         const unit common = std::max(
@@ -148,35 +148,19 @@ void distribute(std::vector<track>& tracks, unit available, unit spacing,
         }
         return;
     }
-    for (std::size_t pass = 0; pass <= tracks.size(); ++pass)
+    std::vector<detail::layout_axis_cell> cells;
+    cells.reserve(tracks.size());
+    for (const auto& value : tracks)
     {
-        const auto delta = available - sum(tracks, false, spacing);
-        if (std::abs(delta) < .001f)
-        {
-            return;
-        }
-        unit weights{};
-        for (const auto& value : tracks)
-        {
-            if (value.fill && (delta > 0 ? value.size < value.maximum
-                                         : value.size > value.minimum))
-            {
-                weights += std::max(1.f, value.stretch);
-            }
-        }
-        if (!weights)
-        {
-            return;
-        }
-        for (auto& value : tracks)
-        {
-            if (value.fill)
-            {
-                value.size = std::clamp(
-                    value.size + delta * std::max(1.f, value.stretch) / weights,
-                    value.minimum, value.maximum);
-            }
-        }
+        cells.push_back({value.minimum, value.preferred,
+                         value.fill ? value.maximum : value.preferred, 0,
+                         value.stretch});
+    }
+    const auto gaps = tracks.empty() ? unit{0} : spacing * (tracks.size() - 1);
+    detail::allocate_layout_axis(cells, available - gaps);
+    for (std::size_t i = 0; i < tracks.size(); ++i)
+    {
+        tracks[i].size = static_cast<unit>(cells[i].extent);
     }
 }
 
@@ -463,8 +447,8 @@ void grid_layout::polish()
                    *hints.preferred_width, hints.effective_maximum_width(),
                    hints.effective_left_margin(),
                    hints.effective_right_margin(), *hints.fill_width,
-                   (alignment & align_right) ||
-                       (rtl && !(alignment & (align_left | align_hcenter))),
+                   rtl ? !(alignment & (align_right | align_hcenter))
+                       : (alignment & align_right),
                    alignment & align_hcenter);
         place_axis(
             cell.child->y, cell.child->height, y, h,
