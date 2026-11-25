@@ -382,6 +382,8 @@ bool text_editor::overrides_shortcut(const key_event& ev) const
         // Printable characters; SDL marks other keys with the scancode bit.
         return code >= 0x20 && code < 0x40000000u && code != 0x7f;
     }
+    const bool shift =
+        (modifiers & key_modifiers::shift) != key_modifiers::none;
     switch (ev.key)
     {
     case key_code::a:
@@ -389,6 +391,7 @@ bool text_editor::overrides_shortcut(const key_event& ev) const
     case key_code::v:
     case key_code::x:
     case key_code::y:
+        return !shift;
     case key_code::z:
         return true;
     default:
@@ -403,6 +406,13 @@ bool text_editor::handle_key_press(key_event& ev)
     const bool extend = shift && keyboard_selection_enabled();
     const bool ctrl =
         (ev.modifiers & key_modifiers::control) != key_modifiers::none;
+    // Like QKeySequence standard keys: Ctrl+Shift+Z is Redo, but Shift, Alt
+    // or Meta with Ctrl+A/C/V/X/Y is no editing command.
+    const bool other_modifiers =
+        (ev.modifiers & (key_modifiers::alt | key_modifiers::meta)) !=
+        key_modifiers::none;
+    const bool standard_ctrl = ctrl && !shift && !other_modifiers;
+    const bool undo_ctrl = ctrl && !other_modifiers;
     const auto before = *text;
     const auto finish_user_edit = [&] {
         if (*text != before)
@@ -482,7 +492,7 @@ bool text_editor::handle_key_press(key_event& ev)
         return true;
 
     case key_code::a:
-        if (!ctrl)
+        if (!standard_ctrl)
         {
             break;
         }
@@ -490,7 +500,7 @@ bool text_editor::handle_key_press(key_event& ev)
         return true;
 
     case key_code::c:
-        if (!ctrl)
+        if (!standard_ctrl)
         {
             break;
         }
@@ -498,7 +508,7 @@ bool text_editor::handle_key_press(key_event& ev)
         return true;
 
     case key_code::x:
-        if (!ctrl)
+        if (!standard_ctrl)
         {
             break;
         }
@@ -507,7 +517,7 @@ bool text_editor::handle_key_press(key_event& ev)
         return true;
 
     case key_code::v:
-        if (!ctrl)
+        if (!standard_ctrl)
         {
             break;
         }
@@ -518,7 +528,7 @@ bool text_editor::handle_key_press(key_event& ev)
         return true;
 
     case key_code::z:
-        if (!ctrl)
+        if (!undo_ctrl)
         {
             break;
         }
@@ -534,7 +544,7 @@ bool text_editor::handle_key_press(key_event& ev)
         return true;
 
     case key_code::y:
-        if (!ctrl)
+        if (!standard_ctrl)
         {
             break;
         }

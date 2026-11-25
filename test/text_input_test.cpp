@@ -1,6 +1,7 @@
 #include <circle/render_target.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
+#include <circle/shortcut.hpp>
 #include <circle/text_input.hpp>
 #include <circle/utils/utf8.hpp>
 
@@ -488,6 +489,51 @@ TEST_CASE("text input ignores Ctrl+Home and Ctrl+End like QQuickTextInput")
     REQUIRE(input.selected_text->empty());
     REQUIRE(press_key(fixture.view, key_code::end, key_modifiers::left_shift));
     REQUIRE(*input.selected_text == " world");
+}
+
+TEST_CASE("text input leaves Ctrl+Shift+A/C/V/X/Y to shortcuts like Qt")
+{
+    editing_fixture fixture;
+    auto& input = *fixture.input;
+    input.text = "hello world";
+    input.select(6, 11);
+    fixture.view.clipboard = "pasted";
+    int activations = 0;
+    shortcut copy_shortcut{fixture.view};
+    copy_shortcut.sequences =
+        std::vector<std::string>{"Ctrl+Shift+A", "Ctrl+Shift+C", "Ctrl+Shift+V",
+                                 "Ctrl+Shift+X", "Ctrl+Shift+Y"};
+    copy_shortcut.activated += [&] { ++activations; };
+    const auto ctrl_shift =
+        key_modifiers::left_control | key_modifiers::left_shift;
+    for (const auto key :
+         {key_code::a, key_code::c, key_code::v, key_code::x, key_code::y})
+    {
+        press_key(fixture.view, key, ctrl_shift);
+    }
+    REQUIRE(activations == 5);
+    REQUIRE(*input.text == "hello world");
+    REQUIRE(*input.selected_text == "world");
+    REQUIRE(fixture.view.clipboard == "pasted");
+
+    copy_shortcut.enabled = false;
+    for (const auto key :
+         {key_code::a, key_code::c, key_code::v, key_code::x, key_code::y})
+    {
+        REQUIRE_FALSE(press_key(fixture.view, key, ctrl_shift));
+        REQUIRE_FALSE(
+            press_key(fixture.view, key,
+                      key_modifiers::left_control | key_modifiers::left_alt));
+    }
+    REQUIRE(*input.text == "hello world");
+    REQUIRE(fixture.view.clipboard == "pasted");
+
+    press_key(fixture.view, key_code::backspace);
+    REQUIRE(*input.text == "hello ");
+    press_key(fixture.view, key_code::z, key_modifiers::left_control);
+    REQUIRE(*input.text == "hello world");
+    REQUIRE(press_key(fixture.view, key_code::z, ctrl_shift));
+    REQUIRE(*input.text == "hello ");
 }
 
 TEST_CASE("text input emits editing_finished before accepted like Qt")
