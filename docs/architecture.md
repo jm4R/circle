@@ -299,7 +299,13 @@ changes through polish. They clear child anchors before owning x/y/width/height.
 
 The solver honors minimum/preferred/maximum, margins, fill and stretch; GridLayout
 also handles explicit/automatic cells, spans, RTL and uniform cells. Extra space
-is consumed by fill-enabled children only. Nested layouts publish derived minimum
+grows fill-enabled children. Linear cell allocation contracts independently of
+stretch below preferred sizes, using a smooth preference/minimum interpolation.
+Above preferred sizes it transitions toward positive stretch ratios, applies caps,
+and lets bounded children align inside cells when space exceeds their maxima.
+All-zero factors use preferred-size proportions; zero factors beside positive
+ones preserve preferred size until the remaining cell allocation requires more.
+Nested layouts publish derived minimum
 bounds through attached metadata, including child margins and spacing. Filling
 children contribute their minimum; fixed children contribute their preferred
 size. Linear and grid parents use those bounds during measurement and placement,

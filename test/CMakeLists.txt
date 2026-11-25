@@ -51,6 +51,7 @@ add_executable(circle-test
     lifetime_stress_test.cpp
     linear_layout_test.cpp
     uniform_layout_test.cpp
+    stretch_layout_test.cpp
     effects_test.cpp
     list_view_test.cpp
     loader_test.cpp

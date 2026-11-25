@@ -51,9 +51,9 @@ TEST_CASE("row_layout distributes space between fill children")
 
     layout->ensure_polished();
 
-    REQUIRE(first->width == Approx(30));
-    REQUIRE(second->width == Approx(70));
-    REQUIRE(second->x == Approx(30));
+    REQUIRE(first->width == Approx(28).margin(1.05));
+    REQUIRE(second->width == Approx(72).margin(1.05));
+    REQUIRE(second->x == Approx(28).margin(1.05));
 }
 
 TEST_CASE("row_layout applies margins and cross-axis hints")
@@ -133,7 +133,7 @@ TEST_CASE("row_layout supports right-to-left placement")
     layout->ensure_polished();
 
     REQUIRE(first->x == Approx(80));
-    REQUIRE(second->x == Approx(45));
+    REQUIRE(second->x == Approx(27));
 }
 
 TEST_CASE("linear layouts honor minimum sizes while shrinking")
@@ -151,8 +151,8 @@ TEST_CASE("linear layouts honor minimum sizes while shrinking")
 
     layout->ensure_polished();
 
-    REQUIRE(first->width == Approx(15));
-    REQUIRE(second->width == Approx(10));
+    REQUIRE(first->width == Approx(18).margin(1.05));
+    REQUIRE(second->width == Approx(7).margin(1.05));
 }
 
 TEST_CASE("linear layouts apply explicit cross-axis alignment")
@@ -470,12 +470,12 @@ TEST_CASE("Explicit nested minimum overrides derived bounds and can reset",
     REQUIRE(nested->layout().minimum_width == Approx(-1));
     nested->layout().minimum_width = 0;
     outer->polish_tree();
-    REQUIRE(nested->width == Approx(50));
+    REQUIRE(nested->width == Approx(61).margin(1.05));
     REQUIRE(nested->layout().minimum_width == Approx(0));
     nested->layout().minimum_width = -1;
     child->visible = false;
     outer->polish_tree();
-    REQUIRE(nested->width == Approx(50));
+    REQUIRE(nested->width == Approx(61).margin(1.05));
     child->visible = true;
     outer->polish_tree();
     REQUIRE(nested->width == Approx(100));

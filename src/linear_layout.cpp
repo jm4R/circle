@@ -36,6 +36,135 @@ bool has_alignment(std::uint32_t value, alignment_flag flag)
     return (value & static_cast<std::uint32_t>(flag)) != 0;
 }
 
+struct axis_cell
+{
+    double minimum{}, preferred{}, maximum{}, extent{};
+    int stretch{};
+};
+
+void allocate_cells(std::vector<axis_cell>& cells, double available)
+{
+    if (cells.empty())
+    {
+        return;
+    }
+    double minimum = 0, preferred = 0, maximum = 0, stretches = 0;
+    for (const auto& cell : cells)
+    {
+        minimum += cell.minimum;
+        preferred += cell.preferred;
+        maximum += cell.maximum;
+        stretches += std::max(0, cell.stretch);
+    }
+    available = std::max(available, minimum);
+    std::vector<double> weights(cells.size());
+    if (available < preferred)
+    {
+        const double available_growth = available - minimum;
+        const double desired = preferred - minimum;
+        double total = 0;
+        for (std::size_t i = 0; i < cells.size(); ++i)
+        {
+            const double room = cells[i].preferred - cells[i].minimum;
+            weights[i] = available_growth > 0
+                             ? room * std::pow(available_growth / desired,
+                                               room / desired)
+                             : 0;
+            total += weights[i];
+        }
+        for (std::size_t i = 0; i < cells.size(); ++i)
+        {
+            cells[i].extent =
+                cells[i].minimum +
+                (total > 0 ? available_growth * weights[i] / total : 0);
+        }
+        return;
+    }
+    const bool past_maximum = available > maximum;
+    const double base = past_maximum ? maximum : preferred;
+    double remaining = available - base;
+    std::vector<bool> pending(cells.size());
+    for (std::size_t i = 0; i < cells.size(); ++i)
+    {
+        auto& cell = cells[i];
+        cell.extent = past_maximum ? cell.maximum : cell.preferred;
+        if (remaining <= 0)
+        {
+            continue;
+        }
+        if (stretches == 0)
+        {
+            weights[i] = cell.extent > 0 ? cell.extent : 1;
+        }
+        else if (cell.stretch == stretches)
+        {
+            weights[i] = 1;
+        }
+        else if (cell.stretch > 0)
+        {
+            // Qt eases into the stretch ratio from the preferred-size ratio.
+            const double balance =
+                std::max(cell.extent / cell.stretch,
+                         (base - cell.extent) / (stretches - cell.stretch));
+            const double horizon = 1.5 * stretches * balance - base;
+            const double gain = 1.5 * cell.stretch * balance - cell.extent;
+            const double progress =
+                horizon > 0 ? std::min(1.0, remaining / horizon) : 1;
+            weights[i] = horizon > 0 ? gain * progress * (2 - progress) : 1;
+        }
+        pending[i] =
+            weights[i] > 0 && (past_maximum || cell.maximum > cell.extent);
+    }
+    for (std::size_t pass = 0; pass <= cells.size() && remaining > epsilon;
+         ++pass)
+    {
+        double total = 0;
+        for (std::size_t i = 0; i < cells.size(); ++i)
+        {
+            if (pending[i])
+            {
+                total += weights[i];
+            }
+        }
+        if (total <= 0)
+        {
+            break;
+        }
+        const double proposed = remaining;
+        bool capped = false;
+        if (!past_maximum)
+        {
+            for (std::size_t i = 0; i < cells.size(); ++i)
+            {
+                if (!pending[i])
+                {
+                    continue;
+                }
+                const double capacity = cells[i].maximum - cells[i].extent;
+                if (proposed * weights[i] / total >= capacity)
+                {
+                    remaining -= capacity;
+                    cells[i].extent = cells[i].maximum;
+                    pending[i] = false;
+                    capped = true;
+                }
+            }
+        }
+        if (!capped)
+        {
+            for (std::size_t i = 0; i < cells.size(); ++i)
+            {
+                if (pending[i])
+                {
+                    cells[i].extent += remaining * weights[i] / total;
+                }
+            }
+            remaining = 0;
+        }
+    }
+    cells.back().extent += remaining;
+}
+
 } // namespace
 
 struct linear_layout::entry
@@ -52,6 +181,7 @@ struct linear_layout::entry
     unit cross_before{};
     unit cross_after{};
     unit main_size{};
+    unit cell_size{};
     int stretch{-1};
     bool fill_main{};
     bool fill_cross{};
@@ -312,14 +442,6 @@ void linear_layout::update_layout()
 
     const unit available_main = horizontal ? *width : *height;
     const unit available_cross = horizontal ? *height : *width;
-    unit reserved = entries.size() > 1
-                        ? *spacing * static_cast<unit>(entries.size() - 1)
-                        : unit{0};
-    for (const auto& value : entries)
-    {
-        reserved += value.main_before + value.main_after;
-    }
-    const unit target_items = std::max(unit{0}, available_main - reserved);
 
     unit uniform_cell{};
     if (*uniform_cell_sizes && !entries.empty())
@@ -339,57 +461,32 @@ void linear_layout::update_layout()
     }
     else
     {
-        unit current{};
+        std::vector<axis_cell> cells;
+        cells.reserve(entries.size());
         for (const auto& value : entries)
         {
-            current += value.main_size;
+            const auto margins = value.main_before + value.main_after;
+            cells.push_back(
+                {(value.fill_main ? value.main_min : value.main_preferred) +
+                     margins,
+                 value.main_preferred + margins,
+                 (value.fill_main ? std::max(value.main_min, value.main_max)
+                                  : value.main_preferred) +
+                     margins,
+                 0, value.stretch == 0 ? -1 : value.stretch});
         }
-        unit delta = target_items - current;
-
-        for (std::size_t pass = 0;
-             pass <= entries.size() && std::abs(delta) > epsilon; ++pass)
+        const auto gaps =
+            entries.empty() ? unit{0} : *spacing * (entries.size() - 1);
+        allocate_cells(cells, available_main - gaps);
+        for (std::size_t i = 0; i < entries.size(); ++i)
         {
-            unit weight_sum{};
-            for (const auto& value : entries)
-            {
-                const unit room = delta > 0 ? value.main_max - value.main_size
-                                            : value.main_size - value.main_min;
-                if (value.fill_main && room > epsilon)
-                {
-                    weight_sum += value.stretch >= 0
-                                      ? static_cast<unit>(value.stretch)
-                                      : std::max(unit{1}, value.main_preferred);
-                }
-            }
-            if (weight_sum <= epsilon)
-            {
-                break;
-            }
-
-            unit applied{};
-            for (auto& value : entries)
-            {
-                const unit room = delta > 0 ? value.main_max - value.main_size
-                                            : value.main_size - value.main_min;
-                if (!value.fill_main || room <= epsilon)
-                {
-                    continue;
-                }
-                const unit weight =
-                    value.stretch >= 0
-                        ? static_cast<unit>(value.stretch)
-                        : std::max(unit{1}, value.main_preferred);
-                unit change = delta * weight / weight_sum;
-                change = delta > 0 ? std::min(change, room)
-                                   : std::max(change, -room);
-                value.main_size += change;
-                applied += change;
-            }
-            if (std::abs(applied) <= epsilon)
-            {
-                break;
-            }
-            delta -= applied;
+            auto& value = entries[i];
+            value.cell_size = static_cast<unit>(cells[i].extent);
+            value.main_size =
+                value.fill_main ? bounded(value.cell_size - value.main_before -
+                                              value.main_after,
+                                          value.main_min, value.main_max)
+                                : value.main_preferred;
         }
     }
 
@@ -473,35 +570,40 @@ void linear_layout::update_layout()
             cursor += uniform_cell + *spacing;
         }
     }
-    else if (horizontal && *layout_direction == right_to_left)
-    {
-        unit cursor = available_main;
-        for (auto& value : entries)
-        {
-            value.child->anchors.clear();
-            cursor -= value.main_after + value.main_size;
-            value.child->x = cursor;
-            place_cross(value, value.main_size);
-            cursor -= value.main_before + *spacing;
-        }
-    }
     else
     {
         unit cursor{};
         for (auto& value : entries)
         {
             value.child->anchors.clear();
-            cursor += value.main_before;
+            const unit slack = value.cell_size - value.main_before -
+                               value.main_after - value.main_size;
+            unit position = cursor + value.main_before;
+            if (has_alignment(value.alignment,
+                              horizontal ? align_right : align_bottom))
+            {
+                position += slack;
+            }
+            else if (horizontal ? has_alignment(value.alignment, align_hcenter)
+                                : !has_alignment(value.alignment, align_top))
+            {
+                position += slack / 2;
+            }
+            if (horizontal && *layout_direction == right_to_left)
+            {
+                position = available_main - position - value.main_size +
+                           value.main_before - value.main_after;
+            }
             if (horizontal)
             {
-                value.child->x = cursor;
+                value.child->x = position;
             }
             else
             {
-                value.child->y = cursor;
+                value.child->y = position;
             }
             place_cross(value, value.main_size);
-            cursor += value.main_size + value.main_after + *spacing;
+            cursor += value.cell_size + *spacing;
         }
     }
 }
