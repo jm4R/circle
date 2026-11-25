@@ -60,9 +60,15 @@ protected:
 private:
     void reload();
     void instantiate();
+    void update_size(bool loader_geometry_changed = false);
     ptr<circle::item> item_owner_;
     ptr<component> component_owner_;
     scoped_connection source_destroyed_;
     bool loading_{};
+    bool updating_size_{};
+    bool width_explicit_{};
+    bool height_explicit_{};
+    bool geometry_update_pending_{};
+    bool destroying_{};
 };
 } // namespace circle

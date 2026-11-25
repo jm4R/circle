@@ -585,9 +585,13 @@ setup may be mutable and retains its captured state between creations. An
 externally assigned `source_component` must retain its own owner.
 Loader exposes active, asynchronous and observable item/status/progress, plus
 loaded(). Status is null/loading/ready/error and progress is currently 0 or 1.
-Loaded geometry follows the Loader size, with the child's natural size supplying
-the Loader's implicit size. Asynchronous means deferred owner-thread polish,
-not background creation.
+Each explicitly sized Loader axis controls the corresponding child dimension
+when the Loader geometry changes. Unspecified axes retain the child's own size
+bindings. The Loader's implicit size comes from the child's actual dimension on
+unspecified axes and its implicit dimension on explicitly sized axes. A same-value
+width/height assignment still makes that Loader axis explicit; its implicit size
+refreshes during polish even without a geometry notification. Asynchronous means
+deferred owner-thread polish, not background creation.
 
 StackView takes ownership on push/replace; pop returns the removed page owner.
 It retains the first page, hides non-current pages, resizes pages to its viewport

@@ -5,6 +5,7 @@
 
 #include <circle/application.hpp>
 #include <circle/controls/button.hpp>
+#include <circle/loader.hpp>
 #include <circle/mouse_area.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/sdl_input_adapter.hpp>
@@ -39,6 +40,40 @@ void check(bool condition, const char* failure)
         std::fflush(stdout);
         emscripten_force_exit(EXIT_FAILURE);
     }
+}
+
+void check_loader_geometry()
+{
+    property<unit> natural_width{160}, content_width{190};
+    loader value;
+    value.set_component<rectangle>([&](rectangle& child) {
+        child.implicit_width = BIND_EQ(natural_width);
+        child.implicit_height = 70;
+        child.width = BIND_EQ(content_width);
+        child.height = 90;
+    });
+    check(*value.width == 190 && *value.implicit_width == 190,
+          "an unsized Loader lost the child's explicit width");
+    natural_width = 210;
+    check(*value.width == 190 && *value.implicit_width == 190,
+          "child implicit width replaced its explicit width");
+    content_width = 230;
+    check(*value.width == 230 && *(*value.item)->width == 230,
+          "Loader removed the child's width binding");
+    value.width = 230;
+    value.ensure_polished();
+    check(*value.implicit_width == 210,
+          "same-value Loader width was not treated as explicit");
+    content_width = 240;
+    check(*value.width == 230 && *(*value.item)->width == 240,
+          "same-value Loader width prematurely removed the child binding");
+    value.height = 120;
+    check(*(*value.item)->width == 230 && *(*value.item)->height == 120 &&
+              *value.implicit_width == 210 && *value.implicit_height == 70,
+          "explicit Loader axes did not control child geometry independently");
+    content_width = 250;
+    check(*(*value.item)->width == 230,
+          "Loader geometry failed to replace the child's width binding");
 }
 
 bool shows_color(window& target, color expected)
@@ -97,6 +132,7 @@ int main(int argc, char* argv[])
     setenv("CIRCLE_RENDERER", argv[1], 1);
 
     application app;
+    check_loader_geometry();
     SDL_Event touch{};
     touch.type = SDL_EVENT_FINGER_DOWN;
     touch.tfinger.x = 100.f / 319.f;

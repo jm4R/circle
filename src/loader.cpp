@@ -2,18 +2,66 @@
 
 namespace circle {
 
+// Keeping the default provider identifiable also detects same-value
+// assignments.
+namespace {
+class loader_size_binding : public value_provider<unit>
+{
+public:
+    loader_size_binding(value_provider_ptr<unit> source,
+                        std::function<void()> detached)
+        : source_{std::move(source)}, detached_{std::move(detached)}
+    {
+    }
+    ~loader_size_binding() override { detached_(); }
+    void set_updating_callback(std::function<void()> callback) override
+    {
+        source_->set_updating_callback(std::move(callback));
+    }
+    void set_updated_callback(std::function<void()> callback) override
+    {
+        source_->set_updated_callback(std::move(callback));
+    }
+    void set_before_invalid_callback(std::function<void()> callback) override
+    {
+        source_->set_before_invalid_callback(std::move(callback));
+    }
+    unit get() override { return source_->get(); }
+
+private:
+    value_provider_ptr<unit> source_;
+    std::function<void()> detached_;
+};
+} // namespace
+
 loader::loader()
 {
+    width =
+        std::make_unique<loader_size_binding>(BIND_EQ(implicit_width), [this] {
+            if (!destroying_)
+            {
+                width_explicit_ = true;
+                set_polish_needed();
+            }
+        });
+    height =
+        std::make_unique<loader_size_binding>(BIND_EQ(implicit_height), [this] {
+            if (!destroying_)
+            {
+                height_explicit_ = true;
+                set_polish_needed();
+            }
+        });
+    width.value_changed() += [this] { update_size(true); };
+    height.value_changed() += [this] { update_size(true); };
     active.value_changed() += [this] { reload(); };
     source_component.value_changed() += [this] {
         source_destroyed_.disconnect();
         auto source = *source_component;
         if (source)
         {
-            source_destroyed_ =
-                source.before_destroyed().connect([this] {
-                    set_polish_needed();
-                });
+            source_destroyed_ = source.before_destroyed().connect(
+                [this] { set_polish_needed(); });
         }
         reload();
     };
@@ -25,7 +73,12 @@ loader::loader()
     };
 }
 
-loader::~loader() = default;
+loader::~loader()
+{
+    destroying_ = true;
+    width.detach();
+    height.detach();
+}
 
 void loader::reload()
 {
@@ -68,6 +121,10 @@ void loader::polish()
     {
         reload();
     }
+    else
+    {
+        update_size();
+    }
 }
 
 void loader::instantiate()
@@ -100,28 +157,85 @@ void loader::instantiate()
         status_ = error;
         return;
     }
-    implicit_width = *next->width;
-    implicit_height = *next->height;
-    next->width = BIND_EQ(width);
-    next->height = BIND_EQ(height);
     auto self = circle::item::tracking_from(this);
-    next->implicit_width.value_changed() += [self](unit value) mutable {
-        if (self)
+    auto child = circle::item::tracking_from(next.get());
+    auto size_changed = [self, child]() mutable {
+        if (self && child && self->item_owner_.get() == child.get())
         {
-            self->implicit_width = value;
+            self->update_size();
         }
     };
-    next->implicit_height.value_changed() += [self](unit value) mutable {
-        if (self)
-        {
-            self->implicit_height = value;
-        }
-    };
-    add(circle::item::tracking_from(next.get()));
+    next->width.value_changed() += size_changed;
+    next->height.value_changed() += size_changed;
+    next->implicit_width.value_changed() += size_changed;
+    next->implicit_height.value_changed() += size_changed;
+    add(child);
+    if (!self || source != *source_component || !active)
+    {
+        return;
+    }
     item_owner_ = std::move(next);
-    item_ = circle::item::tracking_from(item_owner_.get());
+    update_size(true);
+    if (!self || !child || item_owner_.get() != child.get())
+    {
+        return;
+    }
+    item_ = child;
+    if (!self || !child || item_owner_.get() != child.get())
+    {
+        return;
+    }
     progress_ = 1;
     status_ = ready;
     loaded();
+}
+
+void loader::update_size(bool loader_geometry_changed)
+{
+    if (!item_owner_)
+    {
+        return;
+    }
+    if (updating_size_)
+    {
+        geometry_update_pending_ |= loader_geometry_changed;
+        return;
+    }
+    auto self = circle::item::tracking_from(this);
+    auto child = circle::item::tracking_from(item_owner_.get());
+    updating_size_ = true;
+    auto still_current = [&] {
+        return self && child && self->item_owner_.get() == child.get();
+    };
+    if (loader_geometry_changed && width_explicit_)
+    {
+        child->width = *width;
+    }
+    if (still_current() && loader_geometry_changed && height_explicit_)
+    {
+        child->height = *height;
+    }
+    if (still_current())
+    {
+        implicit_width =
+            width_explicit_ ? *child->implicit_width : *child->width;
+    }
+    if (still_current())
+    {
+        implicit_height =
+            height_explicit_ ? *child->implicit_height : *child->height;
+    }
+    if (self)
+    {
+        self->updating_size_ = false;
+        if (std::exchange(self->geometry_update_pending_, false))
+        {
+            self->update_size(true);
+        }
+        else if (!still_current())
+        {
+            self->set_polish_needed();
+        }
+    }
 }
 } // namespace circle
