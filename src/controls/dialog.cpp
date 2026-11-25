@@ -100,7 +100,7 @@ void dialog::dismiss()
 void dialog::done(int value)
 {
     result = value;
-    popup::close();
+    auto self = item::tracking_from(this);
     if (value == accepted_result)
     {
         accepted();
@@ -108,6 +108,10 @@ void dialog::done(int value)
     else if (value == rejected_result)
     {
         rejected();
+    }
+    if (self)
+    {
+        popup::close();
     }
 }
 

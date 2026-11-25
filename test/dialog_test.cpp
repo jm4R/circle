@@ -1,6 +1,9 @@
 #include <catch2/catch.hpp>
 #include <circle/controls/dialog.hpp>
 
+#include <string>
+#include <vector>
+
 using namespace circle;
 
 TEST_CASE("Dialog exposes standard buttons and Qt result defaults")
@@ -44,6 +47,29 @@ TEST_CASE("Dialog standard button roles publish results and signals")
     REQUIRE(value.result == 42);
     REQUIRE(accepts == 1);
     REQUIRE(rejects == 1);
+}
+
+TEST_CASE("Dialog emits accepted or rejected while open and before closed")
+{
+    dialog value;
+    value.standard_buttons = dialog::ok | dialog::cancel;
+    std::vector<std::string> events;
+    value.accepted += [&] {
+        events.push_back(std::string("accepted:") +
+                         (value.opened ? "open" : "shut"));
+    };
+    value.rejected += [&] {
+        events.push_back(std::string("rejected:") +
+                         (value.opened ? "open" : "shut"));
+    };
+    value.closed += [&] { events.push_back("closed"); };
+    value.open();
+    value.standard_button(dialog::ok)->clicked();
+    value.open();
+    value.reject();
+    REQUIRE(events == std::vector<std::string>{"accepted:open", "closed",
+                                               "rejected:open", "closed"});
+    REQUIRE_FALSE(value.opened);
 }
 
 TEST_CASE("Dialog replaces its button box without retaining old actions")
