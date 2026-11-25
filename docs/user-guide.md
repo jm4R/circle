@@ -707,7 +707,8 @@ have active focus.
 
 Button-family text supports Qt mnemonics: `"&Save"` displays "Save" with the
 "S" underlined and Alt+S focuses (with the shortcut reason) and activates the
-button; `"&&"` is a literal ampersand. When several visible, enabled items share
+button; `"&&"` is a literal ampersand and a trailing `&` is dropped. Any
+printable character can be a mnemonic (`"A & B"` uses Alt+Space). When several visible, enabled items share
 a mnemonic, Alt+key cycles focus between them without activating. Inside an
 open menu, the plain letter triggers the item. Mnemonics are searched inside the
 open popup that has focus, otherwise in the scene content.

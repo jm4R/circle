@@ -22,9 +22,9 @@ struct mnemonic_text
 
 mnemonic_text parse_mnemonic(const std::string& text);
 
-// Case-insensitive key for a mnemonic character or a pressed key: ASCII
-// letters in lower case, digits, and other letters (as in Qt's
-// QKeySequence::mnemonic) in upper case; 0 for anything else.
+// Case-insensitive key for a mnemonic character or a pressed key: printable
+// ASCII with letters in lower case, and other printable characters (as in
+// Qt's QKeySequence::mnemonic) in upper case; 0 for anything else.
 std::uint32_t mnemonic_key_of(std::uint32_t code_point);
 
 } // namespace circle::detail

@@ -15,6 +15,7 @@
 
 #include <catch2/catch.hpp>
 
+#include <string>
 #include <vector>
 
 using namespace circle;
@@ -333,6 +334,47 @@ TEST_CASE("Alt mnemonics accept non-ASCII letters like Qt")
     view.send_key_event(other);
     REQUIRE_FALSE(other.accepted);
     REQUIRE(turtles == 1);
+}
+
+TEST_CASE("Mnemonic markup handles ampersand runs, a trailing ampersand and "
+          "non-alphanumeric characters like Qt")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    std::vector<std::string> activated;
+    const auto add_button = [&](const std::string& text) {
+        auto result = view.content_item->add<button>();
+        result->text = text;
+        result->clicked += [&activated, text] { activated.push_back(text); };
+        return result;
+    };
+    add_button("trail&");
+    add_button("a&&&b");
+    add_button("&&&&");
+    add_button("A & B");
+    add_button("a&-b");
+    add_button("&&x");
+    const auto press_alt = [&](std::uint32_t key) {
+        key_event ev{static_cast<key_code>(key)};
+        ev.modifiers = key_modifiers::left_alt;
+        view.send_key_event(ev);
+        return ev.accepted;
+    };
+
+    const auto tree = view.accessibility_tree();
+    REQUIRE(tree.children[0].name == "trail");
+    REQUIRE(tree.children[1].name == "a&&b");
+    REQUIRE(tree.children[2].name == "&&&");
+    REQUIRE(tree.children[3].name == "A  B");
+    REQUIRE(tree.children[4].name == "a-b");
+    REQUIRE(tree.children[5].name == "&x");
+
+    REQUIRE(press_alt(' '));
+    REQUIRE(press_alt('-'));
+    REQUIRE(press_alt('b'));
+    REQUIRE_FALSE(press_alt('x'));
+    REQUIRE_FALSE(press_alt('t'));
+    REQUIRE(activated == std::vector<std::string>{"A & B", "a&-b", "a&&&b"});
 }
 
 TEST_CASE("Alt mnemonics activate unique matches and cycle ambiguous ones")

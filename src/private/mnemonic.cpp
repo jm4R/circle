@@ -8,33 +8,47 @@ namespace circle::detail {
 
 mnemonic_text parse_mnemonic(const std::string& text)
 {
+    // The display follows Qt Quick's mnemonic label: an ampersand is shown
+    // when another one follows it and dropped otherwise, so "a&&&b" shows
+    // "a&&b" and a trailing ampersand disappears. The key follows
+    // QKeySequence::mnemonic, which skips "&&" pairs.
     mnemonic_text result;
     result.display.reserve(text.size());
     for (std::size_t offset = 0; offset < text.size();)
     {
-        if (text[offset] != '&' || offset + 1 >= text.size())
+        const bool marker = text[offset] == '&' && (offset + 1 == text.size() ||
+                                                    text[offset + 1] != '&');
+        if (!marker)
         {
             const auto next = utf8::next_codepoint(text, offset);
             result.display.append(text, offset, next - offset);
             offset = next;
             continue;
         }
-        if (text[offset + 1] == '&')
-        {
-            result.display.push_back('&');
-            offset += 2;
-            continue;
-        }
         const auto start = offset + 1;
-        const auto next = utf8::next_codepoint(text, start);
-        if (result.underline_start == mnemonic_text::none)
+        if (start < text.size() &&
+            result.underline_start == mnemonic_text::none &&
+            (offset == 0 || text[offset - 1] != '&'))
         {
             result.underline_start = result.display.size();
-            result.underline_end = result.underline_start + (next - start);
-            result.key = mnemonic_key_of(utf8::decode_codepoint(text, start));
+            result.underline_end = result.underline_start +
+                                   (utf8::next_codepoint(text, start) - start);
         }
-        result.display.append(text, start, next - start);
-        offset = next;
+        offset = start;
+    }
+    for (std::size_t offset = 0; offset + 1 < text.size(); ++offset)
+    {
+        if (text[offset] != '&')
+        {
+            continue;
+        }
+        if (text[offset + 1] == '&')
+        {
+            ++offset;
+            continue;
+        }
+        result.key = mnemonic_key_of(utf8::decode_codepoint(text, offset + 1));
+        break;
     }
     return result;
 }
@@ -45,8 +59,7 @@ std::uint32_t mnemonic_key_of(std::uint32_t code_point)
     {
         return code_point - 'A' + 'a';
     }
-    if ((code_point >= 'a' && code_point <= 'z') ||
-        (code_point >= '0' && code_point <= '9'))
+    if (code_point >= ' ' && code_point <= '~')
     {
         return code_point;
     }
