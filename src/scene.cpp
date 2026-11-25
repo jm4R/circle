@@ -1037,7 +1037,8 @@ bool scene::request_exclusive(pointer_route& route, pointer_handler& candidate)
     }
     if (current)
     {
-        const bool same_type = typeid(*current.get()) == typeid(candidate);
+        const auto* incumbent = current.get();
+        const bool same_type = typeid(*incumbent) == typeid(candidate);
         const auto take =
             same_type
                 ? pointer_handler::can_take_over_from_handlers_of_same_type

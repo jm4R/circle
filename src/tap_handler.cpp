@@ -3,7 +3,6 @@
 #include <circle/scene.hpp>
 #include <circle/timer.hpp>
 
-
 #include <algorithm>
 #include <cmath>
 
@@ -27,29 +26,37 @@ tap_handler::~tap_handler() = default;
 bool tap_handler::accepts_press(const event& ev) const
 {
     if (ev.pointer.type != pointer_event_type::press)
+    {
         return false;
+    }
 
     const auto button_mask = ev.pointer.buttons;
-    if ((*accepted_buttons & button_mask) == mouse_buttons::none)
+    if (ev.pointer.device != pointer_device_type::touch &&
+        *accepted_buttons != mouse_buttons::none &&
+        (*accepted_buttons & button_mask) == mouse_buttons::none)
+    {
         return false;
+    }
 
     if (*accepted_modifiers == any_modifier)
+    {
         return true;
+    }
     const auto modifiers = ev.pointer.modifiers;
     return modifiers == *accepted_modifiers;
 }
 
 bool tap_handler::inside_bounds(const handler_point& value) const
 {
-    return parent &&
-           parent->contains_point(value.scene_position.x,
-                                  value.scene_position.y);
+    return parent && parent->contains_point(value.scene_position.x,
+                                            value.scene_position.y);
 }
 
-bool tap_handler::exceeds_drag_threshold(
-    const handler_point& value) const
+bool tap_handler::exceeds_drag_threshold(const handler_point& value) const
 {
-    return distance(value.scene_position, press_scene_) >
+    const circle::point delta{value.scene_position.x - press_scene_.x,
+                              value.scene_position.y - press_scene_.y};
+    return std::max(std::abs(delta.x), std::abs(delta.y)) >
            std::max(0, *drag_threshold);
 }
 
@@ -95,12 +102,15 @@ void tap_handler::finish_press(const event& ev)
     update_held_time();
 
     bool valid = *pressed_ && !long_press_emitted_;
-    if (*long_press_threshold > 0 &&
-        *time_held >= *long_press_threshold)
+    if (*long_press_threshold > 0 && *time_held >= *long_press_threshold)
+    {
         valid = false;
+    }
     if (*gesture_policy == gesture_policy_t::release_within_bounds &&
         !inside_bounds(release_point))
+    {
         valid = false;
+    }
 
     stop_long_press_timer();
     pressed_ = false;
@@ -109,8 +119,7 @@ void tap_handler::finish_press(const event& ev)
     {
         const auto now = std::chrono::steady_clock::now();
         const bool continues_sequence =
-            last_tap_time_ !=
-                std::chrono::steady_clock::time_point{} &&
+            last_tap_time_ != std::chrono::steady_clock::time_point{} &&
             now - last_tap_time_ <= multi_tap_interval &&
             pressed_button_ == last_tap_button_ &&
             distance(release_point.scene_position, last_tap_scene_) <=
@@ -124,9 +133,13 @@ void tap_handler::finish_press(const event& ev)
 
         tapped(release_point, pressed_button_);
         if (new_count == 1)
+        {
             single_tapped(release_point, pressed_button_);
+        }
         else if (new_count == 2)
+        {
             double_tapped(release_point, pressed_button_);
+        }
     }
 
     time_held_ = -1.0f;
@@ -138,15 +151,20 @@ void tap_handler::start_long_press_timer()
     stop_long_press_timer();
     auto* owner_scene = parent ? parent->scene() : nullptr;
     if (*long_press_threshold <= 0 || !owner_scene)
+    {
         return;
+    }
 
     if (!long_press_timer_)
     {
-        long_press_timer_ = std::make_unique<timer>(owner_scene->runtime_service());
+        long_press_timer_ =
+            std::make_unique<timer>(owner_scene->runtime_service());
         long_press_timer_->repeat = false;
         long_press_timer_->triggered.connect([this] {
             if (!pressed_)
+            {
                 return;
+            }
             update_held_time();
             long_press_emitted_ = true;
             long_pressed();
@@ -154,8 +172,7 @@ void tap_handler::start_long_press_timer()
     }
 
     const auto milliseconds =
-        std::max(1U, static_cast<unsigned>(
-                         *long_press_threshold * 1000.0f));
+        std::max(1U, static_cast<unsigned>(*long_press_threshold * 1000.0f));
     long_press_timer_->interval = milliseconds;
     long_press_timer_->restart();
 }
@@ -163,7 +180,9 @@ void tap_handler::start_long_press_timer()
 void tap_handler::stop_long_press_timer()
 {
     if (long_press_timer_ && long_press_timer_->running)
+    {
         long_press_timer_->stop();
+    }
 }
 
 void tap_handler::reset_point()
@@ -172,14 +191,16 @@ void tap_handler::reset_point()
     pressed_button_ = mouse_button::none;
 }
 
-pointer_handler::event_result tap_handler::handle_pointer_event(
-    const event& ev, const handler_point&)
+pointer_handler::event_result
+    tap_handler::handle_pointer_event(const event& ev, const handler_point&)
 {
     switch (ev.pointer.type)
     {
     case pointer_event_type::press:
         if (!accepts_press(ev))
+        {
             return event_result::ignore;
+        }
         begin_press(ev);
         return *gesture_policy == gesture_policy_t::drag_threshold
                    ? event_result::grab_passive
@@ -188,7 +209,9 @@ pointer_handler::event_result tap_handler::handle_pointer_event(
     case pointer_event_type::move:
     {
         if (!pressed_)
+        {
             return event_result::release;
+        }
 
         const auto current = make_point(ev, press_scene_);
         point_ = current;

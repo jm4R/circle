@@ -87,7 +87,9 @@ bool drag_handler::accepts_press(const event& ev) const
     }
 
     const auto button_mask = ev.pointer.buttons;
-    if ((*accepted_buttons & button_mask) == mouse_buttons::none)
+    if (ev.pointer.device != pointer_device_type::touch &&
+        *accepted_buttons != mouse_buttons::none &&
+        (*accepted_buttons & button_mask) == mouse_buttons::none)
     {
         return false;
     }

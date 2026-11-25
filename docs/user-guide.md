@@ -617,7 +617,11 @@ so a subsequent frame can transfer hover correctly after release.
 
 Pointer handlers are non-visual scoped objects. Their parent fixes the input
 scope; target is independently writable. TapHandler supports passive/exclusive
-gesture policies and long/multiple taps. DragHandler crosses a threshold before
+gesture policies and long/multiple taps. Its drag threshold compares each scene
+component independently, so an 8-by-8 move remains a tap at threshold 10.
+For both TapHandler and DragHandler, accepted_buttons filters mouse/pen input;
+mouse_buttons::none makes button state irrelevant, and touch points bypass that
+filter. DragHandler crosses a threshold before
 taking an exclusive grab; as in Qt Quick its translation counts from the press,
 so the target catches up with the pointer on activation. An enabled component
 must exceed drag_threshold; a dominant movement along a disabled axis keeps the

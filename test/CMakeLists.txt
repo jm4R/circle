@@ -58,6 +58,7 @@ add_executable(circle-test
     password_field_test.cpp
     pointer_handler_window_test.cpp
     handler_item_takeover_test.cpp
+    handler_filters_test.cpp
     popup_test.cpp
     popup_window_test.cpp
     progress_bar_window_test.cpp
