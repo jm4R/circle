@@ -244,3 +244,46 @@ TEST_CASE("Right-to-left text aligns right unless alignment is assigned")
     field->text = "مرحبا";
     REQUIRE(*field->effective_horizontal_alignment == text_input::align_right);
 }
+
+TEST_CASE("Text direction skips the byte order mark and honours bidi marks")
+{
+    // Like QTextEngine's first strong character: U+FEFF and the ornate
+    // parentheses are neutral, U+200E and U+200F are strong marks.
+    runtime host_runtime;
+    text label;
+    label.width = 300;
+    const std::pair<const char*, text::horizontal_alignment_t> cases[] = {
+        {"\xef\xbb\xbf"
+         "1",
+         text::align_left},
+        {"\xef\xbb\xbf"
+         "abc",
+         text::align_left},
+        {"\xef\xbb\xbf\xd7\xa9\xd7\x9c", text::align_right},
+        {"\xe2\x80\x8f"
+         "1",
+         text::align_right},
+        {"\xe2\x80\x8e\xd7\xa9", text::align_left},
+        {"\xef\xb4\xbe"
+         "1",
+         text::align_left},
+        {"\xef\xbb\xbc"
+         "1",
+         text::align_right},
+    };
+    for (const auto& [value, alignment] : cases)
+    {
+        label.text = value;
+        CAPTURE(value);
+        REQUIRE(*label.effective_horizontal_alignment == alignment);
+    }
+
+    scene view{400, 200};
+    auto editor = view.content_item->add<text_edit>();
+    editor->width = 300;
+    editor->height = 100;
+    editor->text = "\xef\xbb\xbf"
+                   "1\n00:00:01,000 --> 00:00:02,000";
+    REQUIRE(*editor->effective_horizontal_alignment == text_edit::align_left);
+    REQUIRE(editor->position_to_rectangle(0).x < 10);
+}

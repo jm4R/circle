@@ -86,22 +86,37 @@ code_points decode(std::string_view text)
     return result;
 }
 
+constexpr SkUnichar left_to_right_mark = 0x200e;
+constexpr SkUnichar right_to_left_mark = 0x200f;
+constexpr SkUnichar byte_order_mark = 0xfeff;
+
+// Neutral characters inside the right-to-left blocks: the ornate parentheses
+// and the zero width no-break space (byte order mark).
+bool is_neutral_in_right_to_left_block(SkUnichar value)
+{
+    return value == 0xfd3e || value == 0xfd3f || value == byte_order_mark;
+}
+
 bool in_right_to_left_block(SkUnichar value)
 {
-    return (value >= 0x0590 && value <= 0x08ff) ||
-           (value >= 0xfb1d && value <= 0xfdff) ||
-           (value >= 0xfe70 && value <= 0xfeff) ||
-           (value >= 0x10800 && value <= 0x10fff) ||
-           (value >= 0x1e800 && value <= 0x1efff);
+    const bool block = (value >= 0x0590 && value <= 0x08ff) ||
+                       (value >= 0xfb1d && value <= 0xfdff) ||
+                       (value >= 0xfe70 && value <= 0xfeff) ||
+                       (value >= 0x10800 && value <= 0x10fff) ||
+                       (value >= 0x1e800 && value <= 0x1efff);
+    return (block && !is_neutral_in_right_to_left_block(value)) ||
+           value == right_to_left_mark;
 }
 
 bool is_strong_left_to_right(SkUnichar value)
 {
-    if ((value >= 'A' && value <= 'Z') || (value >= 'a' && value <= 'z'))
+    if ((value >= 'A' && value <= 'Z') || (value >= 'a' && value <= 'z') ||
+        value == left_to_right_mark)
     {
         return true;
     }
-    if (value < 0xc0 || value == 0xd7 || value == 0xf7)
+    if (value < 0xc0 || value == 0xd7 || value == 0xf7 ||
+        is_neutral_in_right_to_left_block(value))
     {
         return false;
     }
