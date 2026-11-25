@@ -13,7 +13,8 @@ struct layout_axis_cell
 };
 
 inline void allocate_layout_axis(std::vector<layout_axis_cell>& cells,
-                                 double available)
+                                 double available,
+                                 bool equal_default_growth = false)
 {
     if (cells.empty())
     {
@@ -65,7 +66,8 @@ inline void allocate_layout_axis(std::vector<layout_axis_cell>& cells,
         }
         if (stretches == 0)
         {
-            weights[i] = cell.extent > 0 ? cell.extent : 1;
+            weights[i] =
+                !equal_default_growth && cell.extent > 0 ? cell.extent : 1;
         }
         else if (cell.stretch == stretches)
         {

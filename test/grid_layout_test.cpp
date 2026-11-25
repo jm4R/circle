@@ -83,12 +83,12 @@ TEST_CASE("GridLayout reacts to attached size hints and explicit cells")
     child->implicit_width = 20;
     child->implicit_height = 10;
     grid.polish_tree();
-    REQUIRE(*grid.implicit_width == Approx(25));
-    REQUIRE(*grid.implicit_height == Approx(15));
+    REQUIRE(*grid.implicit_width == Approx(20));
+    REQUIRE(*grid.implicit_height == Approx(10));
     child->layout().preferred_width = 50;
     child->layout().margins = 3;
     grid.polish_tree();
-    REQUIRE(*grid.implicit_width == Approx(61));
+    REQUIRE(*grid.implicit_width == Approx(56));
     REQUIRE(*child->width == Approx(50));
 }
 

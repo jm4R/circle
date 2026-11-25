@@ -17,13 +17,51 @@ struct track
 {
     unit minimum{}, preferred{}, maximum{unbounded}, size{};
     int stretch{-1};
-    bool fill{}, maximum_measured{};
+    bool fill{}, maximum_measured{}, has_item_start{};
 };
 struct cell
 {
     item_ptr child;
     int row{}, column{}, rows{1}, columns{1};
 };
+
+struct span_requirement
+{
+    int start{}, count{}, order{};
+    unit minimum{}, preferred{}, maximum{};
+    int stretch{};
+};
+
+int compact_axis(std::vector<cell>& cells, int count, bool vertical)
+{
+    std::vector<std::vector<std::size_t>> coverage(count);
+    for (std::size_t i = 0; i < cells.size(); ++i)
+    {
+        const auto& value = cells[i];
+        const int start = vertical ? value.row : value.column;
+        const int span = vertical ? value.rows : value.columns;
+        for (int index = start; index < start + span; ++index)
+        {
+            coverage[index].push_back(i);
+        }
+    }
+    std::vector<int> prefix(count + 1);
+    for (int index = 0; index < count; ++index)
+    {
+        const bool active =
+            !coverage[index].empty() &&
+            (index == 0 || coverage[index] != coverage[index - 1]);
+        prefix[index + 1] = prefix[index] + (active ? 1 : 0);
+    }
+    for (auto& value : cells)
+    {
+        auto& start = vertical ? value.row : value.column;
+        auto& span = vertical ? value.rows : value.columns;
+        span = prefix[start + span] - prefix[start];
+        start = prefix[start];
+    }
+    return prefix.back();
+}
 
 void normalize_uniform_tracks(std::vector<track>& tracks)
 {
@@ -92,45 +130,156 @@ unit sum(const std::vector<track>& tracks, bool preferred, unit spacing)
     return result;
 }
 
-void measure(std::vector<track>& tracks, int start, int span, unit minimum,
-             unit preferred, unit maximum, bool fill, int stretch, unit spacing)
+void measure(std::vector<track>& tracks, std::vector<span_requirement>& spans,
+             int start, int span, unit minimum, unit preferred, unit maximum,
+             bool fill, int stretch, int order)
 {
     minimum = std::max(0.f, minimum);
     maximum = maximum < 0 ? unbounded : std::max(minimum, maximum);
     preferred = std::clamp(preferred, minimum, maximum);
     if (!fill)
     {
-        minimum = preferred;
+        minimum = maximum = preferred;
     }
-    unit total_min = spacing * (span - 1);
-    unit total_preferred = total_min;
-    for (int i = start; i < start + span; ++i)
+    tracks[start].has_item_start = true;
+    for (int index = start; index < start + span; ++index)
     {
-        total_min += tracks[i].minimum;
-        total_preferred += tracks[i].preferred;
+        tracks[index].fill |= fill;
     }
-    for (int i = start; i < start + span; ++i)
+    if (span > 1)
     {
-        auto& value = tracks[i];
-        value.minimum += std::max(0.f, minimum - total_min) / span;
-        value.preferred += std::max(0.f, preferred - total_preferred) / span;
-        value.preferred = std::max(value.minimum, value.preferred);
-        value.fill |= fill;
-        if (stretch > 0)
+        spans.push_back(
+            {start, span, order, minimum, preferred, maximum, stretch});
+        return;
+    }
+    auto& value = tracks[start];
+    value.minimum = std::max(value.minimum, minimum);
+    if (stretch > 0)
+    {
+        value.stretch = std::max(value.stretch, stretch);
+    }
+    value.maximum =
+        value.maximum_measured ? std::max(value.maximum, maximum) : maximum;
+    value.maximum_measured = true;
+    value.maximum = std::max(value.minimum, value.maximum);
+    value.preferred = std::clamp(std::max(value.preferred, preferred),
+                                 value.minimum, value.maximum);
+}
+
+std::vector<unit> span_sizes(std::vector<detail::layout_axis_cell> cells,
+                             unit requested, unit spacing,
+                             bool equal_default_growth)
+{
+    const auto gaps = spacing * (cells.size() - 1);
+    detail::allocate_layout_axis(cells, requested - gaps, equal_default_growth);
+    double total = gaps;
+    for (const auto& value : cells)
+    {
+        total += value.extent;
+    }
+    std::vector<unit> result;
+    double cursor = 0;
+    for (std::size_t i = 0; i < cells.size(); ++i)
+    {
+        const auto position = std::round(cursor);
+        cursor += cells[i].extent + spacing;
+        const auto end =
+            i + 1 < cells.size() ? std::round(cursor) - spacing : total;
+        result.push_back(static_cast<unit>(
+            std::max(cells[i].minimum, std::round(end - position))));
+    }
+    return result;
+}
+
+void measure_spans(std::vector<track>& tracks,
+                   std::vector<span_requirement>& spans, unit spacing)
+{
+    std::stable_sort(spans.begin(), spans.end(),
+                     [](const auto& a, const auto& b) {
+                         if (a.start != b.start)
+                         {
+                             return a.start < b.start;
+                         }
+                         if (a.count != b.count)
+                         {
+                             return a.count < b.count;
+                         }
+                         return a.order < b.order;
+                     });
+    // Qt uses equal default growth when a track has no item starting there.
+    const bool equal_default_growth =
+        std::any_of(tracks.begin(), tracks.end(),
+                    [](const auto& value) { return !value.has_item_start; });
+    for (std::size_t index = 0; index < spans.size();)
+    {
+        auto requirement = spans[index++];
+        while (index < spans.size() &&
+               spans[index].start == requirement.start &&
+               spans[index].count == requirement.count)
         {
-            value.stretch = std::max(value.stretch, stretch);
+            const auto& next = spans[index++];
+            requirement.minimum = std::max(requirement.minimum, next.minimum);
+            requirement.preferred =
+                std::max(requirement.preferred, next.preferred);
+            requirement.maximum = std::max(requirement.maximum, next.maximum);
+            requirement.stretch = next.stretch;
         }
-        if (span == 1)
+        requirement.preferred = std::clamp(
+            requirement.preferred, requirement.minimum, requirement.maximum);
+        std::vector<detail::layout_axis_cell> cells;
+        unit minimum = spacing * (requirement.count - 1);
+        unit preferred = minimum, maximum = minimum;
+        for (int offset = 0; offset < requirement.count; ++offset)
         {
-            const auto child_maximum = fill ? maximum : preferred;
-            value.maximum = value.maximum_measured
-                                ? std::max(value.maximum, child_maximum)
-                                : child_maximum;
-            value.maximum_measured = true;
+            const auto& value = tracks[requirement.start + offset];
+            cells.push_back({value.minimum, value.preferred, value.maximum, 0,
+                             value.stretch});
+            minimum += value.minimum;
+            preferred += value.preferred;
+            maximum = std::min(unbounded, maximum + value.maximum);
         }
-        value.maximum = std::max(value.minimum, value.maximum);
-        value.preferred =
-            std::clamp(value.preferred, value.minimum, value.maximum);
+        std::vector<unit> minimum_sizes, preferred_sizes, maximum_sizes;
+        if (requirement.minimum > minimum)
+        {
+            minimum_sizes = span_sizes(cells, requirement.minimum, spacing,
+                                       equal_default_growth);
+        }
+        if (requirement.preferred > preferred)
+        {
+            preferred_sizes = span_sizes(cells, requirement.preferred, spacing,
+                                         equal_default_growth);
+        }
+        if (requirement.maximum < maximum)
+        {
+            maximum_sizes = span_sizes(cells, requirement.maximum, spacing,
+                                       equal_default_growth);
+        }
+        for (int offset = 0; offset < requirement.count; ++offset)
+        {
+            auto& value = tracks[requirement.start + offset];
+            if (!minimum_sizes.empty())
+            {
+                value.minimum = std::max(value.minimum, minimum_sizes[offset]);
+            }
+            if (!maximum_sizes.empty())
+            {
+                value.maximum =
+                    value.maximum_measured
+                        ? std::max(value.maximum, maximum_sizes[offset])
+                        : maximum_sizes[offset];
+                value.maximum_measured = true;
+            }
+            value.maximum = std::max(value.minimum, value.maximum);
+            const auto wanted =
+                preferred_sizes.empty()
+                    ? value.preferred
+                    : std::max(value.preferred, preferred_sizes[offset]);
+            value.preferred = std::clamp(wanted, value.minimum, value.maximum);
+            if (requirement.stretch > 0)
+            {
+                value.stretch = std::max(value.stretch, requirement.stretch);
+            }
+        }
     }
 }
 
@@ -157,7 +306,10 @@ void distribute(std::vector<track>& tracks, unit available, unit spacing,
                          value.stretch});
     }
     const auto gaps = tracks.empty() ? unit{0} : spacing * (tracks.size() - 1);
-    detail::allocate_layout_axis(cells, available - gaps);
+    detail::allocate_layout_axis(
+        cells, available - gaps,
+        std::any_of(tracks.begin(), tracks.end(),
+                    [](const auto& value) { return !value.has_item_start; }));
     for (std::size_t i = 0; i < tracks.size(); ++i)
     {
         tracks[i].size = static_cast<unit>(cells[i].extent);
@@ -353,13 +505,20 @@ void grid_layout::polish()
         row_count = std::max(row_count, cell.row + cell.rows);
         column_count = std::max(column_count, cell.column + cell.columns);
     }
-    std::vector<track> horizontal_tracks(column_count),
-        vertical_tracks(row_count);
     const auto valid = [&](const cell& cell) {
         return cell.row >= 0 && cell.column >= 0 &&
                cell.row + cell.rows <= row_count &&
                cell.column + cell.columns <= column_count;
     };
+    cells.erase(
+        std::remove_if(cells.begin(), cells.end(),
+                       [&](const auto& value) { return !valid(value); }),
+        cells.end());
+    column_count = compact_axis(cells, column_count, false);
+    row_count = compact_axis(cells, row_count, true);
+    std::vector<track> horizontal_tracks(column_count),
+        vertical_tracks(row_count);
+    std::vector<span_requirement> horizontal_spans, vertical_spans;
     const unit hspacing = std::max(0.f, *column_spacing),
                vspacing = std::max(0.f, *row_spacing);
     for (const auto& cell : cells)
@@ -373,7 +532,7 @@ void grid_layout::polish()
             hints.effective_left_margin() + hints.effective_right_margin();
         const auto vm =
             hints.effective_top_margin() + hints.effective_bottom_margin();
-        measure(horizontal_tracks, cell.column, cell.columns,
+        measure(horizontal_tracks, horizontal_spans, cell.column, cell.columns,
                 std::max(0.f, hints.effective_minimum_width()) + hm,
                 (*hints.preferred_width < 0 ? *cell.child->implicit_width
                                             : *hints.preferred_width) +
@@ -381,8 +540,8 @@ void grid_layout::polish()
                 hints.effective_maximum_width() < 0
                     ? -1.f
                     : hints.effective_maximum_width() + hm,
-                *hints.fill_width, *hints.horizontal_stretch_factor, hspacing);
-        measure(vertical_tracks, cell.row, cell.rows,
+                *hints.fill_width, *hints.horizontal_stretch_factor, cell.row);
+        measure(vertical_tracks, vertical_spans, cell.row, cell.rows,
                 std::max(0.f, hints.effective_minimum_height()) + vm,
                 (*hints.preferred_height < 0 ? *cell.child->implicit_height
                                              : *hints.preferred_height) +
@@ -390,8 +549,11 @@ void grid_layout::polish()
                 hints.effective_maximum_height() < 0
                     ? -1.f
                     : hints.effective_maximum_height() + vm,
-                *hints.fill_height, *hints.vertical_stretch_factor, vspacing);
+                *hints.fill_height, *hints.vertical_stretch_factor,
+                cell.column);
     }
+    measure_spans(horizontal_tracks, horizontal_spans, hspacing);
+    measure_spans(vertical_tracks, vertical_spans, vspacing);
     if (uniform_cell_widths)
     {
         normalize_uniform_tracks(horizontal_tracks);

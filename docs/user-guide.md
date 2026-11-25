@@ -283,6 +283,10 @@ A grid track combines the maxima of its items; a smaller cap on one item does
 not constrain a larger item in the same track. An unbounded filling item keeps
 the track unbounded. Logical left/right alignment follows RTL while per-side
 margins retain their physical sides.
+GridLayout omits empty tracks and consecutive tracks covered by the same items.
+Logical row/column hints stay unchanged when tracks collapse after hiding an
+item. Spanning items negotiate their minimum, preferred and maximum extents
+across the remaining tracks.
 Negative size hints select defaults: zero minimum and unbounded maximum for
 ordinary items, content-derived minimum/maximum for nested layouts, and implicit
 preferred size. Explicit minimum/maximum hints override the derived layout

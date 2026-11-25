@@ -309,6 +309,13 @@ The private layout_allocation.hpp solver serves both linear layouts and grid
 tracks. A grid track takes the largest measured single-cell maximum, including
 unbounded hints, while placement still bounds each individual item. Explicit
 left/right alignment mirrors with RTL and keeps physical side margins.
+Grid measurement compacts empty and equivalent coverage tracks in local cell
+descriptors, preserving the public attached indices and spans. Single-cell hints
+are measured before spanning requirements; each span negotiates minimum,
+preferred and maximum track extents separately, with pixel rounding at that
+measurement stage. Tracks without an item starting there select equal default
+growth for span negotiation, matching Qt. Hiding or restoring items rebuilds
+this mapping through the normal deferred layout path.
 Nested layouts publish derived minimum
 bounds through attached metadata, including child margins and spacing. Filling
 children contribute their minimum; fixed children contribute their preferred
