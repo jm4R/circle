@@ -1,4 +1,5 @@
 #include <circle/controls/text_field.hpp>
+#include <circle/render_target.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 
@@ -104,4 +105,65 @@ TEST_CASE("text field follows the enabled state of its ancestors")
     panel->enabled = false;
     panel->enabled = true;
     REQUIRE(field->color == light_theme().foreground_disabled);
+}
+
+TEST_CASE("text field aligns its placeholder like the QML Basic style")
+{
+    runtime host_runtime;
+    scene view{400, 160};
+    const auto add_field = [&](unit y, unit width,
+                               text_input::h_alignment_t alignment,
+                               const std::string& placeholder) {
+        auto field = view.content_item->add<text_field>();
+        field->y = y;
+        field->width = width;
+        field->height = 40;
+        field->horizontal_alignment = alignment;
+        field->placeholder_text = placeholder;
+        return field;
+    };
+    auto right = add_field(0, 200, text_input::align_right, "Placeholder");
+    auto centered =
+        add_field(60, 200, text_input::align_hcenter, "Placeholder");
+    auto narrow = add_field(120, 60, text_input::align_right,
+                            "A much longer placeholder");
+
+    raster_target target{400, 160};
+    // First and last columns with dark ink in the rows of a field, skipping
+    // its border.
+    const auto ink = [&](unit top) {
+        int first = -1, last = -1;
+        for (int y = int(top) + 8; y < int(top) + 32; ++y)
+        {
+            const auto* row =
+                static_cast<const std::uint8_t*>(target.pixels()) +
+                y * target.row_bytes();
+            for (int x = 3; x < 400; ++x)
+            {
+                const auto* p = row + x * 4;
+                if (p[0] + p[1] + p[2] < 450 && x != 199 && x != 198 &&
+                    x != 59 && x != 58)
+                {
+                    first = first < 0 ? x : std::min(first, x);
+                    last = std::max(last, x);
+                }
+            }
+        }
+        return std::pair<int, int>{first, last};
+    };
+    REQUIRE(view.render(target) == render_result::rendered);
+    const auto [right_first, right_last] = ink(0);
+    CHECK(right_first > 100);
+    CHECK(right_last <= int(200 - *right->right_padding) + 1);
+    const auto [center_first, center_last] = ink(60);
+    CHECK(center_first > 40);
+    CHECK(std::abs((center_first + center_last) / 2 - 100) <= 6);
+    const auto [narrow_first, narrow_last] = ink(120);
+    CHECK(narrow_first <= int(*narrow->left_padding) + 3);
+    CHECK(narrow_last <= int(60 - *narrow->right_padding) + 1);
+
+    centered->force_active_focus();
+    REQUIRE(view.render(target) == render_result::rendered);
+    const auto [focused_first, focused_last] = ink(60);
+    CHECK(focused_last - focused_first <= 3);
 }
