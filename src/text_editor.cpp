@@ -35,6 +35,31 @@ std::size_t byte_offset_for_codepoint(const std::string& value, int index)
     return offset;
 }
 
+// Like QKeySequence on Linux and Windows, cursor movement has no Alt or Meta
+// variant, so Qt Quick text items leave such keys to their parents.
+bool is_navigation_with_alt_or_meta(const key_event& ev)
+{
+    if ((ev.modifiers & (key_modifiers::alt | key_modifiers::meta)) ==
+        key_modifiers::none)
+    {
+        return false;
+    }
+    switch (ev.key)
+    {
+    case key_code::left:
+    case key_code::right:
+    case key_code::up:
+    case key_code::down:
+    case key_code::home:
+    case key_code::end:
+    case key_code::page_up:
+    case key_code::page_down:
+        return true;
+    default:
+        return false;
+    }
+}
+
 } // namespace
 
 text_editor::text_editor()
@@ -90,7 +115,8 @@ text_editor::text_editor()
     redraw_on(color, selection_color, selected_text_color, cursor_visible);
 
     key_pressed.connect_own([this](key_event& ev) {
-        if (active_focus && handle_key_press(ev))
+        if (active_focus && !is_navigation_with_alt_or_meta(ev) &&
+            handle_key_press(ev))
         {
             ev.accepted = true;
         }

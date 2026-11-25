@@ -598,3 +598,24 @@ TEST_CASE("text input undo merges typing and deleting runs like Qt")
     REQUIRE(*input.text == "hello world");
     REQUIRE(*input.selected_text == "world");
 }
+
+TEST_CASE("text input leaves navigation keys with Alt or Meta to its parents")
+{
+    // Like QQuickTextInput, whose key sequences for cursor movement have no
+    // Alt or Meta variant on Linux and Windows.
+    editing_fixture fixture;
+    auto& input = *fixture.input;
+    input.text = "alpha beta gamma";
+    for (auto modifiers : {key_modifiers::left_alt, key_modifiers::left_meta,
+                           key_modifiers::left_alt | key_modifiers::left_shift})
+    {
+        for (auto key :
+             {key_code::left, key_code::right, key_code::home, key_code::end})
+        {
+            input.cursor_position = 8;
+            REQUIRE_FALSE(press_key(fixture.view, key, modifiers));
+            REQUIRE(input.cursor_position == 8);
+            REQUIRE(input.selection_start == input.selection_end);
+        }
+    }
+}

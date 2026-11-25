@@ -390,3 +390,25 @@ TEST_CASE("application key handlers run before the item's own like QML Keys")
         press_key(fixture.view, key_code::return_key, key_modifiers::shift));
     REQUIRE(edit.text == "hi\n");
 }
+
+TEST_CASE("text edit leaves navigation keys with Alt or Meta to its parents")
+{
+    // Like QQuickTextEdit, whose key sequences for cursor movement have no
+    // Alt or Meta variant on Linux and Windows.
+    editing_fixture fixture;
+    auto& edit = *fixture.edit;
+    edit.text = "one two\ntwo three\nthree four";
+    for (auto modifiers : {key_modifiers::left_alt, key_modifiers::left_meta,
+                           key_modifiers::left_alt | key_modifiers::left_shift})
+    {
+        for (auto key : {key_code::up, key_code::down, key_code::left,
+                         key_code::right, key_code::home, key_code::end,
+                         key_code::page_up, key_code::page_down})
+        {
+            edit.cursor_position = 12;
+            REQUIRE_FALSE(press_key(fixture.view, key, modifiers));
+            REQUIRE(edit.cursor_position == 12);
+            REQUIRE(edit.selection_start == edit.selection_end);
+        }
+    }
+}
