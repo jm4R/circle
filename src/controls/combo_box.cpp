@@ -355,10 +355,24 @@ void combo_box::draw(gfx::context ctx)
         ctx, 0, 0, *width, *height, palette.corner_radius,
         visual_focus && active ? 2 : palette.border_width,
         visual_focus && active ? palette.focus : palette.border);
+    // Like the text field content item of Qt's ComboBox, the text is clipped
+    // before the indicator instead of running past the control.
+    const float indicator_left = *width - palette.horizontal_padding - 4;
+    if (ctx.canvas)
+    {
+        ctx.canvas->save();
+        ctx.canvas->clipRect(SkRect::MakeLTRB(
+            0, 0, std::max(0.0f, indicator_left - palette.item_spacing),
+            *height));
+    }
     detail::draw_left_text(
         ctx, *current_text,
         active ? palette.foreground : palette.foreground_disabled,
         palette.control_font_size, palette.horizontal_padding, 0, *height);
+    if (ctx.canvas)
+    {
+        ctx.canvas->restore();
+    }
 
     if (ctx.canvas)
     {
@@ -413,9 +427,22 @@ void combo_box::draw_popup(gfx::context ctx)
                                       row_height - 2, palette.corner_radius,
                                       palette.selection);
         }
+        if (ctx.canvas)
+        {
+            ctx.canvas->save();
+            ctx.canvas->clipRect(
+                SkRect::MakeLTRB(0, y,
+                                 std::max(0.0f, *popup_target_->width -
+                                                    palette.horizontal_padding),
+                                 y + row_height));
+        }
         detail::draw_left_text(ctx, (*model)[static_cast<std::size_t>(i)],
                                palette.foreground, palette.control_font_size,
                                palette.horizontal_padding, y, row_height);
+        if (ctx.canvas)
+        {
+            ctx.canvas->restore();
+        }
     }
     detail::stroke_rounded_rect(ctx, 0, 0, *popup_target_->width,
                                 *popup_target_->height, palette.corner_radius,

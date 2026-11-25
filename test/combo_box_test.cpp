@@ -1,5 +1,6 @@
 #include <circle/controls/combo_box.hpp>
 #include <circle/controls/popup.hpp>
+#include <circle/render_target.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 
@@ -223,4 +224,42 @@ TEST_CASE("combo box opens on Space but not on Return like Qt")
     combo.key(key_code::keypad_enter);
     REQUIRE_FALSE(combo.popup_open);
     REQUIRE(combo.current_index == 1);
+}
+
+TEST_CASE("combo box clips long text before its indicator like Qt")
+{
+    runtime host_runtime;
+    scene view{300, 140};
+    auto box = view.content_item->add<combo_box>();
+    box->width = 120;
+    box->height = 32;
+    box->model = std::vector<std::string>{std::string(40, 'W')};
+    box->current_index = 0;
+
+    raster_target target{300, 140};
+    const auto background = view.theme->window_background;
+    const auto unpainted = [&](int left, int top, int right, int bottom) {
+        for (int y = top; y < bottom; ++y)
+        {
+            const auto* row =
+                static_cast<const std::uint8_t*>(target.pixels()) +
+                y * target.row_bytes();
+            for (int x = left; x < right; ++x)
+            {
+                const auto* p = row + x * 4;
+                if (p[0] != background.r || p[1] != background.g ||
+                    p[2] != background.b)
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
+    };
+    REQUIRE(view.render(target) == render_result::rendered);
+    CHECK(unpainted(124, 0, 300, 32));
+
+    box->popup_open = true;
+    REQUIRE(view.render(target) == render_result::rendered);
+    CHECK(unpainted(124, 0, 300, 140));
 }
