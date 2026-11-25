@@ -570,7 +570,10 @@ notifications and checks its lifetime before continuing motion/release work;
 a callback may unload the handler through Loader. Resetting the centroid is
 the last member access in its cleanup path for the same reason. Axis publication
 also checks the owning handler after the read-only property notification before
-emitting the delta signal: a binding may already have destroyed the axis. A touch release advances other active handlers at their
+emitting the delta signal: a binding may already have destroyed the axis.
+TapHandler fences pressed/point/time/count notifications, tap signals and
+cancellation in the same way; a long-press timer checks lifetime after publishing
+held time. Point reset is the last member access during cleanup. A touch release advances other active handlers at their
 stationary point, preserving incremental translation accumulation.
 Scene retains the latest pointer position. Visual invalidation marks hover dirty;
 a frame refreshes that path after polish. A render without visual changes leaves

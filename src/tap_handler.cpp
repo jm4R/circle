@@ -66,11 +66,24 @@ void tap_handler::begin_press(const event& ev)
     press_scene_ = {ev.pointer.position.x, ev.pointer.position.y};
     press_time_ = std::chrono::steady_clock::now();
     long_press_emitted_ = false;
+    auto self = tracking_from(this);
     pressed_ = true;
+    if (!self)
+    {
+        return;
+    }
     time_held_ = 0.0f;
-    point_ = make_point(ev, press_scene_);
-    remember_point(*point_);
-    start_long_press_timer();
+    if (!self)
+    {
+        return;
+    }
+    const auto point = make_point(ev, press_scene_);
+    remember_point(point);
+    point_ = point;
+    if (self)
+    {
+        start_long_press_timer();
+    }
 }
 
 void tap_handler::update_held_time()
@@ -87,19 +100,40 @@ void tap_handler::update_held_time()
 
 void tap_handler::cancel_gesture(const handler_point& value)
 {
+    auto self = tracking_from(this);
     stop_long_press_timer();
     pressed_ = false;
+    if (!self)
+    {
+        return;
+    }
     time_held_ = -1.0f;
+    if (!self)
+    {
+        return;
+    }
     canceled(value);
-    reset_point();
+    if (self)
+    {
+        reset_point();
+    }
 }
 
 void tap_handler::finish_press(const event& ev)
 {
+    auto self = tracking_from(this);
     const auto release_point = make_point(ev, press_scene_);
-    point_ = release_point;
     remember_point(release_point);
+    point_ = release_point;
+    if (!self)
+    {
+        return;
+    }
     update_held_time();
+    if (!self)
+    {
+        return;
+    }
 
     bool valid = *pressed_ && !long_press_emitted_;
     if (*long_press_threshold > 0 && *time_held >= *long_press_threshold)
@@ -114,6 +148,10 @@ void tap_handler::finish_press(const event& ev)
 
     stop_long_press_timer();
     pressed_ = false;
+    if (!self)
+    {
+        return;
+    }
 
     if (valid)
     {
@@ -127,11 +165,19 @@ void tap_handler::finish_press(const event& ev)
 
         const int new_count = continues_sequence ? *tap_count_ + 1 : 1;
         tap_count_ = new_count;
+        if (!self)
+        {
+            return;
+        }
         last_tap_time_ = now;
         last_tap_scene_ = release_point.scene_position;
         last_tap_button_ = pressed_button_;
 
         tapped(release_point, pressed_button_);
+        if (!self)
+        {
+            return;
+        }
         if (new_count == 1)
         {
             single_tapped(release_point, pressed_button_);
@@ -140,10 +186,17 @@ void tap_handler::finish_press(const event& ev)
         {
             double_tapped(release_point, pressed_button_);
         }
+        if (!self)
+        {
+            return;
+        }
     }
 
     time_held_ = -1.0f;
-    reset_point();
+    if (self)
+    {
+        reset_point();
+    }
 }
 
 void tap_handler::start_long_press_timer()
@@ -165,7 +218,12 @@ void tap_handler::start_long_press_timer()
             {
                 return;
             }
+            auto self = tracking_from(this);
             update_held_time();
+            if (!self)
+            {
+                return;
+            }
             long_press_emitted_ = true;
             long_pressed();
         });
@@ -187,13 +245,14 @@ void tap_handler::stop_long_press_timer()
 
 void tap_handler::reset_point()
 {
-    point_ = handler_point{};
     pressed_button_ = mouse_button::none;
+    point_ = handler_point{};
 }
 
 pointer_handler::event_result
     tap_handler::handle_pointer_event(const event& ev, const handler_point&)
 {
+    auto self = tracking_from(this);
     switch (ev.pointer.type)
     {
     case pointer_event_type::press:
@@ -202,6 +261,10 @@ pointer_handler::event_result
             return event_result::ignore;
         }
         begin_press(ev);
+        if (!self)
+        {
+            return event_result::release;
+        }
         return *gesture_policy == gesture_policy_t::drag_threshold
                    ? event_result::grab_passive
                    : event_result::grab_exclusive;
@@ -214,9 +277,17 @@ pointer_handler::event_result
         }
 
         const auto current = make_point(ev, press_scene_);
-        point_ = current;
         remember_point(current);
+        point_ = current;
+        if (!self)
+        {
+            return event_result::release;
+        }
         update_held_time();
+        if (!self)
+        {
+            return event_result::release;
+        }
 
         const bool leaves_bounds =
             (*gesture_policy == gesture_policy_t::within_bounds ||
@@ -255,10 +326,18 @@ pointer_handler::event_result
 
 void tap_handler::handle_grab_canceled(const handler_point&)
 {
+    auto self = tracking_from(this);
     stop_long_press_timer();
     pressed_ = false;
+    if (!self)
+    {
+        return;
+    }
     time_held_ = -1.0f;
-    reset_point();
+    if (self)
+    {
+        reset_point();
+    }
 }
 
 } // namespace circle
