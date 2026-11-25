@@ -16,7 +16,8 @@ unit constrained(unit value, const drag_axis& axis)
 
 } // namespace
 
-void drag_axis::set_active_value(unit value)
+void drag_axis::set_active_value(unit value,
+                                 const tracking_ptr<drag_handler>& owner)
 {
     const auto delta = value - *active_value_;
     if (delta == 0)
@@ -24,7 +25,10 @@ void drag_axis::set_active_value(unit value)
         return;
     }
     active_value_ = value;
-    active_value_changed(delta);
+    if (owner)
+    {
+        active_value_changed(delta);
+    }
 }
 
 drag_handler::drag_handler(item& parent_item) : pointer_handler{parent_item}
@@ -194,12 +198,12 @@ void drag_handler::begin_drag()
                         ? circle::point{*target_item->x, *target_item->y}
                         : circle::point{};
     snap_translation_ = {};
-    x_axis.set_active_value(0);
+    x_axis.set_active_value(0, self);
     if (!self)
     {
         return;
     }
-    y_axis.set_active_value(0);
+    y_axis.set_active_value(0, self);
     if (!self)
     {
         return;
@@ -272,12 +276,12 @@ void drag_handler::apply_drag(circle::point scene_position)
                         x_axis),
             constrained(persistent_translation->y + translation.y - previous.y,
                         y_axis)};
-        x_axis.set_active_value(translation.x);
+        x_axis.set_active_value(translation.x, self);
         if (!self)
         {
             return;
         }
-        y_axis.set_active_value(translation.y);
+        y_axis.set_active_value(translation.y, self);
         if (!self)
         {
             return;

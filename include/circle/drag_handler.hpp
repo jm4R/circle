@@ -11,6 +11,8 @@
 
 namespace circle {
 
+class drag_handler;
+
 class CIRCLE_API drag_axis
 {
 private:
@@ -26,7 +28,7 @@ public: /*signals*/
     signal<unit> active_value_changed;
 
 private:
-    void set_active_value(unit value);
+    void set_active_value(unit value, const tracking_ptr<drag_handler>& owner);
 
     friend class drag_handler;
 };

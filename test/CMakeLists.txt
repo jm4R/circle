@@ -60,6 +60,7 @@ add_executable(circle-test
     handler_item_takeover_test.cpp
     handler_filters_test.cpp
     drag_callback_lifetime_test.cpp
+    drag_property_lifetime_test.cpp
     popup_test.cpp
     popup_window_test.cpp
     progress_bar_window_test.cpp

@@ -568,7 +568,9 @@ passive grab until release; cancellation publishes for each held grab before the
 release notifications. DragHandler publishes its remembered point before centroid
 notifications and checks its lifetime before continuing motion/release work;
 a callback may unload the handler through Loader. Resetting the centroid is
-the last member access in its cleanup path for the same reason. A touch release advances other active handlers at their
+the last member access in its cleanup path for the same reason. Axis publication
+also checks the owning handler after the read-only property notification before
+emitting the delta signal: a binding may already have destroyed the axis. A touch release advances other active handlers at their
 stationary point, preserving incremental translation accumulation.
 Scene retains the latest pointer position. Visual invalidation marks hover dirty;
 a frame refreshes that path after polish. A render without visual changes leaves
