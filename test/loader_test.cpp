@@ -194,3 +194,41 @@ TEST_CASE("Loader accepts direct child resizing until its own geometry changes",
     CHECK(child->width == Approx(300));
     CHECK(child->height == Approx(120));
 }
+
+TEST_CASE(
+    "Loader progress tracks its prepared source independently of incubation",
+    "[loader][progress]")
+{
+    loader value;
+    CHECK(*value.progress == 0);
+    value.active = false;
+    value.set_component<rectangle>();
+    CHECK(value.status == loader::null);
+    CHECK_FALSE(*value.item);
+    CHECK(*value.progress == 1);
+    value.asynchronous = true;
+    value.active = true;
+    CHECK(value.status == loader::loading);
+    CHECK_FALSE(*value.item);
+    CHECK(*value.progress == 1);
+    value.ensure_polished();
+    CHECK(value.status == loader::ready);
+    CHECK(*value.item);
+    CHECK(*value.progress == 1);
+    value.active = false;
+    CHECK(value.status == loader::null);
+    CHECK_FALSE(*value.item);
+    CHECK(*value.progress == 1);
+    value.asynchronous = false;
+    value.active = true;
+    auto broken = make_ptr<component>(
+        []() -> ptr<item> { throw std::runtime_error("factory"); });
+    value.source_component = broken;
+    CHECK(value.status == loader::error);
+    CHECK_FALSE(*value.item);
+    CHECK(*value.progress == 1);
+    value.source_component = tracking_ptr<component>{};
+    CHECK(value.status == loader::null);
+    CHECK_FALSE(*value.item);
+    CHECK(*value.progress == 0);
+}

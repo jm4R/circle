@@ -585,7 +585,11 @@ Loader is optional: a `component` factory returns an owned `ptr<item>`, and
 setup may be mutable and retains its captured state between creations. An
 externally assigned `source_component` must retain its own owner.
 Loader exposes active, asynchronous and observable item/status/progress, plus
-loaded(). Status is null/loading/ready/error and progress is currently 0 or 1.
+loaded(). Status is null/loading/ready/error. Progress reports source readiness:
+a prepared native component is 1, including inactive, deferred and failed item
+creation; an absent source is 0. As with QML, this is independent of incubation.
+Property observers notify actual progress value changes; they do not reproduce
+Qt's extra progressChanged emissions when its value remains 1.
 Each explicitly sized Loader axis controls the corresponding child dimension
 when the Loader geometry changes. Unspecified axes retain the child's own size
 bindings. The Loader's implicit size comes from the child's actual dimension on

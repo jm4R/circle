@@ -44,8 +44,10 @@ public:
             setup(*value);
             return ptr<circle::item>{std::move(value)};
         });
-        source_component = next;
+        auto source = object::tracking_from(next.get());
+        auto previous = std::move(component_owner_);
         component_owner_ = std::move(next);
+        source_component = source;
     }
 
     template <typename T>
@@ -64,6 +66,7 @@ private:
     ptr<circle::item> item_owner_;
     ptr<component> component_owner_;
     scoped_connection source_destroyed_;
+    std::size_t generation_{};
     bool loading_{};
     bool updating_size_{};
     bool width_explicit_{};

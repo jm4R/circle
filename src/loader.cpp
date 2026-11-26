@@ -82,21 +82,51 @@ loader::~loader()
 
 void loader::reload()
 {
+    auto self = circle::item::tracking_from(this);
+    const auto generation = ++generation_;
+    auto still_current = [&] {
+        return self && self->generation_ == generation;
+    };
     if (loading_)
     {
         set_polish_needed();
         return;
     }
     item_ = item_ptr{};
+    if (!still_current())
+    {
+        return;
+    }
     item_owner_ = nullptr;
-    implicit_width = implicit_height = 0;
-    progress_ = 0;
+    if (!still_current())
+    {
+        return;
+    }
+    implicit_width = 0;
+    if (!still_current())
+    {
+        return;
+    }
+    implicit_height = 0;
+    if (!still_current())
+    {
+        return;
+    }
+    progress_ = *source_component ? 1.f : 0.f;
+    if (!still_current())
+    {
+        return;
+    }
     if (!active || !*source_component)
     {
         status_ = null;
         return;
     }
     status_ = loading;
+    if (!still_current())
+    {
+        return;
+    }
     if (asynchronous)
     {
         set_polish_needed();
@@ -134,6 +164,11 @@ void loader::instantiate()
     {
         return;
     }
+    auto self = circle::item::tracking_from(this);
+    const auto generation = generation_;
+    auto still_current = [&] {
+        return self && self->generation_ == generation;
+    };
     loading_ = true;
     ptr<circle::item> next;
     try
@@ -142,12 +177,25 @@ void loader::instantiate()
     }
     catch (...)
     {
-        status_ = error;
+        if (!self)
+        {
+            return;
+        }
         loading_ = false;
+        if (!still_current() || source != *source_component || !active)
+        {
+            reload();
+            return;
+        }
+        status_ = error;
+        return;
+    }
+    if (!self)
+    {
         return;
     }
     loading_ = false;
-    if (source != *source_component || !active)
+    if (!still_current() || source != *source_component || !active)
     {
         reload();
         return;
@@ -157,7 +205,6 @@ void loader::instantiate()
         status_ = error;
         return;
     }
-    auto self = circle::item::tracking_from(this);
     auto child = circle::item::tracking_from(next.get());
     auto size_changed = [self, child]() mutable {
         if (self && child && self->item_owner_.get() == child.get())
@@ -170,23 +217,26 @@ void loader::instantiate()
     next->implicit_width.value_changed() += size_changed;
     next->implicit_height.value_changed() += size_changed;
     add(child);
-    if (!self || source != *source_component || !active)
+    if (!still_current() || source != *source_component || !active)
     {
         return;
     }
     item_owner_ = std::move(next);
     update_size(true);
-    if (!self || !child || item_owner_.get() != child.get())
+    if (!still_current() || !child || item_owner_.get() != child.get())
     {
         return;
     }
     item_ = child;
-    if (!self || !child || item_owner_.get() != child.get())
+    if (!still_current() || !child || item_owner_.get() != child.get())
     {
         return;
     }
-    progress_ = 1;
     status_ = ready;
+    if (!still_current() || !child || item_owner_.get() != child.get())
+    {
+        return;
+    }
     loaded();
 }
 

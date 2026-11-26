@@ -76,6 +76,69 @@ void check_loader_geometry()
           "Loader geometry failed to replace the child's width binding");
 }
 
+void check_loader_callback_lifetime()
+{
+    for (int mode = 0; mode < 4; ++mode)
+    {
+        auto outer = make_ptr<loader>();
+        tracking_ptr<loader> inner;
+        bool armed = false;
+        int fires = 0;
+        auto fire = [&](int cause) {
+            if (armed && mode == cause)
+            {
+                armed = false;
+                ++fires;
+                outer->active = false;
+            }
+        };
+        outer->set_component<loader>([&](loader& child) {
+            inner = object::tracking_from(&child);
+            child.active = false;
+            child.implicit_width.value_changed() += [fire](unit value) mutable {
+                if (value > 0)
+                {
+                    fire(0);
+                }
+            };
+            child.item.value_changed() += [fire](item_ptr value) mutable {
+                if (value)
+                {
+                    fire(1);
+                }
+            };
+            child.progress.value_changed() += [fire](float value) mutable {
+                if (value == 1)
+                {
+                    fire(2);
+                }
+            };
+            child.status.value_changed() +=
+                [fire](loader::status_t value) mutable {
+                    if (value == loader::ready)
+                    {
+                        fire(3);
+                    }
+                };
+        });
+        for (int iteration = 0; iteration < 3; ++iteration)
+        {
+            outer->active = true;
+            armed = true;
+            check(bool(inner),
+                  "Loader callback fixture did not create its inner Loader");
+            inner->active = true;
+            inner->set_component<rectangle>([](rectangle& child) {
+                child.implicit_width = 160;
+                child.implicit_height = 70;
+            });
+            check(!inner && !*outer->item && outer->status == loader::null &&
+                      fires == iteration + 1 && *outer->progress == 1,
+                  "Loader callback failed to destroy its owner safely");
+        }
+    }
+}
+
 bool shows_color(window& target, color expected)
 {
     const auto pixels = target.snapshot().read_pixels();
@@ -133,6 +196,7 @@ int main(int argc, char* argv[])
 
     application app;
     check_loader_geometry();
+    check_loader_callback_lifetime();
     SDL_Event touch{};
     touch.type = SDL_EVENT_FINGER_DOWN;
     touch.tfinger.x = 100.f / 319.f;
