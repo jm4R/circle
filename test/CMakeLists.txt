@@ -58,6 +58,7 @@ add_executable(circle-test
     list_view_test.cpp
     loader_test.cpp
     loader_callback_lifetime_test.cpp
+    component_lifetime_test.cpp
     menu_test.cpp
     password_field_test.cpp
     pointer_handler_window_test.cpp

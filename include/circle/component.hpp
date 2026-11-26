@@ -4,6 +4,7 @@
 
 #include <circle/item.hpp>
 #include <functional>
+#include <memory>
 
 namespace circle {
 
@@ -11,10 +12,18 @@ class CIRCLE_API component : public object
 {
 public:
     using factory = std::function<ptr<item>()>;
-    explicit component(factory create) : create_{std::move(create)} {}
-    ptr<item> create() const { return create_ ? create_() : ptr<item>{}; }
+    explicit component(factory create)
+        : create_{std::make_shared<factory>(std::move(create))}
+    {
+    }
+    ptr<item> create() const
+    {
+        // Creation may destroy the component that owns the active callable.
+        auto create = create_;
+        return *create ? (*create)() : ptr<item>{};
+    }
 
 private:
-    factory create_;
+    std::shared_ptr<factory> create_;
 };
 } // namespace circle

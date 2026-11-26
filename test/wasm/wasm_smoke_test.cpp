@@ -139,6 +139,49 @@ void check_loader_callback_lifetime()
     }
 }
 
+void check_component_factory_lifetime()
+{
+    struct lifetime
+    {
+        int* destroyed;
+        ~lifetime() { ++*destroyed; }
+    };
+    for (bool fail : {false, true})
+    {
+        int destroyed = 0, during = -1;
+        ptr<component> owner;
+        auto token = std::make_shared<lifetime>();
+        token->destroyed = &destroyed;
+        owner = make_ptr<component>([token = std::move(token), &owner,
+                                     &destroyed, &during, fail]() -> ptr<item> {
+            auto* observed = &during;
+            auto* count = &destroyed;
+            const bool should_fail = fail;
+            owner = nullptr;
+            *observed = *count;
+            if (should_fail)
+            {
+                throw std::runtime_error("factory");
+            }
+            return ptr<item>{make_ptr<rectangle>()};
+        });
+        bool threw = false;
+        ptr<item> result;
+        try
+        {
+            result = owner->create();
+        }
+        catch (const std::runtime_error&)
+        {
+            threw = true;
+        }
+        check(during == 0 && destroyed == 1 && !owner,
+              "Component released active factory captures before return");
+        check(threw == fail && bool(result) == !fail,
+              "Component changed its factory result or exception");
+    }
+}
+
 bool shows_color(window& target, color expected)
 {
     const auto pixels = target.snapshot().read_pixels();
@@ -197,6 +240,7 @@ int main(int argc, char* argv[])
     application app;
     check_loader_geometry();
     check_loader_callback_lifetime();
+    check_component_factory_lifetime();
     SDL_Event touch{};
     touch.type = SDL_EVENT_FINGER_DOWN;
     touch.tfinger.x = 100.f / 319.f;

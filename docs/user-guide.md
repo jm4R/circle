@@ -583,7 +583,10 @@ view->current_index = 3;
 Loader is optional: a `component` factory returns an owned `ptr<item>`, and
 `loader` retains the created item. `set_component<T>(setup)` owns its factory;
 setup may be mutable and retains its captured state between creations. An
-externally assigned `source_component` must retain its own owner.
+externally assigned `source_component` must retain its own owner. An active
+component factory retains its callable and captures until it returns or throws,
+even if it deletes its Component or Loader. Repeated and nested calls share the
+same mutable callable; creation does not copy/reset its captured state.
 Loader exposes active, asynchronous and observable item/status/progress, plus
 loaded(). Status is null/loading/ready/error. Progress reports source readiness:
 a prepared native component is 1, including inactive, deferred and failed item
