@@ -74,6 +74,7 @@ add_executable(circle-test
     positioner_test.cpp
     repeater_reentrant_test.cpp
     repeater_live_roles_test.cpp
+    repeater_notification_test.cpp
     rectangular_shadow_test.cpp
     screen_window_test.cpp
     scroll_area_test.cpp

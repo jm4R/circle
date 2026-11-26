@@ -564,9 +564,11 @@ its `count` is zero until a delegate is configured. `item_at()` returns null
 for an uncreated instance. Delegate setup may insert, remove
 or reset model rows. Direct mutations in setup update role/index/count bindings
 before returning, and setup for newly inserted rows may run reentrantly. Active
-rows are not constructed twice. Incremental changes preserve unaffected delegates. Assigning another
-model disconnects the old one. Models are passed by reference and must remain
-alive while used.
+rows are not constructed twice. Edits from role/binding notifications generated
+by model updates are visible synchronously as well. Later nested writes take
+precedence over an outer range notification. Incremental changes preserve
+unaffected delegates. Assigning another model disconnects the old one. Models are
+passed by reference and must remain alive while used.
 
 ListView recycles fixed-cell delegates in either orientation. It is not a
 variable-height or sectioned view.

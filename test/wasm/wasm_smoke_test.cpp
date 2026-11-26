@@ -371,6 +371,151 @@ void check_repeater_live_roles()
     }
 }
 
+void check_repeater_nested_notifications()
+{
+    struct tile : item
+    {
+        property<int> index{-1}, value{0}, doubled{0};
+    };
+    for (int mode = 0; mode < 4; ++mode)
+    {
+        vector_model<int> model{{10, 20, 30}};
+        auto target = make_ptr<item>();
+        auto rep = target->add<repeater<int>>();
+        rep->set_target(target);
+        bool armed = false, fired = false;
+        int created = 0, value = -1, index = -1, binding = -1, count = -1,
+            born = -1, caller_index = -1;
+        auto react = [&](tile& caller, bool from_binding) {
+            if (!armed || fired || from_binding != (mode == 1) ||
+                *caller.index != (mode == 3 ? 1 : 0) || *caller.value != 33)
+            {
+                return;
+            }
+            fired = true;
+            int selected = 1;
+            if (mode < 2)
+            {
+                model.set(1, 77);
+            }
+            else if (mode == 2)
+            {
+                model.insert(0, 99);
+                model.set(3, 77);
+                selected = 3;
+            }
+            else
+            {
+                model.remove(0);
+                model.set(1, 77);
+            }
+            auto* child = static_cast<tile*>(rep->item_at(selected));
+            value = child ? *child->value : -1;
+            index = child ? *child->index : -1;
+            binding = child ? *child->doubled : -1;
+            count = *rep->count;
+            born = created;
+            caller_index = *caller.index;
+        };
+        rep->set_delegate<tile>(
+            [&](tile& child, property<int>& row_index, property<int>& data) {
+                child.index = BIND_EQ(row_index);
+                child.value = BIND_EQ(data);
+                child.doubled = BIND((child.value, v), v * 2);
+                ++created;
+                auto weak = object::tracking_from(&child);
+                child.value.value_changed() += [&, weak](int) mutable {
+                    if (weak)
+                    {
+                        react(*weak, false);
+                    }
+                };
+                child.doubled.value_changed() += [&, weak](int) mutable {
+                    if (weak)
+                    {
+                        react(*weak, true);
+                    }
+                };
+            });
+        rep->set_model(model);
+        armed = true;
+        model.set(mode == 3 ? 1 : 0, 33);
+        check(value == 77 && binding == 154 && index == (mode == 2 ? 3 : 1) &&
+                  count == model.size() && born == (mode == 2 ? 4 : 3) &&
+                  caller_index == (mode == 2 ? 1 : 0),
+              "Repeater returned stale values from a nested binding "
+              "notification");
+        check(*rep->count == model.size(),
+              "nested notification changed the Repeater row count");
+        for (int i = 0; i < model.size(); ++i)
+        {
+            auto* child = static_cast<tile*>(rep->item_at(i));
+            check(child && *child->index == i && *child->value == model.at(i) &&
+                      *child->doubled == model.at(i) * 2,
+                  "nested notification left stale final role bindings");
+        }
+    }
+    class range_model : public vector_model<int>
+    {
+    public:
+        range_model() : vector_model<int>({10, 20, 30}) {}
+        void update_all()
+        {
+            (*this)[0] = 33;
+            (*this)[1] = 44;
+            (*this)[2] = 55;
+            data_changed(0, 2);
+        }
+    };
+    for (int mode = 0; mode < 3; ++mode)
+    {
+        range_model model;
+        auto target = make_ptr<item>();
+        auto rep = target->add<repeater<int>>();
+        rep->set_target(target);
+        bool armed = false, fired = false, chained = false;
+        int observed = -1, chain = -1;
+        rep->set_delegate<tile>([&](tile& child, property<int>& row_index,
+                                    property<int>& data) {
+            child.index = BIND_EQ(row_index);
+            child.value = BIND_EQ(data);
+            child.doubled = BIND((child.value, v), v * 2);
+            auto weak = object::tracking_from(&child);
+            child.value.value_changed() += [&, weak](int value) mutable {
+                if (!weak || !armed)
+                {
+                    return;
+                }
+                if (*weak->index == 0 && value == 33 && !fired)
+                {
+                    fired = true;
+                    model.set(1, mode == 1 ? 20 : 77);
+                    observed = *static_cast<tile*>(rep->item_at(1))->value;
+                }
+                if (mode == 2 && *weak->index == 1 && value == 77 && !chained)
+                {
+                    chained = true;
+                    model.set(2, 88);
+                    chain = *static_cast<tile*>(rep->item_at(2))->value;
+                }
+            };
+        });
+        rep->set_model(model);
+        armed = true;
+        model.update_all();
+        check(observed == (mode == 1 ? 20 : 77) &&
+                  chain == (mode == 2 ? 88 : -1),
+              "range notification did not expose a newer nested write");
+        for (int i = 0; i < 3; ++i)
+        {
+            auto* child = static_cast<tile*>(rep->item_at(i));
+            check(child && *child->value == model.at(i) &&
+                      *child->doubled == model.at(i) * 2,
+                  "older range overwrote a newer nested role assignment");
+        }
+    }
+}
+
 bool shows_color(window& target, color expected)
 {
     const auto pixels = target.snapshot().read_pixels();
@@ -433,6 +578,7 @@ int main(int argc, char* argv[])
     check_owning_pointer_replacement();
     check_repeater_model_callbacks();
     check_repeater_live_roles();
+    check_repeater_nested_notifications();
     SDL_Event touch{};
     touch.type = SDL_EVENT_FINGER_DOWN;
     touch.tfinger.x = 100.f / 319.f;

@@ -5,8 +5,10 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cstdint>
 #include <deque>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -83,6 +85,7 @@ private:
         // Inserts may create other rows while this row is still in setup.
         bool constructing{};
         bool create_now{};
+        std::uint64_t data_sequence{};
     };
     enum class change_kind
     {
@@ -97,6 +100,8 @@ private:
         int first;
         int size;
         std::vector<T> values;
+        std::vector<std::shared_ptr<entry>> targets{};
+        std::uint64_t sequence{};
     };
     using delegate_factory =
         std::function<ptr<item>(property<int>&, property<T>&)>;
@@ -130,8 +135,47 @@ private:
 
     void enqueue(change value)
     {
+        value.sequence = ++change_sequence_;
+        // Earlier queued structural changes may not have installed these rows
+        // yet.
+        if (value.kind == change_kind::update && pending_.empty())
+        {
+            auto first = entries_.begin() + value.first;
+            value.targets.assign(first, first + value.values.size());
+        }
         pending_.push_back(std::move(value));
         process_changes();
+    }
+
+    auto find_entry(const std::shared_ptr<entry>& current)
+    {
+        const int index = *current->index;
+        if (index >= 0 && static_cast<std::size_t>(index) < entries_.size() &&
+            entries_[index] == current)
+        {
+            return entries_.begin() + index;
+        }
+        return std::find(entries_.begin(), entries_.end(), current);
+    }
+
+    void update_indices()
+    {
+        auto self = tracking_from(this);
+        const auto revision = revision_;
+        while (self && dirty_index_ < entries_.size())
+        {
+            const auto index = dirty_index_++;
+            auto current = entries_[index];
+            current->index = static_cast<int>(index);
+            if (!self || revision != revision_)
+            {
+                return;
+            }
+        }
+        if (self)
+        {
+            dirty_index_ = no_dirty_index;
+        }
     }
 
     void apply(change value)
@@ -139,6 +183,11 @@ private:
         auto self = tracking_from(this);
         const auto revision = revision_;
         std::vector<std::shared_ptr<entry>> removed;
+        if (value.kind != change_kind::update)
+        {
+            dirty_index_ =
+                std::min(dirty_index_, static_cast<std::size_t>(value.first));
+        }
         if (value.kind == change_kind::reset)
         {
             removed = std::move(entries_);
@@ -150,11 +199,6 @@ private:
             removed.assign(first, last);
             entries_.erase(first, last);
         }
-        removed.clear();
-        if (!self || revision != revision_)
-        {
-            return;
-        }
         if (value.kind == change_kind::insert ||
             value.kind == change_kind::reset)
         {
@@ -163,7 +207,8 @@ private:
             {
                 auto next = std::make_shared<entry>();
                 next->data = data;
-                next->create_now = factory_depth_ > 0;
+                next->data_sequence = value.sequence;
+                next->create_now = factory_depth_ > 0 || applying_depth_ > 1;
                 added.push_back(std::move(next));
             }
             entries_.insert(entries_.begin() + value.first, added.begin(),
@@ -171,9 +216,20 @@ private:
         }
         else if (value.kind == change_kind::update)
         {
+            if (value.targets.empty())
+            {
+                auto first = entries_.begin() + value.first;
+                value.targets.assign(first, first + value.values.size());
+            }
             for (std::size_t i = 0; i < value.values.size(); ++i)
             {
-                auto current = entries_[value.first + i];
+                auto current = value.targets[i];
+                if (current->data_sequence > value.sequence ||
+                    find_entry(current) == entries_.end())
+                {
+                    continue;
+                }
+                current->data_sequence = value.sequence;
                 current->data = value.values[i];
                 if (!self || revision != revision_)
                 {
@@ -181,14 +237,10 @@ private:
                 }
             }
         }
-        for (std::size_t i = value.first; i < entries_.size(); ++i)
+        update_indices();
+        if (!self || revision != revision_)
         {
-            auto current = entries_[i];
-            current->index = static_cast<int>(i);
-            if (!self || revision != revision_)
-            {
-                return;
-            }
+            return;
         }
         count = static_cast<int>(entries_.size());
     }
@@ -225,7 +277,7 @@ private:
         {
             return;
         }
-        auto position = std::find(entries_.begin(), entries_.end(), current);
+        auto position = find_entry(current);
         if (position == entries_.end())
         {
             return;
@@ -237,12 +289,8 @@ private:
 
     void flush_changes()
     {
-        if (applying_)
-        {
-            return;
-        }
         auto self = tracking_from(this);
-        applying_ = true;
+        ++applying_depth_;
         try
         {
             while (self && !pending_.empty())
@@ -256,7 +304,7 @@ private:
         {
             if (self)
             {
-                applying_ = false;
+                --applying_depth_;
             }
             throw;
         }
@@ -264,7 +312,7 @@ private:
         {
             return;
         }
-        applying_ = false;
+        --applying_depth_;
         while (self && factory_)
         {
             auto next = std::find_if(
@@ -289,7 +337,7 @@ private:
     {
         if (processing_)
         {
-            if (factory_depth_ > 0 && !applying_)
+            if (factory_depth_ > 0 || applying_depth_ > 0)
             {
                 flush_changes();
             }
@@ -363,7 +411,11 @@ private:
     std::size_t revision_{};
     std::size_t factory_depth_{};
     bool processing_{};
-    bool applying_{};
+    std::size_t applying_depth_{};
+    std::uint64_t change_sequence_{};
+    static constexpr std::size_t no_dirty_index =
+        std::numeric_limits<std::size_t>::max();
+    std::size_t dirty_index_{no_dirty_index};
     std::vector<scoped_connection> model_connections_;
 };
 
