@@ -60,6 +60,19 @@ bool is_navigation_with_alt_or_meta(const key_event& ev)
     }
 }
 
+// A key that types a character: no Ctrl, Alt or Meta, and not one of the
+// keys SDL marks with the scancode bit.
+bool produces_text(const key_event& ev)
+{
+    if ((ev.modifiers & (key_modifiers::control | key_modifiers::alt |
+                         key_modifiers::meta)) != key_modifiers::none)
+    {
+        return false;
+    }
+    const auto code = static_cast<std::uint32_t>(ev.key);
+    return code >= 0x20 && code < 0x40000000u && code != 0x7f;
+}
+
 } // namespace
 
 text_editor::text_editor()
@@ -402,11 +415,9 @@ bool text_editor::overrides_shortcut(const key_event& ev) const
     default:
         break;
     }
-    const auto code = static_cast<std::uint32_t>(ev.key);
     if (!ctrl)
     {
-        // Printable characters; SDL marks other keys with the scancode bit.
-        return code >= 0x20 && code < 0x40000000u && code != 0x7f;
+        return produces_text(ev);
     }
     const bool shift =
         (modifiers & key_modifiers::shift) != key_modifiers::none;
@@ -581,7 +592,10 @@ bool text_editor::handle_key_press(key_event& ev)
     default:
         break;
     }
-    return false;
+    // Like QQuickTextInput/QQuickTextEdit, an editable editor consumes a
+    // printable key (its text arrives as text input), so the key does not
+    // reach the parents' handlers; a read-only one passes it on.
+    return !read_only && produces_text(ev);
 }
 
 void text_editor::handle_text_input(const std::string& value)

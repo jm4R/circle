@@ -235,6 +235,38 @@ TEST_CASE("text input Enter emits accepted and editing_finished and propagates")
     REQUIRE(finished == 2);
 }
 
+TEST_CASE("text input keeps printable keys from its parents like Qt Quick")
+{
+    editing_fixture fixture;
+    auto& input = *fixture.input;
+    std::vector<key_code> parent_keys;
+    fixture.view.content_item->key_pressed.connect(
+        [&](key_event& ev) { parent_keys.push_back(ev.key); });
+
+    REQUIRE(press_key(fixture.view, key_code::j));
+    REQUIRE(press_key(fixture.view, key_code::space));
+    REQUIRE(press_key(fixture.view, key_code::a, key_modifiers::left_shift));
+    REQUIRE(parent_keys.empty());
+
+    REQUIRE_FALSE(press_key(fixture.view, key_code::j, key_modifiers::control));
+    REQUIRE_FALSE(press_key(fixture.view, key_code::j, key_modifiers::alt));
+    REQUIRE_FALSE(press_key(fixture.view, key_code::up));
+    REQUIRE_FALSE(press_key(fixture.view, key_code::f1));
+    REQUIRE_FALSE(press_key(fixture.view, key_code::escape));
+    REQUIRE(parent_keys == std::vector<key_code>{key_code::j, key_code::j,
+                                                 key_code::up, key_code::f1,
+                                                 key_code::escape});
+
+    input.text = "ab";
+    input.maximum_length = 2;
+    REQUIRE(press_key(fixture.view, key_code::k));
+
+    parent_keys.clear();
+    input.read_only = true;
+    REQUIRE_FALSE(press_key(fixture.view, key_code::j));
+    REQUIRE(parent_keys == std::vector<key_code>{key_code::j});
+}
+
 TEST_CASE("text input drops its selection on focus loss unless persistent")
 {
     editing_fixture fixture;
