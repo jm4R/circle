@@ -371,6 +371,7 @@ protected:
 
 private:
     friend class anchors;
+    friend class positioner;
     friend class item_layer;
     friend class pointer_handler;
     friend class scene;
@@ -381,6 +382,7 @@ private:
     std::uint64_t visual_revision_{1};
     std::uint64_t content_revision_{1};
     unsigned hidden_source_refs_{};
+    item_ptr positioner_cull_parent_;
     bool notifying_visual_{};
     mutable std::unique_ptr<circle::layout_attached> layout_;
     std::vector<ptr<item>> owning_items_;

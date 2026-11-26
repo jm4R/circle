@@ -6,12 +6,10 @@ namespace circle {
 
 positioner::positioner()
 {
-    padding.value_changed().connect([this](unit val) {
-        left_padding = val;
-        right_padding = val;
-        top_padding = val;
-        bottom_padding = val;
-    });
+    left_padding = BIND_EQ(padding);
+    right_padding = BIND_EQ(padding);
+    top_padding = BIND_EQ(padding);
+    bottom_padding = BIND_EQ(padding);
 
     auto schedule = [this] {
         // The moves we perform in reposition() are not a reason to reposition
@@ -21,6 +19,12 @@ positioner::positioner()
             set_polish_needed();
         }
     };
+    width.value_changed().connect([this, schedule] {
+        if (mirrored())
+        {
+            schedule();
+        }
+    });
     children_changed.connect(schedule);
     child_visibility_changed.connect(schedule);
     child_geometry_changed.connect(schedule);
@@ -34,20 +38,9 @@ positioner::positioner()
 
 void positioner::place_horizontally(item& child, unit x)
 {
-    auto& child_anchors = child.anchors;
-    const auto parent = tracking_from(this);
-    // Switching direction must not leave the other horizontal anchor behind.
-    child_anchors.clear_horizontal();
-    if (mirrored())
-    {
-        child_anchors.set_right(parent, anchors::right);
-        child_anchors.right_margin = x - *left_padding + *right_padding;
-    }
-    else
-    {
-        child_anchors.set_left(parent, anchors::left);
-        child_anchors.left_margin = x;
-    }
+    child.x = mirrored()
+                  ? *width - (x - *left_padding + *right_padding) - *child.width
+                  : x;
 }
 
 void positioner::apply_cross_padding(item& child, unit padding, bool horizontal)
@@ -72,7 +65,7 @@ void positioner::run_transitions(
     populated_ = true;
     for (auto child : children())
     {
-        if (!child || !child->visible)
+        if (!child || !takes_part(*child))
         {
             continue;
         }
@@ -123,10 +116,17 @@ void positioner::force_layout()
 void positioner::polish()
 {
     std::vector<std::pair<item_ptr, rect>> before;
-    for (const auto& child : children())
+    for (auto& child : children())
     {
-        if (child && child->visible)
+        if (child)
         {
+            const bool participating = takes_part(*child);
+            child->positioner_cull_parent_ =
+                participating ? item_ptr{} : item_ptr{tracking_from(this)};
+            if (!participating)
+            {
+                continue;
+            }
             before.emplace_back(child, rect{*child->x, *child->y, *child->width,
                                             *child->height});
         }
@@ -143,6 +143,7 @@ void positioner::polish()
     applied_cross_padding_ = std::move(still_children);
     repositioning_ = true;
     content_width_.reset();
+    content_height_.reset();
     reposition();
     repositioning_ = false;
     run_transitions(before);
@@ -153,8 +154,10 @@ void positioner::polish()
                          ? *content_width_
                          : std::max(*left_padding + *right_padding,
                                     *children_width + *right_padding);
-    implicit_height = std::max(*top_padding + *bottom_padding,
-                               *children_height + *bottom_padding);
+    implicit_height = content_height_
+                          ? *content_height_
+                          : std::max(*top_padding + *bottom_padding,
+                                     *children_height + *bottom_padding);
     positioning_complete();
 }
 

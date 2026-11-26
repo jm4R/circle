@@ -1,56 +1,32 @@
 #include <circle/row.hpp>
 
+#include <algorithm>
+
 namespace circle {
 
 void row::reposition()
 {
-    if (mirrored())
-    {
-        unit x = *left_padding;
-        bool first = true;
-        for (auto& child : children())
-        {
-            if (!child || !takes_part(*child))
-            {
-                continue;
-            }
-            if (!first)
-            {
-                x += *spacing;
-            }
-            first = false;
-            place_horizontally(*child, x);
-            apply_cross_padding(*child, *top_padding, false);
-            x += *child->width;
-        }
-        set_content_width(x + *right_padding);
-        return;
-    }
-
-    item_ptr before{};
+    unit x = *left_padding;
+    unit tallest{};
+    bool first = true;
     for (auto& child : children())
     {
         if (!child || !takes_part(*child))
         {
             continue;
         }
-
-        class anchors& anch = child->anchors;
-        anch.clear_horizontal();
-        if (before)
+        if (!first)
         {
-            anch.set_left(before, anchors::right);
-            anch.left_margin = BIND_EQ(spacing);
+            x += *spacing;
         }
-        else
-        {
-            anch.set_left(tracking_from(this), anchors::left);
-            anch.left_margin = BIND_EQ(left_padding);
-        }
+        first = false;
+        place_horizontally(*child, x);
         apply_cross_padding(*child, *top_padding, false);
-
-        before = child;
+        x += *child->width;
+        tallest = std::max(tallest, *child->height);
     }
+    set_content_width(x + *right_padding);
+    set_content_height(*top_padding + tallest + *bottom_padding);
 }
 
 } // namespace circle

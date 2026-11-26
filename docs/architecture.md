@@ -259,21 +259,25 @@ logging framework: no levels, no throttling beyond what the reporter does, and
 the default handler writes to stderr. Tests replace the handler to assert on
 messages.
 
-Positioner is deferred policy over anchors, not a second constraint solver.
-Positioner transitions compare each visible child's geometry before and after
-reposition() and run the transition from the previous rectangle; transition
-playback intercepts the anchor-driven assignments until it finishes, so anchors
-and transitions do not fight. Playbacks are kept per child and restarted on
-the next move. StackView keeps exiting pages in running_ (owning a replaced
-page) until their exit transition finishes.
+Positioners publish coordinates during deferred polish. They do not install
+anchors on the axes they arrange, so skipped children retain their previous
+coordinates rather than following a former neighbour. Row/Column preserve each
+child's own cross-axis coordinate, shifting it only by padding changes.
+Positioner transitions compare participating children's geometry before and after
+reposition() and run the transition from the previous rectangle. Playbacks are
+kept per child and restarted on the next move. StackView keeps exiting pages in
+running_ (owning a replaced page) until their exit transition finishes.
 
-Right-to-left Row/Grid/Flow anchor children to the positioner's right edge via
-place_horizontally() and report their content width explicitly
-(set_content_width()), because the children's extent then depends on the
-positioner's own width and cannot feed its implicit width.
-Row/Column chain visible children to their predecessor; spacing/padding bindings
-keep margin changes reactive. Grid/Flow place own-sized children. Size-negotiating
-layouts intentionally do not derive from Positioner.
+Per-side padding initially binds to padding; assigning a side, including the same
+value, replaces only that default binding. Implicit dimensions use participating
+sizes, spacing and padding, independently of cross-axis offsets and stale skipped
+coordinates. Grid includes the empty tracks reached by its QML traversal, using
+arithmetic for trailing empty tracks to avoid allocating huge configured grids.
+Right-to-left placement uses the positioner's width and updates when it changes.
+Zero-sized or hidden positioner children are culled for normal rendering without
+changing visible. The culling reference identifies the responsible parent, so
+moving the child away or destroying that parent restores ordinary rendering.
+Size-negotiating layouts intentionally do not derive from Positioner.
 
 The repositioning_ guard covers geometry writes during reposition(). Those
 writes must not recursively schedule another positioner pass. Publish derived

@@ -616,7 +616,8 @@ std::pair<float, float> item::origin_offset() const
 
 void item::render(gfx::context& ctx)
 {
-    if (visible && hidden_source_refs_ == 0 && ctx.canvas)
+    if (visible && hidden_source_refs_ == 0 && ctx.canvas &&
+        !(positioner_cull_parent_ && positioner_cull_parent_ == parent))
     {
         ensure_polished();
         ctx.canvas->save();

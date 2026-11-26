@@ -4,7 +4,10 @@
 // via application::quit().
 
 #include <circle/application.hpp>
+#include <circle/column.hpp>
 #include <circle/controls/button.hpp>
+#include <circle/flow.hpp>
+#include <circle/grid.hpp>
 #include <circle/loader.hpp>
 #include <circle/mouse_area.hpp>
 #include <circle/rectangle.hpp>
@@ -24,6 +27,8 @@
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <type_traits>
+#include <vector>
 
 namespace {
 
@@ -516,6 +521,63 @@ void check_repeater_nested_notifications()
     }
 }
 
+template <typename Pos>
+void check_positioner_edges(int panel)
+{
+    auto p = make_ptr<Pos>();
+    p->width = panel == 3 ? 200 : 340;
+    p->height = 186;
+    p->spacing = 6;
+    p->padding = 8;
+    p->left_padding = 22;
+    p->top_padding = 5;
+    if constexpr (std::is_same_v<Pos, grid>)
+    {
+        p->rows = 2;
+        p->columns = 3;
+    }
+    std::vector<tracking_ptr<item>> children;
+    const int widths[]{52, 0, 38, 44, 36, 58};
+    const int heights[]{20, 18, 0, 24, 26, 16};
+    for (int i = 0; i < 6; ++i)
+    {
+        auto child = p->template add<item>();
+        child->width = widths[i];
+        child->height = heights[i];
+        child->x = 3 + 4 * i;
+        child->y = 2 + i;
+        child->visible = i != 3;
+        children.push_back(child);
+    }
+    p->polish_tree();
+    const int expected_widths[]{188, 88, 188, 188};
+    const int expected_heights[]{39, 87, 45, 39};
+    check(
+        *p->implicit_width == expected_widths[panel] &&
+            *p->implicit_height == expected_heights[panel],
+        "positioner implicit size includes skipped children or cross offsets");
+    children[1]->width = 32;
+    children[2]->height = 22;
+    children[3]->visible = true;
+    p->polish_tree();
+    const auto x = *children[4]->x;
+    const auto y = *children[4]->y;
+    children[0]->visible = false;
+    children[4]->width = 0;
+    p->polish_tree();
+    check(*children[4]->x == x && *children[4]->y == y,
+          "excluded positioner child moved through an obsolete anchor");
+    p->padding = 14;
+    p->polish_tree();
+    check(*p->left_padding == 22 && *p->top_padding == 5 &&
+              *p->right_padding == 14 && *p->bottom_padding == 14,
+          "uniform padding overwrote an explicit positioner side");
+    p->right_padding = 14;
+    p->padding = 4;
+    check(*p->right_padding == 14 && *p->bottom_padding == 4,
+          "equal-value side assignment did not detach default padding");
+}
+
 bool shows_color(window& target, color expected)
 {
     const auto pixels = target.snapshot().read_pixels();
@@ -579,6 +641,10 @@ int main(int argc, char* argv[])
     check_repeater_model_callbacks();
     check_repeater_live_roles();
     check_repeater_nested_notifications();
+    check_positioner_edges<row>(0);
+    check_positioner_edges<column>(1);
+    check_positioner_edges<grid>(2);
+    check_positioner_edges<flow>(3);
     SDL_Event touch{};
     touch.type = SDL_EVENT_FINGER_DOWN;
     touch.tfinger.x = 100.f / 319.f;

@@ -11,12 +11,16 @@ flow_item::flow_item()
     flow.value_changed().connect(schedule);
     width.value_changed().connect([this] {
         if (*width != *implicit_width)
+        {
             width_constrained_ = true;
+        }
         set_polish_needed();
     });
     height.value_changed().connect([this] {
         if (*height != *implicit_height)
+        {
             height_constrained_ = true;
+        }
         set_polish_needed();
     });
 }
@@ -29,15 +33,17 @@ void flow_item::reposition()
     {
         if (!child || !child->visible || *child->width <= unit{0} ||
             *child->height <= unit{0})
+        {
             continue;
+        }
         items.push_back(child);
     }
 
-    const auto parent = tracking_from(this);
     unit x = *left_padding;
     unit y = *top_padding;
     unit line_extent{};
     unit widest = *left_padding;
+    unit lowest = *top_padding;
 
     for (auto& child : items)
     {
@@ -52,8 +58,8 @@ void flow_item::reposition()
             }
 
             place_horizontally(*child, x);
-            child->anchors.set_top(parent, anchors::top);
-            child->anchors.top_margin = y;
+            child->y = y;
+            lowest = std::max(lowest, y + *child->height);
             x += *child->width + *spacing;
             widest = std::max(widest, x - *spacing);
             line_extent = std::max(line_extent, *child->height);
@@ -69,17 +75,15 @@ void flow_item::reposition()
             }
 
             place_horizontally(*child, x);
-            child->anchors.set_top(parent, anchors::top);
-            child->anchors.top_margin = y;
+            child->y = y;
+            lowest = std::max(lowest, y + *child->height);
             y += *child->height + *spacing;
             line_extent = std::max(line_extent, *child->width);
             widest = std::max(widest, x + line_extent);
         }
     }
-    if (mirrored())
-    {
-        set_content_width(widest + *right_padding);
-    }
+    set_content_width(widest + *right_padding);
+    set_content_height(lowest + *bottom_padding);
 }
 
 } // namespace circle

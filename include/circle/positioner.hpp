@@ -56,7 +56,7 @@ protected:
 
     void polish() final;
 
-    // Anchors a child whose left-to-right left edge is `x` (including
+    // Places a child whose left-to-right left edge is `x` (including
     // left_padding) according to layout_direction.
     void place_horizontally(item& child, unit x);
     // QQuickColumn/QQuickRow: the cross-axis coordinate stays the child's own;
@@ -69,10 +69,9 @@ protected:
         return *child.visible && *child.width > 0 && *child.height > 0;
     }
     bool mirrored() const { return *layout_direction == right_to_left; }
-    // Implicit width reported instead of the children's extent; right-to-left
-    // placement depends on the positioner's width, so it cannot be derived
-    // from the children.
+    // Content dimensions exclude skipped children and cross-axis offsets.
     void set_content_width(unit width) { content_width_ = width; }
+    void set_content_height(unit height) { content_height_ = height; }
 
 private:
     struct child_state
@@ -84,6 +83,7 @@ private:
     void run_transitions(const std::vector<std::pair<item_ptr, rect>>& before);
 
     std::optional<unit> content_width_;
+    std::optional<unit> content_height_;
     std::vector<child_state> positioned_;
     std::map<const item*, unit> applied_cross_padding_;
     bool populated_{false};

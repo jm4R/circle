@@ -72,6 +72,7 @@ add_executable(circle-test
     popup_window_test.cpp
     progress_bar_window_test.cpp
     positioner_test.cpp
+    positioner_edges_test.cpp
     repeater_reentrant_test.cpp
     repeater_live_roles_test.cpp
     repeater_notification_test.cpp

@@ -264,10 +264,13 @@ Column has no horizontal direction.
 | `row_layout`, `column_layout` | Negotiate child sizes using attached hints. |
 | `grid_layout` | Negotiate a grid, including automatic/explicit cells and spans. |
 
-Positioners skip invisible children; Grid and Flow also skip zero-sized children.
-Row/Column currently still include zero-sized children in their spacing chain.
-Grid defaults to four
-columns when neither dimension is specified; its cells use column/row maxima.
+Positioners skip invisible children and children with zero width or height;
+excluded children retain their coordinates and their subtrees are not painted.
+Implicit dimensions include participating sizes, spacing and padding, without
+Row/Column cross-axis offsets. Per-side padding follows `padding` until assigned
+or bound separately; later changes of `padding` preserve that override.
+Grid defaults to four columns when neither dimension is specified; its cells
+use column/row maxima.
 Flow wraps left-to-right by width or top-to-bottom by height. A constraint
 exactly equal to its implicit size cannot currently be distinguished from the
 implicit-size fallback.

@@ -1,32 +1,32 @@
 #include <circle/column.hpp>
 
+#include <algorithm>
+
 namespace circle {
 
 void column::reposition()
 {
-    item_ptr before{};
+    unit y = *top_padding;
+    unit widest{};
+    bool first = true;
     for (auto& child : children())
     {
         if (!child || !takes_part(*child))
         {
             continue;
         }
-
-        class anchors& anch = child->anchors;
-        if (before)
+        if (!first)
         {
-            anch.set_top(before, anchors::bottom);
-            anch.top_margin = BIND_EQ(spacing);
+            y += *spacing;
         }
-        else
-        {
-            anch.set_top(tracking_from(this), anchors::top);
-            anch.top_margin = BIND_EQ(top_padding);
-        }
+        first = false;
+        child->y = y;
         apply_cross_padding(*child, *left_padding, true);
-
-        before = child;
+        y += *child->height;
+        widest = std::max(widest, *child->width);
     }
+    set_content_width(*left_padding + widest + *right_padding);
+    set_content_height(y + *bottom_padding);
 }
 
 } // namespace circle
