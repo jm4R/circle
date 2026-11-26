@@ -3,7 +3,9 @@
 #include <circle/item.hpp>
 #include <circle/list_model.hpp>
 
+#include <algorithm>
 #include <cassert>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -22,28 +24,43 @@ public:
 
     void set_model(list_model<T>& model)
     {
+        model_connections_.clear();
         model_ = &model;
-        model.rows_inserted.connect(
-            [this](int first, int cnt) { on_inserted(first, cnt); });
-        model.rows_removed.connect(
-            [this](int first, int cnt) { on_removed(first, cnt); });
-        model.data_changed.connect(
-            [this](int first, int last) { on_data_changed(first, last); });
-        model.model_reset.connect([this] { rebuild(); });
-        rebuild();
+        model_connections_.emplace_back(model.rows_inserted.connect(
+            [this](int first, int size) { on_inserted(first, size); }));
+        model_connections_.emplace_back(
+            model.rows_removed.connect([this](int first, int size) {
+                if (factory_)
+                {
+                    enqueue({change_kind::remove, first, size, {}});
+                }
+            }));
+        model_connections_.emplace_back(
+            model.data_changed.connect([this](int first, int last) {
+                if (factory_)
+                {
+                    enqueue({change_kind::update, first, 0,
+                             snapshot(first, last - first + 1)});
+                }
+            }));
+        model_connections_.emplace_back(
+            model.model_reset.connect([this] { request_reset(); }));
+        request_reset();
     }
 
     template <typename ItemType>
     void set_delegate(
         std::function<void(ItemType&, property<int>&, property<T>&)> fn)
     {
-        factory_ = [] { return make_ptr<ItemType>(); };
-        setup_ = [fn](item& it, property<int>& idx, property<T>& data) {
-            fn(static_cast<ItemType&>(it), idx, data);
-        };
+        factory_ = std::make_shared<delegate_factory>(
+            [fn = std::move(fn)](property<int>& index, property<T>& data) {
+                auto child = make_ptr<ItemType>();
+                fn(*child, index, data);
+                return ptr<item>{std::move(child)};
+            });
         if (model_)
         {
-            rebuild();
+            request_reset();
         }
     }
 
@@ -51,101 +68,195 @@ public:
     {
         if (index >= 0 && index < static_cast<int>(entries_.size()))
         {
-            return &*entries_[index]->instance;
+            return entries_[index]->instance.get();
         }
         return nullptr;
     }
 
 private:
+    // Row state exists before its delegate, so setup can remove pending rows.
     struct entry
     {
         property<int> index{-1};
         property<T> data{};
         ptr<item> instance;
     };
-
-    void rebuild()
+    enum class change_kind
     {
-        entries_.clear();
-        if (!model_ || !factory_ || !setup_)
-        {
-            return;
-        }
+        reset,
+        insert,
+        remove,
+        update
+    };
+    struct change
+    {
+        change_kind kind;
+        int first;
+        int size;
+        std::vector<T> values;
+    };
+    using delegate_factory =
+        std::function<ptr<item>(property<int>&, property<T>&)>;
 
-        const int n = model_->size();
-        entries_.reserve(n);
-        for (int i = 0; i < n; ++i)
+    std::vector<T> snapshot(int first, int size) const
+    {
+        std::vector<T> values;
+        values.reserve(size);
+        for (int i = 0; i < size; ++i)
         {
-            auto e = std::make_unique<entry>();
-            e->index = i;
-            e->data = model_->at(i);
-            e->instance = factory_();
-            setup_(*e->instance, e->index, e->data);
-            insert_into_target(e->instance, i);
-            entries_.push_back(std::move(e));
+            values.push_back(model_->at(first + i));
         }
-        count = n;
+        return values;
     }
 
-    void on_inserted(int first, int cnt)
+    void request_reset()
     {
-        if (!factory_ || !setup_)
+        auto values = factory_ ? snapshot(0, model_->size()) : std::vector<T>{};
+        ++revision_;
+        pending_.clear();
+        enqueue({change_kind::reset, 0, 0, std::move(values)});
+    }
+
+    void on_inserted(int first, int size)
+    {
+        if (factory_)
+        {
+            enqueue({change_kind::insert, first, 0, snapshot(first, size)});
+        }
+    }
+
+    void enqueue(change value)
+    {
+        pending_.push_back(std::move(value));
+        process_changes();
+    }
+
+    void apply(change value)
+    {
+        auto self = tracking_from(this);
+        const auto revision = revision_;
+        std::vector<std::shared_ptr<entry>> removed;
+        if (value.kind == change_kind::reset)
+        {
+            removed = std::move(entries_);
+        }
+        else if (value.kind == change_kind::remove)
+        {
+            auto first = entries_.begin() + value.first;
+            auto last = first + value.size;
+            removed.assign(first, last);
+            entries_.erase(first, last);
+        }
+        removed.clear();
+        if (!self || revision != revision_)
         {
             return;
         }
-
-        for (int i = 0; i < cnt; ++i)
+        if (value.kind == change_kind::insert ||
+            value.kind == change_kind::reset)
         {
-            int idx = first + i;
-            auto e = std::make_unique<entry>();
-            e->index = idx;
-            e->data = model_->at(idx);
-            e->instance = factory_();
-            setup_(*e->instance, e->index, e->data);
-            insert_into_target(e->instance, idx);
-            entries_.insert(entries_.begin() + idx, std::move(e));
+            std::vector<std::shared_ptr<entry>> added;
+            for (const auto& data : value.values)
+            {
+                auto next = std::make_shared<entry>();
+                next->data = data;
+                added.push_back(std::move(next));
+            }
+            entries_.insert(entries_.begin() + value.first, added.begin(),
+                            added.end());
         }
-        for (int i = first + cnt; i < static_cast<int>(entries_.size()); ++i)
+        else if (value.kind == change_kind::update)
         {
-            entries_[i]->index = i;
+            for (std::size_t i = 0; i < value.values.size(); ++i)
+            {
+                auto current = entries_[value.first + i];
+                current->data = value.values[i];
+                if (!self || revision != revision_)
+                {
+                    return;
+                }
+            }
+        }
+        for (std::size_t i = value.first; i < entries_.size(); ++i)
+        {
+            auto current = entries_[i];
+            current->index = static_cast<int>(i);
+            if (!self || revision != revision_)
+            {
+                return;
+            }
         }
         count = static_cast<int>(entries_.size());
     }
 
-    void on_removed(int first, int cnt)
+    void process_changes()
     {
-        // Destroying the instances leaves null slots in the target; it
-        // notices on its own and repositions before the next render.
-        entries_.erase(entries_.begin() + first,
-                       entries_.begin() + first + cnt);
-        for (int i = first; i < static_cast<int>(entries_.size()); ++i)
+        if (processing_)
         {
-            entries_[i]->index = i;
+            return;
         }
-        count = static_cast<int>(entries_.size());
-    }
-
-    void on_data_changed(int first, int last)
-    {
-        for (int i = first; i <= last && i < static_cast<int>(entries_.size());
-             ++i)
+        auto self = tracking_from(this);
+        processing_ = true;
+        try
         {
-            entries_[i]->data = model_->at(i);
+            while (self)
+            {
+                if (!pending_.empty())
+                {
+                    auto next = std::move(pending_.front());
+                    pending_.pop_front();
+                    apply(std::move(next));
+                    continue;
+                }
+                if (!factory_)
+                {
+                    break;
+                }
+                auto next = std::find_if(
+                    entries_.begin(), entries_.end(),
+                    [](const auto& value) { return !value->instance; });
+                if (next == entries_.end())
+                {
+                    break;
+                }
+                auto current = *next;
+                const int index = static_cast<int>(next - entries_.begin());
+                auto factory = factory_;
+                const auto revision = revision_;
+                auto instance = (*factory)(current->index, current->data);
+                if (!self)
+                {
+                    return;
+                }
+                if (revision != revision_)
+                {
+                    continue;
+                }
+                current->instance = std::move(instance);
+                insert_into_target(current->instance, index);
+            }
+        }
+        catch (...)
+        {
+            if (self)
+            {
+                processing_ = false;
+            }
+            throw;
+        }
+        if (self)
+        {
+            processing_ = false;
         }
     }
 
     void insert_into_target(item_ptr child, int model_index)
     {
-        // A repeater is invisible, so items parented to it would never
-        // render; they must go to the target instead - see set_target().
         assert(target_ && "repeater has no target; items would not render");
         if (!target_)
         {
             return;
         }
-        // Chained off the previous entry (or the repeater itself for index
-        // 0), so model order matches visual order regardless of what else
-        // the target holds.
         const item_ptr after =
             model_index > 0 ? item_ptr{entries_[model_index - 1]->instance}
                             : item_ptr{tracking_from(this)};
@@ -154,9 +265,12 @@ private:
 
     item_ptr target_{};
     list_model<T>* model_{};
-    std::function<ptr<item>()> factory_;
-    std::function<void(item&, property<int>&, property<T>&)> setup_;
-    std::vector<std::unique_ptr<entry>> entries_;
+    std::shared_ptr<delegate_factory> factory_;
+    std::vector<std::shared_ptr<entry>> entries_;
+    std::deque<change> pending_;
+    std::size_t revision_{};
+    bool processing_{};
+    std::vector<scoped_connection> model_connections_;
 };
 
 namespace detail {

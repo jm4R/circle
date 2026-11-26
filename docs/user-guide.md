@@ -560,6 +560,13 @@ placing it under Flickable does not establish that attachment.
 
 `list_model<T>` exposes typed rows and insert/remove/change/reset notifications;
 `vector_model<T>` supplies vector-backed storage. Repeater creates every delegate;
+its `count` is zero until a delegate is configured. `item_at()` returns null
+for an uncreated instance. Delegate setup may insert, remove
+or reset model rows; pending changes are processed before the next instance is
+created. Incremental changes preserve unaffected delegates. Assigning another
+model disconnects the old one. Models are passed by reference and must remain
+alive while used.
+
 ListView recycles fixed-cell delegates in either orientation. It is not a
 variable-height or sectioned view.
 

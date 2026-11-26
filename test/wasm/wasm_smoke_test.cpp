@@ -8,6 +8,8 @@
 #include <circle/loader.hpp>
 #include <circle/mouse_area.hpp>
 #include <circle/rectangle.hpp>
+#include <circle/repeater.hpp>
+#include <circle/row.hpp>
 #include <circle/sdl_input_adapter.hpp>
 #include <circle/timer.hpp>
 #include <circle/window.hpp>
@@ -212,6 +214,95 @@ void check_owning_pointer_replacement()
           "visual ptr replacement broke later polish");
 }
 
+void check_repeater_model_callbacks()
+{
+    struct tile : item
+    {
+        property<int> index{-1}, value{0};
+    };
+    for (int mode = 0; mode < 4; ++mode)
+    {
+        vector_model<int> model{{10, 20, 30}};
+        auto target = make_ptr<row>();
+        target->spacing = 8;
+        auto head = target->add<rectangle>();
+        head->width = 64;
+        head->height = 52;
+        auto rep = target->add<repeater<int>>();
+        rep->set_target(target);
+        auto tail = target->add<rectangle>();
+        tail->width = 64;
+        tail->height = 52;
+        bool fired = false;
+        int created = 0;
+        rep->set_delegate<tile>(
+            [&](tile& child, property<int>& index, property<int>& data) {
+                child.width = 70;
+                child.height = 52;
+                child.index = BIND_EQ(index);
+                child.value = BIND_EQ(data);
+                ++created;
+                if (!fired && *data == 10)
+                {
+                    fired = true;
+                    if (mode == 0)
+                    {
+                        model.append(99);
+                    }
+                    else if (mode == 1)
+                    {
+                        model.insert(0, 99);
+                    }
+                    else if (mode == 2)
+                    {
+                        model.remove(1);
+                    }
+                    else
+                    {
+                        model.reset({70, 80});
+                    }
+                }
+            });
+        rep->set_model(model);
+        target->polish_tree();
+        const std::vector<int> expected =
+            mode == 0   ? std::vector<int>{10, 20, 30, 99}
+            : mode == 1 ? std::vector<int>{99, 10, 20, 30}
+            : mode == 2 ? std::vector<int>{10, 30}
+                        : std::vector<int>{70, 80};
+        check(*rep->count == static_cast<int>(expected.size()) &&
+                  created == (mode < 2    ? 4
+                              : mode == 2 ? 2
+                                          : 3),
+              "Repeater created obsolete delegates during a model callback");
+        for (int i = 0; i < static_cast<int>(expected.size()); ++i)
+        {
+            auto* child = static_cast<tile*>(rep->item_at(i));
+            check(child && *child->index == i && *child->value == expected[i] &&
+                      *child->x == 72 + 78 * i,
+                  "Repeater model mutation broke index, data or sibling order");
+        }
+        check(*target->implicit_width == 136 + 78 * expected.size(),
+              "Repeater callback left incorrect row geometry");
+    }
+    vector_model<bool> bits{{true, false}};
+    auto target = make_ptr<item>();
+    auto rep = target->add<repeater<bool>>();
+    rep->set_target(target);
+    rep->set_model(bits);
+    check(*rep->count == 0 && !rep->item_at(0),
+          "Repeater created rows before its delegate was configured");
+    rep->set_delegate<item>(
+        [](item& child, property<int>&, property<bool>& data) {
+            child.width = BIND((data, value), value ? 20.f : 10.f);
+        });
+    bits.set(0, false);
+    bits.append(true);
+    check(*rep->count == 3 && *rep->item_at(0)->width == 10 &&
+              *rep->item_at(2)->width == 20,
+          "Repeater failed to snapshot boolean model values");
+}
+
 bool shows_color(window& target, color expected)
 {
     const auto pixels = target.snapshot().read_pixels();
@@ -272,6 +363,7 @@ int main(int argc, char* argv[])
     check_loader_callback_lifetime();
     check_component_factory_lifetime();
     check_owning_pointer_replacement();
+    check_repeater_model_callbacks();
     SDL_Event touch{};
     touch.type = SDL_EVENT_FINGER_DOWN;
     touch.tfinger.x = 100.f / 319.f;

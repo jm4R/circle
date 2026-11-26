@@ -342,7 +342,14 @@ to fix by secretly shrinking or stretching every child.
 ### Models and delegate lifecycle
 
 Repeater is invisible and owns generated delegates attached to its target
-(the enclosing item), not under itself. A target is required. It uses
+(the enclosing item), not under itself. Row index/data slots exist before their
+visual instances. Model notifications snapshot their affected data and are
+processed between delegate callbacks; removing a pending row therefore never
+constructs its obsolete delegate. Reset supersedes queued older changes. Active
+slots and the delegate callable remain alive while setup runs, even if setup
+replaces the model/delegate or destroys the repeater. Model subscriptions are
+scoped and replaced on set_model. A model passed by reference must remain alive
+while it is used. A target is required. It uses
 insert_after(previous delegate or repeater) to preserve sibling/model order
 without calculating list indices or flushing the target's pending state.
 Repeated linear sibling lookup can be quadratic for large insertion batches;
