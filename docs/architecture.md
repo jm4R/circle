@@ -139,6 +139,13 @@ do not silently expand every ordinary property to optimize a rare feature.
 ## Object ownership and tree lifecycle
 
 Ptr is unique ownership plus destruction notification, not shared ownership.
+Circle applies cmake/patches/reactive-cpp-ptr-move.patch to the CPM dependency
+at configure time. Same-type ptr move assignment must reset the old owner before
+moving the replacement, so tracking invalidation and scene detachment happen
+before object destruction. The patch also preserves self-move assignments;
+ptr_lifetime_test.cpp covers scalar observers and visual-tree cleanup. Repeated
+configuration recognizes the applied patch; an incompatible upstream revision
+fails configuration instead of silently retaining the faulty assignment.
 Tracking_ptr connects to the owning pointer's invalidation channel. Create
 tracked objects with make_ptr; obtaining a tracking pointer from an unowned
 stack object is not a general supported lifetime mechanism.

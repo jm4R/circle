@@ -182,6 +182,36 @@ void check_component_factory_lifetime()
     }
 }
 
+void check_owning_pointer_replacement()
+{
+    auto owner = make_ptr<int>(7);
+    tracking_ptr<int> previous = owner;
+    int notifications = 0;
+    owner.before_destroyed() += [&] { ++notifications; };
+    owner = make_ptr<int>(9);
+    check(!previous && notifications == 1 && *owner == 9,
+          "same-type ptr replacement did not invalidate the old object");
+    tracking_ptr<int> current = owner;
+    auto* same = &owner;
+    owner = std::move(*same);
+    check(current && owner && *owner == 9,
+          "self-move assignment destroyed an owning pointer");
+    scene view{200, 100};
+    auto visual = make_ptr<rectangle>();
+    auto old_visual = object::tracking_from(visual.get());
+    view.content_item->add(old_visual);
+    visual = make_ptr<rectangle>();
+    check(!old_visual,
+          "visual ptr replacement did not invalidate its observer");
+    view.content_item->polish_tree();
+    check(view.content_item->children().empty(),
+          "polish did not remove the destroyed child's empty slot");
+    view.content_item->add(object::tracking_from(visual.get()));
+    view.content_item->polish_tree();
+    check(view.content_item->children().size() == 1,
+          "visual ptr replacement broke later polish");
+}
+
 bool shows_color(window& target, color expected)
 {
     const auto pixels = target.snapshot().read_pixels();
@@ -241,6 +271,7 @@ int main(int argc, char* argv[])
     check_loader_geometry();
     check_loader_callback_lifetime();
     check_component_factory_lifetime();
+    check_owning_pointer_replacement();
     SDL_Event touch{};
     touch.type = SDL_EVENT_FINGER_DOWN;
     touch.tfinger.x = 100.f / 319.f;
