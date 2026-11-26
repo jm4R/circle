@@ -303,6 +303,74 @@ void check_repeater_model_callbacks()
           "Repeater failed to snapshot boolean model values");
 }
 
+void check_repeater_live_roles()
+{
+    struct tile : item
+    {
+        property<int> index{-1}, value{0}, doubled{0};
+    };
+    for (int mode = 0; mode < 4; ++mode)
+    {
+        vector_model<int> model{{10, 20, 30}};
+        auto target = make_ptr<item>();
+        auto rep = target->add<repeater<int>>();
+        rep->set_target(target);
+        bool fired = false;
+        int created = 0, value = -1, index = -1, binding = -1, count = -1,
+            created_during = -1;
+        rep->set_delegate<tile>([&](tile& child, property<int>& row_index,
+                                    property<int>& data) {
+            child.index = BIND_EQ(row_index);
+            child.value = BIND_EQ(data);
+            child.doubled = BIND((child.value, v), v * 2);
+            ++created;
+            const int trigger = mode == 1 ? 20 : mode == 3 ? 30 : 10;
+            if (!fired && *data == trigger)
+            {
+                fired = true;
+                if (mode < 2)
+                {
+                    model.set(0, 77);
+                }
+                else if (mode == 2)
+                {
+                    model.insert(0, 99);
+                    model.set(1, 77);
+                }
+                else
+                {
+                    model.remove(0);
+                    model.set(1, 77);
+                }
+                auto* selected =
+                    mode == 1 ? static_cast<tile*>(rep->item_at(0)) : &child;
+                value = *selected->value;
+                index = *selected->index;
+                binding = *selected->doubled;
+                count = *rep->count;
+                created_during = created;
+            }
+        });
+        rep->set_model(model);
+        check(value == 77 && index == (mode >= 2 ? 1 : 0) && binding == 154 &&
+                  count == model.size() &&
+                  created_during == (mode == 0   ? 1
+                                     : mode == 3 ? 3
+                                                 : 2),
+              "Repeater returned stale role, index, binding or count during "
+              "setup");
+        check(*rep->count == model.size() && created == (mode == 2 ? 4 : 3),
+              "Repeater reentrant edits changed delegate creation counts");
+        for (int i = 0; i < model.size(); ++i)
+        {
+            auto* child = static_cast<tile*>(rep->item_at(i));
+            check(child && *child->index == i && *child->value == model.at(i) &&
+                      *child->doubled == model.at(i) * 2,
+                  "Repeater live edits left incorrect final role bindings");
+        }
+    }
+}
+
 bool shows_color(window& target, color expected)
 {
     const auto pixels = target.snapshot().read_pixels();
@@ -364,6 +432,7 @@ int main(int argc, char* argv[])
     check_component_factory_lifetime();
     check_owning_pointer_replacement();
     check_repeater_model_callbacks();
+    check_repeater_live_roles();
     SDL_Event touch{};
     touch.type = SDL_EVENT_FINGER_DOWN;
     touch.tfinger.x = 100.f / 319.f;

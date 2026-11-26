@@ -80,6 +80,9 @@ private:
         property<int> index{-1};
         property<T> data{};
         ptr<item> instance;
+        // Inserts may create other rows while this row is still in setup.
+        bool constructing{};
+        bool create_now{};
     };
     enum class change_kind
     {
@@ -160,6 +163,7 @@ private:
             {
                 auto next = std::make_shared<entry>();
                 next->data = data;
+                next->create_now = factory_depth_ > 0;
                 added.push_back(std::move(next));
             }
             entries_.insert(entries_.begin() + value.first, added.begin(),
@@ -189,10 +193,106 @@ private:
         count = static_cast<int>(entries_.size());
     }
 
+    void create_entry(std::shared_ptr<entry> current)
+    {
+        auto self = tracking_from(this);
+        auto factory = factory_;
+        const auto revision = revision_;
+        current->constructing = true;
+        current->create_now = false;
+        ++factory_depth_;
+        ptr<item> instance;
+        try
+        {
+            instance = (*factory)(current->index, current->data);
+        }
+        catch (...)
+        {
+            current->constructing = false;
+            if (self)
+            {
+                --factory_depth_;
+            }
+            throw;
+        }
+        current->constructing = false;
+        if (!self)
+        {
+            return;
+        }
+        --factory_depth_;
+        if (revision != revision_)
+        {
+            return;
+        }
+        auto position = std::find(entries_.begin(), entries_.end(), current);
+        if (position == entries_.end())
+        {
+            return;
+        }
+        const auto index = static_cast<int>(position - entries_.begin());
+        current->instance = std::move(instance);
+        insert_into_target(current->instance, index);
+    }
+
+    void flush_changes()
+    {
+        if (applying_)
+        {
+            return;
+        }
+        auto self = tracking_from(this);
+        applying_ = true;
+        try
+        {
+            while (self && !pending_.empty())
+            {
+                auto next = std::move(pending_.front());
+                pending_.pop_front();
+                apply(std::move(next));
+            }
+        }
+        catch (...)
+        {
+            if (self)
+            {
+                applying_ = false;
+            }
+            throw;
+        }
+        if (!self)
+        {
+            return;
+        }
+        applying_ = false;
+        while (self && factory_)
+        {
+            auto next = std::find_if(
+                entries_.begin(), entries_.end(), [](const auto& value) {
+                    return value->create_now && !value->instance &&
+                           !value->constructing;
+                });
+            if (next == entries_.end())
+            {
+                break;
+            }
+            auto current = *next;
+            create_entry(std::move(current));
+            if (self && !pending_.empty())
+            {
+                flush_changes();
+            }
+        }
+    }
+
     void process_changes()
     {
         if (processing_)
         {
+            if (factory_depth_ > 0 && !applying_)
+            {
+                flush_changes();
+            }
             return;
         }
         auto self = tracking_from(this);
@@ -201,39 +301,25 @@ private:
         {
             while (self)
             {
-                if (!pending_.empty())
+                flush_changes();
+                if (!self)
                 {
-                    auto next = std::move(pending_.front());
-                    pending_.pop_front();
-                    apply(std::move(next));
-                    continue;
+                    return;
                 }
                 if (!factory_)
                 {
                     break;
                 }
                 auto next = std::find_if(
-                    entries_.begin(), entries_.end(),
-                    [](const auto& value) { return !value->instance; });
+                    entries_.begin(), entries_.end(), [](const auto& value) {
+                        return !value->instance && !value->constructing;
+                    });
                 if (next == entries_.end())
                 {
                     break;
                 }
                 auto current = *next;
-                const int index = static_cast<int>(next - entries_.begin());
-                auto factory = factory_;
-                const auto revision = revision_;
-                auto instance = (*factory)(current->index, current->data);
-                if (!self)
-                {
-                    return;
-                }
-                if (revision != revision_)
-                {
-                    continue;
-                }
-                current->instance = std::move(instance);
-                insert_into_target(current->instance, index);
+                create_entry(std::move(current));
             }
         }
         catch (...)
@@ -257,9 +343,15 @@ private:
         {
             return;
         }
-        const item_ptr after =
-            model_index > 0 ? item_ptr{entries_[model_index - 1]->instance}
-                            : item_ptr{tracking_from(this)};
+        item_ptr after = tracking_from(this);
+        for (int i = model_index - 1; i >= 0; --i)
+        {
+            if (entries_[i]->instance)
+            {
+                after = entries_[i]->instance;
+                break;
+            }
+        }
         target_->insert_after(after, std::move(child));
     }
 
@@ -269,7 +361,9 @@ private:
     std::vector<std::shared_ptr<entry>> entries_;
     std::deque<change> pending_;
     std::size_t revision_{};
+    std::size_t factory_depth_{};
     bool processing_{};
+    bool applying_{};
     std::vector<scoped_connection> model_connections_;
 };
 
