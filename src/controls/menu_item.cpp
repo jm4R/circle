@@ -9,10 +9,19 @@
 #include <include/core/SkPathBuilder.h>
 
 namespace circle {
+namespace {
+
+// Keeps the Basic style's 24-pixel icon within the theme's item height.
+constexpr unit content_vertical_padding = 4;
+
+} // namespace
 
 menu_item::menu_item()
 {
     focus_policy = circle::focus_policy::no_focus;
+    icon.width = 24;
+    icon.height = 24;
+    update_icon_color();
     shortcut.value_changed().connect([this] {
         update_implicit_size();
         redraw();
@@ -23,8 +32,7 @@ menu_item::menu_item()
 void menu_item::update_implicit_size()
 {
     const auto palette = resolved_theme();
-    const unit text_width =
-        detail::measure_text_width(label_text(), palette.control_font_size);
+    const auto content = icon_label_implicit_size();
     // Matches draw(): check indicator, label, a gap and the shortcut.
     const unit indicator_width = palette.horizontal_padding + 12;
     const unit shortcut_width =
@@ -34,8 +42,16 @@ void menu_item::update_implicit_size()
                                     *shortcut, palette.control_font_size);
     implicit_width =
         std::max(unit{120}, indicator_width + palette.horizontal_padding * 2 +
-                                text_width + shortcut_width);
-    implicit_height = palette.popup_item_height;
+                                content.width + shortcut_width);
+    implicit_height = std::max(palette.popup_item_height,
+                               content.height + content_vertical_padding * 2);
+}
+
+color menu_item::default_icon_color() const
+{
+    const auto palette = resolved_theme();
+    return effectively_enabled() ? palette.foreground
+                                 : palette.foreground_disabled;
 }
 
 void menu_item::draw(gfx::context ctx)
@@ -55,7 +71,7 @@ void menu_item::draw(gfx::context ctx)
                                   palette.surface_hovered);
     }
 
-    const color ink = active ? palette.foreground : palette.foreground_disabled;
+    const color ink = default_icon_color();
     const float indicator_width = palette.horizontal_padding + 12;
     if (checkable && checked && ctx.canvas)
     {
@@ -76,11 +92,13 @@ void menu_item::draw(gfx::context ctx)
                                       ink.r, ink.g, ink.b));
         ctx.canvas->drawPath(builder.detach(), paint);
     }
-    detail::draw_left_text(ctx, label_text(), ink, palette.control_font_size,
-                           indicator_width + palette.horizontal_padding, 0,
-                           *height,
-                           detail::text_underline{mnemonic_range().first,
-                                                  mnemonic_range().second});
+    const unit content_left = indicator_width + palette.horizontal_padding;
+    draw_icon_label(
+        ctx,
+        {content_left, 0,
+         std::max(unit{0}, *width - content_left - palette.horizontal_padding),
+         *height},
+        ink, true);
     if (!shortcut->empty())
     {
         detail::draw_right_text(

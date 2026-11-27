@@ -32,6 +32,7 @@ add_executable(circle-test
     radial_gradient_test.cpp
     rectangle_test.cpp
     grid_test.cpp
+    icon_test.cpp
     image_loading_test.cpp
     grid_layout_test.cpp
     grid_stretch_test.cpp

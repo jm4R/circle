@@ -803,6 +803,20 @@ Buttons activate on left release inside the control or Space while focused
 clicked, toggled, released, canceled and press_and_hold; toggled has no payload
 and is user-interaction-only. Observe pressed through its property's signal.
 Button adds flat/highlighted; CheckBox and Switch are checkable by default.
+Button, MenuItem and TabButton also show `icon` (a grouped value like QML's
+`icon`: `source`, `width`/`height` of 24, `color`, `cache`, `name`) arranged by
+`display`; CheckBox, RadioButton and Switch ignore it, as in the Basic style:
+
+```cpp
+save->icon.source = "icons/save.png"; // scaled down, never up, to 24x24
+save->display = circle::abstract_button::text_under_icon;
+save->icon.color = 0xd04040;          // tint; transparent keeps image colours
+```
+
+Until assigned, `icon.color` follows the control's text colour. SVG icons need
+Circle built against a Skia install with its SVG module (`CIRCLE_SVG`; see
+`scripts/build_skia.sh`); otherwise an SVG source reports a resources
+diagnostic like any unreadable file.
 CheckBox also has `check_state` (unchecked/partially_checked/checked, with
 `checked` true only when fully checked) and `tristate`, which makes clicks
 cycle through the partial state.

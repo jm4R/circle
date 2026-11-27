@@ -63,8 +63,10 @@ add_library(circle-core-objects OBJECT
     glow.cpp
     drop_shadow.cpp
     controls/group_box.cpp
+    icon.cpp
     image.cpp
     image_cache.cpp
+    private/icon_image.hpp private/icon_image.cpp
     private/image_decode.hpp
     inner_shadow.cpp
     item.cpp
@@ -205,6 +207,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/glow.hpp
     ${circle_include_dir}/drop_shadow.hpp
     ${circle_include_dir}/controls/group_box.hpp
+    ${circle_include_dir}/icon.hpp
     ${circle_include_dir}/image.hpp
     ${circle_include_dir}/image_cache.hpp
     ${circle_include_dir}/inner_shadow.hpp
@@ -298,11 +301,29 @@ else()
     set(circle_skia_text)
 endif()
 
+# SVG icons need Skia's SVG module, which shapes text with SkShaper, and the
+# private headers its public headers include; build_skia.sh installs them.
+set(circle_skia_svg)
+if (TARGET skia::svg AND circle_skia_text)
+    get_target_property(circle_skia_svg_includes skia::svg
+        INTERFACE_INCLUDE_DIRECTORIES
+    )
+    foreach(circle_skia_svg_include IN LISTS circle_skia_svg_includes)
+        if (EXISTS "${circle_skia_svg_include}/src/core/SkTHash.h")
+            set(circle_skia_svg skia::svg)
+        endif()
+    endforeach()
+endif()
+
 target_link_libraries(circle-core-objects PRIVATE
-    circle-reactive-headers SDL3::SDL3-static skia::skia ${circle_skia_text}
+    circle-reactive-headers SDL3::SDL3-static skia::skia ${circle_skia_svg}
+    ${circle_skia_text}
 )
 if (circle_skia_text)
     target_compile_definitions(circle-core-objects PRIVATE CIRCLE_TEXT_SHAPING)
+endif()
+if (circle_skia_svg)
+    target_compile_definitions(circle-core-objects PRIVATE CIRCLE_SVG)
 endif()
 target_compile_definitions(circle-core-objects PRIVATE CIRCLE_BUILDING_LIBRARY)
 target_compile_options(circle-core-objects PRIVATE
@@ -323,7 +344,7 @@ if (CIRCLE_TEST OR CIRCLE_BENCHMARKS)
     target_compile_definitions(circle-test-core INTERFACE CIRCLE_STATIC)
     target_link_libraries(circle-test-core PUBLIC
         circle-reactive-headers SDL3::SDL3-static skia::skia
-        ${circle_skia_text}
+        ${circle_skia_svg} ${circle_skia_text}
     )
 endif()
 
@@ -356,6 +377,7 @@ else()
     target_link_libraries(circle-core PRIVATE
         $<BUILD_INTERFACE:SDL3::SDL3-static>
         $<BUILD_INTERFACE:skia::skia>
+        $<BUILD_INTERFACE:${circle_skia_svg}>
         $<BUILD_INTERFACE:${circle_skia_text}>
     )
 endif()

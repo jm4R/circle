@@ -57,7 +57,8 @@ claims of complete Qt coverage.
   inheritance. Behavior still owns a NumberAnimation, not arbitrary groups.
 - **Visual and control APIs:** Text has the text property (value remains an alias),
   alignment, fitting/minimum sizes, styles and font capitalization. Image has
-  fill modes/alignment; buttons have release/cancel/hold signals and focus reasons;
+  fill modes/alignment; buttons have release/cancel/hold signals, focus reasons
+  and the `icon` group with `display` (no icon themes);
   MouseArea has gesture payloads and drag. Popup has close policies, dim and numeric
   enter/exit transitions; Dialog has standard buttons, results, replacement parts
   and DialogButtonBox. ListView has native add_transition/displaced transitions.

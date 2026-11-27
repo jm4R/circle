@@ -1,8 +1,8 @@
 #include "control_paint.hpp"
 #include "text_shaping.hpp"
 
-#include <circle/runtime.hpp>
 #include <circle/font.hpp>
+#include <circle/runtime.hpp>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkFont.h>
@@ -20,7 +20,7 @@
 namespace circle::detail {
 
 vertical_text_layout center_text_vertically(float ascent, float descent,
-                                             float y, float height)
+                                            float y, float height)
 {
     const float line_height = descent - ascent;
     const float top = y + (height - line_height) * 0.5f;
@@ -73,13 +73,17 @@ void draw_text(gfx::context ctx, const std::string& value, color ink,
                float alignment, text_underline underline)
 {
     if (!ctx.canvas || !ctx.runtime_service || value.empty())
+    {
         return;
+    }
 
     circle::font descriptor;
     descriptor.pixel_size = pixel_size;
     auto font_context = ctx.runtime_service->fonts().get(descriptor);
     if (!font_context.typeface)
+    {
         return;
+    }
 
     SkFont font(sk_ref_sp(font_context.typeface), font_context.size);
     SkFontMetrics metrics{};
@@ -139,7 +143,9 @@ void fill_rounded_rect(gfx::context ctx, float x, float y, float width,
                        float height, float radius, color fill)
 {
     if (!ctx.canvas || width <= 0 || height <= 0)
+    {
         return;
+    }
     SkPaint paint;
     paint.setAntiAlias(true);
     paint.setColor(sk_color(fill, ctx.opacity));
@@ -153,7 +159,9 @@ void stroke_rounded_rect(gfx::context ctx, float x, float y, float width,
                          color stroke)
 {
     if (!ctx.canvas || width <= 0 || height <= 0 || stroke_width <= 0)
+    {
         return;
+    }
     const float inset = stroke_width * 0.5f;
     SkPaint paint;
     paint.setAntiAlias(true);
@@ -161,8 +169,8 @@ void stroke_rounded_rect(gfx::context ctx, float x, float y, float width,
     paint.setStrokeWidth(stroke_width);
     paint.setColor(sk_color(stroke, ctx.opacity));
     SkRRect rr;
-    rr.setRectXY(SkRect::MakeLTRB(x + inset, y + inset,
-                                  x + width - inset, y + height - inset),
+    rr.setRectXY(SkRect::MakeLTRB(x + inset, y + inset, x + width - inset,
+                                  y + height - inset),
                  std::max(0.0f, radius - inset),
                  std::max(0.0f, radius - inset));
     ctx.canvas->drawRRect(rr, paint);
@@ -218,14 +226,10 @@ unit measure_text_width(const std::string& text, int pixel_size)
     return widest * static_cast<unit>(pixel_size) * 0.58f;
 }
 
-unit extra_label_lines_height(const std::string& text, int pixel_size)
+unit measure_text_height(const std::string& text, int pixel_size)
 {
-    const auto extra_lines =
-        static_cast<unit>(std::count(text.begin(), text.end(), '\n'));
-    if (extra_lines == 0)
-    {
-        return 0;
-    }
+    const auto lines =
+        static_cast<unit>(std::count(text.begin(), text.end(), '\n') + 1);
     if (auto* services = runtime::current())
     {
         circle::font descriptor;
@@ -236,10 +240,20 @@ unit extra_label_lines_height(const std::string& text, int pixel_size)
             SkFont font(sk_ref_sp(font_context.typeface), font_context.size);
             SkFontMetrics metrics{};
             font.getMetrics(&metrics);
-            return extra_lines * (metrics.fDescent - metrics.fAscent);
+            return lines * (metrics.fDescent - metrics.fAscent);
         }
     }
-    return extra_lines * static_cast<unit>(pixel_size) * 1.2f;
+    return lines * static_cast<unit>(pixel_size) * 1.2f;
+}
+
+unit extra_label_lines_height(const std::string& text, int pixel_size)
+{
+    if (text.find('\n') == std::string::npos)
+    {
+        return 0;
+    }
+    return measure_text_height(text, pixel_size) -
+           measure_text_height({}, pixel_size);
 }
 
 } // namespace circle::detail

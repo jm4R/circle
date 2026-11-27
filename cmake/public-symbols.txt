@@ -54,6 +54,7 @@ type circle::grid
 type circle::grid_layout
 type circle::group_box
 type circle::handler_point
+type circle::icon
 type circle::image
 type circle::image_cache
 type circle::inner_shadow

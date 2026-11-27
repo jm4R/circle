@@ -16,7 +16,7 @@ struct vertical_text_layout
 };
 
 vertical_text_layout center_text_vertically(float ascent, float descent,
-                                             float y, float height);
+                                            float y, float height);
 
 void fill_rounded_rect(gfx::context ctx, float x, float y, float width,
                        float height, float radius, color fill);
@@ -41,6 +41,8 @@ void draw_right_text(gfx::context ctx, const std::string& text, color ink,
                      int pixel_size, float right, float y, float height);
 // Width of text in the control font; estimated without a runtime.
 unit measure_text_width(const std::string& text, int pixel_size);
+// Height of all of a label's lines.
+unit measure_text_height(const std::string& text, int pixel_size);
 // Height a label's lines after the first add, as in Qt where "\n" breaks
 // a control's text into lines.
 unit extra_label_lines_height(const std::string& text, int pixel_size);

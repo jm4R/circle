@@ -24,6 +24,7 @@ protected:
     bool accepts_click_key(key_code key) const override;
     void draw(gfx::context ctx) override;
     void update_implicit_size() override;
+    circle::color default_icon_color() const override;
 };
 
 } // namespace circle

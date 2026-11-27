@@ -714,6 +714,11 @@ Shaping lives in detail::text_shaping (`src/private/text_shaping.*`). Native
 builds link `skia::skshaper` (HarfBuzz, SkUnicode/ICU with embedded data) and
 define CIRCLE_TEXT_SHAPING; WebAssembly and Skia installs without the shaping
 archives use glyph advances, simple grapheme rules and break-after-space.
+Button icons (detail::icon_image, `src/private/icon_image.*`) decode raster
+files through the runtime image cache. SVG icons are compiled in (CIRCLE_SVG)
+only when the build also shapes text and the Skia install has `skia::svg` plus
+the private `src/core/SkTHash.h` its headers include, which
+`scripts/build_skia.sh` installs; otherwise an SVG source is unreadable.
 text_layout shapes each left-to-right paragraph once (cached per thread in a
 1024-entry LRU keyed by font and text), wraps on logical code-point advances
 at Unicode line break opportunities (never inside a grapheme), and cuts each

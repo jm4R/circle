@@ -2,6 +2,8 @@
 #include <circle/controls/abstract_button.hpp>
 #include <circle/controls/button_group.hpp>
 
+#include "private/control_paint.hpp"
+#include "private/icon_image.hpp"
 #include "private/mnemonic.hpp"
 
 #include <circle/runtime.hpp>
@@ -9,10 +11,12 @@
 #include <circle/timer.hpp>
 
 #include <algorithm>
+#include <cmath>
 
 namespace circle {
 
 abstract_button::abstract_button()
+    : icon_image_{std::make_unique<detail::icon_image>()}
 {
     focus_policy = circle::focus_policy::strong_focus;
     text.value_changed() += [this](const std::string& value) {
@@ -25,6 +29,28 @@ abstract_button::abstract_button()
         update_implicit_size();
         redraw();
     };
+    const auto relayout_icon_label = [this] {
+        update_implicit_size();
+        redraw();
+    };
+    icon.name.value_changed() += relayout_icon_label;
+    icon.source.value_changed() += relayout_icon_label;
+    icon.width.value_changed() += relayout_icon_label;
+    icon.height.value_changed() += relayout_icon_label;
+    icon.cache.value_changed() += relayout_icon_label;
+    display.value_changed() += relayout_icon_label;
+    icon.color.value_changed() += [this] {
+        if (!applying_icon_color_)
+        {
+            icon_color_follows_style_ = false;
+        }
+        redraw();
+    };
+    const auto refresh_icon_color = [this] { update_icon_color(); };
+    hovered.value_changed() += refresh_icon_color;
+    pressed.value_changed() += refresh_icon_color;
+    visual_focus.value_changed() += refresh_icon_color;
+    checked.value_changed() += refresh_icon_color;
     checkable.value_changed() += [this] { redraw(); };
     checked.value_changed() += [this](bool value) {
         if (group_)
@@ -81,6 +107,126 @@ abstract_button::abstract_button()
 }
 
 abstract_button::~abstract_button() = default;
+
+void abstract_button::on_theme_changed()
+{
+    control::on_theme_changed();
+    update_icon_color();
+}
+
+void abstract_button::on_effective_enabled_changed()
+{
+    control::on_effective_enabled_changed();
+    update_icon_color();
+}
+
+color abstract_button::default_icon_color() const
+{
+    return color(0, 0, 0, 0);
+}
+
+void abstract_button::update_icon_color()
+{
+    if (!icon_color_follows_style_)
+    {
+        return;
+    }
+    applying_icon_color_ = true;
+    icon.color = default_icon_color();
+    applying_icon_color_ = false;
+}
+
+size abstract_button::icon_size() const
+{
+    auto* owner = const_cast<abstract_button*>(this)->scene();
+    icon_image_->load(*icon.source, *icon.cache,
+                      owner ? &owner->runtime_service() : runtime::current());
+    return icon_image_->fitted_size(*icon.width, *icon.height);
+}
+
+abstract_button::icon_label_parts abstract_button::icon_label_layout() const
+{
+    const auto palette = resolved_theme();
+    icon_label_parts parts;
+    parts.show_text = display != icon_only && !label_text_.empty();
+    parts.icon_extent = display != text_only ? icon_size() : size{};
+    parts.show_icon =
+        parts.icon_extent.width > 0 && parts.icon_extent.height > 0;
+    if (parts.show_text)
+    {
+        parts.text_extent = {
+            detail::measure_text_width(label_text_, palette.control_font_size),
+            detail::measure_text_height(label_text_,
+                                        palette.control_font_size)};
+    }
+    parts.spacing =
+        parts.show_icon && parts.show_text ? palette.item_spacing : 0;
+    return parts;
+}
+
+size abstract_button::icon_label_implicit_size() const
+{
+    const auto [show_icon, show_text, icon_extent, text_extent, spacing] =
+        icon_label_layout();
+    if (display == text_under_icon)
+    {
+        return {std::max(icon_extent.width, text_extent.width),
+                icon_extent.height + spacing + text_extent.height};
+    }
+    return {icon_extent.width + spacing + text_extent.width,
+            std::max(icon_extent.height, text_extent.height)};
+}
+
+void abstract_button::draw_icon_label(gfx::context ctx, rect area, color ink,
+                                      bool align_left) const
+{
+    const auto palette = resolved_theme();
+    const auto [show_icon, show_text, icon_extent, text_extent, spacing] =
+        icon_label_layout();
+    const auto start_within = [&](unit extent) {
+        return align_left ? area.x : area.x + (area.width - extent) / 2;
+    };
+    rect icon_bounds{0, 0, icon_extent.width, icon_extent.height};
+    rect text_bounds{0, area.y, text_extent.width, area.height};
+    if (display == text_under_icon)
+    {
+        const unit top = area.y + (area.height - (icon_extent.height + spacing +
+                                                  text_extent.height)) /
+                                      2;
+        // Like IconLabel, the column is aligned and both parts are centred
+        // within its width.
+        const unit column_width =
+            std::max(icon_extent.width, text_extent.width);
+        const unit column_left = start_within(column_width);
+        icon_bounds.x =
+            std::round(column_left + (column_width - icon_extent.width) / 2);
+        icon_bounds.y = std::round(top);
+        text_bounds.x = column_left + (column_width - text_extent.width) / 2;
+        text_bounds.y = top + icon_extent.height + spacing;
+        text_bounds.height = text_extent.height;
+    }
+    else
+    {
+        const unit left =
+            start_within(icon_extent.width + spacing + text_extent.width);
+        icon_bounds.x = std::round(left);
+        icon_bounds.y =
+            std::round(area.y + (area.height - icon_extent.height) / 2);
+        text_bounds.x = left + icon_extent.width + spacing;
+    }
+    if (show_icon)
+    {
+        icon_image_->draw(ctx, icon_bounds,
+                          icon_color_follows_style_ ? ink : *icon.color);
+    }
+    if (show_text)
+    {
+        detail::draw_centered_text(
+            ctx, label_text_, ink, palette.control_font_size, text_bounds.x,
+            text_bounds.y, text_bounds.width, text_bounds.height,
+            detail::text_underline{mnemonic_start_, mnemonic_end_});
+    }
+}
 
 void abstract_button::start_hold_timer()
 {

@@ -6,23 +6,41 @@
 #include <algorithm>
 
 namespace circle {
+namespace {
+
+// Basic TabButton.padding, which the icon content keeps from the edges.
+constexpr unit content_vertical_padding = 6;
+
+} // namespace
 
 tab_button::tab_button()
 {
     checkable = true;
+    icon.width = 24;
+    icon.height = 24;
+    update_icon_color();
     update_implicit_size();
 }
 
 void tab_button::update_implicit_size()
 {
     const auto palette = resolved_theme();
-    implicit_width = std::max(
-        unit{64},
-        detail::measure_text_width(label_text(), palette.control_font_size) +
-            palette.horizontal_padding * 2);
-    implicit_height =
-        palette.control_height + detail::extra_label_lines_height(
-                                     label_text(), palette.control_font_size);
+    const auto content = icon_label_implicit_size();
+    const unit text_lines_height =
+        *display == icon_only ? unit{0}
+                              : detail::extra_label_lines_height(
+                                    label_text(), palette.control_font_size);
+    implicit_width =
+        std::max(unit{64}, content.width + palette.horizontal_padding * 2);
+    implicit_height = std::max(palette.control_height + text_lines_height,
+                               content.height + content_vertical_padding * 2);
+}
+
+color tab_button::default_icon_color() const
+{
+    const auto palette = resolved_theme();
+    return effectively_enabled() ? palette.foreground
+                                 : palette.foreground_disabled;
 }
 
 void tab_button::draw(gfx::context ctx)
@@ -30,20 +48,22 @@ void tab_button::draw(gfx::context ctx)
     const auto palette = resolved_theme();
     const bool active = effectively_enabled();
     if (pressed)
+    {
         detail::fill_rounded_rect(ctx, 1, 1, *width - 2, *height - 2,
                                   palette.corner_radius,
                                   palette.surface_pressed);
+    }
     else if (hovered)
+    {
         detail::fill_rounded_rect(ctx, 1, 1, *width - 2, *height - 2,
                                   palette.corner_radius,
                                   palette.surface_hovered);
+    }
 
-    detail::draw_centered_text(
-        ctx, label_text(),
-        active ? palette.foreground : palette.foreground_disabled,
-        palette.control_font_size, 0, 0, *width, *height - 2,
-        detail::text_underline{mnemonic_range().first,
-                               mnemonic_range().second});
+    draw_icon_label(ctx,
+                    {palette.horizontal_padding, 0,
+                     *width - palette.horizontal_padding * 2, *height - 2},
+                    default_icon_color());
     if (visual_focus && active)
     {
         detail::stroke_rounded_rect(

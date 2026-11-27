@@ -4,13 +4,19 @@
 
 #include <circle/controls/control.hpp>
 #include <circle/detail/connected_signal.hpp>
+#include <circle/icon.hpp>
 #include <circle/reactive/signal.hpp>
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <utility>
 
 namespace circle {
+
+namespace detail {
+class icon_image;
+} // namespace detail
 
 class button_group;
 class timer;
@@ -25,8 +31,21 @@ enum class check_state
 
 class CIRCLE_API abstract_button : public control
 {
+public:
+    enum display_t
+    {
+        icon_only,
+        text_only,
+        text_beside_icon,
+        text_under_icon
+    };
+
 public: /*properties*/
     property<std::string> text;
+    // Shown by button, menu_item and tab_button; like Qt's Basic style,
+    // check_box, radio_button and switch_control ignore it.
+    circle::icon icon;
+    property<display_t> display{text_beside_icon};
     property<bool> checkable{false};
     property<bool> checked{false};
     // Checkable auto-exclusive buttons sharing a parent and no button_group
@@ -68,6 +87,24 @@ protected:
     }
     void on_event(event& ev) override;
     void cancel_pointer_state() override;
+    void on_theme_changed() override;
+    void on_effective_enabled_changed() override;
+
+    // The Basic style's IconLabel content: the icon, fitted within
+    // icon.width x icon.height, and the label text arranged by display and
+    // separated by the theme's item_spacing.
+    circle::size icon_label_implicit_size() const;
+    // Draws the content inside area, centred or starting at its left edge.
+    // The icon is tinted with icon.color, or with ink while icon.color
+    // follows default_icon_color().
+    void draw_icon_label(gfx::context ctx, circle::rect area, circle::color ink,
+                         bool align_left = false) const;
+    // The style's icon.color for the current state (its text colour), which
+    // icon.color follows until assigned. Transparent, as in AbstractButton,
+    // unless a style overrides it; call update_icon_color() when the state
+    // it depends on changes.
+    virtual circle::color default_icon_color() const;
+    void update_icon_color();
     virtual bool next_check_state() const;
     // Applies one interactive check-state step; returns whether toggled is
     // emitted.
@@ -85,7 +122,18 @@ private:
     bool keeps_checked_on_click() const;
     void uncheck_auto_exclusive_siblings();
     void leave_button_group();
+    struct icon_label_parts
+    {
+        bool show_icon{};
+        bool show_text{};
+        circle::size icon_extent;
+        circle::size text_extent;
+        unit spacing{};
+    };
+    circle::size icon_size() const;
+    icon_label_parts icon_label_layout() const;
     ptr<timer> hold_timer_;
+    std::unique_ptr<detail::icon_image> icon_image_;
     tracking_ptr<button_group> group_;
     std::string label_text_;
     std::size_t mnemonic_start_{};
@@ -94,6 +142,8 @@ private:
     bool held_{};
     bool double_click_{};
     bool pointer_down_{};
+    bool icon_color_follows_style_{true};
+    bool applying_icon_color_{};
 };
 
 } // namespace circle

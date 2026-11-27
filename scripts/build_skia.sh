@@ -318,6 +318,9 @@ install_skia() {
     # 3. Private source headers that installed module headers include
     local referenced_sources=(
         src/base/SkUTF.h
+        src/base/SkMathPriv.h
+        src/core/SkChecksum.h
+        src/core/SkTHash.h
     )
     for header in "${referenced_sources[@]}"; do
         mkdir -p "${SKIA_INSTALL}/${header%/*}"

@@ -16,6 +16,7 @@ public:
 protected:
     void draw(gfx::context ctx) override;
     void update_implicit_size() override;
+    circle::color default_icon_color() const override;
     bool next_check_state() const override { return true; }
 };
 
