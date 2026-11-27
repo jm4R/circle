@@ -102,7 +102,7 @@ protected:
         if (owner_.dim)
         {
             detail::fill_rounded_rect(ctx, 0, 0, *width, *height, 0,
-                                      owner_.resolved_theme().modal_scrim);
+                                      owner_.backdrop_color());
         }
     }
 
@@ -194,7 +194,7 @@ void popup::set_visible(bool value)
 {
     if (value)
     {
-        if (visible && !closing_ && (opened || playback_))
+        if (!closing_ && (opened || entering_))
         {
             return;
         }
@@ -203,15 +203,23 @@ void popup::set_visible(bool value)
             playback_->stop();
         }
         playback_.reset();
-        ++transition_generation_;
+        const auto generation = ++transition_generation_;
+        auto self = item::tracking_from(this);
+        entering_ = true;
         closing_ = false;
         about_to_show();
-        show_popup();
-        run_transition(true);
+        if (self && generation == transition_generation_)
+        {
+            show_popup();
+            if (self && generation == transition_generation_)
+            {
+                run_transition(true);
+            }
+        }
     }
     else
     {
-        if ((!visible && !opened && !playback_) || closing_)
+        if ((!visible && !opened && !entering_) || closing_)
         {
             return;
         }
@@ -220,12 +228,20 @@ void popup::set_visible(bool value)
             playback_->stop();
         }
         playback_.reset();
-        ++transition_generation_;
+        const auto generation = ++transition_generation_;
+        auto self = item::tracking_from(this);
+        entering_ = false;
         closing_ = true;
         about_to_hide();
+        if (!self || generation != transition_generation_)
+        {
+            return;
+        }
         opened_ = false;
-        visibility_.publish(true);
-        run_transition(false);
+        if (self && generation == transition_generation_)
+        {
+            run_transition(false);
+        }
     }
 }
 
@@ -248,24 +264,29 @@ void popup::run_transition(bool entering)
             }
         }
     };
-    auto value = entering ? *enter : *exit;
-    if (value)
+    auto playback = play_visibility_transition(entering, std::move(finished));
+    if (self && self->transition_generation_ == generation && !*completed)
     {
-        auto playback = value->run(*this, std::move(finished));
-        if (self && self->transition_generation_ == generation && !*completed)
-        {
-            self->playback_ = std::move(playback);
-        }
+        self->playback_ = std::move(playback);
     }
-    else
+}
+
+std::shared_ptr<transition_playback>
+    popup::play_visibility_transition(bool entering,
+                                      std::function<void()> finished)
+{
+    if (auto value = entering ? *enter : *exit)
     {
-        finished();
+        return value->run(*this, std::move(finished));
     }
+    finished();
+    return {};
 }
 
 void popup::finish_enter()
 {
     playback_.reset();
+    entering_ = false;
     opened_ = true;
 }
 
@@ -388,13 +409,28 @@ void popup::attach_to_overlay()
             }
         }
         owner->overlay->insert(item::tracking_from(backdrop_.get()), index);
-        backdrop_->anchors.fill(owner->overlay);
+        configure_backdrop(*backdrop_, *owner);
     }
     if (parent != owner->overlay.get())
     {
         original_parent_ = parent;
         owner->overlay->add(item::tracking_from(this));
     }
+}
+
+void popup::configure_backdrop(item& backdrop, circle::scene& owner)
+{
+    backdrop.anchors.fill(owner.overlay);
+}
+
+color popup::backdrop_color() const
+{
+    return resolved_theme().modal_scrim;
+}
+
+void popup::redraw_backdrop()
+{
+    backdrop_->redraw();
 }
 
 void popup::constrain_to_window()

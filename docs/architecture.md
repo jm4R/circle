@@ -857,6 +857,12 @@ Dim and dismissal are independent; release-outside policies require modal input
 capture. Nested/concurrent overlay focus and replacement ownership need explicit
 contracts, not assumptions that tracking_ptr owns arbitrary subcontrols.
 
+Drawer customizes Popup placement and limits the backdrop to the strip along
+its edge. The default slide publishes samples to `position` without replacing
+its binding. A public pointer handler on the overlay watches edge presses
+passively. It starts the slide only after winning the exclusive grab, then
+settles to an endpoint on release or returns to the starting state on cancel.
+
 Replaceable parts follow one explicit ownership rule: a part the control creates
 is owned by it, a part supplied as an existing item is observed and its caller
 keeps the owner. Default Dialog parts are owned by Dialog; custom

@@ -62,6 +62,13 @@ protected:
     bool accepts_external_anchor_target(const item& target) const override;
     // Closing through close_policy (Escape or an outside press/release).
     virtual void dismiss();
+    virtual void constrain_to_window();
+    virtual void configure_backdrop(item& backdrop, circle::scene& owner);
+    virtual color backdrop_color() const;
+    void redraw_backdrop();
+    virtual std::shared_ptr<transition_playback>
+        play_visibility_transition(bool entering,
+                                   std::function<void()> finished);
 
 private:
     friend class popup_backdrop;
@@ -69,7 +76,6 @@ private:
     void show_popup();
     void hide_popup();
     void attach_to_overlay();
-    void constrain_to_window();
     void finish_enter();
     void finish_exit();
     void run_transition(bool entering);
@@ -79,7 +85,7 @@ private:
     item_ptr previous_focus_;
     item_ptr original_parent_;
     std::shared_ptr<transition_playback> playback_;
-    bool closing_{};
+    bool entering_{}, closing_{};
     interceptor_handle<bool> visibility_;
     std::uint64_t transition_generation_{};
 };

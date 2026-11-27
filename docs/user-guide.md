@@ -424,7 +424,7 @@ partial compatibility.
 | Buttons | `abstract_button`, `button`, `tool_button`, `check_box`, `radio_button`, `switch_control`, `button_group` |
 | Value controls | `slider`, `progress_bar`, `spin_box`, `double_spin_box`, `combo_box` |
 | Containers | `container`, `group_box`, `tab_bar`, `tab_button`, `tool_bar`, `tool_separator`, `menu_bar`, `menu_bar_item`, `separator` |
-| Overlays | `popup`, `menu`, `menu_item`, `tool_tip`, `dialog`, `dialog_button_box` |
+| Overlays | `popup`, `drawer`, `menu`, `menu_item`, `tool_tip`, `dialog`, `dialog_button_box` |
 | Effects | `multi_effect`, `shader_effect`, `shader_effect_source`, `rectangular_shadow`, `glow`, `rectangular_glow`, `inner_shadow`, `drop_shadow`, `opacity_mask`, `radial_gradient`, `conical_gradient` |
 | Animation | `animation`, `number_animation`, `sequential_animation`, `parallel_animation`, `property_action<T>`, `behavior`, `transition` |
 | Host and timing | `runtime`, `application`, `scene`, `window`, `screen`, `timer`, `embedded_view` |
@@ -900,6 +900,27 @@ references to native transitions. `opened` becomes false when closing starts;
 `closed()` follows the exit transition. A `visible` binding survives internal
 opening, closing and dismissal; it can request another cycle after the source
 changes again. `visible` stays true through exit and becomes false at its end.
+
+Drawer slides in from a scene edge. Give it an explicit size and put its
+children directly inside it. `edge` defaults to `left_edge` and also accepts
+`right_edge`, `top_edge` and `bottom_edge`. The drawer controls the slide
+coordinate. Set the other coordinate to offset the drawer along the edge.
+`position` is writable, clamped to 0–1, and changes throughout a slide or swipe.
+`open()` and `close()` animate it to 1 and 0, respectively.
+
+```cpp
+auto cart = win.content_item->add<circle::drawer>();
+cart->edge = circle::drawer::right_edge;
+cart->width = 320;
+cart->height = BIND_EQ(win.height);
+cart_button->clicked += [cart] { cart->open(); };
+```
+
+Drawer defaults to modal and dimmed. A mouse or touch swipe can start within
+`drag_margin` (10 logical pixels) of the edge. A value of zero or less disables
+edge opening. Swipe an open drawer toward its edge to close it. Escape and a
+release outside the drawer within the dimmed strip also close it by default.
+`interactive = false` disables gestures and automatic dismissal.
 
 Dialog defaults to modeless with no standard buttons. Configure standard_buttons,
 query standard_button(), and observe accepted/rejected or integer result codes.

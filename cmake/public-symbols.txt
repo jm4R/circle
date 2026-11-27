@@ -37,6 +37,7 @@ type circle::drag
 type circle::drag_axis
 type circle::drag_event
 type circle::drag_handler
+type circle::drawer
 type circle::drop_area
 type circle::drop_shadow
 type circle::embedded_view
@@ -68,6 +69,8 @@ type circle::list_view_base
 type circle::loader
 type circle::manual_animation_driver
 type circle::menu
+type circle::menu_bar
+type circle::menu_bar_item
 type circle::menu_item
 type circle::mouse_area
 type circle::mouse_area_drag
@@ -124,6 +127,9 @@ type circle::text_input
 type circle::text_item
 type circle::texture_target
 type circle::timer
+type circle::tool_bar
+type circle::tool_button
+type circle::tool_separator
 type circle::tool_tip
 type circle::tool_tip_attached
 type circle::transition

@@ -113,6 +113,7 @@ add_library(circle-core-objects OBJECT
     positioner.cpp
     controls/progress_bar.cpp
     controls/popup.cpp
+    controls/drawer.cpp
     pointer_handler.cpp
     tap_handler.cpp
     radial_gradient.cpp
@@ -252,6 +253,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/positioner.hpp
     ${circle_include_dir}/controls/progress_bar.hpp
     ${circle_include_dir}/controls/popup.hpp
+    ${circle_include_dir}/controls/drawer.hpp
     ${circle_include_dir}/pointer_handler.hpp
     ${circle_include_dir}/tap_handler.hpp
     ${circle_include_dir}/radial_gradient.hpp

@@ -73,6 +73,7 @@ add_executable(circle-test
     drag_property_lifetime_test.cpp
     tap_callback_lifetime_test.cpp
     popup_test.cpp
+    drawer_test.cpp
     popup_window_test.cpp
     progress_bar_window_test.cpp
     positioner_test.cpp
