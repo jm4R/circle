@@ -277,6 +277,44 @@ TEST_CASE("A press closing a non-modal popup reaches the content below")
     release(220, 220);
 }
 
+TEST_CASE("Reopening a popup raises it above older popups at the same z")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto settings = view.content_item->add<popup>();
+    auto preview = view.content_item->add<popup>();
+    preview->modal = true;
+    settings->open_at(20, 20);
+    settings->close();
+    preview->open_at(60, 40);
+    settings->open();
+
+    item* expected = settings.get();
+    SECTION("same z") {}
+    SECTION("theme change")
+    {
+        view.theme = dark_theme();
+    }
+    SECTION("explicitly higher z")
+    {
+        preview->z = 1;
+        expected = preview.get();
+    }
+
+    REQUIRE(settings->opened);
+    REQUIRE(preview->opened);
+    pointer_event event;
+    event.type = pointer_event_type::press;
+    event.position = {100, 60};
+    event.button = mouse_button::left;
+    event.buttons = mouse_buttons::left;
+    view.send_pointer_event(event);
+    REQUIRE(settings->pressed == (expected == settings.get()));
+    REQUIRE(preview->pressed == (expected == preview.get()));
+    REQUIRE(settings->opened);
+    REQUIRE(preview->opened);
+}
+
 TEST_CASE("Pressing another combo box closes the open popup and opens its own")
 {
     runtime host_runtime;

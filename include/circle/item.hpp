@@ -374,6 +374,7 @@ private:
     friend class positioner;
     friend class item_layer;
     friend class pointer_handler;
+    friend class popup;
     friend class scene;
     friend class mouse_area;
     friend class detail::drag_session;

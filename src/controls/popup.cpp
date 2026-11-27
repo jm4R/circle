@@ -343,6 +343,7 @@ bool popup::accepts_external_anchor_target(const item& target) const
 void popup::show_popup()
 {
     auto* owner = scene();
+    const bool already_in_overlay = owner && parent == owner->overlay.get();
     if (take_focus && owner)
     {
         auto active = owner->active_focus_item();
@@ -353,6 +354,18 @@ void popup::show_popup()
     }
 
     attach_to_overlay();
+    if (already_in_overlay)
+    {
+        // Closed popups stay attached. Reopening puts both the backdrop and
+        // the popup above older siblings at the same z.
+        auto& overlay = *owner->overlay;
+        std::stable_partition(
+            overlay.children_.begin(), overlay.children_.end(),
+            [this](const auto& child) {
+                return child.get() != this && child.get() != backdrop_.get();
+            });
+        overlay.paint_order_dirty_ = true;
+    }
     constrain_to_window();
     backdrop_->visible = true;
     visibility_.publish(true);
