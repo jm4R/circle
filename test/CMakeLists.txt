@@ -33,6 +33,7 @@ add_executable(circle-test
     rectangle_test.cpp
     grid_test.cpp
     icon_test.cpp
+    tool_button_test.cpp
     image_loading_test.cpp
     grid_layout_test.cpp
     grid_stretch_test.cpp

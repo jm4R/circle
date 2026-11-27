@@ -421,7 +421,7 @@ partial compatibility.
 | Models and views | `list_model<T>`, `vector_model<T>`, `repeater<T>`, `list_view<T>` |
 | Dynamic content | `component`, `loader`, `stack_view` |
 | Scrolling | `flickable`, `scroll_area`, `scroll_bar`, `scroll_indicator` |
-| Buttons | `abstract_button`, `button`, `check_box`, `radio_button`, `switch_control`, `button_group` |
+| Buttons | `abstract_button`, `button`, `tool_button`, `check_box`, `radio_button`, `switch_control`, `button_group` |
 | Value controls | `slider`, `progress_bar`, `spin_box`, `double_spin_box`, `combo_box` |
 | Containers | `container`, `group_box`, `tab_bar`, `tab_button`, `separator` |
 | Overlays | `popup`, `menu`, `menu_item`, `tool_tip`, `dialog`, `dialog_button_box` |
@@ -803,7 +803,9 @@ Buttons activate on left release inside the control or Space while focused
 clicked, toggled, released, canceled and press_and_hold; toggled has no payload
 and is user-interaction-only. Observe pressed through its property's signal.
 Button adds flat/highlighted; CheckBox and Switch are checkable by default.
-Button, MenuItem and TabButton also show `icon` (a grouped value like QML's
+ToolButton is a Button for toolbars: it draws its background only while
+hovered, pressed, checked, highlighted or focused from the keyboard.
+Button, ToolButton, MenuItem and TabButton also show `icon` (a grouped value like QML's
 `icon`: `source`, `width`/`height` of 24, `color`, `cache`, `name`) arranged by
 `display`; CheckBox, RadioButton and Switch ignore it, as in the Basic style:
 

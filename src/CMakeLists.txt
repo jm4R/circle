@@ -79,6 +79,7 @@ add_library(circle-core-objects OBJECT
     controls/switch_control.cpp
     controls/tab_bar.cpp
     controls/tab_button.cpp
+    controls/tool_button.cpp
     multi_effect.cpp
     opacity_mask.cpp
     private/effect_source_proxy.cpp
@@ -223,6 +224,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/controls/switch_control.hpp
     ${circle_include_dir}/controls/tab_bar.hpp
     ${circle_include_dir}/controls/tab_button.hpp
+    ${circle_include_dir}/controls/tool_button.hpp
     ${circle_include_dir}/multi_effect.hpp
     ${circle_include_dir}/opacity_mask.hpp
     ${circle_include_dir}/geometry.hpp
