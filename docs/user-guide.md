@@ -803,8 +803,8 @@ Buttons activate on left release inside the control or Space while focused
 clicked, toggled, released, canceled and press_and_hold; toggled has no payload
 and is user-interaction-only. Observe pressed through its property's signal.
 Button adds flat/highlighted; CheckBox and Switch are checkable by default.
-ToolButton is a Button for toolbars: it draws its background only while
-hovered, pressed, checked, highlighted or focused from the keyboard.
+ToolButton is a Button for toolbars: like Qt's Basic style it draws a
+half-transparent background that becomes opaque while pressed.
 Button, ToolButton, MenuItem and TabButton also show `icon` (a grouped value like QML's
 `icon`: `source`, `width`/`height` of 24, `color`, `cache`, `name`) arranged by
 `display`; CheckBox, RadioButton and Switch ignore it, as in the Basic style:

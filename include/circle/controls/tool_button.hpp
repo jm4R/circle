@@ -6,8 +6,8 @@
 
 namespace circle {
 
-// Like the Basic style, ignores flat: the background appears only while the
-// button is hovered, pressed, checked, highlighted or has visual focus.
+// Like the Basic style, ignores flat and hover: the background is always
+// drawn, half transparent unless the button is down.
 class CIRCLE_API tool_button : public button
 {
 public:

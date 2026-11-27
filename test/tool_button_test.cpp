@@ -2,6 +2,7 @@
 #include <circle/runtime.hpp>
 
 #include <include/core/SkCanvas.h>
+#include <include/core/SkPaint.h>
 #include <include/core/SkSurface.h>
 
 #include <catch2/catch.hpp>
@@ -79,19 +80,35 @@ TEST_CASE("ToolButton display icon_only ignores the text size")
     REQUIRE(value.implicit_width == text_width);
 }
 
-TEST_CASE("ToolButton shows its background only while interacting")
+TEST_CASE("ToolButton draws the Basic background in every state")
 {
     probe_tool_button value;
     const auto palette = value.resolved_theme();
     value.width = 40;
     value.height = 40;
-    REQUIRE(background_pixel(value) == SK_ColorTRANSPARENT);
+    const auto half = [](color value) {
+        value.a = static_cast<decltype(value.a)>(value.a / 2);
+        return value;
+    };
+    const auto at_half_opacity = [&](color value) {
+        const auto surface =
+            SkSurfaces::Raster(SkImageInfo::MakeN32Premul(1, 1));
+        surface->getCanvas()->clear(SK_ColorTRANSPARENT);
+        SkPaint paint;
+        paint.setColor(sk(half(value)));
+        surface->getCanvas()->drawPaint(paint);
+        SkColor result{};
+        REQUIRE(surface->readPixels(SkImageInfo::MakeN32Premul(1, 1), &result,
+                                    sizeof(result), 0, 0));
+        return result;
+    };
+    REQUIRE(background_pixel(value) == at_half_opacity(palette.surface));
 
     value.flat = true;
-    REQUIRE(background_pixel(value) == SK_ColorTRANSPARENT);
+    REQUIRE(background_pixel(value) == at_half_opacity(palette.surface));
 
     value.set_hovered(true);
-    REQUIRE(background_pixel(value) == sk(palette.surface_hovered));
+    REQUIRE(background_pixel(value) == at_half_opacity(palette.surface));
     value.set_pressed(true);
     REQUIRE(background_pixel(value) == sk(palette.surface_pressed));
     value.set_pressed(false);
@@ -99,15 +116,17 @@ TEST_CASE("ToolButton shows its background only while interacting")
 
     value.checkable = true;
     value.checked = true;
-    REQUIRE(background_pixel(value) == sk(palette.surface_pressed));
+    REQUIRE(background_pixel(value) ==
+            at_half_opacity(palette.surface_pressed));
     value.checked = false;
 
     value.highlighted = true;
-    REQUIRE(background_pixel(value) == sk(palette.surface_pressed));
+    REQUIRE(background_pixel(value) ==
+            at_half_opacity(palette.surface_pressed));
     value.highlighted = false;
 
     value.set_visual_focus(true);
-    REQUIRE(background_pixel(value) == sk(palette.surface));
+    REQUIRE(background_pixel(value) == at_half_opacity(palette.surface));
 }
 
 TEST_CASE("ToolButton text and icon use the highlight colour with visual focus")

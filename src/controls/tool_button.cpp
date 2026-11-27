@@ -47,23 +47,17 @@ color tool_button::default_icon_color() const
 void tool_button::draw(gfx::context ctx)
 {
     const auto palette = resolved_theme();
-    const bool active = effectively_enabled();
-    const bool down_look = *pressed || *checked || *highlighted;
-    if (active && (down_look || *hovered || *visual_focus))
+    const bool down = *pressed;
+    color fill = down || *checked || *highlighted ? palette.surface_pressed
+                                                  : palette.surface;
+    // The Basic background is half transparent unless the button is down.
+    if (!down)
     {
-        const color fill = *pressed || (down_look && !*hovered)
-                               ? palette.surface_pressed
-                           : *hovered ? palette.surface_hovered
-                                      : palette.surface;
-        detail::fill_rounded_rect(ctx, 0, 0, *width, *height,
-                                  palette.corner_radius, fill);
+        fill.a = static_cast<decltype(fill.a)>(fill.a / 2);
     }
-    else if (!active && (*checked || *highlighted))
-    {
-        detail::fill_rounded_rect(ctx, 0, 0, *width, *height,
-                                  palette.corner_radius, palette.surface);
-    }
-    if (visual_focus && active)
+    detail::fill_rounded_rect(ctx, 0, 0, *width, *height, palette.corner_radius,
+                              fill);
+    if (visual_focus)
     {
         detail::stroke_rounded_rect(ctx, 1, 1, *width - 2, *height - 2,
                                     std::max(0.0f, palette.corner_radius - 1),
