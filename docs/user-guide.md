@@ -935,6 +935,29 @@ button whose role comes from
 Menu owns keyboard-navigable MenuItems; each item's triggered() activates it.
 As in Qt Quick, an opened menu has no current item: Down selects the first
 enabled item, and Up/Down skip disabled items without wrapping.
+
+Use `add_menu()` or `insert_menu()` to add a submenu. The parent observes the
+submenu, so keep its owning pointer alive.
+
+```cpp
+auto context = win.content_item->add<circle::menu>();
+auto sort = circle::make_ptr<circle::menu>();
+sort->title = "Sort by";
+sort->add_item("Name")->triggered += [&] { sort_by_name(); };
+context->add_menu(sort);
+```
+
+`menu_at(index)` looks up a submenu by its row index among all menu entries.
+`take_menu(index)` detaches and returns the observed submenu.
+`remove_menu(menu)` also detaches it. Each generated `menu_item` exposes its
+containing `menu` and represented `sub_menu` as read-only properties.
+
+Cascading menus open beside the selected row after a short hover delay or on
+Right, Space, Return or click. Left returns to the parent. Set `cascade` to
+false to show one menu at a time. `overlap` controls the horizontal overlap
+when cascading. Selecting a command or calling `dismiss()` closes the menu
+hierarchy. `close()` closes the current menu and its descendants.
+
 ToolTip supports text/delay/timeout/visible and show/hide, with delay 0 and timeout
 -1 defaults. `item::attached<tool_tip_attached>()` uses one shared popup per scene;
 owner redraws and text updates do not restart its delay or timeout. Attached

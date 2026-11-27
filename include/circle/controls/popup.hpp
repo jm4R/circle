@@ -62,6 +62,8 @@ protected:
     bool accepts_external_anchor_target(const item& target) const override;
     // Closing through close_policy (Escape or an outside press/release).
     virtual void dismiss();
+    virtual void dismiss_on_escape();
+    virtual bool outside_parent(point position) const;
     virtual void constrain_to_window();
     virtual void configure_backdrop(item& backdrop, circle::scene& owner);
     virtual color backdrop_color() const;
@@ -79,7 +81,6 @@ private:
     void finish_enter();
     void finish_exit();
     void run_transition(bool entering);
-    bool outside_parent(point position) const;
 
     ptr<popup_backdrop> backdrop_;
     item_ptr previous_focus_;

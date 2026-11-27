@@ -202,3 +202,178 @@ TEST_CASE("MenuItem paints a font independent check indicator")
     REQUIRE(alpha(16, 19) >= 80);
     REQUIRE(alpha(16, 19) <= 135);
 }
+
+TEST_CASE("menu stores submenus at item indices and observes their lifetime",
+          "[submenu]")
+{
+    menu root;
+    auto leading = root.add_item("Before");
+    auto sort = make_ptr<menu>();
+    sort->title = "Sort by";
+    root.add_menu(sort);
+    auto recent = make_ptr<menu>();
+    recent->title = "Recent";
+    root.insert_menu(0, recent);
+
+    REQUIRE(root.count() == 3);
+    REQUIRE(root.item_at(1) == leading);
+    REQUIRE(leading->menu.get().get() == &root);
+    REQUIRE_FALSE(leading->sub_menu.get());
+    REQUIRE_FALSE((*leading->arrow)->visible);
+    REQUIRE_FALSE(root.menu_at(1));
+    REQUIRE(root.menu_at(2) == sort);
+    auto row = root.item_at(2);
+    REQUIRE(*row->sub_menu == sort);
+    REQUIRE((*row->arrow)->visible);
+    REQUIRE(row->text == "Sort by");
+    sort->title = "Sort";
+    REQUIRE(row->text == "Sort");
+
+    REQUIRE_FALSE(root.take_menu(1));
+    REQUIRE(root.take_menu(2) == sort);
+    REQUIRE_FALSE(row);
+    REQUIRE(root.count() == 2);
+    REQUIRE(sort->title == "Sort");
+    root.add_menu(sort);
+    root.remove_menu(*sort);
+    REQUIRE(root.count() == 2);
+    REQUIRE(sort);
+
+    recent.reset();
+    REQUIRE(root.count() == 1);
+    REQUIRE(root.item_at(0) == leading);
+}
+
+TEST_CASE("Cascading submenus receive keyboard input and restore menu focus",
+          "[submenu]")
+{
+    runtime host_runtime;
+    scene view{420, 300};
+    auto background = view.content_item->add<item>();
+    background->force_active_focus();
+    auto root = view.content_item->add<menu>();
+    auto child = make_ptr<menu>();
+    child->title = "Sort";
+    child->overlap = 4;
+    auto grandchild = make_ptr<menu>();
+    grandchild->title = "Order";
+    auto leaf = grandchild->add_item("Descending");
+    int activated = 0;
+    leaf->triggered += [&] { ++activated; };
+    child->add_item("Unavailable")->enabled = false;
+    child->add_menu(grandchild);
+    root->add_menu(child);
+
+    const auto key = [&](key_code code,
+                         key_event_type type = key_event_type::press) {
+        key_event ev{code};
+        ev.type = type;
+        view.send_key_event(ev);
+        return ev.accepted;
+    };
+    root->open_at(306, 20);
+    REQUIRE(root->current_index == -1);
+    REQUIRE(key(key_code::down));
+    REQUIRE(root->current_index == 0);
+    REQUIRE(root->item_at(0)->highlighted);
+    REQUIRE(key(key_code::right));
+    REQUIRE(child->opened);
+    REQUIRE(root->opened);
+    REQUIRE(*child->x + *child->width == Approx(*root->x + 4));
+    REQUIRE(child->current_index == 1);
+    REQUIRE(child->item_at(1)->active_focus);
+    REQUIRE(key(key_code::right));
+    REQUIRE(grandchild->opened);
+    REQUIRE(leaf->active_focus);
+    REQUIRE(key(key_code::left));
+    REQUIRE_FALSE(grandchild->visible);
+    REQUIRE(child->item_at(1)->active_focus);
+    REQUIRE(key(key_code::escape));
+    REQUIRE_FALSE(child->visible);
+    REQUIRE(root->item_at(0)->active_focus);
+
+    REQUIRE(key(key_code::right));
+    REQUIRE(key(key_code::right));
+    REQUIRE(key(key_code::return_key));
+    key(key_code::return_key, key_event_type::release);
+    REQUIRE(activated == 1);
+    REQUIRE_FALSE(root->visible);
+    REQUIRE_FALSE(child->visible);
+    REQUIRE_FALSE(grandchild->visible);
+    REQUIRE(background->active_focus);
+}
+
+TEST_CASE("menu hover and click navigate submenu hierarchies", "[submenu]")
+{
+    runtime host_runtime;
+    scene view{500, 300};
+    auto root = view.content_item->add<menu>();
+    auto first = make_ptr<menu>();
+    first->title = "First";
+    auto action = first->add_item("Action");
+    auto second = make_ptr<menu>();
+    second->title = "Second";
+    second->add_item("Other action");
+    root->add_menu(first);
+    root->add_menu(second);
+
+    const auto send = [&](pointer_event_type type, point p) {
+        pointer_event event{};
+        event.type = type;
+        event.position = p;
+        event.button = type == pointer_event_type::move ? mouse_button::none
+                                                        : mouse_button::left;
+        event.buttons = type == pointer_event_type::press ? mouse_buttons::left
+                                                          : mouse_buttons::none;
+        view.send_pointer_event(event);
+    };
+    const auto center = [](const item& row) {
+        const auto [x, y] = row.map_to_scene(*row.width / 2, *row.height / 2);
+        return point{x, y};
+    };
+
+    SECTION("Hover opens and switches cascading submenus")
+    {
+        root->open_at(20, 20);
+        send(pointer_event_type::move, center(*root->item_at(0)));
+        REQUIRE_FALSE(first->visible);
+        host_runtime.advance(std::chrono::milliseconds{300});
+        REQUIRE(first->opened);
+        REQUIRE(root->opened);
+        send(pointer_event_type::move, center(*action));
+        host_runtime.advance(std::chrono::milliseconds{300});
+        REQUIRE(first->opened);
+        send(pointer_event_type::move, center(*root->item_at(1)));
+        REQUIRE_FALSE(first->visible);
+        host_runtime.advance(std::chrono::milliseconds{300});
+        REQUIRE(second->opened);
+        send(pointer_event_type::press, {480, 270});
+        REQUIRE_FALSE(root->visible);
+        REQUIRE_FALSE(second->visible);
+    }
+
+    SECTION("A non-cascading submenu replaces its parent and Left returns")
+    {
+        root->cascade = false;
+        REQUIRE_FALSE(first->cascade);
+        root->open_at(20, 20);
+        const auto point = center(*root->item_at(0));
+        send(pointer_event_type::move, point);
+        host_runtime.advance(std::chrono::milliseconds{300});
+        REQUIRE_FALSE(first->visible);
+        send(pointer_event_type::press, point);
+        send(pointer_event_type::release, point);
+        REQUIRE(first->opened);
+        REQUIRE_FALSE(root->visible);
+        REQUIRE(*first->y ==
+                Approx(*root->y + (*root->height - *first->height) / 2));
+        key_event left{key_code::left};
+        left.type = key_event_type::press;
+        view.send_key_event(left);
+        REQUIRE(left.accepted);
+        REQUIRE_FALSE(first->visible);
+        REQUIRE(root->opened);
+        REQUIRE(root->current_index == 0);
+        REQUIRE(root->item_at(0)->active_focus);
+    }
+}

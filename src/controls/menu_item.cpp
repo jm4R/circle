@@ -1,5 +1,5 @@
 #include <circle/accessibility.hpp>
-#include <circle/controls/menu_item.hpp>
+#include <circle/controls/menu.hpp>
 
 #include "private/control_paint.hpp"
 
@@ -16,6 +16,46 @@ constexpr unit content_vertical_padding = 4;
 
 } // namespace
 
+class menu_item::sub_menu_arrow : public item
+{
+public:
+    explicit sub_menu_arrow(menu_item& owner) : owner_{owner}
+    {
+        width = 8;
+        height = 10;
+        visible = BIND((owner.sub_menu_, submenu), bool(submenu));
+        x = BIND((owner.width, row_width), (width, arrow_width),
+                 (right_margin_, margin), row_width - arrow_width - margin);
+        y = BIND((owner.height, row_height), (height, arrow_height),
+                 (row_height - arrow_height) / 2);
+    }
+
+private:
+    void on_theme_changed() override
+    {
+        right_margin_ = owner_.resolved_theme().horizontal_padding;
+    }
+
+    void draw(gfx::context ctx) override
+    {
+        const auto ink = owner_.default_icon_color();
+        SkPathBuilder path;
+        path.moveTo(2, 1);
+        path.lineTo(6, 5);
+        path.lineTo(2, 9);
+        SkPaint paint;
+        paint.setAntiAlias(true);
+        paint.setStyle(SkPaint::kStroke_Style);
+        paint.setStrokeWidth(1.5f);
+        paint.setColor(SkColorSetARGB(gfx::apply_opacity(ink.a, ctx.opacity),
+                                      ink.r, ink.g, ink.b));
+        ctx.canvas->drawPath(path.detach(), paint);
+    }
+
+    menu_item& owner_;
+    property<unit> right_margin_{light_theme().horizontal_padding};
+};
+
 menu_item::menu_item()
 {
     focus_policy = circle::focus_policy::no_focus;
@@ -26,6 +66,31 @@ menu_item::menu_item()
         update_implicit_size();
         redraw();
     });
+    redraw_on(highlighted);
+    sub_menu_.value_changed() += [this] { update_implicit_size(); };
+    arrow.value_changed() += [this] { attach_arrow(); };
+    default_arrow_ = ptr<item>{make_ptr<sub_menu_arrow>(*this)};
+    arrow = tracking_from(default_arrow_.get());
+    update_implicit_size();
+}
+
+void menu_item::attach_arrow()
+{
+    arrow_width_changed_.disconnect();
+    arrow_destroyed_.disconnect();
+    if (attached_arrow_)
+    {
+        detach_child(attached_arrow_);
+    }
+    attached_arrow_ = *arrow;
+    if (attached_arrow_)
+    {
+        add(attached_arrow_);
+        arrow_width_changed_ = attached_arrow_->width.value_changed().connect(
+            [this] { update_implicit_size(); });
+        arrow_destroyed_ = attached_arrow_.before_destroyed().connect(
+            [this] { arrow = item_ptr{}; });
+    }
     update_implicit_size();
 }
 
@@ -40,9 +105,11 @@ void menu_item::update_implicit_size()
                           : palette.horizontal_padding * 2 +
                                 detail::measure_text_width(
                                     *shortcut, palette.control_font_size);
+    const unit arrow_width =
+        sub_menu_.get() && *arrow ? *(*arrow)->width + palette.item_spacing : 0;
     implicit_width =
         std::max(unit{120}, indicator_width + palette.horizontal_padding * 2 +
-                                content.width + shortcut_width);
+                                content.width + shortcut_width + arrow_width);
     implicit_height = std::max(palette.popup_item_height,
                                content.height + content_vertical_padding * 2);
 }
@@ -64,7 +131,7 @@ void menu_item::draw(gfx::context ctx)
                                   palette.corner_radius,
                                   palette.surface_pressed);
     }
-    else if (hovered || (active_focus && active))
+    else if (highlighted || hovered || (active_focus && active))
     {
         detail::fill_rounded_rect(ctx, 2, 1, *width - 4, *height - 2,
                                   palette.corner_radius,
@@ -93,17 +160,20 @@ void menu_item::draw(gfx::context ctx)
         ctx.canvas->drawPath(builder.detach(), paint);
     }
     const unit content_left = indicator_width + palette.horizontal_padding;
+    const unit arrow_width =
+        sub_menu_.get() && *arrow ? *(*arrow)->width + palette.item_spacing : 0;
     draw_icon_label(
         ctx,
         {content_left, 0,
-         std::max(unit{0}, *width - content_left - palette.horizontal_padding),
+         std::max(unit{0}, *width - content_left - palette.horizontal_padding -
+                               arrow_width),
          *height},
         ink, true);
     if (!shortcut->empty())
     {
         detail::draw_right_text(
             ctx, *shortcut, palette.foreground_muted, palette.control_font_size,
-            *width - palette.horizontal_padding, 0, *height);
+            *width - palette.horizontal_padding - arrow_width, 0, *height);
     }
 }
 
@@ -112,6 +182,10 @@ void menu_item::describe_accessibility(
 {
     abstract_button::describe_accessibility(description);
     description.role = accessible_role::menu_item;
+    if (auto child = *sub_menu; child && child->visible)
+    {
+        description.states |= accessible_state::expanded;
+    }
 }
 
 bool menu_item::accepts_click_key(key_code key) const

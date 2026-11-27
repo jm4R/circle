@@ -857,6 +857,12 @@ Dim and dismissal are independent; release-outside policies require modal input
 capture. Nested/concurrent overlay focus and replacement ownership need explicit
 contracts, not assumptions that tracking_ptr owns arbitrary subcontrols.
 
+Menu owns the rows it generates for submenus and observes the submenu objects.
+The logical parent menu remains separate from the visual parent in the overlay.
+That relationship determines submenu placement, focus navigation and hierarchy
+dismissal. Outside-parent dismissal for a cascading menu treats visible ancestor
+menus as inside.
+
 Drawer customizes Popup placement and limits the backdrop to the strip along
 its edge. The default slide publishes samples to `position` without replacing
 its binding. A public pointer handler on the overlay watches edge presses

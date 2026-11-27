@@ -171,7 +171,7 @@ void menu_bar::content_added(item& content)
                         bar->close_menus_except(*added);
                     }
                 });
-            state.menu_key_pressed = value->key_pressed.connect(
+            state.menu_key_pressed = value->horizontal_navigation_.connect(
                 [owns, added](key_event& ev) mutable {
                     auto* bar = owns();
                     if (bar && !ev.accepted &&

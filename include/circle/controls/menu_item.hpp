@@ -3,13 +3,31 @@
 #include <circle/export.hpp>
 
 #include <circle/controls/abstract_button.hpp>
+#include <circle/read_only_property.hpp>
 
 namespace circle {
 
+class menu;
+
 class CIRCLE_API menu_item : public abstract_button
 {
+private:
+    friend class menu;
+    class sub_menu_arrow;
+    void attach_arrow();
+    property<tracking_ptr<circle::menu>> menu_;
+    property<tracking_ptr<circle::menu>> sub_menu_;
+    ptr<item> default_arrow_;
+    item_ptr attached_arrow_;
+    scoped_connection arrow_width_changed_;
+    scoped_connection arrow_destroyed_;
+
 public: /*properties*/
     property<std::string> shortcut;
+    property<bool> highlighted{false};
+    property<item_ptr> arrow;
+    const read_only_property<tracking_ptr<circle::menu>> menu{menu_};
+    const read_only_property<tracking_ptr<circle::menu>> sub_menu{sub_menu_};
 
 public: /*signals*/
     signal<> triggered;

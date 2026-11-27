@@ -252,3 +252,26 @@ TEST_CASE("MenuBar item emits triggered when it opens its menu")
     f.click(*f.item_at(0));
     REQUIRE(triggers == 1);
 }
+
+TEST_CASE(
+    "MenuBar gives the selected submenu priority over horizontal navigation",
+    "[submenu]")
+{
+    fixture f;
+    auto recent = make_ptr<menu>();
+    recent->title = "Recent";
+    recent->add_item("Document");
+    f.file->add_menu(recent);
+    f.click(*f.item_at(0));
+    REQUIRE(f.file->opened);
+    REQUIRE(f.key(key_code::down));
+    REQUIRE(f.key(key_code::down));
+    REQUIRE(f.key(key_code::right));
+    REQUIRE(recent->opened);
+    REQUIRE_FALSE(f.edit->visible);
+
+    REQUIRE(f.key(key_code::right));
+    REQUIRE_FALSE(recent->visible);
+    REQUIRE_FALSE(f.file->visible);
+    REQUIRE(f.edit->opened);
+}

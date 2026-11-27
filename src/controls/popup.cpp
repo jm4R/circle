@@ -158,7 +158,7 @@ popup::popup() : backdrop_{make_ptr<popup_backdrop>(*this)}
         if (visible && (*close_policy & close_on_escape) &&
             ev.key == key_code::escape)
         {
-            dismiss();
+            dismiss_on_escape();
             ev.accepted = true;
         }
     });
@@ -183,6 +183,11 @@ void popup::open()
 void popup::dismiss()
 {
     close();
+}
+
+void popup::dismiss_on_escape()
+{
+    dismiss();
 }
 
 void popup::close()
