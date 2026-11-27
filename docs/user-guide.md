@@ -423,7 +423,7 @@ partial compatibility.
 | Scrolling | `flickable`, `scroll_area`, `scroll_bar`, `scroll_indicator` |
 | Buttons | `abstract_button`, `button`, `tool_button`, `check_box`, `radio_button`, `switch_control`, `button_group` |
 | Value controls | `slider`, `progress_bar`, `spin_box`, `double_spin_box`, `combo_box` |
-| Containers | `container`, `group_box`, `tab_bar`, `tab_button`, `tool_bar`, `separator` |
+| Containers | `container`, `group_box`, `tab_bar`, `tab_button`, `tool_bar`, `tool_separator`, `separator` |
 | Overlays | `popup`, `menu`, `menu_item`, `tool_tip`, `dialog`, `dialog_button_box` |
 | Effects | `multi_effect`, `shader_effect`, `shader_effect_source`, `rectangular_shadow`, `glow`, `rectangular_glow`, `inner_shadow`, `drop_shadow`, `opacity_mask`, `radial_gradient`, `conical_gradient` |
 | Animation | `animation`, `number_animation`, `sequential_animation`, `parallel_animation`, `property_action<T>`, `behavior`, `transition` |
@@ -868,6 +868,7 @@ auto row = bar->content_item->add<circle::row_layout>();
 row->anchors.fill(circle::item::tracking_from(bar->content_item.get()));
 auto open = row->add<circle::tool_button>();
 open->text = "Open";
+row->add<circle::tool_separator>();       // vertical by default
 ```
 
 Slider and ProgressBar support from/to/value, including reversed ranges.

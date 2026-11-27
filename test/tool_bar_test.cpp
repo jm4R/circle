@@ -1,6 +1,7 @@
 #include <circle/accessibility.hpp>
 #include <circle/controls/tool_bar.hpp>
 #include <circle/controls/tool_button.hpp>
+#include <circle/controls/tool_separator.hpp>
 #include <circle/row_layout.hpp>
 
 #include <catch2/catch.hpp>
@@ -46,28 +47,31 @@ TEST_CASE("ToolBar content item fills the bar without padding")
     REQUIRE(bar.content_item->height == 48.0f);
 }
 
-TEST_CASE("ToolBar lays out a row of tool buttons like Qt")
+TEST_CASE("ToolBar lays out a row of tool buttons and separators like Qt")
 {
     tool_bar bar;
     auto row = bar.content_item->add<row_layout>();
     row->anchors.fill(item::tracking_from(bar.content_item.get()));
     auto first = row->add<tool_button>();
+    auto divider = row->add<tool_separator>();
     auto second = row->add<tool_button>();
     const unit button_size = *first->implicit_width;
     bar.polish_tree();
 
-    REQUIRE(bar.implicit_width == button_size * 2 + 5);
-    REQUIRE(bar.implicit_height == button_size);
+    REQUIRE(bar.implicit_width == button_size * 2 + 13 + 5 * 2);
+    REQUIRE(bar.implicit_height == std::max(button_size, unit{34}));
 
     bar.width = *bar.implicit_width;
     bar.height = *bar.implicit_height;
     bar.polish_tree();
     REQUIRE(first->x == 0.0f);
-    REQUIRE(second->x == button_size + 5);
+    REQUIRE(divider->x == button_size + 5);
+    REQUIRE(divider->width == 13.0f);
+    REQUIRE(second->x == button_size + 5 + 13 + 5);
 
     second->text = "A much longer tool button label";
     bar.polish_tree();
-    REQUIRE(bar.implicit_width > button_size * 2 + 5);
+    REQUIRE(bar.implicit_width > button_size * 2 + 13 + 5 * 2);
 }
 
 TEST_CASE("ToolBar implicit size ignores several content children")
@@ -76,4 +80,21 @@ TEST_CASE("ToolBar implicit size ignores several content children")
     bar.content_item->add<tool_button>();
     bar.content_item->add<tool_button>();
     REQUIRE(bar.implicit_width == 0.0f);
+}
+
+TEST_CASE("ToolSeparator has the Basic metrics in both orientations")
+{
+    tool_separator value;
+    REQUIRE(value.orientation == tool_separator::vertical);
+    REQUIRE(value.implicit_width == 13.0f);
+    REQUIRE(value.implicit_height == 34.0f);
+    REQUIRE_FALSE(value.is_mouse_target());
+
+    accessible_description description;
+    value.describe_accessibility(description);
+    REQUIRE(description.role == accessible_role::separator);
+
+    value.orientation = tool_separator::horizontal;
+    REQUIRE(value.implicit_width == 34.0f);
+    REQUIRE(value.implicit_height == 13.0f);
 }
