@@ -133,6 +133,61 @@ TEST_CASE("Drop areas filter drags by keys and by their entered handler")
     REQUIRE_FALSE(lower->contains_drag);
 }
 
+TEST_CASE("DropArea matches anchored keys with nonempty UTF-8 wildcards")
+{
+    runtime host;
+    scene view{300, 200};
+    auto area = add_area(view, 0, 100);
+    auto token = view.content_item->add<item>();
+    auto& transfer = token->attached<drag>();
+    const auto matches = [&](std::string pattern, std::string key) {
+        area->keys = {std::move(pattern)};
+        transfer.keys = {std::move(key)};
+        transfer.start();
+        const bool entered = area->contains_drag;
+        transfer.cancel();
+        return entered;
+    };
+
+    CHECK(matches("art.wall.*", "art.wall.œuvre"));
+    CHECK(matches("art.*.print", "art.wall.large.print"));
+    CHECK(matches("art.[2]*", "art.[2]folio"));
+    CHECK(matches("**", "é字"));
+    CHECK(matches("a*", std::string{"a\0", 2}));
+    CHECK_FALSE(matches("art.wall.*", "art.wall."));
+    CHECK_FALSE(matches("art.wall.*", "artXwallXphoto"));
+    CHECK_FALSE(matches("art.*.print", "art.wall.print.colour"));
+    CHECK_FALSE(matches("art.*.print", "art.wall\nlarge.print"));
+    CHECK_FALSE(matches("**", "é"));
+}
+
+TEST_CASE("DropArea rejects new drags under a disabled ancestor")
+{
+    runtime host;
+    scene view{300, 200};
+    auto fallback = add_area(view, 0, 100);
+    auto wing = view.content_item->add<item>();
+    wing->enabled = false;
+    auto frame = wing->add<item>();
+    auto area = frame->add<drop_area>();
+    area->width = 100;
+    area->height = 100;
+    auto token = view.content_item->add<item>();
+    auto& transfer = token->attached<drag>();
+
+    transfer.start();
+    REQUIRE(transfer.target == item_ptr{fallback});
+    REQUIRE_FALSE(area->contains_drag);
+    transfer.cancel();
+
+    wing->enabled = true;
+    transfer.start();
+    REQUIRE(transfer.target == item_ptr{area});
+    REQUIRE(area->contains_drag);
+    REQUIRE_FALSE(fallback->contains_drag);
+    transfer.cancel();
+}
+
 TEST_CASE("Drag events expose text, html and URL data")
 {
     drag_event event;
