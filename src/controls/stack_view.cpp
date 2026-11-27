@@ -29,6 +29,9 @@ stack_view::stack_view()
     clip = true;
     implicit_width = 0;
     implicit_height = 0;
+    busy_.value_changed() += [this](bool transitioning) {
+        set_blocks_child_pointer_input(transitioning);
+    };
 }
 
 stack_view::stack_view(ptr<circle::item> initial_item) : stack_view()
@@ -147,10 +150,12 @@ item_ptr stack_view::push(ptr<circle::item> page)
     item_ptr result{page};
     item_ptr outgoing = *current_item_;
     const bool take_focus = outgoing && outgoing->focus;
+    const auto exit = *push_exit;
+    const bool keep_outgoing_visible = exit && *exit->enabled && scene();
 
     pages_.push_back(std::move(page));
     attach_page(result);
-    activate_top(take_focus);
+    activate_top(take_focus, keep_outgoing_visible ? outgoing : item_ptr{});
     publish_state();
     if (outgoing)
     {
@@ -270,7 +275,28 @@ void stack_view::publish_state()
     current_item_ = pages_.empty() ? item_ptr{} : item_ptr{pages_.back()};
 }
 
-void stack_view::activate_top(bool take_focus)
+bool stack_view::is_mouse_target() const
+{
+    return busy && effectively_enabled();
+}
+
+void stack_view::on_event(event& ev)
+{
+    if (!busy)
+    {
+        return;
+    }
+    if (ev.type == event_type::pointer)
+    {
+        ev.pointer.accepted = true;
+    }
+    else if (ev.type == event_type::wheel)
+    {
+        ev.wheel.accepted = true;
+    }
+}
+
+void stack_view::activate_top(bool take_focus, const item_ptr& outgoing)
 {
     auto current = pages_.empty() ? item_ptr{} : item_ptr{pages_.back()};
     for (auto& page : pages_)
@@ -281,7 +307,12 @@ void stack_view::activate_top(bool take_focus)
         {
             child->focus = false;
         }
-        child->visible = active;
+        // Keep an outgoing page's existing pointer grabs until release or
+        // the end of its exit transition.
+        if (child != outgoing)
+        {
+            child->visible = active;
+        }
     }
     if (current && take_focus)
     {

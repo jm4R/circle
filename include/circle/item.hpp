@@ -350,6 +350,11 @@ protected:
     void set_focus_scope(bool enabled) { focus_scope_ = enabled; }
     // Keeps Tab/Shift+Tab traversal that starts inside this item inside it.
     void set_tab_fence(bool enabled) { tab_fence_ = enabled; }
+    void set_blocks_child_pointer_input(bool blocks)
+    {
+        blocks_child_pointer_input_ = blocks;
+        redraw_presentation();
+    }
 
     template <typename... Properties>
     void redraw_on(const Properties&... properties)
@@ -396,6 +401,7 @@ private:
     bool polish_needed_{false};
     bool focus_scope_{false};
     bool tab_fence_{false};
+    bool blocks_child_pointer_input_{false};
     circle::focus_reason requested_focus_reason_{circle::focus_reason::other};
     item_ptr scoped_focus_;
     std::vector<std::pair<std::type_index, std::unique_ptr<attached_object>>>

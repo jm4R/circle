@@ -794,7 +794,7 @@ void item::collect_pointer_handlers(
     float parent_x, float parent_y,
     std::vector<tracking_ptr<pointer_handler>>& handlers)
 {
-    if (!visible)
+    if (!visible || blocks_child_pointer_input_)
     {
         return;
     }
@@ -838,6 +838,10 @@ item* item::find_mouse_target(float parent_x, float parent_y)
     {
         return nullptr;
     }
+    if (blocks_child_pointer_input_)
+    {
+        return is_mouse_target() && contains_local(lx, ly) ? this : nullptr;
+    }
 
     ensure_polished();
     const auto ordered = paint_order();
@@ -877,6 +881,14 @@ void item::collect_items_at(float parent_x, float parent_y,
     const auto [lx, ly] = to_local(parent_x, parent_y);
     if (clip && !contains_local(lx, ly))
     {
+        return;
+    }
+    if (blocks_child_pointer_input_)
+    {
+        if (contains_local(lx, ly))
+        {
+            found.push_back(tracking_from(this));
+        }
         return;
     }
 

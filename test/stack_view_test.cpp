@@ -1,7 +1,10 @@
+#include <circle/controls/button.hpp>
 #include <circle/controls/stack_view.hpp>
+#include <circle/mouse_area.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
+#include <circle/tap_handler.hpp>
 #include <circle/transition.hpp>
 
 #include <catch2/catch.hpp>
@@ -255,6 +258,67 @@ TEST_CASE("stack view completes exit after a popped target is destroyed",
     REQUIRE(stack->depth == 1);
     REQUIRE(*stack->current_item == first);
     REQUIRE(first->visible);
+}
+
+TEST_CASE("StackView blocks new pointer input during transitions")
+{
+    runtime host;
+    scene view{380, 160};
+    auto stack = view.content_item->add<stack_view>();
+    stack->width = 380;
+    stack->height = 160;
+    auto enter = make_ptr<transition>();
+    auto exit = make_ptr<transition>();
+    enter->animate(&item::x, 160, 0, 100);
+    exit->animate(&item::opacity, 1, 0, 100);
+    stack->push_enter = enter;
+    stack->push_exit = exit;
+
+    auto first = stack->push<rectangle>();
+    auto outgoing = first->add<button>();
+    auto launch = first->add<mouse_area>();
+    launch->width = launch->height = 50;
+    launch->y = 70;
+    auto page = make_ptr<rectangle>();
+    auto incoming = page->add<button>();
+    auto tap = incoming->add<tap_handler>();
+    outgoing->width = incoming->width = 95;
+    int releases = 0, old_clicks = 0, new_clicks = 0, taps = 0;
+    outgoing->clicked += [&] { ++old_clicks; };
+    incoming->clicked += [&] { ++new_clicks; };
+    tap->tapped += [&](const handler_point&, mouse_button) { ++taps; };
+    launch->pressed_changed +=
+        [&](mouse_event&) { stack->push(std::move(page)); };
+    launch->released += [&](mouse_event&) { ++releases; };
+
+    const auto send = [&](pointer_event_type type, point position) {
+        pointer_event ev;
+        ev.type = type;
+        ev.position = position;
+        ev.button = mouse_button::left;
+        ev.buttons = type == pointer_event_type::press ? mouse_buttons::left
+                                                       : mouse_buttons::none;
+        view.send_pointer_event(ev);
+    };
+    const auto click = [&](point position) {
+        send(pointer_event_type::press, position);
+        send(pointer_event_type::release, position);
+    };
+
+    click({25, 90});
+    REQUIRE(stack->busy);
+    REQUIRE(first->visible);
+    REQUIRE(releases == 1);
+    click({45, 16});
+    click({205, 16});
+    REQUIRE(old_clicks == 0);
+    REQUIRE(new_clicks == 0);
+    REQUIRE(taps == 0);
+    host.advance(std::chrono::milliseconds{100});
+    REQUIRE_FALSE(stack->busy);
+    click({45, 16});
+    REQUIRE(new_clicks == 1);
+    REQUIRE(taps == 1);
 }
 
 TEST_CASE("stack view interrupts exit after a popped target is destroyed",

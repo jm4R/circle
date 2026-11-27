@@ -60,7 +60,10 @@ public:
     void clear();
 
     item_ptr get(int index) const;
-    bool is_mouse_target() const override { return false; }
+    bool is_mouse_target() const override;
+
+protected:
+    void on_event(event& ev) override;
 
 private:
     struct running_transition
@@ -78,7 +81,7 @@ private:
     void attach_page(item_ptr page);
     void release_page(item_ptr page);
     void publish_state();
-    void activate_top(bool take_focus);
+    void activate_top(bool take_focus, const item_ptr& outgoing = {});
     void run_transition(const tracking_ptr<transition>& spec, item_ptr page,
                         bool exiting, bool removed,
                         ptr<circle::item> owned = {});
