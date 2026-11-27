@@ -1,6 +1,6 @@
 ---
 name: circle-controls-theme
-description: Reference for Circle's GUI controls (control/abstract_button/button/tool_button/check_box/radio_button/switch_control/text_field/password_field/text_area/slider/progress_bar/spin_box/combo_box/menu/tool_tip/dialog/tab_bar/group_box/separator), the window theme system (window::theme, light_theme/dark_theme), the overlay/popup mechanism, and the project's QML-Quick-Controls API-compatibility rules. Use this skill whenever you add or modify a GUI control, touch window theming, work with popup/overlay/modal behavior, or need to decide whether a new control member's name/type/default/signal should match Qt Quick Controls conventions.
+description: Reference for Circle's GUI controls (control/abstract_button/button/tool_button/check_box/radio_button/switch_control/text_field/password_field/text_area/slider/progress_bar/spin_box/combo_box/menu/tool_tip/dialog/tab_bar/tool_bar/group_box/separator), the window theme system (window::theme, light_theme/dark_theme), the overlay/popup mechanism, and the project's QML-Quick-Controls API-compatibility rules. Use this skill whenever you add or modify a GUI control, touch window theming, work with popup/overlay/modal behavior, or need to decide whether a new control member's name/type/default/signal should match Qt Quick Controls conventions.
 ---
 
 # Circle controls and themes

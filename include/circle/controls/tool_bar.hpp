@@ -1,0 +1,40 @@
+#pragma once
+
+#include <circle/export.hpp>
+
+#include <circle/controls/control.hpp>
+
+namespace circle {
+
+// Like a QML Pane: add children to content_item, which fills the bar, and a
+// single content child (usually a row_layout) provides the implicit size.
+class CIRCLE_API tool_bar : public control
+{
+public:
+    enum position_t
+    {
+        header,
+        footer
+    };
+
+public: /*properties*/
+    property<position_t> position{header};
+    ptr<item> content_item;
+
+public:
+    tool_bar();
+    void describe_accessibility(
+        accessible_description& description) const override;
+
+protected:
+    void draw(gfx::context ctx) override;
+    void update_implicit_size() override;
+
+private:
+    void observe_content();
+
+    scoped_connection content_width_changed_;
+    scoped_connection content_height_changed_;
+};
+
+} // namespace circle

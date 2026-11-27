@@ -28,6 +28,7 @@ enum class accessible_role
     static_text,
     page_tab,
     page_tab_list,
+    tool_bar,
     menu_item,
     popup_menu,
     dialog,

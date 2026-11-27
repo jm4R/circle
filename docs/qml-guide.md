@@ -245,6 +245,7 @@ strings remain English until a library localization mechanism exists.
 | Overlay | `window::overlay` | **ready** as the native per-window overlay target; no attached singleton wrapper. |
 | Container | `container` | **partial**: `count`, `current_index`, `current_item`, add/insert/move/remove/take, `item_at`, increment/decrement exist with explicit owned-versus-observed entries; `contentModel`/`contentData`/`contentItem` are not exposed. |
 | TabBar | `tab_bar` | **partial**: a `container` with `position` (header/footer) and `spacing`; `add_tab()`/`tab_at()` are convenience helpers. Attached TabBar.index/tabBar/position metadata and content width/height are missing. |
+| ToolBar | `tool_bar` | **partial**: a Pane-like control with `position` (header/footer, default header), the Basic surface-coloured background with the `control_height` (Basic 40) implicit height, zero padding and a `content_item` filling the bar whose single child (usually a `row_layout`) provides the implicit size, as in Qt. Children go into `content_item` explicitly; Pane `padding`/`contentWidth`/`contentHeight` and SafeArea margins are missing. |
 | StackView | `stack_view` | **partial**: native owned push/pop/replace/clear/get, current item, depth, empty state, focus transfer and push/pop/replace enter/exit transitions with `busy` exist; targeted navigation and attached metadata are missing. |
 
 ### QtQuick.Layouts
