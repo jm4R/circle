@@ -150,7 +150,7 @@ void list_view_base::position_view_at_index(int index, position_mode_t mode)
         }
         [[fallthrough]];
     case contain:
-        if (start < scroll)
+        if (viewport <= 0 || start < scroll)
         {
             target = start;
         }

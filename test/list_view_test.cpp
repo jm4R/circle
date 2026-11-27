@@ -339,6 +339,37 @@ TEST_CASE("ListView tracks the current row across model changes")
     REQUIRE_FALSE(*view->current_item);
 }
 
+TEST_CASE("ListView positions the current row before the viewport has a size")
+{
+    runtime host_runtime;
+    vector_model<int> model{{0, 1, 2, 3, 4, 5}};
+    auto view = make_ptr<list_view<int>>();
+    view->cell_size = 20;
+    view->set_delegate<item>([](item&, property<int>&, property<int>&) {});
+    property<unit>* viewport = &view->height;
+    const property<unit>* scroll = &view->content_y;
+    SECTION("vertical")
+    {
+        view->width = 100;
+    }
+    SECTION("horizontal")
+    {
+        view->orientation = list_view_base::horizontal;
+        view->height = 100;
+        viewport = &view->width;
+        scroll = &view->content_x;
+    }
+
+    view->set_model(model);
+    REQUIRE(view->current_index == 0);
+    REQUIRE(**scroll == 0);
+    view->current_index = 3;
+    REQUIRE(**scroll == 60);
+    *viewport = 60;
+    REQUIRE(**scroll == 60);
+    REQUIRE(*view->current_item);
+}
+
 TEST_CASE("ListView keyboard navigation scrolls the current row into view")
 {
     runtime host_runtime;
