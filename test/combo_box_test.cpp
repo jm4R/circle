@@ -250,6 +250,50 @@ TEST_CASE("combo box popup without a current item starts at the first one")
     REQUIRE(combo.current_index == 0);
 }
 
+TEST_CASE("ComboBox closes its overlay when its owner tree becomes hidden")
+{
+    runtime host_runtime;
+    scene host{400, 300};
+    auto dialog = host.content_item->add<popup>();
+    dialog->modal = true;
+    auto panel = dialog->add<item>();
+    auto combo = panel->add<combo_box>();
+    combo->model = std::vector<std::string>{"Pulse", "Continuous", "Sensor"};
+
+    dialog->open();
+    combo->popup_open = true;
+    REQUIRE(combo->popup_open);
+    REQUIRE_FALSE(combo->active_focus);
+    SECTION("hiding the combo box")
+    {
+        combo->visible = false;
+    }
+    SECTION("hiding the intermediate parent")
+    {
+        panel->visible = false;
+    }
+    SECTION("closing the parent popup")
+    {
+        dialog->close();
+    }
+    SECTION("reparenting the combo box into a hidden item")
+    {
+        auto hidden = dialog->add<item>();
+        hidden->visible = false;
+        hidden->add(combo);
+    }
+    REQUIRE_FALSE(combo->popup_open);
+    REQUIRE(combo->current_index == 0);
+    panel->add(combo);
+    panel->visible = true;
+    combo->visible = true;
+    dialog->open();
+    combo->popup_open = true;
+    REQUIRE(combo->popup_open);
+    dialog->close();
+    REQUIRE_FALSE(combo->popup_open);
+}
+
 TEST_CASE("combo box clips long text before its indicator like Qt")
 {
     runtime host_runtime;

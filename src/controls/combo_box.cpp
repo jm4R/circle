@@ -27,6 +27,32 @@ public:
         return visible && owner_.effectively_enabled();
     }
 
+    void watch_owner_visibility()
+    {
+        visibility_connections_.clear();
+        if (!owner_.popup_open)
+        {
+            return;
+        }
+        // The overlay has no visibility relationship to the opener's tree.
+        for (auto* ancestor = static_cast<item*>(&owner_); ancestor;
+             ancestor = ancestor->parent.get())
+        {
+            if (!ancestor->visible)
+            {
+                owner_.popup_open = false;
+                return;
+            }
+            visibility_connections_.emplace_back(
+                ancestor->visible.value_changed().connect([this](bool shown) {
+                    if (!shown)
+                    {
+                        owner_.popup_open = false;
+                    }
+                }));
+        }
+    }
+
 protected:
     void draw(gfx::context ctx) override { owner_.draw_popup(ctx); }
 
@@ -53,6 +79,7 @@ protected:
 
 private:
     combo_box& owner_;
+    std::vector<scoped_connection> visibility_connections_;
 };
 
 combo_box::~combo_box() = default;
@@ -82,12 +109,18 @@ combo_box::combo_box()
         update_current_text();
         redraw();
     };
-    popup_open.value_changed() += [this](bool open) {
+    popup_open.value_changed() += [this] {
+        auto self = tracking_from(this);
         if (popup_target_)
         {
             auto target =
                 static_pointer_cast<combo_popup_target>(popup_target_);
-            if (open && !model->empty())
+            target->watch_owner_visibility();
+            if (!self || !target)
+            {
+                return;
+            }
+            if (popup_open && !model->empty())
             {
                 target->open_below(*this);
             }
@@ -96,8 +129,11 @@ combo_box::combo_box()
                 target->close();
             }
         }
-        highlighted_index_ = open ? *current_index : -1;
-        redraw();
+        if (self)
+        {
+            highlighted_index_ = popup_open ? *current_index : -1;
+            redraw();
+        }
     };
     static_pointer_cast<combo_popup_target>(popup_target_)
         ->opened.value_changed()
@@ -331,6 +367,11 @@ void combo_box::on_theme_changed()
 {
     control::on_theme_changed();
     layout_popup();
+    if (popup_open && popup_target_)
+    {
+        static_pointer_cast<combo_popup_target>(popup_target_)
+            ->watch_owner_visibility();
+    }
 }
 
 void combo_box::on_event(event& ev)
