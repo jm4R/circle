@@ -43,7 +43,7 @@ Do not re-add these as missing: Grid/Flow, size-negotiating linear/GridLayout,
 native Component/Loader factories, StackView core lifecycle, attached ToolTip
 and ScrollIndicator, numeric Behavior, sequential/parallel groups and typed
 PropertyAction, Popup/ListView numeric transitions, Dialog standard buttons,
-native SkSL ShaderEffect, ToolButton/ToolBar/ToolSeparator, ConicalGradient/DropShadow/OpacityMask, borderless
+native SkSL ShaderEffect, ToolButton/ToolBar/ToolSeparator, MenuBar/MenuBarItem, ConicalGradient/DropShadow/OpacityMask, borderless
 windows and SDL draggable-region hit tests. Their subsets are documented, not
 claims of complete Qt coverage.
 

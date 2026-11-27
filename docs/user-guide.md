@@ -423,7 +423,7 @@ partial compatibility.
 | Scrolling | `flickable`, `scroll_area`, `scroll_bar`, `scroll_indicator` |
 | Buttons | `abstract_button`, `button`, `tool_button`, `check_box`, `radio_button`, `switch_control`, `button_group` |
 | Value controls | `slider`, `progress_bar`, `spin_box`, `double_spin_box`, `combo_box` |
-| Containers | `container`, `group_box`, `tab_bar`, `tab_button`, `tool_bar`, `tool_separator`, `separator` |
+| Containers | `container`, `group_box`, `tab_bar`, `tab_button`, `tool_bar`, `tool_separator`, `menu_bar`, `menu_bar_item`, `separator` |
 | Overlays | `popup`, `menu`, `menu_item`, `tool_tip`, `dialog`, `dialog_button_box` |
 | Effects | `multi_effect`, `shader_effect`, `shader_effect_source`, `rectangular_shadow`, `glow`, `rectangular_glow`, `inner_shadow`, `drop_shadow`, `opacity_mask`, `radial_gradient`, `conical_gradient` |
 | Animation | `animation`, `number_animation`, `sequential_animation`, `parallel_animation`, `property_action<T>`, `behavior`, `transition` |
@@ -871,6 +871,18 @@ open->text = "Open";
 row->add<circle::tool_separator>();       // vertical by default
 ```
 
+MenuBar shows one MenuBarItem per menu. `add_menu(title)` creates a menu the
+bar owns; an existing menu passed to `add_menu()`/`insert_menu()` is only
+observed. Pressing an item (or Alt with its mnemonic) opens the menu below it;
+while one is open, hovering another item or Left/Right switches menus.
+
+```cpp
+auto bar = view.content_item->add<circle::menu_bar>();
+auto file = bar->add_menu("&File");     // Alt+F opens it
+file->add_item("&Open")->triggered.connect([] { /* ... */ });
+bar->add_menu("&Help")->add_item("About");
+```
+
 Slider and ProgressBar support from/to/value, including reversed ranges.
 Slider has step_size and user-only moved. ProgressBar supports determinate and
 animated indeterminate display and read-only position/visual_position.
@@ -879,7 +891,8 @@ ComboBox uses a string-vector model and emits activated(index) on user selection
 
 Popup moves into the scene overlay, avoiding clipped content ancestors. Modal
 popups block background input; a press that closes a non-modal popup (a Menu or
-the ComboBox list) still reaches the item below, as in Qt. `close_policy` chooses Escape and
+the ComboBox list) still reaches the item below, as in Qt. Only a modal popup
+blocks hover of the content below. `close_policy` chooses Escape and
 press/release outside/outside-parent dismissal; release policies only act on
 modal popups. `dim` initially follows modal. `open_at()`/`open_below()`
 place within scene bounds. Focus is restored on close; enter/exit hold tracking

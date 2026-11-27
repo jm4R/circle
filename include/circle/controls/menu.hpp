@@ -5,12 +5,17 @@
 #include <circle/controls/menu_item.hpp>
 #include <circle/controls/popup.hpp>
 
+#include <string>
 #include <vector>
 
 namespace circle {
 
 class CIRCLE_API menu : public popup
 {
+public: /*properties*/
+    // Shown by the menu_bar_item of a menu in a menu_bar.
+    property<std::string> title;
+
 public:
     menu();
     void describe_accessibility(

@@ -103,6 +103,8 @@ add_library(circle-core-objects OBJECT
     loader.cpp
     mouse_area.cpp
     controls/menu.cpp
+    controls/menu_bar.cpp
+    controls/menu_bar_item.cpp
     controls/menu_item.cpp
     controls/button_group.cpp
     controls/container.cpp
@@ -239,6 +241,8 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/loader.hpp
     ${circle_include_dir}/mouse_area.hpp
     ${circle_include_dir}/controls/menu.hpp
+    ${circle_include_dir}/controls/menu_bar.hpp
+    ${circle_include_dir}/controls/menu_bar_item.hpp
     ${circle_include_dir}/controls/menu_item.hpp
     ${circle_include_dir}/controls/button_group.hpp
     ${circle_include_dir}/controls/container.hpp

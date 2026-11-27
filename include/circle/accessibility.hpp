@@ -29,6 +29,7 @@ enum class accessible_role
     page_tab,
     page_tab_list,
     tool_bar,
+    menu_bar,
     menu_item,
     popup_menu,
     dialog,

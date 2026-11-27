@@ -93,6 +93,9 @@ public:
                                    popup::close_on_press_outside_parent)));
     }
 
+    // As in Qt Quick, only a modal popup blocks hover of the content below.
+    bool is_hover_target() const override { return visible && *owner_.modal; }
+
 protected:
     void draw(gfx::context ctx) override
     {

@@ -36,6 +36,8 @@ const char* aria_role(accessible_role role)
         return "tablist";
     case accessible_role::tool_bar:
         return "toolbar";
+    case accessible_role::menu_bar:
+        return "menubar";
     case accessible_role::menu_item:
         return "menuitem";
     case accessible_role::popup_menu:

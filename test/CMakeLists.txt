@@ -34,6 +34,7 @@ add_executable(circle-test
     grid_test.cpp
     icon_test.cpp
     tool_bar_test.cpp
+    menu_bar_test.cpp
     tool_button_test.cpp
     image_loading_test.cpp
     grid_layout_test.cpp
