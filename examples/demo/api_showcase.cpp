@@ -328,10 +328,11 @@ public:
             return false;
         }
         zero_->start();
-        if (zero_->running)
+        if (!zero_->running)
         {
             return false;
         }
+        zero_->stop();
         popup_->open();
         host_->runtime_service().advance(std::chrono::milliseconds{250});
         popup_->close();
