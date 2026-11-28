@@ -457,8 +457,10 @@ through the runtime's bounded `runtime::images()` cache (64 MiB by default;
 `set_capacity()`, `clear()`, `remove(source)`); set `cache = false` to bypass it.
 Fill modes are stretch, preserve_aspect_fit, preserve_aspect_crop, tile,
 tile_vertically, tile_horizontally and pad; horizontal/vertical alignment select
-placement. Tiling, crop and pad stay within the item rectangle. The smooth property defaults to true and
-selects linear sampling; false selects nearest-neighbor sampling.
+placement. As in QML, `preserve_aspect_fit` derives the other implicit dimension
+from the source's aspect ratio when exactly one dimension is explicit. Tiling,
+crop and pad stay within the item rectangle. The smooth property defaults to
+true and selects linear sampling; false selects nearest-neighbor sampling.
 BorderImage is nine-slice with independent stretch/repeat/round axes.
 Loading is synchronous, not background I/O. A failed source clears the image and
 natural size and reports a resource diagnostic once per load attempt.

@@ -89,6 +89,7 @@ private:
     void start_loading();
     // Publishes impl_->image (null on failure) and the matching status.
     void publish_loaded();
+    void update_implicit_size();
     void update_painted_size();
 
     std::unique_ptr<image_impl> impl_;

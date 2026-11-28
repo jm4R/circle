@@ -4,6 +4,7 @@
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <private/gfx.hpp>
+#include <private/implicit_size_binding.hpp>
 #include <private/texture_backend.hpp>
 
 #include "private/image_decode.hpp"
@@ -23,6 +24,9 @@ struct image_impl
     sk_sp<SkImage> cached_snapshot;
     std::string cached_source;
     bool needs_reload{true};
+    bool width_explicit{};
+    bool height_explicit{};
+    bool destroying{};
     task_handle task;
     // Bumped by every source change so stale asynchronous results are ignored.
     std::uint64_t generation{};
@@ -43,15 +47,49 @@ runtime* owner_runtime(image& value)
 
 image::image() : impl_{std::make_unique<image_impl>()}
 {
+    const auto constrain = [this](bool& axis) {
+        if (!impl_->destroying)
+        {
+            axis = true;
+            if (fill_mode == preserve_aspect_fit)
+            {
+                set_polish_needed();
+            }
+        }
+    };
+    width = std::make_unique<detail::implicit_size_binding>(
+        BIND_EQ(implicit_width),
+        [this, constrain] { constrain(impl_->width_explicit); });
+    height = std::make_unique<detail::implicit_size_binding>(
+        BIND_EQ(implicit_height),
+        [this, constrain] { constrain(impl_->height_explicit); });
+
     const auto update = [this] {
         update_painted_size();
         redraw();
     };
-    width.value_changed().connect(update);
-    height.value_changed().connect(update);
+    const auto resize = [this](bool explicit_axis) {
+        update_painted_size();
+        if (fill_mode == preserve_aspect_fit && explicit_axis &&
+            impl_->width_explicit != impl_->height_explicit)
+        {
+            set_polish_needed();
+        }
+        else
+        {
+            redraw();
+        }
+    };
+    width.value_changed().connect(
+        [this, resize] { resize(impl_->width_explicit); });
+    height.value_changed().connect(
+        [this, resize] { resize(impl_->height_explicit); });
     source_width.value_changed().connect(update);
     source_height.value_changed().connect(update);
-    fill_mode.value_changed().connect(update);
+    fill_mode.value_changed().connect([this] {
+        update_painted_size();
+        set_polish_needed();
+    });
     redraw_on(horizontal_alignment, vertical_alignment, smooth);
     source.value_changed().connect([this] {
         impl_->task.cancel();
@@ -77,6 +115,9 @@ image::image() : impl_{std::make_unique<image_impl>()}
 
 image::~image()
 {
+    impl_->destroying = true;
+    width.detach();
+    height.detach();
     impl_->task.cancel();
 }
 
@@ -85,6 +126,10 @@ void image::polish()
     if (impl_->needs_reload)
     {
         load({});
+    }
+    else
+    {
+        update_implicit_size();
     }
 }
 
@@ -204,6 +249,27 @@ void image::update_painted_size()
     painted_height_ = h;
 }
 
+void image::update_implicit_size()
+{
+    const unit natural_width = *source_width;
+    const unit natural_height = *source_height;
+    unit w = natural_width;
+    unit h = natural_height;
+    if (fill_mode == preserve_aspect_fit && w > 0 && h > 0)
+    {
+        if (impl_->width_explicit && !impl_->height_explicit)
+        {
+            h = std::max(0.f, *width) * natural_height / natural_width;
+        }
+        if (impl_->height_explicit && !impl_->width_explicit)
+        {
+            w = std::max(0.f, *height) * natural_width / natural_height;
+        }
+    }
+    implicit_width = w;
+    implicit_height = h;
+}
+
 void image::load(gfx::context)
 {
     if (asynchronous && !source->empty())
@@ -319,8 +385,7 @@ void image::publish_loaded()
     }
     source_width_ = static_cast<unit>(loaded->width());
     source_height_ = static_cast<unit>(loaded->height());
-    implicit_width = source_width;
-    implicit_height = source_height;
+    update_implicit_size();
     progress_ = 1;
     status_ = ready;
     redraw();

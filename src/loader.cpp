@@ -1,52 +1,21 @@
 #include <circle/loader.hpp>
+#include <private/implicit_size_binding.hpp>
 
 namespace circle {
-
-// Keeping the default provider identifiable also detects same-value
-// assignments.
-namespace {
-class loader_size_binding : public value_provider<unit>
-{
-public:
-    loader_size_binding(value_provider_ptr<unit> source,
-                        std::function<void()> detached)
-        : source_{std::move(source)}, detached_{std::move(detached)}
-    {
-    }
-    ~loader_size_binding() override { detached_(); }
-    void set_updating_callback(std::function<void()> callback) override
-    {
-        source_->set_updating_callback(std::move(callback));
-    }
-    void set_updated_callback(std::function<void()> callback) override
-    {
-        source_->set_updated_callback(std::move(callback));
-    }
-    void set_before_invalid_callback(std::function<void()> callback) override
-    {
-        source_->set_before_invalid_callback(std::move(callback));
-    }
-    unit get() override { return source_->get(); }
-
-private:
-    value_provider_ptr<unit> source_;
-    std::function<void()> detached_;
-};
-} // namespace
 
 loader::loader()
 {
     set_focus_scope(true);
-    width =
-        std::make_unique<loader_size_binding>(BIND_EQ(implicit_width), [this] {
+    width = std::make_unique<detail::implicit_size_binding>(
+        BIND_EQ(implicit_width), [this] {
             if (!destroying_)
             {
                 width_explicit_ = true;
                 set_polish_needed();
             }
         });
-    height =
-        std::make_unique<loader_size_binding>(BIND_EQ(implicit_height), [this] {
+    height = std::make_unique<detail::implicit_size_binding>(
+        BIND_EQ(implicit_height), [this] {
             if (!destroying_)
             {
                 height_explicit_ = true;

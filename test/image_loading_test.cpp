@@ -116,12 +116,15 @@ TEST_CASE("Asynchronous images decode off the owner thread")
     temporary_png file{20, 10};
     auto picture = make_ptr<image>();
     picture->asynchronous = true;
+    picture->fill_mode = image::preserve_aspect_fit;
+    picture->width = 40;
     picture->source = file.path.string();
     REQUIRE(*picture->status == image::loading);
     REQUIRE(*picture->implicit_width == 0);
     settle(host, [&] { return *picture->status != image::loading; });
     REQUIRE(*picture->status == image::ready);
     REQUIRE(*picture->implicit_width == 20);
+    REQUIRE(*picture->height == 20);
     REQUIRE(host.pending_background_tasks() == 0);
 
     // A cached source is ready immediately even when asynchronous.
@@ -186,4 +189,54 @@ TEST_CASE("PreserveAspectCrop images crop to their bounds without clip")
     REQUIRE(alpha_at(15) == 0xff);
     REQUIRE(alpha_at(6) == 0);
     REQUIRE(alpha_at(24) == 0);
+}
+
+TEST_CASE(
+    "PreserveAspectFit derives the implicit dimension opposite a constraint")
+{
+    runtime host;
+    temporary_png landscape{20, 10};
+    temporary_png portrait{8, 16};
+    property<unit> column_width{32};
+    auto picture = make_ptr<image>();
+    picture->fill_mode = image::preserve_aspect_fit;
+    picture->width = BIND_EQ(column_width);
+    picture->source = landscape.path.string();
+    picture->polish_tree();
+    REQUIRE(*picture->height == Approx(16));
+    REQUIRE(*picture->implicit_width == Approx(20));
+    REQUIRE(*picture->painted_height == Approx(16));
+
+    column_width = 12;
+    picture->polish_tree();
+    REQUIRE(*picture->height == Approx(6));
+
+    picture->fill_mode = image::stretch;
+    picture->polish_tree();
+    REQUIRE(*picture->height == Approx(10));
+    picture->fill_mode = image::preserve_aspect_fit;
+    picture->source = portrait.path.string();
+    picture->polish_tree();
+    REQUIRE(*picture->height == Approx(24));
+
+    auto strip = make_ptr<image>();
+    strip->fill_mode = image::preserve_aspect_fit;
+    strip->height = 12;
+    strip->source = portrait.path.string();
+    strip->polish_tree();
+    REQUIRE(*strip->width == Approx(6));
+    REQUIRE(*strip->implicit_height == Approx(16));
+
+    picture->height = *picture->height;
+    picture->polish_tree();
+    REQUIRE(*picture->implicit_height == Approx(16));
+    column_width = 8;
+    picture->polish_tree();
+    REQUIRE(*picture->height == Approx(24));
+    REQUIRE(*picture->painted_height == Approx(16));
+
+    strip->source = std::string{};
+    strip->polish_tree();
+    REQUIRE(*strip->width == Approx(0));
+    REQUIRE(*strip->height == Approx(12));
 }
