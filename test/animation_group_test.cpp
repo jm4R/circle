@@ -9,6 +9,50 @@
 
 using namespace circle;
 
+TEST_CASE(
+    "Standalone number animation samples elapsed time across loop boundaries",
+    "[animation-group]")
+{
+    runtime host;
+    property<unit> target{0};
+    number_animation animation{target};
+    animation.from = 0;
+    animation.to = 100;
+    animation.duration = 400;
+    int finished = 0;
+    animation.finished += [&] { ++finished; };
+
+    SECTION("Finite loops finish even if one frame crosses several cycles")
+    {
+        animation.loops = 3;
+        animation.start();
+        host.advance(std::chrono::milliseconds{50});
+        REQUIRE(*target == Approx(12.5));
+        host.advance(std::chrono::milliseconds{950});
+        REQUIRE(*target == Approx(50));
+        REQUIRE(animation.running);
+        REQUIRE(finished == 0);
+        host.advance(std::chrono::milliseconds{450});
+        REQUIRE(*target == Approx(100));
+        REQUIRE_FALSE(animation.running);
+        REQUIRE(finished == 1);
+        host.advance(std::chrono::milliseconds{500});
+        REQUIRE(finished == 1);
+    }
+
+    SECTION("An infinite animation wraps exactly on the loop boundary")
+    {
+        animation.loops = -1;
+        animation.start();
+        host.advance(std::chrono::milliseconds{400});
+        REQUIRE(*target == Approx(0));
+        host.advance(std::chrono::milliseconds{1000});
+        REQUIRE(*target == Approx(50));
+        REQUIRE(animation.running);
+        REQUIRE(finished == 0);
+    }
+}
+
 TEST_CASE("Zero-loop numeric animations skip assignments", "[animation-group]")
 {
     runtime host;

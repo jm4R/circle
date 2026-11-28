@@ -19,8 +19,8 @@ struct number_animation::state
     animation_driver* driver{};
     std::uint64_t generation{};
     unit first{}, last{};
-    long long elapsed{};
-    int loop{};
+    std::int64_t elapsed{};
+    std::int64_t loop{};
 };
 number_animation::number_animation() : state_{std::make_shared<state>()}
 {
@@ -237,14 +237,23 @@ void number_animation::advance(const std::shared_ptr<state>& s, int delta_ms)
         return;
     }
     const auto generation = s->generation;
-    s->elapsed += std::max(0, delta_ms);
     const auto duration = std::max(1, *owner->duration);
-    const bool complete = s->elapsed >= duration;
+    const auto elapsed = s->elapsed + std::max(0, delta_ms);
+    const auto completed_loops = elapsed / duration;
+    const auto loops = *owner->loops;
+    const bool finished =
+        loops >= 0 &&
+        completed_loops >= std::max<std::int64_t>(1, loops - s->loop);
+    s->elapsed = elapsed % duration;
+    s->loop += completed_loops;
+
     const auto ease = *owner->easing;
+    const bool at_end =
+        finished || (*owner->duration == 0 && completed_loops > 0);
     const auto sample =
-        complete ? s->last
-                 : s->first + ease(static_cast<float>(s->elapsed) / duration) *
-                                  (s->last - s->first);
+        at_end ? s->last
+               : s->first + ease(static_cast<unit>(s->elapsed) / duration) *
+                                (s->last - s->first);
     if (!s->owner || s->generation != generation)
     {
         return;
@@ -261,25 +270,15 @@ void number_animation::advance(const std::shared_ptr<state>& s, int delta_ms)
     {
         return;
     }
-    owner = s->owner;
-    if (complete)
+    if (finished)
     {
-        ++s->loop;
-        if (*owner->loops < 0 || s->loop < *owner->loops)
+        s->owner->running = false;
+        if (!s->owner || s->generation != generation + 1 || *s->owner->running)
         {
-            s->elapsed = 0;
+            return;
         }
-        else
-        {
-            owner->running = false;
-            if (!s->owner || s->generation != generation + 1 ||
-                *s->owner->running)
-            {
-                return;
-            }
-            s->owner->completed_ = true;
-            s->owner->finished();
-        }
+        s->owner->completed_ = true;
+        s->owner->finished();
     }
 }
 
@@ -296,10 +295,10 @@ std::int64_t number_animation::remaining_time() const
     {
         return std::numeric_limits<std::int64_t>::max();
     }
-    return std::max<std::int64_t>(
-        0, std::int64_t(std::max(1, *duration)) *
-                   std::max(0, std::max(0, *loops) - state_->loop) -
-               state_->elapsed);
+    const auto remaining_loops =
+        std::max<std::int64_t>(0, *loops - state_->loop);
+    return std::max<std::int64_t>(0, std::max(1, *duration) * remaining_loops -
+                                         state_->elapsed);
 }
 
 void number_animation::advance_managed(int delta_ms)
