@@ -67,6 +67,38 @@ TEST_CASE("spin box commits editor text, non-numbers as 0 like Qt")
     REQUIRE(value.editor()->text == "0");
 }
 
+TEST_CASE("spin box clamps typed values when stepping wraps")
+{
+    spin_box value;
+    value.from = 23;
+    value.to = 0;
+    value.value = 20;
+    value.editable = true;
+    value.wrap = true;
+    int modifications = 0;
+    value.value_modified += [&] { ++modifications; };
+
+    value.editor()->text = "24";
+    value.editor()->editing_finished();
+    REQUIRE(value.value == 23);
+    REQUIRE(value.editor()->text == "23");
+    REQUIRE(modifications == 1);
+
+    value.editor()->text = "24";
+    value.editor()->editing_finished();
+    REQUIRE(value.value == 23);
+    REQUIRE(value.editor()->text == "23");
+    REQUIRE(modifications == 1);
+
+    value.decrease();
+    REQUIRE(value.value == 0);
+    value.editor()->text = "-1";
+    value.editor()->editing_finished();
+    REQUIRE(value.value == 0);
+    REQUIRE(value.editor()->text == "0");
+    REQUIRE(modifications == 1);
+}
+
 TEST_CASE("spin box editable state and bounds update its children")
 {
     spin_box value;

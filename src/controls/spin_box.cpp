@@ -37,14 +37,15 @@ void spin_box::step(bool increase, bool user_initiated)
     const long long directed_step =
         *from > *to ? -static_cast<long long>(*step_size) : *step_size;
     const long long delta = increase ? directed_step : -directed_step;
-    set_value(static_cast<long long>(*value) + delta, user_initiated);
+    set_value(static_cast<long long>(*value) + delta, user_initiated, *wrap);
 }
 
-void spin_box::set_value(long long candidate, bool user_initiated)
+void spin_box::set_value(long long candidate, bool user_initiated,
+                         bool allow_wrap)
 {
     const long long lower = std::min(*from, *to);
     const long long upper = std::max(*from, *to);
-    if (wrap)
+    if (allow_wrap)
     {
         if (candidate > upper)
         {
@@ -104,7 +105,7 @@ void spin_box::commit_editor()
     catch (...)
     {
     }
-    set_value(parsed, true);
+    set_value(parsed, true, false);
     update_text();
 }
 

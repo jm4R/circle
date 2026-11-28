@@ -22,7 +22,7 @@ private:
     void step(bool increase, bool user_initiated) override;
     void commit_editor() override;
     void refresh_children() override;
-    void set_value(long long candidate, bool user_initiated);
+    void set_value(long long candidate, bool user_initiated, bool allow_wrap);
     void normalize_value();
     void update_text();
 
