@@ -10,6 +10,14 @@
 
 namespace circle {
 
+namespace {
+struct slider_touch : attached_object
+{
+    point press;
+    bool dragging{};
+};
+} // namespace
+
 slider::slider()
 {
     focus_policy = circle::focus_policy::strong_focus;
@@ -152,23 +160,43 @@ void slider::on_event(event& ev)
         return;
     }
     if (ev.type != event_type::pointer || !effectively_enabled())
+    {
         return;
+    }
 
-    if (ev.pointer.type == pointer_event_type::press && pressed)
+    const auto type = ev.pointer.type;
+    const bool release = type == pointer_event_type::release && was_pressed;
+    const bool press_or_move = pressed && (type == pointer_event_type::press ||
+                                           type == pointer_event_type::move);
+    if (!release && !press_or_move)
     {
-        const auto [x, y] = map_to_local(ev.pointer.position.x, ev.pointer.position.y);
-        set_from_local(x, y, true);
+        return;
     }
-    else if (ev.pointer.type == pointer_event_type::move && pressed)
+
+    const auto [x, y] =
+        map_to_local(ev.pointer.position.x, ev.pointer.position.y);
+    if (ev.pointer.device == pointer_device_type::touch && !release)
     {
-        const auto [x, y] = map_to_local(ev.pointer.position.x, ev.pointer.position.y);
-        set_from_local(x, y, true);
+        auto& touch = attached<slider_touch>();
+        if (type == pointer_event_type::press)
+        {
+            touch.press = {x, y};
+            touch.dragging = false;
+            return;
+        }
+        if (!touch.dragging)
+        {
+            constexpr unit drag_threshold = 10;
+            const unit delta = *orientation == horizontal ? x - touch.press.x
+                                                          : y - touch.press.y;
+            if (std::abs(delta) <= drag_threshold)
+            {
+                return;
+            }
+            touch.dragging = true;
+        }
     }
-    else if (ev.pointer.type == pointer_event_type::release && was_pressed)
-    {
-        const auto [x, y] = map_to_local(ev.pointer.position.x, ev.pointer.position.y);
-        set_from_local(x, y, true);
-    }
+    set_from_local(x, y, true);
 }
 
 void slider::update_implicit_size()

@@ -120,6 +120,61 @@ TEST_CASE("vertical slider increases toward the top")
     REQUIRE(slider.value == Approx(0.0f));
 }
 
+TEST_CASE("Slider defers a touch press and tracks motion along its own axis")
+{
+    runtime host_runtime;
+    scene host{220, 220};
+    auto control = host.content_item->add<slider>();
+    control->width = 120;
+    control->height = 120;
+    control->to = 100;
+    control->value = 30;
+    control->step_size = 10;
+    const auto send = [&](pointer_event_type type, point position) {
+        pointer_event event{};
+        event.type = type;
+        event.device = pointer_device_type::touch;
+        event.position = position;
+        event.button = mouse_button::left;
+        event.buttons = type == pointer_event_type::release
+                            ? mouse_buttons::none
+                            : mouse_buttons::left;
+        host.send_pointer_event(event);
+    };
+
+    SECTION("A tap applies on release")
+    {
+        send(pointer_event_type::press, {110, 40});
+        REQUIRE(control->pressed);
+        REQUIRE(*control->value == 30);
+        send(pointer_event_type::release, {110, 40});
+        REQUIRE(*control->value == 100);
+        REQUIRE_FALSE(control->pressed);
+    }
+
+    SECTION("Horizontal movement starts the drag")
+    {
+        send(pointer_event_type::press, {60, 20});
+        send(pointer_event_type::move, {65, 80});
+        REQUIRE(*control->value == 30);
+        send(pointer_event_type::move, {95, 80});
+        REQUIRE(*control->value == 80);
+        send(pointer_event_type::release, {110, 80});
+        REQUIRE(*control->value == 100);
+    }
+
+    SECTION("Cross-axis motion does not start a vertical drag")
+    {
+        control->orientation = slider::vertical;
+        send(pointer_event_type::press, {20, 60});
+        send(pointer_event_type::move, {80, 55});
+        REQUIRE(*control->value == 30);
+        host.cancel_pointer_sequence();
+        REQUIRE_FALSE(control->pressed);
+        REQUIRE(*control->value == 30);
+    }
+}
+
 TEST_CASE("slider keyboard interaction steps like QQuickSlider")
 {
     runtime host_runtime;
