@@ -46,12 +46,6 @@ bool tap_handler::accepts_press(const event& ev) const
     return modifiers == *accepted_modifiers;
 }
 
-bool tap_handler::inside_bounds(const handler_point& value) const
-{
-    return parent && parent->contains_point(value.scene_position.x,
-                                            value.scene_position.y);
-}
-
 bool tap_handler::exceeds_drag_threshold(const handler_point& value) const
 {
     const circle::point delta{value.scene_position.x - press_scene_.x,
@@ -125,8 +119,13 @@ void tap_handler::finish_press(const event& ev)
     const auto release_point = make_point(ev, press_scene_);
     remember_point(release_point);
     point_ = release_point;
-    if (!self)
+    if (!self || !pressed_)
     {
+        return;
+    }
+    if (!parent_contains(release_point.scene_position))
+    {
+        cancel_gesture(release_point);
         return;
     }
     update_held_time();
@@ -140,12 +139,6 @@ void tap_handler::finish_press(const event& ev)
     {
         valid = false;
     }
-    if (*gesture_policy == gesture_policy_t::release_within_bounds &&
-        !inside_bounds(release_point))
-    {
-        valid = false;
-    }
-
     stop_long_press_timer();
     pressed_ = false;
     if (!self)
@@ -284,15 +277,14 @@ pointer_handler::event_result
             return event_result::release;
         }
         update_held_time();
-        if (!self)
+        if (!self || !pressed_)
         {
             return event_result::release;
         }
 
         const bool leaves_bounds =
-            (*gesture_policy == gesture_policy_t::within_bounds ||
-             *gesture_policy == gesture_policy_t::drag_within_bounds) &&
-            !inside_bounds(current);
+            *gesture_policy != gesture_policy_t::release_within_bounds &&
+            !parent_contains(current.scene_position);
         const bool exceeds_threshold =
             *gesture_policy == gesture_policy_t::drag_threshold &&
             exceeds_drag_threshold(current);

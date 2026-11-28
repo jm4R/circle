@@ -90,3 +90,69 @@ TEST_CASE("Tap threshold compares each scene component independently",
     CHECK_FALSE(tap->pressed);
     CHECK(taps == (valid ? 1 : 0));
 }
+
+TEST_CASE("Tap bounds apply on release and during drag-threshold motion",
+          "[input][handler-filters]")
+{
+    runtime host;
+    scene view{300, 200};
+    auto tile = view.content_item->add<rectangle>();
+    tile->x = 20;
+    tile->width = 100;
+    tile->height = 70;
+    auto tap = tile->add<tap_handler>();
+    using policy = tap_handler::gesture_policy_t;
+    tap->gesture_policy =
+        GENERATE(policy::drag_threshold, policy::within_bounds,
+                 policy::release_within_bounds, policy::drag_within_bounds);
+    int taps = 0;
+    int cancels = 0;
+    handler_point canceled_point;
+    tap->tapped += [&] { ++taps; };
+    tap->canceled += [&](const handler_point& point) {
+        ++cancels;
+        canceled_point = point;
+    };
+
+    const auto pointer = [&](pointer_event_type type, float x) {
+        send(view, pointer_device_type::mouse, type, x, 30);
+    };
+
+    SECTION("A release beyond the parent cancels without an intervening move")
+    {
+        pointer(pointer_event_type::press, 118);
+        REQUIRE(tap->pressed);
+        pointer(pointer_event_type::release, 122);
+        REQUIRE_FALSE(tap->pressed);
+        REQUIRE(cancels == 1);
+        REQUIRE(canceled_point.position.x == Approx(102));
+        REQUIRE(taps == 0);
+    }
+
+    SECTION("Only ReleaseWithinBounds can leave and reenter")
+    {
+        const bool survives =
+            tap->gesture_policy == policy::release_within_bounds;
+        pointer(pointer_event_type::press, 118);
+        pointer(pointer_event_type::move, 122);
+        REQUIRE(*tap->pressed == survives);
+        REQUIRE(cancels == (survives ? 0 : 1));
+        pointer(pointer_event_type::move, 118);
+        pointer(pointer_event_type::release, 118);
+        REQUIRE_FALSE(tap->pressed);
+        REQUIRE(taps == (survives ? 1 : 0));
+    }
+
+    SECTION("A point within the margin remains eligible")
+    {
+        tap->margin = 6;
+        pointer(pointer_event_type::press, 121);
+        REQUIRE(tap->pressed);
+        pointer(pointer_event_type::move, 123);
+        REQUIRE(tap->pressed);
+        pointer(pointer_event_type::release, 124);
+        REQUIRE_FALSE(tap->pressed);
+        REQUIRE(cancels == 0);
+        REQUIRE(taps == 1);
+    }
+}

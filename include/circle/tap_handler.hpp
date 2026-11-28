@@ -62,7 +62,6 @@ protected:
 
 private:
     bool accepts_press(const event& ev) const;
-    bool inside_bounds(const handler_point& value) const;
     bool exceeds_drag_threshold(const handler_point& value) const;
     void begin_press(const event& ev);
     void update_held_time();

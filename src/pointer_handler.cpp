@@ -54,12 +54,18 @@ bool pointer_handler::effectively_enabled() const
 
 bool pointer_handler::accepts_initial_point(float scene_x, float scene_y) const
 {
-    if (!effectively_enabled())
+    return effectively_enabled() && parent_contains({scene_x, scene_y});
+}
+
+bool pointer_handler::parent_contains(circle::point scene_position) const
+{
+    if (!parent_)
     {
         return false;
     }
 
-    const auto [local_x, local_y] = parent_->map_to_local(scene_x, scene_y);
+    const auto [local_x, local_y] =
+        parent_->map_to_local(scene_position.x, scene_position.y);
     const auto extra = std::max(unit{0}, *margin);
     return local_x >= -extra && local_y >= -extra &&
            local_x < *parent->width + extra &&

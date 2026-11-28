@@ -99,6 +99,7 @@ protected:
     };
 
     handler_point make_point(const event& ev) const;
+    bool parent_contains(circle::point scene_position) const;
     // The event timestamp, or the steady clock when the host gave none.
     static std::uint64_t event_time(std::uint64_t timestamp);
     handler_point make_point(const event& ev, circle::point scene_press) const;
