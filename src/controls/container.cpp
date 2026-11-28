@@ -57,7 +57,7 @@ void container::insert_entry(int index, item_ptr content, ptr<item> owned)
     items_.insert(items_.begin() + index, std::move(added));
     item::add(content);
     content_added(*content);
-    if (previous_current < 0)
+    if (previous_current == -1 && items_.size() == 1)
     {
         repair_current_index(0);
     }
@@ -182,7 +182,7 @@ void container::repair_current_index(int preferred)
         return;
     }
     const int repaired =
-        items_.empty()
+        items_.empty() || preferred == -1
             ? -1
             : std::clamp(preferred, 0, static_cast<int>(items_.size()) - 1);
     if (repaired != *current_index)

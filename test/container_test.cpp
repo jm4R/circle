@@ -100,6 +100,32 @@ TEST_CASE("TabBar is a container of tab buttons")
     REQUIRE(*bar.current_index == 0);
 }
 
+TEST_CASE(
+    "Container keeps an explicit empty selection until a tab is activated")
+{
+    tab_bar bar;
+    auto first = bar.add_tab("Riverbank");
+    auto second = bar.add_tab("Quarry");
+    REQUIRE(*bar.current_item == first);
+    second->clicked();
+    REQUIRE(*bar.current_item == second);
+
+    bar.current_index = -1;
+    REQUIRE(*bar.current_index == -1);
+    REQUIRE_FALSE(*bar.current_item);
+
+    auto arriving = bar.add_tab("Estuary");
+    bar.move_item(2, 0);
+    bar.remove_item(first);
+    REQUIRE(*bar.count == 2);
+    REQUIRE(*bar.current_index == -1);
+    REQUIRE_FALSE(*bar.current_item);
+
+    arriving->clicked();
+    REQUIRE(*bar.current_index == 0);
+    REQUIRE(*bar.current_item == arriving);
+}
+
 TEST_CASE("Removing the current item selects the previous one like QML")
 {
     tab_bar bar;
