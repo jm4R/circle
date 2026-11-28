@@ -418,6 +418,41 @@ TEST_CASE("ListView keyboard navigation scrolls the current row into view")
     REQUIRE_FALSE(highlight);
 }
 
+TEST_CASE("ListView Contain aligns oversized cells to their beginning")
+{
+    runtime host_runtime;
+    vector_model<int> model{{0, 1, 2, 3, 4, 5}};
+    auto view = make_ptr<list_view<int>>();
+    view->width = 330;
+    view->height = 330;
+    view->cell_size = 420;
+    view->set_delegate<item>([](item&, property<int>&, property<int>&) {});
+    const property<unit>* offset = &view->content_y;
+    SECTION("Vertical")
+    {
+        view->orientation = list_view_base::vertical;
+    }
+    SECTION("Horizontal")
+    {
+        view->orientation = list_view_base::horizontal;
+        offset = &view->content_x;
+    }
+    view->set_model(model);
+    view->position_view_at_index(2, list_view_base::contain);
+    REQUIRE(**offset == 840);
+    view->position_view_at_index(2, list_view_base::contain);
+    REQUIRE(**offset == 840);
+    view->position_view_at_end();
+    view->position_view_at_index(2, list_view_base::contain);
+    REQUIRE(**offset == 840);
+
+    view->position_view_at_beginning();
+    view->position_view_at_index(2, list_view_base::ensure_visible);
+    REQUIRE(**offset == 930);
+    view->position_view_at_index(2, list_view_base::ensure_visible);
+    REQUIRE(**offset == 930);
+}
+
 TEST_CASE("list_view visibility can be assigned and bound like any item")
 {
     runtime host_runtime;
