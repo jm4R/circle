@@ -344,6 +344,52 @@ TEST_CASE("Attached ToolTip stays visible until its exit transition finishes")
     REQUIRE_FALSE(attached.visible);
 }
 
+TEST_CASE("Attached ToolTip transfers an open hint without a new delay")
+{
+    using namespace std::chrono_literals;
+    runtime host_runtime;
+    scene view{400, 200};
+    auto first = view.content_item->add<item>();
+    auto second = view.content_item->add<item>();
+    auto& previous = first->attached<tool_tip_attached>();
+    auto& next = second->attached<tool_tip_attached>();
+    previous.text = "Rose";
+    previous.delay = 50;
+    next.text = "Flax";
+    next.delay = 120;
+    previous.visible = true;
+    auto* tip = shared_tip(view);
+    REQUIRE(tip);
+
+    SECTION("The previous hint is already open")
+    {
+        host_runtime.advance(50ms);
+        REQUIRE(tip->opened);
+        bool hidden = false;
+        const scoped_connection visibility_changes =
+            tip->visible.value_changed().connect(
+                [&](bool visible) { hidden |= !visible; });
+        next.visible = true;
+        REQUIRE(tip->opened);
+        REQUIRE(next.visible);
+        REQUIRE_FALSE(hidden);
+    }
+
+    SECTION("The previous hint was still waiting")
+    {
+        host_runtime.advance(20ms);
+        next.visible = true;
+        host_runtime.advance(119ms);
+        REQUIRE_FALSE(tip->opened);
+        REQUIRE_FALSE(next.visible);
+        host_runtime.advance(1ms);
+        REQUIRE(next.visible);
+    }
+
+    REQUIRE_FALSE(previous.visible);
+    REQUIRE(tip->text == "Flax");
+}
+
 TEST_CASE("Attached ToolTip switches owners during its exit transition")
 {
     runtime host_runtime;
@@ -358,6 +404,8 @@ TEST_CASE("Attached ToolTip switches owners during its exit transition")
     auto exit = make_ptr<transition>();
     exit->animate(&item::opacity, 1, 0, 100);
     tip->exit = exit;
+    previous.hide();
+    REQUIRE(tip->visible);
     next.show("Next");
     REQUIRE_FALSE(previous.visible);
     REQUIRE(next.visible);

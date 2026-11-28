@@ -108,19 +108,11 @@ void tool_tip_attached::show(std::string value, int duration)
     {
         shared = owner_scene->overlay->add<shared_tool_tip>().get();
     }
-    if (shared->owner && shared->owner != owner_)
-    {
-        auto previous_owner = shared->owner;
-        previous_owner->attached<tool_tip_attached>().hide();
-        if (previous_owner)
-        {
-            auto& previous = previous_owner->attached<tool_tip_attached>();
-            previous.shared_visibility_.disconnect();
-            previous.visibility_.publish(false);
-        }
-    }
-    shared->owner = owner_;
-    shared_ = item::tracking_from(shared);
+    auto previous_owner = shared->owner;
+    auto owner = owner_;
+    auto active_tip = item::tracking_from(shared);
+    shared->owner = owner;
+    shared_ = active_tip;
     shared_visibility_.disconnect();
     shared_visibility_ =
         shared->visible.value_changed().connect([this](bool value) {
@@ -135,6 +127,19 @@ void tool_tip_attached::show(std::string value, int duration)
             }
             visibility_.publish(value);
         });
+    // An open shared tip moves to the new owner without a second show delay.
+    if (previous_owner && previous_owner != owner)
+    {
+        auto& previous = previous_owner->attached<tool_tip_attached>();
+        previous.requested_visible_ = false;
+        previous.shared_visibility_.disconnect();
+        previous.visibility_.publish(false);
+        if (!owner || !active_tip || shared_ != active_tip ||
+            active_tip->owner != owner || !requested_visible_)
+        {
+            return;
+        }
+    }
     shared->delay = *delay;
     shared->timeout = duration >= 0 ? duration : *timeout;
     shared->show_attached(std::move(value), *owner_);
