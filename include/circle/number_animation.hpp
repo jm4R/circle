@@ -15,6 +15,7 @@
 namespace circle {
 
 class behavior;
+class flickable;
 
 class CIRCLE_API number_animation : public animation
 {
@@ -35,6 +36,7 @@ public:
 
 private:
     friend class behavior;
+    friend class flickable;
     friend class transition;
     friend class color_animation;
     friend class pause_animation;

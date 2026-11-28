@@ -7,6 +7,8 @@
 
 #include <catch2/catch.hpp>
 
+#include <algorithm>
+#include <chrono>
 
 using namespace circle;
 
@@ -263,4 +265,53 @@ TEST_CASE("Flickable scrolls under a mouse_area without a wheel handler")
     REQUIRE(handled == 1);
     REQUIRE(wheel.accepted);
     REQUIRE(*area->content_y == Approx(40));
+}
+
+TEST_CASE("Flickable respects bounds that change during a flick")
+{
+    using namespace std::chrono_literals;
+    runtime host;
+    scene view{400, 300};
+    auto area = view.content_item->add<flickable>();
+    area->width = 400;
+    area->height = 300;
+    area->content_width = 2200;
+    area->content_height = 2200;
+    int ended = 0;
+    area->flick_ended += [&] { ++ended; };
+
+    area->flick(-1800, -1800);
+    host.advance(100ms);
+    REQUIRE(*area->flicking);
+    REQUIRE(*area->content_x > 0);
+
+    SECTION("Content stops overflowing on one axis")
+    {
+        area->content_width = 360;
+        REQUIRE(*area->content_x == 0);
+        const auto previous_y = *area->content_y;
+        host.advance(100ms);
+        REQUIRE(*area->content_x == 0);
+        REQUIRE(*area->content_y > previous_y);
+        REQUIRE(*area->flicking);
+        REQUIRE(ended == 0);
+    }
+
+    SECTION("Viewport growth brings both ends closer")
+    {
+        area->width = 1850;
+        area->height = 1850;
+        host.advance(200ms);
+        REQUIRE(*area->content_x == Approx(350));
+        REQUIRE(*area->content_y == Approx(350));
+        REQUIRE_FALSE(*area->flicking);
+        REQUIRE(ended == 1);
+    }
+
+    const auto limit_x = *area->content_width - *area->width;
+    host.advance(1500ms);
+    REQUIRE(*area->content_x == Approx(std::max(0.0f, limit_x)));
+    REQUIRE_FALSE(*area->flicking);
+    REQUIRE_FALSE(*area->moving);
+    REQUIRE(ended == 1);
 }

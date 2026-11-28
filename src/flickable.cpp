@@ -83,7 +83,8 @@ void flickable::flick(unit x_velocity, unit y_velocity)
     // there.
     const auto start_axis = [&](ptr<number_animation>& animation,
                                 property<unit>& position, unit velocity,
-                                unit limit_end) {
+                                const property<unit>& extent,
+                                const property<unit>& viewport) {
         if (velocity == 0)
         {
             return;
@@ -92,25 +93,39 @@ void flickable::flick(unit x_velocity, unit y_velocity)
         const unit distance = speed * speed / (2 * deceleration);
         const unit target =
             std::clamp(*position + (velocity > 0 ? distance : -distance),
-                       unit{0}, std::max(unit{0}, limit_end));
+                       unit{0}, std::max(unit{0}, *extent - *viewport));
         const unit travelled = std::abs(target - *position);
         if (travelled < 0.5f)
         {
             return;
         }
         const unit seconds = std::sqrt(2 * travelled / deceleration);
-        animation = make_ptr<number_animation>(*owner, position);
+        animation = make_ptr<number_animation>(*owner);
         animation->from = *position;
         animation->to = target;
         animation->duration =
             std::max(1, static_cast<int>(std::lround(seconds * 1000)));
         animation->easing = easing::out_quad;
+        // A content or viewport resize can invalidate the end during playback.
+        animation->set_output([self = tracking_from(this),
+                               playback = tracking_from(animation.get()),
+                               &position, &extent, &viewport,
+                               target](unit sample) mutable {
+            const unit end = std::max(unit{0}, *extent - *viewport);
+            position = std::clamp(sample, unit{0}, end);
+            if (self && playback && *playback->running &&
+                (end == 0 || (sample >= end && target > end)))
+            {
+                playback->stop();
+                self->finish_flick_axis();
+            }
+        });
         animation->finished += [this] { finish_flick_axis(); };
         ++flick_axes_;
     };
     // Content moves opposite to the finger, so its velocity is negated.
-    start_axis(flick_x_, content_x, -x_velocity, *content_width - *width);
-    start_axis(flick_y_, content_y, -y_velocity, *content_height - *height);
+    start_axis(flick_x_, content_x, -x_velocity, content_width, width);
+    start_axis(flick_y_, content_y, -y_velocity, content_height, height);
     if (flick_axes_ == 0)
     {
         return;
