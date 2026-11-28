@@ -220,3 +220,41 @@ TEST_CASE("slider ignores the wheel unless wheel_enabled like Qt")
     REQUIRE(moves == 1);
     REQUIRE(wheel.wheel.accepted);
 }
+
+TEST_CASE("Slider uses the dominant axis of a diagonal wheel gesture")
+{
+    runtime host_runtime;
+    scene host{400, 300};
+    auto fader = host.content_item->add<slider>();
+    fader->width = 200;
+    fader->to = 100;
+    fader->value = 30;
+    fader->step_size = 10;
+    fader->wheel_enabled = true;
+    int moves = 0;
+    fader->moved += [&] { ++moves; };
+
+    event wheel{};
+    wheel.type = event_type::wheel;
+    wheel.wheel.position = {100, 10};
+    SECTION("Horizontal dominates")
+    {
+        wheel.wheel.angle_delta = {1, -.25f};
+        host.send_event(wheel);
+        REQUIRE(*fader->value == 40);
+    }
+    SECTION("Vertical dominates")
+    {
+        wheel.wheel.angle_delta = {-.25f, 1};
+        host.send_event(wheel);
+        REQUIRE(*fader->value == 40);
+    }
+    SECTION("A tie uses the vertical component")
+    {
+        wheel.wheel.angle_delta = {1, -1};
+        host.send_event(wheel);
+        REQUIRE(*fader->value == 20);
+    }
+    REQUIRE(moves == 1);
+    REQUIRE(wheel.wheel.accepted);
+}

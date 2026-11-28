@@ -138,10 +138,9 @@ void slider::on_event(event& ev)
     control::on_event(ev);
     if (ev.type == event_type::wheel && wheel_enabled && effectively_enabled())
     {
-        // QQuickSlider::wheelEvent: one step per wheel step, accepted even
-        // at the ends of the range.
-        const auto steps = ev.wheel.angle_delta.y != 0 ? ev.wheel.angle_delta.y
-                                                       : ev.wheel.angle_delta.x;
+        // Like QQuickSlider, use the dominant axis of a diagonal gesture.
+        const auto [x, y] = ev.wheel.angle_delta;
+        const auto steps = std::abs(x) > std::abs(y) ? x : y;
         const unit step = *step_size != 0 ? *step_size : unit{0.1f};
         const unit updated = bounded(*value + step * steps);
         if (updated != *value)
