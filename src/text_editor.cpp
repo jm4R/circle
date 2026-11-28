@@ -812,14 +812,10 @@ void text_editor::insert(int position, const std::string& value)
     }
 
     const auto shift = inserted.size();
-    const auto shifted = [&](std::size_t offset, bool inclusive) {
-        return (inclusive ? at <= offset : at < offset) ? offset + shift
-                                                        : offset;
+    const auto shifted = [&](std::size_t offset) {
+        return at <= offset ? offset + shift : offset;
     };
-    const auto cursor = shifted(cursor_, true);
-    const auto anchor = has_selection() ? shifted(anchor_, false) : cursor;
-
-    edit_bytes(at, at, inserted, cursor, anchor);
+    edit_bytes(at, at, inserted, shifted(cursor_), shifted(anchor_));
 }
 
 void text_editor::remove(int start, int end)

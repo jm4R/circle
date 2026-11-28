@@ -2,6 +2,7 @@
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <circle/shortcut.hpp>
+#include <circle/text_edit.hpp>
 #include <circle/text_input.hpp>
 #include <circle/utils/utf8.hpp>
 
@@ -175,6 +176,35 @@ TEST_CASE("text input editing methods keep the cursor and selection")
     REQUIRE(input.text == "hello world");
     input.redo();
     REQUIRE(input.text->empty());
+}
+
+TEMPLATE_TEST_CASE("Programmatic insertion shifts both selection endpoints",
+                   "[text]", text_input, text_edit)
+{
+    TestType editor;
+    editor.text = "ab🎻de";
+
+    SECTION("Insertion at the start of a forward selection")
+    {
+        editor.select(2, 5);
+        editor.insert(2, "Z");
+        REQUIRE(editor.text == "abZ🎻de");
+        REQUIRE(editor.selected_text == "🎻d");
+        REQUIRE(editor.selection_start == 3);
+        REQUIRE(editor.selection_end == 6);
+        REQUIRE(editor.cursor_position == 6);
+    }
+
+    SECTION("Insertion at the end of a backward selection")
+    {
+        editor.select(5, 2);
+        editor.insert(5, "Z");
+        REQUIRE(editor.text == "ab🎻dZe");
+        REQUIRE(editor.selected_text == "🎻dZ");
+        REQUIRE(editor.selection_start == 2);
+        REQUIRE(editor.selection_end == 6);
+        REQUIRE(editor.cursor_position == 2);
+    }
 }
 
 TEST_CASE("text input maximum length truncates programmatic and typed text")
