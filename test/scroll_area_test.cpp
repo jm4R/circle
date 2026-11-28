@@ -2,6 +2,8 @@
 #include <circle/controls/scroll_area.hpp>
 #include <circle/controls/scroll_bar.hpp>
 #include <circle/embedded_view.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
 
 #include <catch2/catch.hpp>
 
@@ -86,6 +88,62 @@ TEST_CASE("scroll bar respects enabled state")
 
     bar->enabled = true;
     REQUIRE(bar->is_mouse_target());
+}
+
+TEST_CASE("ScrollBar waits for touch movement or release before moving")
+{
+    runtime service;
+    scene view{20, 104};
+    auto bar = view.content_item->add<scroll_bar>();
+    bar->height = 104;
+    bar->size = .2f;
+
+    const auto send = [&](pointer_event_type type, float y,
+                          pointer_device_type device =
+                              pointer_device_type::touch) {
+        pointer_event ev{};
+        ev.type = type;
+        ev.device = device;
+        ev.position = {5, y};
+        ev.button = mouse_button::left;
+        ev.buttons = type == pointer_event_type::release ? mouse_buttons::none
+                                                         : mouse_buttons::left;
+        view.send_pointer_event(ev);
+    };
+
+    SECTION("A touch tap uses its release position")
+    {
+        send(pointer_event_type::press, 92);
+        REQUIRE(bar->pressed);
+        REQUIRE(*bar->position == 0);
+        send(pointer_event_type::release, 92);
+        REQUIRE(*bar->position == Approx(.8f));
+        REQUIRE_FALSE(bar->pressed);
+    }
+
+    SECTION("Dragging tracks the final point even without an extra move")
+    {
+        send(pointer_event_type::press, 52);
+        REQUIRE(*bar->position == 0);
+        send(pointer_event_type::move, 62);
+        REQUIRE(*bar->position == Approx(.5f));
+        send(pointer_event_type::release, 77);
+        REQUIRE(*bar->position == Approx(.65f));
+    }
+
+    SECTION("A canceled touch without movement does not pan")
+    {
+        send(pointer_event_type::press, 92);
+        view.cancel_pointer_sequence();
+        REQUIRE(*bar->position == 0);
+        REQUIRE_FALSE(bar->pressed);
+    }
+
+    SECTION("A mouse press still moves immediately")
+    {
+        send(pointer_event_type::press, 92, pointer_device_type::mouse);
+        REQUIRE(*bar->position == Approx(.8f));
+    }
 }
 
 TEST_CASE("scroll_area scrolls on wheel over its scroll bar")

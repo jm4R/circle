@@ -80,13 +80,36 @@ void scroll_bar::on_event(event& ev)
         return;
     }
 
+    const bool touch = ev.pointer.device == pointer_device_type::touch;
+    const auto can_interact = [this] {
+        return effectively_enabled() && interactive && policy != always_off;
+    };
+    const auto local_position = [this, &ev] {
+        const auto [x, y] =
+            map_to_local(ev.pointer.position.x, ev.pointer.position.y);
+        return (*orientation == vertical ? y : x) - *padding;
+    };
+    if (touch && ev.pointer.type == pointer_event_type::release &&
+        ev.pointer.button == mouse_button::left && pressed && can_interact())
+    {
+        auto self = tracking_from(this);
+        const float track = track_length();
+        const float local = local_position();
+        if (local >= 0 && local < track)
+        {
+            update_position_from_thumb(local, track);
+        }
+        if (!self)
+        {
+            return;
+        }
+    }
+
     control::on_event(ev);
-    if (!effectively_enabled() || !interactive || policy == always_off)
+    if (!can_interact())
     {
         return;
     }
-
-    const bool is_vertical = (*orientation == vertical);
 
     if (ev.pointer.type == pointer_event_type::press &&
         ev.pointer.button == mouse_button::left)
@@ -99,13 +122,12 @@ void scroll_bar::on_event(event& ev)
             return;
         }
 
-        const auto [lx, ly] = map_to_local(mx, my);
         const float track = track_length();
         const float vs = visual_size();
         const float vp = visual_position();
         const float thumb_start = vp * track;
         const float thumb_len = vs * track;
-        const float local = (is_vertical ? ly : lx) - *padding;
+        const float local = local_position();
 
         if (local >= thumb_start && local <= thumb_start + thumb_len)
         {
@@ -114,21 +136,16 @@ void scroll_bar::on_event(event& ev)
         else
         {
             drag_offset_ = thumb_len * 0.5f;
-            update_position_from_thumb(local, track);
+            if (!touch)
+            {
+                update_position_from_thumb(local, track);
+            }
         }
         pressed_ = true;
     }
     else if (ev.pointer.type == pointer_event_type::move && pressed)
     {
-        const auto [lx, ly] =
-            map_to_local(ev.pointer.position.x, ev.pointer.position.y);
-        const float local = (is_vertical ? ly : lx) - *padding;
-        update_position_from_thumb(local, track_length());
-    }
-    else if (ev.pointer.type == pointer_event_type::release &&
-             ev.pointer.button == mouse_button::left)
-    {
-        pressed_ = false;
+        update_position_from_thumb(local_position(), track_length());
     }
 }
 
