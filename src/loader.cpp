@@ -36,6 +36,7 @@ private:
 
 loader::loader()
 {
+    set_focus_scope(true);
     width =
         std::make_unique<loader_size_binding>(BIND_EQ(implicit_width), [this] {
             if (!destroying_)

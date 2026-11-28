@@ -6,6 +6,36 @@
 
 using namespace circle;
 
+TEST_CASE("Loader keeps a loaded editor's focus request within its scope")
+{
+    runtime host_runtime;
+    scene view{480, 280};
+    auto source = view.content_item->add<item>();
+    source->force_active_focus();
+    auto proof = view.content_item->add<loader>();
+    proof->active = false;
+    proof->asynchronous = true;
+    proof->set_component<item>([](item& page) {
+        auto notes = page.add<item>();
+        notes->focus = true;
+    });
+
+    proof->active = true;
+    REQUIRE(proof->status == loader::loading);
+    view.content_item->polish_tree();
+    REQUIRE(proof->status == loader::ready);
+    auto notes = (*proof->item)->children().front();
+    REQUIRE(notes->focus);
+    REQUIRE_FALSE(notes->active_focus);
+    REQUIRE(source->active_focus);
+
+    proof->force_active_focus();
+    REQUIRE(notes->active_focus);
+    REQUIRE(view.active_focus_item() == notes);
+    proof->active = false;
+    REQUIRE_FALSE(notes);
+}
+
 TEST_CASE("Loader owns replaces and releases its loaded component")
 {
     loader value;
