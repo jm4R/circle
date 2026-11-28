@@ -1,9 +1,21 @@
 #include <circle/controls/dialog_button_box.hpp>
 
 #include <algorithm>
+#include <map>
 
 namespace circle {
 namespace {
+struct button_membership
+{
+    scoped_connection clicked;
+    scoped_connection implicit_width_changed;
+};
+
+struct observed_buttons : attached_object
+{
+    std::map<item*, button_membership> entries;
+};
+
 struct button_info
 {
     standard_button_constants::standard_button_t flag;
@@ -128,7 +140,8 @@ void dialog_button_box::content_added(item& content)
     {
         return;
     }
-    clicked_button->clicked +=
+    auto& membership = attached<observed_buttons>().entries[&content];
+    membership.clicked = clicked_button->clicked.connect(
         [self = item::tracking_from(this),
          child = item::tracking_from(clicked_button)]() mutable {
             auto* box = static_cast<dialog_button_box*>(self.get());
@@ -144,18 +157,31 @@ void dialog_button_box::content_added(item& content)
             {
                 box->emit_role(role);
             }
-        };
-    content.implicit_width.value_changed() +=
-        [self = item::tracking_from(this)]() mutable {
-            if (self)
-            {
-                static_cast<dialog_button_box*>(self.get())->relayout();
-            }
-        };
+        });
+    membership.implicit_width_changed =
+        content.implicit_width.value_changed().connect(
+            [self = item::tracking_from(this)]() mutable {
+                if (self)
+                {
+                    static_cast<dialog_button_box*>(self.get())->relayout();
+                }
+            });
 }
 
 void dialog_button_box::content_changed()
 {
+    auto& entries = attached<observed_buttons>().entries;
+    for (auto membership = entries.begin(); membership != entries.end();)
+    {
+        if (index_of(membership->first) < 0)
+        {
+            membership = entries.erase(membership);
+        }
+        else
+        {
+            ++membership;
+        }
+    }
     relayout();
 }
 

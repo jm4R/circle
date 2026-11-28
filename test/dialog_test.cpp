@@ -117,3 +117,46 @@ TEST_CASE("DialogButtonBox is a container of standard and custom buttons")
     REQUIRE(*box->standard_button(dialog_button_box::ok)->x >
             *box->standard_button(dialog_button_box::save)->x);
 }
+
+TEST_CASE("DialogButtonBox emits once when a custom button returns to a box")
+{
+    dialog_button_box east, west;
+    auto action = make_ptr<button>();
+    action->attached<dialog_button_box_attached>().button_role =
+        dialog_button_box::apply_role;
+    int east_clicked = 0, east_applied = 0;
+    int west_clicked = 0, west_applied = 0;
+    east.clicked += [&](abstract_button* source) {
+        REQUIRE(source == action.get());
+        ++east_clicked;
+    };
+    west.clicked += [&](abstract_button* source) {
+        REQUIRE(source == action.get());
+        ++west_clicked;
+    };
+    east.applied += [&] { ++east_applied; };
+    west.applied += [&] { ++west_applied; };
+
+    for (int visits = 1; visits <= 2; ++visits)
+    {
+        east.add_item(action);
+        action->clicked();
+        REQUIRE(east_clicked == visits);
+        REQUIRE(east_applied == visits);
+        REQUIRE(west_applied == visits - 1);
+        east.remove_item(action);
+
+        west.add_item(action);
+        action->clicked();
+        REQUIRE(west_clicked == visits);
+        REQUIRE(west_applied == visits);
+        REQUIRE(east_applied == visits);
+        west.remove_item(action);
+    }
+
+    action->clicked();
+    REQUIRE(east_clicked == 2);
+    REQUIRE(east_applied == 2);
+    REQUIRE(west_clicked == 2);
+    REQUIRE(west_applied == 2);
+}
