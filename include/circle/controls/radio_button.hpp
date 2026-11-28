@@ -17,7 +17,6 @@ protected:
     void draw(gfx::context ctx) override;
     void update_implicit_size() override;
     void on_theme_changed() override;
-    bool next_check_state() const override;
 
     property<unit> indicator_progress_{0};
 

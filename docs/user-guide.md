@@ -824,11 +824,14 @@ diagnostic like any unreadable file.
 CheckBox also has `check_state` (unchecked/partially_checked/checked, with
 `checked` true only when fully checked) and `tristate`, which makes clicks
 cycle through the partial state.
-RadioButton never toggles itself off and is `auto_exclusive`: checking it
-unchecks auto-exclusive siblings that are not in a ButtonGroup. A
-`button_group` makes buttons under different parents exclusive (or, with
-`exclusive = false`, reports a tristate `check_state`). It observes buttons and
-never owns them; keep the group alive while it is assigned:
+RadioButton uses `auto_exclusive` by default. Checking it unchecks auto-exclusive
+siblings outside a ButtonGroup. A radio button with `auto_exclusive = false`
+can toggle off when it has no group. Members of a non-exclusive group can also
+toggle off.
+
+A `button_group` can enforce exclusivity across parents. With
+`exclusive = false`, it reports a tristate `check_state`. The caller owns the buttons and
+keeps the group alive while the buttons reference it.
 
 ```cpp
 #include <circle/controls/button_group.hpp>

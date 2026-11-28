@@ -45,11 +45,6 @@ void radio_button::on_theme_changed()
     update_motion();
 }
 
-bool radio_button::next_check_state() const
-{
-    return true;
-}
-
 void radio_button::update_implicit_size()
 {
     const auto palette = resolved_theme();

@@ -108,6 +108,35 @@ TEST_CASE("Non-exclusive groups report a tristate check state")
     REQUIRE(group.check_state == check_state::partially_checked);
 }
 
+TEST_CASE("Non-exclusive radio buttons toggle off independently")
+{
+    auto first = make_ptr<clickable<radio_button>>();
+    auto second = make_ptr<clickable<radio_button>>();
+    button_group group;
+    if (GENERATE(false, true))
+    {
+        group.exclusive = false;
+        group.add_button(*first);
+        group.add_button(*second);
+    }
+    else
+    {
+        first->auto_exclusive = false;
+        second->auto_exclusive = false;
+    }
+    int first_toggles = 0;
+    first->toggled += [&] { ++first_toggles; };
+
+    first->click();
+    second->click();
+    REQUIRE(first->checked);
+    REQUIRE(second->checked);
+    first->click();
+    REQUIRE_FALSE(first->checked);
+    REQUIRE(second->checked);
+    REQUIRE(first_toggles == 2);
+}
+
 TEST_CASE("Grouped buttons leave groups and auto-exclusive sibling sets")
 {
     auto parent = make_ptr<item>();
