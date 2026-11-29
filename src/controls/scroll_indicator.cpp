@@ -175,19 +175,19 @@ void scroll_indicator::update_metrics()
 
     const float raw_size = std::clamp(*size, 0.0f, 1.0f);
     const float min_size = std::clamp(*minimum_size, 0.0f, 1.0f);
-    const float effective_size = std::max(raw_size, min_size);
-    visual_size_ = effective_size;
-
-    if (raw_size >= 1.0f)
+    float visual_offset = *position;
+    if (min_size > raw_size)
     {
-        visual_position_ = 0.0f;
-        return;
+        visual_offset *= (1.0f - min_size) / (1.0f - raw_size);
     }
 
-    const float raw_position = std::clamp(*position, 0.0f, 1.0f - raw_size);
-    const float scale = (1.0f - effective_size) / (1.0f - raw_size);
-    visual_position_ =
-        std::clamp(raw_position * scale, 0.0f, 1.0f - effective_size);
+    const float preferred_size = std::max(raw_size, min_size);
+    // Preserve overshoot until the portion outside the track is deducted.
+    const float effective_size = std::max(
+        min_size, std::min(preferred_size + std::min(0.0f, visual_offset),
+                           1.0f - visual_offset));
+    visual_size_ = effective_size;
+    visual_position_ = std::clamp(visual_offset, 0.0f, 1.0f - effective_size);
 }
 
 void scroll_indicator::update_implicit_size()

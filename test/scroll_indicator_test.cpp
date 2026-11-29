@@ -43,9 +43,34 @@ TEST_CASE("scroll indicator derives visual metrics from minimum size")
     indicator.position = 0.9f;
     REQUIRE(indicator.visual_position == Approx(0.7f));
 
+    indicator.position = 0.0f;
     indicator.size = 1.0f;
     REQUIRE(indicator.visual_size == Approx(1.0f));
     REQUIRE(indicator.visual_position == Approx(0.0f));
+}
+
+TEST_CASE(
+    "ScrollIndicator shortens at either edge when its position overshoots")
+{
+    scroll_indicator indicator;
+    indicator.size = .28f;
+    indicator.minimum_size = .1f;
+
+    indicator.position = -.1f;
+    REQUIRE(indicator.visual_position == Approx(0));
+    REQUIRE(indicator.visual_size == Approx(.18));
+
+    indicator.position = .82f;
+    REQUIRE(indicator.visual_position == Approx(.82));
+    REQUIRE(indicator.visual_size == Approx(.18));
+
+    indicator.minimum_size = .22f;
+    REQUIRE(indicator.visual_position == Approx(.78));
+    REQUIRE(indicator.visual_size == Approx(.22));
+
+    indicator.position = .72f;
+    REQUIRE(indicator.visual_position == Approx(.72));
+    REQUIRE(indicator.visual_size == Approx(.28));
 }
 
 TEST_CASE("scroll indicator bounds invalid visual inputs")
