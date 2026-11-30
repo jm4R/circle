@@ -17,7 +17,7 @@
 #elif defined(__APPLE__)
 #    include <include/ports/SkFontMgr_mac_ct.h> // covers macOS and iOS
 #elif defined(_WIN32)
-#    include <include/ports/SkFontMgr_win_dw.h>
+#    include <include/ports/SkTypeface_win.h>
 #endif
 
 #include <algorithm>
