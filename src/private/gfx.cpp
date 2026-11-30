@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <unordered_set>
 #include <utility>
@@ -40,7 +41,8 @@ void init_engine(bool initialize_sdl)
 {
     if (initialize_sdl && !SDL_Init(SDL_INIT_VIDEO))
     {
-        throw "Could not init SDL";
+        throw std::runtime_error(std::string{"Could not init SDL: "} +
+                                 SDL_GetError());
     }
 }
 
