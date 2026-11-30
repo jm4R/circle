@@ -352,7 +352,7 @@ void submit_callback(void* data)
 struct discovered_context
 {
     std::shared_ptr<native_context_state> state;
-    sk_sp<const GrGLInterface> interface;
+    sk_sp<const GrGLInterface> gl_interface;
     external_opengl_api api{external_opengl_api::desktop};
 };
 
@@ -370,7 +370,7 @@ discovered_context discover_context(void* public_identity)
     {
         result.state->binding = native_binding::egl;
         result.state->native_context = reinterpret_cast<void*>(current);
-        result.interface = GrGLInterfaces::MakeEGL();
+        result.gl_interface = GrGLInterfaces::MakeEGL();
     }
     else
     {
@@ -381,13 +381,13 @@ discovered_context discover_context(void* public_identity)
     {
         result.state->binding = native_binding::egl;
         result.state->native_context = reinterpret_cast<void*>(current);
-        result.interface = GrGLInterfaces::MakeEGL();
+        result.gl_interface = GrGLInterfaces::MakeEGL();
     }
     else if (const auto current = glXGetCurrentContext())
     {
         result.state->binding = native_binding::glx;
         result.state->native_context = reinterpret_cast<void*>(current);
-        result.interface = GrGLInterfaces::MakeGLX();
+        result.gl_interface = GrGLInterfaces::MakeGLX();
     }
     else
     {
@@ -396,15 +396,15 @@ discovered_context discover_context(void* public_identity)
     }
 #elif defined(_WIN32)
     result.state->native_context = reinterpret_cast<void*>(wglGetCurrentContext());
-    result.interface = GrGLInterfaces::MakeWin();
+    result.gl_interface = GrGLInterfaces::MakeWin();
 #elif defined(__APPLE__)
     result.state->native_context = reinterpret_cast<void*>(CGLGetCurrentContext());
-    result.interface = GrGLInterfaces::MakeMac();
+    result.gl_interface = GrGLInterfaces::MakeMac();
 #else
     throw std::runtime_error(
         "embedded_view: current-context OpenGL is unsupported on this platform");
 #endif
-    if (!result.state->native_context || !result.interface)
+    if (!result.state->native_context || !result.gl_interface)
         throw std::runtime_error(
             "embedded_view: cannot create the native Skia GL interface");
 
@@ -497,7 +497,7 @@ std::shared_ptr<context_entry> acquire_entry(void* public_identity)
         descriptor_for(*entry->state, current_gl_state_policy::host_resets);
     descriptor.api = discovered.api;
     entry->device = gfx::render_device::adopt(
-        descriptor, std::move(discovered.interface));
+        descriptor, std::move(discovered.gl_interface));
     registry[key] = entry;
     return entry;
 }

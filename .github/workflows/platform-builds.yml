@@ -86,9 +86,10 @@ jobs:
       - name: Configure Circle
         shell: bash
         run: cmake --preset ${{ matrix.preset }}
+      # Keep going after failures so one run reports every compile error.
       - name: Build Circle
         shell: bash
-        run: cmake --build build/${{ matrix.preset }} --parallel
+        run: cmake --build build/${{ matrix.preset }} --parallel -- -k 0
       - name: Test Circle
         shell: bash
         env:

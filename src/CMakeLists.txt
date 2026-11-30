@@ -338,6 +338,11 @@ if (circle_skia_svg)
     target_compile_definitions(circle-core-objects PRIVATE CIRCLE_SVG)
 endif()
 target_compile_definitions(circle-core-objects PRIVATE CIRCLE_BUILDING_LIBRARY)
+if (WIN32)
+    target_compile_definitions(circle-core-objects PRIVATE
+        NOMINMAX WIN32_LEAN_AND_MEAN
+    )
+endif()
 target_compile_options(circle-core-objects PRIVATE
     $<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-fno-sanitize=vptr>
 )
