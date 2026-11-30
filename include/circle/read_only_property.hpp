@@ -124,12 +124,16 @@ public:
     {
         return left.get() == right.get();
     }
+    template <typename U,
+              std::enable_if_t<std::is_convertible_v<const U&, T>, int> = 0>
     friend constexpr bool operator==(const read_only_property& left,
-                                     const T& right)
+                                     const U& right)
     {
         return left.get() == right;
     }
-    friend constexpr bool operator==(const T& left,
+    template <typename U,
+              std::enable_if_t<std::is_convertible_v<const U&, T>, int> = 0>
+    friend constexpr bool operator==(const U& left,
                                      const read_only_property& right)
     {
         return left == right.get();
@@ -139,12 +143,16 @@ public:
     {
         return !(left == right);
     }
+    template <typename U,
+              std::enable_if_t<std::is_convertible_v<const U&, T>, int> = 0>
     friend constexpr bool operator!=(const read_only_property& left,
-                                     const T& right)
+                                     const U& right)
     {
         return !(left == right);
     }
-    friend constexpr bool operator!=(const T& left,
+    template <typename U,
+              std::enable_if_t<std::is_convertible_v<const U&, T>, int> = 0>
+    friend constexpr bool operator!=(const U& left,
                                      const read_only_property& right)
     {
         return !(left == right);
