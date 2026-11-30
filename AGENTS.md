@@ -23,8 +23,11 @@ Skia is not fetched automatically and must be built once:
 ./scripts/build_skia.sh
 ```
 
-This is a real Skia build (clones `depot_tools` + Skia into `third_party/skia`); it takes a
-while the first time. `SKIA_VERSION`, `BUILD_TYPE`, `NUM_JOBS` env vars override its defaults.
+This is a real Skia build (clones Skia into `third_party/skia`); it takes a while the first
+time. `SKIA_VERSION`, `BUILD_TYPE`, `NUM_JOBS` env vars override its defaults. Build types are
+installed side by side into one prefix (Release in `lib/`, Debug in `debug/lib/`); a Debug
+Circle build uses Debug Skia when it is installed and Release Skia otherwise, except on MSVC,
+which needs `BUILD_TYPE=Debug` for Debug presets.
 `reactive-cpp` and SDL3 are fetched automatically via CPM — no manual step for those.
 
 Then configure and build with a CMake preset (`debug`, `release`, `wasm-debug`, `wasm-release`,

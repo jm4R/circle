@@ -2,8 +2,9 @@ name: Platform builds
 
 on:
   workflow_dispatch:
-  pull_request:
+  push:
     paths:
+      - ".gitattributes"
       - ".github/workflows/platform-builds.yml"
       - "CMakeLists.txt"
       - "CMakePresets.json"
@@ -14,6 +15,26 @@ on:
       - "src/**"
       - "test/**"
       - "examples/**"
+  pull_request:
+    paths:
+      - ".gitattributes"
+      - ".github/workflows/platform-builds.yml"
+      - "CMakeLists.txt"
+      - "CMakePresets.json"
+      - "cmake/**"
+      - "include/**"
+      - "scripts/build_skia.sh"
+      - "scripts/patches/**"
+      - "src/**"
+      - "test/**"
+      - "examples/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   SKIA_VERSION: chrome/m148
@@ -26,12 +47,18 @@ jobs:
         include:
           - os: windows-2022
             target: windows
-            preset: windows-debug
+            preset: windows-release
           - os: macos-15
             target: macos
-            preset: macos-debug
+            preset: macos-release
     runs-on: ${{ matrix.os }}
     steps:
+      # Skia's dependency checkouts need long paths and unconverted line endings.
+      - name: Configure Git for Skia sources
+        if: runner.os == 'Windows'
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
       - uses: actions/checkout@v4
       - name: Enable the MSVC command line
         if: runner.os == 'Windows'
@@ -41,11 +68,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: third_party/skia/install
-          key: skia-${{ runner.os }}-${{ env.SKIA_VERSION }}-${{ hashFiles('scripts/build_skia.sh', 'scripts/patches/**') }}
+          key: skia-${{ runner.os }}-release-${{ env.SKIA_VERSION }}-${{ hashFiles('scripts/build_skia.sh', 'scripts/patches/**') }}
       - name: Build Skia
         if: steps.skia-cache.outputs.cache-hit != 'true'
         shell: bash
         env:
+          BUILD_TYPE: Release
           SKIA_TARGET: ${{ matrix.target }}
         run: ./scripts/build_skia.sh
       - name: Configure Circle
@@ -58,8 +86,13 @@ jobs:
         shell: bash
         env:
           CIRCLE_RENDERER: raster
-          SDL_VIDEODRIVER: dummy
-        run: ctest --test-dir build/${{ matrix.preset }} --output-on-failure
+          SDL_VIDEO_DRIVER: dummy
+        run: ctest --test-dir build/${{ matrix.preset }} -LE gpu --output-on-failure --no-tests=error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs-${{ matrix.preset }}
+          path: build/${{ matrix.preset }}/Testing/Temporary/
 
   android:
     runs-on: ubuntu-24.04
@@ -76,7 +109,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: third_party/skia/install-android-arm64-v8a
-          key: skia-android-arm64-${{ env.SKIA_VERSION }}-${{ hashFiles('scripts/build_skia.sh') }}
+          key: skia-android-arm64-release-${{ env.SKIA_VERSION }}-${{ hashFiles('scripts/build_skia.sh') }}
       - name: Build Skia
         if: steps.skia-cache.outputs.cache-hit != 'true'
         run: ./scripts/build_skia.sh

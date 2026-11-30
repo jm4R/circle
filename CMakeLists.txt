@@ -103,6 +103,12 @@ set(circle_wasm_skia_install_dir
     "${CMAKE_INSTALL_LIBDIR}/circle/wasm"
 )
 
+# Windows has no rpath: executables load circle-core.dll and Skia's ICU data
+# only from their own directory.
+if (WIN32 AND PROJECT_IS_TOP_LEVEL AND NOT DEFINED CMAKE_RUNTIME_OUTPUT_DIRECTORY)
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/bin")
+endif()
+
 add_subdirectory(src)
 
 if (CIRCLE_TEST)

@@ -2,7 +2,14 @@
 
 Circle supports native desktop builds on Linux, Windows, and macOS, plus
 cross-compilation of the library for Android. Skia must be built separately for
-each target platform and build type.
+each target platform.
+
+`build_skia.sh` builds Release Skia unless `BUILD_TYPE=Debug` is set. Both build
+types install side by side into one prefix, as vcpkg does: Release archives in
+`lib/` and Debug archives in `debug/lib/`, with one CMake package for both.
+Debug Circle builds link Debug Skia when it is installed and fall back to
+Release Skia otherwise. MSVC cannot mix debug and release runtime libraries, so
+the `windows-debug` preset needs `BUILD_TYPE=Debug` Skia.
 
 ## Linux
 
@@ -20,11 +27,15 @@ ctest --test-dir build/debug
 Run these commands from Git Bash in an MSVC developer environment:
 
 ```bash
-SKIA_TARGET=windows ./scripts/build_skia.sh
+BUILD_TYPE=Debug SKIA_TARGET=windows ./scripts/build_skia.sh
 cmake --preset windows-debug
 cmake --build build/windows-debug
 ctest --test-dir build/windows-debug
 ```
+
+Executables and `circle-core.dll` are placed in `build/<preset>/bin`, together
+with the `icudtl.dat` file from which Skia's Windows ICU loads its data at run
+time. Installing Circle puts `icudtl.dat` next to the installed DLL.
 
 A Windows Skia build is native-only. Cross-building it through Wine or MinGW is
 not supported because Skia and Circle are validated with the MSVC toolchain.
@@ -77,7 +88,8 @@ from the portable library build.
 
 ## Continuous integration
 
-The `Platform builds` workflow builds and tests Circle on native Windows and
-macOS runners and cross-builds Android/arm64 on Ubuntu. It runs for relevant
-pull requests and can also be started manually from GitHub Actions. Skia
-install trees are cached per platform and script revision.
+The `Platform builds` workflow builds Circle with its examples and runs the
+raster test suite on native Windows and macOS runners in Release, and
+cross-builds Android/arm64 on Ubuntu. It runs for pushes and pull requests that
+touch build inputs and can also be started manually from GitHub Actions.
+Release Skia install trees are cached per platform and script revision.

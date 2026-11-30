@@ -440,6 +440,24 @@ endif()
 
 add_library(circle::core ALIAS circle-core)
 
+# Skia's Windows ICU reads icudtl.dat from the directory of the executable or
+# of the DLL that contains it.
+if (WIN32 AND TARGET skia::icu)
+    set(circle_icu_data "$<TARGET_FILE_DIR:skia::icu>/icudtl.dat")
+    add_custom_target(circle-icu-data
+        COMMAND "${CMAKE_COMMAND}" -E make_directory
+            "$<TARGET_FILE_DIR:circle-core>"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${circle_icu_data}"
+            "$<TARGET_FILE_DIR:circle-core>"
+        VERBATIM
+    )
+    add_dependencies(circle-core circle-icu-data)
+    if (TARGET circle-test-core)
+        add_dependencies(circle-test-core circle-icu-data)
+    endif()
+    install(FILES "${circle_icu_data}" DESTINATION "${CMAKE_INSTALL_BINDIR}")
+endif()
+
 install(
     TARGETS
         circle-core
@@ -469,16 +487,8 @@ install(
 )
 
 if (EMSCRIPTEN)
-    get_target_property(circle_wasm_skia_archive
-        skia::skia IMPORTED_LOCATION
-    )
-    if (NOT circle_wasm_skia_archive)
-        message(FATAL_ERROR
-            "The Skia package does not expose skia::skia IMPORTED_LOCATION"
-        )
-    endif()
     install(
-        FILES "${circle_wasm_skia_archive}"
+        FILES "$<TARGET_FILE:skia::skia>"
         DESTINATION "${circle_wasm_skia_install_dir}"
     )
 endif()

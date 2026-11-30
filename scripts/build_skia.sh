@@ -30,11 +30,33 @@ case "${SKIA_TARGET}" in
         SKIA_INSTALL="${SKIA_DIR}/install"
         ;;
 esac
+# Build types are installed side by side into one prefix, like vcpkg does:
+# Release archives in lib/, Debug archives in debug/lib/.
 BUILD_TYPE="${BUILD_TYPE:-Release}"
+case "${BUILD_TYPE}" in
+    Release)
+        BUILD_TYPE_NAME="release"
+        SKIA_LIBRARY_DIR="lib"
+        ;;
+    Debug)
+        BUILD_TYPE_NAME="debug"
+        SKIA_BUILD_DIR+="-debug"
+        SKIA_LIBRARY_DIR="debug/lib"
+        ;;
+    *) echo "ERROR: BUILD_TYPE must be Release or Debug"; exit 1 ;;
+esac
 # SKIA_INSTALL_ONLY=1 re-runs only the install step from an existing build
 # directory, without fetching sources or building.
 SKIA_INSTALL_ONLY="${SKIA_INSTALL_ONLY:-0}"
 NUM_JOBS="${NUM_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
+# Windows installs Python as python.exe; its python3.exe may be a Store stub.
+if [ -z "${PYTHON:-}" ]; then
+    if python3 -c '' 2>/dev/null; then
+        PYTHON=python3
+    else
+        PYTHON=python
+    fi
+fi
 
 # --- Platform detection ---
 detect_platform() {
@@ -64,16 +86,6 @@ detect_platform() {
     echo "==> Host: ${host}; platform: ${PLATFORM}"
 }
 
-# --- depot_tools ---
-setup_depot_tools() {
-    local depot_tools_dir="${SKIA_DIR}/depot_tools"
-    if [ ! -d "${depot_tools_dir}" ]; then
-        echo "==> Cloning depot_tools..."
-        git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "${depot_tools_dir}"
-    fi
-    export PATH="${depot_tools_dir}:${PATH}"
-}
-
 # --- Skia source ---
 setup_skia_source() {
     if [ ! -d "${SKIA_SOURCE}/.git" ]; then
@@ -94,7 +106,7 @@ sync_skia_dependencies() {
     local max_attempts=4
     local attempt
     for attempt in $(seq 1 "${max_attempts}"); do
-        if python3 tools/git-sync-deps; then
+        if "${PYTHON}" tools/git-sync-deps; then
             return
         fi
         if [ "${attempt}" -lt "${max_attempts}" ]; then
@@ -129,7 +141,7 @@ apply_circle_patches() {
 setup_emsdk() {
     echo "==> Activating emsdk..."
     cd "${SKIA_SOURCE}"
-    python3 bin/activate-emsdk
+    "${PYTHON}" bin/activate-emsdk
 }
 
 # --- GN args ---
@@ -194,6 +206,13 @@ generate_gn_args() {
             args+='skia_use_dng_sdk=false '
             ;;
         windows)
+            # Skia's MSVC toolchain sets no runtime library flag, so cl.exe
+            # would default to the static CRT, which CMake consumers reject.
+            if [ "${BUILD_TYPE}" = "Release" ]; then
+                args+='extra_cflags=["/MD"] '
+            else
+                args+='extra_cflags=["/MDd"] '
+            fi
             args+='skia_use_gl=true '
             args+='skia_use_vulkan=false '
             args+='skia_use_metal=false '
@@ -246,7 +265,6 @@ generate_android_gn_args() {
     args+='skia_use_icu=true '
     args+='skia_use_expat=true '
     args+='skia_use_dng_sdk=false '
-    args+='skia_use_sfntly=false '
     args+='skia_use_system_freetype2=false '
     args+='skia_use_system_harfbuzz=false '
     args+='skia_use_system_icu=false '
@@ -315,66 +333,75 @@ build_skia() {
 
     bin/gn gen "${SKIA_BUILD_DIR}" --args="${gn_args}"
 
-    # The depot_tools ninja wrapper on PATH refuses to run until depot_tools
-    # is bootstrapped, so use the ninja binary pinned by Skia's DEPS.
-    python3 bin/fetch-ninja
+    # Use the ninja binary pinned by Skia's DEPS rather than whatever is on PATH.
+    "${PYTHON}" bin/fetch-ninja
     local ninja_binary="third_party/ninja/ninja"
     if [ "${PLATFORM}" = "windows" ]; then
         ninja_binary+=".exe"
     fi
 
+    local targets=(skia modules/svg modules/skshaper)
+    if [ "${PLATFORM}" = "windows" ]; then
+        # Windows ICU loads its data from icudtl.dat at run time.
+        targets+=(third_party/icu:icudata)
+    fi
+
     echo "==> Building Skia (${NUM_JOBS} jobs)..."
-    "${ninja_binary}" -C "${SKIA_BUILD_DIR}" -j "${NUM_JOBS}" skia \
-        modules/svg modules/skshaper
+    "${ninja_binary}" -C "${SKIA_BUILD_DIR}" -j "${NUM_JOBS}" "${targets[@]}"
 }
 
 # --- Install ---
+skia_library_file() {
+    if [ "${PLATFORM}" = "windows" ]; then
+        echo "$1.lib"
+    else
+        echo "lib$1.a"
+    fi
+}
+
 install_skia() {
-    echo "==> Installing Skia to ${SKIA_INSTALL}..."
-    rm -rf "${SKIA_INSTALL}"
-    mkdir -p "${SKIA_INSTALL}/lib/cmake/skia"
+    local library_dir="${SKIA_INSTALL}/${SKIA_LIBRARY_DIR}"
+    echo "==> Installing Skia ${BUILD_TYPE} to ${library_dir}..."
+    mkdir -p "${library_dir}" "${SKIA_INSTALL}/lib/cmake/skia"
+    # Leave the other build type's archives in place.
+    find "${library_dir}" -maxdepth 1 -type f -delete
+    rm -rf "${SKIA_INSTALL}/include" "${SKIA_INSTALL}/modules" \
+        "${SKIA_INSTALL}/src"
 
     cd "${SKIA_SOURCE}"
 
-    local skia_archive="libskia.a"
-    local svg_archive="libsvg.a"
-    if [ "${PLATFORM}" = "windows" ]; then
-        skia_archive="skia.lib"
-        svg_archive="svg.lib"
-    fi
-
-    # Copy main library
-    cp "${SKIA_BUILD_DIR}/${skia_archive}" "${SKIA_INSTALL}/lib/"
+    cp "${SKIA_BUILD_DIR}/$(skia_library_file skia)" "${library_dir}/"
 
     if [ "${PLATFORM}" = "linux" ]; then
-        local installed_skia="${SKIA_INSTALL}/lib/libskia.a"
+        local installed_skia="${library_dir}/libskia.a"
         nm -g --defined-only "${installed_skia}" | grep GrGLMakeGLXInterface >/dev/null
         nm -g --defined-only "${installed_skia}" | grep GrGLMakeEGLInterface >/dev/null
     fi
 
-    # Copy SVG module library if exists
-    if [ -f "${SKIA_BUILD_DIR}/${svg_archive}" ]; then
-        cp "${SKIA_BUILD_DIR}/${svg_archive}" "${SKIA_INSTALL}/lib/"
-    fi
-    # Alternative location used by some Skia revisions.
-    if [ -f "${SKIA_BUILD_DIR}/obj/modules/svg/${svg_archive}" ]; then
-        cp "${SKIA_BUILD_DIR}/obj/modules/svg/${svg_archive}" "${SKIA_INSTALL}/lib/"
-    fi
-
-    # Text shaping: SkShaper plus, where enabled, SkUnicode, HarfBuzz and ICU
-    # (with its embedded data).
-    local shaping_libraries=(
-        libskshaper.a
-        libskunicode_core.a
-        libskunicode_icu.a
-        libharfbuzz.a
-        libicu.a
+    # SVG plus text shaping: SkShaper and, where enabled, SkUnicode, HarfBuzz
+    # and ICU. Some Skia revisions place the SVG archive under obj/.
+    local optional_libraries=(
+        svg
+        skshaper
+        skunicode_core
+        skunicode_icu
+        harfbuzz
+        icu
     )
-    for library in "${shaping_libraries[@]}"; do
-        if [ -f "${SKIA_BUILD_DIR}/${library}" ]; then
-            cp "${SKIA_BUILD_DIR}/${library}" "${SKIA_INSTALL}/lib/"
-        fi
+    for library in "${optional_libraries[@]}"; do
+        local file
+        file=$(skia_library_file "${library}")
+        for candidate in "${SKIA_BUILD_DIR}/${file}" \
+            "${SKIA_BUILD_DIR}/obj/modules/${library}/${file}"; do
+            if [ -f "${candidate}" ]; then
+                cp "${candidate}" "${library_dir}/"
+                break
+            fi
+        done
     done
+    if [ -f "${SKIA_BUILD_DIR}/icudtl.dat" ]; then
+        cp "${SKIA_BUILD_DIR}/icudtl.dat" "${library_dir}/"
+    fi
 
     # Copy public headers (preserve directory structure from Skia root)
     # 1. Main public headers
@@ -447,56 +474,120 @@ skshaper_public_defines() {
 }
 
 # --- CMake config generation ---
+# skiaConfig.cmake is shared by every installed build type; each install also
+# writes skia-<release|debug>.cmake with its archive directory and defines.
 generate_cmake_config() {
-    cat > "${SKIA_INSTALL}/lib/cmake/skia/skiaConfig.cmake" << 'CMAKEOF'
+    local config_dir="${SKIA_INSTALL}/lib/cmake/skia"
+    local skia_defines
+    skia_defines=$(skia_public_defines | tr '\n' ' ' | sed 's/ $//')
+    local skshaper_defines
+    skshaper_defines=$(skshaper_public_defines | tr '\n' ' ' | sed 's/ $//')
+    cat > "${config_dir}/skia-${BUILD_TYPE_NAME}.cmake" << CMAKEOF
+set(_skia_${BUILD_TYPE_NAME}_library_dir "${SKIA_LIBRARY_DIR}")
+set(_skia_${BUILD_TYPE_NAME}_skia_defines ${skia_defines})
+set(_skia_${BUILD_TYPE_NAME}_skshaper_defines ${skshaper_defines})
+CMAKEOF
+
+    cat > "${config_dir}/skiaConfig.cmake" << 'CMAKEOF'
 if(TARGET skia::skia)
     return()
 endif()
 
 get_filename_component(SKIA_INSTALL_DIR "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
 
-# Main skia library
-add_library(skia::skia STATIC IMPORTED)
-set_target_properties(skia::skia PROPERTIES
-    IMPORTED_LOCATION "${SKIA_INSTALL_DIR}/lib/@SKIA_ARCHIVE@"
-)
-target_include_directories(skia::skia INTERFACE "${SKIA_INSTALL_DIR}")
+set(_skia_build_types)
+foreach(_skia_build_type release debug)
+    if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/skia-${_skia_build_type}.cmake")
+        include("${CMAKE_CURRENT_LIST_DIR}/skia-${_skia_build_type}.cmake")
+        list(APPEND _skia_build_types ${_skia_build_type})
+    endif()
+endforeach()
+if(NOT _skia_build_types)
+    set(skia_FOUND FALSE)
+    set(skia_NOT_FOUND_MESSAGE
+        "No Skia build type is installed in ${SKIA_INSTALL_DIR}")
+    return()
+endif()
+
+# Debug consumers use Debug archives and other configurations Release ones.
+# A missing build type falls back to the installed one; MSVC rejects that,
+# because its debug and release runtime libraries cannot be mixed.
+if("debug" IN_LIST _skia_build_types)
+    set(_skia_for_debug debug)
+else()
+    set(_skia_for_debug release)
+endif()
+if("release" IN_LIST _skia_build_types)
+    set(_skia_for_release release)
+else()
+    set(_skia_for_release debug)
+endif()
+
+function(_skia_library_path output build_type name)
+    set(${output}
+        "${SKIA_INSTALL_DIR}/${_skia_${build_type}_library_dir}/@LIBRARY_PREFIX@${name}@LIBRARY_SUFFIX@"
+        PARENT_SCOPE)
+endfunction()
+
+function(_skia_import target name)
+    add_library(${target} STATIC IMPORTED)
+    foreach(_build_type IN LISTS _skia_build_types)
+        string(TOUPPER ${_build_type} _configuration)
+        _skia_library_path(_path ${_build_type} ${name})
+        set_property(TARGET ${target} APPEND PROPERTY
+            IMPORTED_CONFIGURATIONS ${_configuration})
+        set_target_properties(${target} PROPERTIES
+            IMPORTED_LOCATION_${_configuration} "${_path}")
+    endforeach()
+    string(TOUPPER ${_skia_for_debug} _debug)
+    string(TOUPPER ${_skia_for_release} _release)
+    set_target_properties(${target} PROPERTIES
+        MAP_IMPORTED_CONFIG_DEBUG ${_debug}
+        MAP_IMPORTED_CONFIG_RELEASE ${_release}
+        MAP_IMPORTED_CONFIG_RELWITHDEBINFO ${_release}
+        MAP_IMPORTED_CONFIG_MINSIZEREL ${_release}
+    )
+    target_include_directories(${target} INTERFACE "${SKIA_INSTALL_DIR}")
+endfunction()
+
 # Skia's headers change struct layouts and inline code depending on these, so
-# consumers must see the same values the library was built with.
-target_compile_definitions(skia::skia INTERFACE @SKIA_PUBLIC_DEFINES@)
+# consumers must see the values of the build type they link.
+function(_skia_compile_definitions target name)
+    foreach(_definition IN LISTS _skia_${_skia_for_debug}_${name}_defines)
+        target_compile_definitions(${target} INTERFACE
+            "$<$<CONFIG:Debug>:${_definition}>")
+    endforeach()
+    foreach(_definition IN LISTS _skia_${_skia_for_release}_${name}_defines)
+        target_compile_definitions(${target} INTERFACE
+            "$<$<NOT:$<CONFIG:Debug>>:${_definition}>")
+    endforeach()
+endfunction()
+
+_skia_import(skia::skia skia)
+_skia_compile_definitions(skia::skia skia)
 
 # SVG module (optional)
-if(EXISTS "${SKIA_INSTALL_DIR}/lib/@SVG_ARCHIVE@")
-    add_library(skia::svg STATIC IMPORTED)
-    set_target_properties(skia::svg PROPERTIES
-        IMPORTED_LOCATION "${SKIA_INSTALL_DIR}/lib/@SVG_ARCHIVE@"
-    )
+_skia_library_path(_skia_svg_path ${_skia_for_release} svg)
+if(EXISTS "${_skia_svg_path}")
+    _skia_import(skia::svg svg)
     target_link_libraries(skia::svg INTERFACE skia::skia)
-    target_include_directories(skia::svg INTERFACE "${SKIA_INSTALL_DIR}")
 endif()
 
 # Text shaping (optional). Static archives are listed dependents first.
-if(EXISTS "${SKIA_INSTALL_DIR}/lib/libskshaper.a")
+_skia_library_path(_skia_skshaper_path ${_skia_for_release} skshaper)
+if(EXISTS "${_skia_skshaper_path}")
     set(_skia_shaping_dependencies)
     foreach(_skia_library skunicode_icu skunicode_core harfbuzz icu)
-        if(EXISTS "${SKIA_INSTALL_DIR}/lib/lib${_skia_library}.a")
-            add_library(skia::${_skia_library} STATIC IMPORTED)
-            set_target_properties(skia::${_skia_library} PROPERTIES
-                IMPORTED_LOCATION
-                    "${SKIA_INSTALL_DIR}/lib/lib${_skia_library}.a"
-            )
+        _skia_library_path(_skia_path ${_skia_for_release} ${_skia_library})
+        if(EXISTS "${_skia_path}")
+            _skia_import(skia::${_skia_library} ${_skia_library})
             list(APPEND _skia_shaping_dependencies skia::${_skia_library})
         endif()
     endforeach()
-    add_library(skia::skshaper STATIC IMPORTED)
-    set_target_properties(skia::skshaper PROPERTIES
-        IMPORTED_LOCATION "${SKIA_INSTALL_DIR}/lib/libskshaper.a"
-    )
+    _skia_import(skia::skshaper skshaper)
     target_link_libraries(skia::skshaper INTERFACE
         ${_skia_shaping_dependencies} skia::skia)
-    target_include_directories(skia::skshaper INTERFACE "${SKIA_INSTALL_DIR}")
-    target_compile_definitions(skia::skshaper INTERFACE
-        @SKSHAPER_PUBLIC_DEFINES@)
+    _skia_compile_definitions(skia::skshaper skshaper)
 endif()
 
 # Platform-specific system dependencies
@@ -542,6 +633,11 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows")
         opengl32
         user32
         gdi32
+        ole32
+        oleaut32
+        fontsub
+        usp10
+        advapi32
         d3d12
         dxgi
         d3dcompiler
@@ -549,24 +645,17 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows")
 endif()
 CMAKEOF
 
-    local defines
-    local skia_archive="libskia.a"
-    local svg_archive="libsvg.a"
+    local library_prefix="lib"
+    local library_suffix=".a"
     if [ "${PLATFORM}" = "windows" ]; then
-        skia_archive="skia.lib"
-        svg_archive="svg.lib"
+        library_prefix=""
+        library_suffix=".lib"
     fi
-    defines=$(skia_public_defines | tr '\n' ' ' | sed 's/ $//')
     sed -i.bak \
-        -e "s|@SKIA_PUBLIC_DEFINES@|${defines}|" \
-        -e "s|@SKIA_ARCHIVE@|${skia_archive}|" \
-        -e "s|@SVG_ARCHIVE@|${svg_archive}|" \
-        "${SKIA_INSTALL}/lib/cmake/skia/skiaConfig.cmake"
-    local shaper_defines
-    shaper_defines=$(skshaper_public_defines | tr '\n' ' ' | sed 's/ $//')
-    sed -i.bak "s|@SKSHAPER_PUBLIC_DEFINES@|${shaper_defines}|" \
-        "${SKIA_INSTALL}/lib/cmake/skia/skiaConfig.cmake"
-    rm -f "${SKIA_INSTALL}/lib/cmake/skia/skiaConfig.cmake.bak"
+        -e "s|@LIBRARY_PREFIX@|${library_prefix}|" \
+        -e "s|@LIBRARY_SUFFIX@|${library_suffix}|" \
+        "${config_dir}/skiaConfig.cmake"
+    rm -f "${config_dir}/skiaConfig.cmake.bak"
 }
 
 # --- Main ---
@@ -579,7 +668,6 @@ main() {
     echo "============================================"
 
     detect_platform
-    setup_depot_tools
     if [ "${SKIA_INSTALL_ONLY}" != "1" ]; then
         setup_skia_source
         apply_circle_patches

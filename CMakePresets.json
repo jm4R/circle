@@ -35,11 +35,19 @@
     },
     {
       "name": "windows-debug",
-      "inherits": "base-debug"
+      "inherits": "base-debug",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl"
+      }
     },
     {
       "name": "windows-release",
-      "inherits": "base-release"
+      "inherits": "base-release",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl"
+      }
     },
     {
       "name": "macos-debug",
