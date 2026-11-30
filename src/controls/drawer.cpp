@@ -216,13 +216,18 @@ void drawer::constrain_to_window()
 
 void drawer::configure_backdrop(item& backdrop, circle::scene& owner)
 {
-    backdrop.x = BIND((edge, side), (x, offset), horizontal(side) ? 0 : offset);
-    backdrop.y = BIND((edge, side), (y, offset), horizontal(side) ? offset : 0);
-    backdrop.width = BIND((edge, side), (width, panel), (owner.width, window),
-                          horizontal(side) ? window : panel);
-    backdrop.height =
-        BIND((edge, side), (height, panel), (owner.height, window),
-             horizontal(side) ? panel : window);
+    // Qt Quick limits blocking to the dimmer's band when it exists. Without
+    // a dimmer, a modal drawer consumes outside input across the window.
+    backdrop.x = BIND((dim, shaded), (edge, side), (x, offset),
+                      shaded && !horizontal(side) ? offset : 0);
+    backdrop.y = BIND((dim, shaded), (edge, side), (y, offset),
+                      shaded && horizontal(side) ? offset : 0);
+    backdrop.width =
+        BIND((dim, shaded), (edge, side), (width, panel), (owner.width, window),
+             shaded && !horizontal(side) ? panel : window);
+    backdrop.height = BIND((dim, shaded), (edge, side), (height, panel),
+                           (owner.height, window),
+                           shaded && horizontal(side) ? panel : window);
 }
 
 color drawer::backdrop_color() const

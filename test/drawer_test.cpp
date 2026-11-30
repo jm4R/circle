@@ -1,3 +1,4 @@
+#include <circle/controls/button.hpp>
 #include <circle/controls/drawer.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
@@ -181,4 +182,59 @@ TEST_CASE("Drawer handles edge swipes and interactive dismissal", "[drawer]")
         host.send_key_event(escape);
         REQUIRE_FALSE(panel->opened);
     }
+}
+
+TEST_CASE("A modal Drawer without dimming blocks input outside its band",
+          "[drawer]")
+{
+    runtime service;
+    scene host{service, 400, 300};
+    auto action = host.content_item->add<button>();
+    action->x = 10;
+    action->y = 10;
+    action->width = 80;
+    action->height = 36;
+    int clicks = 0;
+    action->clicked += [&] { ++clicks; };
+
+    auto panel = host.content_item->add<drawer>();
+    panel->width = 100;
+    panel->height = 120;
+    SECTION("drawer on the right, below the button")
+    {
+        panel->edge = drawer::right_edge;
+        panel->y = 100;
+    }
+    SECTION("drawer on the bottom, to the right of the button")
+    {
+        panel->edge = drawer::bottom_edge;
+        panel->x = 180;
+    }
+    const auto click = [&host] {
+        send_pointer(host, pointer_event_type::press, {30, 30});
+        send_pointer(host, pointer_event_type::release, {30, 30});
+    };
+
+    panel->open();
+    service.advance(std::chrono::milliseconds{200});
+    REQUIRE(panel->opened);
+
+    click();
+    REQUIRE(panel->opened);
+    REQUIRE(clicks == 1);
+
+    panel->dim = false;
+    click();
+    REQUIRE_FALSE(panel->opened);
+    REQUIRE(clicks == 1);
+    service.advance(std::chrono::milliseconds{200});
+
+    click();
+    REQUIRE(clicks == 2);
+    panel->open();
+    service.advance(std::chrono::milliseconds{200});
+    panel->dim = true;
+    click();
+    REQUIRE(panel->opened);
+    REQUIRE(clicks == 3);
 }
