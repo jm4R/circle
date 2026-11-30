@@ -15,8 +15,7 @@ Skills route to documentation rather than maintaining duplicate architecture des
 
 ## Build
 
-The current public target requires a C++20-capable compiler because of its
-reactive dependency; Circle implementation style remains C++17-compatible.
+Circle requires a C++20-capable compiler.
 
 Skia is not fetched automatically and must be built once:
 
@@ -61,7 +60,7 @@ The display-dependent GPU integration test (`circle-gpu-test`) is opt-in: config
 
 ## Code style
 
-- C++17. Run `clang-format` on changed C++ files, or otherwise format them exactly according to
+- C++20. Run `clang-format` on changed C++ files, or otherwise format them exactly according to
   [`.clang-format`](.clang-format).
 - Add code comments only when they are especially justified by non-obvious behavior. Otherwise,
   prefer self-explanatory code with precise names for variables (including local variables),

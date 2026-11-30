@@ -3,6 +3,7 @@
 #include <circle/reactive/bind.hpp>
 #include <circle/reactive/property.hpp>
 
+#include <concepts>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -124,15 +125,13 @@ public:
     {
         return left.get() == right.get();
     }
-    template <typename U,
-              std::enable_if_t<std::is_convertible_v<const U&, T>, int> = 0>
+    template <std::convertible_to<T> U>
     friend constexpr bool operator==(const read_only_property& left,
                                      const U& right)
     {
         return left.get() == right;
     }
-    template <typename U,
-              std::enable_if_t<std::is_convertible_v<const U&, T>, int> = 0>
+    template <std::convertible_to<T> U>
     friend constexpr bool operator==(const U& left,
                                      const read_only_property& right)
     {
@@ -143,15 +142,13 @@ public:
     {
         return !(left == right);
     }
-    template <typename U,
-              std::enable_if_t<std::is_convertible_v<const U&, T>, int> = 0>
+    template <std::convertible_to<T> U>
     friend constexpr bool operator!=(const read_only_property& left,
                                      const U& right)
     {
         return !(left == right);
     }
-    template <typename U,
-              std::enable_if_t<std::is_convertible_v<const U&, T>, int> = 0>
+    template <std::convertible_to<T> U>
     friend constexpr bool operator!=(const U& left,
                                      const read_only_property& right)
     {
