@@ -21,6 +21,17 @@ bool is_space(std::int32_t codepoint)
 
 } // namespace
 
+SkFont make_sk_font(const gfx::font_context& context)
+{
+    SkFont result(sk_ref_sp(context.typeface), context.size);
+#if defined(__APPLE__)
+    // Core Text reports fractional advances and positions glyphs at subpixel
+    // offsets; without this, SkShaper rounds every advance to whole pixels.
+    result.setSubpixel(true);
+#endif
+    return result;
+}
+
 std::optional<SkFont> make_sk_font(const circle::font& font)
 {
     auto* services = runtime::current();
@@ -33,7 +44,7 @@ std::optional<SkFont> make_sk_font(const circle::font& font)
     {
         return {};
     }
-    return SkFont(sk_ref_sp(context.typeface), context.size);
+    return make_sk_font(context);
 }
 
 SkColor sk_color(color value, float opacity)

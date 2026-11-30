@@ -2,6 +2,7 @@
 
 #include <circle/color.hpp>
 #include <circle/font.hpp>
+#include <circle/utils/gfx.hpp>
 
 #include <include/core/SkColor.h>
 #include <include/core/SkFont.h>
@@ -16,6 +17,7 @@
 
 namespace circle::detail {
 
+SkFont make_sk_font(const gfx::font_context& context);
 std::optional<SkFont> make_sk_font(const circle::font& font);
 SkColor sk_color(color value, float opacity);
 

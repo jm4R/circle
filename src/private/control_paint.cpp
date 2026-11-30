@@ -1,4 +1,5 @@
 #include "control_paint.hpp"
+#include "text_layout.hpp"
 #include "text_shaping.hpp"
 
 #include <circle/font.hpp>
@@ -28,11 +29,6 @@ vertical_text_layout center_text_vertically(float ascent, float descent,
 }
 
 namespace {
-
-SkColor sk_color(color c, float opacity)
-{
-    return SkColorSetARGB(gfx::apply_opacity(c.a, opacity), c.r, c.g, c.b);
-}
 
 std::size_t code_points_before(const std::string& value, std::size_t offset)
 {
@@ -85,7 +81,7 @@ void draw_text(gfx::context ctx, const std::string& value, color ink,
         return;
     }
 
-    SkFont font(sk_ref_sp(font_context.typeface), font_context.size);
+    auto font = make_sk_font(font_context);
     SkFontMetrics metrics{};
     font.getMetrics(&metrics);
     const auto lines = label_lines(value);
@@ -206,7 +202,7 @@ unit measure_text_width(const std::string& text, int pixel_size)
         auto font_context = services->fonts().get(descriptor);
         if (font_context.typeface)
         {
-            SkFont font(sk_ref_sp(font_context.typeface), font_context.size);
+            auto font = make_sk_font(font_context);
             unit widest{};
             for (const auto [begin, end] : label_lines(text))
             {
@@ -237,7 +233,7 @@ unit measure_text_height(const std::string& text, int pixel_size)
         auto font_context = services->fonts().get(descriptor);
         if (font_context.typeface)
         {
-            SkFont font(sk_ref_sp(font_context.typeface), font_context.size);
+            auto font = make_sk_font(font_context);
             SkFontMetrics metrics{};
             font.getMetrics(&metrics);
             return lines * (metrics.fDescent - metrics.fAscent);
