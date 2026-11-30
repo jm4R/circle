@@ -9,9 +9,7 @@ include(CMakePackageConfigHelpers)
 include(GNUInstallDirs)
 include(cmake/CPM.cmake)
 
-CPMAddPackage("gh:jm4R/reactive-cpp#develop")
-include(cmake/PatchReactiveCpp.cmake)
-circle_patch_reactive_cpp("${reactive-cpp_SOURCE_DIR}")
+CPMAddPackage("gh:jm4R/reactive-cpp#6ce352480ce6ecddf687995b69274d388abeceaa")
 if (EMSCRIPTEN)
     # Emscripten provides SDL3 as a system port. Its package supplies imported
     # targets that add -sUSE_SDL=3 to compilation and final application links.
