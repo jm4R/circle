@@ -63,9 +63,10 @@ jobs:
       - name: Enable the MSVC command line
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
+      # Save Skia as soon as it is built, so a failing Circle build keeps it.
       - name: Restore installed Skia
         id: skia-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: third_party/skia/install
           key: skia-${{ runner.os }}-release-${{ env.SKIA_VERSION }}-${{ hashFiles('scripts/build_skia.sh', 'scripts/patches/**') }}
@@ -76,6 +77,12 @@ jobs:
           BUILD_TYPE: Release
           SKIA_TARGET: ${{ matrix.target }}
         run: ./scripts/build_skia.sh
+      - name: Save installed Skia
+        if: steps.skia-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: third_party/skia/install
+          key: ${{ steps.skia-cache.outputs.cache-primary-key }}
       - name: Configure Circle
         shell: bash
         run: cmake --preset ${{ matrix.preset }}
@@ -106,13 +113,19 @@ jobs:
         run: echo "ANDROID_NDK_HOME=${ANDROID_NDK_LATEST_HOME}" >> "${GITHUB_ENV}"
       - name: Restore installed Skia
         id: skia-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: third_party/skia/install-android-arm64-v8a
           key: skia-android-arm64-release-${{ env.SKIA_VERSION }}-${{ hashFiles('scripts/build_skia.sh') }}
       - name: Build Skia
         if: steps.skia-cache.outputs.cache-hit != 'true'
         run: ./scripts/build_skia.sh
+      - name: Save installed Skia
+        if: steps.skia-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: third_party/skia/install-android-arm64-v8a
+          key: ${{ steps.skia-cache.outputs.cache-primary-key }}
       - name: Configure Circle
         run: cmake --preset android-arm64-debug
       - name: Build Circle

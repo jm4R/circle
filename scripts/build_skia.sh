@@ -624,6 +624,7 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
         "-framework CoreText"
         "-framework Metal"
         "-framework MetalKit"
+        "-framework OpenGL"
         "-framework IOKit"
         "-framework IOSurface"
         "-framework ApplicationServices"
