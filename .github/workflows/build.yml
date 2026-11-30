@@ -83,6 +83,10 @@ jobs:
           -DCIRCLE_WASM_TEST_BROWSER=${{ steps.chrome.outputs.chrome-path }}
       - name: Build
         run: cmake --build build/wasm-debug
+      # Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor,
+      # which leaves Chromium without a usable sandbox.
+      - name: Allow the Chromium sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: WebGL and raster browser smoke tests
         run: ctest --test-dir build/wasm-debug --output-on-failure --no-tests=error
       - uses: actions/upload-artifact@v4
