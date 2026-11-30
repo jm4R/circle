@@ -10,6 +10,9 @@ namespace circle {
 class CIRCLE_API transition_playback
 {
 public:
+    transition_playback() = default;
+    transition_playback(const transition_playback&) = delete;
+    transition_playback& operator=(const transition_playback&) = delete;
     ~transition_playback();
     void stop();
 
