@@ -100,7 +100,7 @@ jobs:
       - name: Install build dependencies
         run: >-
           sudo apt-get update && sudo apt-get install -y
-          ninja-build clang libfontconfig1-dev libfreetype-dev libx11-dev
+          ninja-build clang libfontconfig1-dev libfreetype-dev libx11-dev libxext-dev
           libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev
       - uses: actions/cache@v4
         id: skia
