@@ -22,6 +22,7 @@ public: /*properties*/
 
 public:
     flow_item();
+    ~flow_item() override;
 
 protected:
     void reposition() override;

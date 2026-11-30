@@ -1,4 +1,5 @@
 #include <circle/flow.hpp>
+#include <private/implicit_size_binding.hpp>
 
 #include <algorithm>
 #include <vector>
@@ -7,22 +8,27 @@ namespace circle {
 
 flow_item::flow_item()
 {
-    auto schedule = [this] { set_polish_needed(); };
+    width = std::make_unique<detail::implicit_size_binding>(
+        BIND_EQ(implicit_width), [this] { width_constrained_ = true; });
+    height = std::make_unique<detail::implicit_size_binding>(
+        BIND_EQ(implicit_height), [this] { height_constrained_ = true; });
+
+    const auto schedule = [this] { set_polish_needed(); };
     flow.value_changed().connect(schedule);
-    width.value_changed().connect([this] {
-        if (*width != *implicit_width)
-        {
-            width_constrained_ = true;
-        }
-        set_polish_needed();
-    });
-    height.value_changed().connect([this] {
-        if (*height != *implicit_height)
-        {
-            height_constrained_ = true;
-        }
-        set_polish_needed();
-    });
+    width.value_changed().connect(schedule);
+    height.value_changed().connect(schedule);
+}
+
+flow_item::~flow_item()
+{
+    if (!width_constrained_)
+    {
+        width.detach();
+    }
+    if (!height_constrained_)
+    {
+        height.detach();
+    }
 }
 
 void flow_item::reposition()

@@ -297,9 +297,9 @@ When adding a positioner:
 - Do not reschedule inside reposition() or read its not-yet-published implicit size.
 - Reuse spacing/padding conventions; Row is the smallest implementation reference.
 
-Flow currently detects an explicit constraint only when it differs from implicit
-size. This heuristic exists because property provenance is not exposed; changing
-it requires a binding/introspection design, not another special-case comparison.
+Flow tracks when each default implicit-size binding is detached, so an
+assignment or replacement binding constrains wrapping even when the dimension
+keeps its current value.
 
 ### Size negotiation
 

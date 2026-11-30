@@ -271,9 +271,9 @@ Row/Column cross-axis offsets. Per-side padding follows `padding` until assigned
 or bound separately; later changes of `padding` preserve that override.
 Grid defaults to four columns when neither dimension is specified; its cells
 use column/row maxima.
-Flow wraps left-to-right by width or top-to-bottom by height. A constraint
-exactly equal to its implicit size cannot currently be distinguished from the
-implicit-size fallback.
+Flow wraps left-to-right by width or top-to-bottom by height. Assigning or
+binding the relevant dimension constrains wrapping even if its value matches
+the current implicit size.
 
 `item::layout()` lazily provides minimum/preferred/maximum sizes, fill flags,
 alignment, common/per-side margins, stretch factors, row/column and spans.

@@ -150,8 +150,7 @@ Before completing dependent public APIs, resolve:
    control as in QML. Binding cycles are documented but not detected: the
    reactive dependency recurses synchronously, so only converging cycles end.
 6. **Property shape inconsistencies.** Image source dimensions and derived
-   control states now use restricted views. Font is not `property<font>`; Flow
-   cannot reliably distinguish explicit size from implicit-size fallback.
+   control states now use restricted views. Font is not `property<font>`.
 7. **Scheduling and scale.** Optional native vsync pacing is first-window
    oriented; large Repeater insertion can repeatedly scan siblings. Measure
    these independently from deferred layout batching.

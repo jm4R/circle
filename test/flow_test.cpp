@@ -110,6 +110,46 @@ TEST_CASE("flow skips invisible and zero-sized children")
     REQUIRE(b->y == Approx(0));
 }
 
+TEST_CASE("flow wraps after locking an implicit dimension at its current size")
+{
+    auto value = make_ptr<flow>();
+    value->spacing = 5;
+    auto first = make_flow_box(10, 20);
+    value->add(first);
+    auto extra = make_flow_box(10, 20);
+    extra->visible = false;
+    value->add(extra);
+
+    SECTION("explicit width wraps the next child onto a new row")
+    {
+        value->force_layout();
+        REQUIRE(value->width == Approx(10));
+        value->width = *value->width;
+        extra->visible = true;
+        value->force_layout();
+
+        REQUIRE(value->width == Approx(10));
+        REQUIRE(value->implicit_height == Approx(45));
+        REQUIRE(extra->x == Approx(0));
+        REQUIRE(extra->y == Approx(25));
+    }
+
+    SECTION("explicit height wraps the next child into a new column")
+    {
+        value->flow = flow::top_to_bottom;
+        value->force_layout();
+        REQUIRE(value->height == Approx(20));
+        value->height = *value->height;
+        extra->visible = true;
+        value->force_layout();
+
+        REQUIRE(value->height == Approx(20));
+        REQUIRE(value->implicit_width == Approx(25));
+        REQUIRE(extra->x == Approx(15));
+        REQUIRE(extra->y == Approx(0));
+    }
+}
+
 TEST_CASE("flow responds to geometry changes on the next polish")
 {
     auto value = make_ptr<flow>();
