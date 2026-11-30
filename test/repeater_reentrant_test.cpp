@@ -306,8 +306,6 @@ struct copy_only_row
     copy_only_row() = default;
     copy_only_row(const copy_only_row&) = default;
     copy_only_row& operator=(const copy_only_row&) = default;
-    copy_only_row(copy_only_row&&) = delete;
-    copy_only_row& operator=(copy_only_row&&) = delete;
     bool operator==(const copy_only_row& other) const
     {
         return value == other.value;
