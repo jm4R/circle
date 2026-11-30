@@ -157,6 +157,13 @@ Before completing dependent public APIs, resolve:
    these independently from deferred layout batching.
 8. **Overlay contracts.** Nested/concurrent popup focus restoration and the
    full content/action replacement model need coverage before being frozen.
+9. **GPU backend beyond OpenGL.** Ganesh renders only through OpenGL, which
+   macOS has deprecated since 10.14 and caps at 4.1 (translated to Metal on
+   Apple Silicon). Ganesh's Metal backend is the intended macOS target: a Metal
+   render device with a `CAMetalLayer` window surface, keeping the
+   backend-neutral effects and layers, while OpenGL remains for borrowed host
+   contexts. Whether to move every platform to Graphite, Skia's successor to
+   Ganesh, is a separate long-term decision.
 
 The phases below give dependency order and exit criteria, not promised dates.
 
