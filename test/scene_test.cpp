@@ -207,6 +207,29 @@ TEST_CASE("Scene renders into owned raster targets without a window", "[scene]")
     REQUIRE(transparent.pixel_width() == 30);
 }
 
+TEST_CASE("Rectangle border preserves interior gradient colors", "[scene]")
+{
+    const auto direction = GENERATE(gradient::horizontal, gradient::vertical);
+    runtime host_runtime;
+    scene view{80, 60};
+    auto tile = view.content_item->add<rectangle>();
+    tile->anchors.fill(view.content_item);
+    tile->gradient = gradient{direction, {{0, black}, {1, white}}};
+    tile->border_color = red;
+
+    raster_target target{80, 60};
+    REQUIRE(view.render(target) == render_result::rendered);
+    const auto near_start = pixel_at(target, 12, 12);
+    const auto near_end = pixel_at(target, 67, 47);
+    REQUIRE(near_start.r < near_end.r);
+
+    tile->border_width = 10;
+    REQUIRE(view.render(target) == render_result::rendered);
+    REQUIRE(pixel_at(target, 4, 30) == opaque(red));
+    REQUIRE(pixel_at(target, 12, 12) == near_start);
+    REQUIRE(pixel_at(target, 67, 47) == near_end);
+}
+
 TEST_CASE("Negative z children render below their parent's content", "[scene]")
 {
     runtime host_runtime;

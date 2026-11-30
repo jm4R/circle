@@ -16,13 +16,12 @@ struct rectangle_impl
 {
     sk_sp<SkShader> cached_gradient_shader;
 
-    void rebuild_gradient_shader(const circle::gradient& g, float bw,
-                                 float rect_w, float rect_h);
+    void rebuild_gradient_shader(const circle::gradient& g, float width,
+                                 float height);
 };
 
 void rectangle_impl::rebuild_gradient_shader(const circle::gradient& g,
-                                             float bw, float rect_w,
-                                             float rect_h)
+                                             float width, float height)
 {
     const auto& stops = g.stops();
     const auto size = stops.size();
@@ -40,10 +39,10 @@ void rectangle_impl::rebuild_gradient_shader(const circle::gradient& g,
     }
 
     auto pts = std::array<SkPoint, 2>{};
-    pts[0] = {bw, bw};
+    pts[0] = {0, 0};
     pts[1] = (g.orientation() == circle::gradient::horizontal)
-                 ? SkPoint{bw + rect_w, bw}
-                 : SkPoint{bw, bw + rect_h};
+                 ? SkPoint{width, 0}
+                 : SkPoint{0, height};
 
     SkGradient::Colors gradColors(SkSpan(colors.data(), colors.size()),
                                   SkSpan(positions.data(), positions.size()),
@@ -131,7 +130,7 @@ void rectangle::draw_inside_gradient(gfx::context ctx)
 
     if (!impl_->cached_gradient_shader)
     {
-        impl_->rebuild_gradient_shader(*gradient, bw, rect_w, rect_h);
+        impl_->rebuild_gradient_shader(*gradient, *width, *height);
     }
 
     auto paint = SkPaint{};
