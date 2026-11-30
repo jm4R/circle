@@ -216,7 +216,7 @@ generate_gn_args() {
             args+='skia_use_gl=true '
             args+='skia_use_vulkan=false '
             args+='skia_use_metal=false '
-            args+='skia_use_direct3d=true '
+            args+='skia_use_direct3d=false '
             args+='skia_use_freetype=true '
             args+='skia_use_fontconfig=false '
             args+='skia_use_dng_sdk=false '
@@ -639,9 +639,6 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows")
         fontsub
         usp10
         advapi32
-        d3d12
-        dxgi
-        d3dcompiler
     )
 endif()
 CMAKEOF
