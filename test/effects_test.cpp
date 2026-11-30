@@ -1,3 +1,4 @@
+#include "sk_color_pixel.hpp"
 #include <catch2/catch.hpp>
 #include <chrono>
 #include <circle/flickable.hpp>
@@ -31,8 +32,8 @@ sk_sp<SkSurface> render(item& root, int w = 100, int h = 100)
 SkColor pixel(const sk_sp<SkSurface>& surface, int x, int y)
 {
     SkColor result{};
-    REQUIRE(surface->readPixels(SkImageInfo::MakeN32Premul(1, 1), &result,
-                                sizeof(result), x, y));
+    REQUIRE(surface->readPixels(sk_color_pixel_info(), &result, sizeof(result),
+                                x, y));
     return result;
 }
 SkColor pixel(const gfx::texture& texture, int x, int y)

@@ -1,3 +1,4 @@
+#include "sk_color_pixel.hpp"
 #include <array>
 #include <catch2/catch.hpp>
 #include <circle/column.hpp>
@@ -475,7 +476,7 @@ TEMPLATE_TEST_CASE("Positioners cull excluded subtrees without changing "
         root.polish_tree();
         root.render(context);
         SkColor pixel{};
-        REQUIRE(surface->readPixels(SkImageInfo::MakeN32Premul(1, 1), &pixel,
+        REQUIRE(surface->readPixels(sk_color_pixel_info(), &pixel,
                                     sizeof(pixel), 15, 15));
         return pixel;
     };

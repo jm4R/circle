@@ -7,6 +7,7 @@
 
 #include <catch2/catch.hpp>
 
+#include "sk_color_pixel.hpp"
 #include <include/core/SkCanvas.h>
 #include <include/core/SkSurface.h>
 
@@ -25,8 +26,8 @@ SkColor center_pixel(button& value)
     value.render(context);
 
     SkColor result{};
-    REQUIRE(surface->readPixels(SkImageInfo::MakeN32Premul(1, 1), &result,
-                                sizeof(result), 50, 18));
+    REQUIRE(surface->readPixels(sk_color_pixel_info(), &result, sizeof(result),
+                                50, 18));
     return result;
 }
 

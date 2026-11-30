@@ -5,6 +5,7 @@
 #include <include/core/SkPaint.h>
 #include <include/core/SkSurface.h>
 
+#include "sk_color_pixel.hpp"
 #include <catch2/catch.hpp>
 
 using namespace circle;
@@ -40,8 +41,7 @@ SkColor background_pixel(item& target)
     context.runtime_service = runtime::current();
     target.render(context);
     SkColor result{};
-    REQUIRE(surface->readPixels(SkImageInfo::MakeN32Premul(1, 1), &result,
-                                sizeof(result),
+    REQUIRE(surface->readPixels(sk_color_pixel_info(), &result, sizeof(result),
                                 static_cast<int>(*target.width / 2), 4));
     return result;
 }
@@ -98,7 +98,7 @@ TEST_CASE("ToolButton draws the Basic background in every state")
         paint.setColor(sk(half(value)));
         surface->getCanvas()->drawPaint(paint);
         SkColor result{};
-        REQUIRE(surface->readPixels(SkImageInfo::MakeN32Premul(1, 1), &result,
+        REQUIRE(surface->readPixels(sk_color_pixel_info(), &result,
                                     sizeof(result), 0, 0));
         return result;
     };

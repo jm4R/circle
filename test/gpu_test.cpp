@@ -1,6 +1,7 @@
 #include "private/gfx.hpp"
 #include "private/render_device.hpp"
 #include "private/texture_backend.hpp"
+#include "sk_color_pixel.hpp"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <catch2/catch.hpp>
@@ -284,9 +285,8 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
         gfx::clear(*ctx);
         effect.render(*ctx);
         SkColor background{};
-        REQUIRE(ctx->surface->readPixels(SkImageInfo::MakeN32Premul(1, 1),
-                                         &background, sizeof(background), 2,
-                                         2));
+        REQUIRE(ctx->surface->readPixels(sk_color_pixel_info(), &background,
+                                         sizeof(background), 2, 2));
         REQUIRE(background == SK_ColorWHITE);
         gfx::flush(*ctx);
         REQUIRE(ctx->uploaded_bytes == 0);

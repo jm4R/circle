@@ -15,6 +15,7 @@
 
 #include <catch2/catch.hpp>
 
+#include "sk_color_pixel.hpp"
 #include <chrono>
 #include <filesystem>
 #include <optional>
@@ -96,7 +97,7 @@ struct rendering
     SkColor pixel(int x, int y) const
     {
         SkColor result{};
-        REQUIRE(surface->readPixels(SkImageInfo::MakeN32Premul(1, 1), &result,
+        REQUIRE(surface->readPixels(sk_color_pixel_info(), &result,
                                     sizeof(result), x, y));
         return result;
     }

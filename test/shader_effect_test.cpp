@@ -1,3 +1,4 @@
+#include "sk_color_pixel.hpp"
 #include <catch2/catch.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/runtime.hpp>
@@ -17,8 +18,8 @@ SkColor render(shader_effect& value)
     ctx.canvas = surface->getCanvas();
     value.render(ctx);
     SkColor result{};
-    REQUIRE(surface->readPixels(SkImageInfo::MakeN32Premul(1, 1), &result,
-                                sizeof(result), 20, 20));
+    REQUIRE(surface->readPixels(sk_color_pixel_info(), &result, sizeof(result),
+                                20, 20));
     return result;
 }
 } // namespace

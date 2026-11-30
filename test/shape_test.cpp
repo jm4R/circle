@@ -1,3 +1,5 @@
+#include "sk_color_pixel.hpp"
+
 #include <circle/path_angle_arc.hpp>
 #include <circle/path_line.hpp>
 #include <circle/shape.hpp>
@@ -28,7 +30,7 @@ SkColor render_pixel(shape& value, int x, int y)
     value.render(ctx);
 
     SkColor pixel{};
-    const auto info = SkImageInfo::MakeN32Premul(1, 1);
+    const auto info = sk_color_pixel_info();
     REQUIRE(surface->readPixels(info, &pixel, sizeof(pixel), x, y));
     return pixel;
 }
