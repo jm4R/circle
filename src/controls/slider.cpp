@@ -11,8 +11,11 @@
 namespace circle {
 
 namespace {
-struct slider_touch : attached_object
+struct slider_pointer : attached_object
 {
+    bool active{};
+    pointer_device_type device{};
+    std::uint64_t id{};
     point press;
     bool dragging{};
 };
@@ -37,31 +40,30 @@ slider::slider()
     };
     key_pressed.connect_own([this](key_event& ev) {
         if (!active_focus || !effectively_enabled())
+        {
             return;
+        }
         // Like QQuickSlider, only the arrows along the orientation step.
         const bool vertical = *orientation == slider::vertical;
-        switch (ev.key)
+        const auto increase_key = vertical ? key_code::up : key_code::right;
+        const auto decrease_key = vertical ? key_code::down : key_code::left;
+        if (ev.key != increase_key && ev.key != decrease_key)
         {
-        case key_code::left:
-        case key_code::right:
-            if (vertical)
-            {
-                return;
-            }
-            adjust(ev.key == key_code::right ? 1 : -1);
-            break;
-        case key_code::up:
-        case key_code::down:
-            if (!vertical)
-            {
-                return;
-            }
-            adjust(ev.key == key_code::up ? 1 : -1);
-            break;
-        default:
             return;
         }
         ev.accepted = true;
+        auto self = tracking_from(this);
+        pressed_ = true;
+        if (self)
+        {
+            adjust(ev.key == increase_key ? 1 : -1);
+        }
+    });
+    key_released.connect_own([this](key_event&) {
+        if (active_focus)
+        {
+            pressed_ = false;
+        }
     });
     update_position();
     update_implicit_size();
@@ -142,7 +144,6 @@ void slider::adjust(int steps)
 
 void slider::on_event(event& ev)
 {
-    const bool was_pressed = *pressed;
     control::on_event(ev);
     if (ev.type == event_type::wheel && wheel_enabled && effectively_enabled())
     {
@@ -165,38 +166,62 @@ void slider::on_event(event& ev)
     }
 
     const auto type = ev.pointer.type;
-    const bool release = type == pointer_event_type::release && was_pressed;
-    const bool press_or_move = pressed && (type == pointer_event_type::press ||
-                                           type == pointer_event_type::move);
-    if (!release && !press_or_move)
+    const auto& pointer = ev.pointer;
+    auto* drag = find_attached<slider_pointer>();
+    if (type == pointer_event_type::press &&
+        pointer.button == mouse_button::left && pointer.accepted)
+    {
+        drag = &attached<slider_pointer>();
+        drag->active = true;
+        drag->device = pointer.device;
+        drag->id = pointer.id;
+    }
+    else if (!drag || !drag->active || drag->device != pointer.device ||
+             drag->id != pointer.id)
+    {
+        return;
+    }
+    else if (type == pointer_event_type::release &&
+             pointer.button == mouse_button::left)
+    {
+        drag->active = false;
+    }
+    else if (type != pointer_event_type::move)
     {
         return;
     }
 
-    const auto [x, y] =
-        map_to_local(ev.pointer.position.x, ev.pointer.position.y);
-    if (ev.pointer.device == pointer_device_type::touch && !release)
+    const auto [x, y] = map_to_local(pointer.position.x, pointer.position.y);
+    if (pointer.device == pointer_device_type::touch && drag->active)
     {
-        auto& touch = attached<slider_touch>();
         if (type == pointer_event_type::press)
         {
-            touch.press = {x, y};
-            touch.dragging = false;
+            drag->press = {x, y};
+            drag->dragging = false;
             return;
         }
-        if (!touch.dragging)
+        if (!drag->dragging)
         {
             constexpr unit drag_threshold = 10;
-            const unit delta = *orientation == horizontal ? x - touch.press.x
-                                                          : y - touch.press.y;
+            const unit delta = *orientation == horizontal ? x - drag->press.x
+                                                          : y - drag->press.y;
             if (std::abs(delta) <= drag_threshold)
             {
                 return;
             }
-            touch.dragging = true;
+            drag->dragging = true;
         }
     }
     set_from_local(x, y, true);
+}
+
+void slider::cancel_pointer_state()
+{
+    if (auto* drag = find_attached<slider_pointer>())
+    {
+        drag->active = false;
+    }
+    control::cancel_pointer_state();
 }
 
 void slider::update_implicit_size()

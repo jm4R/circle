@@ -48,6 +48,7 @@ public:
 protected:
     void draw(gfx::context ctx) override;
     void on_event(event& ev) override;
+    void cancel_pointer_state() override;
     void update_implicit_size() override;
 
 private:

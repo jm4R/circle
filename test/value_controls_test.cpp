@@ -217,6 +217,62 @@ TEST_CASE("slider keyboard interaction steps like QQuickSlider")
     REQUIRE(slider.value == 4.0f);
 }
 
+TEST_CASE("slider keyboard presses and pointer drags track separate state")
+{
+    runtime host_runtime;
+    scene host{240, 100};
+    auto control = host.content_item->add<slider>();
+    control->width = 200;
+    control->height = 40;
+    control->step_size = 1;
+    control->force_active_focus();
+
+    int moves = 0;
+    control->moved += [&] { ++moves; };
+    const auto key = [&](key_event_type type, key_code code) {
+        key_event event{code};
+        event.type = type;
+        host.send_key_event(event);
+    };
+    const auto pointer = [&](pointer_event_type type, unit x,
+                             mouse_button button, mouse_buttons buttons) {
+        pointer_event event{};
+        event.type = type;
+        event.position = {x, 20};
+        event.button = button;
+        event.buttons = buttons;
+        host.send_pointer_event(event);
+    };
+
+    key(key_event_type::press, key_code::up);
+    REQUIRE_FALSE(control->pressed);
+    key(key_event_type::press, key_code::right);
+    REQUIRE(control->pressed);
+    REQUIRE(*control->value == 1);
+    pointer(pointer_event_type::move, 0, mouse_button::none,
+            mouse_buttons::none);
+    REQUIRE(*control->value == 1);
+    key(key_event_type::release, key_code::right);
+    REQUIRE_FALSE(control->pressed);
+    key(key_event_type::press, key_code::right);
+    REQUIRE(control->pressed);
+    REQUIRE(moves == 1);
+    key(key_event_type::release, key_code::right);
+
+    pointer(pointer_event_type::press, 199, mouse_button::left,
+            mouse_buttons::left);
+    REQUIRE(control->pressed);
+    key(key_event_type::release, key_code::x);
+    REQUIRE_FALSE(control->pressed);
+    pointer(pointer_event_type::move, 0, mouse_button::none,
+            mouse_buttons::left);
+    REQUIRE(*control->value == 0);
+    host.cancel_pointer_sequence();
+    pointer(pointer_event_type::move, 199, mouse_button::none,
+            mouse_buttons::none);
+    REQUIRE(*control->value == 0);
+}
+
 TEST_CASE("slider orientation changes its implicit dimensions")
 {
     slider control;
