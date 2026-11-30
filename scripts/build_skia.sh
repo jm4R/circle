@@ -160,7 +160,6 @@ generate_gn_args() {
             args+='skia_use_fontconfig=true '
             args+='skia_use_x11=true '
             args+='skia_use_dng_sdk=false '
-            args+='skia_use_sfntly=false '
             ;;
         macos)
             args+='skia_use_gl=true '
@@ -170,7 +169,6 @@ generate_gn_args() {
             args+='skia_use_freetype=true '
             args+='skia_use_fontconfig=false '
             args+='skia_use_dng_sdk=false '
-            args+='skia_use_sfntly=false '
             ;;
         windows)
             args+='skia_use_gl=true '
@@ -180,7 +178,6 @@ generate_gn_args() {
             args+='skia_use_freetype=true '
             args+='skia_use_fontconfig=false '
             args+='skia_use_dng_sdk=false '
-            args+='skia_use_sfntly=false '
             ;;
     esac
 
@@ -244,9 +241,17 @@ build_skia() {
 
     bin/gn gen "${SKIA_BUILD_DIR}" --args="${gn_args}"
 
+    # The depot_tools ninja wrapper on PATH refuses to run until depot_tools
+    # is bootstrapped, so use the ninja binary pinned by Skia's DEPS.
+    python3 bin/fetch-ninja
+    local ninja_binary="third_party/ninja/ninja"
+    if [ "${PLATFORM}" = "windows" ]; then
+        ninja_binary+=".exe"
+    fi
+
     echo "==> Building Skia (${NUM_JOBS} jobs)..."
-    ninja -C "${SKIA_BUILD_DIR}" -j "${NUM_JOBS}" skia modules/svg \
-        modules/skshaper
+    "${ninja_binary}" -C "${SKIA_BUILD_DIR}" -j "${NUM_JOBS}" skia \
+        modules/svg modules/skshaper
 }
 
 # --- Install ---
