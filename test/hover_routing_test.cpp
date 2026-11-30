@@ -40,11 +40,11 @@ auto make_area(item& parent, float x = 0, float y = 0)
 TEST_CASE("Hover follows sibling stacking instead of geometric overlap",
           "[input][hover-routing]")
 {
+    int exits = 0;
     runtime host;
     scene view{200, 100};
     auto below = make_area(*view.content_item),
          above = make_area(*view.content_item, 50);
-    int exits = 0;
     below->exited += [&] { ++exits; };
     move_pointer(view, 20, 20);
     REQUIRE(below->contains_mouse);

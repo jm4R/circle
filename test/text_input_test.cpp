@@ -600,10 +600,10 @@ TEST_CASE("text input leaves Ctrl+Shift+A/C/V/X/Y to shortcuts like Qt")
 
 TEST_CASE("text input emits editing_finished before accepted like Qt")
 {
+    std::string log;
     editing_fixture fixture;
     auto& input = *fixture.input;
     input.text = "done";
-    std::string log;
     input.editing_finished += [&] { log += "F"; };
     input.accepted += [&] { log += "A"; };
     press_key(fixture.view, key_code::return_key);

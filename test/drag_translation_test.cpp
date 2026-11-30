@@ -200,11 +200,11 @@ TEST_CASE("Canceling a drag releases both its passive and exclusive grabs",
 TEST_CASE("Grab notifications can reset the scene without keeping a stale grab",
           "[input][handler-grab-lifetime]")
 {
+    const bool during_passive = GENERATE(true, false);
+    bool interrupted = false;
     runtime host;
     scene view{1000, 800};
     drag_target target{view};
-    const bool during_passive = GENERATE(true, false);
-    bool interrupted = false;
     target.handler->grab_changed += [&](grab_transition type,
                                         const handler_point&) {
         const auto selected = during_passive ? grab_transition::grab_passive

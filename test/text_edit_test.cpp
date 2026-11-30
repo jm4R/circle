@@ -119,9 +119,9 @@ TEST_CASE("text edit measures lines and wraps within its width")
 
 TEST_CASE("text edit inserts line breaks and tabs from the keyboard")
 {
+    int finished = 0;
     editing_fixture fixture;
     auto& edit = *fixture.edit;
-    int finished = 0;
     edit.editing_finished += [&] { ++finished; };
 
     type_text(fixture.view, "ab");
