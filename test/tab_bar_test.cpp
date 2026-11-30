@@ -1,4 +1,5 @@
 #include <circle/controls/tab_bar.hpp>
+#include <circle/reactive/bind.hpp>
 
 #include <catch2/catch.hpp>
 
@@ -65,6 +66,50 @@ TEST_CASE("tab bar repairs invalid indices")
     REQUIRE(bar.current_index == 1);
     bar.current_index = -4;
     REQUIRE(bar.current_index == 0);
+}
+
+TEST_CASE("tab navigation and reordering preserve the current index binding")
+{
+    property<int> dispatched_slot{1};
+    tab_bar bar;
+    auto first = bar.add_tab("One");
+    auto second = bar.add_tab("Two");
+    auto third = bar.add_tab("Three");
+    bar.current_index = BIND_EQ(dispatched_slot);
+    REQUIRE(bar.current_item->get() == second.get());
+
+    SECTION("activating a tab")
+    {
+        third->clicked();
+        REQUIRE(bar.current_item->get() == third.get());
+    }
+    SECTION("using arrow keys")
+    {
+        key_event right{key_code::right, SDL_SCANCODE_RIGHT,
+                        key_modifiers::none, false, false};
+        bar.key_pressed(right);
+        REQUIRE(bar.current_item->get() == third.get());
+    }
+    SECTION("moving the current tab")
+    {
+        bar.move_item(1, 0);
+        REQUIRE(bar.current_index == 0);
+        REQUIRE(bar.current_item->get() == second.get());
+    }
+    SECTION("incrementing the current index")
+    {
+        bar.increment_current_index();
+        REQUIRE(bar.current_item->get() == third.get());
+    }
+    SECTION("decrementing the current index")
+    {
+        bar.decrement_current_index();
+        REQUIRE(bar.current_item->get() == first.get());
+    }
+
+    dispatched_slot = bar.current_index == 2 ? 0 : 2;
+    REQUIRE(bar.current_index == *dispatched_slot);
+    REQUIRE(bar.current_item->get() == bar.item_at(*dispatched_slot).get());
 }
 
 TEST_CASE("tab bar shares its width equally and keeps explicit tab widths")

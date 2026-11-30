@@ -112,7 +112,7 @@ void tab_bar::content_added(item& content)
                 const int index = bar->index_of(added.get());
                 if (index >= 0)
                 {
-                    bar->current_index = index;
+                    bar->current_index.set_current_value(index);
                     bar->activated(index);
                 }
             });
@@ -283,7 +283,7 @@ void tab_bar::move_current(int direction)
         auto candidate = item_at(next);
         if (candidate && candidate->enabled)
         {
-            current_index = next;
+            current_index.set_current_value(next);
             candidate->force_active_focus(circle::focus_reason::other);
             activated(next);
             return;

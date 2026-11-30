@@ -163,7 +163,7 @@ void container::increment_current_index()
 {
     if (*current_index + 1 < static_cast<int>(items_.size()))
     {
-        current_index = *current_index + 1;
+        current_index.set_current_value(*current_index + 1);
     }
 }
 
@@ -171,7 +171,7 @@ void container::decrement_current_index()
 {
     if (*current_index > 0)
     {
-        current_index = *current_index - 1;
+        current_index.set_current_value(*current_index - 1);
     }
 }
 
@@ -188,7 +188,7 @@ void container::repair_current_index(int preferred)
     if (repaired != *current_index)
     {
         repairing_ = true;
-        current_index = repaired;
+        current_index.set_current_value(repaired);
         repairing_ = false;
     }
 }
