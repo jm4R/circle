@@ -47,7 +47,6 @@ protected:
 private:
     friend class combo_popup_target;
 
-    void repair_index();
     void update_current_text();
     void layout_popup();
     void toggle_popup();
@@ -60,7 +59,6 @@ private:
     ptr<combo_popup_target> popup_owner_;
     tracking_ptr<item> popup_target_;
     int highlighted_index_{-1};
-    bool repairing_{};
 };
 
 } // namespace circle

@@ -1,5 +1,6 @@
 #include <circle/controls/combo_box.hpp>
 #include <circle/controls/popup.hpp>
+#include <circle/reactive/bind.hpp>
 #include <circle/render_target.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
@@ -66,6 +67,31 @@ TEST_CASE("combo box repairs its index when the model shrinks")
     REQUIRE(combo.current_index == -1);
     REQUIRE(combo.current_text->empty());
     REQUIRE_FALSE(combo.popup_open);
+}
+
+TEST_CASE("combo box selects the first item when the string model is replaced")
+{
+    combo_box combo;
+    property<int> selected{2};
+    combo.model = std::vector<std::string>{"One", "Two", "Three"};
+    combo.current_index = BIND_EQ(selected);
+    int activations = 0;
+    combo.activated += [&] { ++activations; };
+
+    combo.model = std::vector<std::string>{"One", "Two", "Three"};
+    REQUIRE(combo.current_index == 2);
+
+    combo.model = std::vector<std::string>{"First", "Second", "Third"};
+    REQUIRE(combo.current_index == 0);
+    REQUIRE(combo.current_text == "First");
+    selected = 1;
+    REQUIRE(combo.current_index == 1);
+    REQUIRE(combo.current_text == "Second");
+
+    combo.model = std::vector<std::string>{"First", "Second"};
+    REQUIRE(combo.current_index == 0);
+    REQUIRE(combo.current_text == "First");
+    REQUIRE(activations == 0);
 }
 
 TEST_CASE("combo box keeps an assigned index without a current item")

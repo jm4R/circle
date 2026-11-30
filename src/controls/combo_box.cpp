@@ -94,7 +94,22 @@ combo_box::combo_box()
     popup_target_->z = 1000;
 
     model.value_changed() += [this] {
-        repair_index();
+        auto self = tracking_from(this);
+        // Replacing a string model selects its first item without activation.
+        const int index = model->empty() ? -1 : 0;
+        if (index != *current_index)
+        {
+            current_index.set_current_value(index);
+        }
+        if (!self)
+        {
+            return;
+        }
+        update_current_text();
+        if (!self)
+        {
+            return;
+        }
         update_implicit_size();
         if (model->empty())
         {
@@ -104,10 +119,14 @@ combo_box::combo_box()
         redraw();
     };
     // Like QQuickComboBox, an assigned index is kept as is: -1 or an index
-    // past the end selects nothing. Only model changes repair the index.
+    // past the end selects nothing until a model replacement.
     current_index.value_changed() += [this] {
+        auto self = tracking_from(this);
         update_current_text();
-        redraw();
+        if (self)
+        {
+            redraw();
+        }
     };
     popup_open.value_changed() += [this] {
         auto self = tracking_from(this);
@@ -219,34 +238,6 @@ combo_box::combo_box()
 
     update_implicit_size();
     layout_popup();
-}
-
-void combo_box::repair_index()
-{
-    if (repairing_)
-    {
-        return;
-    }
-    int repaired = *current_index;
-    if (model->empty())
-    {
-        repaired = -1;
-    }
-    else if (repaired < 0)
-    {
-        repaired = 0;
-    }
-    else if (repaired >= count())
-    {
-        repaired = count() - 1;
-    }
-    if (repaired != *current_index)
-    {
-        repairing_ = true;
-        current_index = repaired;
-        repairing_ = false;
-    }
-    update_current_text();
 }
 
 void combo_box::update_current_text()

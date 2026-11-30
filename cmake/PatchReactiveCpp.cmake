@@ -1,9 +1,5 @@
-function(circle_patch_reactive_cpp source_dir)
-    if (NOT EXISTS "${source_dir}/include/circle/reactive/ptr.hpp")
-        message(FATAL_ERROR "The reactive-cpp source directory is required for Circle's pointer lifetime patch")
-    endif()
-    find_package(Git REQUIRED QUIET)
-    set(patch_file "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/patches/reactive-cpp-ptr-move.patch")
+function(circle_apply_reactive_cpp_patch source_dir patch_name)
+    set(patch_file "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/patches/${patch_name}.patch")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${patch_file}")
     execute_process(
         COMMAND "${GIT_EXECUTABLE}" apply --reverse --check "${patch_file}"
@@ -21,12 +17,21 @@ function(circle_patch_reactive_cpp source_dir)
         OUTPUT_QUIET ERROR_VARIABLE patch_error
     )
     if (NOT applicable EQUAL 0)
-        message(FATAL_ERROR "Update the reactive-cpp pointer lifetime patch for this dependency revision: ${patch_error}")
+        message(FATAL_ERROR "Update ${patch_name}.patch for this reactive-cpp revision: ${patch_error}")
     endif()
     execute_process(
         COMMAND "${GIT_EXECUTABLE}" apply "${patch_file}"
         WORKING_DIRECTORY "${source_dir}"
         COMMAND_ERROR_IS_FATAL ANY
     )
-    message(STATUS "Applied reactive-cpp pointer lifetime patch")
+    message(STATUS "Applied ${patch_name}.patch")
+endfunction()
+
+function(circle_patch_reactive_cpp source_dir)
+    if (NOT EXISTS "${source_dir}/include/circle/reactive/ptr.hpp")
+        message(FATAL_ERROR "The reactive-cpp source directory is required for Circle's dependency patches")
+    endif()
+    find_package(Git REQUIRED QUIET)
+    circle_apply_reactive_cpp_patch("${source_dir}" reactive-cpp-ptr-move)
+    circle_apply_reactive_cpp_patch("${source_dir}" reactive-cpp-set-current-value)
 endfunction()
