@@ -4,7 +4,7 @@
 #include <include/core/SkSurface.h>
 #include <memory>
 #include <string>
-class GrGLInterface;
+struct GrGLInterface;
 
 namespace circle {
 struct external_opengl_context_descriptor;
