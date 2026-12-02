@@ -45,11 +45,13 @@ cmake --build build/release
 
 Skia must be built first with `./scripts/build_skia.sh`. The presets point
 Circle at the resulting package automatically.
+For Windows toolchain setup and installation, see
+[Platform builds](docs/platform-builds.md#windows).
 
 ### WebAssembly (Emscripten)
 
 ```bash
-SKIA_TARGET=wasm ./scripts/build_skia.sh
+bash scripts/skia/wasm.sh
 cmake --preset wasm-release
 cmake --build build/wasm-release
 ```

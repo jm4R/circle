@@ -1,7 +1,9 @@
 #include <circle/animation_group.hpp>
 
 #include <circle/animation_driver.hpp>
+#include <circle/parallel_animation.hpp>
 #include <circle/runtime.hpp>
+#include <circle/sequential_animation.hpp>
 
 #include <algorithm>
 #include <exception>

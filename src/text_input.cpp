@@ -628,7 +628,7 @@ void text_input::reshape()
             {
                 if (unit == '\n' || unit == '\r')
                 {
-                    shaped += "\u200b";
+                    shaped += "\xe2\x80\x8b";
                 }
                 else
                 {

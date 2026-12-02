@@ -9,7 +9,7 @@ namespace circle {
 class CIRCLE_API column_layout : public linear_layout
 {
 public:
-    column_layout() : linear_layout{axis::vertical} {}
+    column_layout();
 };
 
 } // namespace circle

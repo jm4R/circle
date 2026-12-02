@@ -4,7 +4,9 @@ Circle supports native desktop builds on Linux, Windows, and macOS, plus
 cross-compilation of the library for Android. Skia must be built separately for
 each target platform.
 
-`build_skia.sh` builds Release Skia unless `BUILD_TYPE=Debug` is set. Both build
+The scripts in `scripts/skia/` build Release Skia unless `BUILD_TYPE=Debug` is
+set. The `scripts/build_skia.sh` launcher still selects the host by default or
+accepts an explicit `SKIA_TARGET`. Both build
 types install side by side into one prefix, as vcpkg does: Release archives in
 `lib/` and Debug archives in `debug/lib/`, with one CMake package for both.
 Debug Circle builds link Debug Skia when it is installed and fall back to
@@ -14,7 +16,7 @@ the `windows-debug` preset needs `BUILD_TYPE=Debug` Skia.
 ## Linux
 
 ```bash
-SKIA_TARGET=linux ./scripts/build_skia.sh
+bash scripts/skia/linux.sh
 cmake --preset debug
 cmake --build build/debug
 ctest --test-dir build/debug
@@ -24,14 +26,40 @@ ctest --test-dir build/debug
 
 ## Windows
 
-Run these commands from Git Bash in an MSVC developer environment:
+Install Visual Studio or Visual Studio Build Tools with the **Desktop
+development with C++** workload (MSVC and a Windows SDK). Install Git for
+Windows, Python 3, CMake, Ninja and LLVM, and make sure they are available
+on PATH. For example, install LLVM with `winget install --id LLVM.LLVM -e`.
+
+Open the **x64 Native Tools Command Prompt for VS**, then launch Git Bash
+with `"C:\Program Files\Git\bin\bash.exe"` so it inherits the developer
+environment. Build Release Skia and Circle:
 
 ```bash
-BUILD_TYPE=Debug SKIA_TARGET=windows ./scripts/build_skia.sh
-cmake --preset windows-debug
-cmake --build build/windows-debug
-ctest --test-dir build/windows-debug
+SKIA_CLANG_WIN='C:/Program Files/LLVM' bash scripts/skia/windows.sh
+cmake --preset windows-release
+cmake --build build/windows-release
+CIRCLE_RENDERER=raster SDL_VIDEO_DRIVER=dummy ctest --test-dir build/windows-release --output-on-failure
 ```
+
+Set `SKIA_CLANG_WIN` to the LLVM installation root containing
+`bin/clang-cl.exe` and `bin/lld-link.exe`. Skia's
+[Windows build instructions](https://skia.org/docs/user/build/#windows)
+recommend `clang-cl`. The Circle CMake presets use MSVC. For a Debug build,
+set `BUILD_TYPE=Debug` on the Skia command and use `windows-debug` in the
+Circle commands.
+
+For a machine-wide Release install, run this from an elevated terminal
+in the repository root:
+
+```powershell
+cmake --install build/windows-release --prefix "C:/Program Files/Circle"
+```
+
+Consumers can set `CMAKE_PREFIX_PATH` to the install prefix when calling
+`find_package(circle CONFIG REQUIRED)` and link against `circle::core`.
+To run an application, add the install prefix's `bin` directory to PATH or
+copy `circle-core.dll` and `icudtl.dat` next to the executable.
 
 Executables and `circle-core.dll` are placed in `build/<preset>/bin`, together
 with the `icudtl.dat` file from which Skia's Windows ICU loads its data at run
@@ -47,7 +75,7 @@ runner when no Windows machine is available locally.
 Run on a macOS host with Xcode command-line tools:
 
 ```bash
-SKIA_TARGET=macos ./scripts/build_skia.sh
+bash scripts/skia/macos.sh
 cmake --preset macos-debug
 cmake --build build/macos-debug
 ctest --test-dir build/macos-debug
@@ -65,7 +93,7 @@ the default minimum API is 26.
 
 ```bash
 export ANDROID_NDK_HOME=/path/to/android-ndk
-SKIA_TARGET=android ./scripts/build_skia.sh
+bash scripts/skia/android.sh
 cmake --preset android-arm64-debug
 cmake --build build/android-arm64-debug
 ```
@@ -73,7 +101,7 @@ cmake --build build/android-arm64-debug
 For an x86_64 emulator build:
 
 ```bash
-SKIA_TARGET=android SKIA_ANDROID_ABI=x86_64 ./scripts/build_skia.sh
+SKIA_ANDROID_ABI=x86_64 bash scripts/skia/android.sh
 cmake --preset android-x86_64-debug
 cmake --build build/android-x86_64-debug
 ```

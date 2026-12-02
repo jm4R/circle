@@ -72,6 +72,8 @@ add_library(circle-core-objects OBJECT
     item.cpp
     layout.cpp
     linear_layout.cpp
+    row_layout.cpp
+    column_layout.cpp
     item_layer.cpp
     shader_effect_source.cpp
     shader_effect.cpp

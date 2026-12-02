@@ -11,6 +11,7 @@ on:
       - "cmake/**"
       - "include/**"
       - "scripts/build_skia.sh"
+      - "scripts/skia/**"
       - "scripts/patches/**"
       - "src/**"
       - "test/**"
@@ -24,6 +25,7 @@ on:
       - "cmake/**"
       - "include/**"
       - "scripts/build_skia.sh"
+      - "scripts/skia/**"
       - "scripts/patches/**"
       - "src/**"
       - "test/**"
@@ -69,7 +71,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: third_party/skia/install
-          key: skia-${{ runner.os }}-release-${{ env.SKIA_VERSION }}-${{ hashFiles('scripts/build_skia.sh', 'scripts/patches/**') }}
+          key: skia-${{ runner.os }}-release-${{ env.SKIA_VERSION }}-${{ hashFiles('scripts/build_skia.sh', 'scripts/skia/**', 'scripts/patches/**') }}
       - name: Build Skia
         if: steps.skia-cache.outputs.cache-hit != 'true'
         shell: bash
@@ -117,7 +119,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: third_party/skia/install-android-arm64-v8a
-          key: skia-android-arm64-release-${{ env.SKIA_VERSION }}-${{ hashFiles('scripts/build_skia.sh') }}
+          key: skia-android-arm64-release-${{ env.SKIA_VERSION }}-${{ hashFiles('scripts/build_skia.sh', 'scripts/skia/**', 'scripts/patches/**') }}
       - name: Build Skia
         if: steps.skia-cache.outputs.cache-hit != 'true'
         run: ./scripts/build_skia.sh

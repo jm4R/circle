@@ -37,7 +37,7 @@ jobs:
         id: skia
         with:
           path: third_party/skia/install
-          key: skia-native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build_skia.sh', 'scripts/patches/**') }}
+          key: skia-native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build_skia.sh', 'scripts/skia/**', 'scripts/patches/**') }}
       - name: Build Skia
         if: steps.skia.outputs.cache-hit != 'true'
         run: NUM_JOBS=2 ./scripts/build_skia.sh
@@ -73,7 +73,7 @@ jobs:
         id: skia
         with:
           path: third_party/skia
-          key: skia-wasm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build_skia.sh', 'scripts/patches/**') }}
+          key: skia-wasm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build_skia.sh', 'scripts/skia/**', 'scripts/patches/**') }}
       - name: Build Skia and install pinned emsdk
         if: steps.skia.outputs.cache-hit != 'true'
         run: SKIA_TARGET=wasm NUM_JOBS=2 ./scripts/build_skia.sh
@@ -110,7 +110,7 @@ jobs:
         id: skia
         with:
           path: third_party/skia/install
-          key: skia-native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build_skia.sh', 'scripts/patches/**') }}
+          key: skia-native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build_skia.sh', 'scripts/skia/**', 'scripts/patches/**') }}
       - name: Build Skia
         if: steps.skia.outputs.cache-hit != 'true'
         run: NUM_JOBS=2 ./scripts/build_skia.sh
