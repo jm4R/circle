@@ -13,7 +13,7 @@ when changing library internals.
 | --- | --- | --- |
 | QML document/imports | C++ types/headers and COMPONENT | No parser, imports, JavaScript engine or meta-object lookup. |
 | Declarative property expression | `property<T>`, BIND, BIND_EQ | List dependencies explicitly; use typed C++ values. |
-| Signal handler / Connections | signal::connect or += | Manage callback lifetime; scoped_connection gives RAII disconnection. |
+| Signal handler / Connections | signal::connect or +=; `SLOT` in DSL bodies | Manage callback lifetime; scoped_connection gives RAII disconnection. |
 | Parent-owned child | `add<T>()` | Attaching an existing tracking pointer does not transfer ownership. |
 | id | Local tracking pointer or public DECLARE child | A C++ name, not a runtime identifier registry. |
 | Component/Loader | Types/lambda factories, optional component/loader | No QML URL loading or background incubation. |

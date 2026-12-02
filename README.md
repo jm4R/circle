@@ -16,6 +16,67 @@ the browser through WebAssembly, or inside another framework's window.
 
 ## A taste of Circle
 
+Describe a UI declaratively, much like a QML file:
+
+```cpp
+#include <circle/application.hpp>
+#include <circle/column_layout.hpp>
+#include <circle/controls/button.hpp>
+#include <circle/controls/label.hpp>
+#include <circle/controls/slider.hpp>
+#include <circle/declarative.hpp>
+#include <circle/window.hpp>
+
+#include <cmath>
+#include <string>
+
+COMPONENT(circle::column_layout, volume_panel)
+{
+    DECLARE(circle::slider, volume);
+
+    BODY(volume_panel)
+    {
+        CHILD(circle::slider, volume)
+        {
+            obj.layout().fill_width = true;
+            obj.value = 0.5f;
+        }
+        CHILD(circle::label, caption)
+        {
+            obj.text =
+                BIND((root->volume->value, v),
+                     "Volume: " + std::to_string(std::lround(v * 100)) + "%");
+        }
+        CHILD(circle::button, reset)
+        {
+            obj.text = "Reset";
+            obj.clicked += SLOT
+            {
+                root->volume->value = 0.5f;
+            };
+        }
+    }
+};
+
+int main()
+{
+    circle::application app;
+    circle::window view{360, 180};
+    view.title = "Hello, Circle";
+
+    auto panel = view.content_item->add<volume_panel>();
+    panel->anchors.fill(view.content_item);
+    panel->anchors.margins = 24;
+
+    view.show();
+    return app.exec();
+}
+```
+
+The label follows the slider through a binding, just like a QML property
+binding, and `SLOT` plays the role of an `onClicked` handler. The [declarative DSL](docs/user-guide.md#declarative-dsl) is a thin
+layer over ordinary C++ objects, so the same UI can also be built imperatively:
+
 ```cpp
 #include <circle/application.hpp>
 #include <circle/column_layout.hpp>
@@ -42,8 +103,9 @@ int main()
     volume->value = 0.5f;
 
     auto caption = layout->add<circle::label>();
-    caption->text = BIND((volume->value, v),
-                         "Volume: " + std::to_string(std::lround(v * 100)) + "%");
+    caption->text =
+        BIND((volume->value, v),
+             "Volume: " + std::to_string(std::lround(v * 100)) + "%");
 
     auto reset = layout->add<circle::button>();
     reset->text = "Reset";
@@ -54,9 +116,11 @@ int main()
 }
 ```
 
-The label follows the slider through a binding, just like a QML property
-binding. Reusable components can also be written with the
-[declarative macros](docs/user-guide.md#declarative-dsl).
+Both programs produce this window:
+
+<p align="center">
+  <img src="docs/images/hello-circle.png" alt="A slider, a label reading Volume: 50% and a Reset button" width="360">
+</p>
 
 ## Features
 

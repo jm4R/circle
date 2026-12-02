@@ -354,6 +354,7 @@ setup can freely follow declarative construction.
 | `DECLARE(type, name)` | Public owned child reference; matching CHILD reuses it. |
 | `CHILD(type, name)` | Attach/configure a child under the current obj. |
 | `CHILDREN(source, type)` | Repeater over a typed list model. |
+| `SLOT` | Signal handler body: a mutable lambda capturing `root`. |
 
 Like QML properties, members written anywhere in a COMPONENT stay public,
 including after DECLARE or BODY.
@@ -371,6 +372,18 @@ Match DECLARE and CHILD names exactly; lookup is by tag, not just by type.
 
 Capturing a tracking pointer by value makes it const inside an ordinary lambda;
 use a mutable lambda when assigning through it, as in the imperative example.
+`SLOT` expands to `[root]() mutable`, a parameterless handler like a QML
+`onClicked:` block. Reach other children through `root`, so DECLARE the ones
+it uses:
+
+```cpp
+obj.clicked += SLOT
+{
+    root->caption->text = "Clicked";
+};
+```
+
+Write an explicit lambda for signals with arguments or other captures.
 CHILDREN forms a lambda expression and needs a semicolon after its block.
 
 COMPONENT inheritance supports multiple BODY/DECLARE levels. Base bodies run
