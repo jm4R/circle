@@ -13,6 +13,7 @@
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_properties.h>
+#include <SDL3/SDL_video.h>
 
 #include <algorithm>
 #include <cmath>
@@ -21,6 +22,58 @@
 #include <utility>
 
 namespace circle {
+namespace {
+
+struct window_flag_mapping
+{
+    window_flags flag;
+    SDL_WindowFlags native_flag;
+    bool inverted;
+    bool setter_inverted;
+    decltype(&SDL_SetWindowBordered) set;
+};
+
+constexpr window_flag_mapping window_flag_mappings[]{
+    {window_flags::frameless_window_hint, SDL_WINDOW_BORDERLESS, false, true,
+     SDL_SetWindowBordered},
+    {window_flags::window_stays_on_top_hint, SDL_WINDOW_ALWAYS_ON_TOP, false,
+     false, SDL_SetWindowAlwaysOnTop},
+    {window_flags::window_does_not_accept_focus, SDL_WINDOW_NOT_FOCUSABLE,
+     false, true, SDL_SetWindowFocusable},
+    {window_flags::fixed_size, SDL_WINDOW_RESIZABLE, true, false,
+     SDL_SetWindowResizable},
+};
+
+SDL_WindowFlags native_window_flags(window_flags requested)
+{
+    SDL_WindowFlags result{};
+    for (const auto& mapping : window_flag_mappings)
+    {
+        const bool enabled = (requested & mapping.flag) == mapping.flag;
+        if (enabled != mapping.inverted)
+        {
+            result |= mapping.native_flag;
+        }
+    }
+    return result;
+}
+
+window_flags effective_window_flags(SDL_Window* native)
+{
+    const auto state = SDL_GetWindowFlags(native);
+    auto result = window_flags::window;
+    for (const auto& mapping : window_flag_mappings)
+    {
+        const bool enabled = (state & mapping.native_flag) != 0;
+        if (enabled != mapping.inverted)
+        {
+            result = result | mapping.flag;
+        }
+    }
+    return result;
+}
+
+} // namespace
 
 bool window::start_system_move()
 {
@@ -61,6 +114,13 @@ private:
 };
 
 window::window(unsigned w, unsigned h, bool borderless)
+    : window{w, h,
+             borderless ? window_flags::frameless_window_hint
+                        : window_flags::window}
+{
+}
+
+window::window(unsigned w, unsigned h, window_flags initial_flags)
     : scene{unit(w), unit(h)},
       screen{},
       target_{std::make_unique<sdl_target>(*this)}
@@ -72,7 +132,36 @@ window::window(unsigned w, unsigned h, bool borderless)
     }
 
     window_ = this;
-    gfx::window_init(ctx_, w, h, borderless);
+    const auto update_title = [this] {
+        runtime_service().require_owner_thread();
+        SDL_SetWindowTitle(ctx_.window, title->c_str());
+    };
+    title.value_changed() += update_title;
+    flags_writer_ =
+        flags.intercept([this](change_request<window_flags>& request) {
+            runtime_service().require_owner_thread();
+            request.defer();
+            const auto desired = native_window_flags(request.value());
+            const auto current = SDL_GetWindowFlags(ctx_.window);
+            for (const auto& mapping : window_flag_mappings)
+            {
+                if ((current ^ desired) & mapping.native_flag)
+                {
+                    const bool enabled = (desired & mapping.native_flag) != 0;
+                    mapping.set(ctx_.window,
+                                enabled != mapping.setter_inverted);
+                }
+            }
+            flags_writer_.publish(effective_window_flags(ctx_.window));
+        });
+    visibility_writer_ = visibility.intercept(
+        [this](change_request<window_visibility>& request) {
+            request.defer();
+            apply_visibility(request.value());
+        });
+    gfx::window_init(ctx_, w, h, native_window_flags(initial_flags));
+    flags_writer_.publish(effective_window_flags(ctx_.window));
+    update_title();
     screen.refresh(ctx_.window);
     width.value_changed() += [this]() { resized_ = true; };
     frame_rendered += [this] { refresh_input_panel(); };
@@ -141,20 +230,106 @@ gfx::texture window::snapshot(float device_pixel_ratio, render_options options)
 
 void window::show()
 {
+    visibility = window_visibility::automatic_visibility;
+}
+
+void window::hide()
+{
+    visibility = window_visibility::hidden;
+}
+
+void window::show_minimized()
+{
+    visibility = window_visibility::minimized;
+}
+
+void window::show_maximized()
+{
+    visibility = window_visibility::maximized;
+}
+
+void window::show_normal()
+{
+    visibility = window_visibility::windowed;
+}
+
+void window::show_full_screen()
+{
+    visibility = window_visibility::full_screen;
+}
+
+void window::apply_visibility(window_visibility mode)
+{
+    runtime_service().require_owner_thread();
+    auto* native = ctx_.window;
+    if (mode == window_visibility::hidden)
+    {
+        gfx::window_show(ctx_, false);
+        refresh_visibility();
+        return;
+    }
+
     gfx::window_show(ctx_, true);
+    const auto state = SDL_GetWindowFlags(native);
+    if (mode == window_visibility::full_screen)
+    {
+        if (state & SDL_WINDOW_MINIMIZED)
+        {
+            SDL_RestoreWindow(native);
+        }
+        SDL_SetWindowFullscreen(native, true);
+    }
+    else if (mode != window_visibility::automatic_visibility)
+    {
+        if (state & SDL_WINDOW_FULLSCREEN)
+        {
+            SDL_SetWindowFullscreen(native, false);
+        }
+        switch (mode)
+        {
+        case window_visibility::minimized:
+            SDL_MinimizeWindow(native);
+            break;
+        case window_visibility::maximized:
+            SDL_MaximizeWindow(native);
+            break;
+        case window_visibility::windowed:
+            SDL_RestoreWindow(native);
+            break;
+        default:
+            break;
+        }
+    }
+    refresh_visibility();
+}
+
+void window::refresh_visibility()
+{
+    const auto state = SDL_GetWindowFlags(ctx_.window);
+    auto mode = window_visibility::windowed;
+    if (state & SDL_WINDOW_HIDDEN)
+    {
+        mode = window_visibility::hidden;
+    }
+    else if (state & SDL_WINDOW_MINIMIZED)
+    {
+        mode = window_visibility::minimized;
+    }
+    else if (state & SDL_WINDOW_FULLSCREEN)
+    {
+        mode = window_visibility::full_screen;
+    }
+    else if (state & SDL_WINDOW_MAXIMIZED)
+    {
+        mode = window_visibility::maximized;
+    }
+    visibility_writer_.publish(mode);
 }
 
 bool window::borderless() const
 {
     runtime_service().require_owner_thread();
     return (SDL_GetWindowFlags(ctx_.window) & SDL_WINDOW_BORDERLESS) != 0;
-}
-
-bool window::set_borderless(bool borderless)
-{
-    runtime_service().require_owner_thread();
-    return SDL_SetWindowBordered(ctx_.window, !borderless) &&
-           this->borderless() == borderless;
 }
 
 bool window::set_system_move_hit_test(std::function<bool(point)> hit_test)
@@ -389,8 +564,20 @@ void window::handle_sdl_event(const gfx::event& ev)
             cancel_pointer_sequence();
         }
         break;
-    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+    case SDL_EVENT_WINDOW_SHOWN:
+    case SDL_EVENT_WINDOW_HIDDEN:
+    case SDL_EVENT_WINDOW_MINIMIZED:
+    case SDL_EVENT_WINDOW_MAXIMIZED:
     case SDL_EVENT_WINDOW_RESTORED:
+    case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+    case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+        if (ctx_.id == ev.window.windowID)
+        {
+            request_update();
+            refresh_visibility();
+        }
+        break;
+    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
         if (ctx_.id == ev.window.windowID)
         {
             request_update();

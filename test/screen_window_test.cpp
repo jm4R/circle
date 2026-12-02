@@ -3,10 +3,12 @@
 #include <circle/render_target.hpp>
 #include <circle/window.hpp>
 
+#include "../src/private/gfx.hpp"
 #include "../src/private/window_services.hpp"
 
 #include <cstdlib>
 #include <stdexcept>
+#include <string_view>
 
 namespace {
 
@@ -14,6 +16,19 @@ void require(bool condition, const char* message)
 {
     INFO(message);
     REQUIRE(condition);
+}
+
+SDL_Window* find_native_window(std::string_view title)
+{
+    for (const auto id : circle::gfx::window_ids())
+    {
+        auto* candidate = SDL_GetWindowFromID(id);
+        if (candidate && SDL_GetWindowTitle(candidate) == title)
+        {
+            return candidate;
+        }
+    }
+    return nullptr;
 }
 
 TEST_CASE("Window snapshot preserves pending presentation state")
@@ -75,32 +90,121 @@ TEST_CASE("Window system move reports unsupported dummy hosts")
     }
 }
 
-TEST_CASE("Window supports borderless creation and decoration changes")
+TEST_CASE("Window title follows assignments and bindings")
 {
     circle::application application;
-    circle::window decorated{100, 100};
-    circle::window frameless{100, 100, true};
+    circle::property<std::string> document{"Untitled"};
+    circle::window view{100, 100};
+    REQUIRE(view.title->empty());
 
-    REQUIRE_FALSE(decorated.borderless());
-    REQUIRE(frameless.borderless());
+    view.title = "Circle title test";
+    auto* native = find_native_window(*view.title);
+    REQUIRE(native != nullptr);
+
+    view.title = BIND_EQ(document);
+    REQUIRE(std::string_view{SDL_GetWindowTitle(native)} == "Untitled");
+    document = "Report";
+    REQUIRE(std::string_view{SDL_GetWindowTitle(native)} == "Report");
+    view.title = "";
+    REQUIRE(std::string_view{SDL_GetWindowTitle(native)}.empty());
+    document = "Ignored";
+    REQUIRE(view.title->empty());
+    REQUIRE(std::string_view{SDL_GetWindowTitle(native)}.empty());
+}
+
+TEST_CASE("Window visibility follows requests and native SDL events")
+{
+    using circle::window_visibility;
+    struct test_window : circle::window
+    {
+        using window::handle_sdl_event;
+    };
+
+    circle::application application;
+    circle::property<window_visibility> requested{window_visibility::hidden};
+    test_window view;
+    view.title = "Circle visibility test";
+    auto* native = find_native_window(*view.title);
+    REQUIRE(native != nullptr);
+    REQUIRE(*view.visibility == window_visibility::hidden);
+
+    view.visibility = BIND_EQ(requested);
+    requested = window_visibility::automatic_visibility;
+    REQUIRE(*view.visibility == window_visibility::windowed);
+
+    const auto dispatch = [&] {
+        SDL_SyncWindow(native);
+        SDL_Event event{};
+        while (SDL_PollEvent(&event))
+        {
+            view.handle_sdl_event(event);
+        }
+    };
+
+    REQUIRE(SDL_HideWindow(native));
+    dispatch();
+    REQUIRE(*view.visibility == window_visibility::hidden);
+    requested = window_visibility::windowed;
+    REQUIRE(*view.visibility == window_visibility::windowed);
+
+    if (std::string_view{SDL_GetCurrentVideoDriver()} == "windows")
+    {
+        requested = window_visibility::minimized;
+        dispatch();
+        REQUIRE(*view.visibility == window_visibility::minimized);
+        view.show_normal();
+        dispatch();
+        REQUIRE(*view.visibility == window_visibility::windowed);
+
+        view.show_maximized();
+        dispatch();
+        REQUIRE(*view.visibility == window_visibility::maximized);
+        REQUIRE(SDL_RestoreWindow(native));
+        dispatch();
+        REQUIRE(*view.visibility == window_visibility::windowed);
+
+        view.show_full_screen();
+        dispatch();
+        REQUIRE(*view.visibility == window_visibility::full_screen);
+        view.show_normal();
+        dispatch();
+        REQUIRE(*view.visibility == window_visibility::windowed);
+    }
+
+    view.hide();
+    REQUIRE(*view.visibility == window_visibility::hidden);
+    view.show();
+    REQUIRE(*view.visibility == window_visibility::windowed);
+}
+
+TEST_CASE("Window flags configure creation and report native changes")
+{
+    using circle::window_flags;
+    constexpr auto initial = window_flags::frameless_window_hint |
+                             window_flags::window_stays_on_top_hint |
+                             window_flags::window_does_not_accept_focus |
+                             window_flags::fixed_size;
+    circle::application application;
+    circle::property<window_flags> requested{initial};
+    circle::window view{100, 100, initial};
+    REQUIRE(*view.flags == initial);
+    REQUIRE(view.borderless());
+
+    view.flags = BIND_EQ(requested);
+    requested = initial & ~window_flags::frameless_window_hint;
     const auto* driver = std::getenv("SDL_VIDEODRIVER");
     if (driver && std::string(driver) == "dummy")
     {
-        REQUIRE_FALSE(frameless.set_borderless(false));
-        REQUIRE(frameless.borderless());
-        REQUIRE_FALSE(decorated.set_borderless(true));
-        REQUIRE_FALSE(decorated.borderless());
+        REQUIRE(*view.flags == initial);
     }
     else
     {
-        REQUIRE(frameless.set_borderless(false));
-        REQUIRE_FALSE(frameless.borderless());
-        REQUIRE(decorated.set_borderless(true));
-        REQUIRE(decorated.borderless());
+        REQUIRE(*view.flags == *requested);
     }
-    REQUIRE(frameless.set_borderless(frameless.borderless()));
-    REQUIRE(decorated.set_borderless(decorated.borderless()));
-    REQUIRE(decorated.snapshot());
+
+    requested = initial;
+    REQUIRE(*view.flags == initial);
+    REQUIRE(view.snapshot());
 }
 
 TEST_CASE("System move hit test preserves logical coordinates and normal input")

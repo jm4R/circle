@@ -112,7 +112,8 @@ void set_vsync(window_context& ctx, bool enabled)
     }
 }
 
-void window_init(window_context& ctx, unsigned w, unsigned h, bool borderless)
+void window_init(window_context& ctx, unsigned w, unsigned h,
+                 SDL_WindowFlags options)
 {
     const char* setting = std::getenv("CIRCLE_RENDERER");
     const std::string_view backend = setting ? setting : "auto";
@@ -130,9 +131,8 @@ void window_init(window_context& ctx, unsigned w, unsigned h, bool borderless)
             "Emscripten supports a single Circle window per page");
     }
 #endif
-    const auto flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE |
-                       SDL_WINDOW_HIGH_PIXEL_DENSITY |
-                       (borderless ? SDL_WINDOW_BORDERLESS : 0);
+    const auto flags =
+        SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY | options;
     if (backend != "raster")
     {
         try

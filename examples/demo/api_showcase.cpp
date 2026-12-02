@@ -380,7 +380,7 @@ public:
 
     void restore_borders()
     {
-        host_->set_borderless(false);
+        host_->flags = *host_->flags & ~window_flags::frameless_window_hint;
         borders_->checked = host_->borderless();
     }
 
@@ -928,10 +928,11 @@ private:
             toggle(page, "Borderless window", 0, 390, host_->borderless());
         borders_ = borderless;
         borderless->toggled += [this, borderless]() mutable {
-            if (!host_->set_borderless(*borderless->checked))
-            {
-                borderless->checked = host_->borderless();
-            }
+            constexpr auto flag = window_flags::frameless_window_hint;
+            const auto current = *host_->flags;
+            host_->flags =
+                *borderless->checked ? current | flag : current & ~flag;
+            borderless->checked = host_->borderless();
         };
         window_status_ = caption(page, "Native move support", 0, 434);
         caption(page,

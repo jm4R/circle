@@ -1313,15 +1313,36 @@ and inactive on mobile background transitions, inactive when no window has
 keyboard focus. Entering the background cancels active pointer sequences, and a
 low-memory warning clears `runtime::images()`.
 
-`window{width, height, true}` creates a borderless window.
-borderless() reads its current decoration flag; set_borderless(bool) reports
-whether the backend accepted the change. These are native helpers, not a full
-window-flags API.
+`window::title` is an observable UTF-8 string and defaults to empty. Set it
+before calling `show()` or change it while the window is open:
+
+```cpp
+circle::window view{800, 600};
+view.title = "My application";
+view.show();
+```
+
+`window::visibility` starts at `window_visibility::hidden`. Assign
+`windowed`, `minimized`, `maximized`, or `full_screen`, or call
+`show_normal()`, `show_minimized()`, `show_maximized()`, or
+`show_full_screen()`. Use `hide()` to hide the window. Assigning
+`automatic_visibility` is equivalent to calling `show()`.
+The property reports the state SDL has applied, including changes made
+through system controls. Some backends apply requests asynchronously.
+
+`window::flags` is a writable mask. Combine
+`window_flags::frameless_window_hint`,
+`window_flags::window_stays_on_top_hint`, and
+`window_flags::window_does_not_accept_focus` with `|`.
+`window_flags::fixed_size` is a Circle extension that disables interactive
+resizing. The default `window_flags::window` is a decorated, resizable window.
+Pass the mask to the constructor to set the initial flags. After an assignment,
+the property reflects the flags reported by SDL. Backend support can vary.
 
 For custom title bars, install a draggable-region predicate before input arrives:
 
 ```cpp
-circle::window view{800, 600, true};
+circle::window view{800, 600, circle::window_flags::frameless_window_hint};
 bool supported = view.set_system_move_hit_test([](circle::point p) {
     return p.y >= 0 && p.y < 32 && p.x >= 0 && p.x < 700;
 });
