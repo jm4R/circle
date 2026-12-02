@@ -1039,8 +1039,8 @@ COMPONENT(item, gallery)
                 obj.add_tab("Inputs");
                 obj.add_tab("Feedback");
                 obj.add_tab("Navigation");
-                obj.add_tab("Layouts & events");
-                obj.add_tab("Drag & drop");
+                obj.add_tab("Layouts && events");
+                obj.add_tab("Drag && drop");
                 obj.add_tab("Shadows");
             }
             CHILD(separator, top_separator)

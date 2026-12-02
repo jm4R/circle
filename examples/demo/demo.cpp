@@ -327,13 +327,14 @@ int main(int argc, char** argv)
     auto playlist = list_bg->add<list_view<std::string>>();
     playlist->anchors.fill(list_bg);
     playlist->cell_size = 38;
+    static constexpr color transparent{0, 0, 0, 0};
     playlist->set_delegate<rectangle>([&current_track](
                                           rectangle& r, property<int>&,
                                           property<std::string>& data) {
         r.height = 32;
         r.radius = 6;
         r.color = BIND((current_track, playing), (data, d),
-                       playing == d ? color{0x28455e} : color{0x00000000});
+                       playing == d ? color{0x28455e} : transparent);
 
         auto label = r.add<text>();
         label->x = 12;
