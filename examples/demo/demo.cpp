@@ -3,17 +3,7 @@
 // timers, mouse/keyboard input) - contrast this imperative style with
 // examples/demo-declarative, which builds a comparable scene with the
 // COMPONENT/CHILD declarative DSL instead.
-#include <circle/application.hpp>
-#include <circle/controls/button.hpp>
-#include <circle/list_view.hpp>
-#include <circle/mouse_area.hpp>
-#include <circle/number_animation.hpp>
-#include <circle/reactive/bind.hpp>
-#include <circle/rectangle.hpp>
-#include <circle/text.hpp>
-#include <circle/text_input.hpp>
-#include <circle/timer.hpp>
-#include <circle/window.hpp>
+#include <circle/all.hpp>
 
 #include <algorithm>
 #include <cctype>

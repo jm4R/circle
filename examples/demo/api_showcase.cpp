@@ -1,32 +1,6 @@
 #include "api_showcase.hpp"
 
-#include <circle/behavior.hpp>
-#include <circle/conical_gradient.hpp>
-#include <circle/controls/button.hpp>
-#include <circle/controls/check_box.hpp>
-#include <circle/controls/combo_box.hpp>
-#include <circle/controls/dialog.hpp>
-#include <circle/controls/scroll_indicator.hpp>
-#include <circle/controls/slider.hpp>
-#include <circle/controls/tab_bar.hpp>
-#include <circle/controls/text_field.hpp>
-#include <circle/controls/tool_tip.hpp>
-#include <circle/declarative.hpp>
-#include <circle/drop_shadow.hpp>
-#include <circle/grid_layout.hpp>
-#include <circle/image.hpp>
-#include <circle/list_view.hpp>
-#include <circle/loader.hpp>
-#include <circle/mouse_area.hpp>
-#include <circle/opacity_mask.hpp>
-#include <circle/parallel_animation.hpp>
-#include <circle/property_action.hpp>
-#include <circle/rectangle.hpp>
-#include <circle/runtime.hpp>
-#include <circle/sequential_animation.hpp>
-#include <circle/shader_effect.hpp>
-#include <circle/text.hpp>
-#include <circle/window.hpp>
+#include <circle/all.hpp>
 
 #include <chrono>
 #include <filesystem>

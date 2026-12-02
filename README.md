@@ -19,13 +19,7 @@ the browser through WebAssembly, or inside another framework's window.
 Describe a UI declaratively, much like a QML file:
 
 ```cpp
-#include <circle/application.hpp>
-#include <circle/column_layout.hpp>
-#include <circle/controls/button.hpp>
-#include <circle/controls/label.hpp>
-#include <circle/controls/slider.hpp>
-#include <circle/declarative.hpp>
-#include <circle/window.hpp>
+#include <circle/all.hpp>
 
 #include <cmath>
 #include <string>
@@ -78,12 +72,7 @@ binding, and `SLOT` plays the role of an `onClicked` handler. The [declarative D
 layer over ordinary C++ objects, so the same UI can also be built imperatively:
 
 ```cpp
-#include <circle/application.hpp>
-#include <circle/column_layout.hpp>
-#include <circle/controls/button.hpp>
-#include <circle/controls/label.hpp>
-#include <circle/controls/slider.hpp>
-#include <circle/window.hpp>
+#include <circle/all.hpp>
 
 #include <cmath>
 #include <string>

@@ -1,8 +1,4 @@
-#include <circle/application.hpp>
-#include <circle/rectangle.hpp>
-#include <circle/text.hpp>
-#include <circle/timer.hpp>
-#include <circle/window.hpp>
+#include <circle/all.hpp>
 
 #include <string_view>
 

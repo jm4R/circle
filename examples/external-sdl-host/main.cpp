@@ -1,13 +1,6 @@
 // SDL owns the window, OpenGL context, event loop and presentation.
 // The plugin adapter owns one Circle embedded_view and translates host calls.
-#include <circle/controls/button.hpp>
-#include <circle/controls/text_field.hpp>
-#include <circle/embedded_view.hpp>
-#include <circle/number_animation.hpp>
-#include <circle/rectangle.hpp>
-#include <circle/rectangular_glow.hpp>
-#include <circle/sdl_input_adapter.hpp>
-#include <circle/text.hpp>
+#include <circle/all.hpp>
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>

@@ -3,28 +3,7 @@
 // instead of separate command-line flags. `--snapshot <path>` still renders
 // the default (first) tab offscreen and writes it to a PNG, which
 // docs/user-guide.md describes for comparing GPU and raster output.
-#include <circle/application.hpp>
-#include <circle/behavior.hpp>
-#include <circle/controls/label.hpp>
-#include <circle/controls/scroll_area.hpp>
-#include <circle/controls/tab_bar.hpp>
-#include <circle/controls/text_area.hpp>
-#include <circle/declarative.hpp>
-#include <circle/glow.hpp>
-#include <circle/grid_layout.hpp>
-#include <circle/inner_shadow.hpp>
-#include <circle/mouse_area.hpp>
-#include <circle/multi_effect.hpp>
-#include <circle/radial_gradient.hpp>
-#include <circle/rectangle.hpp>
-#include <circle/rectangular_glow.hpp>
-#include <circle/rectangular_shadow.hpp>
-#include <circle/repeater.hpp>
-#include <circle/row.hpp>
-#include <circle/shader_effect_source.hpp>
-#include <circle/shape.hpp>
-#include <circle/text.hpp>
-#include <circle/window.hpp>
+#include <circle/all.hpp>
 #include <exception>
 #include <include/core/SkData.h>
 #include <include/core/SkImageInfo.h>

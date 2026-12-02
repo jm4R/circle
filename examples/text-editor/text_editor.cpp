@@ -2,21 +2,7 @@
 // text_area in a scroll_area, text_field for the title and search, and the
 // editing API (undo/redo, clipboard, selection, UTF-16 positions).
 
-#include <circle/application.hpp>
-#include <circle/column_layout.hpp>
-#include <circle/controls/button.hpp>
-#include <circle/controls/combo_box.hpp>
-#include <circle/controls/label.hpp>
-#include <circle/controls/scroll_area.hpp>
-#include <circle/controls/separator.hpp>
-#include <circle/controls/switch_control.hpp>
-#include <circle/controls/text_area.hpp>
-#include <circle/controls/text_field.hpp>
-#include <circle/declarative.hpp>
-#include <circle/reactive/bind.hpp>
-#include <circle/row_layout.hpp>
-#include <circle/utils/utf8.hpp>
-#include <circle/window.hpp>
+#include <circle/all.hpp>
 
 #include <algorithm>
 #include <cstring>

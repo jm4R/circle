@@ -2,16 +2,7 @@
 // Each face is a plain item whose visibility is bound to the die's current
 // value, so "rolling" is just cycling that value while a face flips to
 // match - the same mechanism that would drive any state-dependent view.
-#include <circle/application.hpp>
-#include <circle/declarative.hpp>
-#include <circle/mouse_area.hpp>
-#include <circle/number_animation.hpp>
-#include <circle/reactive/bind.hpp>
-#include <circle/rectangle.hpp>
-#include <circle/row.hpp>
-#include <circle/text.hpp>
-#include <circle/timer.hpp>
-#include <circle/window.hpp>
+#include <circle/all.hpp>
 
 #include <cstdlib>
 #include <ctime>

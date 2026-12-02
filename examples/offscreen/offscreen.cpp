@@ -1,13 +1,7 @@
 // Renders a controls scene into a CPU framebuffer without opening a window
 // and writes it as a binary PPM image: circle-offscreen [output.ppm]
 
-#include <circle/runtime.hpp>
-#include <circle/column.hpp>
-#include <circle/controls/button.hpp>
-#include <circle/controls/check_box.hpp>
-#include <circle/controls/slider.hpp>
-#include <circle/render_target.hpp>
-#include <circle/scene.hpp>
+#include <circle/all.hpp>
 
 #include <cstdint>
 #include <fstream>
