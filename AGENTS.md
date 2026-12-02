@@ -24,7 +24,7 @@ Skia is not fetched automatically and must be built once:
 ```
 
 This is a real Skia build (clones Skia into `third_party/skia`); it takes a while the first
-time. `SKIA_VERSION`, `BUILD_TYPE`, `NUM_JOBS` env vars override its defaults. Build types are
+time. It runs the host's script from `scripts/skia/` (or the one named by `SKIA_TARGET`). `SKIA_VERSION`, `BUILD_TYPE`, `NUM_JOBS` env vars override its defaults. Build types are
 installed side by side into one prefix (Release in `lib/`, Debug in `debug/lib/`); a Debug
 Circle build uses Debug Skia when it is installed and Release Skia otherwise, except on MSVC,
 which needs `BUILD_TYPE=Debug` for Debug presets.

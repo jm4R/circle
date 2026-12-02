@@ -17,8 +17,8 @@ This roadmap records dependency order, not a list of wholly unimplemented
 features. Qt Quick compatibility updates include text naming/alignment/fitting,
 button and MouseArea gestures, popup close/dim and numeric transitions, standard
 dialog buttons, GridLayout, attached tooltips/scroll indicators and native SkSL
-and compatibility effects. Window borderless and SDL draggable-region APIs are
-also available. See the [QML coverage inventory](qml-guide.md#coverage-inventory) for member-level
+and compatibility effects. Window title, visibility and flags plus SDL
+draggable-region APIs are also available. See the [QML coverage inventory](qml-guide.md#coverage-inventory) for member-level
 compatibility and the [user guide](user-guide.md) for supported native APIs.
 
 
@@ -45,8 +45,8 @@ native Component/Loader factories, StackView core lifecycle, attached ToolTip
 and ScrollIndicator, numeric Behavior, sequential/parallel groups and typed
 PropertyAction, Popup/ListView numeric transitions, Dialog standard buttons,
 native SkSL ShaderEffect, ToolButton/ToolBar/ToolSeparator, MenuBar/MenuBarItem,
-Drawer, ConicalGradient/DropShadow/OpacityMask, borderless
-windows and SDL draggable-region hit tests. Their subsets are documented, not
+Drawer, ConicalGradient/DropShadow/OpacityMask, window title/visibility/flags
+and SDL draggable-region hit tests. Their subsets are documented, not
 claims of complete Qt coverage.
 
 ### Completed API and integration updates
@@ -64,8 +64,10 @@ claims of complete Qt coverage.
   MouseArea has gesture payloads and drag. Popup has close policies, dim and numeric
   enter/exit transitions; Dialog has standard buttons, results, replacement parts
   and DialogButtonBox. ListView has native add_transition/displaced transitions.
-- **Window integration:** borderless creation/decoration changes, native
-  system-move requests and SDL draggable-region hit tests are available. Wayland
+- **Window integration:** `title`, `visibility` with the Qt show/hide methods,
+  `flags` (frameless, stays-on-top, does-not-accept-focus and the native
+  `fixed_size`), native system-move requests and SDL draggable-region hit tests
+  are available. Wayland
   uses the hit-test path; direct start_system_move() remains unsupported there.
 - **Embedded rendering:** embedded_view is the facade for frame-driven native
   OpenGL/OpenGL ES hosts. Views isolate runtimes, timers, animations, mutable fonts
@@ -102,8 +104,7 @@ See [external integration](external-framework-integration.md) for the full contr
   is deferred owner-thread polish, not background incubation or QML loading.
 
 For usage, see the [user guide](user-guide.md); for detailed compatibility, see
-the [QML guide](qml-guide.md). Past verification is preserved in the
-[implementation journal](history/qml-port-api-work.md).
+the [QML guide](qml-guide.md).
 
 ### Deliberate policy and temporary substitutes
 
@@ -171,8 +172,11 @@ The phases below give dependency order and exit criteria, not promised dates.
 
 1. **CI configured:** `.github/workflows/build.yml` builds with GCC and Clang,
    runs the raster headless suite, GPU/plugin integration under Xvfb/Mesa, and
-   both WebAssembly smoke paths. Runner execution remains to be verified; Mesa
-   coverage does not establish physical-GPU or non-Linux platform coverage.
+   both WebAssembly smoke paths on hosted Ubuntu runners.
+   `.github/workflows/platform-builds.yml` builds Circle with its examples and
+   runs the raster suite on Windows (MSVC) and macOS in Release, and cross-builds
+   Android/arm64. Mesa coverage does not establish physical-GPU coverage, and GPU
+   integration is not run on Windows or macOS.
 2. **Sanitizer jobs configured:** native raster CI has separate AddressSanitizer
    and UndefinedBehaviorSanitizer jobs, including shared-library link flags and
    fail-fast runtime options. Repeated subtree ownership/polish and runtime
@@ -190,7 +194,8 @@ The phases below give dependency order and exit criteria, not promised dates.
    objects feed the shared library and a non-installed internal-test archive.
    Linux links against a reviewed ABI owner allowlist and audits exported symbols
    after linking; a public-only consumer and real plugins verify the shared path.
-   PE/Mach-O export inspection still requires native Windows/macOS validation.
+   Windows and macOS CI link the public consumer and plugins against the shared
+   library, but no PE/Mach-O export audit equivalent to the ELF allowlist exists.
 4. **Implemented:** optional native `perf` Release preset measures six cases:
    scene hit-test traversal, layout/polish, 64 KiB text layout, 1 MiB editing,
    PNG decode and raster layer/effect rendering. JSON reports include median/p95
@@ -199,7 +204,7 @@ The phases below give dependency order and exit criteria, not promised dates.
    See [workloads and initial measurements](../benchmarks/README.md).
 5. Documentation is now split into user guide, contributor architecture, QML
    migration/coverage and this roadmap. Keep those contracts synchronized with
-   implementation and tests; keep past implementation journals in history.
+   implementation and tests.
 
 Exit criterion: every supported platform configuration has a repeatable build
 and smoke path, sanitizer failures block changes, exported ABI is intentional,
@@ -217,10 +222,11 @@ Latest local validation of the foundation changes (GCC 14.3.0 on Linux):
 | WebAssembly Debug | Build passed; WebGL/SwiftShader and raster browser smoke tests both passed in temporary Chromium. |
 | Performance Release | All six p95 investigation budgets passed. |
 
-Hosted GitHub Actions runs and native Windows/macOS export inspection remain
-unverified. Local Chromium used a temporary no-sandbox wrapper because this
-container does not provide the browser sandbox; the hosted workflow keeps the
-standard browser configuration. The temporary browser is not a repository asset.
+Native Windows/macOS export inspection remains unverified. Local Chromium used a
+temporary no-sandbox wrapper because this container does not provide the browser
+sandbox; the hosted workflow keeps Chromium's sandbox and instead lifts Ubuntu's
+AppArmor restriction on unprivileged user namespaces. The temporary browser is
+not a repository asset.
 
 ## Phase 1 — Stabilize reactive and focus contracts
 
@@ -408,10 +414,10 @@ international text, non-blocking resources or stable public contracts.
 
 Start with Phase 0 and the first three items of Phase 1:
 
-1. CI plus sanitizer configurations are present; verify hosted runs and enable
-   required checks, then extend lifetime stress coverage.
+1. CI plus sanitizer configurations run on hosted runners; enable required
+   checks, then extend lifetime stress coverage.
 2. Explicit export annotations and Linux ABI owner auditing are implemented;
-   validate PE/Mach-O exports on native Windows/macOS runners.
+   add PE/Mach-O export audits to the Windows/macOS jobs.
 3. `read_only_property<T>` and derived-state migrations are implemented.
 4. Requested versus active focus and Tab/Shift+Tab traversal are implemented.
 

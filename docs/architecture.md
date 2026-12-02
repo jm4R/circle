@@ -4,7 +4,6 @@ This document is for contributors changing the library. For application-facing
 construction and API usage, read the [user guide](user-guide.md). Compatibility
 rules and porting examples live in the [QML guide](qml-guide.md); missing features
 and unresolved decisions have one current home in [Roadmap](roadmap.md).
-Old implementation plans in [history](history/README.md) are not API contracts.
 
 ## Contents
 
@@ -937,9 +936,18 @@ GPU tests require Mesa/GL/EGL and X11 development/runtime packages.
 
 The browser job builds the pinned Skia Emscripten toolchain, configures
 `wasm-debug`, and runs both WebGL/SwiftShader and raster smoke tests in Chromium.
-An empty browser test set fails CI. Skia caches are invalidated by changes to
-its build script or patches. Failed jobs retain CTest logs as artifacts.
-Windows, macOS and physical-driver recovery still require separate validation.
+An empty browser test set fails CI. Ubuntu 24.04 restricts unprivileged user
+namespaces through AppArmor, so the job lifts that restriction before the tests
+instead of disabling Chromium's sandbox. Skia caches are invalidated by changes
+to its build scripts or patches. Failed jobs retain CTest logs as artifacts.
+
+[Platform builds](../.github/workflows/platform-builds.yml) runs on pushes and
+pull requests that touch build inputs. It builds Release Skia and Circle with
+examples on Windows (MSVC) and macOS runners and runs the raster suite there,
+and cross-builds the Android/arm64 library. Each Skia install is cached as soon
+as it is built, so a failing Circle build does not discard it. GPU integration
+on Windows and macOS and physical-driver recovery still require separate
+validation.
 
 ### Lifetime stress coverage
 
@@ -992,8 +1000,9 @@ signatures or object layouts across releases or toolchains.
 
 Reproduce the ELF audit with
 `python3 scripts/audit_symbols.py build/ci-gcc/src/libcircle-core.so`.
-Windows and macOS use the source annotations but need platform-native export
-inspection in their build validation; the ELF audit does not validate PE/Mach-O.
+Windows and macOS CI build and link the shared library, its public consumer and
+plugins with the source annotations, but there is no platform-native export
+audit; the ELF audit does not validate PE/Mach-O.
 
 Export-boundary verification passed locally with GCC 14: 399 headless tests,
 208 assertions in eight GPU integration cases, the dynamic-plugin reload test,

@@ -18,7 +18,6 @@ The Modern C++ 2D UI renderer
 - [Missing features and roadmap](docs/roadmap.md)
 - [Interactive API showcase in the demo](examples/demo/README.md)
 - [Integrating Circle with an external framework](docs/external-framework-integration.md)
-- [Historical implementation plans](docs/history/README.md)
 
 ## Rendering Backend
 

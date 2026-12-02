@@ -83,7 +83,8 @@ popup and ListView instances, not a state/PropertyChanges system.
 PasswordField, the generic Separator and floating-point DoubleSpinBox are native
 extensions rather than Qt Quick Controls types. Positioned tooltip helpers,
 TabBar.activated(index) and MenuItem.shortcut are provisional
-helpers. Native borderless/system-move helpers do not implement Window.flags.
+helpers. `window_flags::fixed_size` is a native extension without a Qt flag;
+system-move requests and SDL draggable-region hit tests are native helpers.
 
 Do not remove useful provisional APIs before their replacements exist.
 Remaining foundational decisions are tracked in
@@ -263,7 +264,7 @@ strings remain English until a library localization mechanism exists.
 
 | QML type | Circle equivalent | Status and important gap |
 |---|---|---|
-| Window | `window` | **partial**: rendering, dimensions, focus, DPR, themes and native system-move requests exist. Borderless creation/change and SDL draggable-region hit-tests are native extensions; Wayland uses the latter, not direct `start_system_move`. Visibility/state/screen selection and Qt's full flags API remain smaller. |
+| Window | `window` | **partial**: rendering, dimensions, focus, DPR, themes, `title`, `visibility` with `show`/`hide`/`show_minimized`/`show_maximized`/`show_normal`/`show_full_screen`, and `flags` (frameless, stays-on-top, does-not-accept-focus, plus the native `fixed_size`) exist. Native system-move requests and SDL draggable-region hit-tests are extensions; Wayland uses the latter, not direct `start_system_move`. Screen selection and the rest of Qt's flags remain missing. |
 | Screen | `window::screen` / `screen` | **partial**: observable per-window geometry, usable/virtual desktop, name, orientation and scale exist; hardware identity and physical DPI are unavailable from portable SDL3. |
 
 ### Effects and shapes
