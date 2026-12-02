@@ -1,3 +1,4 @@
+#include <circle/all.hpp>
 #include <circle/controls/button.hpp>
 #include <circle/controls/dialog.hpp>
 #include <circle/controls/double_spin_box.hpp>

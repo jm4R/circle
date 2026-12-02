@@ -416,7 +416,9 @@ belong to the enclosing row, not the invisible repeater itself. See the
 ## Component catalogue
 
 Include `circle/<type>.hpp`, or `circle/controls/<type>.hpp` for GUI controls;
-templates/value types may share their owner's header. This is the native API catalogue; the
+templates/value types may share their owner's header. `circle/controls.hpp`
+includes every GUI control, and `circle/all.hpp` includes the whole public API,
+the declarative macros and `BIND`; the examples use the latter. This is the native API catalogue; the
 [QML coverage table](qml-guide.md#coverage-inventory) separately identifies
 partial compatibility.
 
