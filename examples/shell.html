@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Circle</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #16181d;
+  }
+  /* A CSS-sized canvas makes SDL follow the page size (resizable windows). */
+  #canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    outline: none;
+  }
+  #status[hidden] {
+    display: none;
+  }
+  #status {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: 14px system-ui, sans-serif;
+    color: #9aa3ad;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+<div id="status">Loading…</div>
+<script>
+  var statusElement = document.getElementById('status');
+  var Module = {
+    canvas: document.getElementById('canvas'),
+    onRuntimeInitialized: function () {
+      statusElement.hidden = true;
+      Module.canvas.focus();
+    },
+    onAbort: function (what) {
+      statusElement.textContent = 'Error: ' + what;
+      statusElement.hidden = false;
+    },
+  };
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>

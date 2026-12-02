@@ -1,3 +1,5 @@
+#include "sk_color_pixel.hpp"
+
 #include <circle/item.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/row.hpp>
@@ -115,7 +117,7 @@ SkColor render_pixel(item& root, int x, int y)
     root.render(ctx);
 
     SkColor pixel{};
-    const auto info = SkImageInfo::MakeN32Premul(1, 1);
+    const auto info = sk_color_pixel_info();
     REQUIRE(surface->readPixels(info, &pixel, sizeof(pixel), x, y));
     return pixel;
 }
@@ -313,9 +315,145 @@ TEST_CASE("a child measured during polish is accounted for in the same pass")
     r->add(a);
 
     // polish_tree() polishes a before r, so the size a discovers about itself
-    // (as text and text_edit do) is already visible to the row.
+    // (as text and text_input do) is already visible to the row.
     r->polish_tree();
     REQUIRE(a->width == 50);
     REQUIRE(r->width == 50);
     REQUIRE(r->height == 12);
+}
+
+TEST_CASE("a subclass can detach an externally owned child")
+{
+    class detachable_item : public item
+    {
+    public:
+        using item::detach_child;
+    };
+
+    auto parent = make_ptr<detachable_item>();
+    auto child = make_ptr<item>();
+    parent->add(child);
+    int changes = 0;
+    parent->children_changed.connect([&] { ++changes; });
+
+    REQUIRE(parent->detach_child(child));
+    REQUIRE(parent->children().empty());
+    REQUIRE(child);
+    REQUIRE_FALSE(child->parent);
+    REQUIRE(changes == 1);
+    REQUIRE_FALSE(parent->detach_child(child));
+}
+
+TEST_CASE("a subclass cannot detach a child owned by the base item")
+{
+    class detachable_item : public item
+    {
+    public:
+        using item::detach_child;
+    };
+
+    auto parent = make_ptr<detachable_item>();
+    auto child = parent->add<item>();
+
+    REQUIRE_FALSE(parent->detach_child(child));
+    REQUIRE(child->parent == parent.get());
+}
+
+TEST_CASE("insert indexes skip children destroyed by their external owner")
+{
+    auto parent = make_ptr<item>();
+    auto destroyed = make_ptr<item>();
+    auto first = make_ptr<item>();
+    auto second = make_ptr<item>();
+    parent->add(destroyed);
+    parent->add(first);
+    parent->add(second);
+    destroyed.reset();
+
+    auto inserted = make_ptr<item>();
+    parent->insert(inserted, 1);
+    auto after = make_ptr<item>();
+    parent->insert_after(first, after);
+
+    std::vector<const item*> live;
+    for (const auto& child : parent->children())
+    {
+        if (child)
+        {
+            live.push_back(child.get());
+        }
+    }
+    REQUIRE(live == std::vector<const item*>{first.get(), after.get(),
+                                             inserted.get(), second.get()});
+}
+
+TEST_CASE("map_to_window and map_to_local are inverse through transforms")
+{
+    auto root = make_ptr<item>();
+    root->x = 10;
+    root->y = 20;
+
+    auto parent = make_ptr<item>();
+    parent->x = 5;
+    parent->y = 6;
+    parent->scale = 2.0f;
+    parent->transform_origin = item::top_left;
+    root->add(parent);
+
+    auto child = make_ptr<item>();
+    child->x = 7;
+    child->y = 8;
+    parent->add(child);
+
+    const auto window_point = child->map_to_window(1, 2);
+    REQUIRE(window_point.first == Approx(31.0f));
+    REQUIRE(window_point.second == Approx(46.0f));
+
+    const auto local_point = child->map_to_local(window_point.first,
+                                                  window_point.second);
+    REQUIRE(local_point.first == Approx(1.0f));
+    REQUIRE(local_point.second == Approx(2.0f));
+}
+
+namespace {
+
+struct owner_aware_attachment : attached_object
+{
+    explicit owner_aware_attachment(item& owner) : owner{&owner} {}
+    ~owner_aware_attachment() override
+    {
+        if (seen_width)
+        {
+            *seen_width = *owner->width;
+        }
+    }
+
+    item* owner;
+    unit* seen_width{};
+};
+
+struct plain_attachment : attached_object
+{
+    int value{};
+};
+
+} // namespace
+
+TEST_CASE("item::attached creates one object per type on first use")
+{
+    unit seen_width = -1;
+    {
+        auto owner = make_ptr<item>();
+        owner->width = 42;
+
+        auto& aware = owner->attached<owner_aware_attachment>();
+        REQUIRE(aware.owner == owner.get());
+        REQUIRE(&owner->attached<owner_aware_attachment>() == &aware);
+        aware.seen_width = &seen_width;
+
+        auto& plain = owner->attached<plain_attachment>();
+        plain.value = 7;
+        REQUIRE(owner->attached<plain_attachment>().value == 7);
+    }
+    REQUIRE(seen_width == 42);
 }

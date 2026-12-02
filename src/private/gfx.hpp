@@ -6,6 +6,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace circle::gfx {
 
@@ -15,19 +17,24 @@ struct size
 };
 
 // base
-void init_engine();
-void destroy_engine() noexcept;
+void init_engine(bool initialize_sdl);
+void destroy_engine(bool quit_sdl) noexcept;
 
 // events
 void event_wait(event& ev);
+bool event_wait_timeout(event& ev, int timeout_ms);
 bool event_poll(event& ev); // returns true if event was available
-void event_push(event ev);
+bool event_push(event ev);
+std::vector<std::uint32_t> window_ids();
 
 void set_vsync(window_context& ctx, bool enabled);
 
 // window
-void window_init(window_context& ctx, unsigned w, unsigned h);
+void window_init(window_context& ctx, unsigned w, unsigned h,
+                 SDL_WindowFlags options = SDL_WINDOW_RESIZABLE);
 void window_resize(window_context& ctx, unsigned w, unsigned h);
+bool window_sync(window_context& ctx);
+bool window_size_in_pixels(window_context& ctx, int& width, int& height);
 bool begin_frame(window_context& ctx);
 std::string renderer_name(const window_context& ctx);
 bool hardware_accelerated(const window_context& ctx);
@@ -51,5 +58,9 @@ using timer_clb = std::uint32_t (*)(void* param, SDL_TimerID id,
                                     std::uint32_t msec);
 SDL_TimerID start_timer(std::uint32_t msec, timer_clb clb, void* param);
 bool stop_timer(SDL_TimerID id);
+#ifdef __EMSCRIPTEN__
+// Pending browser timeouts would fire into an exited runtime.
+void stop_all_timers();
+#endif
 
 } // namespace circle::gfx

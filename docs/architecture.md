@@ -1,1175 +1,1063 @@
-# Circle — Architecture
+# Circle architecture
 
-## 1. Reactive System (`reactive-cpp`)
+This document is for contributors changing the library. For application-facing
+construction and API usage, read the [user guide](user-guide.md). Compatibility
+rules and porting examples live in the [QML guide](qml-guide.md); missing features
+and unresolved decisions have one current home in [Roadmap](roadmap.md).
 
-Circle is built on an external dependency `reactive-cpp` which provides the
-reactive primitives used throughout the entire codebase.
+## Contents
 
-### `property<T>`
+- [Subsystem boundaries](#subsystem-boundaries)
+- [Reactive core](#reactive-core)
+- [Tree lifecycle](#object-ownership-and-tree-lifecycle)
+- [Polish and layout](#deferred-polish-and-layout)
+- [Runtime and scheduling](#runtime-and-scheduling)
+- [Scene frame algorithm](#scene-frame-algorithm)
+- [Rendering hooks](#rendering-hooks-and-transforms)
+- [Layer/effect caches](#layers-and-effect-caches)
+- [Backends and GPU devices](#backends-devices-and-dpr)
+- [Input](#input-routing)
+- [Accessibility](#accessibility-semantics)
+- [Text](#text-implementation)
+- [Animation and publication ownership](#animation-behavior-and-transitions)
+- [DSL implementation](#declarative-macro-implementation)
+- [Control composition](#themes-and-composed-controls)
+- [Contributor workflow](#contributor-workflow-and-source-map)
 
-An observable value container. Notifies observers when the value changes.
+## Subsystem boundaries
 
-```cpp
-property<int> x{42};
-x.value_changed().connect([](auto& p) { std::cout << *p; });
-x = 100; // fires value_changed
+```text
+runtime                         platform-neutral clock and per-graph services
+ └─ application                 SDL initialization, events and scheduler
+
+scene                           tree, focus, input, polish, invalidation
+ └─ window                      SDL native window and presentation target
+
+scene → render_target           one frame algorithm, different destinations
+          ├─ raster_target      owned/borrowed CPU pixels
+          ├─ texture_target     Circle-owned GPU surface
+          └─ external_opengl_target   host-owned native GL/GLES FBO
+
+scene private root
+ ├─ content_item                application tree
+ └─ overlay                     popups; drawn last, hit-tested first
 ```
 
-Key properties:
-- `operator*()` / `operator const T&()` — read value
-- `operator=(value)` — write value, fires `value_changing` then `value_changed` (only if value actually changed)
-- `assign(value_provider_ptr<T>)` — bind to a computed expression
-- `detach()` — break binding, revert to plain value
-- Signals: `value_changed`, `value_changing`, `before_destroyed`, `moved`
+Application does not own its windows; Scene does not require an SDL window.
+Core items and controls use item::scene() for host services. item::window()
+is a convenience query returning null for offscreen, unattached and externally
+hosted trees. Do not gate scene behavior on window() being non-null.
 
-Properties are **non-copyable by default** when `CIRCLE_PROPERTY_NONCOPYABLE`
-is defined. Currently they are copyable (copies the current value, not the
-binding).
+EmbeddedView composes the same runtime/scene/target machinery. It is a facade,
+not another renderer or object model. Its public integration contract, input
+payloads, GL-state policies and shutdown examples live in the
+[external integration guide](external-framework-integration.md).
 
-### `ptr<T>` and `tracking_ptr<T>`
+## Reactive core
 
-A two-pointer ownership model analogous to `shared_ptr`/`weak_ptr`, but with
-**signal-based invalidation** instead of reference counting.
+The external header-only reactive-cpp dependency supplies `property<T>`,
+`ptr<T>`/`tracking_ptr<T>`, signals and binding providers. Circle objects are
+noncopyable and nonmovable; property movement is a separate dependency feature.
 
-| Type | Owns | Nullifies on destroy | Use case |
-|------|------|----------------------|----------|
-| `ptr<T>` | yes | — | owning handle (parent holds children) |
-| `tracking_ptr<T>` | no | yes (auto-nullifies) | safe non-owning reference |
+### Read-only property views
 
-```cpp
-ptr<item> owned = make_ptr<item>();       // owns
-tracking_ptr<item> ref = owned;           // tracks, does not own
-owned = nullptr;                          // fires before_destroyed
-assert(!ref);                             // ref is now null
+`read_only_property<T>` is a pointer-sized, allocation-free view constructed
+from an lvalue `const property<T>&`. The owner keeps the writer private or
+protected. It cannot assign values, rebind itself or convert back to a writable
+property, and temporary writers are rejected. The constructor only stores an
+address, preserving member initialization order for views declared before their
+private writers. Views do not track lifetime or relocation when read directly;
+Circle objects remain nonmovable and normal reference lifetime rules apply.
+
+Notification proxies connect directly to the original signal rather than
+re-emitting, preserving the two-phase notification order. They pass a temporary
+const view of the actual notifying writer to callbacks. This also permits a
+subscription to outlive the original view object without capturing its address.
+`is_any_signal` and `detail::deref_impl` adaptations integrate with reactive-cpp's
+observer and binding protocol; binding captures use its existing `property_ref`
+movement/lifetime behavior. Keep these extension tests when updating reactive-cpp.
+
+Immediate `connect()` tracks destruction and movement while the initial callback
+runs, then subscribes only if the writer survived. It does not dereference the
+original view after that callback. Ordinary signal subscriptions and bindings
+still use explicit/scoped connection ownership. `item::redraw_on` accepts both
+writable properties and the restricted views through their notification API.
+Image dimensions, MouseArea state and control derived state are now published
+through private/protected writers; Slider and ScrollBar retain explicit writable
+`pressed` aliases because Qt specifies that mutability.
+
+### Notification and binding protocol
+
+Assignment stores the value before value_changing. That first notification phase
+propagates binding values; value_changed is the observer phase after propagation.
+Both see the new value. Moving value_changing before the write makes dependent
+bindings read stale data and violates glitch-avoidance tests. It is not a
+cancellable pre-write notification.
+
+Ordinary value assignment removes a provider even when the visible value does
+not change. Copying a property copies only its current value. The optional
+CIRCLE_PROPERTY_NONCOPYABLE switch disables property copying; this is not the
+default. There is no general binding introspection or cycle detector:
+propagation is synchronous recursion, so a cycle whose values stop changing
+(for example two `BIND_EQ` mirrors) settles, while a cycle that keeps producing
+new values recurses until the stack overflows. Break such cycles explicitly.
+
+Font is an aggregate of reactive members with a manually forwarded aggregate
+signal, not `property<font>`. Bind individual members. Do not assume property
+macros accept every object with a value_changed signal.
+
+Plain connection is an explicit-disconnect handle, not RAII. Scoped_connection
+disconnects on destruction. Signal emission keeps its callback container alive;
+if the signal is destroyed, remaining slots are disconnected. Disconnect/remove
+callbacks before the state they capture is torn down.
+
+### Interception and publication
+
+Behavior requires property::intercept, not an observer that rewrites the
+property after publication. One controller receives `change_request<T>`& and may
+defer() the requested write. Its value reference is valid only inside the
+callback; copy asynchronous goals.
+
+Interceptor_handle<T> exposes current(), publish(), valid() and reset().
+Publish bypasses interception without removing the provider. Copies share one
+revocable registration; merely destroying one handle does not revoke it.
+Behavior explicitly resets it. Empty callbacks are rejected.
+
+Revocation during callbacks makes the registration inactive immediately but
+defers callback destruction until nested invocations unwind, including exceptions.
+Nested requests supersede pending outer requests. Stack-only publication guards
+are invalidated by destruction/movement; the registration protects unwinding,
+not the lifetime of the property's owner.
+
+Property::assign reports whether publication was synchronous. Ordinary scalar
+construction/writes allocate nothing internally; interception allocates when
+installed. Bindings, user callbacks and allocations made by T are separate.
+Preserve dependency memory tests when changing property layout or callbacks;
+do not silently expand every ordinary property to optimize a rare feature.
+
+## Object ownership and tree lifecycle
+
+Ptr is unique ownership plus destruction notification, not shared ownership.
+Same-type ptr move assignment must reset the old owner before moving the
+replacement, so tracking invalidation and scene detachment happen before object
+destruction; self-move assignments are preserved. The reactive-cpp revision
+pinned in CMakeLists.txt provides this, and ptr_lifetime_test.cpp covers scalar
+observers and visual-tree cleanup.
+Tracking_ptr connects to the owning pointer's invalidation channel. Create
+tracked objects with make_ptr; obtaining a tracking pointer from an unowned
+stack object is not a general supported lifetime mechanism.
+
+Item keeps non-owning visual children and separate owning storage.
+`add<T>()` owns created items in owning_items_; add(existing reference) attaches
+without taking ownership. Non-item `add<T>()` uses owning_objects_, constructing
+T(item&) when possible or T() otherwise. They do not appear in children().
+
+Reparenting a tree-owned item transfers its owning slot and invalidates both
+ancestor chains. Protected detach_child() is for children separately owned by
+a subclass; it refuses children stored in the base `add<T>()` owning storage.
+Children() can temporarily contain null slots until compaction.
+
+Permanent item destruction silently removes that item's own pointer grab and hover entries;
+transient unavailability or scene changes cancel the living item's input state.
+Containment publication checks tracking lifetime and pointer generation after
+notifications and entered/exited handlers. An accepted press is committed before
+its payload handler, so removal inside that handler cannot fall through as a new
+press on an underlying item; explicit rejection still propagates.
+
+Item emits children_changed, child_geometry_changed and
+child_visibility_changed without interpreting them. Layout policy does not
+belong in Item. Subscribers must disconnect observations when a child leaves;
+GridLayout removal is a regression-sensitive example.
+
+Before_destroyed is emitted while the dying child may still be non-null in the
+parent's list. Do not synchronously measure/re-anchor that list. Tracking_ptr
+movement re-registers handlers, so vector growth can change notification order.
+Queue deferred work instead of depending on arbitrary subscription ordering.
+Anchors' back-reference is deliberately connected first in the Item constructor
+so later destruction callbacks see the dying owner's anchors neutralized.
+
+### Scene association and focus
+
+Item::scene() resolves through the parent chain to scene_content_item.
+Moving/detaching a subtree clears the old scene's active focus, hover, item grabs,
+pointer-handler grabs and queued-work association. Do not cache a scene pointer
+across reparenting.
+
+Focus follows the Qt Quick two-level model. `focus` is a writable request that
+is exclusive inside the enclosing focus scope: the nearest ancestor marked with
+`set_focus_scope(true)` (FocusScope, Popup) or, failing that, the top-level item
+of the tree. The scene root is therefore the single implicit scope shared by
+content and overlay, and a detached tree's top item scopes its own requests.
+Each scope records its request in `scoped_focus_item()`.
+
+`active_focus` is a read-only view written only by `scene::set_active_focus()`.
+It is true for the item receiving keys and every real focus scope between it
+and the root. A request becomes active only when its scope already receives
+input; giving a scope active focus forwards it to the deepest recorded request.
+`force_active_focus()` requests focus in the item and every enclosing scope.
+Clearing the active request, hiding/disabling an ancestor, or detaching or
+destroying the subtree moves active focus to the nearest active enclosing focus
+scope (or clears it) while preserving requested `focus` flags.
+
+Inserting a subtree applies Qt's adoption rule: its top-level request (the item
+itself, or the request recorded by its former top item) becomes the new scope's
+request unless that scope already has one, in which case the incoming request is
+cleared. If the scope receives input, the adopted item gains active focus.
+Controls and editors observe `active_focus`, not `focus`, for key handling,
+focus visuals and input-method sessions.
+
+Keys go to the active item and then its ancestors. An unaccepted Tab press
+(without Alt/Meta) calls `scene::move_focus()`, which uses
+`next_item_in_focus_chain()`: a pre-order walk of visible, enabled items in
+`children()` order, pruned at other tab fences and wrapping inside the nearest
+tab fence containing the start (Popup sets `set_tab_fence(true)`) or the root.
+Mnemonics are a scene key stage between application shortcuts and the focus
+chain: Alt+letter/digit (without Ctrl/Meta) matches `item::mnemonic_key()` in a
+pre-order walk of the tab fence containing active focus (or the root), pruned at
+other fences and invisible/disabled subtrees. One match calls
+`activate_mnemonic()`; several cycle focus. AbstractButton parses `&` markup
+into `label_text()` plus an underline range used by the paint helpers.
+Re-requesting focus on the active item updates its reason unless the reason is
+`other`, so `visual_focus` follows the latest keyboard or pointer interaction.
+
+Composite controls that should be one tab stop make themselves a focus scope
+and keep an internal `focus` request (SpinBox forwards to its editor).
+
+Attached<T>() creates one attached_object per type and item, passing item& when
+supported. Attached objects are destroyed before Item's members. Layout() is
+older, separately lazy metadata; do not pretend the two storage mechanisms are
+identical.
+
+## Deferred polish and layout
+
+Set_polish_needed() schedules only the owning scene's worklist. Detached trees
+keep local flags. Ensure_polished() compacts children before calling polish().
+Polish_tree() walks children-first, then drains queued cross-sibling work.
+A child's natural size is therefore published before its parent measures it.
+
+Queued tracking references filter destroyed items and items moved to another
+scene. An iteration cap bounds polish cycles; unattached trees repeat local
+sweeps rather than using process-global work. Rendering scene A must not settle
+scene B. Render and hit-testing retain ensure_polished() safety nets.
+
+### Anchors and positioners
+
+Anchors propagate synchronously. Sources must be the owner parent or a sibling;
+two anchors on one axis derive size as well as position. Three are invalid.
+As in Qt, set_*() rejects null, self, non-parent/non-sibling and third-anchor
+requests and reports them through `report_diagnostic()` (category `anchors`).
+A target invalidated later by reparenting contributes zero and is reported once
+until it becomes valid again or the anchor is reset. Reparenting or detaching
+an item immediately refreshes its anchors and publishes both anchor axes, even
+with unchanged local geometry, so dependent items revalidate their targets too.
+
+Diagnostics are a process-wide synchronous sink (`diagnostics.hpp`), not a
+logging framework: no levels, no throttling beyond what the reporter does, and
+the default handler writes to stderr. Tests replace the handler to assert on
+messages.
+
+Positioners publish coordinates during deferred polish. They do not install
+anchors on the axes they arrange, so skipped children retain their previous
+coordinates rather than following a former neighbour. Row/Column preserve each
+child's own cross-axis coordinate, shifting it only by padding changes.
+Positioner transitions compare participating children's geometry before and after
+reposition() and run the transition from the previous rectangle. Playbacks are
+kept per child and restarted on the next move. StackView keeps exiting pages in
+running_ (owning a replaced page) until their exit transition finishes.
+
+Per-side padding initially binds to padding; assigning a side, including the same
+value, replaces only that default binding. Implicit dimensions use participating
+sizes, spacing and padding, independently of cross-axis offsets and stale skipped
+coordinates. Grid includes the empty tracks reached by its QML traversal, using
+arithmetic for trailing empty tracks to avoid allocating huge configured grids.
+Right-to-left placement uses the positioner's width and updates when it changes.
+Zero-sized or hidden positioner children are culled for normal rendering without
+changing visible. The culling reference identifies the responsible parent, so
+moving the child away or destroying that parent restores ordinary rendering.
+Size-negotiating layouts intentionally do not derive from Positioner.
+
+The repositioning_ guard covers geometry writes during reposition(). Those
+writes must not recursively schedule another positioner pass. Publish derived
+implicit dimensions after leaving that guard: ancestors still need to observe
+the new size. Preserve the children-rectangle snapshot used during polish to
+avoid destruction/reentrant-anchor hazards.
+
+Image decoding and natural-size publication happen during polish, not first
+draw. Text editors currently measure synchronously in their change handlers.
+Do not document the old one-frame-late image sizing workaround as current policy.
+
+When adding a positioner:
+
+- Iterate current children; skip null, invisible and zero-sized entries.
+- Recompute from current structure rather than assuming old list indices.
+- Position through anchors; do not accidentally own child size.
+- Do not reschedule inside reposition() or read its not-yet-published implicit size.
+- Reuse spacing/padding conventions; Row is the smallest implementation reference.
+
+Flow tracks when each default implicit-size binding is detached, so an
+assignment or replacement binding constrains wrapping even when the dimension
+keeps its current value.
+
+### Size negotiation
+
+Layout_attached is lazy and has one aggregate change notification, avoiding extra
+storage/edges in trees that never use layouts. Metadata alone does not alter
+geometry. Linear/GridLayout subscribe to hints and child geometry, then coalesce
+changes through polish. They clear child anchors before owning x/y/width/height.
+
+The solver honors minimum/preferred/maximum, margins, fill and stretch; GridLayout
+also handles explicit/automatic cells, spans, RTL and uniform cells. Extra space
+grows fill-enabled children. Shared nonuniform cell allocation contracts independently of
+stretch below preferred sizes, using a smooth preference/minimum interpolation.
+Above preferred sizes it transitions toward positive stretch ratios, applies caps,
+and lets bounded children align inside cells when space exceeds their maxima.
+All-zero factors use preferred-size proportions; zero factors beside positive
+ones preserve preferred size until the remaining cell allocation requires more.
+The private layout_allocation.hpp solver serves both linear layouts and grid
+tracks. A grid track takes the largest measured single-cell maximum, including
+unbounded hints, while placement still bounds each individual item. Explicit
+left/right alignment mirrors with RTL and keeps physical side margins.
+Grid measurement compacts empty and equivalent coverage tracks in local cell
+descriptors, preserving the public attached indices and spans. Single-cell hints
+are measured before spanning requirements; each span negotiates minimum,
+preferred and maximum track extents separately, with pixel rounding at that
+measurement stage. Tracks without an item starting there select equal default
+growth for span negotiation, matching Qt. Hiding or restoring items rebuilds
+this mapping through the normal deferred layout path.
+Nested layouts publish derived minimum
+bounds through attached metadata, including child margins and spacing. Filling
+children contribute their minimum; fixed children contribute their preferred
+size. Linear and grid parents use those bounds during measurement and placement,
+while explicit attached minima override them. Updates coalesce through the same
+child-hint notifications used for preferred sizes.
+Uniform layout cells negotiate common bounds from outer hints including margins,
+and a bounded average preferred hint. Placement keeps equal cell extents while
+respecting each child's fill policy, maximum and alignment inside the cell.
+The same rule applies along either linear axis and to grid rows/columns.
+As in Qt Quick Layouts, a nested layout without an explicit maximum derives one
+from its children (a filling child's maximum, otherwise its preferred size),
+so a layout grows in a direction only when one of its children fills it. A non-fill child's preferred geometry
+can exceed the available cell: that is the existing sizing contract, not a bug
+to fix by secretly shrinking or stretching every child.
+
+### Models and delegate lifecycle
+
+Repeater is invisible and owns generated delegates attached to its target
+(the enclosing item), not under itself. Row index/data slots exist before their
+visual instances. Model notifications snapshot their affected data. Direct
+mutations from delegate setup and from model-driven binding notifications publish
+data, indices and count before returning. Newly inserted rows may run setup
+reentrantly while initial rows remain pending. Active slots prevent duplicate
+construction. Range changes retain row identities and sequence numbers so an
+older range cannot overwrite a later nested write, including an equal-value
+write. A shared dirty-index cursor completes interrupted index passes. Updates
+queued behind structural changes resolve their targets after those changes are
+applied. Removing a pending row never constructs its obsolete delegate. Reset
+supersedes older work.
+Active slots and the delegate callable remain alive while setup runs, even if setup
+replaces the model/delegate or destroys the repeater. Model subscriptions are
+scoped and replaced on set_model. A model passed by reference must remain alive
+while it is used. A target is required. It uses
+insert_after(nearest earlier instantiated delegate or repeater) to preserve
+sibling/model order even when a later row is constructed first, without calculating
+list indices or flushing the target's pending state.
+Repeated linear sibling lookup can be quadratic for large insertion batches;
+deferred layout coalescing does not eliminate that separate cost.
+
+ListView uses typed models and a recycled fixed-cell delegate pool. Its native
+add_transition name intentionally leaves inherited item::`add<T>()` available,
+including DECLARE/CHILD construction. Geometry changes retarget active
+transitions from currently displayed delegate positions. Do not retain a visual
+delegate as permanent model-row identity across recycling.
+
+Current-row, highlight, keyboard and positioning logic lives in non-template
+list_view_base; list_view<T> only reports instantiated delegates
+(`instance_at`) and row shifts. Because delegates are virtualized,
+`current_item` is null while the current row is off-screen, unlike Qt, which
+keeps the current item instantiated. The highlight is a view-owned first child
+moved by one number_animation and bypasses animation without a scene or with
+reduced motion.
+
+## Runtime and scheduling
+
+Runtime owns mutable font registrations, shortcut registrations, timer deadlines,
+animation driver and balanced continuous-frame demand. Immutable system/built-in
+font resources may be shared. Runtime construction does not initialize SDL.
+
+Multiple runtimes may coexist on one thread; runtime_activation temporarily
+selects the one compatibility constructors use. Explicit runtime references and
+facade-owned activation keep separate embedded graphs isolated.
+Objects and callbacks must not outlive their runtime. All mutation, timing, input,
+rendering and GPU destruction remain owner-thread operations.
+
+Advance accepts nanoseconds and carries sub-millisecond remainder into the
+millisecond clock. Repeating timer backlog is coalesced, not replayed without
+bound. Like animations, Timer treats `running` as the control: start()/stop()
+assign it, its change handler schedules or cancels the deadline, and interval
+or repeat changes restart a running timer. Timer callbacks run from advance(), not an SDL timer thread.
+State() reports continuous_frames and the next timer deadline (zero while
+background completions wait).
+
+Background work uses a process-wide pool of at most four lazily started worker
+threads (joined when the library unloads). Each runtime owns a completion
+queue shared with in-flight tasks; workers push finished tasks and call the
+optional `set_background_wake()` hook (application pushes an SDL user event,
+which ends SDL_WaitEvent). advance() drains the queue first, then runs
+completions of tasks that were not cancelled. The runtime destructor closes the
+queue, so late results are dropped instead of touching a destroyed runtime.
+Without pthreads (Emscripten default) the queue receives the task itself and
+advance() runs the work and completion on the owner thread.
+
+Image decoding goes through detail::decode_image_file(), a pure function that
+yields an immutable raster SkImage. The runtime's image_cache keys those
+images by source path with LRU eviction by pixel bytes; GPU textures stay in
+Skia's per-context resource cache, created when an image is first drawn on a
+device. An asynchronous Image bumps a generation counter on every source
+change, so completions of superseded loads are ignored.
+Wake_requested and continuous_render_changed connect this demand to a scheduler.
+Request_continuous_frames() returns a move-only balanced token; legacy Application
+request/release pairs store those tokens.
+
+### Scheduler variants
+
+| Scheduler | Wake/pacing | Presentation |
+| --- | --- | --- |
+| Native Application | SDL wait/poll plus runtime deadlines; continuous before_frame | SDL GPU swap or raster upload/present |
+| Browser Application | RAF; clean scenes skip drawing | One canvas-backed window |
+| External host | Host callbacks driven by scene/runtime signals | Host owns swaps/composition |
+
+Native reactive mode waits for an event/deadline, drains events, advances runtime
+and renders dirty windows. Continuous mode polls, advances, emits before_frame
+and forces frames; presentation normally supplies pacing.
+The optional vsync driver is application-specific and currently adjusts the
+first registered native window; it is not an independent multi-display scheduler.
+
+Browser polling may temporarily select setTimeout through SDL raster
+initialization, so Circle restores RAF timing before advancing its clock.
+Application::exec() does not return there; quit exits asynchronously without
+destroying main's local objects. Do not rely on their destructors for browser
+shutdown persistence.
+
+## Scene frame algorithm
+
+```text
+property mutation → redraw → scene::request_update
+  → coalesced update_requested → scheduler
+  → render_if_needed(target)
+  → polish → acquire → clear/preserve → draw root → submit
+  → target owner presents where applicable
 ```
 
-`ptr<T>` fires `before_destroyed` on `reset()`. `tracking_ptr<T>` connects to
-that signal and nullifies its raw pointer.
-
-`enable_tracking_from_this<T>` — base class that enables obtaining a
-`tracking_ptr` to `this` without a `ptr<T>` on hand:
-
-```cpp
-class item : public enable_tracking_from_this<item> { ... };
-tracking_ptr<item> ref = item.tracking_from_this();
-```
-
-### `signal<Args...>`
-
-Observer pattern. `connect()` returns a `connection` (RAII handle that
-auto-disconnects on destruction). `+=` connects without returning a handle
-(fire-and-forget).
-
-### `BIND(...)` macro
-
-Creates a `value_provider` that recomputes when any of the listed properties
-change:
-
-```cpp
-r->radius = BIND((r->height, h), h / 3);
-// radius stays = height/3 reactively
-```
-
----
-
-## 2. Object Model
-
-### `object`
-
-Base class for all framework objects. Extends `enable_tracking_from_this<object>`.
-Non-copyable, non-movable.
-
-```
-object
-├── item              — visual tree node
-│   ├── rectangle
-│   ├── shape
-│   ├── rectangular_glow
-│   ├── rectangular_shadow
-│   ├── shader_effect_source
-│   ├── multi_effect
-│   ├── glow
-│   ├── inner_shadow
-│   ├── text
-│   ├── text_edit
-│   ├── image
-│   ├── mouse_area
-│   ├── flickable
-│   │   └── list_view_base
-│   │       └── list_view<T>
-│   ├── scroll_bar
-│   ├── scroll_area
-│   ├── repeater<T>
-│   ├── window_content_item
-│   └── positioner    — arranges children (see §4)
-│       ├── row
-│       └── column
-├── timer
-└── number_animation
-```
-
-### `item`
-
-Core visual item. Every element in the UI tree is an `item`.
-
-**Properties:** `x`, `y`, `width`, `height`, `implicit_width`,
-`implicit_height`, `scale{1.0f}`, `rotation{0.0f}`, `opacity{1.0f}`,
-`transform_origin{center}`,
-`visible{true}`, `enabled{true}`, `focus`, `parent` (tracking_ptr)
-
-`width` / `height` fall back to `implicit_width` / `implicit_height` when not
-explicitly assigned, mirroring QML. Items that know their natural size
-(`text`, `text_edit`, `image`, positioners) set the implicit size; assigning
-`width` / `height` explicitly breaks the fallback.
-
-**Signals:** `key_pressed(key_event&)`, `key_released(key_event&)`,
-`visual_changed()` (subtree presentation/content changes, used by effect sources).
-
-**Tree management:**
-- `add(item_ptr child)` — adds a child, sets `child->parent`
-- `add<T>()` — creates, adds, and returns a `tracking_ptr<T>` to the new child
-- `insert(child, index)` — inserts at a position in the child list
-- `insert_after(sibling, child)` — inserts directly behind `sibling`, or
-  appends if `sibling` is not a child. Preferred over `insert()` when the
-  caller knows a neighbour but not an index — it does not depend on the
-  internal indexing and tolerates not-yet-compacted null slots
-- `children()` — returns list of children (non-owning `tracking_ptr`)
-- Ownership is held in `owning_items_` (vector of `ptr<item>`)
-
-**Child notifications.** `item` reports what happened to its children and
-deliberately does not interpret it. Subclasses subscribe to what they need:
-
-| Signal | Fired when |
-|--------|-----------|
-| `children_changed` | a child was added, inserted or destroyed |
-| `child_geometry_changed` | a child's `x`, `y`, `width` or `height` changed |
-| `child_visibility_changed` | a child's `visible` changed |
-
-This is what keeps positioning out of `item`: the base class has no
-`reposition()` and no idea that `visible` matters to anyone. See
-`positioner`.
-
-**Deferred work (`polish`).** A generic once-per-frame hook, equivalent to
-Qt's `polish()` / `updatePolish()`:
-
-- `set_polish_needed()` — request `polish()` to run before the next render;
-  also arms the item on a shared worklist (mirrors Qt Quick's
-  `QQuickWindowPrivate::itemsToPolish`)
-- `polish()` — protected virtual hook, runs at most once per request
-- `ensure_polished()` — flush now; also compacts the child list, so `polish()`
-  always sees a list without null slots
-- `polish_tree()` — flush a whole subtree **children-first**, then drain the
-  worklist
-
-`window::redraw()` calls `content_item->polish_tree()` before rendering.
-`polish_tree()` first walks the subtree bottom-up (`polish_subtree()`): a child
-publishes its size before the parent that derives its own size from it runs.
-That deterministic order handles every case in this codebase — positioners and
-their descendants — in a single pass.
-
-The worklist exists for what tree order *can't* express: an item's `polish()`
-rescheduling something other than an ancestor still being walked (a sibling
-reacting to a sibling, for instance). `set_polish_needed()` pushes onto it
-unconditionally; `polish_tree()` drains whatever is left once the sweep
-finishes, calling `ensure_polished()` on each entry — which may itself
-reschedule more — until empty or a hardcoded iteration cap gives up, the same
-fallback Qt's polish loop detector uses. The worklist is process-wide, not
-per-window (see *Known Inconsistencies*).
-
-`render()` and `find_mouse_target()` still call `ensure_polished()` as a safety
-net for items reached outside a `polish_tree()` pass. Call either explicitly
-only when reading geometry that must be current *right now* — as tests do.
-
-Deferral is what makes reacting to destruction safe: `before_destroyed` fires
-while the dying child is still present and non-null in `children_`, so acting
-immediately would mean anchoring to an object about to disappear. Handler
-ordering cannot be relied upon either, because `tracking_ptr`'s move
-constructor re-registers its nullify handler and any `children_` reallocation
-re-registers all of them.
-
-**Rendering:**
-- `render(ctx)` — applies transform and opacity, then selects local content or
-  cached layer composition
-- `render_content(ctx)` — draws the item and clipped children; custom subtree
-  components override this hook instead of duplicating `render()`
-- `render_source(ctx)` — captures local content without root presentation or
-  the root's own layer
-- `draw(ctx)` — virtual, overridden by visual subclasses (no-op in base `item`)
-- `texture(ctx)` / `is_texture_provider()` — expose an enabled layer, decoded
-  image, or explicit source snapshot
-- `invalidate()` — virtual, clears cached render state
-- `redraw()` — increments the content revision, emits `visual_changed`, and
-  propagates to ancestors and the window; presentation-only changes preserve
-  the local capture but invalidate the parent's content
-- `redraw_on(props...)` — convenience: connects `value_changed` → `invalidate + redraw`
-
-**Transform (`scale` / `rotation` / `transform_origin`):**
-
-Position, scale, and rotation are nested `SkCanvas` transforms, not absolute
-coordinates: `item::render()` wraps `draw()` and the children loop in
-`canvas->save()` / `apply_transform(ctx)` / `canvas->restore()`, so a child
-never computes its own screen position — it only ever draws in its parent's
-already-transformed local space.
-
-```cpp
-SkMatrix item::transform_matrix() const
-{
-    SkMatrix matrix;
-    matrix.preTranslate(x, y);
-    const auto [ox, oy] = origin_offset();   // derived from transform_origin
-    matrix.preTranslate(ox, oy);
-    matrix.preRotate(rotation);              // degrees, clockwise
-    matrix.preScale(scale, scale);
-    matrix.preTranslate(-ox, -oy);
-    return matrix;
-}
-
-void item::apply_transform(gfx::context& ctx) const
-{
-    ctx.canvas->concat(transform_matrix());
-}
-```
-
-`transform_origin_t` mirrors QML's `Item.TransformOrigin`: `top_left`, `top`,
-`top_right`, `left`, `center` (default), `right`, `bottom_left`, `bottom`,
-`bottom_right`. `scale`, `rotation`, and `transform_origin` are purely
-visual — they never feed back into `width`/`height`/`x`/`y`, so
-`anchors` and `positioner` are completely unaffected by a transformed item
-(a scaled or rotated child never pushes its anchored siblings).
-
-**Rectangular shadows:**
-
-`rectangular_shadow` mirrors Qt 6 `QtQuick.Effects.RectangularShadow`: it is a separate visual item, not a group of `rectangle` properties. It draws only a rounded-rectangle shadow using `color`, `blur`, `spread`, `radius`, and `offset_x`/`offset_y`. Typical usage is to place it as a sibling below the visual rectangle and bind its geometry and radius to that rectangle:
-
-```cpp
-auto shadow = root->add<rectangular_shadow>();
-shadow->anchors.fill(panel);
-shadow->radius = BIND_EQ(panel->radius);
-shadow->blur = 24;
-shadow->spread = 4;
-shadow->offset_y = 8;
-```
-
-Like QML `RectangularShadow`, this is a fast path for rectangular or rounded-rectangular shadows. It does not render a source item or participate in hit-testing; shadow overflow does not change the item's layout bounds. Shadows for `text`, `image`, and whole subtrees are implemented by `multi_effect` using source alpha. The `rectangular_shadow.cached` property remains a compatibility placeholder; that component still draws directly.
-
-`rectangular_glow` is the corresponding source-free Qt5Compat `RectangularGlow` fast path. `glow` captures arbitrary source alpha and composites its blurred, colorized copy behind the source. Both render through Skia and preserve overflow outside layout bounds.
-
-**Layers and source effects:**
-
-`item.layer` and `shader_effect_source` share the internal `source_layer`
-capture implementation. `multi_effect` reuses existing texture providers or
-creates a capture proxy, then combines blur, arbitrary-alpha shadows, color
-adjustments, and masks. `inner_shadow` uses the same texture-provider and
-source-capture path, but composites a blurred inverse-alpha mask inside an
-arbitrary source shape. `item.layer.effect` attaches a `multi_effect` to the
-layer's implicit source. See [Layers and MultiEffect](effects.md) for API,
-cache/lifetime contracts, Qt references, examples, and backend limitations.
-
-**Opacity:**
-
-`opacity` is a visual property in the `0.0f..1.0f` range. Rendering carries
-an effective opacity in `gfx::context`, multiplying each item's local opacity
-with its parent's effective opacity before drawing the item and recursing into
-children. Component `draw()` methods multiply their own paint alpha by that
-effective value, so local color alpha composes naturally with `Item.opacity`.
-
-This mirrors QML's non-layered opacity behavior: inherited opacity is applied
-to each item individually, not by rendering the whole subtree into one opacity
-layer. That distinction matters when sibling children overlap. Like `scale`
-and `rotation`, `opacity` never feeds back into `width`/`height`/`x`/`y`,
-`anchors`, or `positioner`, and `opacity == 0` does not disable hit-testing.
-
-`layer.enabled` changes opacity to group composition: the local subtree is
-captured at full root opacity, then the completed texture receives the root's
-inherited opacity once. Child opacity is retained inside the capture.
-
-`flickable` overrides `render_content()` to clip and offset children by
-`content_x`/`content_y`; root presentation and layer capture use the common
-`item` path. See `to_children_space()` below for the hit-testing counterpart.
-
-**Hit-testing:**
-
-`contains_point()` / `find_mouse_target()` invert the same per-item transform
-instead of walking accumulated absolute coordinates:
-
-- `to_local(parent_x, parent_y)` — private; inverse of `apply_transform()` for
-  *this* item alone, mapping a point from the parent's local space into this
-  item's own `(0,0)..(width,height)` box.
-- `to_children_space(local_x, local_y)` — `protected virtual`; identity by
-  default, maps this item's local box space into the space its children's
-  `x`/`y` are defined in. `flickable` overrides this to add
-  `content_x`/`content_y`, so hit-testing follows scroll offset exactly like
-  rendering does.
-- `map_to_local(device_x, device_y)` — public; walks up the `parent` chain,
-  composing `to_local`/`to_children_space` at every level, so any item can
-  convert a raw device/window-space point (e.g. from an `SDL_Event`) into its
-  own local coordinates. Used by `text_edit` (click → cursor index) and
-  `scroll_bar` (drag thumb) instead of manual pixel arithmetic.
-- `find_mouse_target()` recurses top-down using the same two primitives, so a
-  single tree walk correctly accounts for every ancestor's scale, rotation, origin, and
-  (for `flickable`) scroll offset.
-
----
-
-## 3. Visual Components
-
-### `rectangle`
-
-Filled rectangle with optional rounded corners, solid color or gradient, and
-border.
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `color` | `color` | fill color |
-| `radius` | `unit` | shorthand — sets all four corner radii |
-| `radius_top_left` | `unit` | top-left corner radius |
-| `radius_top_right` | `unit` | top-right corner radius |
-| `radius_bottom_right` | `unit` | bottom-right corner radius |
-| `radius_bottom_left` | `unit` | bottom-left corner radius |
-| `antialiasing` | `bool` | default true |
-| `gradient` | `gradient` | overrides solid color if set |
-| `border_color` | `color` | stroke color |
-| `border_width` | `unit` | stroke width (inset — drawn inside bounds) |
-
-Setting `radius` propagates to all four individual properties via
-`value_changed`. Individual properties can be set independently afterwards.
-Radii that would cause adjacent corners to overlap are scaled down
-proportionally (W3C algorithm, same as CSS `border-radius`). Border is drawn
-inset; inner corner radius is `max(0, r − border_width)`.
-### `shape` / `shape_path`
-
-`shape` is a visual item for drawing ordered, filled and stroked paths. Its
-`paths` property contains value-type `shape_path` models, analogous to the
-way `rectangle::gradient` contains a value-type `gradient`. Assigning a new
-list rebuilds the cached Skia paths synchronously, updates `bounding_rect()`
-and publishes the path's right/bottom edges as `implicit_width` /
-`implicit_height`.
-
-A `shape_path` contains an ordered `std::variant` list of `path_line` and
-`path_angle_arc` values. These are model data, not `object` or `item`
-children, so the visual child tree and the declarative `CHILD` macro are
-unchanged. Build the model before assigning it:
-
-```cpp
-shape_path outline{20, 20};
-outline.fill_color = argb(0x00000000);
-outline.stroke_color = red;
-outline.stroke_width = 4;
-outline.add(path_line{180, 20})
-       .add(path_angle_arc{180, 50, 30, 30, -90, 180, false});
-
-auto drawing = root->add<shape>();
-drawing->paths = std::vector{outline};
-```
-
-`path_line::relative_x` and `relative_y` are optional. An engaged relative
-coordinate takes precedence over the absolute coordinate for that axis,
-including when its value is zero. `path_angle_arc` uses clockwise degrees
-with zero at 3 o'clock; `move_to_start` starts a new contour when true and
-connects from the previous point when false. Sweeps of 360 degrees and more
-are split internally so full ellipses remain well-defined in Skia.
-
-`shape_path` supports solid colors, horizontal/vertical linear
-`fill_gradient`, odd-even/non-zero fill rules, stroke width, cap/join/miter
-styles, and solid or dashed strokes. A gradient spans the tight bounds of its
-path and takes precedence over `fill_color`. Dash entries and offsets use units
-of stroke width, matching Qt Quick Shapes. Transparent fill or stroke colors
-disable the respective solid-color pass; a negative stroke width disables
-stroking.
-
-The model deliberately has value semantics. To animate it, bind the whole
-`paths` property to ordinary reactive inputs and return a newly built list.
-Individual path elements do not have identity and cannot be direct
-`number_animation` targets. Item/texture fills, path trimming, shape-aware
-containment, resize/alignment modes, and asynchronous or selectable renderers
-are not implemented.
-
-
-### `text`
-
-Text label. `\n` in `value` starts a new line regardless of `wrap_mode`.
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `value` | `string` | text content |
-| `color` | `color` | text color |
-| `font` | `font` | font settings |
-| `wrap_mode` | `wrap_mode_t` | `no_wrap` (default) or `word_wrap` |
-
-Text measures itself from font metrics and publishes the result as
-`implicit_width` / `implicit_height`. Measuring is **synchronous**: it runs
-immediately from the `value` / `font` / `wrap_mode` change handlers (and from
-`width`'s, when `wrap_mode == word_wrap`), not deferred to `polish()`. It only
-needs `application::fonts()`, not the render context, so there is nothing to
-gain from deferring it, and the size is always current when read back.
-
-`word_wrap` packs whole words onto a line against the current `width`,
-breaking only at spaces; a single word wider than `width` overflows rather
-than being split (matching Qt Quick's `Text.WordWrap`). `width` itself
-defaults to `implicit_width` (the unwrapped natural width), so wrapping only
-takes effect once something constrains `width` below that — an anchor or an
-explicit assignment.
-
-### `text_edit`
-
-Minimal single-line editable text item.
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `value` | `string` | text content |
-| `color` | `color` | text color |
-| `font` | `font` | font settings |
-| `cursor_position` | `size_t` | insertion cursor index |
-| `read_only` | `bool` | disables editing when `true` |
-
-**Signal:** `editing_finished` — emitted on Enter
-
-Supports mouse focus, caret rendering, left/right/home/end navigation,
-backspace/delete, and basic ASCII text entry. Single-line: pasted/typed
-newlines are stripped, and there is no `wrap_mode`.
-
-Like `text`, it publishes its measured size as `implicit_width` /
-`implicit_height`, synchronously from the `value` / `font` change handler.
-Caret position, in contrast, stays a `draw()`-time recalculation — it is purely
-visual and has no consumer that needs it outside rendering.
-
-### `image`
-
-Displays an image from a file path. Decoding runs during pending `polish()` so
-natural dimensions are available to hidden effect sources before capture.
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `source` | `string` | file path |
-| `source_width` | `unit` | loaded image width (read after load) |
-| `source_height` | `unit` | loaded image height (read after load) |
-
-After loading, the source dimensions are published as `implicit_width` /
-`implicit_height`, so an `image` with no explicit size renders at 1:1. Unlike
-`text`, decoding needs the render context, so it stays in `draw()` and the
-implicit size arrives one frame late.
-
-### `mouse_area`
-
-Invisible hit-testing overlay. Overlaps any item and captures mouse events.
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `enabled` | `bool` | whether hit testing is active |
-| `contains_mouse` | `bool` | mouse is currently inside |
-| `pressed` | `bool` | any button is down |
-| `contains_press` | `bool` | button was pressed inside and not yet released |
-
-**Signal:** `clicked` — emitted on button-up inside the area
-
----
-
-## 4. Positioning
-
-Two independent mechanisms cover layout, and they compose rather than
-overlap:
-
-- **`anchors`** — the primitive. Glues one edge/point of *one* item to a
-  point on another item (parent or sibling). Nothing here knows about lists
-  of children; it is a pairwise relationship between two items.
-- **`positioner`** (`row`, `column`) — arranges a *list* of children in a
-  pattern. It has no geometry system of its own: it just calls the same
-  `anchors` API on each child, automatically, whenever the child list,
-  visibility, or a child's geometry changes.
-
-```
-item                    every item owns one `anchors` object,
- └─ anchors             answering "where do MY edges attach?"
-
-positioner : item
- └─ reposition()        writes into each CHILD's `anchors`
-                         (a child has no idea it's inside a positioner —
-                          from its point of view, something just anchored it)
-```
-
-Concretely: if you never use `row`/`column` at all, you can still position
-every item by hand with `anchors` alone — that is in fact all a QML `Item`
-lets you do without a `Row`/`Column`/`Grid`. `positioner` exists purely to
-avoid writing that anchor boilerplate for every child of a list by hand.
-
-### `anchors`
-
-QML-inspired declarative constraint-based layout. Each `item` owns an
-`anchors` object, reachable as `item->anchors`.
-
-Six *anchor points*, three per axis:
-- Horizontal: `left`, `horizontal_center`, `right`
-- Vertical: `top`, `vertical_center`, `bottom`
-
-Binding one of *your* anchor points to a point on another item means: "keep
-my point at the same screen position as that point (plus a margin), forever,
-reactively". The raw API is one setter per point:
-
-```cpp
-enum horizontal_mode { left, horizontal_center, right }; // also vertical_mode: top/vertical_center/bottom
-
-void set_left(item_ptr source, horizontal_mode source_anchor);
-void set_horizontal_center(item_ptr source, horizontal_mode source_anchor);
-void set_right(item_ptr source, horizontal_mode source_anchor);
-// + set_top / set_vertical_center / set_bottom, symmetric on the vertical axis
-```
-
-`source` must be the item's direct parent or a sibling (shared parent) — an
-`anchors` never has to reason about arbitrary tree distances.
-
-**Example 1 — stretching a child to fit its parent, minus margins:**
-
-```cpp
-child->anchors.set_left(parent, anchors::left);
-child->anchors.left_margin = 10;
-child->anchors.set_right(parent, anchors::right);
-child->anchors.right_margin = 10;
-// both horizontal anchors are set → child->width is now DERIVED, not
-// settable directly: if parent->width == 200, child->x == 10 and
-// child->width == 180, and both stay correct as parent->width changes.
-```
-
-**Example 2 — chaining one item after another (this is literally what `row`
-does for you, see below):**
-
-```cpp
-child2->anchors.set_left(child1, anchors::right);
-child2->anchors.left_margin = 8;
-// only ONE horizontal anchor is set on child2 → its width is untouched
-// (whatever it already was, explicit or implicit). Only its position moves:
-// child2->x tracks child1's right edge + 8px, reactively.
-```
-
-Rules, and why:
-- **At most 2 of the 3 anchors may be set per axis.** With 0 or 1 set, that
-  anchor only *positions* the item (example 2). With exactly 2 set, the axis
-  is *over-constrained* on purpose — position **and** size are both derived
-  from the two referenced points (example 1); `width`/`height` can no longer
-  be assigned directly on that axis. Setting all 3 is a contract violation
-  (`CIRCLE_UB`, currently a no-op — see *Known Inconsistencies*).
-- **Only parent or sibling.** Keeps `recalculate_horizontal()` /
-  `recalculate_vertical()` a one-hop lookup; there is no anchor resolution
-  across arbitrary tree depth.
-
-Convenience methods for the common cases:
-```cpp
-item->anchors.fill(parent);           // left+right+top+bottom → parent (both axes derived)
-item->anchors.center_in(parent);      // horizontal_center + vertical_center → parent
-item->anchors.margins = 10;           // sets all 4 margin properties at once
-```
-
-Anchors propagate changes reactively through `horizontal_changed()` /
-`vertical_changed()` signals: moving/resizing the source item recalculates
-every item anchored to it, transitively, synchronously — no polish pass
-involved. This is why `x`/`y`/`width`/`height` are always current the moment
-you assign an anchor's source, without needing to wait for a render.
-
-> **Implementation note.** `anchors::item_` (a `tracking_ptr` back to the
-> owning item) nulls itself from `before_destroyed` and is connected *first*,
-> from `item`'s own constructor — before any subclass or owner gets a chance
-> to connect to the same signal. This guarantees that by the time later
-> `before_destroyed` subscribers run (e.g. `item::insert`'s
-> `children_changed` handler), a still-live anchor chain reaching into a
-> dying item's `anchors` sees it already neutralized, instead of touching a
-> half-destroyed object.
-
-### `positioner`
-
-Base class for items that arrange their children in a fixed pattern — QML's
-`Row`, `Column`, `Grid`, `Flow`. As the overview above states, it only
-*places* children via their own `anchors`; it does not negotiate their sizes.
-That distinction matters if you know QML: **layouts**
-(`RowLayout` / `ColumnLayout` / `GridLayout`, which additionally negotiate
-who gets how much space via `fillWidth`, `preferredWidth`, stretch factors,
-...) are a separate, more complex concept and are **not implemented** here.
-If you don't know QML: just note that a `positioner` never resizes a child to
-make it fit — it only ever *moves* children (via a single anchor per axis, as
-in anchors example 2), unless a child was independently given two anchors of
-its own.
-
-Owns the shared properties `spacing`, `padding`, and the four per-side
-paddings (`left_padding`, ...), with `padding` propagating to all four on
-assignment. Subclasses implement exactly one method:
-
-```cpp
-virtual void reposition() = 0; // must be idempotent — see Scheduling below
-```
-
-**Worked example — what `row::reposition()` actually does**, annotated
-(`column` is the same, transposed to the vertical axis):
-
-```cpp
-void row::reposition()
-{
-    item_ptr before{};
-    for (auto& child : children())
-    {
-        if (!child || !child->visible)
-            continue;                       // invisible children take no space
-
-        class anchors& anch = child->anchors;
-        if (before)
-        {
-            anch.set_left(before, anchors::right); // chain to previous VISIBLE child
-            anch.left_margin = BIND_EQ(spacing);   // live binding, not a one-shot copy
-        }
-        else
-        {
-            anch.set_left(tracking_from(this), anchors::left); // first child → own left edge
-            anch.left_margin = BIND_EQ(left_padding);
-        }
-        anch.set_top(tracking_from(this), anchors::top);       // every child hugs the top
-        anch.top_margin = BIND_EQ(top_padding);
-
-        before = child;
-    }
-}
-```
-
-(Simplified: the real `row.cpp` also sets `right_margin`/`bottom_margin` on
-every child, via `BIND_EQ(right_padding)`/`BIND_EQ(bottom_padding)`. Those are
-currently inert — `right`/`bottom` are never anchored, and a margin only
-takes effect once its matching anchor point is set — so they're left out
-above to avoid implying children are stretched on those axes.)
-
-The anchor chain this produces for three visible children is exactly anchors
-example 2, applied repeatedly:
-
-```
-[row.left]      --(left_padding)--> [child0.left]
-[child0.right]  --(spacing)-------> [child1.left]
-[child1.right]  --(spacing)-------> [child2.left]
-```
-
-Each child keeps its own `width`; `row` never sets it. `children_width` /
-`children_height` (plain properties on `item`, kept up to date automatically
-from the children's positions and sizes) then become this positioner's
-`implicit_width` / `implicit_height` — see *Deferred sizing* — so anchoring
-the whole `row` to something else sizes it correctly.
-
-#### Scheduling
-
-The contract in one sentence: **`reposition()` runs once, in full, before the
-next render, whenever the child list, a child's visibility, or a child's
-geometry changes** — never incrementally, never synchronously. Concretely:
-
-```cpp
-children_changed.connect(schedule);        // child added / removed
-child_visibility_changed.connect(schedule);
-child_geometry_changed.connect(schedule);
-// schedule == set_polish_needed(), which arms reposition() to run
-// from the next polish_tree() pass (see item's "Deferred work" above)
-```
-
-`reposition()` must therefore be **idempotent**: it always lays out the
-*current* state of `children()` from scratch (as the `row` example does —
-no memory of the previous layout), never a delta from the last call. Tests
-(and any code needing geometry immediately, without waiting for a render)
-call `ensure_polished()` to force the pending `reposition()` to run now.
-
-Two guards protect that contract from itself:
-
-- **`repositioning_` guard.** `reposition()`'s own anchor calls move
-  children, which fires `child_geometry_changed` right back at the
-  positioner. Running `reposition()` behind `repositioning_ = true` (see
-  `positioner::polish()`) suppresses `schedule` for that — moving children is
-  the positioner's own doing, not a reason to lay out again. Without it,
-  every pass would immediately arm another one and the scene would never
-  settle.
-- **`implicit_width`/`implicit_height` are assigned *outside* that guard, on
-  purpose.** Growing changes the positioner's *own* size, and any sibling
-  anchored to it legitimately needs another pass because of that — this one
-  case is meant to reschedule.
-
-#### Deferred sizing
-
-`positioner` is the one item type that measures itself in `polish()`, copying
-`children_width`/`children_height` into `implicit_width`/`implicit_height`
-rather than binding to them reactively. `text`/`text_edit` measure
-synchronously instead (see their sections above) — deferring bought them
-nothing, since measuring only needs `application::fonts()`, not the render
-context.
-
-Why `positioner` can't just bind: `children_width` is recalculated
-synchronously, including from `before_destroyed` while a child is being
-removed. A reactive binding would push that size change straight back through
-the anchor graph mid-destruction, closing a cycle — parent size ← children
-rect ← child position ← parent size — that can recurse until the stack
-overflows. Copying once per polish pass, after `cleanup_children()`, breaks
-both problems at the frame boundary instead.
-
-Either way, a positioner still sees its children's *final* size before it
-runs: synchronous measurers (`text`, `text_edit`) are already final by the
-time anything polishes at all, and `polish_tree()` walks children before
-parents — so a *nested* positioner's own `polish()` (and thus its implicit
-size) is settled before the outer one reads `children_width`/
-`children_height`, regardless of nesting depth.
-
-`image` is the one exception: `gfx::image_init()` needs the render context,
-so decoding stays in `draw()` and the source dimensions land one frame late.
-The scene converges on the next frame, and `property::assign()` being a no-op
-when nothing changed stops it there.
-
-A change that feeds *back* into a child — a positioner growing while its own
-children are anchored to it — also costs one extra frame, by the same design.
-That's the cycle-breaking mechanism above doing its job, not a defect.
-
-### `row` / `column`
-
-Each is one `reposition()` implementation over `positioner` — see the worked
-example above for `row`; `column` is identical with the axes swapped
-(`top`/`bottom` instead of `left`/`right`). Changes to `spacing` or `padding`
-update the already-placed children's margins reactively (`left_margin =
-spacing`, etc. are live bindings, not one-shot copies) without triggering a
-whole new `reposition()`.
-
-**Invisible children take no space.** A child with `visible == false` is
-skipped entirely by the loop above: it gets no anchors from the positioner,
-and the next visible child is chained to the previous *visible* one instead.
-This matches QML's `Row`/`Column`, and is what makes a `repeater` usable
-inside a positioner — see below. The child's own geometry is left untouched;
-hiding an item never modifies its `width`.
-
-`children_width`/`children_height` also ignore invisible children.
-
-#### Writing a new positioner
-
-Subclassing `positioner` for a new arrangement (a `Grid`, say) means writing
-one `reposition()` override. Checklist, based on the contract above:
-
-- **Iterate `children()`, skip `!child || !child->visible`.** Positions and
-  sizes of invisible children must be left alone.
-- **Anchor each visible child with `child->anchors.set_*`**, targeting either
-  `tracking_from(this)` (the container's own edge) or a previously-placed
-  sibling — exactly as in anchors example 2. Only touch one anchor per axis
-  per child unless you deliberately want to also drive that child's size
-  (example 1) — most positioners shouldn't, since sizing children is a
-  layout's job, not a positioner's (see the QML aside above).
-- **Recompute from scratch every call.** Don't try to diff against the
-  previous layout; `children()` may have changed shape entirely (insertions,
-  removals, visibility flips) between calls, and correctness depends on
-  `reposition()` being a pure function of the current child list.
-- **Don't call `set_polish_needed()` yourself** from inside `reposition()`.
-  The base class already reschedules on every input that should trigger a
-  new layout; calling it manually inside the guarded section is a no-op, and
-  outside it risks reintroducing the redundant-pass problem the
-  `repositioning_` guard exists to prevent.
-- **Don't read your own `implicit_width`/`implicit_height` inside
-  `reposition()`** expecting the new value — `positioner::polish()` assigns
-  them only *after* `reposition()` returns.
-- Reuse `spacing`/`padding`/`*_padding` where they make sense; nothing
-  requires it, but staying consistent with `row`/`column` keeps the API
-  predictable for callers.
-
-`row.cpp` is the shortest complete reference implementation to copy from.
-
-### `repeater<T>`
-
-Instantiates one item per entry of a `list_model<T>` and keeps them in sync
-with the model (`rows_inserted`, `rows_removed`, `data_changed`,
-`model_reset`). Usually created through the `CHILDREN` macro.
-
-Two design points, both mirroring QML's `Repeater`:
-
-1. **Generated items are children of the repeater's *target*, not of the
-   repeater.** The target is the repeater's own parent, set via
-   `set_target()`. This is what lets a `repeater` sit inside a `row` or
-   `column` and have the generated items participate in positioning.
-
-2. **The repeater itself is `visible == false`.** It stays in the parent's
-   child list — so it remains visible in the item hierarchy — but is skipped
-   by `row` / `column` positioners and never consumes a spacing slot.
-
-Because the repeater is invisible, items parented *to the repeater* would
-never render. `set_target()` is therefore mandatory and asserted.
-
-**Insertion is sibling-relative, not index-based.** Each generated item is
-placed with `target_->insert_after(prev, item)`, where `prev` is the previous
-generated item, or the repeater itself for model index 0:
-
-```cpp
-// row: [ head ] [repeater] [ item0 item1 ... itemN ] [ tail ]
-```
-
-Model order therefore matches visual order regardless of what else the target
-holds. The repeater does no arithmetic on the target's child list and never
-has to flush the target's pending state — it knows nothing about the target
-beyond `insert_after()`.
-
----
-
-## 5. Simple Types
-
-### `unit`
-
-```cpp
-using unit = float;
-```
-
-All coordinates, sizes, margins — floating-point pixels.
-
-### `color`
-
-RGBA, 8 bits per channel. Implicit construction from `uint32_t` RGB hex:
-
-```cpp
-color c = 0xff6b35;          // r=255, g=107, b=53, a=255
-color c2{80, 120, 200, 128}; // explicit RGBA
-```
-
-Named constants: `black`, `white`, `red`, `green`, `blue`, `cyan`, `magenta`,
-`yellow`.
-
-Helper: `argb(uint32_t)` for 0xAARRGGBB encoding.
-
-### `gradient`
-
-Linear gradient with ordered stops. Orientation: `none`, `vertical`,
-`horizontal`.
-
-```cpp
-gradient g{gradient::vertical, {
-    gradient_stop{0.0f, 0x000000},
-    gradient_stop{1.0f, 0xffffff},
-}};
-```
-
-Stops are stored in a `std::set<gradient_stop>` (sorted by position).
-
-### `font`
-
-Font descriptor with reactive properties: `family`, `point_size`, `pixel_size`,
-`bold`, `italic`, `underline`, `strikeout`, `weight`, `capitalization`.
-
-Emits its own `value_changed(const font&)` signal (not a `property<font>`).
-
-### `easing_curve`
-
-```cpp
-using easing_curve = float (*)(float);
-```
-
-A plain function pointer from `[0,1]` to `[0,1]`. All easing functions are
-`constexpr` lambdas in `namespace circle::easing`.
-
-Available families: `linear`, `in/out_quad`, `in/out_cubic`, `in/out_quart`,
-`in/out_quint`, `in/out_expo`, `in/out_circ`, `in/out_back`, `in/out_elastic`,
-`in/out_bounce`, plus `source`, `target`, `jump`.
-
----
-
-## 6. Application and Window
-
-### `application`
-
-Top-level singleton. Sets global `app` pointer in constructor.
-
-**Key responsibilities:**
-- Owns the SDL event loop (`exec()`)
-- Owns all windows (via raw pointer vector `windows_`)
-- Owns the `animation_driver`
-- Manages `continuous_render_` reference counter
-- Provides `before_frame` signal (emitted each frame in continuous mode)
-- Owns `font_database` (Roboto Regular loaded by default)
-
-**Render loop modes:**
-
-```
-continuous_render_ > 0          continuous_render_ == 0
-(animation active)               (idle / reactive)
-─────────────────────────────   ──────────────────────────────
-poll all queued events           event_wait (blocking)
-before_frame()                   handle event
-for each window: redraw()        poll remaining queued events
-                                 for each window: render_if_dirty()
-```
-
-**API:**
-- `install_animation_driver(unique_ptr<animation_driver>)` — replaces driver
-- `get_animation_driver()` — returns current driver
-- `request_continuous_render()` / `release_continuous_render()` — ref-counted
-- `set_vsync(bool)` — applies to first window only
-- `post_event(event)` / `register_event_handler(obj)`
-
-### `window`
-
-Wraps an SDL3 window + Skia rendering context.
-
-**Properties:** `width`, `height`, `content_item` (ptr to `window_content_item`)
-
-**Signal:** `frame_rendered` — emitted after frame presentation (GPU swap or raster `SDL_RenderPresent`).
-
-The default renderer uses Ganesh/OpenGL for the window, layers, and effects,
-with raster fallback. See [GPU Rendering](gpu-rendering.md) for backend selection,
-resource lifetime, DPR, recovery, and hardware integration tests.
-(equivalent to Qt's `QQuickWindow::frameSwapped`)
-
-**Internal state:** `dirty_` flag, `resized_` flag
-
-**Private methods (framework-internal):**
-- `render_if_dirty()` — renders only if dirty (reactive mode)
-- `redraw()` — unconditional full scene render (continuous mode)
-- `set_vsync(bool)` — forwards to `gfx::set_vsync`
-- `set_focus(item*)` — manages focus transfer
-
----
-
-## 7. Animation System
-
-### `animation_driver`
-
-Abstract base class owned by `application`. Manages a `vector<tracking_ptr<number_animation>>`.
-
-**Subclasses:**
-
-| Driver | Tick source | When to use |
-|--------|-------------|-------------|
-| `timer_driver` | SDL timer (16 ms) | default; no vsync needed |
-| `vsync_driver` | `application::before_frame` | smooth animations tied to display |
-
-`vsync_driver` calls `request_continuous_render()` / `release_continuous_render()`
-and `set_vsync(true/false)` as animations are added/removed.
-
-Both drivers measure their own delta time using `std::chrono::steady_clock`.
-
-**Access:** `animation_driver::instance()` → `app->get_animation_driver()`
-
-**Install:**
-```cpp
-app.install_animation_driver(make_vsync_driver());
-```
-
-Default driver installed in `application::application()`: `timer_driver`.
-
-### `number_animation`
-
-Animates a `property<unit>` over time using an easing curve.
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `from` | `unit` | start value (default: target's current value) |
-| `to` | `unit` | end value |
-| `duration` | `int` | milliseconds (default: 250) |
-| `easing` | `easing_curve` | default: `linear` |
-| `loops` | `int` | -1 = infinite, default: 1 |
-| `running` | `bool` | **writable** — set `true` to start, `false` to stop |
-
-`running = true` initiates the animation (captures `from`/`to` values, adds to
-driver). `running = false` removes from driver. `start()` / `stop()` are
-convenience wrappers.
-
-**Signal:** `finished` — emitted when the last loop completes
-
----
-
-## 8. Timer
-
-`timer` is an `object` that wraps an SDL timer callback. The callback runs on
-an SDL timer thread; it posts a circle event to the main event queue, which is
-dispatched on the main thread.
-
-| Property | Description |
-|----------|-------------|
-| `interval` | ms between triggers |
-| `repeat` | fire repeatedly or once |
-| `running` | read-only after start/stop (TODO: make writable like number_animation) |
-| `triggered_on_start` | fire immediately when started |
-
-**Signal:** `triggered`
-
----
-
-## 9. Declarative Component DSL
-
-A set of macros in `declarative.hpp` for defining reusable self-contained
-components in a QML-like style:
-
-```cpp
-COMPONENT(rectangle, button)
-{
-    property<std::string> label;
-    DECLARE(text, lbl);
-
-    BODY(button)
-    {
-        root->color = 0x2a2a2a;
-        CHILD(text, lbl)
-        {
-            obj.value = BIND_EQ(root->label);
-        }
-    }
-};
-```
-
-**Macros:**
-
-- `COMPONENT(base, name)` — declares a struct inheriting from `base` and
-  `base_component<name>`
-
-- `DECLARE(type, name)` — pre-allocates an owned child to avoid double-allocation
-  when the same name is used in `CHILD`
-
-- `BODY(name)` — declares a `static` constructor body method; inside it:
-  - `root` — `tracking_ptr<component_t>` pointing to the component being constructed;
-    use `root->prop` to access component properties and declared children
-  - `obj` — reference to the item currently being configured (the innermost `CHILD`
-    target, or the component itself at top level)
-  - `anchors` — `anchors&` of the current `obj`
-
-- `CHILD(type, name)` — adds a child of `type` to the current `obj`; if `name` was
-  previously `DECLARE`d, reuses that allocation; opens a scope where `obj`, `parent`,
-  and `anchors` are rebound to the new child
-  - `parent` — `tracking_ptr<ConcreteParentType>` to the enclosing item
-
-- `CHILDREN(model, type)` — creates a `repeater<T>` on the current `obj` and
-  instantiates one `type` per entry of `model`; the block is re-run for every
-  entry, with `model` bound to that entry's value and `index` to its position.
-  Generated items become children of the enclosing `obj`, so a `row` or
-  `column` lays them out directly — see `repeater<T>` in section 4.
-
-**`c_body` is `static`**, so accidental use of base-class members via `this` is
-a compile error. All component state is accessed explicitly through `root->`.
-
-**Scope variables summary inside a `CHILD` block:**
-
-| Name | Type | Refers to |
-|------|------|-----------|
-| `root` | `tracking_ptr<component_t>` | the component being constructed |
-| `obj` | `type&` | the current child |
-| `name` | `tracking_ptr<type>` | same child, as tracking pointer |
-| `parent` | `tracking_ptr<ParentType>` | the enclosing item |
-| `anchors` | `anchors&` | `obj.anchors` |
-
----
-
-## 10. Event System
-
-```
-event_type::sdl    — raw SDL event (keyboard, mouse, window lifecycle)
-event_type::timer  — timer fired
-event_type::user   — custom user-posted event (void* data1, data2)
-```
-
-`to_circle_event()` converts SDL events to `circle::event`. Events are
-dispatched to all windows and registered `object` event handlers by
-`application::handle_event()`.
-
----
-
-## 11. Data Flow Summary
-
-```
-[User input / SDL events]
-        ↓
-application::exec() — polls or waits for events
-        ↓
-handle_event() → window::handle_event() → item::on_event() / key_pressed signal
-        ↓
-property mutations → value_changed signals → bindings recalculate →
-  further property mutations → item::redraw() → window::request_update() → dirty=true
-        ↓
-[Continuous mode]                    [Reactive mode]
-before_frame() →                     (after event batch)
-animation_driver::tick() →           render_if_dirty()
-  advance() →                          └── redraw()
-  property mutations →                      └── SDL_RenderPresent (+ vsync block)
-redraw() (unconditional) →
-  SDL_RenderPresent (vsync block)
-```
-
----
-
-## 12. Known Inconsistencies
-
-- **`timer::running` is not writable** — unlike `number_animation::running`
-  which was refactored to start/stop on assignment, `timer` still requires
-  calling `start()` / `stop()` explicitly.
-
-- **`image::source_width/source_height` semantics** — documented as "read-only"
-  in comments but are plain writable `property<unit>`. No enforcement.
-
-- **`CIRCLE_UB` is a no-op** — anchor constraint violations (e.g. setting left +
-  right + horizontal_center simultaneously) are silently ignored.
-
-- **No binding-loop detection** — QML reports "binding loop detected" and stops.
-  Here a cycle is followed until it happens to converge, and the outcome depends
-  on its direction:
-  - *contracting* — a child with two horizontal anchors inside a padded
-    positioner silently collapses to width `0` (`calc_width()` clamps
-    negatives);
-  - *expanding* — binding a parent's size to `children_width` while a child is
-    anchored to that parent's `right` recurses synchronously without bound and
-    overflows the stack.
-
-  This is the second reason `positioner` copies the children rect in `polish()`
-  instead of binding to it: deferring breaks the cycle at the frame boundary.
-
-- **`font::value_changed`** is a hand-written `signal<const font&>`, not a
-  `property<font>`. This breaks the uniform property pattern and cannot be used
-  with `BIND`.
-
-- **Single-window vsync** — `set_vsync` applies only to `windows_.front()`.
-  Multi-window rendering with vsync is not correctly handled.
-
-- **The `polish` worklist is process-wide** — `item`'s polish worklist (see
-  §3) is one shared vector, not one per window. `window_a->redraw()` draining
-  it can therefore run a `polish()` scheduled by an item that belongs to
-  `window_b` before `window_b` itself renders. Same single-window-first
-  posture as the vsync issue above; not a problem for a single window.
-
-- **`item` has two child vectors** — `owning_items_` (vector of `ptr<item>`)
-  and `children_` (vector of `tracking_ptr<item>`). Children added via
-  `add(item_ptr)` do not land in `owning_items_` and must be kept alive by the
-  caller. Children added via `add<T>()` go into `owning_items_` and are
-  auto-managed.
-
-- **`app` is a raw global pointer** — documented with FIXME. Using circle as a
-  static library with dynamically loaded plugins will result in each binary
-  having its own copy of `app` and `animation_driver`.
-
-- **`insert_after()` is a linear scan** — inserting *n* children one by one
-  costs O(n²) pointer comparisons. Cheap per step, but a positioner filled
-  from a large model pays for it. The anchor rebuild itself is *not* affected:
-  deferred polishing coalesces a batch of insertions into a single O(n)
-  `reposition()` pass.
-
-- **`flickable`'s drag/wheel delta ignores item transforms** — `flickable::on_event()`
-  computes panning deltas directly in device pixels
-  (`ev.sdl->motion.x - drag_last_x_`), not through `map_to_local()`. If the
-  flickable itself or an ancestor is scaled or rotated, dragging moves
-  `content_x`/`content_y` at the wrong rate relative to what's on screen.
-  Hit-testing and click/drag *position* (via `map_to_local`) are already
-  transform-correct — only this delta computation is not.
-
----
-
-## 13. Missing Features
-
-- **Clipping / masking** — `item` has a `clip` property that clips both
-  rendering and mouse event delivery to the item's bounds. Arbitrary shape
-  masking (e.g. rounded-rect clip) is not supported.
-
-
-- **State machine / transitions** — no declarative state/transition system.
-
-- **HiDPI platform coverage** — window/framebuffer and offscreen DPR handling is
-  implemented; multi-monitor scaling and suspend/resume need additional platform
-  testing beyond the current Linux/X11 and synthetic DPR checks.
-
-- **Async image loading** — images are loaded synchronously on first `draw()`,
-  blocking the render thread.
-
-- **Drag and drop** — not implemented.
-
-- **Tooltips** — not implemented.
-
-- **Theming / styling** — no global style system.
-
-- **Layout sizing** — `row` / `column` report their content size via
-  `implicit_width` / `implicit_height`, but there is no layout concept
-  (`RowLayout` / `ColumnLayout` with `fillWidth`, `preferredWidth`, ...).
-
-- **RTL / BiDi text** — not supported.
-
-- **Animation for non-unit types** — only `property<unit>` can be animated.
-  No `color_animation`, `string animation`, etc.
+Every scene starts pending. Update_requested emits only on clean-to-pending
+transition. Render_if_needed returns up_to_date if clean; render forces an
+attempt. The common algorithm:
+
+1. Reject recursive rendering with busy.
+2. Drain this scene's polish work.
+3. Clear pending and acquire a target frame.
+4. Apply background clear/transparent/preserve options.
+5. Render content then overlay and end/submit the target.
+6. Emit frame_rendered for a non-snapshot submission.
+
+Unavailable/acquisition-failed targets restore pending. Mutation during paint
+re-arms a later frame. Exceptions call abort_frame(), restore pending and propagate.
+Begin/end/abort must balance; never consume a requested frame on failure.
+
+Snapshots use the same drawing path but are observational: they polish/draw
+without clearing update_pending or emitting frame_rendered. Recursive snapshot
+attempts throw. Fractional logical scene sizes round up for allocation before DPR.
+Expose events must force render or re-arm a clean scene.
+
+## Rendering hooks and transforms
+
+Item::render() applies root transform and opacity and chooses ordinary content
+or a layer. Override draw() for a leaf; override render_content() for custom
+subtree composition. Do not duplicate render() in a control or bypass source/
+opacity behavior. Flickable clips and offsets children in render_content().
+
+Render_source() draws local content without root presentation or its own layer,
+preventing self-capture. Redraw() increments content revision and propagates
+visual_changed to ancestors/consumers; presentation-only changes may reuse local
+content but still invalidate the parent's capture. Invalidate() clears render
+state; redraw_on(properties...) connects invalidation and repaint.
+
+The canvas transform is translation, origin shift, clockwise rotation, scale
+and inverse origin shift. Children draw in already transformed local space,
+never in manually accumulated absolute pixels.
+Children with a negative z value draw before their parent's content; children
+with a non-negative z value draw after it. Within each group, siblings draw in
+stable ascending z order. Pointer targeting visits non-negative children first,
+then the item, then negative children; rejected presses continue through that
+order. Hover still selects a containing child/ancestor branch independently.
+Scale/rotation/opacity never modify layout geometry.
+Ordinary inherited opacity multiplies each item's paint; enabled layers apply
+root opacity once to the completed group. Child opacity stays in the capture.
+
+Hit-testing inverts the same matrices. To_children_space() is identity by default;
+Flickable adds content offsets. Map_to_scene()/map_to_local() follow the same
+parent/scroll chain and operate in logical coordinates, not framebuffer pixels.
+Opacity zero does not remove hit-testing.
+
+## Layers and effect caches
+
+Item.layer and ShaderEffectSource each own a source_layer capture.
+Its immutable gfx::texture result retains backend storage and logical bounds,
+not a mutable layer or public Skia object. Captures validate source/bounds/
+resolution/DPR/device identity and content revisions, polishing before sampling.
+Item.layer live=false freezes content but configuration can invalidate its snapshot.
+ShaderEffectSource preserves its frozen texture across bounds/resolution changes;
+those take effect on explicit schedule_update or resumed live sampling. Its
+completion signal covers the initial capture and explicit scheduled updates.
+DPR changes or a lost device invalidate frozen backend storage.
+
+Effect_source_proxy reuses an enabled layer or childless texture provider
+when bounds/padding allow it; Image exposes its decoded snapshot. Otherwise
+it owns a ShaderEffectSource. MultiEffect caches output by immutable source/mask,
+geometry, DPR and parameters; uniform changes must not recapture unchanged source.
+Consumers requesting different padding may reconfigure a shared source layer;
+explicit sources isolate those configurations. Padded explicit sources currently
+use a conservative additional proxy.
+
+Weak references and scoped subscriptions cover source replacement/destruction.
+Hide_source is reference-counted suppression of ordinary painting, not input.
+Capture-stack guards make ordinary cycles transparent. Explicit recursive
+sources read the last completed image, initially transparent; live feedback is
+timer-paced, not a dedicated frame-synchronized feedback pass.
+
+Effects allocate on the current frame device via gfx::make_surface(). Blur uses
+Skia filters (approximately sigma = radius / 3 for compatibility radii);
+MultiEffect's color/shadow/mask composition uses SkSL. There is no CPU readback
+between GPU passes. Exact Qt blur pixels are not the contract.
+
+## Backends, devices and DPR
+
+Auto selection tries Ganesh/OpenGL and logs fallback reasons; opengl requires it
+and raster selects CPU. Owned native GL requests 3.3 core (3.2 on macOS);
+Emscripten uses WebGL 2. Hardware classification must not label llvmpipe,
+softpipe, SwiftShader or unknown masked browser renderers as confirmed hardware.
+
+Native presentation windows share a context/GrDirectContext backed by a hidden
+resource window. Submit pending work before switching drawables. Begin_frame
+makes the destination current, resets Ganesh state assumptions and wraps the FBO.
+GPU presentation submits/swaps without full-frame texture upload or readback.
+CPU image decoding still uploads decoded assets on demand.
+
+Opaque textures retain their render device; native snapshots can outlive
+presentation windows while the resource window exists. Browser device lifetime
+is tied to the sole canvas window. Application shutdown releases/abandons devices
+before SDL shutdown, so retained handles can be destroyed safely, but not read
+or rendered after device shutdown.
+
+Device identity is part of every GPU capture/effect cache key.
+Context abandonment or failed make-current causes owned-device recovery on a
+subsequent frame; windows join the replacement device, including frozen captures.
+Failure to recreate reports an error rather than silently changing one GPU effect
+to CPU. Physical driver reset/suspend remains platform-validation work.
+
+Window logical sizes and input do not change when pixel-size/DPR events arrive.
+Acquire uses physical framebuffer dimensions and applies DPR once; captures use
+the same ratio unless explicitly overridden. Each offscreen allocation is limited
+to 16384 per dimension and 16,777,216 pixels. Ganesh's 128 MiB cache budget is not a
+global VRAM cap: retained snapshots and driver allocations can exceed it.
+
+### Borrowed devices
+
+External native GL/GLES targets wrap host FBOs on a borrowed device; the host owns
+context, window, attachments and presentation. All intermediates use that device.
+Paired save/restore callbacks preserve host state; Ganesh assumptions are reset
+at the boundary. Device invalidation must precede host context destruction.
+Targets remain safely unavailable after wrapper destruction/move-assignment;
+no retained cache may invoke dead host callbacks.
+
+EmbeddedView discovers the current context/FBO and shares a device per context,
+while each view retains independent runtime services and queued input.
+The default preserve policy restores GL state; host_resets deliberately leaves
+state unspecified. Separate plugins must resolve one shared circle-core image.
+See the [hosting contract](external-framework-integration.md) for state coverage,
+event queue capacity, resize, invalidation and shutdown order. Public gfx::context
+in protected custom-target hooks is internal SPI, not a new-backend adoption API.
+
+## Input routing
+
+Scene owns focus, item grabs and independent pointer-handler grabs.
+Native-free payloads cross the public host boundary; SDL translation is optional.
+Scene retains the latest mouse-button mask per device even for unconsumed input.
+The SDL adapter applies each button delta to this history; motion and neutral
+pointer input replace it, and pointer cancellation clears it. This avoids reading
+SDL's final pumped state for earlier events in the same batch.
+Every device/ID press-to-release sequence is a pointer_route with its own item
+grab, handler grabs and exclusive grabber; exclusive takeover is arbitrated per
+route. An item or handler already grabbed by one route is not offered to
+another point (a second touch on a pressed button is not delivered, as QML
+MouseArea keeps its first point); a press that nothing took does not start a
+route. Routes live in a std::list so references stay valid while events are
+delivered. Hover uses a separate path: the top eligible item and its containing
+eligible ancestors. Protected `is_hover_target()` and `on_hover(bool)` hooks let
+items opt in and clear hover without canceling a pointer grab. MouseArea requires
+hover_enabled for this path. An item grab restricts hover to the grabber's branch.
+Previously hovered descendants keep their state without new motion delivery until
+the parent's grab ends; siblings cannot acquire hover. The grabber remains tracked when hover is disabled, so release can clear its
+state. MouseArea.enabled rejects new presses but preserves an accepted sequence.
+Item visibility/enabled changes reset input and focus for the unavailable subtree;
+cancellation callbacks may reset the scene's route list, so route references are
+not reused across a changed pointer generation. Handler grabs are registered in
+routes before their change notifications; callbacks may reset the scene without
+leaving an untracked grab. Handler generation checks also revoke stale notifications
+when a callback destroys or regrabs the handler. Exclusive acquisition keeps the
+passive grab until release; cancellation publishes for each held grab before their
+release notifications. DragHandler publishes its remembered point before centroid
+notifications and checks its lifetime before continuing motion/release work;
+a callback may unload the handler through Loader. Resetting the centroid is
+the last member access in its cleanup path for the same reason. Axis publication
+also checks the owning handler after the read-only property notification before
+emitting the delta signal: a binding may already have destroyed the axis.
+TapHandler fences pressed/point/time/count notifications, tap signals and
+cancellation in the same way; a long-press timer checks lifetime after publishing
+held time. Point reset is the last member access during cleanup. A touch release advances other active handlers at their
+stationary point, preserving incremental translation accumulation.
+Scene retains the latest pointer position. Visual invalidation marks hover dirty;
+a frame refreshes that path after polish. A render without visual changes leaves
+the existing hover state intact, matching a bare QML MouseArea after release. This updates stationary pointers after geometry,
+visibility, enabled, stacking or clipping changes without synthesizing motion
+payloads. SDL synthetic mouse events from
+touch/pen are filtered. Focus loss or lost releases require
+cancel_pointer_sequence(), which cancels every route.
+
+detail::velocity_tracker estimates velocity from the last 100 ms of samples,
+using event timestamps when hosts supply them and the steady clock otherwise.
+Pointer handlers fill handler_point::velocity (scene units) and Flickable tracks
+its own local-coordinate velocity, so transformed flickables flick along their
+own axes. A flick is one out-quad number_animation per axis: constant
+deceleration a from speed v lasts v/a and travels v²/2a, shortened to stop at
+the content bounds.
+
+Classic item hit-testing and handler collection are separate traversals.
+Enabled scoped handlers are collected transform-correctly on press, including
+overlapping scopes; non-visual handlers must not occlude controls/MouseAreas.
+Tracking references preserve a gesture outside bounds without extending lifetime.
+
+Passive grabs coexist with item/exclusive grabs. Exclusive takeover requires
+both request permission and incumbent approval. Taking over an item also requires
+can_take_over_from_items. Scene clears the item grab before canceling its pointer
+state, then checks scene generation and candidate lifetime before granting the
+handler its exclusive grab. A canceled callback may reset input or destroy the
+candidate without leaving a stale grab. Active means exclusive, not
+merely observed. TapHandler's default drag_threshold is passive; its bound-based
+policies request exclusive access. DragHandler maps translations to target-parent
+coordinates, honors axis constraints and permits a null target. Full multi-point,
+velocity and device filters are not implemented.
+
+MouseArea composed gestures honor acceptance: disconnected/rejecting handlers
+do not consume a normal click; accepted double-click/hold suppresses that click.
+Canceling during a press callback must not recreate a pending gesture after the
+callback returns. Successful native system moves cancel that same sequence.
+Wayland title-bar movement uses an SDL hit-test installed before the press,
+because only SDL has the required compositor serial.
+
+Keys route from the focused item toward ancestors; wheel stops at the first
+accepting item (a mouse_area accepts it only while its wheel signal is
+connected, as in QML). A handler grab also marks neutral input accepted. Input-method
+preedit is separate from committed UTF-8 text. After polish, presentation frames
+update the focused item's input_method_area only when changed; snapshots/captures
+must not call host IME services.
+
+Internal attached Drag follows its attachee geometry/hot spot independently of
+pointer recognition. DropArea selection uses topmost eligible keys, excludes the
+dragged subtree and permits rejection to try lower areas. Coordinates are local
+to the receiver. Incoming SDL drops expose strings/files only at drop time;
+outgoing native drag sessions are a separate missing platform mechanism.
+
+## Accessibility semantics
+
+The semantic tree is computed on demand from the item tree; nothing is cached
+per item. `describe()` combines the virtual `item::describe_accessibility()`
+(controls extend their base) with the derived disabled state and the optional
+attached `accessible` overrides, looked up with `find_attached()` so querying
+never creates attached objects. Bounds are axis-aligned boxes of the four
+mapped corners, so rotation and scrolling are reflected.
+
+Invalidation piggybacks on visual invalidation: every `scene::request_update()`
+marks semantics dirty, and attached-property changes do the same explicitly.
+A presented frame flushes `tree_changed()` once after polish, before painting,
+so adapters observe settled geometry. Focus notifications are synchronous from
+`set_active_focus()`. Adapters must not mutate the tree from these callbacks.
+Actions go through the scene, which checks scene membership, visibility and
+enablement before dispatching to the item.
+
+detail::web_accessibility (WebAssembly windows) serializes the tree to JSON,
+skips DOM work when the serialization is unchanged (caret blinks invalidate
+visually but not semantically), and rebuilds the mirror otherwise. Node ids are
+pre-order indices into the last published tree, so DOM callbacks resolve items
+through tracking pointers and ignore stale ids. The serialization and routing
+also compile natively, which lets headless tests cover them; only the EM_JS
+DOM calls are browser-specific. The browser smoke test activates a button
+through its mirrored element.
+
+## Text implementation
+
+TextInput and TextEdit share detail::text_editor selection/editing/undo/clipboard/
+preedit/caret logic; derived classes supply layout, hit-testing and painting.
+TextField/TextArea use detail::text_control<editor> for background, placeholder,
+theme integration and the built-in context menu. They are not Control subclasses.
+
+Text remains UTF-8 while public positions count UTF-16 code units.
+Undo records replaced byte ranges, not whole-document snapshots.
+A lazy per-4-KiB index maps positions; avoid full document scans in cursor observers.
+Multi-line text_layout compares changed byte ranges and relayouts affected
+paragraphs; drawing skips lines outside the clip. Preserve these complexity
+properties when adding editor features.
+
+Shaping lives in detail::text_shaping (`src/private/text_shaping.*`). Native
+builds link `skia::skshaper` (HarfBuzz, SkUnicode/ICU with embedded data) and
+define CIRCLE_TEXT_SHAPING; WebAssembly and Skia installs without the shaping
+archives use glyph advances, simple grapheme rules and break-after-space.
+Button icons (detail::icon_image, `src/private/icon_image.*`) decode raster
+files through the runtime image cache. SVG icons are compiled in (CIRCLE_SVG)
+only when the build also shapes text and the Skia install has `skia::svg` plus
+the private `src/core/SkTHash.h` its headers include, which
+`scripts/build_skia.sh` installs; otherwise an SVG source is unreadable.
+text_layout shapes each left-to-right paragraph once (cached per thread in a
+1024-entry LRU keyed by font and text), wraps on logical code-point advances
+at Unicode line break opportunities (never inside a grapheme), and cuts each
+line's glyphs out of the paragraph result into an SkTextBlob plus a caret map.
+Paragraphs containing right-to-left characters reshape every line with ICU
+bidi so runs are reordered visually; caret x then need not grow with the
+logical position. The same carets drive x_at(), byte_at(), selection spans
+and drawing, and TextInput keeps two shaped strings (committed and with
+preedit) for the same purpose. Fonts missing a character use the platform
+font manager for per-character fallback. ICU line breaking is replaced by an
+exact ASCII fast path (letters, digits, space and `. , ; : ! ? ' "`), which a
+randomized test checks against ICU.
+
+Grapheme boundaries come from the same segmentation: text_layout records a
+caret-stop flag per code point and byte_at() only returns stops;
+next_grapheme()/previous_grapheme() segment a bounded window (256 bytes each
+way) around the caret for navigation and Delete, so pathological clusters
+longer than the window degrade to window edges. TextInput caches the grapheme
+starts of `text` for per-cluster password masks and display-to-source mapping.
+
+Input-method state is computed with the input-method area after polish on
+presented frames: `item::input_method_query()` (text_editor limits the
+surrounding text to 1024 bytes around the selection and omits it for hidden
+text) is compared with the previous result and pushed through the virtual
+`scene::set_input_method_state()` only when it changed. Commit replacement
+ranges are applied before the committed text as one ordinary edit, so
+validators and masks still apply. Windows poll `SDL_ScreenKeyboardShown()`
+after starting/stopping text input and after each frame, because SDL3 has no
+keyboard visibility event or rectangle.
+
+International behavior is pinned by `test/text_conformance_test.cpp`; its
+font-dependent assertions run only when the platform font manager has a
+fallback font for the script, keeping CI deterministic.
+
+Installs made before shaping support need `SKIA_INSTALL_ONLY=1
+./scripts/build_skia.sh` to copy the already-built shaping archives and
+`src/base/SkUTF.h` and to regenerate skiaConfig.cmake.
+
+Every edit routed through text_editor::edit_bytes() — typing, IME commit,
+paste, insert(), remove(), clear() and key deletions — first offers the
+resulting text to the `accepts_edit()` hook; TextInput rejects it when its
+validator reports invalid. Assigning `text`, undo and redo bypass the hook.
+`finishes_editing()` gates editing_finished on focus loss. The hook receives
+the edit range, so an input mask (detail::input_mask) rewrites a naive
+insert/delete into overwrite/blanking of fixed code-point positions; the
+editor then records the whole-text replacement as one undo step. With a mask
+the editor buffer, and therefore `text`, is the full masked string. The regular
+expression validator uses detail::partial_regex, a Thompson NFA over code
+points, because std::regex cannot answer "is this a prefix of a match".
+
+Context-menu touch hold uses a timer and movement threshold. Popup focus keeps
+editor selection; masked text does not expose copy/cut. Clipboard paste availability
+is refreshed on focus and local writes because there is no platform clipboard
+change service. Host input hints and preedit/candidate rectangles are implemented;
+surrounding text and richer IME negotiation remain roadmap work.
+
+## Animation, Behavior and transitions
+
+Runtime's manual driver advances from advance(); optional timer_driver uses
+runtime deadlines and vsync_driver uses Application before_frame. First/last
+active registration changes continuous-frame demand.
+
+Driver ticks traverse a fixed initial registration range. Removal is deferred
+until the outermost tick; retain the current record so vector growth from callbacks
+is safe. Epoch/generation checks postpone new/restarted registrations until the
+next tick. NumberAnimation keeps execution state and its output callback alive
+across external callbacks, checking owner/generation before continuing. Do not
+copy every callback or allocate a vector snapshot each frame.
+
+Initial activation may allocate registration/capacity; steady-state ticks, active
+retargeting and stopped-registration reuse allocate nothing internally.
+User work is outside this guarantee. Keep animation_memory_test coverage for full
+ticks, completion, restarts, reuse and allocation-failure rollback.
+
+Only a top-level animation group registers with the clock. Nested children consume
+its elapsed time: sequence carries unused time, parallel advances all children.
+Groups own children, reject cycles and independent child start, and prohibit
+child-list mutation during playback. Instantaneous loops are bounded per tick.
+Zero loops skips output. A top-level zero-loop animation keeps its writable running
+control true without a driver registration or finished signal; a managed zero-loop
+child completes internally so its group can advance. Natural completion alone
+emits finished. Typed actions assign immediately and are not interpolation with
+duration zero.
+
+Behavior owns the supplied NumberAnimation without copying its configuration or
+identity. It defers goals and publishes through a revocable property channel,
+preserving source bindings. Retargeting uses current published state; old
+generations cannot overwrite callback-driven new goals or emit stale completion.
+Properties may die before base Object storage containing Behavior: destruction
+must cancel without dereferencing or publishing to dead derived fields.
+
+Native Transition is a parallel typed specification used by Popup/ListView,
+not an animation-group/state interpreter. Playback preserves source bindings,
+tracks newer requested values, restores temporary opacity/scale and takes
+temporary precedence over Behavior. A private controller registry coordinates
+that ownership even when Behavior is detached/destroyed mid-transition.
+Completion/cancellation must release publication control exactly once.
+Synchronous completion must not retain stale Popup playback or duplicate closed.
+
+## Declarative macro implementation
+
+COMPONENT is native inheritance. BODY uses its explicit type and a static body;
+base construction/body finishes before derived construction/body.
+The c_get_declared_or_add free template performs child lookup by declaration tag,
+avoiding duplicated inherited CRTP bases and ambiguous member lookup.
+Inherited public declared children and protected tags can be reused by derived
+bodies without another allocation.
+
+Keep the generated scope contract (root/obj/parent/anchors/model/index) in sync
+with the [user DSL reference](user-guide.md#declarative-dsl). Qualified type names
+are necessary when inherited properties hide types; public aliases text_item/text
+and flow_item/flow allow same-named members in standard C++.
+Non-item children use item-owned object storage and have no visual anchors.
+
+## Themes and composed controls
+
+Scene owns a reactive theme, initialized to light_theme(); windows inherit it.
+Theme values are semantic colors/metrics/motion tokens, not a global style singleton.
+Theme replacement and subtree entry notify descendants and invalidate geometry/
+painting. Text control member defaults follow the theme until explicitly assigned.
+
+Most controls paint directly through Skia rather than creating hidden text/
+rectangle subtrees. Compose actual objects where they add behavior: editor-derived
+fields/areas, spin boxes, group boxes and overlays. Label derives from Text.
+
+Popup intercepts `visible` requests and routes property writes and open/close
+through its protected `set_visible()` hook. Internal visibility publications
+use the interceptor handle so they preserve the source binding and expose
+actual transition state. ToolTip overrides the hook to delay all opening paths
+and cancel pending shows on close; its timer enters through the base hook after
+the delay has elapsed.
+
+Overlay is last in render order and first in hit-testing. Popup moves there,
+constrains/flips placement, manages modal backdrop and saves/restores focus.
+Dim and dismissal are independent; release-outside policies require modal input
+capture. Nested/concurrent overlay focus and replacement ownership need explicit
+contracts, not assumptions that tracking_ptr owns arbitrary subcontrols.
+
+Menu owns the rows it generates for submenus and observes the submenu objects.
+The logical parent menu remains separate from the visual parent in the overlay.
+That relationship determines submenu placement, focus navigation and hierarchy
+dismissal. Outside-parent dismissal for a cascading menu treats visible ancestor
+menus as inside.
+
+Drawer customizes Popup placement and limits the backdrop to the strip along
+its edge. The default slide publishes samples to `position` without replacing
+its binding. A public pointer handler on the overlay watches edge presses
+passively. It starts the slide only after winning the exclusive grab, then
+settles to an endpoint on release or returns to the starting state on cancel.
+
+Replaceable parts follow one explicit ownership rule: a part the control creates
+is owned by it, a part supplied as an existing item is observed and its caller
+keeps the owner. Default Dialog parts are owned by Dialog; custom
+header/footer/content parts are observed. Container applies the same rule per
+entry: `add_item<T>()` creates an owned entry, `add_item(item_ptr)` and
+`insert_item()` observe, `remove_item()` destroys only owned entries and
+`take_item()` returns an owned entry's ptr (null for observed ones). Each entry
+also watches its item's destruction so an externally destroyed item leaves the
+list. Container content items are direct visual children; subclasses lay them
+out from `content_changed()` and may add non-content children (TabBar's
+indicator). StackView instead owns a LIFO page lifecycle and is not a Container.
+
+Style motion changes only visual state: logical checked/current_index changes
+immediately. Switch, CheckBox, RadioButton, TabBar indicator and indeterminate
+ProgressBar animate; pointer-driven Slider/ScrollBar values remain immediate.
+Reduced-motion or non-positive theme durations settle without background timers.
+Attached ToolTip shares a popup per scene; owner redraw/geometry updates must not
+restart delay/timeout. Indicator attachments bind to Flickable and manage runtime
+activity timers.
+
+## Contributor workflow and source map
+
+Before adding public members, use the [QML compatibility rules](qml-guide.md#api-compatibility-rules)
+and consult [unresolved foundations](roadmap.md#foundations-and-unresolved-decisions).
+Names, types, defaults, mutability and user/programmatic signal semantics are part
+of the contract. Do not paper over known missing foundations with incompatible API.
+
+| Files | Responsibility |
+| --- | --- |
+| include/circle/reactive, reactive-cpp dependency | properties, pointers, signals and bindings |
+| include/circle/item.hpp, src/item.cpp | ownership, transforms, invalidation, polish |
+| include/circle/runtime.hpp, src/runtime.cpp | isolated services, clock, demand |
+| include/circle/scene.hpp, src/scene.cpp | scene frame algorithm and input |
+| src/application.cpp, src/window.cpp | SDL/browser scheduling and presentation |
+| include/circle/render_target.hpp, src/opengl.cpp | frame targets and borrowed devices |
+| src/private/gfx.*, source_layer.*, effect_source_proxy.* | backend surfaces, capture and caching |
+| src/text_editor.cpp, src/private/text_layout.*, src/controls/private/text_control.* | editor core, layout and themed composition |
+| include/circle/declarative.hpp | DSL expansion and declared-child lookup |
+| test | headless behavioral/pixel tests, memory tests and opt-in GPU integration |
+
+Build/test commands and code style are in [AGENTS.md](../AGENTS.md).
+Headless tests use raster + dummy SDL. GPU integration is opt-in
+(`-DCIRCLE_GPU_TEST=ON`); `CIRCLE_REQUIRE_HARDWARE=1` rejects software GL.
+Browser smoke tests exercise the Emscripten build when Chromium/emrun are available.
+Unit/pixel tests do not establish live Wayland, macOS, Windows or context-loss
+coverage: report which platform paths were actually exercised.
+
+### Continuous integration
+
+[Build and test](../.github/workflows/build.yml) runs on pushes, pull requests
+and manual dispatch. Native Ubuntu jobs use `ci-gcc`, `ci-clang`, `ci-asan` and
+`ci-ubsan` presets. Each runs the raster suite; Clang additionally runs the GPU
+and dynamic-plugin tests under Xvfb with Mesa software GL. This verifies GL
+integration, not hardware acceleration. Sanitizer presets instrument Circle and C++ test dependencies; SDL C sources
+and the cached release Skia archive are not instrumented.
+Skia-facing implementation and backend-test translation units disable the UBSan
+`vptr` check because release Skia lacks RTTI; otherwise instrumented inline calls
+would introduce undefined Skia typeinfo symbols. The public-only consumer retains
+`vptr` checking. Other UBSan checks remain active. ASan enables leak detection;
+UBSan stops on its first diagnostic. Repository
+branch rules must require these checks to make failures block merges.
+
+For local reproduction, configure the chosen preset, build `build/<preset>`,
+then run `ctest --test-dir build/<preset> -LE gpu --output-on-failure`.
+Configure with `-DCIRCLE_GPU_TEST=ON` to register display tests and run them
+using `xvfb-run -a ctest --test-dir build/<preset> -L gpu --output-on-failure`.
+GPU tests require Mesa/GL/EGL and X11 development/runtime packages.
+
+The browser job builds the pinned Skia Emscripten toolchain, configures
+`wasm-debug`, and runs both WebGL/SwiftShader and raster smoke tests in Chromium.
+An empty browser test set fails CI. Ubuntu 24.04 restricts unprivileged user
+namespaces through AppArmor, so the job lifts that restriction before the tests
+instead of disabling Chromium's sandbox. Skia caches are invalidated by changes
+to its build scripts or patches. Failed jobs retain CTest logs as artifacts.
+
+[Platform builds](../.github/workflows/platform-builds.yml) runs on pushes and
+pull requests that touch build inputs. It builds Release Skia and Circle with
+examples on Windows (MSVC) and macOS runners and runs the raster suite there,
+and cross-builds the Android/arm64 library. Each Skia install is cached as soon
+as it is built, so a failing Circle build does not discard it. GPU integration
+on Windows and macOS and physical-driver recovery still require separate
+validation.
+
+### Lifetime stress coverage
+
+`test/lifetime_stress_test.cpp` exercises 64 generations of owned subtree
+transfers, 2,048 child destructions and tracking-reference invalidation with
+queued polish. It also replaces runtime graphs 128 times with pending repeating
+timers and animations, checking cancellation, continuous-frame accounting and
+restoration of the surviving runtime. Run just these cases with
+`CIRCLE_RENDERER=raster SDL_VIDEO_DRIVER=dummy build/<preset>/test/circle-test "[lifetime]"`.
+They run in the ordinary raster suite, including sanitizer CI.
+
+The GPU `circle-multi-plugin` test additionally reloads one module 16 times
+while another view survives, checks independent clocks and queued-input teardown,
+and recreates the native GL context four times. These are synthetic lifecycle
+checks; they do not simulate physical driver resets or OS suspend/resume.
+
+Verified locally with GCC 14: the fresh `ci-gcc` raster suite passed 398 tests,
+including 7,744 assertions in the two lifetime stress cases. The repeated-plugin
+integration passed with `SDL_VIDEODRIVER=offscreen`; that executable does not
+report the actual GL renderer. These local
+runs were not sanitizer-instrumented; hosted Clang/sanitizer and Chromium jobs
+still need runner verification.
+
+### Shared-library exports
+
+Native `circle-core` uses explicit `CIRCLE_API` declarations from
+`circle/export.hpp`: DLL export/import on Windows, default visibility on ELF
+and Mach-O, and an empty annotation for the static Emscripten build.
+`CIRCLE_BUILDING_LIBRARY` is private to compilation of the library;
+`CIRCLE_STATIC` is reserved for internal static consumers. Public compiled
+classes, exported base classes, the two compiled TextControl specializations
+and free functions carry the annotation. Header-only generic templates do not.
+
+`circle-core-objects` compiles the implementation once with hidden visibility.
+The shared library and the non-installed `circle-test-core` archive reuse those
+objects. Internal raster/GPU unit tests link the archive so private renderer
+functions need not become shared ABI. Dynamic plugins and the separate
+`circle-public-api-test` still link `circle::core`; the latter deliberately has
+no backend-header or backend-library dependency.
+
+On Linux, `cmake/public-symbols.txt` is the reviewed allowlist of public type
+and free-function owner families. `cmake/Exports.cmake` generates an ELF version
+script from it, exporting class members and exact public RTTI/vtable names while
+hiding STL instantiations, private nested RTTI, Skia, SDL and current-context
+implementation symbols. A post-link `scripts/audit_symbols.py` check rejects
+symbols outside the allowlist. Add an owner deliberately when introducing a new
+compiled public type or free function; do not widen the list to a namespace.
+The owner list controls exported surface, not compatibility of individual
+signatures or object layouts across releases or toolchains.
+
+Reproduce the ELF audit with
+`python3 scripts/audit_symbols.py build/ci-gcc/src/libcircle-core.so`.
+Windows and macOS CI build and link the shared library, its public consumer and
+plugins with the source annotations, but there is no platform-native export
+audit; the ELF audit does not validate PE/Mach-O.
+
+Export-boundary verification passed locally with GCC 14: 399 headless tests,
+208 assertions in eight GPU integration cases, the dynamic-plugin reload test,
+and an installed `find_package(circle)` public consumer. GPU diagnostics reported
+NVIDIA OpenGL on this host, even with `LIBGL_ALWAYS_SOFTWARE=1`; this run therefore
+does not establish Mesa coverage. The ELF allowlist accepted 1,377 symbols and
+rejected a probe library exporting an unlisted function. Native PE/Mach-O builds
+and sanitizer/browser CI have not been rerun here.
+
+### Performance baselines
+
+The opt-in native `CIRCLE_BENCHMARKS` target, enabled by the `perf` preset,
+uses the same implementation objects through `circle-test-core` without Catch2.
+It can be built with `CIRCLE_TEST=OFF`. The six cases measure scene hit-test
+traversal, layout/polish, full text layout, large-document edits, PNG decoding
+and raster layer/effect rendering. The harness emits JSON lines with batched
+median/p95 timings, compiler and configuration. `scripts/run_benchmarks.py`
+validates the case inventory, records the host and compares p95 against
+`benchmarks/budgets.json`; `--check` optionally makes overruns fatal on Release.
+
+See [workloads, initial measurements and budget policy](../benchmarks/README.md).
+CI retains a separate Release performance artifact without gating variable
+hosted runners on absolute times. Sanitizer and Debug timings are not the
+reference envelope. GPU, cold I/O, memory and international-text performance
+remain separate measurements rather than implicit claims of this harness.
+
+### Font cache shutdown and sanitizer coverage
+
+Shared immutable font resources count live `font_database_impl` instances rather
+than movable database handles. Destroying an implementation releases its local
+typefaces and custom manager; the last one purges Skia's strike/typeface caches.
+Closing another runtime leaves caches available to surviving font databases.
+The shared repository initializes cache statics before its own construction
+finishes so their shutdown order remains valid. Database move operations live
+out of line because the public header only forward-declares the implementation.
+A Skia-only reproduction confirmed that rendering without font-cache purge
+retained Fontconfig patterns; purging after the last font service removes that
+retention without disabling LeakSanitizer.
+
+The allocation-counting test overrides nothrow new/delete alongside ordinary
+new/delete. This keeps Catch2's nothrow allocations in the same malloc/free family
+as the counter and preserves ASan allocation/deallocation mismatch checking.
+
+Catch2 2.x flattens list-valued discovery properties. `test/headless.cmake` applies
+all environment entries after the generated test list is included, ensuring each
+raster case actually receives both the SDL3 `SDL_VIDEO_DRIVER=dummy` setting and
+the legacy `SDL_VIDEODRIVER=dummy` fallback. GPU tests clear both instead. Inspect
+`ctest --show-only=json-v1` when changing this configuration; a raster renderer
+alone does not guarantee that SDL avoids X11/Wayland and native driver services.
+Local GCC 14 ASan+UBSan verification passed the full 408-case raster suite with
+leak detection enabled and no leak suppressions. Hosted Clang sanitizer jobs remain to be exercised.
+
+The current local [foundation verification matrix](roadmap.md#current-foundation-verification)
+also covers a rebuilt WebAssembly Debug library and both browser smoke paths.
+Temporary Chromium ran WebGL through SwiftShader and the raster path through
+emrun; its local wrapper used `--no-sandbox` for this restricted container.
+The standard CI browser arguments are unchanged. Platform-native PE/Mach-O
+inspection and hosted runner execution still require their own validation.

@@ -1,49 +1,189 @@
 #include <circle/window.hpp>
 
 #include <circle/application.hpp>
-#include <circle/reactive/bind.hpp>
+#include <circle/sdl_input_adapter.hpp>
 
+#include "private/drag_session.hpp"
 #include "private/gfx.hpp"
-#include <circle/shader_effect_source.hpp>
+#include "private/web_accessibility.hpp"
+#include "private/web_text_input.hpp"
+#include "private/window_services.hpp"
 
+#include <SDL3/SDL_clipboard.h>
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_properties.h>
+#include <SDL3/SDL_video.h>
 
 #include <algorithm>
-#include <cassert>
+#include <cmath>
+#include <stdexcept>
 #include <unordered_map>
+#include <utility>
 
 namespace circle {
+namespace {
 
-window::window(unsigned w, unsigned h)
-    : width{unit(w)},
-      height{unit(h)},
-      content_item{make_ptr<window_content_item>(*this)}
+struct window_flag_mapping
 {
-    assert(app);
+    window_flags flag;
+    SDL_WindowFlags native_flag;
+    bool inverted;
+    bool setter_inverted;
+    decltype(&SDL_SetWindowBordered) set;
+};
 
-    gfx::window_init(ctx_, width, height);
-    gfx::set_color(ctx_, 0xff, 0xff, 0xff, 0xff);
-    content_item->width = BIND_EQ(width);
-    content_item->height = BIND_EQ(height);
-    width.value_changed() += [this]() {
-        resized_ = true;
-        request_update();
-    };
-    height.value_changed() += [this]() {
-        resized_ = true;
-        request_update();
-    };
+constexpr window_flag_mapping window_flag_mappings[]{
+    {window_flags::frameless_window_hint, SDL_WINDOW_BORDERLESS, false, true,
+     SDL_SetWindowBordered},
+    {window_flags::window_stays_on_top_hint, SDL_WINDOW_ALWAYS_ON_TOP, false,
+     false, SDL_SetWindowAlwaysOnTop},
+    {window_flags::window_does_not_accept_focus, SDL_WINDOW_NOT_FOCUSABLE,
+     false, true, SDL_SetWindowFocusable},
+    {window_flags::fixed_size, SDL_WINDOW_RESIZABLE, true, false,
+     SDL_SetWindowResizable},
+};
 
-    app->windows_.push_back(this);
+SDL_WindowFlags native_window_flags(window_flags requested)
+{
+    SDL_WindowFlags result{};
+    for (const auto& mapping : window_flag_mappings)
+    {
+        const bool enabled = (requested & mapping.flag) == mapping.flag;
+        if (enabled != mapping.inverted)
+        {
+            result |= mapping.native_flag;
+        }
+    }
+    return result;
+}
+
+window_flags effective_window_flags(SDL_Window* native)
+{
+    const auto state = SDL_GetWindowFlags(native);
+    auto result = window_flags::window;
+    for (const auto& mapping : window_flag_mappings)
+    {
+        const bool enabled = (state & mapping.native_flag) != 0;
+        if (enabled != mapping.inverted)
+        {
+            result = result | mapping.flag;
+        }
+    }
+    return result;
+}
+
+} // namespace
+
+bool window::start_system_move()
+{
+    runtime_service().require_owner_thread();
+    if (!detail::start_system_move(ctx_.window))
+    {
+        return false;
+    }
+    cancel_pointer_sequence();
+    return true;
+}
+
+class window::sdl_target final : public render_target
+{
+public:
+    explicit sdl_target(window& owner) : owner_{owner} {}
+
+protected:
+    bool begin_frame(gfx::context& ctx) override
+    {
+        auto& native = owner_.ctx_;
+        if (std::exchange(owner_.resized_, false))
+        {
+            gfx::window_resize(native, owner_.width, owner_.height);
+        }
+        if (!gfx::begin_frame(native))
+        {
+            return false;
+        }
+        ctx = native;
+        return true;
+    }
+
+    void end_frame(gfx::context&) override { gfx::flush(owner_.ctx_); }
+
+private:
+    window& owner_;
+};
+
+window::window(unsigned w, unsigned h, bool borderless)
+    : window{w, h,
+             borderless ? window_flags::frameless_window_hint
+                        : window_flags::window}
+{
+}
+
+window::window(unsigned w, unsigned h, window_flags initial_flags)
+    : scene{unit(w), unit(h)},
+      screen{},
+      target_{std::make_unique<sdl_target>(*this)}
+{
+    application_ = application::current();
+    if (!application_)
+    {
+        throw std::logic_error("circle::window requires circle::application");
+    }
+
+    window_ = this;
+    const auto update_title = [this] {
+        runtime_service().require_owner_thread();
+        SDL_SetWindowTitle(ctx_.window, title->c_str());
+    };
+    title.value_changed() += update_title;
+    flags_writer_ =
+        flags.intercept([this](change_request<window_flags>& request) {
+            runtime_service().require_owner_thread();
+            request.defer();
+            const auto desired = native_window_flags(request.value());
+            const auto current = SDL_GetWindowFlags(ctx_.window);
+            for (const auto& mapping : window_flag_mappings)
+            {
+                if ((current ^ desired) & mapping.native_flag)
+                {
+                    const bool enabled = (desired & mapping.native_flag) != 0;
+                    mapping.set(ctx_.window,
+                                enabled != mapping.setter_inverted);
+                }
+            }
+            flags_writer_.publish(effective_window_flags(ctx_.window));
+        });
+    visibility_writer_ = visibility.intercept(
+        [this](change_request<window_visibility>& request) {
+            request.defer();
+            apply_visibility(request.value());
+        });
+    gfx::window_init(ctx_, w, h, native_window_flags(initial_flags));
+    flags_writer_.publish(effective_window_flags(ctx_.window));
+    update_title();
+    screen.refresh(ctx_.window);
+    width.value_changed() += [this]() { resized_ = true; };
+    frame_rendered += [this] { refresh_input_panel(); };
+    height.value_changed() += [this]() { resized_ = true; };
+
+    application_->windows_.push_back(this);
+#ifdef __EMSCRIPTEN__
+    web_accessibility_ = std::make_unique<detail::web_accessibility>(*this);
+    set_accessibility_adapter(web_accessibility_.get());
+#endif
 }
 
 window::~window()
 {
-    app->windows_.erase(
-        std::remove(app->windows_.begin(), app->windows_.end(), this),
-        app->windows_.end());
-    set_focus(nullptr);
+    application_->windows_.erase(std::remove(application_->windows_.begin(),
+                                             application_->windows_.end(),
+                                             this),
+                                 application_->windows_.end());
+#ifdef __EMSCRIPTEN__
+    detail::stop_web_text_input();
+#endif
+    set_accessibility_adapter(nullptr);
     gfx::window_destroy(ctx_);
 }
 
@@ -63,35 +203,258 @@ gfx::texture window::snapshot()
         gfx::window_resize(ctx_, width, height);
         SDL_SyncWindow(ctx_.window);
     }
-    if (!gfx::begin_frame(ctx_))
+    int pixel_width{};
+    int pixel_height{};
+    if (!gfx::window_size_in_pixels(ctx_, pixel_width, pixel_height) ||
+        width <= 0.0f || height <= 0.0f)
     {
         return {};
     }
-    content_item->polish_tree();
-    // Offscreen capture avoids undefined reads from a swapped back buffer.
-    shader_effect_source capture;
-    capture.source_item = item::tracking_from(content_item.get());
-    return capture.texture(ctx_);
+
+    const auto ratio =
+        static_cast<float>(pixel_width) / static_cast<float>(*width);
+    if (!ctx_.device)
+    {
+        return scene::snapshot(ratio);
+    }
+    texture_target target{static_cast<unsigned>(std::ceil(*width)),
+                          static_cast<unsigned>(std::ceil(*height)), ratio};
+    render_snapshot(target);
+    return target.texture();
+}
+
+gfx::texture window::snapshot(float device_pixel_ratio, render_options options)
+{
+    return scene::snapshot(device_pixel_ratio, options);
 }
 
 void window::show()
 {
+    visibility = window_visibility::automatic_visibility;
+}
+
+void window::hide()
+{
+    visibility = window_visibility::hidden;
+}
+
+void window::show_minimized()
+{
+    visibility = window_visibility::minimized;
+}
+
+void window::show_maximized()
+{
+    visibility = window_visibility::maximized;
+}
+
+void window::show_normal()
+{
+    visibility = window_visibility::windowed;
+}
+
+void window::show_full_screen()
+{
+    visibility = window_visibility::full_screen;
+}
+
+void window::apply_visibility(window_visibility mode)
+{
+    runtime_service().require_owner_thread();
+    auto* native = ctx_.window;
+    if (mode == window_visibility::hidden)
+    {
+        gfx::window_show(ctx_, false);
+        refresh_visibility();
+        return;
+    }
+
     gfx::window_show(ctx_, true);
+    const auto state = SDL_GetWindowFlags(native);
+    if (mode == window_visibility::full_screen)
+    {
+        if (state & SDL_WINDOW_MINIMIZED)
+        {
+            SDL_RestoreWindow(native);
+        }
+        SDL_SetWindowFullscreen(native, true);
+    }
+    else if (mode != window_visibility::automatic_visibility)
+    {
+        if (state & SDL_WINDOW_FULLSCREEN)
+        {
+            SDL_SetWindowFullscreen(native, false);
+        }
+        switch (mode)
+        {
+        case window_visibility::minimized:
+            SDL_MinimizeWindow(native);
+            break;
+        case window_visibility::maximized:
+            SDL_MaximizeWindow(native);
+            break;
+        case window_visibility::windowed:
+            SDL_RestoreWindow(native);
+            break;
+        default:
+            break;
+        }
+    }
+    refresh_visibility();
 }
 
-void window::request_update()
+void window::refresh_visibility()
 {
-    dirty_ = true;
+    const auto state = SDL_GetWindowFlags(ctx_.window);
+    auto mode = window_visibility::windowed;
+    if (state & SDL_WINDOW_HIDDEN)
+    {
+        mode = window_visibility::hidden;
+    }
+    else if (state & SDL_WINDOW_MINIMIZED)
+    {
+        mode = window_visibility::minimized;
+    }
+    else if (state & SDL_WINDOW_FULLSCREEN)
+    {
+        mode = window_visibility::full_screen;
+    }
+    else if (state & SDL_WINDOW_MAXIMIZED)
+    {
+        mode = window_visibility::maximized;
+    }
+    visibility_writer_.publish(mode);
 }
 
-void window::start_text_input()
+bool window::borderless() const
 {
-    SDL_StartTextInput(ctx_.window);
+    runtime_service().require_owner_thread();
+    return (SDL_GetWindowFlags(ctx_.window) & SDL_WINDOW_BORDERLESS) != 0;
+}
+
+bool window::set_system_move_hit_test(std::function<bool(point)> hit_test)
+{
+    runtime_service().require_owner_thread();
+    const SDL_HitTest callback = [](SDL_Window*, const SDL_Point* position,
+                                    void* data) {
+        const auto& owner = *static_cast<window*>(data);
+        return detail::system_move_hit_test(owner.system_move_hit_test_,
+                                            *position);
+    };
+    auto previous = std::exchange(system_move_hit_test_, std::move(hit_test));
+    if (SDL_SetWindowHitTest(ctx_.window,
+                             system_move_hit_test_ ? callback : nullptr, this))
+    {
+        return true;
+    }
+    system_move_hit_test_ = std::move(previous);
+    SDL_SetWindowHitTest(ctx_.window,
+                         system_move_hit_test_ ? callback : nullptr, this);
+    return false;
+}
+
+namespace {
+
+bool has_hint(input_method_hints hints, input_method_hints hint)
+{
+    return (hints & hint) != input_method_hints::none;
+}
+
+SDL_TextInputType sdl_text_input_type(input_method_hints hints)
+{
+    const bool digits = has_hint(hints, input_method_hints::digits_only);
+    if (has_hint(hints, input_method_hints::hidden_text))
+    {
+        return digits ? SDL_TEXTINPUT_TYPE_NUMBER_PASSWORD_HIDDEN
+                      : SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_HIDDEN;
+    }
+    if (digits || has_hint(hints, input_method_hints::formatted_numbers_only) ||
+        has_hint(hints, input_method_hints::dialable_characters_only))
+    {
+        return SDL_TEXTINPUT_TYPE_NUMBER;
+    }
+    if (has_hint(hints, input_method_hints::email_characters_only))
+    {
+        return SDL_TEXTINPUT_TYPE_TEXT_EMAIL;
+    }
+    return SDL_TEXTINPUT_TYPE_TEXT;
+}
+
+SDL_Capitalization sdl_capitalization(input_method_hints hints)
+{
+    if (has_hint(hints, input_method_hints::uppercase_only) ||
+        has_hint(hints, input_method_hints::prefer_uppercase))
+    {
+        return SDL_CAPITALIZE_LETTERS;
+    }
+    if (has_hint(hints, input_method_hints::no_auto_uppercase) ||
+        has_hint(hints, input_method_hints::hidden_text) ||
+        has_hint(hints, input_method_hints::lowercase_only) ||
+        has_hint(hints, input_method_hints::email_characters_only) ||
+        has_hint(hints, input_method_hints::url_characters_only))
+    {
+        return SDL_CAPITALIZE_NONE;
+    }
+    return SDL_CAPITALIZE_SENTENCES;
+}
+
+bool sdl_autocorrect(input_method_hints hints)
+{
+    return !has_hint(hints, input_method_hints::no_predictive_text) &&
+           !has_hint(hints, input_method_hints::hidden_text) &&
+           !has_hint(hints, input_method_hints::sensitive_data);
+}
+
+} // namespace
+
+void window::start_text_input(input_method_hints hints)
+{
+    const SDL_PropertiesID properties = SDL_CreateProperties();
+    SDL_SetNumberProperty(properties, SDL_PROP_TEXTINPUT_TYPE_NUMBER,
+                          sdl_text_input_type(hints));
+    SDL_SetNumberProperty(properties, SDL_PROP_TEXTINPUT_CAPITALIZATION_NUMBER,
+                          sdl_capitalization(hints));
+    SDL_SetBooleanProperty(properties, SDL_PROP_TEXTINPUT_AUTOCORRECT_BOOLEAN,
+                           sdl_autocorrect(hints));
+    SDL_SetBooleanProperty(properties, SDL_PROP_TEXTINPUT_MULTILINE_BOOLEAN,
+                           has_hint(hints, input_method_hints::multi_line));
+    SDL_StartTextInputWithProperties(ctx_.window, properties);
+    SDL_DestroyProperties(properties);
+    refresh_input_panel();
+#ifdef __EMSCRIPTEN__
+    detail::start_web_text_input(*this, hints);
+#endif
 }
 
 void window::stop_text_input()
 {
     SDL_StopTextInput(ctx_.window);
+    refresh_input_panel();
+#ifdef __EMSCRIPTEN__
+    detail::stop_web_text_input();
+#endif
+}
+
+void window::refresh_input_panel()
+{
+    // SDL reports whether a screen keyboard is shown, but not where.
+    const bool shown = SDL_ScreenKeyboardShown(ctx_.window);
+    if (shown != *input_panel_visible)
+    {
+        set_input_panel_state(shown);
+    }
+}
+
+void window::set_text_input_area(rect area)
+{
+    SDL_Rect native{static_cast<int>(std::floor(area.x)),
+                    static_cast<int>(std::floor(area.y)),
+                    std::max(1, static_cast<int>(std::ceil(area.width))),
+                    std::max(1, static_cast<int>(std::ceil(area.height)))};
+    SDL_SetTextInputArea(ctx_.window, &native, 0);
+#ifdef __EMSCRIPTEN__
+    detail::set_web_text_input_area(area);
+#endif
 }
 
 void window::set_cursor(const char* cursor_name)
@@ -136,103 +499,153 @@ void window::set_cursor(const char* cursor_name)
     }
 }
 
-void window::handle_event(const event& ev)
+std::string window::clipboard_text() const
 {
-    if (ev.type == event_type::sdl)
+    char* value = SDL_GetClipboardText();
+    if (!value)
     {
-        switch (ev.sdl->type)
+        return {};
+    }
+    std::string result{value};
+    SDL_free(value);
+    return result;
+}
+
+void window::set_clipboard_text(const std::string& text)
+{
+    SDL_SetClipboardText(text.c_str());
+#ifdef __EMSCRIPTEN__
+    detail::write_web_clipboard(text);
+#endif
+}
+
+void window::request_clipboard_text(
+    std::function<void(std::string)> receive) const
+{
+#ifdef __EMSCRIPTEN__
+    detail::read_web_clipboard(
+        [receive = std::move(receive)](std::optional<std::string> text) {
+            if (text)
+            {
+                receive(std::move(*text));
+                return;
+            }
+            char* own = SDL_GetClipboardText();
+            receive(own ? own : "");
+            SDL_free(own);
+        });
+#else
+    receive(clipboard_text());
+#endif
+}
+
+bool window::has_asynchronous_clipboard() const
+{
+#ifdef __EMSCRIPTEN__
+    return detail::web_clipboard_readable();
+#else
+    return false;
+#endif
+}
+
+void window::handle_sdl_event(const gfx::event& ev)
+{
+    switch (ev.type)
+    {
+    case SDL_EVENT_WINDOW_RESIZED:
+        if (ctx_.id == ev.window.windowID)
         {
-        case SDL_EVENT_WINDOW_RESIZED:
-            if (ctx_.id == ev.sdl->window.windowID)
-            {
-                on_resized(ev.sdl->window.data1, ev.sdl->window.data2);
-            }
-            break;
-        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
-        case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
-        case SDL_EVENT_WINDOW_RESTORED:
-            if (ctx_.id == ev.sdl->window.windowID)
-            {
-                request_update();
-            }
-            break;
-        case SDL_EVENT_WINDOW_EXPOSED:
-            if (ctx_.id == ev.sdl->window.windowID)
-            {
-                redraw();
-            }
-            break;
-        case SDL_EVENT_WINDOW_SHOWN:
-        case SDL_EVENT_WINDOW_HIDDEN:
-        case SDL_EVENT_WINDOW_MOVED:
-        case SDL_EVENT_WINDOW_MINIMIZED:
-        case SDL_EVENT_WINDOW_MAXIMIZED:
-        case SDL_EVENT_WINDOW_MOUSE_ENTER:
-        case SDL_EVENT_WINDOW_MOUSE_LEAVE:
-        case SDL_EVENT_WINDOW_FOCUS_GAINED:
-        case SDL_EVENT_WINDOW_FOCUS_LOST:
-        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-        case SDL_EVENT_WINDOW_HIT_TEST:
-            break;
-        case SDL_EVENT_MOUSE_MOTION:
-            if (ctx_.id == ev.sdl->motion.windowID)
-            {
-                on_mouse_motion(ev);
-            }
-            break;
-        case SDL_EVENT_MOUSE_BUTTON_DOWN:
-            if (ctx_.id == ev.sdl->button.windowID)
-            {
-                on_mouse_press(ev);
-            }
-            break;
-        case SDL_EVENT_MOUSE_BUTTON_UP:
-            if (ctx_.id == ev.sdl->button.windowID)
-            {
-                on_mouse_release(ev);
-            }
-            break;
-        case SDL_EVENT_MOUSE_WHEEL:
-            if (ctx_.id == ev.sdl->wheel.windowID)
-            {
-                on_mouse_wheel(ev);
-            }
-            break;
-        case SDL_EVENT_KEY_DOWN:
-        case SDL_EVENT_KEY_UP:
-            if (ctx_.id == ev.sdl->key.windowID)
-            {
-                on_key_event(ev.sdl->key);
-            }
-            break;
-        case SDL_EVENT_TEXT_INPUT:
-            if (ctx_.id == ev.sdl->text.windowID && focused_item_)
-            {
-                focused_item_->on_event(ev);
-            }
-            break;
+            on_resized(ev.window.data1, ev.window.data2);
         }
+        break;
+    case SDL_EVENT_WINDOW_FOCUS_LOST:
+        if (ctx_.id == ev.window.windowID)
+        {
+            cancel_pointer_sequence();
+        }
+        break;
+    case SDL_EVENT_WINDOW_SHOWN:
+    case SDL_EVENT_WINDOW_HIDDEN:
+    case SDL_EVENT_WINDOW_MINIMIZED:
+    case SDL_EVENT_WINDOW_MAXIMIZED:
+    case SDL_EVENT_WINDOW_RESTORED:
+    case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+    case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+        if (ctx_.id == ev.window.windowID)
+        {
+            request_update();
+            refresh_visibility();
+        }
+        break;
+    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+        if (ctx_.id == ev.window.windowID)
+        {
+            request_update();
+        }
+        break;
+    case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+    case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+        if (ctx_.id == ev.window.windowID)
+        {
+            screen.refresh(ctx_.window);
+            request_update();
+        }
+        break;
+    case SDL_EVENT_DISPLAY_ORIENTATION:
+    case SDL_EVENT_DISPLAY_ADDED:
+    case SDL_EVENT_DISPLAY_REMOVED:
+    case SDL_EVENT_DISPLAY_MOVED:
+    case SDL_EVENT_DISPLAY_DESKTOP_MODE_CHANGED:
+    case SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED:
+    case SDL_EVENT_DISPLAY_CONTENT_SCALE_CHANGED:
+        screen.refresh(ctx_.window);
+        request_update();
+        break;
+    case SDL_EVENT_WINDOW_EXPOSED:
+        if (ctx_.id == ev.window.windowID)
+        {
+            redraw();
+        }
+        break;
+    case SDL_EVENT_DROP_BEGIN:
+    case SDL_EVENT_DROP_POSITION:
+    case SDL_EVENT_DROP_FILE:
+    case SDL_EVENT_DROP_TEXT:
+    case SDL_EVENT_DROP_COMPLETE:
+        if (ctx_.id == ev.drop.windowID)
+        {
+            handle_drop_event(ev);
+        }
+        break;
+    case SDL_EVENT_MOUSE_MOTION:
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+    case SDL_EVENT_MOUSE_WHEEL:
+    case SDL_EVENT_KEY_DOWN:
+    case SDL_EVENT_KEY_UP:
+    case SDL_EVENT_TEXT_INPUT:
+    case SDL_EVENT_TEXT_EDITING:
+    case SDL_EVENT_FINGER_DOWN:
+    case SDL_EVENT_FINGER_UP:
+    case SDL_EVENT_FINGER_MOTION:
+    case SDL_EVENT_FINGER_CANCELED:
+    case SDL_EVENT_PEN_DOWN:
+    case SDL_EVENT_PEN_UP:
+    case SDL_EVENT_PEN_MOTION:
+    case SDL_EVENT_PEN_AXIS:
+        if (ctx_.id == sdl_input_window_id(ev))
+        {
+            send_sdl_input_event(*this, ev);
+        }
+        break;
+    default:
+        break;
     }
 }
 
 void window::redraw()
 {
-    dirty_ = false;
-
-    if (std::exchange(resized_, false))
-    {
-        gfx::window_resize(ctx_, width, height);
-    }
-    if (!gfx::begin_frame(ctx_))
-    {
-        return;
-    }
-    gfx::set_color(ctx_, 0xff, 0xff, 0xff, 0xff);
-    gfx::clear(ctx_);
-    content_item->polish_tree();
-    content_item->render(ctx_);
-    gfx::flush(ctx_);
-    frame_rendered();
+    render(*target_);
 }
 
 void window::set_vsync(bool enabled)
@@ -242,99 +655,7 @@ void window::set_vsync(bool enabled)
 
 void window::render_if_dirty()
 {
-    if (dirty_)
-    {
-        redraw();
-    }
-}
-
-void window::on_key_event(const SDL_KeyboardEvent& sev)
-{
-    if (!focused_item_)
-    {
-        return;
-    }
-    key_event kev{sev.key, sev.scancode, sev.mod, sev.repeat, false};
-    const bool is_down = sev.type == SDL_EVENT_KEY_DOWN;
-    item* current = focused_item_.get();
-    while (current && !kev.accepted)
-    {
-        if (is_down)
-        {
-            current->key_pressed(kev);
-        }
-        else
-        {
-            current->key_released(kev);
-        }
-        current = current->parent ? current->parent.get() : nullptr;
-    }
-}
-
-void window::on_mouse_motion(const event& ev)
-{
-    item* new_hover =
-        content_item->find_mouse_target(ev.sdl->motion.x, ev.sdl->motion.y);
-    item* old_hover = hovered_mouse_area_.get();
-    item* grabbed = mouse_grab_.get();
-
-    if (old_hover && old_hover != new_hover)
-    {
-        old_hover->on_event(ev);
-    }
-
-    if (new_hover)
-    {
-        new_hover->on_event(ev);
-    }
-
-    if (grabbed && grabbed != new_hover && grabbed != old_hover)
-    {
-        grabbed->on_event(ev);
-    }
-
-    hovered_mouse_area_ =
-        new_hover ? item::tracking_from(new_hover) : item_ptr{};
-
-    // Update cursor based on hovered item
-    const char* cursor_name = "default";
-    if (new_hover)
-    {
-        cursor_name = new_hover->cursor.get().c_str();
-    }
-    set_cursor(cursor_name);
-}
-
-void window::on_mouse_press(const event& ev)
-{
-    item* target =
-        content_item->find_mouse_target(ev.sdl->button.x, ev.sdl->button.y);
-    if (target)
-    {
-        target->on_event(ev);
-        mouse_grab_ = item::tracking_from(target);
-    }
-}
-
-void window::on_mouse_release(const event& ev)
-{
-    if (mouse_grab_)
-    {
-        mouse_grab_->on_event(ev);
-        mouse_grab_ = {};
-    }
-}
-
-void window::on_mouse_wheel(const event& ev)
-{
-    const float mx = ev.sdl->wheel.mouse_x;
-    const float my = ev.sdl->wheel.mouse_y;
-    item* target = content_item->find_mouse_target(mx, my);
-    // bubble up from target through parents
-    for (item* cur = target; cur; cur = cur->parent.get())
-    {
-        cur->on_event(ev);
-    }
+    render_if_needed(*target_);
 }
 
 void window::on_resized(int w, int h)
@@ -344,21 +665,43 @@ void window::on_resized(int w, int h)
     request_update();
 }
 
-void window::set_focus(item* new_focus)
+void window::handle_drop_event(const gfx::event& ev)
 {
-    if (focused_item_.get() == new_focus)
+    if (ev.type == SDL_EVENT_DROP_POSITION)
     {
-        return;
+        last_drop_position_ = {ev.drop.x, ev.drop.y};
     }
-    auto old = std::exchange(
-        focused_item_, new_focus ? item::tracking_from(new_focus) : item_ptr{});
-    if (old)
+    if (ev.type == SDL_EVENT_DROP_BEGIN || !external_drop_)
     {
-        old->focus = false;
+        external_drop_ =
+            std::make_unique<detail::external_drop>(*this, last_drop_position_);
     }
-    if (new_focus)
+    switch (ev.type)
     {
-        new_focus->focus = true;
+    case SDL_EVENT_DROP_POSITION:
+        external_drop_->move(last_drop_position_);
+        break;
+    case SDL_EVENT_DROP_FILE:
+        if (ev.drop.data)
+        {
+            external_drop_->add_file(ev.drop.data);
+        }
+        break;
+    case SDL_EVENT_DROP_TEXT:
+        if (ev.drop.data)
+        {
+            external_drop_->add_text(ev.drop.data);
+        }
+        // SDL's Emscripten backend sends no completion after dropped text.
+        external_drop_->finish();
+        external_drop_.reset();
+        break;
+    case SDL_EVENT_DROP_COMPLETE:
+        external_drop_->finish();
+        external_drop_.reset();
+        break;
+    default:
+        break;
     }
 }
 

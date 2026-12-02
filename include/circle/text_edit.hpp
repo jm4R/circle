@@ -1,88 +1,89 @@
 #pragma once
 
-#include <circle/color.hpp>
-#include <circle/font.hpp>
-#include <circle/item.hpp>
-#include <circle/reactive/signal.hpp>
-#include <circle/timer.hpp>
+#include <circle/read_only_property.hpp>
 
+#include <circle/export.hpp>
+
+#include <circle/detail/text_editor.hpp>
+
+#include <memory>
 #include <string>
-#include <vector>
 
 namespace circle {
 
-class text_edit : public item
+// Multi-line editable plain text, modeled on QML TextEdit without rich text:
+// the content is always plain text, so there is no text_format. The members
+// it shares with QML TextInput live in detail::text_editor.
+class CIRCLE_API text_edit : public detail::text_editor
 {
-public: /*properties*/
-    circle::font font;
-    property<circle::color> color;
-    property<std::string> value;
-    property<std::size_t> cursor_position{0};
-    property<bool> read_only{false};
+public:
+    enum wrap_mode_t
+    {
+        no_wrap,
+        word_wrap,
+        wrap_anywhere,
+        wrap
+    };
 
-public: /*signals*/
-    signal<> editing_finished;
+public: /*properties*/
+    property<wrap_mode_t> wrap_mode{no_wrap};
+    property<unit> tab_stop_distance{80};
+    // Follows !read_only until assigned, as in QML; when false, navigation
+    // keys neither move the caret nor are accepted.
+    property<bool> select_by_keyboard{true};
+
+    const read_only_property<int> line_count{line_count_};
 
 public:
     explicit text_edit();
+    ~text_edit() override;
 
-    bool is_mouse_target() const override;
+    void describe_accessibility(
+        accessible_description& description) const override;
 
-    void select_all();
-    void select_none();
-    int select_start() const { return select_start_; }
-    int select_end() const { return select_end_; }
-    bool has_selection() const;
+    // Appends a new paragraph, separated by a line break unless the text is
+    // empty.
+    void append(const std::string& value);
 
 protected:
     void draw(gfx::context ctx) override;
-    void on_event(const event& ev) override;
+
+    void invalidate_layout() override;
+    void relayout() override;
+    circle::input_method_hints effective_input_method_hints() const override;
+    rect caret_rectangle() const override;
+    rect byte_rectangle(std::size_t byte) const override;
+    std::size_t byte_at(float x, float y) const override;
+    std::string normalize_assigned_text(std::string value) const override;
+    std::string prepare_insertion(std::string value,
+                                  std::size_t replaced_bytes) const override;
+    std::size_t cursor_after_assignment() const override;
+    bool keyboard_selection_enabled() const override;
+    void select_block_at(std::size_t byte) override;
+    bool handle_key_press(key_event& ev) override;
+    // Height Page Up/Down move by; controls in a scrolling view use the
+    // viewport instead of the whole content.
+    virtual float visible_height() const;
 
 private:
-    void recalculate_size();
-    void recalculate_caret();
-    bool handle_key_press(key_event& ev);
-    void insert_text(const std::string& text);
-    void delete_selection();
+    struct layout_state;
 
-    void cut();
-    void copy();
-    void paste();
+    std::size_t display_offset(std::size_t byte) const;
+    std::size_t source_offset(std::size_t display) const;
+    rect display_rectangle(std::size_t display) const;
+    float line_left(std::size_t line) const;
+    float line_top(std::size_t line) const;
+    float line_height() const;
+    void move_vertically(int lines, bool extend_selection);
 
-    void push_undo();
-    void undo();
-    void redo();
-
-    void move_cursor(int pos, bool extend_selection);
-    void move_word_left(bool extend_selection);
-    void move_word_right(bool extend_selection);
-
-    float measure_to(std::size_t pos) const;
-    void start_caret_blink();
-    void stop_caret_blink();
-
-private:
-    struct undo_state
-    {
-        std::string text;
-        int cursor;
-        int sel_start;
-        int sel_end;
-    };
-
-    unit text_width_{};
-    unit text_height_{};
-    unit caret_x_{};
-    bool caret_dirty_{true};
-    bool show_caret_{true};
-
-    int select_start_{0};
-    int select_end_{0};
-
-    std::vector<undo_state> undo_stack_;
-    std::vector<undo_state> redo_stack_;
-
-    timer caret_timer_;
+    property<int> line_count_{1};
+    std::unique_ptr<layout_state> layout_;
+    bool explicit_select_by_keyboard_{};
+    bool deriving_select_by_keyboard_{};
+    // Horizontal target kept while the cursor moves across lines.
+    float preferred_x_{};
+    std::size_t preferred_x_cursor_{};
+    bool has_preferred_x_{};
 };
 
 } // namespace circle

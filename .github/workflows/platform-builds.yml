@@ -1,0 +1,135 @@
+name: Platform builds
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".gitattributes"
+      - ".github/workflows/platform-builds.yml"
+      - "CMakeLists.txt"
+      - "CMakePresets.json"
+      - "cmake/**"
+      - "include/**"
+      - "scripts/build_skia.sh"
+      - "scripts/skia/**"
+      - "scripts/patches/**"
+      - "src/**"
+      - "test/**"
+      - "examples/**"
+  pull_request:
+    paths:
+      - ".gitattributes"
+      - ".github/workflows/platform-builds.yml"
+      - "CMakeLists.txt"
+      - "CMakePresets.json"
+      - "cmake/**"
+      - "include/**"
+      - "scripts/build_skia.sh"
+      - "scripts/skia/**"
+      - "scripts/patches/**"
+      - "src/**"
+      - "test/**"
+      - "examples/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SKIA_VERSION: chrome/m148
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            target: windows
+            preset: windows-release
+          - os: macos-15
+            target: macos
+            preset: macos-release
+    runs-on: ${{ matrix.os }}
+    steps:
+      # Skia's dependency checkouts need long paths and unconverted line endings.
+      - name: Configure Git for Skia sources
+        if: runner.os == 'Windows'
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - uses: actions/checkout@v4
+      - name: Enable the MSVC command line
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+      # Save Skia as soon as it is built, so a failing Circle build keeps it.
+      - name: Restore installed Skia
+        id: skia-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: third_party/skia/install
+          key: skia-${{ runner.os }}-release-${{ env.SKIA_VERSION }}-${{ hashFiles('scripts/build_skia.sh', 'scripts/skia/**', 'scripts/patches/**') }}
+      - name: Build Skia
+        if: steps.skia-cache.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          BUILD_TYPE: Release
+          SKIA_TARGET: ${{ matrix.target }}
+        run: ./scripts/build_skia.sh
+      - name: Save installed Skia
+        if: steps.skia-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: third_party/skia/install
+          key: ${{ steps.skia-cache.outputs.cache-primary-key }}
+      - name: Configure Circle
+        shell: bash
+        run: cmake --preset ${{ matrix.preset }}
+      # Keep going after failures so one run reports every compile error.
+      - name: Build Circle
+        shell: bash
+        run: cmake --build build/${{ matrix.preset }} --parallel -- -k 0
+      - name: Test Circle
+        shell: bash
+        env:
+          CIRCLE_RENDERER: raster
+          SDL_VIDEO_DRIVER: dummy
+        run: ctest --test-dir build/${{ matrix.preset }} -LE gpu --output-on-failure --no-tests=error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs-${{ matrix.preset }}
+          path: build/${{ matrix.preset }}/Testing/Temporary/
+
+  android:
+    runs-on: ubuntu-24.04
+    env:
+      SKIA_TARGET: android
+      SKIA_ANDROID_ABI: arm64-v8a
+      SKIA_ANDROID_API: 26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select the preinstalled Android NDK
+        run: echo "ANDROID_NDK_HOME=${ANDROID_NDK_LATEST_HOME}" >> "${GITHUB_ENV}"
+      - name: Restore installed Skia
+        id: skia-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: third_party/skia/install-android-arm64-v8a
+          key: skia-android-arm64-release-${{ env.SKIA_VERSION }}-${{ hashFiles('scripts/build_skia.sh', 'scripts/skia/**', 'scripts/patches/**') }}
+      - name: Build Skia
+        if: steps.skia-cache.outputs.cache-hit != 'true'
+        run: ./scripts/build_skia.sh
+      - name: Save installed Skia
+        if: steps.skia-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: third_party/skia/install-android-arm64-v8a
+          key: ${{ steps.skia-cache.outputs.cache-primary-key }}
+      - name: Configure Circle
+        run: cmake --preset android-arm64-debug
+      - name: Build Circle
+        run: cmake --build build/android-arm64-debug --parallel

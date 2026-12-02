@@ -1,11 +1,12 @@
-#include <circle/rectangular_shadow.hpp>
 #include <circle/rectangle.hpp>
+#include <circle/rectangular_shadow.hpp>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkColor.h>
 #include <include/core/SkImageInfo.h>
 #include <include/core/SkSurface.h>
 
+#include "sk_color_pixel.hpp"
 #include <catch2/catch.hpp>
 
 using namespace circle;
@@ -24,7 +25,7 @@ SkColor render_shadow_pixel(item& root, int x, int y)
     root.render(ctx);
 
     SkColor pixel{};
-    const auto info = SkImageInfo::MakeN32Premul(1, 1);
+    const auto info = sk_color_pixel_info();
     REQUIRE(surface->readPixels(info, &pixel, sizeof(pixel), x, y));
     return pixel;
 }

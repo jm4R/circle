@@ -62,15 +62,29 @@ void append_arc_part(SkPathBuilder& builder, const SkRect& oval, float start,
     builder.arcTo(oval, start, sweep, move_to_start);
 }
 
+bool is_finite(const path_angle_arc& arc)
+{
+    return std::isfinite(arc.center_x) && std::isfinite(arc.center_y) &&
+           std::isfinite(arc.radius_x) && std::isfinite(arc.radius_y) &&
+           std::isfinite(arc.start_angle) && std::isfinite(arc.sweep_angle);
+}
+
 void append(SkPathBuilder& builder, const path_angle_arc& arc)
 {
+    // Like QPainterPath::arcTo: non-finite arcs are ignored and sweeps beyond
+    // a full turn draw one full turn.
+    if (!is_finite(arc))
+    {
+        return;
+    }
     const auto radius_x = std::abs(arc.radius_x);
     const auto radius_y = std::abs(arc.radius_y);
     const auto oval =
         SkRect::MakeLTRB(arc.center_x - radius_x, arc.center_y - radius_y,
                          arc.center_x + radius_x, arc.center_y + radius_y);
 
-    auto remaining = static_cast<float>(arc.sweep_angle);
+    auto remaining =
+        std::clamp(static_cast<float>(arc.sweep_angle), -360.f, 360.f);
     auto start = static_cast<float>(arc.start_angle);
     auto move_to_start = arc.move_to_start;
 
@@ -133,6 +147,14 @@ sk_sp<SkShader> build_fill_gradient(const circle::gradient& gradient,
         SkSpan(positions.data(), positions.size()), SkTileMode::kClamp);
     return SkShaders::LinearGradient(
         points.data(), SkGradient{gradient_colors, {}});
+}
+
+// Qt Quick Shapes stroke nothing for a path whose points all coincide, while
+// Skia would draw its caps.
+bool has_length(const SkPath& path)
+{
+    const auto bounds = path.getBounds();
+    return bounds.width() > 0 || bounds.height() > 0;
 }
 
 bool valid_dash_pattern(const std::vector<unit>& pattern)
@@ -237,7 +259,8 @@ void shape::draw(gfx::context ctx)
             ctx.canvas->drawPath(path, paint);
         }
 
-        if (!model.stroke_color.is_transparent() && model.stroke_width >= 0)
+        if (!model.stroke_color.is_transparent() && model.stroke_width >= 0 &&
+            has_length(path))
         {
             SkPaint paint;
             paint.setAntiAlias(antialiasing);

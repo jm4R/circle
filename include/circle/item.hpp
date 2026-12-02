@@ -1,23 +1,88 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/anchors.hpp>
 #include <circle/item_layer.hpp>
+#include <circle/layout.hpp>
 #include <circle/object.hpp>
 #include <circle/reactive/bind.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/ptr.hpp>
+#include <circle/read_only_property.hpp>
 #include <circle/utils/gfx.hpp>
 
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <type_traits>
+#include <typeindex>
 #include <utility>
+#include <vector>
 
 class SkMatrix;
 
 namespace circle {
 
 class item;
+class pointer_handler;
 using item_ptr = tracking_ptr<item>;
+struct accessible_description;
+enum class accessible_action : std::uint32_t;
 
-class item : public object
+namespace detail {
+class drag_session;
+}
+
+class CIRCLE_API attached_object
+{
+public:
+    virtual ~attached_object() = default;
+};
+
+namespace detail {
+
+template <typename T>
+ptr<T> make_child_object(item& parent)
+{
+    if constexpr (std::is_constructible_v<T, item&>)
+    {
+        return make_ptr<T>(parent);
+    }
+    else
+    {
+        return make_ptr<T>();
+    }
+}
+
+// Key signal with QML Keys semantics (BeforeItem priority): connected
+// handlers run first, and the item's own handling (connect_own) runs only for
+// events they leave unaccepted.
+class CIRCLE_API key_signal : public signal<key_event&>
+{
+public:
+    key_signal();
+    ~key_signal();
+    key_signal(const key_signal&) = delete;
+    key_signal& operator=(const key_signal&) = delete;
+
+    void emit(key_event& ev);
+    void operator()(key_event& ev) { emit(ev); }
+
+    template <typename F>
+    connection connect_own(F&& f) const
+    {
+        return own_.connect(std::forward<F>(f));
+    }
+
+private:
+    signal<key_event&> own_;
+    std::shared_ptr<bool> alive_;
+};
+
+} // namespace detail
+
+class CIRCLE_API item : public object
 {
 public:
     enum transform_origin_t
@@ -49,7 +114,12 @@ public: /*properties*/
     property<bool> visible{true};
     property<bool> enabled{true};
     property<bool> clip{false};
+    // Requested focus inside the enclosing focus scope; active_focus reports
+    // whether keyboard input is actually delivered to this item or to an
+    // item inside this focus scope.
     property<bool> focus;
+    const read_only_property<bool> active_focus{active_focus_};
+    property<bool> active_focus_on_tab{false};
     property<std::string> cursor{"default"};
     property<unit> children_width{0};
     property<unit> children_height{0};
@@ -57,8 +127,8 @@ public: /*properties*/
     circle::item_layer layer;
 
 public: /*signals*/
-    signal<key_event&> key_pressed;
-    signal<key_event&> key_released;
+    detail::key_signal key_pressed;
+    detail::key_signal key_released;
     signal<> visual_changed;
 
     // Fired when a child is added, inserted or destroyed. A destroyed
@@ -70,20 +140,106 @@ public: /*signals*/
 public:
     item();
     ~item() override;
+    void force_active_focus(
+        circle::focus_reason reason = circle::focus_reason::other);
+
+    bool is_focus_scope() const { return focus_scope_; }
+    // The item holding requested focus inside this focus scope (or inside
+    // this top-level item of a detached tree).
+    item_ptr scoped_focus_item() const { return scoped_focus_; }
+    // The next (or previous) visible, enabled item with active_focus_on_tab in
+    // tree order, wrapping inside the nearest tab fence (an open popup) or the
+    // whole tree. Returns this item when no other candidate exists.
+    item_ptr next_item_in_focus_chain(bool forward = true);
 
     void add(item_ptr child);
     void insert(item_ptr child, std::size_t index);
     // Inserts after sibling, or at the end if sibling is not a child.
     void insert_after(const item_ptr& sibling, item_ptr child);
-    virtual circle::window* window();
+    virtual circle::scene* scene();
+    virtual const circle::scene* scene() const;
+    // The SDL window hosting this item's scene, if any.
+    circle::window* window();
+    const circle::window* window() const;
+
+    circle::layout_attached& layout();
+    const circle::layout_attached& layout() const;
+
+    template <typename T>
+    T& attached()
+    {
+        static_assert(std::is_base_of_v<attached_object, T>,
+                      "Attached types derive from attached_object");
+        const std::type_index type{typeid(T)};
+        for (const auto& [key, value] : attached_objects_)
+        {
+            if (key == type)
+            {
+                return static_cast<T&>(*value);
+            }
+        }
+        std::unique_ptr<attached_object> created;
+        if constexpr (std::is_constructible_v<T, item&>)
+        {
+            created = std::make_unique<T>(*this);
+        }
+        else
+        {
+            created = std::make_unique<T>();
+        }
+        auto& result = static_cast<T&>(*created);
+        attached_objects_.emplace_back(type, std::move(created));
+        return result;
+    }
+
+    // The attached object of type T if one was already created.
+    template <typename T>
+    T* find_attached() const
+    {
+        const std::type_index type{typeid(T)};
+        for (const auto& [key, value] : attached_objects_)
+        {
+            if (key == type)
+            {
+                return static_cast<T*>(value.get());
+            }
+        }
+        return nullptr;
+    }
+
+    // Default accessibility semantics; controls extend the base description
+    // (focusability, focus and enabled state).
+    virtual void
+        describe_accessibility(accessible_description& description) const;
+    // Performs an action other than set_focus; returns whether it applied.
+    virtual bool perform_accessibility_action(accessible_action action);
+
+    // Alt+key mnemonic of the item, normalized by case like Qt's
+    // QKeySequence::mnemonic, or 0.
+    virtual std::uint32_t mnemonic_key() const { return 0; }
+    // Like Qt's ShortcutOverride: true when the focused item handles this key
+    // itself, so window shortcuts do not take it.
+    virtual bool overrides_shortcut(const key_event& ev) const;
+    // Called when the scene routes the item's unique mnemonic to it.
+    virtual void activate_mnemonic() {}
 
     template <typename T>
     tracking_ptr<T> add()
     {
-        auto ptr = make_ptr<T>();
-        add(ptr);
-        owning_items_.emplace_back(std::move(ptr));
-        return static_pointer_cast<T>(tracking_ptr{owning_items_.back()});
+        if constexpr (std::is_base_of_v<item, T>)
+        {
+            auto ptr = make_ptr<T>();
+            add(ptr);
+            owning_items_.emplace_back(std::move(ptr));
+            return static_pointer_cast<T>(tracking_ptr{owning_items_.back()});
+        }
+        else
+        {
+            static_assert(std::is_base_of_v<object, T>,
+                          "Only objects can be children");
+            owning_objects_.emplace_back(detail::make_child_object<T>(*this));
+            return static_pointer_cast<T>(tracking_ptr{owning_objects_.back()});
+        }
     }
 
     const std::vector<item_ptr>& children() const { return children_; }
@@ -112,11 +268,20 @@ public:
     virtual bool is_mouse_target() const;
     item* find_mouse_target(float abs_x, float abs_y);
 
-    // Maps a point from device/window space into this item's local
+    // Maps a point from scene space into this item's local
     // (0,0..width,height) space, accounting for every ancestor's
     // translation, rotation, and scale. Used by items that need actual local
     // coordinates (e.g. click position), not just a hit-test boolean.
-    std::pair<float, float> map_to_local(float device_x, float device_y) const;
+    std::pair<float, float> map_to_local(float scene_x, float scene_y) const;
+
+    // Maps a local point into logical scene coordinates. This is the inverse
+    // of map_to_local(), including transformed and scrolled ancestors. Target
+    // pixels are these coordinates times the target's device pixel ratio.
+    std::pair<float, float> map_to_scene(float local_x, float local_y) const;
+    std::pair<float, float> map_to_window(float local_x, float local_y) const
+    {
+        return map_to_scene(local_x, local_y);
+    }
 
 protected:
     // Applies x/y and the visual transform around transform_origin. Callers
@@ -129,11 +294,45 @@ protected:
     virtual std::pair<float, float> to_children_space(float local_x,
                                                       float local_y) const;
 
+    // Inverse of to_children_space(), used while mapping a descendant back
+    // into scene coordinates.
+    virtual std::pair<float, float> from_children_space(float child_x,
+                                                        float child_y) const;
+
+    // Lets specialized items opt into a non-local anchor coordinate space.
+    // Ordinary items remain restricted to their parent and siblings.
+    virtual bool accepts_external_anchor_target(const item& target) const;
+
     virtual void draw(gfx::context ctx);
     virtual void render_content(gfx::context ctx);
+    bool has_negative_z_children();
+    void render_children(gfx::context ctx, bool negative_z);
     virtual void invalidate();
 
     virtual void polish() {}
+
+    // Propagated after entering a scene and when its theme changes.
+    virtual void on_theme_changed() {}
+
+    // Called when this item's or an ancestor's enabled changes, so items that
+    // style themselves by effective enabled state can update.
+    virtual void on_effective_enabled_changed() {}
+
+    // Scene-space cursor rectangle for the host IME while this item edits
+    // text with focus.
+    virtual std::optional<rect> input_method_area() const { return {}; }
+    // Full input-method state of an editing item; nothing otherwise.
+    virtual std::optional<input_method_state> input_method_query() const
+    {
+        return {};
+    }
+
+    virtual bool is_hover_target() const { return is_mouse_target(); }
+    virtual void on_hover(bool /*inside*/) {}
+
+    // Clears transient hover/press state when this item leaves a scene while
+    // participating in that scene's pointer routing.
+    virtual void cancel_pointer_state() {}
 
     // Requests polish() before the next render. Deferring matters when
     // reacting to a child being destroyed: before_destroyed fires while the
@@ -145,8 +344,20 @@ protected:
     void redraw_presentation();
 
 protected:
-    template <typename... T>
-    void redraw_on(const property<T>&... properties)
+    property<circle::focus_reason> focus_reason_{circle::focus_reason::other};
+    property<bool> active_focus_{false};
+
+    void set_focus_scope(bool enabled) { focus_scope_ = enabled; }
+    // Keeps Tab/Shift+Tab traversal that starts inside this item inside it.
+    void set_tab_fence(bool enabled) { tab_fence_ = enabled; }
+    void set_blocks_child_pointer_input(bool blocks)
+    {
+        blocks_child_pointer_input_ = blocks;
+        redraw_presentation();
+    }
+
+    template <typename... Properties>
+    void redraw_on(const Properties&... properties)
     {
         auto on_change = [this] {
             invalidate();
@@ -157,37 +368,69 @@ protected:
     }
 
 protected:
+    // Detaches a non-owned child while leaving its external ptr alive.
+    bool detach_child(item_ptr child);
     void cleanup_children();
+    // Children in stacking order: stable by z, otherwise declaration order.
+    const std::vector<item*>& paint_order();
 
 private:
+    friend class anchors;
+    friend class positioner;
     friend class item_layer;
+    friend class pointer_handler;
+    friend class popup;
+    friend class scene;
+    friend class mouse_area;
+    friend class detail::drag_session;
+    friend class accessible;
+    void request_semantic_update();
     std::uint64_t visual_revision_{1};
     std::uint64_t content_revision_{1};
     unsigned hidden_source_refs_{};
+    item_ptr positioner_cull_parent_;
     bool notifying_visual_{};
+    mutable std::unique_ptr<circle::layout_attached> layout_;
     std::vector<ptr<item>> owning_items_;
     std::vector<item_ptr> children_;
+    std::vector<item*> paint_order_;
+    std::vector<tracking_ptr<pointer_handler>> pointer_handlers_;
+    std::vector<ptr<object>> owning_objects_;
     bool children_dirty_{false};
+    bool paint_order_dirty_{true};
     bool polish_needed_{false};
+    bool focus_scope_{false};
+    bool tab_fence_{false};
+    bool blocks_child_pointer_input_{false};
+    circle::focus_reason requested_focus_reason_{circle::focus_reason::other};
+    item_ptr scoped_focus_;
+    std::vector<std::pair<std::type_index, std::unique_ptr<attached_object>>>
+        attached_objects_;
 
     SkMatrix transform_matrix() const;
     std::pair<float, float> origin_offset() const;
     std::pair<float, float> to_local(float parent_x, float parent_y) const;
+    void collect_items_at(float parent_x, float parent_y,
+                          std::vector<item_ptr>& found,
+                          bool pointer_order = false);
     bool contains_local(float local_x, float local_y) const;
+    void register_pointer_handler(pointer_handler* handler);
+    void unregister_pointer_handler(pointer_handler* handler);
+    void collect_pointer_handlers(
+        float parent_x, float parent_y,
+        std::vector<tracking_ptr<pointer_handler>>& handlers);
     void recalculate_children_rect();
+    void notify_theme_changed();
+    void notify_effective_enabled_changed();
+    void on_focus_requested(bool requested);
+    item* enclosing_focus_scope();
+    item* deepest_scoped_focus();
+    bool focus_scope_receives_input() const;
+    void release_scoped_focus();
+    void adopt_requested_focus();
+    void yield_active_focus();
     void polish_subtree();
-    static void drain_polish_queue();
-};
-
-class window_content_item : public item
-{
-public:
-    window_content_item(circle::window& win) : window_{win} {}
-
-    circle::window* window() override { return &window_; }
-
-private:
-    circle::window& window_;
+    bool has_pending_polish() const;
 };
 
 } // namespace circle

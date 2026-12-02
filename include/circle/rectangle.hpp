@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/color.hpp>
 #include <circle/gradient.hpp>
 #include <circle/item.hpp>
@@ -10,7 +12,7 @@ namespace circle {
 
 struct rectangle_impl;
 
-class rectangle : public item
+class CIRCLE_API rectangle : public item
 {
 public: /*properties*/
     property<circle::color> color;

@@ -1,0 +1,1416 @@
+# Using Circle
+
+Circle is a retained-mode C++ UI library with reactive properties, Skia rendering
+and SDL3 windows. Its API is inspired by Qt Quick/QML, but applications are native
+C++: there is no QML engine. For detailed comparisons, see the
+[QML guide](qml-guide.md). Library implementation details belong in
+[Architecture](architecture.md); unsupported features and planned work belong in
+[Roadmap](roadmap.md).
+
+## Contents
+
+- [Build and install](#build-and-install)
+- [Imperative application](#first-application-imperative-api)
+- [Properties and signals](#properties-bindings-and-signals)
+- [Ownership](#ownership-and-the-visual-tree)
+- [Geometry and layout](#item-geometry-and-layout)
+- [Declarative DSL](#declarative-dsl)
+- [Component catalogue](#component-catalogue)
+- [Input](#input-and-interactions)
+- [Controls and themes](#controls-themes-and-overlays)
+- [Accessibility](#accessibility)
+- [Background work](#background-work)
+- [Timing, animation and Behavior](#timing-and-animation)
+- [Layers, effects and shaders](#layers-effects-and-shaders)
+- [Windows](#windows-and-platform-behavior)
+- [Examples](#examples-and-further-reading)
+
+## Build and install
+
+A C++20-capable compiler and CMake 3.21 or newer are required by the current
+dependency set. Build Skia once, then configure Circle:
+
+```sh
+./scripts/build_skia.sh
+cmake --preset debug
+cmake --build build/debug
+ctest --test-dir build/debug --output-on-failure
+```
+
+SDL3 and reactive-cpp are fetched automatically. See the
+[repository build instructions](../README.md#building-and-installing) for release,
+WebAssembly and installation variants. A consuming project uses the installed
+package, not private Skia or SDL headers:
+
+```cmake
+find_package(circle CONFIG REQUIRED)
+add_executable(my_app main.cpp)
+target_link_libraries(my_app PRIVATE circle::core)
+```
+
+Use `CIRCLE_RENDERER=raster SDL_VIDEO_DRIVER=dummy` for native headless runs.
+`CIRCLE_RENDERER=auto` tries OpenGL and falls back to raster; `opengl` requires
+OpenGL. Inspect `window::renderer_name()` and `hardware_accelerated()` rather
+than assuming OpenGL implies a physical GPU.
+
+## First application: imperative API
+
+```cpp
+#include <circle/application.hpp>
+#include <circle/mouse_area.hpp>
+#include <circle/rectangle.hpp>
+#include <circle/text.hpp>
+#include <circle/window.hpp>
+
+int main()
+{
+    circle::application app;
+    circle::window view{640, 480};
+
+    auto panel = view.content_item->add<circle::rectangle>();
+    panel->anchors.fill(view.content_item);
+    panel->color = 0x243040;
+
+    auto caption = panel->add<circle::text>();
+    caption->text = "Hello, Circle";
+    caption->color = circle::white;
+    caption->anchors.center_in(panel);
+
+    auto mouse = panel->add<circle::mouse_area>();
+    mouse->anchors.fill(panel);
+    mouse->clicked += [caption]() mutable { caption->text = "Clicked"; };
+
+    view.show();
+    return app.exec();
+}
+```
+
+Create the application before its windows and UI objects, and destroy them before
+the application. Objects, properties and rendering are owner-thread operations.
+Do not mutate a scene from a worker thread.
+
+`application` supplies the event loop and timing services. `window` supplies a
+scene, normal `content_item`, and an `overlay` drawn above it. Most programs
+need only these two host objects. For CPU/offscreen output or a host-owned event
+loop, use the [external integration guide](external-framework-integration.md).
+
+## Properties, bindings and signals
+
+`property<T>` stores an observable value. Read it with `*property` or its value
+conversion; assignment updates it and removes an existing binding, even when the
+assigned value equals the current value. A binding computes from explicitly
+listed dependencies:
+
+```cpp
+panel->radius = BIND((panel->height, h), h / 3);
+caption->visible = BIND((panel->width, w), w >= 120);
+caption->opacity = BIND_EQ(panel->opacity);
+```
+
+`BIND_EQ(source)` follows one source. Assign a different binding to replace it;
+`detach()` removes the provider while retaining the current value. Copying a
+property copies its visible value, not its binding. Bind to font members such as
+`font.pixel_size`, not to the whole `font` aggregate.
+
+Signals use `connect(callback)` or `+= callback`. A plain `connection` does
+not disconnect when its local handle goes out of scope. Call `disconnect()`
+explicitly, or retain a `scoped_connection` to disconnect automatically:
+
+```cpp
+circle::scoped_connection observation =
+    panel->width.value_changed().connect([](auto& value) {
+        // Read the updated width with *value.
+    });
+```
+
+Keep callback captures valid for the entire subscription lifetime. Property
+notification is synchronous; avoid circular bindings. When a handler changes a
+property, it can immediately trigger other handlers. A cycle only terminates if
+its values stop changing (two `BIND_EQ` mirrors do); a cycle that keeps
+computing new values, such as `a = b + 1` with `b = a + 1`, recurses until the
+stack overflows. Circle does not detect binding loops.
+
+### Read-only observable state
+
+`read_only_property<T>` exposes derived state while its owner retains a private
+`property<T>` writer. Read it with `get()`, `*value`, `value->member` or conversion
+to `const T&`. Use it directly in `BIND`/`BIND_EQ` and observe its
+`value_changing()`, `value_changed()` and `before_destroyed()` notifications.
+Callback arguments are read-only views, so a notification does not expose the
+writer. `connect(callback, arguments...)` invokes the callback once immediately
+and then on changes; `|=` has the same immediate-subscription convenience.
+
+```cpp
+class model : public circle::object {
+    circle::property<int> count_{0};
+public:
+    const circle::read_only_property<int> count{count_};
+    void append() { count_ = *count_ + 1; }
+};
+
+model rows;
+circle::property<int> doubled{BIND((rows.count, value), value * 2)};
+```
+
+A view is a non-owning reference: keep the writer alive at the same address
+when reading the view. Copying the view does not extend its lifetime. Keep owners nonmovable, as Circle
+objects are, or explicitly rebuild their views after copying/moving. Bindings
+and existing subscriptions retain their dependency connections independently;
+bindings follow a moved writer and detach safely when it is destroyed. Retain
+connection handles for explicit disconnection or use `scoped_connection` and
+`connection_blocker`. Notification proxies do not expose signal emission or
+`signal_blocker` access to the owner's entire signal.
+
+Read-only state now includes editor selection/content/undo state, loader and
+shader status, screen metrics, pointer-handler state, popup/stack/progress state,
+image decode dimensions, list count, ComboBox current text and control hover.
+Button and MouseArea press state is read-only. Slider and ScrollBar deliberately
+retain writable `pressed`, matching their Qt Quick Controls contract. Custom
+control implementations publish through protected `hovered_`/`pressed_` writers.
+
+## Ownership and the visual tree
+
+`ptr<T>` is an owning handle created by `make_ptr<T>()`.
+`tracking_ptr<T>` observes an owned object and becomes null when its owning
+handle destroys it; it does not extend lifetime.
+
+`parent->add<T>(args...)` creates and owns a child and returns a tracking
+pointer. `parent->add(existing_tracking_pointer)` only attaches an externally
+owned object. Keep its `ptr` alive. Do not assume attaching any reference
+transfers ownership.
+
+```cpp
+auto owned = circle::make_ptr<circle::rectangle>();
+panel->add(owned);                  // the local ptr still owns it
+owned->width = 120;
+auto tracked = circle::tracking_ptr<circle::rectangle>{owned};
+owned = nullptr;                   // destroys and detaches it; tracked becomes null
+```
+
+Reparenting an item owned by a tree transfers the owning tree slot.
+`children()` contains non-owning references. `insert()` is index-based;
+`insert_after(sibling, child)` is useful when order is defined relative to an
+existing child.
+
+`add<T>()` also owns non-visual `object` subclasses such as timers and pointer
+handlers. They are not visual children. Object-specific references such as an
+effect source, transition, attached indicator or custom dialog part are normally
+observations, not ownership transfers; retain their owners.
+
+## Item geometry and layout
+
+All dimensions and coordinates use `unit` (float) in logical pixels. Device
+pixel ratio affects rasterization, not layout or input coordinates.
+Every `item` provides `x`, `y`, `width`, `height`, `implicit_width`,
+`implicit_height`, `visible`, `enabled`, `opacity`, `scale`, `rotation`,
+`transform_origin`, `focus`, read-only `active_focus`, `parent` and `anchors`.
+
+Initially width/height follow implicit sizes. Explicit assignment replaces that
+fallback. Text and images publish natural dimensions; containers derive their
+implicit size from children. Deferred layout and image decoding settle before
+rendering. Use `polish_tree()` when a test or synchronous geometry read needs
+the final result without rendering.
+
+Scale, rotation and opacity are presentation-only: they do not resize layout
+cells. Opacity zero does not disable input; invisible items do not receive it.
+`map_to_scene()` and `map_to_local()` account for ancestor transforms and
+scroll offsets. `map_to_window()` is an alias for scene mapping.
+
+### Anchors
+
+Anchor an item only to its direct parent or siblings. Use at most two anchors
+per axis: one sets position, two derive position and size. Do not assign the
+same geometry independently.
+
+```cpp
+caption->anchors.center_in(panel);
+panel->anchors.fill(view.content_item);
+panel->anchors.margins = 12;
+
+auto next = view.content_item->add<circle::rectangle>();
+next->anchors.set_left(panel, circle::anchors::right);
+next->anchors.left_margin = 8;
+```
+
+Available points are left/horizontal_center/right and top/vertical_center/bottom.
+Per-side margins refine placement. Anchors propagate
+synchronously; container repositioning is deferred.
+
+Invalid requests (a null or non-parent/non-sibling target, the item itself, or
+a third anchor on one axis) are ignored and reported through the diagnostics
+handler, as Qt Quick prints warnings:
+
+```cpp
+#include <circle/diagnostics.hpp>
+
+auto previous = circle::set_diagnostic_handler(
+    [](const circle::diagnostic& d) { my_log(d.message); });
+```
+
+The default handler prints `circle: <message>` to stderr; pass an empty handler
+to restore it.
+
+### Positioners and size-negotiating layouts
+
+Row, Grid and Flow accept `layout_direction = positioner::right_to_left`, which
+places children from the right edge (Grid cells and Flow lines are mirrored);
+Column has no horizontal direction.
+
+| Container | Use |
+| --- | --- |
+| `row`, `column` | Arrange children at their own sizes; spacing and padding. |
+| `grid` | Arrange own-sized children in cells; rows/columns, flow and per-axis spacing. |
+| `flow` | Wrap own-sized children at a constrained width or height. |
+| `row_layout`, `column_layout` | Negotiate child sizes using attached hints. |
+| `grid_layout` | Negotiate a grid, including automatic/explicit cells and spans. |
+
+Positioners skip invisible children and children with zero width or height;
+excluded children retain their coordinates and their subtrees are not painted.
+Implicit dimensions include participating sizes, spacing and padding, without
+Row/Column cross-axis offsets. Per-side padding follows `padding` until assigned
+or bound separately; later changes of `padding` preserve that override.
+Grid defaults to four columns when neither dimension is specified; its cells
+use column/row maxima.
+Flow wraps left-to-right by width or top-to-bottom by height. Assigning or
+binding the relevant dimension constrains wrapping even if its value matches
+the current implicit size.
+
+`item::layout()` lazily provides minimum/preferred/maximum sizes, fill flags,
+alignment, common/per-side margins, stretch factors, row/column and spans.
+Linear layouts and GridLayout tracks shrink from preferred sizes toward minima
+independently of stretch factors. Growth transitions from preferred-size proportions toward positive
+stretch ratios, respecting maxima. Zero factors use the default proportions
+when no positive factor exists. After all children reach their maxima, cells
+still consume the available space and align the bounded children within them.
+A grid track combines the maxima of its items; a smaller cap on one item does
+not constrain a larger item in the same track. An unbounded filling item keeps
+the track unbounded. Logical left/right alignment follows RTL while per-side
+margins retain their physical sides.
+GridLayout omits empty tracks and consecutive tracks covered by the same items.
+Logical row/column hints stay unchanged when tracks collapse after hiding an
+item. Spanning items negotiate their minimum, preferred and maximum extents
+across the remaining tracks.
+Negative size hints select defaults: zero minimum and unbounded maximum for
+ordinary items, content-derived minimum/maximum for nested layouts, and implicit
+preferred size. Explicit minimum/maximum hints override the derived layout
+bounds; resetting a hint to a negative value restores them. A negative side
+margin inherits the common margin.
+Row/column default to -1 (automatic placement), spans to one.
+
+```cpp
+auto layout = view.content_item->add<circle::row_layout>();
+layout->anchors.fill(view.content_item);
+auto field = layout->add<circle::text_field>();
+field->layout().fill_width = true;
+field->layout().minimum_width = 120;
+```
+
+Layouts own child geometry and clear child anchors. Do not mix layout-managed
+geometry with anchors or competing bindings. Only fill-enabled children consume
+extra space; a non-fill child keeps its preferred size even when it overflows a
+smaller cell. Linear spacing defaults to 5. Layout direction, alignment, stretch
+and uniform-cell options are supported. Uniform cells include margins; children
+still honor fill, maximum size and alignment inside them. Their common minimum
+is the largest cell minimum, their maximum is the smallest cell maximum (raised
+to the common minimum if necessary), and their preferred hint is the bounded
+average of cell preferences. An explicitly sized layout can have larger cells
+while the children remain capped at their own maxima.
+
+## Declarative DSL
+
+The macros in `circle/declarative.hpp` configure the same native objects as
+the imperative API; there is no second object model or runtime parser.
+
+```cpp
+#include <circle/declarative.hpp>
+#include <circle/rectangle.hpp>
+#include <circle/text.hpp>
+
+COMPONENT(circle::rectangle, message_panel)
+{
+    circle::property<std::string> message{"Hello"};
+    DECLARE(circle::text, caption);
+
+    BODY(message_panel)
+    {
+        root->color = 0x243040;
+        CHILD(circle::text, caption)
+        {
+            anchors.center_in(parent);
+            obj.text = BIND_EQ(root->message);
+            obj.color = circle::white;
+        }
+    }
+};
+```
+
+Create it normally with `view.content_item->add<message_panel>()`. Imperative
+setup can freely follow declarative construction.
+
+| Macro | Meaning |
+| --- | --- |
+| `COMPONENT(base, name)` | Declare a C++ struct derived from base. |
+| `BODY(name)` | Static construction body for this explicit component type. |
+| `DECLARE(type, name)` | Public owned child reference; matching CHILD reuses it. |
+| `CHILD(type, name)` | Attach/configure a child under the current obj. |
+| `CHILDREN(source, type)` | Repeater over a typed list model. |
+| `SLOT` | Signal handler body: a mutable lambda capturing `root`. |
+
+Like QML properties, members written anywhere in a COMPONENT stay public,
+including after DECLARE or BODY.
+
+Inside a body, `root` is a tracking pointer to the component and `obj` is a
+reference to the current object. A CHILD block also has `parent` (the enclosing
+item), the child's tracking pointer named by its second argument, and `anchors`
+for a visual child. Use `root->property` or `obj.property`, never implicit
+`this`: BODY is static.
+
+After a CHILD block closes, use `child_name->property` to reach the child, not
+the block's `obj`. Use DECLARE when an earlier sibling needs to refer to a child
+before its CHILD block runs, or when callers need a public child reference.
+Match DECLARE and CHILD names exactly; lookup is by tag, not just by type.
+
+Capturing a tracking pointer by value makes it const inside an ordinary lambda;
+use a mutable lambda when assigning through it, as in the imperative example.
+`SLOT` expands to `[root]() mutable`, a parameterless handler like a QML
+`onClicked:` block. Reach other children through `root`, so DECLARE the ones
+it uses:
+
+```cpp
+obj.clicked += SLOT
+{
+    root->caption->text = "Clicked";
+};
+```
+
+Write an explicit lambda for signals with arguments or other captures.
+CHILDREN forms a lambda expression and needs a semicolon after its block.
+
+COMPONENT inheritance supports multiple BODY/DECLARE levels. Base bodies run
+before derived bodies; inherited public children and protected declaration tags
+can be reused without allocating a duplicate. Always give BODY the current type.
+Qualify types when a property hides their name, for example
+`CHILD(circle::text, caption)` inside a text-derived component.
+
+Non-item CHILD objects are constructed with their enclosing item when supported,
+otherwise by their default constructor. They have no anchors or children.
+A DECLARE object without a default constructor remains null until CHILD creates
+it. For repeated children:
+
+```cpp
+CHILD(circle::row, entries)
+{
+    CHILDREN(root->entry_model, message_panel)
+    {
+        obj.message = BIND_EQ(model);
+        obj.opacity = BIND((index, i), i % 2 ? .7f : 1.f);
+    };
+}
+```
+
+Here `entry_model` is a `list_model<std::string>`; `model` and `index`
+are reactive row value/index properties, not container globals. Generated items
+belong to the enclosing row, not the invisible repeater itself. See the
+[declarative example](../examples/demo-declarative/demo_declarative.cpp).
+
+## Component catalogue
+
+Include `circle/<type>.hpp`, or `circle/controls/<type>.hpp` for GUI controls;
+templates/value types may share their owner's header. `circle/controls.hpp`
+includes every GUI control, and `circle/all.hpp` includes the whole public API,
+the declarative macros and `BIND`; the examples use the latter. This is the native API catalogue; the
+[QML coverage table](qml-guide.md#coverage-inventory) separately identifies
+partial compatibility.
+
+| Area | Public types |
+| --- | --- |
+| Visual tree and control base | `object`, `item`, `control` |
+| Drawing | `rectangle`, `shape`, `shape_path`, `path_line`, `path_angle_arc` |
+| Display text | `text` (alias of `text_item`), `label`, `font` |
+| Editors | `text_input`, `text_edit`, `text_field`, `text_area`, `password_field` |
+| Images | `image`, `border_image` |
+| Input | `mouse_area`, `pointer_handler`, `tap_handler`, `drag_handler`, `shortcut` |
+| Data transfer | attached `drag`, `drop_area`, `drag_event` |
+| Positioning | `row`, `column`, `grid`, `flow`, `anchors` |
+| Layouts | `row_layout`, `column_layout`, `grid_layout`, `layout_attached` |
+| Models and views | `list_model<T>`, `vector_model<T>`, `repeater<T>`, `list_view<T>` |
+| Dynamic content | `component`, `loader`, `stack_view` |
+| Scrolling | `flickable`, `scroll_area`, `scroll_bar`, `scroll_indicator` |
+| Buttons | `abstract_button`, `button`, `tool_button`, `check_box`, `radio_button`, `switch_control`, `button_group` |
+| Value controls | `slider`, `progress_bar`, `spin_box`, `double_spin_box`, `combo_box` |
+| Containers | `container`, `group_box`, `tab_bar`, `tab_button`, `tool_bar`, `tool_separator`, `menu_bar`, `menu_bar_item`, `separator` |
+| Overlays | `popup`, `drawer`, `menu`, `menu_item`, `tool_tip`, `dialog`, `dialog_button_box` |
+| Effects | `multi_effect`, `shader_effect`, `shader_effect_source`, `rectangular_shadow`, `glow`, `rectangular_glow`, `inner_shadow`, `drop_shadow`, `opacity_mask`, `radial_gradient`, `conical_gradient` |
+| Animation | `animation`, `number_animation`, `sequential_animation`, `parallel_animation`, `property_action<T>`, `behavior`, `transition` |
+| Host and timing | `runtime`, `application`, `scene`, `window`, `screen`, `timer`, `embedded_view` |
+
+### Drawing, colors and images
+
+`color` has 8-bit RGBA channels: `color{80, 120, 200, 128}`.
+A hexadecimal integer is RGB with full alpha; `argb(0xAARRGGBB)` supplies alpha.
+`gradient` contains ordered `gradient_stop` values and horizontal/vertical
+orientation. `font` has reactive family, point/pixel size, weight, bold, italic,
+underline, strikeout and capitalization members. `easing` supplies numeric
+easing functions. The Quad/Cubic/Quart/Quint/Expo/Circ/Back/Elastic/Bounce
+In/Out/InOut/OutIn families match Qt's default QEasingCurve parameters for
+progress in [0, 1]. InOutBack scales overshoot by 1.525; OutInElastic and
+OutInBounce retain the default amplitude across half-sized changes. Expo keeps
+Qt's small interior endpoint corrections. Back/Elastic values may overshoot.
+
+Rectangle supports fill color, gradient, border, overall/per-corner radius and
+antialiasing. Oversized corner radii are scaled to fit the rectangle.
+Shape owns paths containing typed line/angle-arc commands with fill and stroke
+settings, including dash patterns measured in stroke widths.
+
+Image loads a local source during polish and publishes natural and painted sizes.
+As in QML, `status` (null/ready/loading/error) and `progress` report the load,
+and failures are reported through the diagnostics handler. With
+`asynchronous = true` the file is read and decoded on a worker thread; the item
+shows nothing until `status` becomes ready, a newer source cancels an older
+load, and destroying the item discards its result. Decoded pixels are shared
+through the runtime's bounded `runtime::images()` cache (64 MiB by default;
+`set_capacity()`, `clear()`, `remove(source)`); set `cache = false` to bypass it.
+Fill modes are stretch, preserve_aspect_fit, preserve_aspect_crop, tile,
+tile_vertically, tile_horizontally and pad; horizontal/vertical alignment select
+placement. As in QML, `preserve_aspect_fit` derives the other implicit dimension
+from the source's aspect ratio when exactly one dimension is explicit. Tiling,
+crop and pad stay within the item rectangle. The smooth property defaults to
+true and selects linear sampling; false selects nearest-neighbor sampling.
+BorderImage is nine-slice with independent stretch/repeat/round axes.
+Loading is synchronous, not background I/O. A failed source clears the image and
+natural size and reports a resource diagnostic once per load attempt.
+
+### Text and editing
+
+`text::text` is the content property; `value` refers to that same property.
+Display text supports alignment, wrapping, font fitting/minimum sizes, style
+colors and capitalization; elide is not implemented yet. Fit keeps an already-fitting requested font size.
+
+On native platforms Text, TextInput and TextEdit shape text with HarfBuzz:
+kerning, ligatures and complex scripts such as Arabic or Devanagari render
+correctly, missing characters fall back to a system font that has them (emoji,
+CJK, Hebrew…), right-to-left runs are reordered, and wrapping uses Unicode line
+break opportunities (including between CJK ideographs). WebAssembly builds use
+the simpler glyph-advance layout without fallback or bidi reordering.
+
+Right-to-left text (by its first strong character) aligns right while
+`horizontal_alignment` has not been assigned; `effective_horizontal_alignment`
+reports the result and `reset_horizontal_alignment()` restores the automatic
+choice. As in Qt Quick, every TextEdit paragraph follows that one alignment,
+while each paragraph keeps its own reading order.
+
+Input methods receive a Qt-style query of the focused editor (surrounding text,
+cursor and anchor positions, hints and caret rectangle) and may replace text
+around the caret when committing. A scene's read-only `input_panel_visible`
+and `input_panel_rectangle` follow the on-screen keyboard as reported by the
+host (SDL windows report visibility only).
+
+Editing follows grapheme clusters, as Qt does: Left/Right, Shift-selection,
+Delete and mouse hit testing never split a cluster such as "é" written with a
+combining accent or a ZWJ emoji sequence, while Backspace removes one code
+point so a combining mark can be removed alone. Password echo shows one mask
+character per cluster. Public positions remain UTF-16 code units.
+
+`text_input` is single-line; `text_edit` is multi-line plain text.
+Both provide selection, clipboard, undo/redo, preedit composition, padding,
+alignment and cursor navigation. Text remains UTF-8; public positions and
+lengths count UTF-16 code units and snap positions inside a code point to its
+start. Assigning text clears undo history; assigning cursor position clears
+selection. Prefer `get_text(start, end)` for extracting a range rather than
+scanning the entire document on every cursor update.
+
+Shared observable state includes length, selection_start/end, selected_text,
+cursor_rectangle, content_width/height, can_undo/redo/paste,
+input_method_composing and preedit_text. Methods include clear, copy, cut, paste,
+undo, redo, deselect, select, select_all, select_word, get_text, insert, remove,
+move_cursor_selection, position_at and position_to_rectangle.
+`editing_finished` reports focus loss; `text_edited` reports user edits, not
+programmatic assignments.
+
+TextInput additionally has echo modes normal/no_echo/password/password_echo_on_edit,
+password_character, maximum_length (32767), auto_scroll, display_text and accepted.
+Enter emits accepted/editing_finished and may propagate to ancestors.
+
+A `validator` (observed, not owned) restricts TextInput, TextField and
+PasswordField like QML: an edit whose result validates as `invalid` is
+rejected, `acceptable_input` reports whether the current text is acceptable,
+and Enter or focus loss emit `accepted`/`editing_finished` only for acceptable
+text, after trying the validator's `fixup()`. Assigning `text` is not validated.
+`int_validator` and `double_validator` (bottom/top, decimals, standard or
+scientific notation) use the C locale; `regular_expression_validator` matches
+the whole input and treats a prefix of a possible match as intermediate.
+
+```cpp
+#include <circle/validator.hpp>
+
+auto port = view.content_item->add<circle::int_validator>();
+port->bottom = 1;
+port->top = 65535;
+field->validator = port;
+```
+
+Its pattern subset covers literals, `.`, classes, `\d \w \s` and negations,
+groups, alternation and greedy quantifiers; backreferences and lookaround are
+reported as invalid patterns. TextArea has no validator, as in Qt.
+
+`input_mask` uses the Qt mask syntax (`A a N n X x 9 0 D d # H h B b`,
+`> < !` case switches, `\` escapes and an optional `;blank` suffix). Typing
+overwrites input positions and skips literals, Backspace/Delete blank a
+position, and `acceptable_input` requires every required position. Unlike Qt,
+`text` holds the complete masked string including literals and blank
+characters; validators see the string without blanks, as in Qt.
+
+```cpp
+field->input_mask = ">AA-9999;_";   // text starts as "__-____"
+```
+Masked content cannot be copied/cut. TextEdit adds no_wrap/word_wrap/wrap_anywhere/wrap,
+tab_stop_distance (80), select_by_keyboard, line_count and append().
+It normalizes CR/CRLF and accepts line breaks and tabs. As in QML, select_by_keyboard
+defaults to `!read_only` until assigned; when false, arrow/Home/End/Page keys neither move
+the caret nor are accepted, so a read-only TextArea leaves them to its parent.
+
+TextField and TextArea add themed backgrounds and placeholders; their colors,
+font size and padding follow the scene theme until explicitly assigned.
+PasswordField adds a reveal button. Editors offer a built-in right-click/touch-hold
+context menu. Add a TextArea through `scroll_area::add_content()` for viewport
+width, cursor following, viewport-fixed background and page navigation; merely
+placing it under Flickable does not establish that attachment.
+
+### Models and dynamic content
+
+`list_model<T>` exposes typed rows and insert/remove/change/reset notifications;
+`vector_model<T>` supplies vector-backed storage. Repeater creates every delegate;
+its `count` is zero until a delegate is configured. `item_at()` returns null
+for an uncreated instance. Delegate setup may insert, remove
+or reset model rows. Direct mutations in setup update role/index/count bindings
+before returning, and setup for newly inserted rows may run reentrantly. Active
+rows are not constructed twice. Edits from role/binding notifications generated
+by model updates are visible synchronously as well. Later nested writes take
+precedence over an outer range notification. Incremental changes preserve
+unaffected delegates. Assigning another model disconnects the old one. Models are
+passed by reference and must remain alive while used.
+
+ListView recycles fixed-cell delegates in either orientation. It is not a
+variable-height or sectioned view.
+
+ListView keeps a `current_index` (0 once a model has rows; insertions and
+removals keep the same row current) and publishes `current_item` while that row
+is instantiated. A model reset or a new model scrolls back to the beginning and
+then brings the current row into view. Up/Down (Left/Right when horizontal) move the current row while
+the view has active focus; `key_navigation_wraps` wraps at the ends. Changing the
+current row scrolls it into view. `set_highlight<T>()` creates a view-owned
+highlight under the delegates that moves to the current cell over
+`highlight_move_duration` ms (or at `highlight_move_velocity` px/s when -1).
+`position_view_at_index(index, mode)` with beginning/center/end/visible/contain
+and `index_at(x, y)` work in content coordinates.
+
+```cpp
+auto highlight = view->set_highlight<circle::rectangle>();
+highlight->color = 0xdde8ff;
+view->current_index = 3;
+```
+
+Loader is optional: a `component` factory returns an owned `ptr<item>`, and
+`loader` retains the created item. `set_component<T>(setup)` owns its factory;
+setup may be mutable and retains its captured state between creations. An
+externally assigned `source_component` must retain its own owner. An active
+component factory retains its callable and captures until it returns or throws,
+even if it deletes its Component or Loader. Repeated and nested calls share the
+same mutable callable; creation does not copy/reset its captured state.
+Loader exposes active, asynchronous and observable item/status/progress, plus
+loaded(). Status is null/loading/ready/error. Progress reports source readiness:
+a prepared native component is 1, including inactive, deferred and failed item
+creation; an absent source is 0. As with QML, this is independent of incubation.
+Property observers notify actual progress value changes; they do not reproduce
+Qt's extra progressChanged emissions when its value remains 1.
+Each explicitly sized Loader axis controls the corresponding child dimension
+when the Loader geometry changes. Unspecified axes retain the child's own size
+bindings. The Loader's implicit size comes from the child's actual dimension on
+unspecified axes and its implicit dimension on explicitly sized axes. A same-value
+width/height assignment still makes that Loader axis explicit; its implicit size
+refreshes during polish even without a geometry notification. Asynchronous means
+deferred owner-thread polish, not background creation.
+
+StackView takes ownership on push/replace; pop returns the removed page owner.
+It retains the first page, hides non-current pages, resizes pages to its viewport
+and exposes current_item/depth/empty/busy as observable state. Replace/clear
+destroy removed pages. Navigation from reentrant mutation callbacks is ignored.
+
+## Input and interactions
+
+MouseArea provides press/click/release/hold/double-click/motion event payloads,
+wheel, cancellation and a drag group. Its pressed property is distinct from
+`pressed_changed(mouse_event&)`, which carries an accept/ignore decision.
+Each accepted button produces its own release and click; unaccepted buttons do
+not prolong `pressed`. Rejecting a press clears the accepted sequence. Payload
+handlers observe the updated `pressed`/`contains_press` state, while their change
+notifications follow the payload handler. Drag remains active during release.
+An accepted double click suppresses its subsequent ordinary click; an accepted
+hold suppresses the click. A successful system move cancels the gesture.
+If a pressed handler hides, disables or unloads its target, the accepted press
+remains consumed; explicitly setting `mouse.accepted=false` still passes it
+below. Containment callbacks may remove their item. Destruction removes the
+item's routes without emitting canceled or hover signals on the dying item.
+
+Press targeting visits children with nonnegative z before their parent and negative
+z children after it. A parent's rejected press can therefore reach a negative
+child. This also applies when the child extends beyond its parent's bounds,
+subject to clipping.
+
+`hover_enabled` defaults to false. With hover enabled, the top eligible sibling
+and its containing hover-enabled ancestors receive hover. During a parent's grab,
+previously hovered descendants retain their state without receiving motion;
+a sibling with hover
+disabled still accepts presses but lets hover pass below it. Scene refreshes this
+path before rendering after visibility, stacking, geometry or clipping changes,
+even without a new pointer move. `mouse_area::enabled` affects that area's own
+input. Changing it does not cancel an already accepted sequence: motion and
+release still reach the grabber. Disabling Item.enabled or hiding an item or
+ancestor cancels that subtree's active input. During an item grab, sibling hover
+is suppressed; the grabber remains in hover bookkeeping until its sequence ends,
+so a subsequent frame can transfer hover correctly after release.
+
+Pointer handlers are non-visual scoped objects. Their parent fixes the input
+scope; target is independently writable. TapHandler supports passive/exclusive
+gesture policies and long/multiple taps. Its drag threshold compares each scene
+component independently, so an 8-by-8 move remains a tap at threshold 10.
+For both TapHandler and DragHandler, accepted_buttons filters mouse/pen input;
+mouse_buttons::none makes button state irrelevant, and touch points bypass that
+filter. DragHandler crosses a threshold before
+taking an exclusive grab; as in Qt Quick its translation counts from the press,
+so the target catches up with the pointer on activation. An enabled component
+must exceed drag_threshold; a dominant movement along a disabled axis keeps the
+handler passive until the direction turns toward an enabled one. Equal diagonal
+components can activate the remaining enabled axis. Its active_translation
+is zero at activation, updates from subsequent samples and resets when the grab
+ends; persistent_translation accumulates the increments and remains afterward.
+Release at the last sampled position does not publish another translation sample;
+a changed release position supplies the final sample.
+Translation uses logical scene units independently of the constrained target
+position, even with transformed targets/ancestors or target=null. Centroid position
+is local to the current handler scope and refreshes after target movement;
+press_position keeps its initial local value. Axis bounds also constrain accumulated/external persistent_translation;
+assigning that property does not reposition the target. It supports axis
+constraints/snap modes and can collect translation with a null target. Passive grabs can coexist with item delivery;
+exclusive takeover obeys both participants' grab permissions. Taking an item grab
+also requires can_take_over_from_items and cancels that item's pending press before
+activating the handler, so the drag cannot also click the item. An exclusive grab
+retains its passive grab; normal completion releases exclusive then passive.
+Cancellation notifies both held grabs, matching Qt 6.10's two canceled signals
+for an activated DragHandler. Disabling a grabbed handler's own enabled pauses
+its motion delivery until release, without canceled; parent availability changes
+still cancel it.
+
+Scene input accepts mouse, touch and pen payloads and routes each device/ID
+press-to-release sequence independently, so two fingers can press two buttons
+or drive two handlers at once; an item already pressed by one point ignores the
+others. Releasing one touch updates stationary samples of the other active
+handlers before ending that point's sequence. Handler points report `velocity` in pixels per second (from event
+timestamps when the host provides them). SDL filters synthetic mouse
+duplicates. Its Emscripten adapter reverses SDL's normalization against the
+last canvas coordinate, preserving browser touch positions without size drift.
+`send_sdl_input_event()` reconstructs button masks in delivery order
+per scene and mouse ID, including presses that no item consumes; it does not use
+the mouse state at the end of an SDL event batch. Motion and neutral pointer
+events supply authoritative masks. Focus loss or a missing host release must call
+`cancel_pointer_sequence()`, which cancels every active sequence.
+
+Flickable follows the finger in its own (possibly transformed) coordinates and
+keeps moving after a fast release, decelerating at `flick_deceleration`
+(1500 px/s², with speed limited by `maximum_flick_velocity`) and stopping at
+the content edge. `flick(x, y)` and `cancel_flick()` drive it
+programmatically; `moving`, `dragging`, `flicking`, `horizontal_velocity`,
+`vertical_velocity` and the movement/flick signals report progress, and
+`interactive = false` disables dragging. Key events propagate from
+the focused item; Shortcut supports window/application contexts, chords,
+alternative sequences, repeat and ambiguity (as in Qt, repeated presses of an
+ambiguous sequence notify one shortcut at a time, newest first).
+
+### Keyboard focus
+
+`focus` requests keyboard focus inside the enclosing focus scope; `active_focus`
+reports whether keys actually reach the item (or, for a scope, an item inside
+it). Setting `focus = true` clears the previous request in the same scope.
+Without explicit scopes, the whole scene behaves as one scope, so assigning
+`focus` moves active focus directly. Requests on detached items are remembered
+and adopted when the subtree enters a scene, unless that scope already has one.
+
+```cpp
+#include <circle/focus_scope.hpp>
+
+auto toolbar = view.content_item->add<circle::focus_scope>();
+auto search = toolbar->add<circle::text_field>();
+search->focus = true;   // remembered inside toolbar, not yet active
+toolbar->focus = true;  // search now has active_focus
+search->force_active_focus(circle::focus_reason::shortcut); // from anywhere
+```
+
+Use `force_active_focus()` when the target sits inside scopes that may not have
+focus; it requests focus in every enclosing scope. Popups are focus scopes:
+opening one with `take_focus` moves active focus into it, and closing restores
+the item that had active focus before it opened. Hiding or disabling an item or
+an ancestor, or removing it from the scene, drops active focus while keeping
+the `focus` request. `scene::active_focus_item()` returns the receiving item.
+
+Tab and Shift+Tab (also with Ctrl) move active focus when no item in the focus
+chain accepts the key. Candidates are visible, enabled items with
+`active_focus_on_tab`, visited in tree order and wrapping; traversal started
+inside an open popup stays inside it. `item::next_item_in_focus_chain(forward)`
+exposes the order and `scene::move_focus(forward)` performs the same move
+programmatically, with `focus_reason::tab`/`backtab`.
+
+Controls expose read-only `visual_focus`: active focus gained through Tab,
+Backtab or a shortcut. Styles draw focus rings only for visual focus, so a
+clicked button does not show one; editors highlight their frame whenever they
+have active focus.
+
+Button-family text supports Qt mnemonics: `"&Save"` displays "Save" with the
+"S" underlined and Alt+S focuses (with the shortcut reason) and activates the
+button; `"&&"` is a literal ampersand and a trailing `&` is dropped. Any
+printable character can be a mnemonic (`"A & B"` uses Alt+Space). When several visible, enabled items share
+a mnemonic, Alt+key cycles focus between them without activating. Inside an
+open menu, the plain letter triggers the item. Mnemonics are searched inside the
+open popup that has focus, otherwise in the scene content.
+
+Controls derive `active_focus_on_tab` and click focus from `focus_policy`
+(`no_focus`, `tab_focus`, `click_focus`, `strong_focus`). Buttons, sliders,
+combo boxes and spin boxes default to `strong_focus`; menu items and passive
+controls to `no_focus`. TextField and TextArea are tab stops; TextArea keeps
+plain Tab for inserting a tab character, so leave it with Shift+Tab. As in Qt
+Quick, Tab with Ctrl or Alt never moves focus, leaving it to shortcuts.
+The Menu key or Shift+F10 opens an editor's context menu at the caret. Escape
+or an outside press that closes a Dialog through `close_policy` rejects it.
+
+Attached `drag` and `drop_area` implement internal data transfer separately
+from movement. Bind drag activity to a handler, supply keys and MIME strings,
+and accept drop events explicitly. MIME helpers expose text, HTML and URL lists,
+and `get_data(format)` returns raw bytes for binary formats. A `payload`
+(`drag_payload::make(value)`, read with `event.payload.get<T>()`) carries any
+C++ value to drop areas of the same process without serializing it.
+`drag_finished(action)` reports the result of a drop. After an accepted internal
+drop, `target` retains the receiver until the next sequence; an ignored drop or
+cancellation clears it. Changing `keys`, `source` or `supported_actions` during
+an active drag sends leave/enter again, while changing `proposed_action` sends
+a move event with the new proposal.
+Incoming platform drops also work, with data only available at drop time.
+With `drag_type = drag::automatic`, activating the drag asks the scene's host to
+run an operating-system drag (`scene::start_platform_drag()`, or
+`embedded_platform_services::start_drag` for embedded views); hosts that cannot
+— including SDL windows — fall back to an internal drag.
+
+## Controls, themes and overlays
+
+Set `scene::theme` (also inherited by Window) to `light_theme()`,
+`dark_theme()` or a customized value:
+
+```cpp
+auto palette = circle::dark_theme();
+palette.accent = 0xe36a2e;
+palette.control_height = 30;
+palette.animations_enabled = false;
+view.theme = palette;
+```
+
+Themes contain semantic colors, metrics and motion durations. Separate scenes
+can use separate themes. Controls follow destination themes after reparenting.
+Reduced motion disables style timers and settles animated visual state.
+
+Buttons activate on left release inside the control or Space while focused
+(menu items also on Return/Enter, as in Qt). A release outside cancels. AbstractButton exposes text, checkable, checked,
+clicked, toggled, released, canceled and press_and_hold; toggled has no payload
+and is user-interaction-only. Observe pressed through its property's signal.
+Button adds flat/highlighted; CheckBox and Switch are checkable by default.
+ToolButton is a Button for toolbars: like Qt's Basic style it draws a
+half-transparent background that becomes opaque while pressed.
+Button, ToolButton, MenuItem and TabButton also show `icon` (a grouped value like QML's
+`icon`: `source`, `width`/`height` of 24, `color`, `cache`, `name`) arranged by
+`display`; CheckBox, RadioButton and Switch ignore it, as in the Basic style:
+
+```cpp
+save->icon.source = "icons/save.png"; // scaled down, never up, to 24x24
+save->display = circle::abstract_button::text_under_icon;
+save->icon.color = 0xd04040;          // tint; transparent keeps image colours
+```
+
+Until assigned, `icon.color` follows the control's text colour. SVG icons need
+Circle built against a Skia install with its SVG module (`CIRCLE_SVG`; see
+`scripts/build_skia.sh`); otherwise an SVG source reports a resources
+diagnostic like any unreadable file.
+CheckBox also has `check_state` (unchecked/partially_checked/checked, with
+`checked` true only when fully checked) and `tristate`, which makes clicks
+cycle through the partial state.
+RadioButton uses `auto_exclusive` by default. Checking it unchecks auto-exclusive
+siblings outside a ButtonGroup. A radio button with `auto_exclusive = false`
+can toggle off when it has no group. Members of a non-exclusive group can also
+toggle off.
+
+A `button_group` can enforce exclusivity across parents. With
+`exclusive = false`, it reports a tristate `check_state`. The caller owns the buttons and
+keeps the group alive while the buttons reference it.
+
+```cpp
+#include <circle/controls/button_group.hpp>
+
+auto choices = view.content_item->add<circle::button_group>();
+first->attached<circle::button_group_attached>().group = choices;
+choices->add_button(*second); // equivalent imperative form
+choices->clicked += [](circle::abstract_button& b) { /* ... */ };
+```
+
+`checked_button` automatically follows the checked member in an exclusive group;
+non-exclusive checking leaves it null. Assigning a member checks it and assigning
+null in an exclusive group clears the selection.
+
+TabBar is a `container`: content items have an order, `count`,
+`current_index` and `current_item`. `add_item<T>()` creates an item the bar owns;
+`add_item(existing)`/`insert_item()` only observe it. `remove_item()` destroys
+owned items and detaches observed ones, while `take_item()` hands an owned item
+back as a `ptr`. Clicking a tab or pressing Left/Right changes `current_index`
+and emits `activated(index)`. `position = tab_bar::footer` moves the indicator
+to the top edge.
+
+```cpp
+auto tabs = view.content_item->add<circle::tab_bar>();
+tabs->add_tab("General");                 // owned tab_button
+auto custom = circle::make_ptr<circle::tab_button>();
+custom->text = "Advanced";
+tabs->add_item(custom);                   // observed; keep `custom` alive
+tabs->current_index = 1;
+```
+
+ToolBar is a Pane-like bar for window headers and footers. Like GroupBox, its
+children go into `content_item`, which fills the bar; a single child, usually
+a `row_layout`, provides the implicit size. `position` is `header` by default.
+
+```cpp
+auto bar = view.content_item->add<circle::tool_bar>();
+auto row = bar->content_item->add<circle::row_layout>();
+row->anchors.fill(circle::item::tracking_from(bar->content_item.get()));
+auto open = row->add<circle::tool_button>();
+open->text = "Open";
+row->add<circle::tool_separator>();       // vertical by default
+```
+
+MenuBar shows one MenuBarItem per menu. `add_menu(title)` creates a menu the
+bar owns; an existing menu passed to `add_menu()`/`insert_menu()` is only
+observed. Pressing an item (or Alt with its mnemonic) opens the menu below it;
+while one is open, hovering another item or Left/Right switches menus.
+
+```cpp
+auto bar = view.content_item->add<circle::menu_bar>();
+auto file = bar->add_menu("&File");     // Alt+F opens it
+file->add_item("&Open")->triggered.connect([] { /* ... */ });
+bar->add_menu("&Help")->add_item("About");
+```
+
+Slider and ProgressBar support from/to/value, including reversed ranges.
+Slider has step_size and user-only moved. ProgressBar supports determinate and
+animated indeterminate display and read-only position/visual_position.
+SpinBox is integer; DoubleSpinBox is a native floating-point extension.
+ComboBox uses a string-vector model and emits activated(index) on user selection.
+
+Popup moves into the scene overlay, avoiding clipped content ancestors. Modal
+popups block background input; a press that closes a non-modal popup (a Menu or
+the ComboBox list) still reaches the item below, as in Qt. Only a modal popup
+blocks hover of the content below. `close_policy` chooses Escape and
+press/release outside/outside-parent dismissal; release policies only act on
+modal popups. `dim` initially follows modal. `open_at()`/`open_below()`
+place within scene bounds. Focus is restored on close; enter/exit hold tracking
+references to native transitions. `opened` becomes false when closing starts;
+`closed()` follows the exit transition. A `visible` binding survives internal
+opening, closing and dismissal; it can request another cycle after the source
+changes again. `visible` stays true through exit and becomes false at its end.
+
+Drawer slides in from a scene edge. Give it an explicit size and put its
+children directly inside it. `edge` defaults to `left_edge` and also accepts
+`right_edge`, `top_edge` and `bottom_edge`. The drawer controls the slide
+coordinate. Set the other coordinate to offset the drawer along the edge.
+`position` is writable, clamped to 0–1, and changes throughout a slide or swipe.
+`open()` and `close()` animate it to 1 and 0, respectively.
+
+```cpp
+auto cart = win.content_item->add<circle::drawer>();
+cart->edge = circle::drawer::right_edge;
+cart->width = 320;
+cart->height = BIND_EQ(win.height);
+cart_button->clicked += [cart] { cart->open(); };
+```
+
+Drawer defaults to modal and dimmed. A mouse or touch swipe can start within
+`drag_margin` (10 logical pixels) of the edge. A value of zero or less disables
+edge opening. Swipe an open drawer toward its edge to close it. Escape and a
+release outside the drawer within the dimmed strip also close it by default.
+`interactive = false` disables gestures and automatic dismissal.
+
+Dialog defaults to modeless with no standard buttons. Configure standard_buttons,
+query standard_button(), and observe accepted/rejected or integer result codes.
+Its default footer is a DialogButtonBox; role signals include acceptance,
+rejection, apply, discard, help and reset. Default header/footer/content are
+dialog-owned, but custom replacements are only observed: keep an external ptr.
+DialogButtonBox is a `container`: standard buttons are owned entries ordered
+ahead of custom ones, and `add_item(existing_button)` adds an observed custom
+button whose role comes from
+`attached<circle::dialog_button_box_attached>().button_role`.
+
+Menu owns keyboard-navigable MenuItems; each item's triggered() activates it.
+As in Qt Quick, an opened menu has no current item: Down selects the first
+enabled item, and Up/Down skip disabled items without wrapping.
+
+Use `add_menu()` or `insert_menu()` to add a submenu. The parent observes the
+submenu, so keep its owning pointer alive.
+
+```cpp
+auto context = win.content_item->add<circle::menu>();
+auto sort = circle::make_ptr<circle::menu>();
+sort->title = "Sort by";
+sort->add_item("Name")->triggered += [&] { sort_by_name(); };
+context->add_menu(sort);
+```
+
+`menu_at(index)` looks up a submenu by its row index among all menu entries.
+`take_menu(index)` detaches and returns the observed submenu.
+`remove_menu(menu)` also detaches it. Each generated `menu_item` exposes its
+containing `menu` and represented `sub_menu` as read-only properties.
+
+Cascading menus open beside the selected row after a short hover delay or on
+Right, Space, Return or click. Left returns to the parent. Set `cascade` to
+false to show one menu at a time. `overlap` controls the horizontal overlap
+when cascading. Selecting a command or calling `dismiss()` closes the menu
+hierarchy. `close()` closes the current menu and its descendants.
+
+ToolTip supports text/delay/timeout/visible and show/hide, with delay 0 and timeout
+-1 defaults. `item::attached<tool_tip_attached>()` uses one shared popup per scene;
+owner redraws and text updates do not restart its delay or timeout. Attached
+`visible` reflects the popup's actual visibility, including the delay, without
+removing a visibility binding when it times out. `show()` uses the configured
+timeout when no nonnegative duration is supplied; attached `show()` overrides
+the displayed text and duration without changing that owner's configured
+properties. A local tooltip also honors delay for a `visible` binding and
+inherited `open()`, and `close()` cancels a pending delayed show.
+Changing an open tooltip's timeout restarts the deadline, or
+cancels it for a nonpositive value. Its timeout starts after the enter transition.
+As in Qt, an attached tooltip is centered above its owner, flips below when
+there is no room and stays 6 px inside the window.
+Attached ScrollIndicator references bind to Flickable
+size/position/activity; keep indicator owners alive. Offset changes activate
+attached indicators for 200 ms. Once activated, they remain active while the
+Flickable is moving and deactivate when movement ends.
+ScrollBar is interactive; ScrollIndicator is not. ScrollArea composes scrollbars
+and content attachment.
+
+## Accessibility
+
+Every scene exposes a backend-neutral semantic tree. `scene::accessibility_tree()`
+returns an `accessible_node` rooted at a pane covering the scene; each node has
+a role, name, description, value, state and action flags, logical scene bounds
+and children. Invisible items are skipped, and items without a role are
+flattened: their children attach to the nearest described ancestor.
+
+Controls describe themselves: buttons, check boxes, radio buttons, tabs, menu
+items, sliders, spin boxes, combo boxes, progress bars, scroll bars, editors,
+group boxes, popups, dialogs, menus, tool tips, tab bars, separators, ListViews
+and Text items report their QML role, label and value. TextField/TextArea use
+their placeholder as the description, and password fields hide their value.
+Override or hide semantics with the attached `accessible` object, as with QML
+`Accessible`:
+
+```cpp
+#include <circle/accessibility.hpp>
+
+auto& logo = icon->attached<circle::accessible>();
+logo.role = circle::accessible_role::graphic;
+logo.name = "Company logo";
+decoration->attached<circle::accessible>().ignored = true; // children stay
+```
+
+`scene::perform_accessibility_action(item, action)` performs `press`, `toggle`,
+`increase`, `decrease`, `set_focus` and `show_menu` on enabled, visible items.
+Custom items override `item::describe_accessibility()` (call the base first to
+keep focus state) and `item::perform_accessibility_action()`.
+
+A platform bridge implements `accessibility_adapter` and registers with
+`scene::set_accessibility_adapter()` (non-owning). The scene calls
+`tree_changed()` at most once per presented frame after semantic or visual
+changes, `focus_changed()` whenever active focus moves, and `detached()` on
+replacement or scene destruction. Headless tests can use a recording adapter.
+
+WebAssembly windows install a built-in adapter that mirrors the tree into a
+visually hidden ARIA DOM subtree owned by the canvas (`aria-owns`), with
+`aria-activedescendant` following active focus. Browser accessibility APIs and
+screen readers read it, and activating or focusing a mirrored element performs
+the corresponding scene action. Native desktop windows do not yet bridge to
+AT-SPI, UI Automation or NSAccessibility; register an adapter for those hosts.
+
+## Background work
+
+`runtime::run_in_background(work, completion)` runs `work` on a shared worker
+thread and `completion` later on the runtime's owner thread, from `advance()`.
+Work must not touch items or properties; hand results over through captured
+shared state. The returned `task_handle` cancels the completion (work can poll
+`task_cancellation::requested()` to stop early). Exceptions thrown by work are
+reported through the diagnostics handler. A runtime destroyed first never runs
+pending completions. Single-threaded WebAssembly runs the work on the owner
+thread during the next `advance()`.
+
+```cpp
+auto result = std::make_shared<std::string>();
+runtime.run_in_background(
+    [result](const circle::task_cancellation&) { *result = load_report(); },
+    [result, label] { label->text = *result; });
+```
+
+## Timing and animation
+
+Timer runs on its runtime clock, not an SDL timer thread. Configure interval
+(milliseconds), repeat and triggered_on_start. As in QML, `running` controls the
+timer: assigning it starts or stops scheduling, start() does nothing while
+running, restart() always begins a new interval (firing triggered_on_start
+again) and changing interval or repeat restarts a running timer. A runtime without a window is sufficient. Repeating backlog
+is coalesced and interval has a one-millisecond minimum.
+
+### Numeric and grouped playback
+
+NumberAnimation interpolates `property<unit>`. Keep it and its target alive.
+Configure from/to, duration, easing and loops; start()/stop() and writable running
+control playback. Unset from is NaN and reads the current target at start;
+explicit from = 0 is not unset.
+
+```cpp
+#include <circle/number_animation.hpp>
+#include <circle/parallel_animation.hpp>
+#include <circle/sequential_animation.hpp>
+
+circle::sequential_animation sequence;
+auto fade = sequence.add<circle::number_animation>(panel->opacity);
+fade->from = 0;
+fade->to = 1;
+fade->duration = 150;
+
+auto together = sequence.add<circle::parallel_animation>();
+auto grow = together->add<circle::number_animation>(panel->scale);
+grow->to = 1.2f;
+grow->duration = 200;
+auto move = together->add<circle::number_animation>(panel->x);
+move->to = 100;
+move->duration = 300;
+sequence.start();
+```
+
+Groups own children added through `add<T>()` or an owning `ptr<animation>`. Inspect
+animations() and clear() only while stopped. Nested groups use one top-level
+clock. Sequential playback carries unused time into the next child; parallel
+playback waits for the longest child. Do not independently start grouped children.
+
+Loops default to 1; negative means infinite. With zero loops, a top-level
+animation keeps `running=true` without assigning the target, registering a clock
+tick or emitting `finished`; stop it explicitly before starting another run.
+A zero-loop child is skipped within its group. Empty groups with nonzero loops
+finish immediately. Instantaneous infinite
+groups are bounded to one repetition per tick. Target destruction or stopping
+a child cancels its group on the next advancement. Stop/destruction does not
+emit finished; natural completion does. Runtime and driver must outlive playback.
+
+Use NumberAnimation on scale/opacity just as on other numeric properties.
+Intermediate values are observable on the owner thread.
+
+### ColorAnimation and PauseAnimation
+
+`color_animation` interpolates a `property<color>` channel by channel (sRGB,
+alpha included) through `easing`; an unset `from` starts at the current value.
+`pause_animation` only waits `duration` milliseconds, which is useful inside a
+sequential group:
+
+```cpp
+#include <circle/color_animation.hpp>
+
+auto steps = circle::make_ptr<circle::sequential_animation>();
+steps->add<circle::pause_animation>()->duration = 200;
+auto fade = steps->add<circle::color_animation>(panel->color);
+fade->to = circle::color{0x2060c0};
+steps->start();
+```
+
+### PropertyAction
+
+`property_action<T>` assigns an arbitrary typed property immediately when its
+step begins; it is not a duration-zero numeric animation (numeric durations
+have a one-millisecond minimum).
+
+```cpp
+#include <circle/property_action.hpp>
+
+// Configure this step before sequence.start(), while the group is stopped.
+auto show = sequence.add<circle::property_action<bool>>(panel->visible);
+show->value = true;
+```
+
+A standalone action needs no runtime and emits finished synchronously on success.
+Loops zero skips its assignment, keeping a standalone action running until stopped;
+use the containing group's loops for repeated assignments.
+Assignment removes a binding and does not bypass Behavior or restore prior state.
+Target moves are tracked; destruction or interruption cancels completion.
+
+### Behavior
+
+Behavior automatically animates numeric assignments and binding updates while
+keeping the binding installed:
+
+```cpp
+#include <circle/behavior.hpp>
+
+auto animator = circle::make_ptr<circle::number_animation>();
+animator->duration = 250;
+animator->easing = circle::easing::linear;
+auto& motion = panel->behavior_on(panel->width, std::move(animator));
+
+panel->width = 300;
+motion.enabled = false; // settle at the latest requested value
+```
+
+The receiving object owns Behavior, which owns the exact supplied NumberAnimation.
+Only `property<unit>` and NumberAnimation are supported, not groups or arbitrary
+interpolators. The animator must be non-null, stopped and untargeted at attachment;
+one controller can intercept a property.
+
+Configure duration/easing/loops through animation(); do not manually target,
+start, stop, bind running or edit from/to on the attached animator.
+Read running()/target_value() to observe playback. New requests retarget from
+the current sample; a repeated target does not restart. Disabling, non-positive
+duration or detach() settles at the latest goal. Detach preserves source bindings.
+Ordinary assignment still removes a binding; replacing the binding keeps Behavior.
+
+Attachment does not animate the initial value. Destruction cancels without final
+publication or finished; the controlled property may die before the object storing
+Behavior. Callbacks may retarget, stop or destroy playback without stale samples
+or completion events. New driver registrations first advance on the next tick.
+
+### Popup, ListView, StackView and positioner transitions
+
+`transition` is a typed numeric specification, separate from animation groups.
+Retain its owner while assigned to Popup enter/exit, ListView add_transition/
+displaced, StackView push/pop/replace enter/exit or positioner
+populate/add/move transitions. For example, `transition::animate(&item::opacity, 0.f, 1.f, 150)`
+adds a specification; multiple specifications play in parallel.
+
+Transitions preserve bindings. Opacity and scale are temporary and restore their
+original or latest requested value on completion/cancellation. Other properties
+retain endpoints unless a newer value was requested. Transitions temporarily take
+precedence over Behavior and release it afterwards, even if Behavior was detached
+or removed mid-playback. ListView geometry changes retarget active playback from
+current delegate positions. This is not a general state/transition engine.
+
+StackView runs `push_enter`/`push_exit`, `pop_enter`/`pop_exit` and
+`replace_enter`/`replace_exit`; the outgoing page stays visible (a popped page
+stays attached even though `pop()` already returned it) until its exit
+finishes, `busy` is true meanwhile, and a new operation finishes running
+transitions first. Row, Column, Grid and Flow run `populate_transition` for the
+children present at their first positioning, `add_transition` for later
+children and `move_transition` from the previous position of children that
+moved:
+
+```cpp
+auto slide = circle::make_ptr<circle::transition>();
+slide->animate(&circle::item::x, {}, {}, 150, circle::easing::out_cubic);
+row->move_transition = slide;   // keep `slide` alive
+```
+
+## Layers, effects and shaders
+
+Layer capture draws an item's local content and descendants into a transparent
+texture. Root position/rotation/scale/opacity/visibility are presentation state
+outside that capture; child presentation remains inside it. This gives group
+opacity, unlike ordinary overlapping non-layered children.
+
+`item.layer` exposes enabled/live/smooth/source_rect/texture_size/effect.
+An empty source_rect uses item bounds; it is expressed in logical coordinates.
+Texture size is physical pixels; zero dimensions use logical size times DPR.
+A frozen layer (`live = false`) updates only after schedule_update(), except
+when configuration, DPR or device changes invalidate the snapshot.
+
+`shader_effect_source` adds source_item, hide_source, recursive and
+scheduled_update_completed. With live=false, source_rect and texture_size changes
+stay pending until schedule_update() or live=true; the cached texture keeps its
+previous pixels, bounds and resolution. The first successful capture and each
+explicit scheduled update emit scheduled_update_completed. Configuration and
+live changes alone do not emit it. Hide_source suppresses ordinary source painting
+without disabling hit-testing. Capturing an invisible or zero-opacity root works;
+displaying its snapshot does not forward input. Recursive reads sample the last
+completed image (transparent initially); live feedback uses a 16 ms runtime timer.
+
+### Built-in effects
+
+| Effect | Main API and behavior |
+| --- | --- |
+| `rectangular_shadow` | Source-free rounded-rectangle shadow: color, blur, spread, radius, offset_x/y. |
+| `rectangular_glow` | Source-free halo: color, glow_radius, spread, corner_radius (initially follows glow_radius). |
+| `glow` | Arbitrary-alpha source, color, radius, spread, transparent_border; paints original source above the glow. |
+| `inner_shadow` | Source, color, radius, spread, horizontal/vertical_offset; preserves source alpha. |
+| `drop_shadow` | Source, radius, samples, color, spread, offsets, transparent_border; radius initially follows samples / 2. |
+| `opacity_mask` | Source multiplied by mask_source alpha, optionally invert. |
+| `radial_gradient` | Elliptical gradient, offsets, horizontal/vertical_radius, angle and optional source-alpha mask. |
+| `conical_gradient` | Gradient, clockwise angle from the top, offsets and optional source-alpha mask. |
+| `multi_effect` | Source-based blur, shadow, color adjustment and thresholded masking. |
+
+Effects do not hide their source automatically, and visual overflow does not
+expand layout bounds. Keep the source visible for an intentional second copy,
+set its opacity to zero to preserve input, or use hide_source.
+Radial/conical gradients use the source only as an alpha mask, not as visible
+content; null source fills the whole item. Radial radii initially follow width/
+height, so the default item edge lies at stop 0.5. Gradient orientation is ignored
+by these effects. They are visual items, not ShapePath gradient value types.
+
+Compatibility cached properties do not allocate a second cache. Skia selects blur
+kernels; pixels are not a promise of another renderer's exact kernel.
+InnerShadow intentionally has no samples/fast/cached switches.
+
+MultiEffect groups:
+
+| Area | Members |
+| --- | --- |
+| Source/bounds | source, auto_padding_enabled, padding_rect, read-only item_rect/has_proxy_source |
+| Blur | blur_enabled, blur, blur_max, blur_multiplier |
+| Shadow | shadow_enabled, shadow_color, shadow_opacity, shadow_blur, shadow_horizontal/vertical_offset, shadow_scale |
+| Color | brightness, contrast, saturation, colorization, colorization_color |
+| Mask | mask_enabled, mask_source, mask_threshold_min/max, mask_spread_at_min/max, mask_inverted |
+
+Padding_rect stores left/top/right/bottom margins in x/y/width/height, not a
+normal rectangle. Auto-padding is blur_max * (1 + blur_multiplier) per side when
+blur/shadow is enabled; it does not include shadow offsets or scale. Add manual
+padding where needed. Ancestor clipping can still clip the result.
+
+```cpp
+auto effect = circle::make_ptr<circle::multi_effect>();
+effect->shadow_enabled = true;
+effect->shadow_vertical_offset = 4;
+panel->layer.enabled = true;
+panel->layer.effect = effect; // retain this owning ptr
+```
+
+Layer.effect currently accepts MultiEffect only. An attached effect uses the
+layer's implicit raw source, not its own source/geometry/visibility/opacity.
+Destroying it restores plain composition. Another consumer of the layer receives
+the raw capture, not the attached effect output. Consumers requesting different
+capture padding may reconfigure a shared layer; use explicit separate sources
+when those configurations conflict.
+
+### Native SkSL shaders
+
+ShaderEffect loads a local SkSL fragment file through fragment_shader.
+Blending defaults true; status (uncompiled/compiled/error) and log are observable.
+It works on raster and Ganesh and requires premultiplied output.
+
+`set_uniform(name, values)` accepts float scalar/vector/matrix values;
+the color overload supplies premultiplied RGBA. `bind_uniform(name, property)`
+tracks a scalar property; explicit assignment replaces the binding.
+Unknown names, wrong sizes and integer uniforms report diagnostics.
+
+`set_sampler(name, item)` observes and captures an item, stretched to effect
+dimensions in logical local pixels. Missing/cyclic inputs are transparent.
+Optional qt_Size receives item width/height; optional qt_Opacity receives
+inherited presentation opacity. If absent, Circle applies opacity to output.
+
+```cpp
+auto shader = view.content_item->add<circle::shader_effect>();
+shader->anchors.fill(panel);
+shader->fragment_shader = "effects/tint.sksl";
+shader->set_sampler("source", panel);
+circle::property<float> amount{.5f}; // retain for the binding's lifetime
+shader->bind_uniform("amount", amount);
+```
+
+Shader files are application assets: copy/install/preload them alongside the
+program. There is no Qt shader-package loader or custom vertex-shader stage.
+
+## Windows and platform behavior
+
+`application::application_state` reports Qt's application state: suspended
+and inactive on mobile background transitions, inactive when no window has
+keyboard focus. Entering the background cancels active pointer sequences, and a
+low-memory warning clears `runtime::images()`.
+
+`window::title` is an observable UTF-8 string and defaults to empty. Set it
+before calling `show()` or change it while the window is open:
+
+```cpp
+circle::window view{800, 600};
+view.title = "My application";
+view.show();
+```
+
+`window::visibility` starts at `window_visibility::hidden`. Assign
+`windowed`, `minimized`, `maximized`, or `full_screen`, or call
+`show_normal()`, `show_minimized()`, `show_maximized()`, or
+`show_full_screen()`. Use `hide()` to hide the window. Assigning
+`automatic_visibility` is equivalent to calling `show()`.
+The property reports the state SDL has applied, including changes made
+through system controls. Some backends apply requests asynchronously.
+
+`window::flags` is a writable mask. Combine
+`window_flags::frameless_window_hint`,
+`window_flags::window_stays_on_top_hint`, and
+`window_flags::window_does_not_accept_focus` with `|`.
+`window_flags::fixed_size` is a Circle extension that disables interactive
+resizing. The default `window_flags::window` is a decorated, resizable window.
+Pass the mask to the constructor to set the initial flags. After an assignment,
+the property reflects the flags reported by SDL. Backend support can vary.
+
+For custom title bars, install a draggable-region predicate before input arrives:
+
+```cpp
+circle::window view{800, 600, circle::window_flags::frameless_window_hint};
+bool supported = view.set_system_move_hit_test([](circle::point p) {
+    return p.y >= 0 && p.y < 32 && p.x >= 0 && p.x < 700;
+});
+```
+
+Exclude interactive controls. The predicate receives window-local logical
+coordinates; keep it fast, non-mutating and do not outlive captured references.
+An empty predicate removes it. Unsupported backends return false; registration
+failure restores the previous predicate.
+
+This is the Wayland path: SDL supplies the compositor's input serial.
+Direct start_system_move() is supported on X11, Windows and Cocoa but returns
+false on Wayland, dummy and browser hosts. Do not combine direct move requests
+with hit-tested draggable regions. A successful direct move cancels Circle's
+pointer sequence, including a currently executing press callback.
+
+Window.screen is an observable, read-only group with display geometry, usable/
+virtual desktop, name, orientation and scale. Portable SDL lacks hardware
+identity and physical DPI: identity strings stay empty and density is estimated.
+Window diagnostics expose renderer_name()/hardware_accelerated().
+Scene.frame_rendered means a normal target submission completed, not necessarily
+that the display scanned it out.
+
+`snapshot()` is observational: it renders without consuming a pending frame or
+emitting frame_rendered. CPU export requires explicit texture.read_pixels().
+Native window snapshots use the active backend; offscreen scene snapshots are
+CPU-backed. Readback is not part of normal GPU presentation.
+
+Browser applications have one canvas/window. Their exec() hands control to RAF
+and does not return; main's locals are not destroyed on quit. Popups/dialogs are
+in-window overlays. See [WebAssembly instructions](../README.md#webassembly-emscripten).
+
+## Examples and further reading
+
+- [Interactive demo](../examples/demo/README.md): text/images, layout, DSL,
+  pointer gestures, animation groups/actions, overlays, lists, Loader,
+  effects, shaders and window operations.
+- [Controls example](../examples/controls/controls.cpp) and
+  [text editor](../examples/text-editor/text_editor.cpp).
+- [Standalone installed-package consumer](../examples/standalone-app/README.md).
+- [External integration](external-framework-integration.md) for embedded_view,
+  CPU buffers, borrowed GL contexts, event translation and shutdown.
+- [QML guide](qml-guide.md), [Architecture](architecture.md) and
+  [Roadmap](roadmap.md) address migration, implementation and future work.
+
+For a reproducible raster/GPU image of the same effects scene:
+
+```sh
+CIRCLE_RENDERER=raster SDL_VIDEO_DRIVER=dummy \
+    build/debug/examples/experiments/circle-experiments --snapshot /tmp/circle-raster.png
+CIRCLE_RENDERER=opengl \
+    build/debug/examples/experiments/circle-experiments --snapshot /tmp/circle-gpu.png
+```
+
+The GPU command requires a display and a working GL backend. A visual comparison
+does not establish pixel-identical blur kernels or hardware acceleration.

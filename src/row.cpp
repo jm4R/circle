@@ -1,35 +1,32 @@
 #include <circle/row.hpp>
 
+#include <algorithm>
+
 namespace circle {
 
 void row::reposition()
 {
-    item_ptr before{};
+    unit x = *left_padding;
+    unit tallest{};
+    bool first = true;
     for (auto& child : children())
     {
-        if (!child || !child->visible)
+        if (!child || !takes_part(*child))
         {
             continue;
         }
-
-        class anchors& anch = child->anchors;
-        if (before)
+        if (!first)
         {
-            anch.set_left(before, anchors::right);
-            anch.left_margin = BIND_EQ(spacing);
+            x += *spacing;
         }
-        else
-        {
-            anch.set_left(tracking_from(this), anchors::left);
-            anch.left_margin = BIND_EQ(left_padding);
-        }
-        anch.set_top(tracking_from(this), anchors::top);
-        anch.top_margin = BIND_EQ(top_padding);
-        anch.bottom_margin = BIND_EQ(bottom_padding);
-        anch.right_margin = BIND_EQ(right_padding);
-
-        before = child;
+        first = false;
+        place_horizontally(*child, x);
+        apply_cross_padding(*child, *top_padding, false);
+        x += *child->width;
+        tallest = std::max(tallest, *child->height);
     }
+    set_content_width(x + *right_padding);
+    set_content_height(*top_padding + tallest + *bottom_padding);
 }
 
 } // namespace circle

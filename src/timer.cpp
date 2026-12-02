@@ -1,72 +1,104 @@
 #include <circle/timer.hpp>
 
-#include <circle/application.hpp>
-#include <circle/event.hpp>
-#include <private/gfx.hpp>
+#include <circle/runtime.hpp>
+
+#include <algorithm>
 
 namespace circle {
 
-timer::timer()
+timer::timer() : timer{runtime::current_required()} {}
+
+timer::timer(circle::runtime& owner)
+    : runtime_{&owner}, runtime_lifetime_{owner.lifetime()}
 {
-    assert(circle::app);
-    circle::app->register_event_handler(tracking_from_this());
-    interval.value_changed().connect(
-        [this] { atomic_interval_.store(interval); });
-    repeat.value_changed().connect([this] { atomic_repeat_.store(repeat); });
+    running.value_changed() += [this](bool value) {
+        if (value)
+        {
+            schedule(true);
+        }
+        else
+        {
+            unschedule();
+        }
+    };
+    const auto reschedule = [this] {
+        if (running)
+        {
+            schedule(false);
+        }
+    };
+    interval.value_changed() += reschedule;
+    repeat.value_changed() += reschedule;
 }
 
 timer::~timer()
 {
-    stop();
+    unschedule();
 }
 
 void timer::start()
 {
-    if (id_)
-        gfx::stop_timer(id_);
+    runtime_->require_owner_thread();
     running = true;
-    if (triggered_on_start)
-        post_triggered();
-    id_ = gfx::start_timer(interval, &timer::sdl_callback, this);
 }
 
 void timer::stop()
 {
+    runtime_->require_owner_thread();
     running = false;
-    gfx::stop_timer(id_);
+}
+
+void timer::restart()
+{
+    runtime_->require_owner_thread();
+    if (running)
+    {
+        schedule(true);
+    }
+    else
+    {
+        running = true;
+    }
+}
+
+void timer::schedule(bool first_tick)
+{
+    runtime_->require_owner_thread();
+    unschedule();
+    if (first_tick && triggered_on_start)
+    {
+        triggered();
+        if (!running || id_)
+        {
+            return;
+        }
+    }
+    id_ = runtime_->start_timer(*this, std::max(1u, *interval), *repeat);
+}
+
+void timer::unschedule()
+{
+    // Like a QTimer outliving its application, a timer may outlive its
+    // runtime; there is nothing left to unschedule then.
+    if (runtime_lifetime_.expired())
+    {
+        return;
+    }
+    runtime_->stop_timer(*this);
     id_ = {};
 }
 
-void timer::on_event(const event& ev)
+void timer::fire(std::uint64_t id)
 {
-    if (!running || ev.type != event_type::timer || ev.timer.id != id_)
+    if (!running || id != id_)
         return;
 
-    if (!atomic_repeat_.load())
+    if (!repeat)
     {
         id_ = {};
         running = false;
     }
     triggered();
-}
-
-std::uint32_t timer::sdl_callback(void* p, gfx::timer_id, std::uint32_t)
-{
-    // timer thread
-    auto* self = static_cast<timer*>(p);
-    self->post_triggered();
-    // safe: atomics only — no property access
-    return self->atomic_repeat_.load() ? self->atomic_interval_.load()
-                                       : std::uint32_t{0};
-}
-
-void timer::post_triggered()
-{
-    // timer thread
-    event ev{};
-    ev.type = event_type::timer;
-    ev.timer = timer_event{id_};
-    circle::app->post_event(ev);
 }
 
 } // namespace circle

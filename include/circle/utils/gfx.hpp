@@ -2,7 +2,6 @@
 
 #include <cstdint>
 #include <memory>
-#include <string>
 
 struct SDL_Window;
 struct SDL_Renderer;
@@ -17,12 +16,15 @@ class SkTypeface;
 class SkFontMgr;
 class GrDirectContext;
 
+namespace circle { class runtime; }
+
 namespace circle::gfx {
 
 class render_device;
 
 struct context
 {
+    circle::runtime* runtime_service{};
     std::shared_ptr<render_device> device;
     SDL_Renderer* renderer{};
     SDL_Texture* texture{};

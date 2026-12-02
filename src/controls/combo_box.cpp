@@ -1,0 +1,512 @@
+#include <circle/accessibility.hpp>
+#include <circle/controls/combo_box.hpp>
+#include <circle/controls/popup.hpp>
+
+#include "private/control_paint.hpp"
+
+#include <include/core/SkCanvas.h>
+#include <include/core/SkPaint.h>
+#include <include/core/SkPathBuilder.h>
+
+#include <algorithm>
+#include <cctype>
+
+namespace circle {
+
+class combo_popup_target : public popup
+{
+public:
+    explicit combo_popup_target(combo_box& owner) : owner_{owner}
+    {
+        take_focus = false;
+        close_policy = close_on_escape | close_on_press_outside_parent;
+    }
+
+    bool is_mouse_target() const override
+    {
+        return visible && owner_.effectively_enabled();
+    }
+
+    void watch_owner_visibility()
+    {
+        visibility_connections_.clear();
+        if (!owner_.popup_open)
+        {
+            return;
+        }
+        // The overlay has no visibility relationship to the opener's tree.
+        for (auto* ancestor = static_cast<item*>(&owner_); ancestor;
+             ancestor = ancestor->parent.get())
+        {
+            if (!ancestor->visible)
+            {
+                owner_.popup_open = false;
+                return;
+            }
+            visibility_connections_.emplace_back(
+                ancestor->visible.value_changed().connect([this](bool shown) {
+                    if (!shown)
+                    {
+                        owner_.popup_open = false;
+                    }
+                }));
+        }
+    }
+
+protected:
+    void draw(gfx::context ctx) override { owner_.draw_popup(ctx); }
+
+    void on_event(event& ev) override
+    {
+        popup::on_event(ev);
+        if (ev.type != event_type::pointer || !visible)
+        {
+            return;
+        }
+        if (ev.pointer.type == pointer_event_type::move)
+        {
+            owner_.highlighted_index_ = owner_.popup_index_at(
+                ev.pointer.position.x, ev.pointer.position.y);
+            owner_.redraw();
+        }
+        else if (ev.pointer.type == pointer_event_type::release &&
+                 ev.pointer.button == mouse_button::left)
+        {
+            owner_.select_item(owner_.popup_index_at(ev.pointer.position.x,
+                                                     ev.pointer.position.y));
+        }
+    }
+
+private:
+    combo_box& owner_;
+    std::vector<scoped_connection> visibility_connections_;
+};
+
+combo_box::~combo_box() = default;
+
+combo_box::combo_box()
+{
+    focus_policy = circle::focus_policy::strong_focus;
+    auto popup = make_ptr<combo_popup_target>(*this);
+    add(popup);
+    popup_target_ = popup;
+    popup_owner_ = std::move(popup);
+    popup_target_->z = 1000;
+
+    model.value_changed() += [this] {
+        auto self = tracking_from(this);
+        // Replacing a string model selects its first item without activation.
+        const int index = model->empty() ? -1 : 0;
+        if (index != *current_index)
+        {
+            current_index.set_current_value(index);
+        }
+        if (!self)
+        {
+            return;
+        }
+        update_current_text();
+        if (!self)
+        {
+            return;
+        }
+        update_implicit_size();
+        if (model->empty())
+        {
+            popup_open = false;
+        }
+        layout_popup();
+        redraw();
+    };
+    // Like QQuickComboBox, an assigned index is kept as is: -1 or an index
+    // past the end selects nothing until a model replacement.
+    current_index.value_changed() += [this] {
+        auto self = tracking_from(this);
+        update_current_text();
+        if (self)
+        {
+            redraw();
+        }
+    };
+    popup_open.value_changed() += [this] {
+        auto self = tracking_from(this);
+        if (popup_target_)
+        {
+            auto target =
+                static_pointer_cast<combo_popup_target>(popup_target_);
+            target->watch_owner_visibility();
+            if (!self || !target)
+            {
+                return;
+            }
+            if (popup_open && !model->empty())
+            {
+                target->open_below(*this);
+            }
+            else
+            {
+                target->close();
+            }
+        }
+        if (self)
+        {
+            highlighted_index_ = popup_open ? *current_index : -1;
+            redraw();
+        }
+    };
+    static_pointer_cast<combo_popup_target>(popup_target_)
+        ->opened.value_changed()
+        .connect([this](bool open) {
+            if (!open && popup_open)
+            {
+                popup_open = false;
+            }
+        });
+    width.value_changed() += [this] { layout_popup(); };
+    height.value_changed() += [this] { layout_popup(); };
+    key_pressed.connect_own([this](key_event& ev) {
+        if (!active_focus || !effectively_enabled())
+        {
+            return;
+        }
+        if (ev.key == key_code::escape && popup_open)
+        {
+            popup_open = false;
+        }
+        else if (ev.key == key_code::space ||
+                 (popup_open && (ev.key == key_code::return_key ||
+                                 ev.key == key_code::return2 ||
+                                 ev.key == key_code::keypad_enter)))
+        {
+            // Like QQuickComboBox, Return and Enter only accept an open popup.
+            if (popup_open && highlighted_index_ >= 0)
+            {
+                select_item(highlighted_index_);
+            }
+            else
+            {
+                toggle_popup();
+            }
+        }
+        else if (ev.key == key_code::down || ev.key == key_code::up)
+        {
+            if (model->empty())
+            {
+                return;
+            }
+            const int direction = ev.key == key_code::down ? 1 : -1;
+            if (popup_open)
+            {
+                // Like QQuickComboBox, an open popup without a highlighted
+                // item highlights the first one on Down and ignores Up.
+                const int next = highlighted_index_ + direction;
+                if (next >= 0 && next < count())
+                {
+                    highlighted_index_ = next;
+                    redraw();
+                }
+            }
+            else
+            {
+                // Like QQuickComboBox, stepping past either end does nothing
+                // and in particular does not emit activated again.
+                const int next = *current_index + direction;
+                if (next >= 0 && next < count())
+                {
+                    select_item(next);
+                }
+            }
+        }
+        else if (ev.key == key_code::home || ev.key == key_code::end)
+        {
+            if (model->empty())
+            {
+                return;
+            }
+            move_to(ev.key == key_code::home ? 0 : count() - 1);
+        }
+        else if (const int found = next_item_starting_with(ev.key); found >= 0)
+        {
+            move_to(found);
+        }
+        else
+        {
+            return;
+        }
+        ev.accepted = true;
+    });
+
+    update_implicit_size();
+    layout_popup();
+}
+
+void combo_box::update_current_text()
+{
+    const int index = *current_index;
+    current_text_ = index >= 0 && index < count()
+                        ? (*model)[static_cast<std::size_t>(index)]
+                        : std::string{};
+}
+
+void combo_box::layout_popup()
+{
+    if (!popup_target_)
+    {
+        return;
+    }
+    const auto palette = resolved_theme();
+    popup_target_->width = *width;
+    popup_target_->height = count() * palette.popup_item_height;
+    if (popup_open)
+    {
+        auto target = static_pointer_cast<combo_popup_target>(popup_target_);
+        target->open_below(*this);
+    }
+}
+
+void combo_box::toggle_popup()
+{
+    if (model->empty())
+    {
+        return;
+    }
+    popup_open = !*popup_open;
+}
+
+void combo_box::move_to(int index)
+{
+    if (popup_open)
+    {
+        highlighted_index_ = index;
+        redraw();
+    }
+    else if (index != *current_index)
+    {
+        select_item(index);
+    }
+}
+
+// Like QQuickComboBox's keyboard search: the next item after the current one
+// whose text starts with the typed letter, wrapping around.
+int combo_box::next_item_starting_with(key_code key) const
+{
+    const auto letter = static_cast<std::uint32_t>(key);
+    if (!((letter >= 'a' && letter <= 'z') || (letter >= '0' && letter <= '9')))
+    {
+        return -1;
+    }
+    const int start = popup_open && highlighted_index_ >= 0 ? highlighted_index_
+                                                            : *current_index;
+    for (int step = 1; step <= count(); ++step)
+    {
+        const int index = ((start + step) % count() + count()) % count();
+        const auto& value = (*model)[static_cast<std::size_t>(index)];
+        if (!value.empty() &&
+            static_cast<std::uint32_t>(std::tolower(
+                static_cast<unsigned char>(value.front()))) == letter)
+        {
+            return index;
+        }
+    }
+    return -1;
+}
+
+void combo_box::select_item(int index)
+{
+    if (index < 0 || index >= count())
+    {
+        return;
+    }
+    current_index = index;
+    popup_open = false;
+    activated(index);
+}
+
+int combo_box::popup_index_at(float device_x, float device_y) const
+{
+    if (!popup_target_)
+    {
+        return -1;
+    }
+    const auto local = popup_target_->map_to_local(device_x, device_y);
+    const float row_height = resolved_theme().popup_item_height;
+    if (local.first < 0 || local.first >= *popup_target_->width ||
+        local.second < 0 || local.second >= *popup_target_->height ||
+        row_height <= 0)
+    {
+        return -1;
+    }
+    return std::clamp(static_cast<int>(local.second / row_height), 0,
+                      count() - 1);
+}
+
+void combo_box::update_implicit_size()
+{
+    const auto palette = resolved_theme();
+    unit widest = 0;
+    for (const auto& entry : *model)
+    {
+        widest = std::max(widest, detail::measure_text_width(
+                                      entry, palette.control_font_size));
+    }
+    implicit_width =
+        std::max(unit{120}, widest + palette.horizontal_padding * 2 + 18);
+    implicit_height = palette.control_height;
+}
+
+void combo_box::on_theme_changed()
+{
+    control::on_theme_changed();
+    layout_popup();
+    if (popup_open && popup_target_)
+    {
+        static_pointer_cast<combo_popup_target>(popup_target_)
+            ->watch_owner_visibility();
+    }
+}
+
+void combo_box::on_event(event& ev)
+{
+    const bool was_pressed = *pressed;
+    control::on_event(ev);
+    if (ev.type == event_type::pointer &&
+        ev.pointer.type == pointer_event_type::release &&
+        ev.pointer.button == mouse_button::left && was_pressed && hovered)
+    {
+        toggle_popup();
+    }
+}
+
+void combo_box::draw(gfx::context ctx)
+{
+    const auto palette = resolved_theme();
+    const bool active = effectively_enabled();
+    const color fill = pressed   ? palette.surface_pressed
+                       : hovered ? palette.surface_hovered
+                                 : palette.surface;
+    detail::fill_rounded_rect(ctx, 0, 0, *width, *height, palette.corner_radius,
+                              fill);
+    detail::stroke_rounded_rect(
+        ctx, 0, 0, *width, *height, palette.corner_radius,
+        visual_focus && active ? 2 : palette.border_width,
+        visual_focus && active ? palette.focus : palette.border);
+    // Like the text field content item of Qt's ComboBox, the text is clipped
+    // before the indicator instead of running past the control.
+    const float indicator_left = *width - palette.horizontal_padding - 4;
+    if (ctx.canvas)
+    {
+        ctx.canvas->save();
+        ctx.canvas->clipRect(SkRect::MakeLTRB(
+            0, 0, std::max(0.0f, indicator_left - palette.item_spacing),
+            *height));
+    }
+    detail::draw_left_text(
+        ctx, *current_text,
+        active ? palette.foreground : palette.foreground_disabled,
+        palette.control_font_size, palette.horizontal_padding, 0, *height);
+    if (ctx.canvas)
+    {
+        ctx.canvas->restore();
+    }
+
+    if (ctx.canvas)
+    {
+        const float cx = *width - palette.horizontal_padding;
+        const float cy = *height * 0.5f;
+        SkPathBuilder path;
+        if (popup_open)
+        {
+            path.moveTo(cx - 4, cy + 2);
+            path.lineTo(cx, cy - 2);
+            path.lineTo(cx + 4, cy + 2);
+        }
+        else
+        {
+            path.moveTo(cx - 4, cy - 2);
+            path.lineTo(cx, cy + 2);
+            path.lineTo(cx + 4, cy - 2);
+        }
+        SkPaint paint;
+        paint.setAntiAlias(true);
+        paint.setStyle(SkPaint::kStroke_Style);
+        paint.setStrokeWidth(1.5f);
+        paint.setStrokeCap(SkPaint::kRound_Cap);
+        paint.setStrokeJoin(SkPaint::kRound_Join);
+        const auto ink =
+            active ? palette.foreground : palette.foreground_disabled;
+        paint.setColor(SkColorSetARGB(gfx::apply_opacity(ink.a, ctx.opacity),
+                                      ink.r, ink.g, ink.b));
+        ctx.canvas->drawPath(path.detach(), paint);
+    }
+}
+
+void combo_box::draw_popup(gfx::context ctx)
+{
+    const auto palette = resolved_theme();
+    const float row_height = palette.popup_item_height;
+    detail::fill_rounded_rect(ctx, 0, 0, *popup_target_->width,
+                              *popup_target_->height, palette.corner_radius,
+                              palette.surface);
+    for (int i = 0; i < count(); ++i)
+    {
+        const float y = i * row_height;
+        if (i == highlighted_index_)
+        {
+            detail::fill_rounded_rect(ctx, 1, y + 1, *popup_target_->width - 2,
+                                      row_height - 2, palette.corner_radius,
+                                      palette.surface_hovered);
+        }
+        else if (i == *current_index)
+        {
+            detail::fill_rounded_rect(ctx, 1, y + 1, *popup_target_->width - 2,
+                                      row_height - 2, palette.corner_radius,
+                                      palette.selection);
+        }
+        if (ctx.canvas)
+        {
+            ctx.canvas->save();
+            ctx.canvas->clipRect(
+                SkRect::MakeLTRB(0, y,
+                                 std::max(0.0f, *popup_target_->width -
+                                                    palette.horizontal_padding),
+                                 y + row_height));
+        }
+        detail::draw_left_text(ctx, (*model)[static_cast<std::size_t>(i)],
+                               palette.foreground, palette.control_font_size,
+                               palette.horizontal_padding, y, row_height);
+        if (ctx.canvas)
+        {
+            ctx.canvas->restore();
+        }
+    }
+    detail::stroke_rounded_rect(ctx, 0, 0, *popup_target_->width,
+                                *popup_target_->height, palette.corner_radius,
+                                palette.border_width, palette.border);
+}
+
+void combo_box::describe_accessibility(
+    accessible_description& description) const
+{
+    control::describe_accessibility(description);
+    description.role = accessible_role::combo_box;
+    description.value = *current_text;
+    description.actions |=
+        accessible_action::press | accessible_action::show_menu;
+    if (popup_open)
+    {
+        description.states |= accessible_state::expanded;
+    }
+}
+
+bool combo_box::perform_accessibility_action(accessible_action action)
+{
+    if (action == accessible_action::press ||
+        action == accessible_action::show_menu)
+    {
+        popup_open = !*popup_open;
+        return true;
+    }
+    return control::perform_accessibility_action(action);
+}
+
+} // namespace circle

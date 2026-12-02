@@ -1,0 +1,123 @@
+#include <catch2/catch.hpp>
+#include <circle/column_layout.hpp>
+#include <circle/grid_layout.hpp>
+
+using namespace circle;
+
+TEST_CASE("GridLayout disconnects observations when a child leaves")
+{
+    auto child = make_ptr<item>();
+    child->implicit_width = 20;
+    child->implicit_height = 10;
+    auto other = make_ptr<grid_layout>();
+    {
+        auto grid = make_ptr<grid_layout>();
+        for (int iteration = 0; iteration < 10; ++iteration)
+        {
+            grid->add(child);
+            grid->polish_tree();
+            other->add(child);
+            grid->polish_tree();
+            child->layout().preferred_width = 30 + iteration;
+            other->polish_tree();
+            REQUIRE(*child->width == Approx(30 + iteration));
+        }
+    }
+    child->implicit_width = 80;
+    child->layout().preferred_width = 90;
+    other->polish_tree();
+    REQUIRE(*child->width == Approx(90));
+}
+
+TEST_CASE("GridLayout automatically accommodates a spanning child")
+{
+    grid_layout grid;
+    auto child = grid.add<item>();
+    child->implicit_width = 40;
+    child->implicit_height = 20;
+    child->layout().column_span = 3;
+    grid.polish_tree();
+    REQUIRE(*grid.implicit_width == Approx(40));
+    REQUIRE(*grid.implicit_height == Approx(20));
+    REQUIRE(*child->width == Approx(40));
+}
+
+TEST_CASE("GridLayout sizes fills spans and skips invisible children")
+{
+    grid_layout grid;
+    grid.columns = 2;
+    grid.width = 205;
+    grid.height = 65;
+    auto first = grid.add<item>();
+    auto second = grid.add<item>();
+    auto span = grid.add<item>();
+    for (auto child : {first, second, span})
+    {
+        child->implicit_width = 40;
+        child->implicit_height = 30;
+        child->layout().fill_width = true;
+        child->layout().fill_height = true;
+    }
+    span->layout().column_span = 2;
+    first->anchors.fill(item::tracking_from(&grid));
+    grid.polish_tree();
+    REQUIRE(*first->width == Approx(100));
+    REQUIRE(*second->x == Approx(105));
+    REQUIRE(*span->y == Approx(35));
+    REQUIRE(*span->width == Approx(205));
+    second->visible = false;
+    grid.polish_tree();
+    REQUIRE(*span->y == Approx(35));
+    grid.layout_direction = linear_layout::right_to_left;
+    grid.polish_tree();
+    REQUIRE(*first->x == Approx(*grid.width - *first->width));
+}
+
+TEST_CASE("GridLayout reacts to attached size hints and explicit cells")
+{
+    grid_layout grid;
+    grid.columns = 2;
+    auto child = grid.add<item>();
+    child->layout().row = 1;
+    child->layout().column = 1;
+    child->implicit_width = 20;
+    child->implicit_height = 10;
+    grid.polish_tree();
+    REQUIRE(*grid.implicit_width == Approx(20));
+    REQUIRE(*grid.implicit_height == Approx(10));
+    child->layout().preferred_width = 50;
+    child->layout().margins = 3;
+    grid.polish_tree();
+    REQUIRE(*grid.implicit_width == Approx(56));
+    REQUIRE(*child->width == Approx(50));
+}
+
+TEST_CASE("GridLayout derives its maximum from non-filling tracks")
+{
+    auto column = make_ptr<column_layout>();
+    column->width = 200;
+    column->height = 300;
+    column->spacing = 0;
+    auto grid = column->add<grid_layout>();
+    grid->columns = 2;
+    grid->column_spacing = 4;
+    grid->row_spacing = 4;
+    for (int i = 0; i < 4; ++i)
+    {
+        auto cell = grid->add<item>();
+        cell->implicit_width = 30;
+        cell->implicit_height = 20;
+    }
+    auto filler = column->add<item>();
+    filler->layout().fill_width = true;
+    filler->layout().fill_height = true;
+
+    grid->ensure_polished();
+    column->ensure_polished();
+
+    REQUIRE(grid->layout().effective_maximum_width() == Approx(64));
+    REQUIRE(grid->layout().effective_maximum_height() == Approx(44));
+    REQUIRE(grid->height == Approx(44));
+    REQUIRE(filler->y == Approx(44));
+    REQUIRE(filler->height == Approx(256));
+}

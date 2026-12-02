@@ -710,3 +710,28 @@ TEST_CASE("destroying an item anchored to a sibling chain")
 
     REQUIRE_NOTHROW(second.reset());
 }
+
+TEST_CASE("Explicit side margins win over margins in any order")
+{
+    auto parent = make_ptr<item>();
+    parent->width = 100;
+    parent->height = 100;
+    auto child = parent->add<item>();
+    child->anchors.fill(parent);
+    child->anchors.left_margin = 20;
+    child->anchors.margins = 10;
+    child->anchors.bottom_margin = 5;
+
+    REQUIRE(*child->anchors.left_margin == 20);
+    REQUIRE(*child->anchors.top_margin == 10);
+    REQUIRE(*child->x == 20);
+    REQUIRE(*child->y == 10);
+    REQUIRE(*child->width == 70);
+    REQUIRE(*child->height == 85);
+
+    child->anchors.margins = 4;
+    REQUIRE(*child->x == 20);
+    REQUIRE(*child->y == 4);
+    REQUIRE(*child->width == 76);
+    REQUIRE(*child->height == 91);
+}

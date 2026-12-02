@@ -10,7 +10,8 @@ class source_layer
 public:
     gfx::texture get(item& source, gfx::context ctx, rect area = {},
                      size resolution = {}, bool live = true,
-                     bool recursive = false);
+                     bool recursive = false,
+                     bool preserve_frozen_texture = false);
     void schedule_update() { requested_ = true; }
     void clear();
 

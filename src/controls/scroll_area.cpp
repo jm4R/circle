@@ -1,0 +1,180 @@
+#include <circle/controls/scroll_area.hpp>
+#include <circle/controls/text_area.hpp>
+
+#include <algorithm>
+
+namespace circle {
+
+scroll_area::scroll_area()
+{
+    clip = true;
+
+    flickable_ = item::add<flickable>();
+    v_bar_ = item::add<scroll_bar>();
+    h_bar_ = item::add<scroll_bar>();
+
+    // flickable fills us
+    flickable_->anchors.fill(flickable_->parent);
+    flickable_->cursor = "pointer";
+
+    // vertical scroll bar
+    v_bar_->orientation = scroll_bar::vertical;
+    v_bar_->anchors.set_top(v_bar_->parent, anchors::top);
+    v_bar_->anchors.set_bottom(v_bar_->parent, anchors::bottom);
+    v_bar_->anchors.set_right(v_bar_->parent, anchors::right);
+    v_bar_->z = 10;
+
+    // horizontal scroll bar
+    h_bar_->orientation = scroll_bar::horizontal;
+    h_bar_->anchors.set_left(h_bar_->parent, anchors::left);
+    h_bar_->anchors.set_right(h_bar_->parent, anchors::right);
+    h_bar_->anchors.set_bottom(h_bar_->parent, anchors::bottom);
+    h_bar_->z = 10;
+
+    // Like ScrollView, the content size defaults to a binding to the content
+    // and reads back its effective value; assigning replaces the binding.
+    content_width = BIND_EQ(flickable_->children_width);
+    content_height = BIND_EQ(flickable_->children_height);
+    flickable_->content_width = BIND_EQ(content_width);
+    flickable_->content_height = BIND_EQ(content_height);
+
+    // external content_x/content_y → flickable
+    content_x.value_changed().connect([this] {
+        if (!syncing_)
+            flickable_->content_x = *content_x;
+    });
+    content_y.value_changed().connect([this] {
+        if (!syncing_)
+            flickable_->content_y = *content_y;
+    });
+
+    // flickable content changed (wheel scroll) → sync bars and public properties
+    flickable_->content_x.value_changed().connect([this] {
+        syncing_ = true;
+        content_x = flickable_->content_x;
+        sync_scroll_bars();
+        syncing_ = false;
+    });
+    flickable_->content_y.value_changed().connect([this] {
+        syncing_ = true;
+        content_y = flickable_->content_y;
+        sync_scroll_bars();
+        syncing_ = false;
+    });
+
+    // scroll bar policy forwarding
+    horizontal_scroll_bar_policy.value_changed().connect([this] {
+        h_bar_->policy = *horizontal_scroll_bar_policy;
+        update_bar_corner();
+    });
+    vertical_scroll_bar_policy.value_changed().connect([this] {
+        v_bar_->policy = *vertical_scroll_bar_policy;
+        update_bar_corner();
+    });
+    v_bar_->width.value_changed().connect([this] { update_bar_corner(); });
+    h_bar_->height.value_changed().connect([this] { update_bar_corner(); });
+
+    // scroll bar drag → flickable content
+    v_bar_->position.value_changed().connect(
+        [this] { apply_bar_position_to_content(); });
+    h_bar_->position.value_changed().connect(
+        [this] { apply_bar_position_to_content(); });
+
+    // sync on resize
+    auto sync = [this] { sync_scroll_bars(); };
+    width.value_changed().connect(sync);
+    height.value_changed().connect(sync);
+    flickable_->content_width.value_changed().connect(sync);
+    flickable_->content_height.value_changed().connect(sync);
+}
+
+void scroll_area::adopt_content(item& content)
+{
+    if (auto* area = dynamic_cast<text_area*>(&content))
+    {
+        area->attach_to(*this);
+    }
+}
+
+void scroll_area::on_event(event& ev)
+{
+    if (ev.type == event_type::wheel)
+    {
+        flickable_->on_event(ev);
+    }
+}
+
+tracking_ptr<flickable> scroll_area::flickable_item() const
+{
+    return flickable_;
+}
+
+tracking_ptr<scroll_bar> scroll_area::vertical_scroll_bar() const
+{
+    return v_bar_;
+}
+
+tracking_ptr<scroll_bar> scroll_area::horizontal_scroll_bar() const
+{
+    return h_bar_;
+}
+
+void scroll_area::sync_scroll_bars()
+{
+    const float vw = static_cast<float>(*width);
+    const float vh = static_cast<float>(*height);
+    const float cw = static_cast<float>(*flickable_->content_width);
+    const float ch = static_cast<float>(*flickable_->content_height);
+
+    if (ch > 0.0f)
+    {
+        v_bar_->size = std::min(1.0f, vh / ch);
+        v_bar_->position = (ch > vh)
+                               ? static_cast<float>(*content_y) / ch
+                               : 0.0f;
+    }
+    else
+    {
+        v_bar_->size = 1.0f;
+        v_bar_->position = 0.0f;
+    }
+
+    if (cw > 0.0f)
+    {
+        h_bar_->size = std::min(1.0f, vw / cw);
+        h_bar_->position = (cw > vw)
+                               ? static_cast<float>(*content_x) / cw
+                               : 0.0f;
+    }
+    else
+    {
+        h_bar_->size = 1.0f;
+        h_bar_->position = 0.0f;
+    }
+    update_bar_corner();
+}
+
+void scroll_area::update_bar_corner()
+{
+    const bool both = v_bar_->shown() && h_bar_->shown();
+    v_bar_->anchors.bottom_margin = both ? *h_bar_->height : unit{0};
+    h_bar_->anchors.right_margin = both ? *v_bar_->width : unit{0};
+}
+
+void scroll_area::apply_bar_position_to_content()
+{
+    if (syncing_)
+        return;
+
+    const float ch = static_cast<float>(*flickable_->content_height);
+    const float vh = static_cast<float>(*height);
+    if (ch > vh)
+        flickable_->content_y = static_cast<unit>(*v_bar_->position * ch);
+
+    const float cw = static_cast<float>(*flickable_->content_width);
+    const float vw = static_cast<float>(*width);
+    if (cw > vw)
+        flickable_->content_x = static_cast<unit>(*h_bar_->position * cw);
+}
+
+} // namespace circle

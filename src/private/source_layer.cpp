@@ -22,7 +22,8 @@ void source_layer::clear()
 }
 
 gfx::texture source_layer::get(item& source, gfx::context ctx, rect area,
-                               size resolution, bool live, bool recursive)
+                               size resolution, bool live, bool recursive,
+                               bool preserve_frozen_texture)
 {
     if (gfx::texture_access::device(texture_) != ctx.device)
     {
@@ -46,6 +47,11 @@ gfx::texture source_layer::get(item& source, gfx::context ctx, rect area,
     if (!std::isfinite(dpr) || dpr <= 0)
     {
         return {};
+    }
+    if (preserve_frozen_texture && !live && !requested_ && texture_ &&
+        source_.get() == &source && pixel_ratio_ == dpr)
+    {
+        return texture_;
     }
     const float pw = resolution.width > 0 ? resolution.width : area.width * dpr;
     const float ph =

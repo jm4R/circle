@@ -1,0 +1,201 @@
+#include <circle/accessibility.hpp>
+
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
+
+#include <algorithm>
+#include <array>
+
+namespace circle {
+
+namespace {
+
+rect scene_bounds(const item& value)
+{
+    const std::array<std::pair<float, float>, 4> corners{
+        value.map_to_scene(0, 0), value.map_to_scene(*value.width, 0),
+        value.map_to_scene(0, *value.height),
+        value.map_to_scene(*value.width, *value.height)};
+    float left = corners[0].first;
+    float top = corners[0].second;
+    float right = left;
+    float bottom = top;
+    for (const auto& [x, y] : corners)
+    {
+        left = std::min(left, x);
+        top = std::min(top, y);
+        right = std::max(right, x);
+        bottom = std::max(bottom, y);
+    }
+    return {left, top, right - left, bottom - top};
+}
+
+bool effectively_enabled(const item& value)
+{
+    for (const item* current = &value; current; current = current->parent.get())
+    {
+        if (!current->enabled)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+void collect(const item& value, std::vector<accessible_node>& siblings)
+{
+    if (!value.visible)
+    {
+        return;
+    }
+    const auto description = describe(value);
+    const auto* overrides = value.find_attached<accessible>();
+    const bool listed = description.role != accessible_role::no_role &&
+                        !(overrides && *overrides->ignored);
+    std::vector<accessible_node>* destination = &siblings;
+    if (listed)
+    {
+        accessible_node node;
+        static_cast<accessible_description&>(node) = description;
+        node.source = item::tracking_from(const_cast<item*>(&value));
+        node.bounds = scene_bounds(value);
+        siblings.push_back(std::move(node));
+        destination = &siblings.back().children;
+    }
+    for (const auto& child : value.children())
+    {
+        if (child)
+        {
+            collect(*child, *destination);
+        }
+    }
+}
+
+} // namespace
+
+accessible::accessible(item& owner) : owner_{owner}
+{
+    const auto changed = [this] { owner_.request_semantic_update(); };
+    role.value_changed() += changed;
+    name.value_changed() += changed;
+    description.value_changed() += changed;
+    ignored.value_changed() += changed;
+}
+
+accessible_description describe(const item& value)
+{
+    accessible_description result;
+    value.describe_accessibility(result);
+    if (!effectively_enabled(value))
+    {
+        result.states |= accessible_state::disabled;
+    }
+    if (const auto* overrides = value.find_attached<accessible>())
+    {
+        if (*overrides->role != accessible_role::no_role)
+        {
+            result.role = *overrides->role;
+        }
+        if (!overrides->name->empty())
+        {
+            result.name = *overrides->name;
+        }
+        if (!overrides->description->empty())
+        {
+            result.description = *overrides->description;
+        }
+    }
+    return result;
+}
+
+void item::describe_accessibility(accessible_description& description) const
+{
+    if (active_focus_on_tab)
+    {
+        description.states |= accessible_state::focusable;
+        description.actions |= accessible_action::set_focus;
+    }
+    if (active_focus_)
+    {
+        description.states |= accessible_state::focused;
+    }
+}
+
+bool item::perform_accessibility_action(accessible_action)
+{
+    return false;
+}
+
+accessible_node scene::accessibility_tree() const
+{
+    accessible_node result;
+    result.role = accessible_role::pane;
+    result.bounds = {0, 0, *width, *height};
+    result.source = item::tracking_from(root_.get());
+    for (const auto& child : root_->children())
+    {
+        if (child)
+        {
+            collect(*child, result.children);
+        }
+    }
+    return result;
+}
+
+bool scene::perform_accessibility_action(item& target, accessible_action action)
+{
+    runtime_->require_owner_thread();
+    if (target.scene() != this || !target.visible ||
+        !effectively_enabled(target))
+    {
+        return false;
+    }
+    if (action == accessible_action::set_focus)
+    {
+        target.force_active_focus(circle::focus_reason::other);
+        return true;
+    }
+    return target.perform_accessibility_action(action);
+}
+
+void scene::set_accessibility_adapter(circle::accessibility_adapter* adapter)
+{
+    if (accessibility_adapter_ == adapter)
+    {
+        return;
+    }
+    if (auto* previous = std::exchange(accessibility_adapter_, adapter))
+    {
+        previous->detached(*this);
+    }
+    accessibility_dirty_ = true;
+    flush_accessibility();
+}
+
+void item::request_semantic_update()
+{
+    if (auto* owner = scene())
+    {
+        owner->invalidate_accessibility();
+    }
+}
+
+void scene::invalidate_accessibility()
+{
+    accessibility_dirty_ = true;
+    if (accessibility_adapter_)
+    {
+        request_update();
+    }
+}
+
+void scene::flush_accessibility()
+{
+    if (accessibility_adapter_ && accessibility_dirty_)
+    {
+        accessibility_dirty_ = false;
+        accessibility_adapter_->tree_changed(*this);
+    }
+}
+
+} // namespace circle

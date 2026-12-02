@@ -2,66 +2,115 @@
 
 #include <circle/application.hpp>
 #include <circle/number_animation.hpp>
+#include <circle/runtime.hpp>
 #include <circle/timer.hpp>
 
 #include <algorithm>
 #include <chrono>
+#include <limits>
+#include <stdexcept>
 
 namespace circle {
 
 // --- animation_driver base ---
 
-animation_driver::~animation_driver() = default;
+animation_driver::~animation_driver()
+{
+    for (auto& tick : animations_)
+    {
+        tick->active = false;
+    }
+}
 
 animation_driver& animation_driver::instance()
 {
-    assert(app);
-    return app->animation_driver();
+    return runtime::current_required().animation_driver();
 }
 
 void animation_driver::advance(int delta_ms)
 {
-    for (auto& anim : animations_)
+    const auto epoch = ++epoch_;
+    const auto count = animations_.size();
+    ++advance_depth_;
+    try
     {
-        if (anim)
+        for (std::size_t i = 0; i < count; ++i)
         {
-            anim->advance(delta_ms);
+            // Slots may append/reallocate the vector. Keep only this record,
+            // not a reference or iterator into the vector, across callbacks.
+            auto tick = animations_[i];
+            if (tick->active && tick->eligible_tick <= epoch)
+            {
+                tick->advance(delta_ms);
+            }
         }
     }
-
-    const bool was_running = !animations_.empty();
-    animations_.erase(
-        std::remove_if(animations_.begin(), animations_.end(),
-                       [](const auto& p) { return !p || !*p->running; }),
-        animations_.end());
-
-    if (was_running && animations_.empty())
+    catch (...)
     {
-        stopped();
+        --advance_depth_;
+        compact();
+        throw;
     }
+    --advance_depth_;
+    compact();
 }
 
-void animation_driver::add(tracking_ptr<number_animation> anim)
+void animation_driver::add(const std::shared_ptr<animation_tick>& tick)
 {
-    const bool was_empty = animations_.empty();
-    animations_.push_back(std::move(anim));
+    const bool was_empty = !running();
+    if (std::find(animations_.begin(), animations_.end(), tick) ==
+        animations_.end())
+    {
+        animations_.push_back(tick);
+    }
+    tick->active = true;
+    reschedule(tick);
+    ++active_count_;
     if (was_empty)
     {
         started();
+        running_changed(true);
     }
 }
 
-void animation_driver::remove(number_animation* anim)
+void animation_driver::remove(const std::shared_ptr<animation_tick>& tick)
 {
-    for (auto& p : animations_)
+    if (!tick->active)
     {
-        if (p.get() == anim)
-        {
-            p = {};
-            break;
-        }
+        return;
+    }
+    tick->active = false;
+    --active_count_;
+    compact();
+    if (!running())
+    {
+        stopped();
+        running_changed(false);
     }
 }
+
+void animation_driver::reschedule(const std::shared_ptr<animation_tick>& tick)
+{
+    tick->eligible_tick = epoch_ + 1;
+}
+
+void animation_driver::compact()
+{
+    if (!advance_depth_)
+    {
+        animations_.erase(
+            std::remove_if(animations_.begin(), animations_.end(),
+                           [](const auto& tick) { return !tick->active; }),
+            animations_.end());
+    }
+}
+void manual_animation_driver::tick(std::chrono::milliseconds delta)
+{
+    const auto count = std::clamp<std::int64_t>(
+        delta.count(), 0, std::numeric_limits<int>::max());
+    advance(static_cast<int>(count));
+}
+
 
 // --- timer_driver ---
 
@@ -70,8 +119,7 @@ namespace {
 class timer_driver : public animation_driver
 {
 public:
-    timer_driver()
-        : tick_timer_{make_ptr<timer>()}
+    timer_driver() : tick_timer_{make_ptr<timer>()}
     {
         tick_timer_->interval = 16;
         tick_timer_->repeat = true;
@@ -117,24 +165,27 @@ namespace {
 class vsync_driver : public animation_driver
 {
 public:
-    vsync_driver()
+    vsync_driver() : application_{application::current()}
     {
-        assert(app);
-        app->before_frame.connect([this] { tick(); });
+        if (!application_)
+        {
+            throw std::logic_error("vsync driver requires circle::application");
+        }
+        application_->before_frame.connect([this] { tick(); });
     }
 
 protected:
     void started() override
     {
         last_tick_ = std::chrono::steady_clock::now();
-        app->set_vsync(true);
-        app->request_continuous_render();
+        application_->set_vsync(true);
+        application_->request_continuous_render();
     }
 
     void stopped() override
     {
-        app->release_continuous_render();
-        app->set_vsync(false);
+        application_->release_continuous_render();
+        application_->set_vsync(false);
     }
 
 private:
@@ -154,6 +205,7 @@ private:
     }
 
     std::chrono::steady_clock::time_point last_tick_;
+    application* application_{};
 };
 
 } // namespace

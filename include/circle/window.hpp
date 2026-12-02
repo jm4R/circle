@@ -1,24 +1,73 @@
 #pragma once
 
-#include <circle/item.hpp>
-#include <circle/reactive/property.hpp>
-#include <circle/reactive/signal.hpp>
+#include <circle/export.hpp>
+
+#include <circle/render_target.hpp>
+#include <circle/scene.hpp>
+#include <circle/screen.hpp>
 #include <circle/utils/gfx.hpp>
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
 
 namespace circle {
 
-class window
+namespace detail {
+class external_drop;
+class web_accessibility;
+} // namespace detail
+
+enum class window_flags : std::uint32_t
+{
+    window = 0,
+    frameless_window_hint = 1u << 0,
+    window_stays_on_top_hint = 1u << 1,
+    window_does_not_accept_focus = 1u << 2,
+    fixed_size = 1u << 3,
+};
+
+constexpr window_flags operator|(window_flags lhs, window_flags rhs) noexcept
+{
+    return static_cast<window_flags>(static_cast<std::uint32_t>(lhs) |
+                                     static_cast<std::uint32_t>(rhs));
+}
+
+constexpr window_flags operator&(window_flags lhs, window_flags rhs) noexcept
+{
+    return static_cast<window_flags>(static_cast<std::uint32_t>(lhs) &
+                                     static_cast<std::uint32_t>(rhs));
+}
+
+constexpr window_flags operator~(window_flags value) noexcept
+{
+    return static_cast<window_flags>(~static_cast<std::uint32_t>(value));
+}
+
+enum class window_visibility : std::uint8_t
+{
+    hidden,
+    automatic_visibility,
+    windowed,
+    minimized,
+    maximized,
+    full_screen,
+};
+
+// A scene presented in a native SDL window and driven by application::exec().
+class CIRCLE_API window : public scene
 {
 public: /*properties*/
-    property<unit> width;
-    property<unit> height;
-    ptr<window_content_item> content_item;
-
-    signal<> frame_rendered;
+    circle::screen screen;
+    property<std::string> title;
+    property<window_flags> flags{window_flags::window};
+    property<window_visibility> visibility{window_visibility::hidden};
 
 public:
-    window(unsigned w = 600, unsigned h = 800);
-    ~window();
+    window(unsigned w = 600, unsigned h = 800, bool borderless = false);
+    window(unsigned w, unsigned h, window_flags flags);
+    ~window() override;
 
     window& operator=(const window&) = delete;
 
@@ -26,39 +75,55 @@ public:
     bool hardware_accelerated() const;
     float device_pixel_ratio() const { return ctx_.device_pixel_ratio; }
     gfx::texture snapshot();
+    gfx::texture snapshot(float device_pixel_ratio,
+                          render_options options = {});
     void show();
-    void request_update();
-    void start_text_input();
-    void stop_text_input();
-    void set_cursor(const char* cursor_name);
+    void hide();
+    void show_minimized();
+    void show_maximized();
+    void show_normal();
+    void show_full_screen();
+    bool borderless() const;
+    bool set_system_move_hit_test(std::function<bool(point)> hit_test);
+    bool start_system_move();
+    void start_text_input(input_method_hints hints) override;
+    void stop_text_input() override;
+    void set_text_input_area(rect area) override;
+    void set_cursor(const char* cursor_name) override;
+    std::string clipboard_text() const override;
+    void set_clipboard_text(const std::string& text) override;
+    void request_clipboard_text(
+        std::function<void(std::string)> receive) const override;
+    bool has_asynchronous_clipboard() const override;
 
 protected:
-    void handle_event(const event& event);
+    void handle_sdl_event(const gfx::event& event);
     void redraw();
 
 private:
+    class sdl_target;
+    void refresh_input_panel();
+    void apply_visibility(window_visibility mode);
+    void refresh_visibility();
+
     void set_vsync(bool enabled);
+    void handle_drop_event(const gfx::event& event);
     void render_if_dirty();
-    void on_key_event(const SDL_KeyboardEvent& sev);
-    void on_mouse_motion(const event& ev);
-    void on_mouse_press(const event& ev);
-    void on_mouse_release(const event& ev);
-    void on_mouse_wheel(const event& ev);
     void on_resized(int w, int h);
-    void set_focus(item* new_focus);
-    item* focused_item() { return focused_item_.get(); }
-    const item* focused_item() const { return focused_item_.get(); }
 
 private:
     gfx::window_context ctx_;
-    bool dirty_{};
+    interceptor_handle<window_flags> flags_writer_;
+    interceptor_handle<window_visibility> visibility_writer_;
+    std::unique_ptr<sdl_target> target_;
+    std::unique_ptr<detail::external_drop> external_drop_;
+    std::unique_ptr<detail::web_accessibility> web_accessibility_;
+    point last_drop_position_;
+    std::function<bool(point)> system_move_hit_test_;
     bool resized_{};
-    item_ptr focused_item_;
-    item_ptr mouse_grab_;
-    item_ptr hovered_mouse_area_;
+    circle::application* application_{};
 
     friend class ::circle::application;
-    friend class ::circle::item;
 };
 
 } // namespace circle

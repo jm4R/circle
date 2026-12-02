@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/color.hpp>
 #include <circle/item.hpp>
 
@@ -8,7 +10,7 @@ namespace circle {
 struct glow_impl;
 
 // A colorized, blurred copy of source alpha composited behind the source.
-class glow : public item
+class CIRCLE_API glow : public item
 {
 public:
     property<item_ptr> source;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/color.hpp>
 
 #include <set>
@@ -23,7 +25,7 @@ struct gradient_stop
     }
 };
 
-class gradient
+class CIRCLE_API gradient
 {
 public:
     enum orientation

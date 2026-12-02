@@ -1,10 +1,14 @@
 #include <circle/flickable.hpp>
+#include <circle/mouse_area.hpp>
 
 #include <circle/event.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
 
 #include <catch2/catch.hpp>
 
-#include <SDL3/SDL_events.h>
+#include <algorithm>
+#include <chrono>
 
 using namespace circle;
 
@@ -15,55 +19,38 @@ class test_flickable : public flickable
 public:
     void press(float x, float y)
     {
-        SDL_Event sev{};
-        sev.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
-        sev.button.button = SDL_BUTTON_LEFT;
-        sev.button.x = x;
-        sev.button.y = y;
-
-        event ev{};
-        ev.type = event_type::sdl;
-        ev.sdl = &sev;
-        on_event(ev);
+        send_pointer(pointer_event_type::press, x, y);
     }
 
     void move(float x, float y)
     {
-        SDL_Event sev{};
-        sev.type = SDL_EVENT_MOUSE_MOTION;
-        sev.motion.x = x;
-        sev.motion.y = y;
-
-        event ev{};
-        ev.type = event_type::sdl;
-        ev.sdl = &sev;
-        on_event(ev);
+        send_pointer(pointer_event_type::move, x, y);
     }
 
     void release()
     {
-        SDL_Event sev{};
-        sev.type = SDL_EVENT_MOUSE_BUTTON_UP;
-        sev.button.button = SDL_BUTTON_LEFT;
-        sev.button.x = 0.0f;
-        sev.button.y = 0.0f;
-
-        event ev{};
-        ev.type = event_type::sdl;
-        ev.sdl = &sev;
-        on_event(ev);
+        send_pointer(pointer_event_type::release, 0, 0);
     }
 
     void wheel(float x, float y)
     {
-        SDL_Event sev{};
-        sev.type = SDL_EVENT_MOUSE_WHEEL;
-        sev.wheel.x = x;
-        sev.wheel.y = y;
+        event ev;
+        ev.type = event_type::wheel;
+        ev.wheel.angle_delta = {x, y};
+        on_event(ev);
+    }
 
-        event ev{};
-        ev.type = event_type::sdl;
-        ev.sdl = &sev;
+private:
+    void send_pointer(pointer_event_type type, float x, float y)
+    {
+        event ev;
+        ev.type = event_type::pointer;
+        ev.pointer.type = type;
+        ev.pointer.position = {x, y};
+        ev.pointer.button = mouse_button::left;
+        ev.pointer.buttons = type == pointer_event_type::release
+                                 ? mouse_buttons::none
+                                 : mouse_buttons::left;
         on_event(ev);
     }
 };
@@ -161,4 +148,170 @@ TEST_CASE("find_mouse_target accounts for flickable content offset")
     // (80,80) misses the child but still hits the flickable itself, which
     // is always a mouse target so dragging works anywhere in its viewport.
     REQUIRE(f->find_mouse_target(80, 80) == f.get());
+}
+
+TEST_CASE("map_to_window accounts for flickable content offset")
+{
+    auto root = make_ptr<item>();
+    auto f = make_ptr<flickable>();
+    f->x = 10;
+    f->y = 20;
+    f->width = 100;
+    f->height = 100;
+    f->content_width = 300;
+    f->content_height = 300;
+    f->content_x = 100;
+    f->content_y = 50;
+    root->add(f);
+
+    auto child = make_ptr<item>();
+    child->x = 150;
+    child->y = 90;
+    f->add(child);
+
+    const auto window_point = child->map_to_window(2, 3);
+    REQUIRE(window_point.first == Approx(62.0f));
+    REQUIRE(window_point.second == Approx(63.0f));
+    const auto local_point = child->map_to_local(window_point.first,
+                                                  window_point.second);
+    REQUIRE(local_point.first == Approx(2.0f));
+    REQUIRE(local_point.second == Approx(3.0f));
+}
+
+TEST_CASE("Flickable flicks with deceleration after a fast drag")
+{
+    runtime host;
+    scene view{200, 200};
+    auto area = view.content_item->add<flickable>();
+    area->width = 200;
+    area->height = 200;
+    area->content_height = 5000;
+    int started = 0;
+    int ended = 0;
+    area->flick_started += [&] { ++started; };
+    area->movement_ended += [&] { ++ended; };
+
+    const auto send = [&](pointer_event_type type, float y,
+                          std::uint64_t milliseconds) {
+        pointer_event ev;
+        ev.type = type;
+        ev.position = {100, y};
+        ev.button = mouse_button::left;
+        ev.buttons = type == pointer_event_type::release ? mouse_buttons::none
+                                                         : mouse_buttons::left;
+        ev.timestamp = milliseconds * 1'000'000;
+        view.send_pointer_event(ev);
+    };
+    send(pointer_event_type::press, 180, 1000);
+    REQUIRE(*area->moving);
+    REQUIRE(*area->dragging);
+    send(pointer_event_type::move, 160, 1010);
+    send(pointer_event_type::move, 140, 1020);
+    send(pointer_event_type::move, 120, 1030);
+    REQUIRE(*area->content_y == Approx(60));
+    REQUIRE(*area->vertical_velocity == Approx(-2000));
+    send(pointer_event_type::release, 120, 1030);
+    REQUIRE_FALSE(*area->dragging);
+    REQUIRE(*area->flicking);
+    REQUIRE(started == 1);
+
+    // 2000 px/s at 1500 px/s² travels 1333 px in 1.33 s.
+    host.advance(std::chrono::milliseconds{667});
+    REQUIRE(*area->content_y > 900);
+    host.advance(std::chrono::milliseconds{700});
+    REQUIRE(*area->content_y == Approx(60 + 4000.0f / 3).margin(1));
+    REQUIRE_FALSE(*area->flicking);
+    REQUIRE_FALSE(*area->moving);
+    REQUIRE(ended == 1);
+
+    area->maximum_flick_velocity = 10000;
+    area->flick(0, -5000);
+    REQUIRE(*area->flicking);
+    host.advance(std::chrono::milliseconds{5000});
+    REQUIRE(*area->content_y == Approx(4800));
+
+    area->flick(0, 2000);
+    host.advance(std::chrono::milliseconds{100});
+    area->cancel_flick();
+    const auto stopped = *area->content_y;
+    host.advance(std::chrono::milliseconds{500});
+    REQUIRE(*area->content_y == stopped);
+    REQUIRE_FALSE(*area->moving);
+}
+
+TEST_CASE("Flickable scrolls under a mouse_area without a wheel handler")
+{
+    runtime host;
+    scene view{200, 200};
+    auto area = view.content_item->add<flickable>();
+    area->width = 200;
+    area->height = 200;
+    area->content_height = 1000;
+    auto clickable = area->add<mouse_area>();
+    clickable->width = 200;
+    clickable->height = 1000;
+
+    wheel_event wheel;
+    wheel.position = {100, 100};
+    wheel.angle_delta = {0, -1};
+    view.send_wheel_event(wheel);
+    REQUIRE(wheel.accepted);
+    REQUIRE(*area->content_y == Approx(40));
+
+    int handled = 0;
+    clickable->wheel += [&](wheel_event&) { ++handled; };
+    wheel.accepted = false;
+    view.send_wheel_event(wheel);
+    REQUIRE(handled == 1);
+    REQUIRE(wheel.accepted);
+    REQUIRE(*area->content_y == Approx(40));
+}
+
+TEST_CASE("Flickable respects bounds that change during a flick")
+{
+    using namespace std::chrono_literals;
+    runtime host;
+    scene view{400, 300};
+    auto area = view.content_item->add<flickable>();
+    area->width = 400;
+    area->height = 300;
+    area->content_width = 2200;
+    area->content_height = 2200;
+    int ended = 0;
+    area->flick_ended += [&] { ++ended; };
+
+    area->flick(-1800, -1800);
+    host.advance(100ms);
+    REQUIRE(*area->flicking);
+    REQUIRE(*area->content_x > 0);
+
+    SECTION("Content stops overflowing on one axis")
+    {
+        area->content_width = 360;
+        REQUIRE(*area->content_x == 0);
+        const auto previous_y = *area->content_y;
+        host.advance(100ms);
+        REQUIRE(*area->content_x == 0);
+        REQUIRE(*area->content_y > previous_y);
+        REQUIRE(*area->flicking);
+        REQUIRE(ended == 0);
+    }
+
+    SECTION("Viewport growth brings both ends closer")
+    {
+        area->width = 1850;
+        area->height = 1850;
+        host.advance(200ms);
+        REQUIRE(*area->content_x == Approx(350));
+        REQUIRE(*area->content_y == Approx(350));
+        REQUIRE_FALSE(*area->flicking);
+        REQUIRE(ended == 1);
+    }
+
+    const auto limit_x = *area->content_width - *area->width;
+    host.advance(1500ms);
+    REQUIRE(*area->content_x == Approx(std::max(0.0f, limit_x)));
+    REQUIRE_FALSE(*area->flicking);
+    REQUIRE_FALSE(*area->moving);
+    REQUIRE(ended == 1);
 }

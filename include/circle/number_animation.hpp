@@ -1,45 +1,56 @@
 #pragma once
 
+#include <circle/export.hpp>
+
+#include <circle/animation.hpp>
 #include <circle/easing.hpp>
 #include <circle/fwd.hpp>
-#include <circle/object.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
 
+#include <functional>
+#include <limits>
+#include <memory>
+
 namespace circle {
 
-class number_animation : public object
+class behavior;
+class flickable;
+
+class CIRCLE_API number_animation : public animation
 {
-public: /*properties*/
-    property<unit> from;
+public:
+    property<unit> from{std::numeric_limits<unit>::quiet_NaN()};
     property<unit> to;
     property<int> duration{250};
     property<easing_curve> easing{circle::easing::linear};
-    property<int> loops{1};
-    property<bool> running{false};
-
-public: /*signals*/
-    signal<> finished;
-
-public:
-    explicit number_animation() = default;
+    number_animation();
+    explicit number_animation(circle::runtime& owner);
     explicit number_animation(property<unit>& target);
+    number_animation(circle::runtime& owner, property<unit>& target);
+    ~number_animation() override;
 
     void set_target(property<unit>& target);
-
-    void start();
-    void stop();
+    void start() override;
+    void stop() override;
 
 private:
-    friend class animation_driver;
-    void advance(int delta_ms);
-
-    property<unit>* target_{};
-    bool from_set_{};
-    unit from_value_{};
-    unit to_value_{};
-    int elapsed_{};
-    int current_loop_{};
+    friend class behavior;
+    friend class flickable;
+    friend class transition;
+    friend class color_animation;
+    friend class pause_animation;
+    struct state;
+    std::shared_ptr<state> state_;
+    int accepted_duration_{250};
+    void set_output(std::function<void(unit)> output);
+    bool has_target() const;
+    void restart(unit first, unit last);
+    void begin();
+    static void advance(const std::shared_ptr<state>& state, int delta_ms);
+    std::int64_t total_time() const override;
+    std::int64_t remaining_time() const override;
+    void advance_managed(int delta_ms) override;
 };
 
 } // namespace circle

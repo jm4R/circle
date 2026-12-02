@@ -1,5 +1,7 @@
 #pragma once
 
+#include <circle/export.hpp>
+
 #include <circle/fwd.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/ptr.hpp>
@@ -8,7 +10,7 @@ namespace circle {
 
 using item_ptr = circle::tracking_ptr<item>;
 
-class anchors
+class CIRCLE_API anchors
 {
 public: /*properties*/
     property<unit> left_margin;
@@ -62,8 +64,22 @@ public:
     void center_in(item_ptr source_item);
 
     void clear();
+    // Like assigning undefined to a QML anchor line: drops the anchors of one
+    // axis and leaves the other axis alone.
+    void clear_horizontal();
+    void clear_vertical();
 
 private:
+    friend class mouse_area;
+    friend class item;
+    enum class target_relation
+    {
+        parent,
+        sibling,
+        external_parent,
+        invalid
+    };
+
     void recalculate_horizontal();
     void recalculate_vertical();
 
@@ -75,11 +91,13 @@ private:
         // Keeps the subscription to source item's horizontal_changed alive.
         // Re-assigning or clearing the entry disconnects the previous one.
         scoped_connection conn;
+        mutable bool reported_invalid{};
 
         void reset()
         {
             conn.disconnect();
             item = {};
+            reported_invalid = false;
         }
     };
 
@@ -88,15 +106,19 @@ private:
         item_ptr item;
         vertical_mode mode;
         scoped_connection conn;
+        mutable bool reported_invalid{};
 
         void reset()
         {
             conn.disconnect();
             item = {};
+            reported_invalid = false;
         }
     };
 
-    void assert_precondition(const item_ptr& item) const;
+    target_relation classify_target(const item_ptr& item) const;
+    bool accepts_target(const item_ptr& source_item, bool conflicting) const;
+    void report_invalid_target(bool& reported) const;
     unit calc_x(const horizontal_entry& entry) const;
     unit calc_y(const vertical_entry& entry) const;
     bool overrides_x() const;
@@ -114,6 +136,13 @@ private:
 
 private:
     item_ptr item_;
+    bool propagating_margins_{};
+    int horizontal_depth_{};
+    int vertical_depth_{};
+    bool explicit_left_margin_{};
+    bool explicit_right_margin_{};
+    bool explicit_top_margin_{};
+    bool explicit_bottom_margin_{};
 
     horizontal_entry left_;
     horizontal_entry horizontal_center_;

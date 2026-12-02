@@ -1,15 +1,16 @@
 #pragma once
 
-#include <circle/object.hpp>
-#include <circle/utils/gfx.hpp>
+#include <circle/export.hpp>
 
+#include <circle/object.hpp>
 #include <circle/reactive/signal.hpp>
 
-#include <atomic>
+#include <cstdint>
+#include <memory>
 
 namespace circle {
 
-class timer : public object
+class CIRCLE_API timer : public object
 {
 public: /*properties*/
     property<unsigned> interval;
@@ -20,23 +21,26 @@ public: /*properties*/
     signal<> triggered;
 
 public:
-    explicit timer();
+    timer();
+    explicit timer(circle::runtime& owner);
     ~timer();
 
+    // Like QML Timer, `running` is the control: start() and stop() assign it,
+    // start() has no effect on a running timer and restart() always begins a
+    // new interval. Changing interval or repeat while running restarts it.
     void start();
     void stop();
-
-protected:
-    void on_event(const event& ev) override;
+    void restart();
 
 private:
-    static std::uint32_t sdl_callback(void* p, gfx::timer_id id,
-                                      std::uint32_t ms);
-    void post_triggered();
+    void fire(std::uint64_t id);
+    void schedule(bool first_tick);
+    void unschedule();
 
-private:
-    std::atomic<bool> atomic_repeat_{false};
-    std::atomic<unsigned> atomic_interval_{0};
-    gfx::timer_id id_{};
+    circle::runtime* runtime_{};
+    std::weak_ptr<const void> runtime_lifetime_;
+    std::uint64_t id_{};
+
+    friend class runtime;
 };
 } // namespace circle

@@ -1,10 +1,11 @@
 #include <circle/anchors.hpp>
 
+#include <circle/diagnostics.hpp>
 #include <circle/item.hpp>
 
-namespace circle {
+#include <utility>
 
-#define CIRCLE_UB(...) // TODO
+namespace circle {
 
 namespace {
 template <typename T>
@@ -12,18 +13,95 @@ bool isset(T& anchor)
 {
     return !!anchor.item;
 }
+constexpr const char* horizontal_conflict =
+    "Cannot specify left, right, and horizontalCenter anchors at the same "
+    "time.";
+constexpr const char* vertical_conflict =
+    "Cannot specify top, bottom, and verticalCenter anchors at the same time.";
+
+constexpr int max_update_depth = 3;
+
+struct depth_guard
+{
+    explicit depth_guard(int& depth) : depth_{depth} { ++depth_; }
+    ~depth_guard() { --depth_; }
+    int& depth_;
+};
+
+void report_anchor_error(const char* message)
+{
+    report_diagnostic({diagnostic_category::anchors, message});
+}
+
 } // namespace
+
+bool anchors::accepts_target(const item_ptr& source_item,
+                             bool conflicting) const
+{
+    if (!source_item)
+    {
+        report_anchor_error("Cannot anchor to a null item.");
+        return false;
+    }
+    if (source_item == item_)
+    {
+        report_anchor_error("Cannot anchor item to self.");
+        return false;
+    }
+    if (conflicting)
+    {
+        return false;
+    }
+    if (classify_target(source_item) == target_relation::invalid)
+    {
+        report_anchor_error(
+            "Cannot anchor to an item that isn't a parent or sibling.");
+        return false;
+    }
+    return true;
+}
+
+void anchors::report_invalid_target(bool& reported) const
+{
+    if (!std::exchange(reported, true))
+    {
+        report_anchor_error(
+            "Anchor target is no longer a parent or sibling; ignoring it.");
+    }
+}
 
 anchors::anchors(item_ptr parent) : item_{std::move(parent)}
 {
+    // As in QQuickAnchors, margins only feeds the sides not set explicitly,
+    // whatever the assignment order.
     margins.value_changed().connect([this](unit v) {
-        left_margin = v;
-        right_margin = v;
-        top_margin = v;
-        bottom_margin = v;
+        propagating_margins_ = true;
+        if (!explicit_left_margin_)
+        {
+            left_margin = v;
+        }
+        if (!explicit_right_margin_)
+        {
+            right_margin = v;
+        }
+        if (!explicit_top_margin_)
+        {
+            top_margin = v;
+        }
+        if (!explicit_bottom_margin_)
+        {
+            bottom_margin = v;
+        }
+        propagating_margins_ = false;
     });
-    left_margin.value_changed().connect([this] { recalculate_horizontal(); });
-    right_margin.value_changed().connect([this] { recalculate_horizontal(); });
+    left_margin.value_changed().connect([this] {
+        explicit_left_margin_ |= !propagating_margins_;
+        recalculate_horizontal();
+    });
+    right_margin.value_changed().connect([this] {
+        explicit_right_margin_ |= !propagating_margins_;
+        recalculate_horizontal();
+    });
     item_->x.value_changed().connect([this] {
         if (overrides_x())
         {
@@ -49,8 +127,14 @@ anchors::anchors(item_ptr parent) : item_{std::move(parent)}
         }
     });
 
-    top_margin.value_changed().connect([this] { recalculate_vertical(); });
-    bottom_margin.value_changed().connect([this] { recalculate_vertical(); });
+    top_margin.value_changed().connect([this] {
+        explicit_top_margin_ |= !propagating_margins_;
+        recalculate_vertical();
+    });
+    bottom_margin.value_changed().connect([this] {
+        explicit_bottom_margin_ |= !propagating_margins_;
+        recalculate_vertical();
+    });
     item_->y.value_changed().connect([this] {
         if (overrides_y())
         {
@@ -96,9 +180,16 @@ void anchors::set(horizontal_mode destination_anchor, item_ptr source_item,
 
 void anchors::set_left(item_ptr source_item, horizontal_mode source_anchor)
 {
-    CIRCLE_UB(!horizontal_center_ || !right_,
-              "Cannot specify left, right, and horizontal_center anchors at "
-              "the same time");
+    const bool conflicting =
+        !isset(left_) && isset(horizontal_center_) && isset(right_);
+    if (conflicting)
+    {
+        report_anchor_error(horizontal_conflict);
+    }
+    if (!accepts_target(source_item, conflicting))
+    {
+        return;
+    }
     left_.item = std::move(source_item);
     left_.mode = source_anchor;
     left_.conn = left_.item->anchors.horizontal_changed().connect(
@@ -110,9 +201,16 @@ void anchors::set_left(item_ptr source_item, horizontal_mode source_anchor)
 void anchors::set_horizontal_center(item_ptr source_item,
                                     horizontal_mode source_anchor)
 {
-    CIRCLE_UB(!isset(left_) || !isset(right_),
-              "Cannot specify left, right, and horizontal_center anchors at "
-              "the same time");
+    const bool conflicting =
+        !isset(horizontal_center_) && isset(left_) && isset(right_);
+    if (conflicting)
+    {
+        report_anchor_error(horizontal_conflict);
+    }
+    if (!accepts_target(source_item, conflicting))
+    {
+        return;
+    }
     horizontal_center_.item = std::move(source_item);
     horizontal_center_.mode = source_anchor;
     horizontal_center_.conn =
@@ -124,9 +222,16 @@ void anchors::set_horizontal_center(item_ptr source_item,
 
 void anchors::set_right(item_ptr source_item, horizontal_mode source_anchor)
 {
-    CIRCLE_UB(!isset(left_) || !isset(horizontal_center_),
-              "Cannot specify left, right, and horizontal_center anchors at "
-              "the same time");
+    const bool conflicting =
+        !isset(right_) && isset(left_) && isset(horizontal_center_);
+    if (conflicting)
+    {
+        report_anchor_error(horizontal_conflict);
+    }
+    if (!accepts_target(source_item, conflicting))
+    {
+        return;
+    }
     right_.item = std::move(source_item);
     right_.mode = source_anchor;
     right_.conn = right_.item->anchors.horizontal_changed().connect(
@@ -154,9 +259,16 @@ void anchors::set(vertical_mode destination_anchor, item_ptr source_item,
 
 void anchors::set_top(item_ptr source_item, vertical_mode source_anchor)
 {
-    CIRCLE_UB(!isset(bottom_) || !isset(vertical_center_),
-              "Cannot specify top, bottom, and vertical_center anchors at the "
-              "same time");
+    const bool conflicting =
+        !isset(top_) && isset(bottom_) && isset(vertical_center_);
+    if (conflicting)
+    {
+        report_anchor_error(vertical_conflict);
+    }
+    if (!accepts_target(source_item, conflicting))
+    {
+        return;
+    }
     top_.item = std::move(source_item);
     top_.mode = source_anchor;
     top_.conn = top_.item->anchors.vertical_changed().connect(
@@ -168,9 +280,16 @@ void anchors::set_top(item_ptr source_item, vertical_mode source_anchor)
 void anchors::set_vertical_center(item_ptr source_item,
                                   vertical_mode source_anchor)
 {
-    CIRCLE_UB(!isset(top_) || !isset(bottom_),
-              "Cannot specify top, bottom, and vertical_center anchors at "
-              "the same time");
+    const bool conflicting =
+        !isset(vertical_center_) && isset(top_) && isset(bottom_);
+    if (conflicting)
+    {
+        report_anchor_error(vertical_conflict);
+    }
+    if (!accepts_target(source_item, conflicting))
+    {
+        return;
+    }
     vertical_center_.item = std::move(source_item);
     vertical_center_.mode = source_anchor;
     vertical_center_.conn =
@@ -182,9 +301,16 @@ void anchors::set_vertical_center(item_ptr source_item,
 
 void anchors::set_bottom(item_ptr source_item, vertical_mode source_anchor)
 {
-    CIRCLE_UB(!isset(top_) || !isset(vertical_center_),
-              "Cannot specify top, bottom, and vertical_center anchors at "
-              "the same time");
+    const bool conflicting =
+        !isset(bottom_) && isset(top_) && isset(vertical_center_);
+    if (conflicting)
+    {
+        report_anchor_error(vertical_conflict);
+    }
+    if (!accepts_target(source_item, conflicting))
+    {
+        return;
+    }
     bottom_.item = std::move(source_item);
     bottom_.mode = source_anchor;
     bottom_.conn = bottom_.item->anchors.vertical_changed().connect(
@@ -211,10 +337,19 @@ void anchors::center_in(item_ptr source_item)
 
 void anchors::clear()
 {
+    clear_horizontal();
+    clear_vertical();
+}
+
+void anchors::clear_horizontal()
+{
     left_.reset();
     horizontal_center_.reset();
     right_.reset();
+}
 
+void anchors::clear_vertical()
+{
     top_.reset();
     vertical_center_.reset();
     bottom_.reset();
@@ -228,6 +363,15 @@ void anchors::recalculate_horizontal()
     {
         return;
     }
+    // Like QQuickAnchors: a cycle (A anchored to B anchored to A) re-enters
+    // here through horizontal_changed; stop instead of recursing forever.
+    if (horizontal_depth_ >= max_update_depth)
+    {
+        report_anchor_error(
+            "Possible anchor loop detected on horizontal anchor.");
+        return;
+    }
+    const depth_guard guard{horizontal_depth_};
 
     bool changed = false;
 
@@ -253,6 +397,13 @@ void anchors::recalculate_vertical()
     {
         return;
     }
+    if (vertical_depth_ >= max_update_depth)
+    {
+        report_anchor_error(
+            "Possible anchor loop detected on vertical anchor.");
+        return;
+    }
+    const depth_guard guard{vertical_depth_};
 
     bool changed = false;
 
@@ -272,19 +423,30 @@ void anchors::recalculate_vertical()
     }
 }
 
-void anchors::assert_precondition(const item_ptr& it) const
+anchors::target_relation anchors::classify_target(const item_ptr& it) const
 {
-    // For performance reasons, you can only anchor an item to its siblings and
-    // direct parent.
-    assert(!!it && it != item_ &&
-           (item_->parent == it || item_->parent == it->parent));
+    if (!item_ || !it || it == item_)
+        return target_relation::invalid;
+    if (item_->parent == it)
+        return target_relation::parent;
+    if (item_->parent == it->parent)
+        return target_relation::sibling;
+    if (item_->accepts_external_anchor_target(*it))
+        return target_relation::external_parent;
+    return target_relation::invalid;
 }
 
 unit anchors::calc_x(const horizontal_entry& entry) const
 {
-    assert_precondition(entry.item);
-    const bool siblings = entry.item->parent == item_->parent;
-    const auto x = siblings ? *entry.item->x : 0;
+    const auto relation = classify_target(entry.item);
+    if (relation == target_relation::invalid)
+    {
+        report_invalid_target(entry.reported_invalid);
+        return {};
+    }
+    entry.reported_invalid = false;
+    const auto x = relation == target_relation::sibling ? *entry.item->x
+                                                        : unit{0};
     switch (entry.mode)
     {
     case anchors::left:
@@ -300,9 +462,15 @@ unit anchors::calc_x(const horizontal_entry& entry) const
 
 unit anchors::calc_y(const vertical_entry& entry) const
 {
-    assert_precondition(entry.item);
-    const bool siblings = entry.item->parent == item_->parent;
-    const auto y = siblings ? *entry.item->y : 0;
+    const auto relation = classify_target(entry.item);
+    if (relation == target_relation::invalid)
+    {
+        report_invalid_target(entry.reported_invalid);
+        return {};
+    }
+    entry.reported_invalid = false;
+    const auto y = relation == target_relation::sibling ? *entry.item->y
+                                                        : unit{0};
     switch (entry.mode)
     {
     case anchors::top:

@@ -1,39 +1,170 @@
 CPMAddPackage("gh:catchorg/Catch2@2.13.8")
 list(APPEND CMAKE_MODULE_PATH "${Catch2_SOURCE_DIR}/contrib")
 
-enable_testing()
 include(Catch)
 
+link_libraries(circle-backend-headers)
+
 add_executable(circle-test
+    accessibility_test.cpp
     anchors_test.cpp
+    animation_memory_test.cpp
+    animation_group_test.cpp
+    property_action_test.cpp
+    behavior_test.cpp
+    border_image_test.cpp
+    control_animation_window_test.cpp
+    controls_test.cpp
+    declarative_test.cpp
+    dialog_test.cpp
+    double_spin_box_test.cpp
+    drag_test.cpp
+    button_group_test.cpp
+    combo_box_test.cpp
+    container_test.cpp
+    embedded_view_test.cpp
+    drag_handler_window_test.cpp
+    drag_translation_test.cpp
+    drag_spaces_test.cpp
+    drag_direction_test.cpp
     flickable_test.cpp
     glow_test.cpp
+    radial_gradient_test.cpp
+    rectangle_test.cpp
+    grid_test.cpp
+    icon_test.cpp
+    tool_bar_test.cpp
+    menu_bar_test.cpp
+    tool_button_test.cpp
+    image_loading_test.cpp
+    grid_layout_test.cpp
+    grid_stretch_test.cpp
+    sparse_grid_test.cpp
+    input_event_test.cpp
+    mouse_area_buttons_test.cpp
+    sdl_buttons_test.cpp
+    hover_routing_test.cpp
+    grab_hover_test.cpp
+    reentrant_input_test.cpp
+    negative_z_input_test.cpp
+    easing_test.cpp
+    diagnostics_test.cpp
+    flow_test.cpp
+    focus_test.cpp
+    font_lifetime_test.cpp
     item_test.cpp
+    layout_test.cpp
+    lifetime_stress_test.cpp
+    linear_layout_test.cpp
+    uniform_layout_test.cpp
+    stretch_layout_test.cpp
     effects_test.cpp
     list_view_test.cpp
+    loader_test.cpp
+    loader_callback_lifetime_test.cpp
+    component_lifetime_test.cpp
+    ptr_lifetime_test.cpp
+    menu_test.cpp
+    password_field_test.cpp
+    pointer_handler_window_test.cpp
+    handler_item_takeover_test.cpp
+    handler_filters_test.cpp
+    drag_callback_lifetime_test.cpp
+    drag_property_lifetime_test.cpp
+    tap_callback_lifetime_test.cpp
+    popup_test.cpp
+    drawer_test.cpp
+    popup_window_test.cpp
+    progress_bar_window_test.cpp
     positioner_test.cpp
+    positioner_edges_test.cpp
+    repeater_reentrant_test.cpp
+    repeater_live_roles_test.cpp
+    repeater_notification_test.cpp
     rectangular_shadow_test.cpp
+    screen_window_test.cpp
     scroll_area_test.cpp
+    scene_test.cpp
+    runtime_test.cpp
+    read_only_property_test.cpp
+    scroll_indicator_test.cpp
     shape_test.cpp
+    shader_effect_test.cpp
+    shortcut_window_test.cpp
+    spin_box_test.cpp
+    stack_view_test.cpp
+    structural_controls_test.cpp
+    tab_bar_test.cpp
+    tap_handler_window_test.cpp
+    theme_test.cpp
+    value_controls_test.cpp
+    text_area_test.cpp
+    text_edit_test.cpp
+    text_field_test.cpp
+    text_input_test.cpp
+    text_layout_test.cpp
+    text_conformance_test.cpp
+    text_shaping_test.cpp
+    validator_test.cpp
     main_test.cpp
 )
 
 target_link_libraries(circle-test PRIVATE
-    circle::core
+    circle-test-core
     Catch2::Catch2
 )
 
-catch_discover_tests(circle-test)
+# Window-backed cases create a real (dummy-driven) SDL window; run the whole
+# binary headless so it also works over SSH and in CI.
+catch_discover_tests(circle-test TEST_LIST circle_headless_tests)
+set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/headless.cmake"
+)
 
 # Explicit integration target: requires a working OpenGL display, not a dummy driver.
-add_executable(circle-gpu-test gpu_test.cpp main_test.cpp)
+add_executable(circle-gpu-test
+    gpu_test.cpp
+    external_opengl_test.cpp
+    main_test.cpp
+)
 target_include_directories(circle-gpu-test PRIVATE ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(circle-gpu-test PRIVATE circle::core Catch2::Catch2)
+target_link_libraries(circle-gpu-test PRIVATE
+    circle-test-core
+    Catch2::Catch2
+    SDL3::SDL3-static
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(circle-gpu-test PRIVATE GL EGL)
+endif()
+
+# Real dynamic-plugin deployment test. The host includes only its own contract;
+# Circle is linked exclusively by the two loadable modules.
+add_library(circle-multi-plugin-a MODULE multi_plugin.cpp)
+add_library(circle-multi-plugin-b MODULE multi_plugin.cpp)
+foreach(plugin_target IN ITEMS circle-multi-plugin-a circle-multi-plugin-b)
+    target_link_libraries(${plugin_target} PRIVATE circle::core ${CMAKE_DL_LIBS})
+    set_target_properties(${plugin_target} PROPERTIES PREFIX "")
+endforeach()
+target_compile_definitions(circle-multi-plugin-a PRIVATE
+    CIRCLE_PLUGIN_ANIMATION_TARGET=10)
+target_compile_definitions(circle-multi-plugin-b PRIVATE
+    CIRCLE_PLUGIN_ANIMATION_TARGET=20)
+
+add_executable(circle-multi-plugin-host multi_plugin_host.cpp)
+target_link_libraries(circle-multi-plugin-host PRIVATE SDL3::SDL3-static)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(circle-multi-plugin-host PRIVATE GL ${CMAKE_DL_LIBS})
+endif()
+
 option(CIRCLE_GPU_TEST "Register display-dependent GPU tests with CTest" OFF)
 if (CIRCLE_GPU_TEST)
     add_test(NAME circle-gpu COMMAND circle-gpu-test)
-    set_tests_properties(circle-gpu PROPERTIES LABELS gpu
-        ENVIRONMENT "CIRCLE_RENDERER=opengl")
+    add_test(NAME circle-multi-plugin COMMAND circle-multi-plugin-host
+        $<TARGET_FILE:circle-multi-plugin-a>
+        $<TARGET_FILE:circle-multi-plugin-b>)
+    # Empty drivers override both SDL3 and legacy SDL2 headless prefixes.
+    set_tests_properties(circle-gpu circle-multi-plugin PROPERTIES LABELS gpu
+        ENVIRONMENT "CIRCLE_RENDERER=opengl;SDL_VIDEO_DRIVER=;SDL_VIDEODRIVER=")
 endif()
 
 if (REACTIVE_CPP_COVERAGE)

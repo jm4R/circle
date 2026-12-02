@@ -1,3 +1,5 @@
+#include "sk_color_pixel.hpp"
+
 #include <circle/path_angle_arc.hpp>
 #include <circle/path_line.hpp>
 #include <circle/shape.hpp>
@@ -9,6 +11,8 @@
 #include <include/core/SkSurface.h>
 
 #include <catch2/catch.hpp>
+
+#include <limits>
 
 using namespace circle;
 
@@ -26,7 +30,7 @@ SkColor render_pixel(shape& value, int x, int y)
     value.render(ctx);
 
     SkColor pixel{};
-    const auto info = SkImageInfo::MakeN32Premul(1, 1);
+    const auto info = sk_color_pixel_info();
     REQUIRE(surface->readPixels(info, &pixel, sizeof(pixel), x, y));
     return pixel;
 }
@@ -178,6 +182,51 @@ TEST_CASE("path_angle_arc renders a full clockwise circle")
     REQUIRE(is_dark(render_pixel(value, 50, 70)));
     REQUIRE(is_dark(render_pixel(value, 30, 50)));
     REQUIRE(is_dark(render_pixel(value, 50, 30)));
+}
+
+TEST_CASE("path_angle_arc clamps huge sweeps and ignores non-finite arcs")
+{
+    auto ring = [](unit sweep) {
+        shape_path path;
+        path.fill_color = argb(0);
+        path.stroke_color = black;
+        path.stroke_width = 3;
+        path.add(path_angle_arc{50, 50, 20, 20, 0, sweep, true});
+        return path;
+    };
+
+    shape clamped;
+    clamped.paths = std::vector{ring(1e30f)};
+    REQUIRE(clamped.bounding_rect().width == Approx(40));
+    REQUIRE(is_dark(render_pixel(clamped, 50, 30)));
+    REQUIRE(is_dark(render_pixel(clamped, 30, 50)));
+
+    shape ignored;
+    ignored.paths = std::vector{ring(std::numeric_limits<unit>::infinity()),
+                                ring(std::numeric_limits<unit>::quiet_NaN())};
+    REQUIRE(ignored.bounding_rect().width == 0);
+    REQUIRE_FALSE(is_dark(render_pixel(ignored, 70, 50)));
+}
+
+TEST_CASE("zero-length paths stroke nothing like Qt Quick Shapes")
+{
+    auto cap = GENERATE(shape_path::square_cap, shape_path::round_cap);
+    shape_path dot{50, 50, {path_line{50, 50}}};
+    dot.fill_color = argb(0);
+    dot.stroke_color = black;
+    dot.stroke_width = 10;
+    dot.cap_style = cap;
+    shape_path zero_radius;
+    zero_radius.fill_color = argb(0);
+    zero_radius.stroke_color = black;
+    zero_radius.stroke_width = 10;
+    zero_radius.cap_style = cap;
+    zero_radius.add(path_angle_arc{80, 80, 0, 0, 0, 360});
+
+    shape value;
+    value.paths = std::vector{dot, zero_radius};
+    REQUIRE_FALSE(is_dark(render_pixel(value, 50, 50)));
+    REQUIRE_FALSE(is_dark(render_pixel(value, 80, 80)));
 }
 
 TEST_CASE("path_angle_arc move_to_start controls connection to previous element")

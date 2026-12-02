@@ -2,15 +2,112 @@
 #include <circle/item.hpp>
 #include <circle/list_model.hpp>
 #include <circle/list_view.hpp>
+#include <circle/runtime.hpp>
 
 #include <catch2/catch.hpp>
 
-#include <SDL3/SDL_events.h>
-
 #include <algorithm>
+#include <functional>
 #include <vector>
 
 using namespace circle;
+
+TEST_CASE("ListView recycles delegates without detaching presentation bindings")
+{
+    runtime host_runtime;
+    property<unit> opacity{.75f}, scale{1.25f};
+    vector_model<int> model{{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}};
+    auto view = make_ptr<list_view<int>>();
+    view->width = view->height = 100;
+    view->set_delegate<item>(
+        [&](item& delegate, property<int>&, property<int>&) {
+            delegate.opacity = BIND_EQ(opacity);
+            delegate.scale = BIND_EQ(scale);
+        });
+    view->set_model(model);
+    auto transition = make_ptr<circle::transition>();
+    SECTION("ordinary scrolling") {}
+    SECTION("scrolling interrupts an add transition")
+    {
+        transition->animate(&item::opacity, 0, {}, 100);
+        transition->animate(&item::scale, .5f, {}, 100);
+        view->add_transition = transition;
+        model.insert(0, 12);
+        host_runtime.advance(std::chrono::milliseconds{50});
+    }
+    view->content_y = 240;
+    opacity = .4f;
+    scale = 2.f;
+    for (auto child : view->children())
+    {
+        if (child->visible)
+        {
+            REQUIRE(*child->opacity == Approx(.4f));
+            REQUIRE(*child->scale == Approx(2.f));
+        }
+    }
+}
+
+TEST_CASE(
+    "ListView retargets active transitions when its cell geometry changes")
+{
+    runtime host_runtime;
+    vector_model<int> model{{1, 2, 3}};
+    auto view = make_ptr<list_view<int>>();
+    view->width = 100;
+    view->height = 300;
+    view->set_delegate<item>([](item&, property<int>&, property<int>&) {});
+    view->set_model(model);
+    auto original = view->children().front();
+    auto transition = make_ptr<circle::transition>();
+    transition->animate(&item::y, {}, {}, 100);
+    view->displaced = transition;
+    model.insert(0, 10);
+    host_runtime.advance(std::chrono::milliseconds{50});
+    view->width = 150;
+    view->cell_size = 60;
+    REQUIRE(*original->width == 150);
+    host_runtime.advance(std::chrono::milliseconds{100});
+    REQUIRE(*original->y == Approx(60));
+}
+
+TEST_CASE("ListView add and displaced transitions preserve delegate identity")
+{
+    runtime host_runtime;
+    vector_model<int> model{{1, 2, 3}};
+    list_view<int> view;
+    view.width = 100;
+    view.height = 200;
+    view.cell_size = 40;
+    view.set_delegate<item>([](item&, property<int>&, property<int>&) {});
+    view.set_model(model);
+    auto original = view.children().front();
+    auto move = make_ptr<transition>();
+    move->animate(&item::y, {}, {}, 100);
+    auto add = make_ptr<transition>();
+    add->animate(&item::opacity, 0, 1, 100);
+    view.displaced = move;
+    view.add_transition = add;
+    model.insert(0, 10);
+    REQUIRE(*original->y == Approx(0));
+    item_ptr inserted;
+    for (auto child : view.children())
+    {
+        if (child && child != original && *child->opacity == 0)
+        {
+            inserted = child;
+        }
+    }
+    REQUIRE(inserted);
+    host_runtime.advance(std::chrono::milliseconds{50});
+    REQUIRE(*original->y == Approx(20));
+    REQUIRE(*inserted->opacity == Approx(.5));
+    host_runtime.advance(std::chrono::milliseconds{50});
+    REQUIRE(*original->y == Approx(40));
+    model.remove(0);
+    host_runtime.advance(std::chrono::milliseconds{100});
+    REQUIRE(*original->y == Approx(0));
+}
 
 namespace {
 
@@ -20,14 +117,9 @@ class test_list_view : public list_view<int>
 public:
     void send_wheel(float x, float y)
     {
-        SDL_Event sev{};
-        sev.type = SDL_EVENT_MOUSE_WHEEL;
-        sev.wheel.x = x;
-        sev.wheel.y = y;
-
-        event ev{};
-        ev.type = event_type::sdl;
-        ev.sdl = &sev;
+        event ev;
+        ev.type = event_type::wheel;
+        ev.wheel.angle_delta = {x, y};
         on_event(ev);
     }
 };
@@ -190,4 +282,247 @@ TEST_CASE("shrinking the model clamps the scroll position")
     REQUIRE(lv->count == 5);
     REQUIRE(lv->content_height == 200);
     REQUIRE(lv->content_y == 100); // clamped to 200 - 100
+}
+
+TEST_CASE("resetting the model scrolls back to the beginning like Qt Quick")
+{
+    vector_model<int> model{std::vector<int>(50, 0)};
+    auto lv = make_view(model, 200, 100, 40);
+    lv->content_y = 600;
+    lv->ensure_polished();
+    REQUIRE(lv->content_y == 600);
+
+    model.reset(std::vector<int>(50, 1));
+    REQUIRE(lv->current_index == 0);
+    REQUIRE(lv->content_y == 0);
+
+    // The current row is brought back into view after the reset.
+    lv->current_index = 20;
+    lv->content_y = 0;
+    model.reset(std::vector<int>(50, 2));
+    REQUIRE(lv->current_index == 20);
+    REQUIRE(lv->content_y == 20 * 40 + 40 - 100);
+
+    // Assigning another model starts from the beginning too.
+    vector_model<int> other{std::vector<int>(50, 3)};
+    lv->current_index = 0;
+    lv->content_y = 600;
+    lv->set_model(other);
+    REQUIRE(lv->content_y == 0);
+}
+
+TEST_CASE("ListView tracks the current row across model changes")
+{
+    runtime host_runtime;
+    vector_model<int> model{{10, 11, 12, 13}};
+    auto view = make_ptr<list_view<int>>();
+    view->width = 100;
+    view->height = 80;
+    view->cell_size = 20;
+    view->set_delegate<item>([](item&, property<int>&, property<int>&) {});
+    REQUIRE(*view->current_index == -1);
+    view->set_model(model);
+    REQUIRE(*view->current_index == 0);
+    REQUIRE(view->current_item->get());
+
+    view->current_index = 2;
+    model.insert(0, 9);
+    REQUIRE(*view->current_index == 3);
+    model.remove(0, 2);
+    REQUIRE(*view->current_index == 1);
+    model.remove(1);
+    REQUIRE(*view->current_index == 1);
+    REQUIRE(view->index_at(5, 25) == 1);
+    REQUIRE(view->index_at(5, 70) == -1);
+    model.remove(0, 2);
+    REQUIRE(*view->current_index == -1);
+    REQUIRE_FALSE(*view->current_item);
+}
+
+TEST_CASE("ListView positions the current row before the viewport has a size")
+{
+    runtime host_runtime;
+    vector_model<int> model{{0, 1, 2, 3, 4, 5}};
+    auto view = make_ptr<list_view<int>>();
+    view->cell_size = 20;
+    view->set_delegate<item>([](item&, property<int>&, property<int>&) {});
+    property<unit>* viewport = &view->height;
+    const property<unit>* scroll = &view->content_y;
+    SECTION("vertical")
+    {
+        view->width = 100;
+    }
+    SECTION("horizontal")
+    {
+        view->orientation = list_view_base::horizontal;
+        view->height = 100;
+        viewport = &view->width;
+        scroll = &view->content_x;
+    }
+
+    view->set_model(model);
+    REQUIRE(view->current_index == 0);
+    REQUIRE(**scroll == 0);
+    view->current_index = 3;
+    REQUIRE(**scroll == 60);
+    *viewport = 60;
+    REQUIRE(**scroll == 60);
+    REQUIRE(*view->current_item);
+}
+
+TEST_CASE("ListView keyboard navigation scrolls the current row into view")
+{
+    runtime host_runtime;
+    vector_model<int> model{{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}};
+    auto view = make_ptr<list_view<int>>();
+    view->width = 100;
+    view->height = 60;
+    view->cell_size = 20;
+    view->set_delegate<item>([](item&, property<int>&, property<int>&) {});
+    view->set_model(model);
+    auto highlight = view->set_highlight<item>();
+    REQUIRE(view->highlight_item->get() == highlight.get());
+    REQUIRE(view->children().front() == highlight.get());
+
+    const auto press = [&](key_code key) {
+        key_event ev{key};
+        view->key_pressed(ev);
+        return ev.accepted;
+    };
+    REQUIRE(press(key_code::down));
+    REQUIRE(press(key_code::down));
+    REQUIRE(press(key_code::down));
+    REQUIRE(*view->current_index == 3);
+    REQUIRE(*view->content_y == 20);
+    REQUIRE(*highlight->y == 60);
+    REQUIRE(*highlight->width == 100);
+    REQUIRE(view->current_item->get());
+    REQUIRE(*view->current_item->get()->y == 60);
+
+    view->current_index = 0;
+    REQUIRE_FALSE(press(key_code::up));
+    view->key_navigation_wraps = true;
+    REQUIRE(press(key_code::up));
+    REQUIRE(*view->current_index == 9);
+    REQUIRE(*view->content_y == 140);
+    REQUIRE_FALSE(press(key_code::left));
+
+    view->position_view_at_index(5, list_view_base::center);
+    REQUIRE(*view->content_y == 80);
+    view->position_view_at_beginning();
+    REQUIRE(*view->content_y == 0);
+    view->position_view_at_end();
+    REQUIRE(*view->content_y == 140);
+
+    view->clear_highlight();
+    REQUIRE_FALSE(highlight);
+}
+
+TEST_CASE("ListView Contain aligns oversized cells to their beginning")
+{
+    runtime host_runtime;
+    vector_model<int> model{{0, 1, 2, 3, 4, 5}};
+    auto view = make_ptr<list_view<int>>();
+    view->width = 330;
+    view->height = 330;
+    view->cell_size = 420;
+    view->set_delegate<item>([](item&, property<int>&, property<int>&) {});
+    const property<unit>* offset = &view->content_y;
+    SECTION("Vertical")
+    {
+        view->orientation = list_view_base::vertical;
+    }
+    SECTION("Horizontal")
+    {
+        view->orientation = list_view_base::horizontal;
+        offset = &view->content_x;
+    }
+    view->set_model(model);
+    view->position_view_at_index(2, list_view_base::contain);
+    REQUIRE(**offset == 840);
+    view->position_view_at_index(2, list_view_base::contain);
+    REQUIRE(**offset == 840);
+    view->position_view_at_end();
+    view->position_view_at_index(2, list_view_base::contain);
+    REQUIRE(**offset == 840);
+
+    view->position_view_at_beginning();
+    view->position_view_at_index(2, list_view_base::ensure_visible);
+    REQUIRE(**offset == 930);
+    view->position_view_at_index(2, list_view_base::ensure_visible);
+    REQUIRE(**offset == 930);
+}
+
+TEST_CASE("list_view visibility can be assigned and bound like any item")
+{
+    runtime host_runtime;
+    auto view = make_ptr<list_view<int>>();
+    property<bool> shown{true};
+    view->visible = BIND_EQ(shown);
+    shown = false;
+    REQUIRE_FALSE(*view->visible);
+    view->position_view_at_index(0, list_view_base::ensure_visible);
+}
+
+TEST_CASE("vector_model of bool returns stable references")
+{
+    vector_model<bool> flags({true, false, true});
+    flags.append(false);
+    const bool& first = flags.at(0);
+    flags.set(1, true);
+    REQUIRE(first);
+    REQUIRE(flags.at(1));
+    REQUIRE(&flags.at(2) == &flags.at(2));
+    flags[3] = true;
+    REQUIRE(flags.at(3));
+}
+
+TEST_CASE("list_view delegates are set up with their row data like QML")
+{
+    runtime host_runtime;
+    vector_model<int> model{{10, 11, 12}};
+    auto view = make_ptr<list_view<int>>();
+    view->width = view->height = 200;
+    view->cell_size = 20;
+    std::vector<std::pair<int, int>> seen;
+    view->set_delegate<item>(
+        [&](item&, property<int>& index, property<int>& data) {
+            seen.emplace_back(*index, *data);
+        });
+    view->set_model(model);
+    REQUIRE(seen ==
+            std::vector<std::pair<int, int>>{{0, 10}, {1, 11}, {2, 12}});
+}
+
+TEST_CASE("list_view keeps a delegate alive while its handler resets the model")
+{
+    runtime host_runtime;
+    vector_model<int> model{{10, 11, 12}};
+    auto view = make_ptr<list_view<int>>();
+    view->width = view->height = 200;
+    view->cell_size = 20;
+    std::function<void()> pressed_second_row;
+    tracking_ptr<item> second_row;
+    view->set_delegate<item>(
+        [&](item& delegate, property<int>& index, property<int>& data) {
+            if (*index != 1 || second_row)
+            {
+                return;
+            }
+            second_row = item::tracking_from(&delegate);
+            pressed_second_row = [&model, &index, &data] {
+                model.reset({20, 21});
+                REQUIRE(*index == -1);
+                REQUIRE(*data == 11);
+            };
+        });
+    view->set_model(model);
+    REQUIRE(second_row);
+    auto handler = pressed_second_row;
+    handler();
+    REQUIRE(second_row);
+    REQUIRE_FALSE(*second_row->visible);
+    view->polish_tree();
+    REQUIRE_FALSE(second_row);
+    REQUIRE(*view->count == 2);
 }

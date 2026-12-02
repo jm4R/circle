@@ -1,5 +1,5 @@
 #include "private/source_layer.hpp"
-#include <circle/application.hpp>
+#include <circle/scene.hpp>
 #include <circle/shader_effect_source.hpp>
 #include <circle/timer.hpp>
 
@@ -11,7 +11,7 @@ struct shader_effect_source_impl
     item_ptr hidden;
     scoped_connection changed;
     scoped_connection destroyed;
-    bool scheduled{};
+    bool scheduled{true};
     unsigned capture_depth{};
     std::unique_ptr<timer> feedback;
 };
@@ -23,7 +23,7 @@ shader_effect_source::shader_effect_source()
     hide_source.value_changed() += [this] { update_hidden_source(); };
     auto configuration_changed = [this] {
         update_feedback();
-        schedule_update();
+        redraw();
     };
     source_rect.value_changed() += configuration_changed;
     texture_size.value_changed() += configuration_changed;
@@ -88,14 +88,16 @@ void shader_effect_source::update_hidden_source()
 
 void shader_effect_source::update_feedback()
 {
-    if (!recursive || !live || !impl_->observed || !app)
+    auto* owner_scene = scene();
+    if (!recursive || !live || !impl_->observed || !owner_scene)
     {
         impl_->feedback.reset();
         return;
     }
     if (!impl_->feedback)
     {
-        impl_->feedback = std::make_unique<timer>();
+        impl_->feedback =
+            std::make_unique<timer>(owner_scene->runtime_service());
         impl_->feedback->interval = 16u;
         impl_->feedback->repeat = true;
         impl_->feedback->triggered += [this] { schedule_update(); };
@@ -129,7 +131,7 @@ gfx::texture shader_effect_source::capture_texture(gfx::context ctx)
         ~guard() { --depth; }
     } capture_guard(impl_->capture_depth);
     auto result = impl_->capture.get(*impl_->observed, ctx, *source_rect,
-                                     *texture_size, *live, *recursive);
+                                     *texture_size, *live, *recursive, true);
     if (result && impl_->capture_depth == 1 &&
         std::exchange(impl_->scheduled, false))
     {

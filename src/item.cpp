@@ -1,6 +1,8 @@
 #include <circle/item.hpp>
 
-#include <circle/window.hpp>
+#include <circle/pointer_handler.hpp>
+
+#include <circle/scene.hpp>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkMatrix.h>
@@ -10,17 +12,268 @@
 
 namespace circle {
 
-namespace {
+namespace detail {
 
-std::vector<item_ptr>& polish_queue()
+key_signal::key_signal() : alive_{std::make_shared<bool>(true)} {}
+
+key_signal::~key_signal()
 {
-    static std::vector<item_ptr> queue;
-    return queue;
+    *alive_ = false;
+}
+
+void key_signal::emit(key_event& ev)
+{
+    const auto alive = alive_;
+    const bool accepted_before = ev.accepted;
+    signal<key_event&>::emit(ev);
+    // Only an acceptance by the connected handlers stops the item's own
+    // handling; an event re-sent already accepted still reaches it.
+    if (*alive && (accepted_before || !ev.accepted))
+    {
+        own_.emit(ev);
+    }
+}
+
+} // namespace detail
+
+void item::force_active_focus(circle::focus_reason reason)
+{
+    auto self = tracking_from(this);
+    requested_focus_reason_ = reason;
+    if (!scene())
+    {
+        focus_reason_ = reason;
+    }
+    if (focus)
+    {
+        on_focus_requested(true);
+    }
+    else
+    {
+        focus = true;
+    }
+    for (auto* scope = self ? self->enclosing_focus_scope() : nullptr; scope;
+         scope = scope->enclosing_focus_scope())
+    {
+        if (!scope->parent)
+        {
+            break;
+        }
+        scope->requested_focus_reason_ = reason;
+        if (scope->focus)
+        {
+            scope->on_focus_requested(true);
+        }
+        else
+        {
+            scope->focus = true;
+        }
+    }
+}
+
+item* item::enclosing_focus_scope()
+{
+    for (auto* current = parent.get(); current; current = current->parent.get())
+    {
+        if (current->focus_scope_ || !current->parent)
+        {
+            return current;
+        }
+    }
+    return nullptr;
+}
+
+item* item::deepest_scoped_focus()
+{
+    auto* current = this;
+    while (current->focus_scope_ && current->scoped_focus_)
+    {
+        current = current->scoped_focus_.get();
+    }
+    return current;
+}
+
+bool item::focus_scope_receives_input() const
+{
+    return active_focus_ || (!parent && const_cast<item*>(this)->scene());
+}
+
+void item::on_focus_requested(bool requested)
+{
+    const auto reason =
+        std::exchange(requested_focus_reason_, circle::focus_reason::other);
+    auto* scope = enclosing_focus_scope();
+    if (!requested)
+    {
+        if (scope && scope->scoped_focus_.get() == this)
+        {
+            scope->scoped_focus_ = {};
+        }
+        if (active_focus_)
+        {
+            if (auto* owner = scene())
+            {
+                owner->set_active_focus(
+                    scope && scope->focus_scope_ && scope->parent ? scope
+                                                                  : nullptr,
+                    reason);
+            }
+        }
+        return;
+    }
+    if (!scope)
+    {
+        return;
+    }
+    auto self = tracking_from(this);
+    auto previous = std::exchange(scope->scoped_focus_, self);
+    if (previous && previous.get() != this)
+    {
+        previous->requested_focus_reason_ = reason;
+        previous->focus = false;
+    }
+    if (!self || scope->scoped_focus_ != self)
+    {
+        return;
+    }
+    if (auto* owner = scene(); owner && scope->focus_scope_receives_input())
+    {
+        owner->set_active_focus(deepest_scoped_focus(), reason);
+    }
+}
+
+item_ptr item::next_item_in_focus_chain(bool forward)
+{
+    item* fence = this;
+    while (!fence->tab_fence_ && fence->parent)
+    {
+        fence = fence->parent.get();
+    }
+    std::vector<item*> order;
+    const auto collect = [&](item& current, auto& self) -> void {
+        if (!current.visible || !current.enabled)
+        {
+            return;
+        }
+        order.push_back(&current);
+        for (auto& child : current.children_)
+        {
+            if (child && !child->tab_fence_)
+            {
+                self(*child, self);
+            }
+        }
+    };
+    collect(*fence, collect);
+    const auto is_candidate = [](const item* candidate) {
+        return candidate->active_focus_on_tab;
+    };
+    const auto count = static_cast<std::ptrdiff_t>(order.size());
+    const auto found = std::find(order.begin(), order.end(), this);
+    std::ptrdiff_t start =
+        found == order.end() ? (forward ? -1 : count) : found - order.begin();
+    const std::ptrdiff_t step = forward ? 1 : -1;
+    for (std::ptrdiff_t visited = 0; visited < count; ++visited)
+    {
+        start = (start + step + count) % count;
+        if (order[static_cast<std::size_t>(start)] != this &&
+            is_candidate(order[static_cast<std::size_t>(start)]))
+        {
+            return tracking_from(order[static_cast<std::size_t>(start)]);
+        }
+    }
+    return tracking_from(this);
+}
+
+void item::release_scoped_focus()
+{
+    auto* scope = enclosing_focus_scope();
+    if (!scope || !scope->scoped_focus_)
+    {
+        return;
+    }
+    for (auto* current = scope->scoped_focus_.get(); current;
+         current = current->parent.get())
+    {
+        if (current == this)
+        {
+            scope->scoped_focus_ = {};
+            return;
+        }
+    }
+}
+
+void item::adopt_requested_focus()
+{
+    auto* scope = enclosing_focus_scope();
+    if (!scope)
+    {
+        return;
+    }
+    item_ptr requested;
+    if (!focus_scope_)
+    {
+        requested = std::exchange(scoped_focus_, {});
+    }
+    if (focus)
+    {
+        if (requested && requested.get() != this)
+        {
+            requested->focus = false;
+        }
+        requested = tracking_from(this);
+    }
+    if (!requested || !requested->focus)
+    {
+        return;
+    }
+    if (scope->scoped_focus_ && scope->scoped_focus_ != requested)
+    {
+        requested->focus = false;
+        return;
+    }
+    scope->scoped_focus_ = requested;
+    if (auto* owner = scene(); owner && scope->focus_scope_receives_input())
+    {
+        owner->set_active_focus(requested->deepest_scoped_focus(),
+                                circle::focus_reason::other);
+    }
+}
+
+void item::yield_active_focus()
+{
+    auto* owner = scene();
+    if (!owner || !owner->focused_item_)
+    {
+        return;
+    }
+    bool inside = false;
+    for (auto* current = owner->focused_item_.get(); current;
+         current = current->parent.get())
+    {
+        if (current == this)
+        {
+            inside = true;
+            break;
+        }
+    }
+    if (!inside)
+    {
+        return;
+    }
+    item* fallback = nullptr;
+    for (auto* current = parent.get(); current; current = current->parent.get())
+    {
+        if (current->focus_scope_ && current->parent && current->active_focus_)
+        {
+            fallback = current;
+            break;
+        }
+    }
+    owner->set_active_focus(fallback, circle::focus_reason::other);
 }
 
 constexpr int max_polish_iterations = 1000;
-
-} // namespace
 
 item::item() : anchors{tracking_from(this)}, layer{*this}
 {
@@ -41,39 +294,53 @@ item::item() : anchors{tracking_from(this)}, layer{*this}
     transform_origin.value_changed() += presentation_changed;
     visible.value_changed() += presentation_changed;
     enabled.value_changed() += presentation_changed;
+    const auto reset_when_unavailable = [this](bool available) {
+        if (!available)
+        {
+            if (auto* owner = scene())
+            {
+                owner->detach_subtree(*this);
+            }
+        }
+    };
+    visible.value_changed() += reset_when_unavailable;
+    enabled.value_changed() += reset_when_unavailable;
+    enabled.value_changed() += [this] { notify_effective_enabled_changed(); };
     z.value_changed().connect([this] {
         if (parent)
         {
-            parent->children_dirty_ = true;
+            parent->paint_order_dirty_ = true;
             redraw_presentation();
         }
     });
-    focus.value_changed().connect([this](bool value) {
-        auto* wnd = window();
-        if (!wnd)
-        {
-            return;
-        }
-        if (value)
-        {
-            wnd->set_focus(this);
-        }
-        else if (wnd->focused_item() == this)
-        {
-            wnd->set_focus(nullptr);
-        }
-    });
+    focus.value_changed().connect(
+        [this](bool requested) { on_focus_requested(requested); });
 }
 
 item::~item()
 {
     children_.clear();
+    paint_order_dirty_ = true;
     owning_items_.clear();
 }
 
 void item::add(item_ptr child)
 {
     insert(std::move(child), children_.size());
+}
+
+layout_attached& item::layout()
+{
+    if (!layout_)
+    {
+        layout_ = std::make_unique<layout_attached>();
+    }
+    return *layout_;
+}
+
+const layout_attached& item::layout() const
+{
+    return const_cast<item*>(this)->layout();
 }
 
 void item::insert(item_ptr child, std::size_t index)
@@ -89,12 +356,24 @@ void item::insert(item_ptr child, std::size_t index)
             return;
         }
     }
+    auto* old_scene = child->scene();
+    auto* new_scene = scene();
+    if (old_scene && old_scene != new_scene)
+    {
+        old_scene->detach_subtree(*child);
+    }
+    else if (old_scene && child->parent)
+    {
+        child->yield_active_focus();
+    }
+    child->release_scoped_focus();
     // Moving a source between trees must invalidate both cached ancestors.
     if (auto* old = child->parent.get())
     {
         old->children_.erase(
             std::remove(old->children_.begin(), old->children_.end(), child),
             old->children_.end());
+        old->paint_order_dirty_ = true;
         auto owned = std::find_if(
             old->owning_items_.begin(), old->owning_items_.end(),
             [&](const auto& entry) { return entry.get() == child.get(); });
@@ -107,15 +386,23 @@ void item::insert(item_ptr child, std::size_t index)
         old->children_changed();
     }
     child->parent = tracking_from(this);
-    child.before_destroyed().connect([self = tracking_from(this)]() mutable {
-        if (!self)
-        {
-            return;
-        }
-        self->children_dirty_ = true;
-        self->recalculate_children_rect();
-        self->children_changed.emit();
-    });
+    child->notify_theme_changed();
+    child->adopt_requested_focus();
+    auto* child_ptr = child.get();
+    child.before_destroyed().connect(
+        [self = tracking_from(this), child_ptr]() mutable {
+            if (!self || child_ptr->parent != self)
+            {
+                return;
+            }
+            if (auto* owner = child_ptr->scene())
+            {
+                owner->detach_subtree(*child_ptr, true);
+            }
+            self->children_dirty_ = true;
+            self->recalculate_children_rect();
+            self->children_changed.emit();
+        });
     auto geom_changed = [self = tracking_from(this), child]() mutable {
         if (!self || !child || child->parent != self)
         {
@@ -137,20 +424,41 @@ void item::insert(item_ptr child, std::size_t index)
             self->recalculate_children_rect();
             self->child_visibility_changed.emit();
         });
-
+    // Like QQuickItem::childItems, indexes count only live children.
+    cleanup_children();
     if (index > children_.size())
     {
         index = children_.size();
     }
+    auto attached = child;
     children_.insert(children_.begin() + static_cast<std::ptrdiff_t>(index),
                      std::move(child));
     children_dirty_ = true;
     recalculate_children_rect();
     children_changed.emit();
+    // Parent changes affect this child's anchors and items anchored to it,
+    // even when its local geometry does not change.
+    if (attached && attached->parent == this)
+    {
+        attached->anchors.recalculate_horizontal();
+    }
+    if (attached && attached->parent == this)
+    {
+        attached->anchors.recalculate_vertical();
+    }
+    if (attached && attached->parent == this)
+    {
+        attached->anchors.horizontal_changed().emit();
+    }
+    if (attached && attached->parent == this)
+    {
+        attached->anchors.vertical_changed().emit();
+    }
 }
 
 void item::insert_after(const item_ptr& sibling, item_ptr child)
 {
+    cleanup_children();
     std::size_t index = children_.size();
     for (std::size_t i = 0; i < children_.size(); ++i)
     {
@@ -168,7 +476,10 @@ void item::set_polish_needed()
     if (!polish_needed_)
     {
         polish_needed_ = true;
-        polish_queue().push_back(tracking_from(this));
+        if (auto* owner = scene())
+        {
+            owner->enqueue_polish(*this);
+        }
     }
     redraw();
 }
@@ -187,7 +498,16 @@ void item::ensure_polished()
 void item::polish_tree()
 {
     polish_subtree();
-    drain_polish_queue();
+    if (auto* owner = scene())
+    {
+        owner->drain_polish_queue();
+        return;
+    }
+    for (int iteration = 0;
+         has_pending_polish() && iteration < max_polish_iterations; ++iteration)
+    {
+        polish_subtree();
+    }
 }
 
 void item::polish_subtree()
@@ -204,29 +524,47 @@ void item::polish_subtree()
     ensure_polished();
 }
 
-void item::drain_polish_queue()
+bool item::has_pending_polish() const
 {
-    auto& queue = polish_queue();
-    for (int i = 0; !queue.empty(); ++i)
+    if (polish_needed_)
     {
-        item_ptr next = std::move(queue.back());
-        queue.pop_back();
-        if (!next)
+        return true;
+    }
+    for (const auto& child : children_)
+    {
+        if (child && child->has_pending_polish())
         {
-            continue;
-        }
-        next->ensure_polished();
-        if (i > max_polish_iterations)
-        {
-            queue.clear();
-            break;
+            return true;
         }
     }
+    return false;
+}
+
+bool item::accepts_external_anchor_target(const item&) const
+{
+    return false;
+}
+
+scene* item::scene()
+{
+    return parent ? parent->scene() : nullptr;
+}
+
+const scene* item::scene() const
+{
+    return parent ? parent->scene() : nullptr;
 }
 
 window* item::window()
 {
-    return parent ? parent->window() : nullptr;
+    auto* owner = scene();
+    return owner ? owner->as_window() : nullptr;
+}
+
+const window* item::window() const
+{
+    const auto* owner = scene();
+    return owner ? owner->as_window() : nullptr;
 }
 
 SkMatrix item::transform_matrix() const
@@ -278,7 +616,8 @@ std::pair<float, float> item::origin_offset() const
 
 void item::render(gfx::context& ctx)
 {
-    if (visible && hidden_source_refs_ == 0 && ctx.canvas)
+    if (visible && hidden_source_refs_ == 0 && ctx.canvas &&
+        !(positioner_cull_parent_ && positioner_cull_parent_ == parent))
     {
         ensure_polished();
         ctx.canvas->save();
@@ -302,21 +641,36 @@ void item::render(gfx::context& ctx)
 
 void item::render_content(gfx::context ctx)
 {
-    draw(ctx);
-    cleanup_children();
+    // As in Qt Quick, clip bounds the item's own painting and its children.
     ctx.canvas->save();
     if (clip)
     {
         ctx.canvas->clipRect(SkRect::MakeWH(*width, *height));
     }
-    for (auto& child : children_)
+    if (has_negative_z_children())
     {
-        if (child)
+        render_children(ctx, true);
+    }
+    draw(ctx);
+    render_children(ctx, false);
+    ctx.canvas->restore();
+}
+
+bool item::has_negative_z_children()
+{
+    const auto& ordered = paint_order();
+    return !ordered.empty() && *ordered.front()->z < 0;
+}
+
+void item::render_children(gfx::context ctx, bool negative_z)
+{
+    for (auto* child : paint_order())
+    {
+        if (child && (*child->z < 0) == negative_z)
         {
             child->render(ctx);
         }
     }
-    ctx.canvas->restore();
 }
 
 void item::render_source(gfx::context ctx)
@@ -370,15 +724,32 @@ std::pair<float, float> item::to_children_space(float local_x,
     return {local_x, local_y};
 }
 
-std::pair<float, float> item::map_to_local(float device_x, float device_y) const
+std::pair<float, float> item::from_children_space(float child_x,
+                                                  float child_y) const
+{
+    return {child_x, child_y};
+}
+
+std::pair<float, float> item::map_to_local(float scene_x, float scene_y) const
 {
     if (!parent)
     {
-        return to_local(device_x, device_y);
+        return to_local(scene_x, scene_y);
     }
-    const auto [plx, ply] = parent->map_to_local(device_x, device_y);
+    const auto [plx, ply] = parent->map_to_local(scene_x, scene_y);
     const auto [cx, cy] = parent->to_children_space(plx, ply);
     return to_local(cx, cy);
+}
+
+std::pair<float, float> item::map_to_scene(float local_x, float local_y) const
+{
+    const SkPoint mapped = transform_matrix().mapPoint({local_x, local_y});
+    if (!parent)
+    {
+        return {mapped.x(), mapped.y()};
+    }
+    const auto [px, py] = parent->from_children_space(mapped.x(), mapped.y());
+    return parent->map_to_scene(px, py);
 }
 
 bool item::contains_local(float local_x, float local_y) const
@@ -399,6 +770,61 @@ bool item::is_mouse_target() const
     return false;
 }
 
+void item::register_pointer_handler(pointer_handler* handler)
+{
+    pointer_handlers_.erase(
+        std::remove_if(pointer_handlers_.begin(), pointer_handlers_.end(),
+                       [](const auto& entry) { return !entry; }),
+        pointer_handlers_.end());
+    pointer_handlers_.push_back(pointer_handler::tracking_from(handler));
+}
+
+void item::unregister_pointer_handler(pointer_handler* handler)
+{
+    for (auto& entry : pointer_handlers_)
+    {
+        if (entry.get() == handler)
+        {
+            entry = {};
+        }
+    }
+}
+
+void item::collect_pointer_handlers(
+    float parent_x, float parent_y,
+    std::vector<tracking_ptr<pointer_handler>>& handlers)
+{
+    if (!visible || blocks_child_pointer_input_)
+    {
+        return;
+    }
+
+    const auto [lx, ly] = to_local(parent_x, parent_y);
+    if (clip && !contains_local(lx, ly))
+    {
+        return;
+    }
+
+    ensure_polished();
+    const auto ordered = paint_order();
+
+    const auto [cx, cy] = to_children_space(lx, ly);
+    for (auto it = ordered.rbegin(); it != ordered.rend(); ++it)
+    {
+        (*it)->collect_pointer_handlers(cx, cy, handlers);
+    }
+
+    const auto scene_point = map_to_scene(lx, ly);
+    for (auto& handler : pointer_handlers_)
+    {
+        if (handler && handler->accepts_initial_point(scene_point.first,
+                                                      scene_point.second))
+        {
+            handlers.push_back(handler);
+        }
+    }
+}
+
 item* item::find_mouse_target(float parent_x, float parent_y)
 {
     if (!visible)
@@ -412,25 +838,141 @@ item* item::find_mouse_target(float parent_x, float parent_y)
     {
         return nullptr;
     }
+    if (blocks_child_pointer_input_)
+    {
+        return is_mouse_target() && contains_local(lx, ly) ? this : nullptr;
+    }
 
     ensure_polished();
-    cleanup_children();
+    const auto ordered = paint_order();
 
     const auto [cx, cy] = to_children_space(lx, ly);
-    for (auto it = children_.rbegin(); it != children_.rend(); ++it)
+    auto child = ordered.rbegin();
+    for (; child != ordered.rend() && *(*child)->z >= 0; ++child)
     {
-        if (auto* target = (*it)->find_mouse_target(cx, cy))
+        if (auto* target = (*child)->find_mouse_target(cx, cy))
+        {
+            return target;
+        }
+    }
+    if (is_mouse_target() && contains_local(lx, ly))
+    {
+        return this;
+    }
+    for (; child != ordered.rend(); ++child)
+    {
+        if (auto* target = (*child)->find_mouse_target(cx, cy))
         {
             return target;
         }
     }
 
-    if (is_mouse_target() && contains_local(lx, ly))
+    return nullptr;
+}
+
+void item::collect_items_at(float parent_x, float parent_y,
+                            std::vector<item_ptr>& found, bool pointer_order)
+{
+    if (!visible)
     {
-        return this;
+        return;
     }
 
-    return nullptr;
+    const auto [lx, ly] = to_local(parent_x, parent_y);
+    if (clip && !contains_local(lx, ly))
+    {
+        return;
+    }
+    if (blocks_child_pointer_input_)
+    {
+        if (contains_local(lx, ly))
+        {
+            found.push_back(tracking_from(this));
+        }
+        return;
+    }
+
+    ensure_polished();
+    const auto ordered = paint_order();
+
+    const auto [cx, cy] = to_children_space(lx, ly);
+    bool visited_self = false;
+    const auto visit_self = [&] {
+        if (contains_local(lx, ly))
+        {
+            found.push_back(tracking_from(this));
+        }
+        visited_self = true;
+    };
+    for (auto it = ordered.rbegin(); it != ordered.rend(); ++it)
+    {
+        if (pointer_order && !visited_self && *(*it)->z < 0)
+        {
+            visit_self();
+        }
+        (*it)->collect_items_at(cx, cy, found, pointer_order);
+    }
+    if (!visited_self)
+    {
+        visit_self();
+    }
+}
+
+bool item::overrides_shortcut(const key_event&) const
+{
+    return false;
+}
+
+bool item::detach_child(item_ptr child)
+{
+    if (!child || child->parent != this)
+    {
+        return false;
+    }
+
+    const auto owned = std::find_if(
+        owning_items_.begin(), owning_items_.end(),
+        [&](const auto& entry) { return entry.get() == child.get(); });
+    if (owned != owning_items_.end())
+    {
+        return false;
+    }
+
+    const auto position =
+        std::find_if(children_.begin(), children_.end(),
+                     [&](const auto& entry) { return entry == child; });
+    if (position == children_.end())
+    {
+        return false;
+    }
+
+    if (auto* owner = child->scene())
+    {
+        owner->detach_subtree(*child);
+    }
+    child->release_scoped_focus();
+    children_.erase(position);
+    paint_order_dirty_ = true;
+    child->parent = item_ptr{};
+    recalculate_children_rect();
+    children_changed.emit();
+    if (child && !child->parent)
+    {
+        child->anchors.recalculate_horizontal();
+    }
+    if (child && !child->parent)
+    {
+        child->anchors.recalculate_vertical();
+    }
+    if (child && !child->parent)
+    {
+        child->anchors.horizontal_changed().emit();
+    }
+    if (child && !child->parent)
+    {
+        child->anchors.vertical_changed().emit();
+    }
+    return true;
 }
 
 void item::cleanup_children()
@@ -441,11 +983,30 @@ void item::cleanup_children()
             std::remove_if(children_.begin(), children_.end(),
                            [](const auto& c) { return c.get() == nullptr; }),
             children_.end());
-        std::stable_sort(
-            children_.begin(), children_.end(),
-            [](const auto& a, const auto& b) { return *a->z < *b->z; });
         children_dirty_ = false;
+        paint_order_dirty_ = true;
     }
+}
+
+// Like Qt Quick, z only changes the stacking order; children() keeps the
+// declaration order that positioners and focus chains use.
+const std::vector<item*>& item::paint_order()
+{
+    cleanup_children();
+    if (paint_order_dirty_)
+    {
+        paint_order_.clear();
+        paint_order_.reserve(children_.size());
+        for (auto& child : children_)
+        {
+            paint_order_.push_back(child.get());
+        }
+        std::stable_sort(
+            paint_order_.begin(), paint_order_.end(),
+            [](const item* a, const item* b) { return *a->z < *b->z; });
+        paint_order_dirty_ = false;
+    }
+    return paint_order_;
 }
 
 void item::draw(gfx::context ctx)
@@ -478,6 +1039,34 @@ void item::recalculate_children_rect()
     children_height = max_h;
 }
 
+void item::notify_effective_enabled_changed()
+{
+    on_effective_enabled_changed();
+    cleanup_children();
+    for (auto& child : children_)
+    {
+        // A child disabled on its own keeps its effective state.
+        if (child && child->enabled)
+        {
+            child->notify_effective_enabled_changed();
+        }
+    }
+}
+
+void item::notify_theme_changed()
+{
+    on_theme_changed();
+    cleanup_children();
+    for (auto& child : children_)
+    {
+        if (child)
+        {
+            child->notify_theme_changed();
+        }
+    }
+    redraw();
+}
+
 void item::invalidate()
 {
     // no caches to invalidate in base item
@@ -507,9 +1096,10 @@ void item::redraw_presentation()
     {
         parent->redraw();
     }
-    else if (auto* wnd = window())
+    else if (auto* owner = scene())
     {
-        wnd->request_update();
+        owner->hover_dirty_ = true;
+        owner->request_update();
     }
     notifying_visual_ = false;
 }

@@ -1,0 +1,10 @@
+diff --git a/gn/toolchain/BUILD.gn b/gn/toolchain/BUILD.gn
+--- a/gn/toolchain/BUILD.gn
++++ b/gn/toolchain/BUILD.gn
+@@ -220,5 +220,5 @@
+     tool("copy") {
+       cp_py = rebase_path("../cp.py")
+-      command = "$shell python3 \"$cp_py\" {{source}} {{output}}"
++      command = "\"$python_path\" \"$cp_py\" {{source}} {{output}}"
+       description = "copy {{source}} {{output}}"
+     }

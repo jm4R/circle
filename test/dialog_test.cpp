@@ -1,0 +1,162 @@
+#include <catch2/catch.hpp>
+#include <circle/controls/dialog.hpp>
+
+#include <string>
+#include <vector>
+
+using namespace circle;
+
+TEST_CASE("Dialog exposes standard buttons and Qt result defaults")
+{
+    dialog value;
+    REQUIRE_FALSE(value.modal);
+    REQUIRE(value.standard_buttons == dialog::no_button);
+    REQUIRE(value.result == dialog::rejected_result);
+    REQUIRE_FALSE(value.standard_button(dialog::ok));
+    value.standard_buttons = dialog::yes | dialog::no;
+    REQUIRE(value.standard_button(dialog::yes)->text == "Yes");
+    REQUIRE(value.standard_button(dialog::no)->text == "No");
+    REQUIRE((*value.content_item)->width > 0);
+}
+
+TEST_CASE("Dialog standard button roles publish results and signals")
+{
+    dialog value;
+    value.standard_buttons =
+        dialog::ok | dialog::cancel | dialog::apply | dialog::discard;
+    int accepts = 0, rejects = 0, applies = 0, discards = 0;
+    value.accepted += [&] { ++accepts; };
+    value.rejected += [&] { ++rejects; };
+    value.applied += [&] { ++applies; };
+    value.discarded += [&] { ++discards; };
+    value.open();
+    value.standard_button(dialog::apply)->clicked();
+    value.standard_button(dialog::discard)->clicked();
+    REQUIRE(value.opened);
+    REQUIRE(applies == 1);
+    REQUIRE(discards == 1);
+    value.standard_button(dialog::ok)->clicked();
+    REQUIRE_FALSE(value.opened);
+    REQUIRE(value.result == dialog::accepted_result);
+    REQUIRE(accepts == 1);
+    value.open();
+    value.standard_button(dialog::cancel)->clicked();
+    REQUIRE(value.result == dialog::rejected_result);
+    REQUIRE(rejects == 1);
+    value.done(42);
+    REQUIRE(value.result == 42);
+    REQUIRE(accepts == 1);
+    REQUIRE(rejects == 1);
+}
+
+TEST_CASE("Dialog emits accepted or rejected while open and before closed")
+{
+    dialog value;
+    value.standard_buttons = dialog::ok | dialog::cancel;
+    std::vector<std::string> events;
+    value.accepted += [&] {
+        events.push_back(std::string("accepted:") +
+                         (value.opened ? "open" : "shut"));
+    };
+    value.rejected += [&] {
+        events.push_back(std::string("rejected:") +
+                         (value.opened ? "open" : "shut"));
+    };
+    value.closed += [&] { events.push_back("closed"); };
+    value.open();
+    value.standard_button(dialog::ok)->clicked();
+    value.open();
+    value.reject();
+    REQUIRE(events == std::vector<std::string>{"accepted:open", "closed",
+                                               "rejected:open", "closed"});
+    REQUIRE_FALSE(value.opened);
+}
+
+TEST_CASE("Dialog replaces its button box without retaining old actions")
+{
+    dialog value;
+    auto box = make_ptr<dialog_button_box>();
+    box->standard_buttons = dialog_button_box::yes | dialog_button_box::no;
+    auto old = *value.footer;
+    value.footer = item::tracking_from(box.get());
+    REQUIRE_FALSE(old->parent);
+    value.open();
+    box->standard_button(dialog_button_box::yes)->clicked();
+    REQUIRE(value.result == dialog::accepted_result);
+}
+
+TEST_CASE("DialogButtonBox is a container of standard and custom buttons")
+{
+    auto box = make_ptr<dialog_button_box>();
+    box->width = 400;
+    box->standard_buttons = dialog_button_box::cancel | dialog_button_box::ok;
+    REQUIRE(*box->count == 2);
+    REQUIRE(box->item_at(0) == box->standard_button(dialog_button_box::ok));
+
+    auto custom = make_ptr<button>();
+    custom->text = "Retry later";
+    custom->attached<dialog_button_box_attached>().button_role =
+        dialog_button_box::reset_role;
+    box->add_item(custom);
+    REQUIRE(*box->count == 3);
+
+    int resets = 0;
+    abstract_button* clicked = nullptr;
+    box->reset += [&] { ++resets; };
+    box->clicked += [&](abstract_button* source) { clicked = source; };
+    custom->clicked();
+    REQUIRE(resets == 1);
+    REQUIRE(clicked == custom.get());
+
+    box->standard_buttons = dialog_button_box::save | dialog_button_box::ok;
+    REQUIRE(*box->count == 3);
+    REQUIRE(box->item_at(0) == box->standard_button(dialog_button_box::ok));
+    REQUIRE(box->item_at(1) == box->standard_button(dialog_button_box::save));
+    REQUIRE(box->item_at(2) == custom.get());
+    REQUIRE_FALSE(box->standard_button(dialog_button_box::cancel));
+    REQUIRE(*box->standard_button(dialog_button_box::ok)->x >
+            *box->standard_button(dialog_button_box::save)->x);
+}
+
+TEST_CASE("DialogButtonBox emits once when a custom button returns to a box")
+{
+    dialog_button_box east, west;
+    auto action = make_ptr<button>();
+    action->attached<dialog_button_box_attached>().button_role =
+        dialog_button_box::apply_role;
+    int east_clicked = 0, east_applied = 0;
+    int west_clicked = 0, west_applied = 0;
+    east.clicked += [&](abstract_button* source) {
+        REQUIRE(source == action.get());
+        ++east_clicked;
+    };
+    west.clicked += [&](abstract_button* source) {
+        REQUIRE(source == action.get());
+        ++west_clicked;
+    };
+    east.applied += [&] { ++east_applied; };
+    west.applied += [&] { ++west_applied; };
+
+    for (int visits = 1; visits <= 2; ++visits)
+    {
+        east.add_item(action);
+        action->clicked();
+        REQUIRE(east_clicked == visits);
+        REQUIRE(east_applied == visits);
+        REQUIRE(west_applied == visits - 1);
+        east.remove_item(action);
+
+        west.add_item(action);
+        action->clicked();
+        REQUIRE(west_clicked == visits);
+        REQUIRE(west_applied == visits);
+        REQUIRE(east_applied == visits);
+        west.remove_item(action);
+    }
+
+    action->clicked();
+    REQUIRE(east_clicked == 2);
+    REQUIRE(east_applied == 2);
+    REQUIRE(west_clicked == 2);
+    REQUIRE(west_applied == 2);
+}

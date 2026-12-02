@@ -1,8 +1,12 @@
 #include <circle/column.hpp>
+#include <circle/grid.hpp>
 #include <circle/item.hpp>
 #include <circle/list_model.hpp>
 #include <circle/repeater.hpp>
 #include <circle/row.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
+#include <circle/transition.hpp>
 
 #include <catch2/catch.hpp>
 
@@ -368,4 +372,199 @@ TEST_CASE("a positioner does not re-arm itself after moving its children")
     r->polish_tree();
     REQUIRE(r->repositions == 2);
     REQUIRE(r->width == 60);
+}
+
+TEST_CASE("Right-to-left positioners mirror placement")
+{
+    auto line = make_ptr<row>();
+    line->spacing = 5;
+    line->left_padding = 2;
+    line->right_padding = 3;
+    auto first = line->add<item>();
+    first->width = 10;
+    first->height = 10;
+    auto second = line->add<item>();
+    second->width = 20;
+    second->height = 10;
+    line->layout_direction = positioner::right_to_left;
+    line->polish_tree();
+    REQUIRE(*line->implicit_width == 40);
+    REQUIRE(*first->x == 27);
+    REQUIRE(*second->x == 2);
+
+    line->width = 100;
+    line->polish_tree();
+    REQUIRE(*first->x == 87);
+    REQUIRE(*second->x == 62);
+
+    line->layout_direction = positioner::left_to_right;
+    line->polish_tree();
+    REQUIRE(*first->x == 2);
+    REQUIRE(*second->x == 17);
+    REQUIRE(*first->width == 10);
+
+    auto cells = make_ptr<grid>();
+    cells->columns = 2;
+    cells->layout_direction = positioner::right_to_left;
+    for (int i = 0; i < 3; ++i)
+    {
+        auto cell = cells->add<item>();
+        cell->width = 10 + i * 10;
+        cell->height = 10;
+    }
+    cells->polish_tree();
+    REQUIRE(*cells->implicit_width == 50);
+    REQUIRE(*cells->children()[0]->x == 40);
+    REQUIRE(*cells->children()[1]->x == 0);
+    REQUIRE(*cells->children()[2]->x == 20);
+}
+
+TEST_CASE("Positioners animate populated, added and moved children")
+{
+    runtime host;
+    scene view{400, 100};
+    auto line = view.content_item->add<row>();
+    line->spacing = 10;
+    auto fade_in = make_ptr<transition>();
+    fade_in->animate(&item::opacity, 0, 1, 100);
+    auto slide = make_ptr<transition>();
+    slide->animate(&item::x, {}, {}, 100);
+    line->populate_transition = fade_in;
+    line->add_transition = fade_in;
+    line->move_transition = slide;
+
+    auto first = line->add<item>();
+    first->width = 20;
+    first->height = 10;
+    line->polish_tree();
+    REQUIRE(*first->opacity == 0);
+    host.advance(std::chrono::milliseconds{100});
+    REQUIRE(*first->opacity == 1);
+
+    auto inserted = make_ptr<item>();
+    inserted->width = 30;
+    inserted->height = 10;
+    line->insert(inserted, 0);
+    line->polish_tree();
+    REQUIRE(*inserted->opacity == 0);
+    // The first child slides from 0 towards its new place at 40.
+    REQUIRE(*first->x == Approx(0));
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE(*first->x == Approx(20));
+    host.advance(std::chrono::milliseconds{50});
+    REQUIRE(*first->x == Approx(40));
+    REQUIRE(*inserted->opacity == 1);
+}
+
+TEST_CASE("Column keeps children's x and Row keeps their y, as in Qt Quick")
+{
+    auto col = make_ptr<column>();
+    col->width = 300;
+    auto shifted = col->add<item>();
+    shifted->x = 80;
+    shifted->width = shifted->height = 20;
+    auto right = col->add<item>();
+    right->width = right->height = 20;
+    right->anchors.set_right(item::tracking_from(col.get()), anchors::right);
+    col->ensure_polished();
+    REQUIRE(*shifted->x == 80);
+    REQUIRE(*right->x == 280);
+    REQUIRE(*right->y == 20);
+
+    col->left_padding = 7;
+    col->ensure_polished();
+    REQUIRE(*shifted->x == 87);
+    shifted->x = 10;
+    col->ensure_polished();
+    REQUIRE(*shifted->x == 10);
+
+    auto line = make_ptr<row>();
+    line->height = 100;
+    auto centered = line->add<item>();
+    centered->width = centered->height = 20;
+    centered->anchors.set_vertical_center(item::tracking_from(line.get()),
+                                          anchors::vertical_center);
+    auto lowered = line->add<item>();
+    lowered->y = 30;
+    lowered->width = lowered->height = 20;
+    line->ensure_polished();
+    REQUIRE(*centered->y == 40);
+    REQUIRE(*lowered->y == 30);
+    REQUIRE(*lowered->x == 20);
+}
+
+TEST_CASE("Row and Column skip zero-sized children like Qt Quick")
+{
+    auto col = make_ptr<column>();
+    col->spacing = 10;
+    auto first = col->add<item>();
+    first->width = 40;
+    first->height = 20;
+    auto flat = col->add<item>();
+    flat->width = 40;
+    auto thin = col->add<item>();
+    thin->height = 20;
+    auto last = col->add<item>();
+    last->width = 40;
+    last->height = 20;
+    col->ensure_polished();
+    REQUIRE(*last->y == 30);
+    REQUIRE(*col->implicit_height == 50);
+
+    auto line = make_ptr<row>();
+    line->spacing = 10;
+    auto left = line->add<item>();
+    left->width = left->height = 20;
+    auto empty = line->add<item>();
+    empty->height = 20;
+    auto right = line->add<item>();
+    right->width = right->height = 20;
+    line->ensure_polished();
+    REQUIRE(*right->x == 30);
+}
+
+TEST_CASE(
+    "Positioners include trailing padding in their implicit size like Qt Quick")
+{
+    const auto pad = [](positioner& value) {
+        value.top_padding = 5;
+        value.bottom_padding = 7;
+        value.left_padding = 2;
+        value.right_padding = 3;
+    };
+
+    auto col = make_ptr<column>();
+    pad(*col);
+    auto cell = col->add<item>();
+    cell->width = cell->height = 10;
+    col->polish_tree();
+    REQUIRE(*col->implicit_width == 15);
+    REQUIRE(*col->implicit_height == 22);
+
+    auto empty = make_ptr<column>();
+    pad(*empty);
+    empty->polish_tree();
+    REQUIRE(*empty->implicit_width == 5);
+    REQUIRE(*empty->implicit_height == 12);
+
+    auto line = make_ptr<row>();
+    pad(*line);
+    line->spacing = 4;
+    auto first = line->add<item>();
+    first->width = first->height = 10;
+    auto second = line->add<item>();
+    second->width = 10;
+    second->height = 12;
+    line->polish_tree();
+    REQUIRE(*line->implicit_width == 29);
+    REQUIRE(*line->implicit_height == 24);
+
+    auto cells = make_ptr<grid>();
+    pad(*cells);
+    cells->columns = 2;
+    auto only = cells->add<item>();
+    only->width = only->height = 10;
+    cells->polish_tree();
+    REQUIRE(*cells->implicit_width == 15);
+    REQUIRE(*cells->implicit_height == 22);
 }

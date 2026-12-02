@@ -34,17 +34,107 @@
       "inherits": "base-release"
     },
     {
-      "name": "ci-g++-7",
-      "inherits": "debug",
+      "name": "windows-debug",
+      "inherits": "base-debug",
       "cacheVariables": {
-        "CMAKE_CXX_COMPILER": "g++7"
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl"
       }
     },
     {
-      "name": "ci-clang++-9",
+      "name": "windows-release",
+      "inherits": "base-release",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl"
+      }
+    },
+    {
+      "name": "macos-debug",
+      "inherits": "base-debug"
+    },
+    {
+      "name": "macos-release",
+      "inherits": "base-release"
+    },
+    {
+      "name": "android-arm64-debug",
+      "inherits": "base-debug",
+      "toolchainFile": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake",
+      "cacheVariables": {
+        "ANDROID_ABI": "arm64-v8a",
+        "ANDROID_PLATFORM": "android-26",
+        "CIRCLE_BUILD_EXAMPLES": "OFF",
+        "CIRCLE_TEST": "OFF",
+        "skia_DIR": "${sourceDir}/third_party/skia/install-android-arm64-v8a/lib/cmake/skia"
+      }
+    },
+    {
+      "name": "android-arm64-release",
+      "inherits": "base-release",
+      "toolchainFile": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake",
+      "cacheVariables": {
+        "ANDROID_ABI": "arm64-v8a",
+        "ANDROID_PLATFORM": "android-26",
+        "CIRCLE_BUILD_EXAMPLES": "OFF",
+        "CIRCLE_TEST": "OFF",
+        "skia_DIR": "${sourceDir}/third_party/skia/install-android-arm64-v8a/lib/cmake/skia"
+      }
+    },
+    {
+      "name": "android-x86_64-debug",
+      "inherits": "base-debug",
+      "toolchainFile": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake",
+      "cacheVariables": {
+        "ANDROID_ABI": "x86_64",
+        "ANDROID_PLATFORM": "android-26",
+        "CIRCLE_BUILD_EXAMPLES": "OFF",
+        "CIRCLE_TEST": "OFF",
+        "skia_DIR": "${sourceDir}/third_party/skia/install-android-x86_64/lib/cmake/skia"
+      }
+    },
+    {
+      "name": "wasm-debug",
+      "inherits": "base-debug",
+      "toolchainFile": "${sourceDir}/cmake/toolchain/wasm.cmake",
+      "cacheVariables": {
+        "skia_DIR": "${sourceDir}/third_party/skia/install-wasm/lib/cmake/skia"
+      }
+    },
+    {
+      "name": "wasm-release",
+      "inherits": "base-release",
+      "toolchainFile": "${sourceDir}/cmake/toolchain/wasm.cmake",
+      "cacheVariables": {
+        "CMAKE_INTERPROCEDURAL_OPTIMIZATION": "OFF",
+        "skia_DIR": "${sourceDir}/third_party/skia/install-wasm/lib/cmake/skia"
+      }
+    },
+    {
+      "name": "ci-gcc",
       "inherits": "debug",
       "cacheVariables": {
-        "CMAKE_CXX_COMPILER": "clang++-9"
+        "CMAKE_CXX_COMPILER": "g++",
+        "CIRCLE_BUILD_EXAMPLES": "OFF"
+      }
+    },
+    {
+      "name": "ci-clang",
+      "inherits": "debug",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CIRCLE_BUILD_EXAMPLES": "OFF"
+      }
+    },
+    {
+      "name": "ci-asan",
+      "inherits": "debug",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CIRCLE_BUILD_EXAMPLES": "OFF",
+        "CMAKE_CXX_FLAGS": "-fsanitize=address -fno-omit-frame-pointer",
+        "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=address -fno-omit-frame-pointer",
+        "CMAKE_SHARED_LINKER_FLAGS": "-fsanitize=address -fno-omit-frame-pointer"
       }
     },
     {
@@ -52,36 +142,21 @@
       "inherits": "debug",
       "cacheVariables": {
         "CMAKE_CXX_COMPILER": "clang++",
-        "CMAKE_CXX_FLAGS": "-fsanitize=undefined -fno-sanitize-recover=all",
-        "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=undefined -fno-sanitize-recover=all"
+        "CIRCLE_BUILD_EXAMPLES": "OFF",
+        "CMAKE_CXX_FLAGS": "-fsanitize=undefined -fno-sanitize-recover=all -fno-omit-frame-pointer",
+        "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=undefined -fno-sanitize-recover=all -fno-omit-frame-pointer",
+        "CMAKE_SHARED_LINKER_FLAGS": "-fsanitize=undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
       }
     },
     {
-      "name": "ci-coverage",
-      "inherits": "debug",
+      "name": "perf",
+      "inherits": "base-release",
       "cacheVariables": {
-        "CMAKE_CXX_COMPILER": "g++-9"
+        "CMAKE_INTERPROCEDURAL_OPTIMIZATION": "OFF",
+        "CIRCLE_BENCHMARKS": "ON",
+        "CIRCLE_TEST": "OFF",
+        "CIRCLE_BUILD_EXAMPLES": "OFF"
       }
-    },
-    {
-      "name": "wasm-debug",
-      "inherits": "base-debug",
-      "toolchainFile": "${sourceDir}/cmake/toolchain/wasm.cmake"
-    },
-    {
-      "name": "wasm-release",
-      "inherits": "base-release",
-      "toolchainFile": "${sourceDir}/cmake/toolchain/wasm.cmake"
-    },
-    {
-      "name": "wasm-standalone-debug",
-      "inherits": "base-debug",
-      "toolchainFile": "${sourceDir}/cmake/toolchain/wasm-standalone.cmake"
-    },
-    {
-      "name": "wasm-standalone-release",
-      "inherits": "base-release",
-      "toolchainFile": "${sourceDir}/cmake/toolchain/wasm-standalone.cmake"
     }
   ]
 }

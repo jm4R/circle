@@ -1,18 +1,30 @@
-#include <circle/scroll_area.hpp>
-#include <circle/scroll_bar.hpp>
+#include <circle/controls/control.hpp>
+#include <circle/controls/scroll_area.hpp>
+#include <circle/controls/scroll_bar.hpp>
+#include <circle/embedded_view.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
 
 #include <catch2/catch.hpp>
 
+#include <type_traits>
+
 using namespace circle;
 
-TEST_CASE("scroll_bar publishes thickness as its cross-axis implicit size")
+static_assert(std::is_base_of_v<control, scroll_bar>);
+
+TEST_CASE("scroll_bar publishes thickness and padding as its cross-axis size")
 {
     auto bar = make_ptr<scroll_bar>();
     REQUIRE(bar->orientation == scroll_bar::vertical);
-    REQUIRE(bar->width == 8);
+    REQUIRE(bar->thickness == 6);
+    REQUIRE(bar->padding == 2);
+    REQUIRE(bar->width == 10);
     REQUIRE(bar->height == 0);
 
     bar->thickness = 20;
+    REQUIRE(bar->width == 24);
+    bar->padding = 0;
     REQUIRE(bar->width == 20);
 
     bar->orientation = scroll_bar::horizontal;
@@ -29,14 +41,164 @@ TEST_CASE("scroll_area keeps its bars sized when thickness changes")
     auto v_bar = area->vertical_scroll_bar();
     auto h_bar = area->horizontal_scroll_bar();
 
-    REQUIRE(v_bar->width == 8);
+    REQUIRE(v_bar->width == 10);
     REQUIRE(v_bar->height == 100);
-    REQUIRE(h_bar->height == 8);
+    REQUIRE(h_bar->height == 10);
     REQUIRE(h_bar->width == 200);
 
     v_bar->thickness = 16;
-    REQUIRE(v_bar->width == 16);
+    REQUIRE(v_bar->width == 20);
 
     h_bar->thickness = 16;
-    REQUIRE(h_bar->height == 16);
+    REQUIRE(h_bar->height == 20);
+}
+
+TEST_CASE("scroll_bar drags its thumb along the track inside its padding")
+{
+    embedded_view view;
+    view.set_size(20, 104);
+    auto bar = view.make_content<scroll_bar>();
+    bar->height = 104;
+    bar->size = 0.5f;
+
+    pointer_event press;
+    press.type = pointer_event_type::press;
+    press.position = {5, 10};
+    press.button = mouse_button::left;
+    press.buttons = mouse_buttons::left;
+    REQUIRE(view.handle_event(press));
+    REQUIRE(bar->position == 0.0f);
+
+    pointer_event move = press;
+    move.type = pointer_event_type::move;
+    move.position = {5, 35};
+    view.handle_event(move);
+    REQUIRE(bar->position == Approx(0.25f).margin(0.001f));
+}
+
+TEST_CASE("scroll bar respects enabled state")
+{
+    auto bar = make_ptr<scroll_bar>();
+    REQUIRE_FALSE(bar->is_mouse_target());
+    bar->size = 0.5f;
+    REQUIRE(bar->is_mouse_target());
+
+    bar->enabled = false;
+    REQUIRE_FALSE(bar->is_mouse_target());
+
+    bar->enabled = true;
+    REQUIRE(bar->is_mouse_target());
+}
+
+TEST_CASE("ScrollBar waits for touch movement or release before moving")
+{
+    runtime service;
+    scene view{20, 104};
+    auto bar = view.content_item->add<scroll_bar>();
+    bar->height = 104;
+    bar->size = .2f;
+
+    const auto send = [&](pointer_event_type type, float y,
+                          pointer_device_type device =
+                              pointer_device_type::touch) {
+        pointer_event ev{};
+        ev.type = type;
+        ev.device = device;
+        ev.position = {5, y};
+        ev.button = mouse_button::left;
+        ev.buttons = type == pointer_event_type::release ? mouse_buttons::none
+                                                         : mouse_buttons::left;
+        view.send_pointer_event(ev);
+    };
+
+    SECTION("A touch tap uses its release position")
+    {
+        send(pointer_event_type::press, 92);
+        REQUIRE(bar->pressed);
+        REQUIRE(*bar->position == 0);
+        send(pointer_event_type::release, 92);
+        REQUIRE(*bar->position == Approx(.8f));
+        REQUIRE_FALSE(bar->pressed);
+    }
+
+    SECTION("Dragging tracks the final point even without an extra move")
+    {
+        send(pointer_event_type::press, 52);
+        REQUIRE(*bar->position == 0);
+        send(pointer_event_type::move, 62);
+        REQUIRE(*bar->position == Approx(.5f));
+        send(pointer_event_type::release, 77);
+        REQUIRE(*bar->position == Approx(.65f));
+    }
+
+    SECTION("A canceled touch without movement does not pan")
+    {
+        send(pointer_event_type::press, 92);
+        view.cancel_pointer_sequence();
+        REQUIRE(*bar->position == 0);
+        REQUIRE_FALSE(bar->pressed);
+    }
+
+    SECTION("A mouse press still moves immediately")
+    {
+        send(pointer_event_type::press, 92, pointer_device_type::mouse);
+        REQUIRE(*bar->position == Approx(.8f));
+    }
+}
+
+TEST_CASE("scroll_area scrolls on wheel over its scroll bar")
+{
+    embedded_view view;
+    view.set_size(200, 100);
+    auto area = view.make_content<scroll_area>();
+    area->width = 200;
+    area->height = 100;
+    area->content_height = 400;
+    area->vertical_scroll_bar_policy = scroll_bar::always_on;
+
+    wheel_event wheel;
+    wheel.position = {196, 50};
+    wheel.pixel_delta = {0, -30};
+    REQUIRE(view.handle_event(wheel));
+    REQUIRE(area->content_y == 30);
+    REQUIRE(area->vertical_scroll_bar()->position > 0.0f);
+}
+
+TEST_CASE("scroll_area sizes its bars from automatically measured content")
+{
+    auto area = make_ptr<scroll_area>();
+    area->width = 200;
+    area->height = 100;
+    auto content = area->add_content<item>();
+    content->width = 150;
+    content->height = 400;
+
+    REQUIRE(area->content_height == 400);
+    REQUIRE(area->vertical_scroll_bar()->size == Approx(0.25f));
+    REQUIRE(area->horizontal_scroll_bar()->size == 1.0f);
+
+    area->vertical_scroll_bar()->position = 0.5f;
+    REQUIRE(area->content_y == 200);
+}
+
+TEST_CASE("scroll_area leaves the corner free when both bars show")
+{
+    auto area = make_ptr<scroll_area>();
+    area->width = 200;
+    area->height = 100;
+    auto content = area->add_content<item>();
+    content->width = 150;
+    content->height = 400;
+
+    auto v_bar = area->vertical_scroll_bar();
+    auto h_bar = area->horizontal_scroll_bar();
+    REQUIRE(v_bar->height == 100);
+    REQUIRE(h_bar->width == 200);
+
+    content->width = 600;
+    REQUIRE(v_bar->height == 100 - *h_bar->height);
+    REQUIRE(h_bar->width == 200 - *v_bar->width);
+
+    content->height = 50;
+    REQUIRE(h_bar->width == 200);
 }

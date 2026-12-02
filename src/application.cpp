@@ -1,74 +1,168 @@
 #include <circle/application.hpp>
 
-#include <circle/animation_driver.hpp>
+#include <circle/sdl_input_adapter.hpp>
 #include <circle/window.hpp>
 
 #include "private/gfx.hpp"
-#include "private/standard_fonts/standard_fonts.hpp"
 
+#include <algorithm>
 #include <cassert>
+#include <limits>
+
+#ifdef __EMSCRIPTEN__
+#    include <emscripten/emscripten.h>
+#endif
 
 namespace circle {
 
-application_base::application_base()
+namespace {
+bool& application_alive_guard()
 {
-    static bool once_guard{};
+    static bool guard{};
+    return guard;
+}
+} // namespace
 
-    assert(!once_guard);
-    once_guard = true;
+application_base::application_base(application_options options)
+    : owns_sdl_{options.sdl == sdl_ownership::initialize_and_quit}
+{
+    auto& guard = application_alive_guard();
+    assert(!guard);
 
-    gfx::init_engine();
+    gfx::init_engine(owns_sdl_);
     if (!detail::register_circle_events())
+    {
+        gfx::destroy_engine(owns_sdl_);
         throw "Initialization error: unable to register events";
+    }
+
+    guard = true;
 }
 
 application_base::~application_base()
 {
-    gfx::destroy_engine();
+    gfx::destroy_engine(owns_sdl_);
+    application_alive_guard() = false;
 }
 
-application::application()
+application::application(application_options options)
+    : application_base{options}, runtime{}
 {
-    fonts_.add_memory(reinterpret_cast<std::byte*>(Roboto_Regular_ttf),
-                      Roboto_Regular_ttf_len);
-    app = this;
-    animation_driver_ = make_timer_driver();
+    wake_connection_ = wake_requested.connect([this] {
+        event wake;
+        wake.type = event_type::user;
+        post_event(std::move(wake));
+    });
+    continuous_connection_ =
+        continuous_render_changed.connect([this](bool enabled) {
+            set_vsync(enabled);
+        });
+    // SDL_PushEvent is safe from worker threads and ends SDL_WaitEvent.
+    set_background_wake([] {
+        gfx::event ready{};
+        ready.type = SDL_EVENT_USER;
+        gfx::event_push(ready);
+    });
+    last_step_ = std::chrono::steady_clock::now();
 }
 
 application::~application()
 {
-    app = nullptr;
+    wake_connection_.disconnect();
+    continuous_connection_.disconnect();
+    legacy_continuous_tokens_.clear();
+}
+
+application* application::current()
+{
+    return dynamic_cast<application*>(runtime::current());
 }
 
 int application::exec()
 {
+#ifdef __EMSCRIPTEN__
+    // The browser owns the event loop: frames run from requestAnimationFrame
+    // and this call never returns. Unwinding out of main() leaves its locals
+    // (this application and its windows) alive, without destroying them.
+    emscripten_set_main_loop_arg(
+        [](void* instance) {
+            auto& self = *static_cast<application*>(instance);
+            self.process_frame(false);
+            if (self.quit_)
+            {
+                emscripten_cancel_main_loop();
+                emscripten_async_call([](void*) { emscripten_force_exit(0); },
+                                      nullptr, 0);
+            }
+        },
+        this, 0, true);
+#else
     while (!quit_)
     {
-        if (continuous_render_ > 0)
+        process_frame(true);
+    }
+#endif
+    return 0;
+}
+
+void application::process_frame(bool wait_for_event)
+{
+    auto runtime_state = state();
+    gfx::event ev;
+    if (!runtime_state.continuous_frames && wait_for_event)
+    {
+        if (runtime_state.next_timer)
         {
-            gfx::event ev;
-            while (gfx::event_poll(ev))
-                handle_event(to_circle_event(ev));
-
-            before_frame();
-
-            for (auto* w : windows_)
-                w->redraw();
+            const auto timeout = std::clamp<std::int64_t>(
+                runtime_state.next_timer->count(), 0,
+                std::numeric_limits<int>::max());
+            if (gfx::event_wait_timeout(ev, static_cast<int>(timeout)))
+            {
+                handle_sdl_event(ev);
+            }
         }
         else
         {
-            gfx::event ev;
             gfx::event_wait(ev);
-            handle_event(to_circle_event(ev));
-
-            while (gfx::event_poll(ev))
-                handle_event(to_circle_event(ev));
-
-            for (auto* w : windows_)
-                w->render_if_dirty();
+            handle_sdl_event(ev);
         }
     }
-    return 0;
+    while (gfx::event_poll(ev))
+    {
+        handle_sdl_event(ev);
+    }
+#ifdef __EMSCRIPTEN__
+    // SDL maps a swap interval of 0 (SDL_CreateRenderer's default, applied on
+    // the first event pump) to setTimeout scheduling. Restore it before
+    // timers and animations run, since the runtime clock may fire them in
+    // the same frame.
+    int timing_mode{}, timing_value{};
+    emscripten_get_main_loop_timing(&timing_mode, &timing_value);
+    if (timing_mode != EM_TIMING_RAF || timing_value != 1)
+    {
+        emscripten_set_main_loop_timing(EM_TIMING_RAF, 1);
+    }
+#endif
+
+    const auto now = std::chrono::steady_clock::now();
+    runtime_state = advance(now - last_step_);
+    last_step_ = now;
+
+    if (runtime_state.continuous_frames)
+    {
+        before_frame();
+        for (auto* window : windows_)
+        {
+            window->redraw();
+        }
+    }
+    else
+    {
+        for (auto* window : windows_)
+        {
+            window->render_if_dirty();
+        }
+    }
 }
 
 void application::quit()
@@ -78,67 +172,80 @@ void application::quit()
     gfx::event_push(ev);
 }
 
-void application::register_event_handler(object_tracking obj)
-{
-    event_handlers_.push_back(std::move(obj));
-}
-
 bool application::post_event(event ev)
 {
     auto sdl_ev = to_sdl_event(ev);
     return SDL_PushEvent(&sdl_ev);
 }
 
-font_database& application::fonts()
-{
-    return fonts_;
-}
-
 void application::request_continuous_render()
 {
-    ++continuous_render_;
+    legacy_continuous_tokens_.push_back(request_continuous_frames());
 }
 
 void application::release_continuous_render()
 {
-    if (continuous_render_ > 0)
-        --continuous_render_;
+    if (!legacy_continuous_tokens_.empty())
+    {
+        legacy_continuous_tokens_.pop_back();
+    }
 }
 
 void application::set_vsync(bool enabled)
 {
     if (!windows_.empty())
+    {
         windows_.front()->set_vsync(enabled);
+    }
 }
 
-void application::install_animation_driver(std::unique_ptr<class animation_driver> driver)
+void application::handle_sdl_event(const gfx::event& ev)
 {
-    animation_driver_ = std::move(driver);
-}
-
-circle::animation_driver& application::animation_driver()
-{
-    return *animation_driver_;
-}
-
-void application::handle_event(const event& ev)
-{
-    if (ev.type == event_type::sdl && ev.sdl->type == SDL_EVENT_QUIT)
+    switch (ev.type)
     {
+    case SDL_EVENT_QUIT:
         quit_ = true;
-    }
-
-    for (auto* w : windows_)
-    {
-        w->handle_event(ev);
-    }
-
-    for (auto& obj : event_handlers_)
-    {
-        if (obj)
+        break;
+    case SDL_EVENT_WILL_ENTER_BACKGROUND:
+        application_state_ = circle::application_state::inactive;
+        break;
+    case SDL_EVENT_DID_ENTER_BACKGROUND:
+        // Touches in flight never finish once the platform suspends us.
+        for (auto* window : windows_)
         {
-            obj->on_event(ev);
+            window->cancel_pointer_sequence();
         }
+        application_state_ = circle::application_state::suspended;
+        break;
+    case SDL_EVENT_WILL_ENTER_FOREGROUND:
+        application_state_ = circle::application_state::inactive;
+        break;
+    case SDL_EVENT_DID_ENTER_FOREGROUND:
+        application_state_ = circle::application_state::active;
+        for (auto* window : windows_)
+        {
+            window->request_update();
+        }
+        break;
+    case SDL_EVENT_WINDOW_FOCUS_GAINED:
+        application_state_ = circle::application_state::active;
+        break;
+    case SDL_EVENT_WINDOW_FOCUS_LOST:
+        if (*application_state_ == circle::application_state::active)
+        {
+            application_state_ = circle::application_state::inactive;
+        }
+        break;
+    case SDL_EVENT_LOW_MEMORY:
+        images().clear();
+        break;
+    default:
+        break;
+    }
+
+    for (auto* window : windows_)
+    {
+        window->handle_sdl_event(ev);
     }
 }
 
