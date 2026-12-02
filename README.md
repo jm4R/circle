@@ -1,37 +1,104 @@
-# circle
+# Circle
 
-The Modern C++ 2D UI renderer
+**A modern C++ UI library with the feel of Qt Quick.** Circle brings QML's
+reactive properties, bindings, anchors, layouts and controls to plain C++20,
+renders them with [Skia](https://skia.org) and runs them in SDL3 windows, in
+the browser through WebAssembly, or inside another framework's window.
+
+<p align="center">
+  <img src="docs/images/widget-gallery.png" alt="Circle widget gallery with buttons, check boxes, radio buttons and switches" width="49%">
+  <img src="docs/images/music-player.png" alt="Music player demo with album art, equalizer and a filterable playlist" width="49%">
+</p>
+<p align="center">
+  <sub>The <a href="examples/controls/controls.cpp">widget gallery</a> and the
+  <a href="examples/demo/demo.cpp">music player demo</a> from <code>examples/</code>.</sub>
+</p>
+
+## A taste of Circle
+
+```cpp
+#include <circle/application.hpp>
+#include <circle/column_layout.hpp>
+#include <circle/controls/button.hpp>
+#include <circle/controls/label.hpp>
+#include <circle/controls/slider.hpp>
+#include <circle/window.hpp>
+
+#include <cmath>
+#include <string>
+
+int main()
+{
+    circle::application app;
+    circle::window view{360, 180};
+    view.title = "Hello, Circle";
+
+    auto layout = view.content_item->add<circle::column_layout>();
+    layout->anchors.fill(view.content_item);
+    layout->anchors.margins = 24;
+
+    auto volume = layout->add<circle::slider>();
+    volume->layout().fill_width = true;
+    volume->value = 0.5f;
+
+    auto caption = layout->add<circle::label>();
+    caption->text = BIND((volume->value, v),
+                         "Volume: " + std::to_string(std::lround(v * 100)) + "%");
+
+    auto reset = layout->add<circle::button>();
+    reset->text = "Reset";
+    reset->clicked += [volume]() mutable { volume->value = 0.5f; };
+
+    view.show();
+    return app.exec();
+}
+```
+
+The label follows the slider through a binding, just like a QML property
+binding. Reusable components can also be written with the
+[declarative macros](docs/user-guide.md#declarative-dsl).
 
 ## Features
 
-- **Modern Rendering**: Uses Skia for high-quality 2D graphics
-- **SDL3 Integration**: Window management and event handling via SDL3
-- **Declarative UI**: Build UIs with a declarative syntax
-- **Reactive Properties**: Automatic UI updates with property bindings
-- **Cross-platform**: Works on Linux, Windows, macOS, and WebAssembly
+- **Qt Quick concepts in C++**: observable properties, bindings, signals,
+  anchors, positioners, Row/Column/Grid layouts, repeaters, list views and
+  loaders, named after their Qt Quick counterparts.
+- **Controls**: buttons, check boxes, switches, text fields and areas,
+  sliders, spin boxes, combo boxes, menus and menu bars, dialogs, drawers,
+  tool bars, tab bars, tooltips and scroll bars, with light and dark themes.
+- **Animation**: number and color animations, sequential and parallel groups,
+  Behavior and popup/list transitions.
+- **Effects**: layers, MultiEffect, shadows, glows, gradients, opacity masks and
+  custom SkSL shader effects, rendered by Skia on OpenGL or on the CPU.
+- **International text**: HarfBuzz shaping, ICU segmentation, bidirectional
+  text and font fallback.
+- **Cross-platform**: Linux, Windows, macOS and WebAssembly, plus the Android
+  library, all built in CI.
+- **Embeddable**: drive Circle from your own event loop and render into a host's
+  OpenGL context or CPU framebuffer.
 
 ## Documentation
 
 - [User guide: setup, imperative API, DSL and components](docs/user-guide.md)
-- [Architecture: contributor contracts and implementation](docs/architecture.md)
 - [Circle for QML developers: similarities, differences and coverage](docs/qml-guide.md)
-- [Missing features and roadmap](docs/roadmap.md)
-- [Interactive API showcase in the demo](examples/demo/README.md)
+- [Platform builds: Linux, Windows, macOS and Android](docs/platform-builds.md)
 - [Integrating Circle with an external framework](docs/external-framework-integration.md)
+- [Interactive API showcase in the demo](examples/demo/README.md)
+- [Architecture: contributor contracts and implementation](docs/architecture.md)
+- [Missing features and roadmap](docs/roadmap.md)
 
-## Rendering Backend
+## Quick start
 
-This project uses **Skia** for rendering, providing:
-- High-quality anti-aliased graphics
-- Advanced gradients and effects
-- Hardware acceleration support
-- Consistent rendering across platforms
+```bash
+./scripts/build_skia.sh
+cmake --preset release
+cmake --build build/release
+build/release/examples/controls/circle-controls
+```
 
-SDL3 is used for:
-- Window creation and management
-- Event handling (keyboard, mouse, etc.)
-
-Timers and animation scheduling belong to Circle's platform-neutral runtime.
+Building Skia takes a while the first time. SDL3 and reactive-cpp are fetched
+automatically. See below for WebAssembly and installation, and
+[Platform builds](docs/platform-builds.md) for Windows, macOS and Android.
 
 ## Building and installing
 
@@ -46,6 +113,10 @@ Skia must be built first with `./scripts/build_skia.sh`. The presets point
 Circle at the resulting package automatically.
 For Windows toolchain setup and installation, see
 [Platform builds](docs/platform-builds.md#windows).
+
+Circle renders with Skia's Ganesh backend on OpenGL (WebGL 2 in the browser)
+and falls back to Skia's CPU raster backend. SDL3 provides windows and input;
+timers and animation scheduling belong to Circle's platform-neutral runtime.
 
 ### WebAssembly (Emscripten)
 
