@@ -20,6 +20,40 @@ TEST_CASE("Dialog exposes standard buttons and Qt result defaults")
     REQUIRE((*value.content_item)->width > 0);
 }
 
+TEST_CASE("Dialog implicit size follows its header, content and footer")
+{
+    dialog value;
+    value.title = "Preferences";
+    value.standard_buttons = dialog::ok | dialog::cancel;
+    auto content = *value.content_item;
+    auto form = content->add<item>();
+    form->implicit_width = 500;
+    form->implicit_height = 400;
+    const auto header = *value.header;
+    const auto footer = *value.footer;
+
+    const auto horizontal_padding = *header->x;
+    REQUIRE(*value.implicit_width == Approx(500 + 2 * horizontal_padding));
+    const auto chrome = *value.implicit_height - 400;
+    REQUIRE(chrome > *header->height + *footer->height);
+    REQUIRE(*value.width == *value.implicit_width);
+    REQUIRE(*content->height == Approx(400));
+
+    form->implicit_width = 20;
+    form->implicit_height = 10;
+    REQUIRE(*value.implicit_width ==
+            Approx(std::max(*header->implicit_width, *footer->implicit_width) +
+                   2 * horizontal_padding));
+    REQUIRE(*value.implicit_height == Approx(10 + chrome));
+
+    auto custom = make_ptr<item>();
+    custom->implicit_width = 700;
+    custom->implicit_height = 50;
+    value.content_item = item::tracking_from(custom.get());
+    REQUIRE(*value.implicit_width == Approx(700 + 2 * horizontal_padding));
+    REQUIRE(*value.implicit_height == Approx(50 + chrome));
+}
+
 TEST_CASE("Dialog standard button roles publish results and signals")
 {
     dialog value;

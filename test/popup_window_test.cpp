@@ -79,8 +79,13 @@ TEST_CASE("Popup, dialog focus and text layout checks")
     auto sized_dialog = make_ptr<dialog>();
     sized_dialog->standard_buttons = dialog::ok | dialog::cancel;
     win.content_item->add(sized_dialog);
-    require(*sized_dialog->width == 360.0f && *sized_dialog->height == 220.0f,
+    require(*sized_dialog->width == *sized_dialog->implicit_width &&
+                *sized_dialog->height == *sized_dialog->implicit_height &&
+                *sized_dialog->width >=
+                    *(*sized_dialog->footer)->implicit_width,
             "Dialog lost its implicit size after theme propagation");
+    const auto dialog_width = *sized_dialog->width;
+    const auto dialog_height = *sized_dialog->height;
     require(*sized_dialog->standard_button(dialog::ok)->y >= 0 &&
                 *sized_dialog->standard_button(dialog::ok)->y +
                         *sized_dialog->standard_button(dialog::ok)->height <=
@@ -94,16 +99,19 @@ TEST_CASE("Popup, dialog focus and text layout checks")
         "Dialog reject button extends outside its surface");
 
     sized_dialog->anchors.center_in(win.overlay);
-    require(*sized_dialog->x == 140.0f && *sized_dialog->y == 130.0f,
+    require(*sized_dialog->x == (640 - dialog_width) / 2 &&
+                *sized_dialog->y == (480 - dialog_height) / 2,
             "Dialog was not centered in the overlay before opening");
     sized_dialog->open();
     require(sized_dialog->parent == win.overlay.get(),
             "Centered dialog was not moved to the overlay");
-    require(*sized_dialog->x == 140.0f && *sized_dialog->y == 130.0f,
+    require(*sized_dialog->x == (640 - dialog_width) / 2 &&
+                *sized_dialog->y == (480 - dialog_height) / 2,
             "Dialog moved when attached to the overlay");
     win.width = 800;
     win.height = 600;
-    require(*sized_dialog->x == 220.0f && *sized_dialog->y == 190.0f,
+    require(*sized_dialog->x == (800 - dialog_width) / 2 &&
+                *sized_dialog->y == (600 - dialog_height) / 2,
             "Dialog did not remain centered after window resize");
     sized_dialog->close();
 

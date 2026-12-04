@@ -950,6 +950,9 @@ query standard_button(), and observe accepted/rejected or integer result codes.
 Its default footer is a DialogButtonBox; role signals include acceptance,
 rejection, apply, discard, help and reset. Default header/footer/content are
 dialog-owned, but custom replacements are only observed: keep an external ptr.
+Its implicit size fits the header, footer and content, as in Qt. A single child
+of the default `content_item` provides the content size; a replacement content
+item provides its own implicit size.
 DialogButtonBox is a `container`: standard buttons are owned entries ordered
 ahead of custom ones, and `add_item(existing_button)` adds an observed custom
 button whose role comes from
