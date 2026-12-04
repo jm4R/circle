@@ -313,7 +313,10 @@ void linear_layout::update_layout()
     }
 
     const unit available_main = horizontal ? *width : *height;
-    const unit available_cross = horizontal ? *height : *width;
+    // Like Qt Quick Layouts, a layout narrower than its minimum arranges its
+    // children in the minimum cross size and lets them overflow together.
+    const unit available_cross =
+        std::max(horizontal ? *height : *width, minimum_cross);
 
     unit uniform_cell{};
     if (*uniform_cell_sizes && !entries.empty())

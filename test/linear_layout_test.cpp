@@ -175,6 +175,51 @@ TEST_CASE("linear layouts apply explicit cross-axis alignment")
     REQUIRE(centered->x == Approx(20));
 }
 
+TEST_CASE("linear layouts narrower than their minimum use the minimum "
+          "cross size for every child")
+{
+    auto column = make_ptr<column_layout>();
+    column->width = 100;
+    auto filling = column->add<item>();
+    filling->implicit_height = 10;
+    filling->layout().fill_width = true;
+    auto wide = column->add<item>();
+    wide->implicit_height = 10;
+    wide->layout().preferred_width = 200;
+    auto centered = column->add<item>();
+    centered->implicit_width = 50;
+    centered->implicit_height = 10;
+    centered->layout().alignment = align_hcenter;
+    auto right = column->add<item>();
+    right->implicit_width = 50;
+    right->implicit_height = 10;
+    right->layout().alignment = align_right;
+    column->ensure_polished();
+
+    REQUIRE(filling->width == Approx(200));
+    REQUIRE(wide->width == Approx(200));
+    REQUIRE(centered->x == Approx(75));
+    REQUIRE(right->x == Approx(150));
+
+    auto row = make_ptr<row_layout>();
+    row->height = 20;
+    auto stretched = row->add<item>();
+    stretched->implicit_width = 10;
+    stretched->layout().fill_height = true;
+    auto tall = row->add<item>();
+    tall->implicit_width = 10;
+    tall->layout().minimum_height = 60;
+    tall->layout().fill_height = true;
+    auto small = row->add<item>();
+    small->implicit_width = 10;
+    small->implicit_height = 10;
+    row->ensure_polished();
+
+    REQUIRE(stretched->height == Approx(60));
+    REQUIRE(tall->height == Approx(60));
+    REQUIRE(small->y == Approx(25));
+}
+
 TEST_CASE("linear layouts support uniform cells")
 {
     auto layout = make_ptr<row_layout>();
