@@ -131,9 +131,19 @@ TEST_CASE("group box takes its implicit size from a single content child")
     content->implicit_height = 200;
     REQUIRE(*value.implicit_width == Approx(300 + 2 * padding));
     REQUIRE(*value.implicit_height > 200 + padding);
+}
 
+TEST_CASE("group box width follows narrow content and title without a floor")
+{
+    group_box value;
+    const auto padding = light_theme().horizontal_padding;
+    auto content = item::tracking_from(value.content_item.get())->add<item>();
     content->implicit_width = 10;
-    REQUIRE(*value.implicit_width == Approx(160));
+    REQUIRE(*value.implicit_width == Approx(10 + 2 * padding));
+
+    value.title = "Box";
+    REQUIRE(*value.implicit_width > 10 + 2 * padding);
+    REQUIRE(*value.implicit_width < 80);
 }
 
 TEST_CASE("group box height follows short content without a fixed floor")
