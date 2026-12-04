@@ -619,3 +619,70 @@ TEST_CASE("Explicit nested preferred and minimum widen the derived maximum "
     outer->polish_tree();
     REQUIRE(nested->width == Approx(130));
 }
+
+TEST_CASE("Explicit maximum below an explicit minimum wins",
+          "[conflicting-hints]")
+{
+    SECTION("row_layout")
+    {
+        auto layout = make_ptr<row_layout>();
+        layout->width = 400;
+        layout->height = 100;
+        layout->spacing = 0;
+        auto filling = layout->add<item>();
+        filling->implicit_width = 40;
+        filling->implicit_height = 30;
+        filling->layout().minimum_width = 80;
+        filling->layout().maximum_width = 50;
+        filling->layout().fill_width = true;
+        filling->layout().minimum_height = 40;
+        filling->layout().maximum_height = 20;
+        filling->layout().fill_height = true;
+        auto fixed = layout->add<item>();
+        fixed->implicit_width = 40;
+        fixed->implicit_height = 30;
+        fixed->layout().minimum_width = 80;
+        fixed->layout().maximum_width = 50;
+        auto clamped = layout->add<item>();
+        clamped->implicit_width = 40;
+        clamped->implicit_height = 30;
+        clamped->layout().minimum_width = 30;
+        clamped->layout().preferred_width = 20;
+        clamped->layout().maximum_width = 10;
+        clamped->layout().fill_width = true;
+        layout->polish_tree();
+        REQUIRE(layout->implicit_width == Approx(110));
+        REQUIRE(layout->implicit_height == Approx(30));
+        REQUIRE(filling->width == Approx(50));
+        REQUIRE(filling->height == Approx(20));
+        REQUIRE(fixed->width == Approx(50));
+        REQUIRE(clamped->width == Approx(10));
+    }
+    SECTION("grid_layout")
+    {
+        auto grid = make_ptr<grid_layout>();
+        grid->width = 300;
+        grid->height = 100;
+        grid->column_spacing = 0;
+        grid->row_spacing = 0;
+        grid->columns = 2;
+        auto filling = grid->add<item>();
+        filling->implicit_width = 40;
+        filling->implicit_height = 30;
+        filling->layout().minimum_width = 80;
+        filling->layout().maximum_width = 50;
+        filling->layout().fill_width = true;
+        filling->layout().minimum_height = 40;
+        filling->layout().maximum_height = 20;
+        filling->layout().fill_height = true;
+        auto other = grid->add<item>();
+        other->implicit_width = 30;
+        other->implicit_height = 30;
+        grid->polish_tree();
+        REQUIRE(grid->implicit_width == Approx(80));
+        REQUIRE(grid->implicit_height == Approx(30));
+        REQUIRE(filling->width == Approx(50));
+        REQUIRE(filling->height == Approx(20));
+        REQUIRE(filling->y == Approx(40));
+    }
+}

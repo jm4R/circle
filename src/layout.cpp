@@ -24,15 +24,19 @@ unit effective_maximum(unit explicit_maximum, unit derived_maximum,
     return std::max({derived_maximum, explicit_preferred, explicit_minimum});
 }
 
-// An explicit preferred or maximum size caps a derived minimum, so a nested
-// layout given a preferred size narrower than its content keeps that size and
-// lets the content overflow, as Qt Quick Layouts do.
+// An explicit maximum smaller than an explicit minimum wins. An explicit
+// preferred or maximum size caps a derived minimum, so a nested layout given a
+// preferred size narrower than its content keeps that size and lets the
+// content overflow, as Qt Quick Layouts do.
 unit effective_minimum(unit explicit_minimum, unit derived_minimum,
-                       unit explicit_preferred, unit effective_maximum)
+                       unit explicit_preferred, unit explicit_maximum,
+                       unit effective_maximum)
 {
     if (explicit_minimum >= 0)
     {
-        return explicit_minimum;
+        return explicit_maximum >= 0
+                   ? std::min(explicit_minimum, explicit_maximum)
+                   : explicit_minimum;
     }
     unit result = derived_minimum;
     if (explicit_preferred >= 0)
@@ -96,13 +100,15 @@ unit layout_attached::effective_bottom_margin() const
 unit layout_attached::effective_minimum_width() const
 {
     return effective_minimum(*minimum_width, derived_minimum_width_,
-                             *preferred_width, effective_maximum_width());
+                             *preferred_width, *maximum_width,
+                             effective_maximum_width());
 }
 
 unit layout_attached::effective_minimum_height() const
 {
     return effective_minimum(*minimum_height, derived_minimum_height_,
-                             *preferred_height, effective_maximum_height());
+                             *preferred_height, *maximum_height,
+                             effective_maximum_height());
 }
 
 void layout_attached::set_derived_minimum(unit width, unit height)

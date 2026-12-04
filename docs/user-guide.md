@@ -293,10 +293,11 @@ across the remaining tracks.
 Negative size hints select defaults: zero minimum and unbounded maximum for
 ordinary items, content-derived minimum/maximum for nested layouts, and implicit
 preferred size. Explicit minimum/maximum hints override the derived layout
-bounds; resetting a hint to a negative value restores them. An explicit
-preferred or maximum size also caps a derived minimum: a nested layout given a
-preferred width narrower than its content keeps that width and its children
-overflow it. A negative side margin inherits the common margin.
+bounds; resetting a hint to a negative value restores them. When an explicit
+minimum exceeds an explicit maximum, the maximum wins, and the preferred size
+is clamped between them. An explicit preferred or maximum size also caps a
+derived minimum: a nested layout given a preferred width narrower than its
+content keeps that width and its children overflow it. A negative side margin inherits the common margin.
 Row/column default to -1 (automatic placement), spans to one.
 
 ```cpp
