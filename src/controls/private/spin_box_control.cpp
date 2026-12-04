@@ -89,6 +89,11 @@ private:
     }
 };
 
+unit indicator_gap(const theme& palette)
+{
+    return std::max(unit{2}, palette.item_spacing / 2);
+}
+
 } // namespace
 
 spin_box_control::spin_box_control()
@@ -133,6 +138,8 @@ spin_box_control::spin_box_control()
         });
     }
     editor_->editing_finished.connect([this] { commit_editor(); });
+    editor_->content_width.value_changed().connect(
+        [this] { update_implicit_size(); });
     // Like QQuickSpinBox, losing focus commits even intermediate text.
     editor_->active_focus.value_changed().connect([this](bool focused) {
         if (!focused && *editable)
@@ -221,7 +228,7 @@ void spin_box_control::update_step_controls(bool can_decrease,
 void spin_box_control::relayout()
 {
     const auto palette = resolved_theme();
-    const unit gap = std::max(unit{2}, palette.item_spacing / 2);
+    const unit gap = indicator_gap(palette);
     const unit available_width = std::max(unit{0}, *width - gap * 2);
     const unit button_width = std::min(*height, available_width / 3);
     const unit editor_width =
@@ -266,7 +273,12 @@ void spin_box_control::on_event(event& ev)
 void spin_box_control::update_implicit_size()
 {
     const auto palette = resolved_theme();
-    implicit_width = 180;
+    // Like a Qt Quick SpinBox, the displayed text widens it past the
+    // background width.
+    const unit text_width = editor_ ? *editor_->content_width : unit{0};
+    implicit_width =
+        std::max(unit{180}, text_width + palette.control_height * 2 +
+                                indicator_gap(palette) * 2);
     implicit_height = palette.control_height;
 }
 

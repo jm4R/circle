@@ -6,6 +6,8 @@
 
 #include <catch2/catch.hpp>
 
+#include <algorithm>
+
 using namespace circle;
 
 TEST_CASE("spin box uses QML integer defaults")
@@ -128,6 +130,29 @@ TEST_CASE("spin box lays out full-height step buttons around its editor")
     REQUIRE(value.increase_button()->x == Approx(144.0f));
     REQUIRE(value.increase_button()->width == Approx(36.0f));
     REQUIRE(value.increase_button()->height == Approx(36.0f));
+}
+
+TEST_CASE("spin box widens its implicit width for long values like Qt")
+{
+    runtime host_runtime;
+    scene view{600, 100};
+    auto palette = light_theme();
+    palette.control_font_size = 30;
+    view.theme = palette;
+    auto value = view.content_item->add<spin_box>();
+    value->to = 2000000000;
+    const auto short_width = *value->implicit_width;
+    REQUIRE(short_width == Approx(180));
+
+    value->value = 1234567890;
+    const auto indicators = 2 * palette.control_height +
+                            2 * std::max(2.f, palette.item_spacing / 2);
+    REQUIRE(*value->implicit_width ==
+            Approx(*value->editor()->content_width + indicators));
+    REQUIRE(*value->implicit_width > short_width);
+
+    value->value = 1;
+    REQUIRE(*value->implicit_width == Approx(short_width));
 }
 
 TEMPLATE_TEST_CASE("spin box centers its value without editor padding like Qt",
