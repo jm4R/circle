@@ -159,6 +159,18 @@ window::window(unsigned w, unsigned h, window_flags initial_flags)
             request.defer();
             apply_visibility(request.value());
         });
+    minimum_width_writer_ =
+        minimum_width.intercept([this](change_request<int>& request) {
+            request.defer();
+            minimum_width_writer_.publish(std::max(0, request.value()));
+            apply_minimum_size();
+        });
+    minimum_height_writer_ =
+        minimum_height.intercept([this](change_request<int>& request) {
+            request.defer();
+            minimum_height_writer_.publish(std::max(0, request.value()));
+            apply_minimum_size();
+        });
     gfx::window_init(ctx_, w, h, native_window_flags(initial_flags));
     flags_writer_.publish(effective_window_flags(ctx_.window));
     update_title();
@@ -301,6 +313,20 @@ void window::apply_visibility(window_visibility mode)
         }
     }
     refresh_visibility();
+}
+
+void window::apply_minimum_size()
+{
+    runtime_service().require_owner_thread();
+    SDL_SetWindowMinimumSize(ctx_.window, *minimum_width, *minimum_height);
+    if (*width < *minimum_width)
+    {
+        width = unit(*minimum_width);
+    }
+    if (*height < *minimum_height)
+    {
+        height = unit(*minimum_height);
+    }
 }
 
 void window::refresh_visibility()

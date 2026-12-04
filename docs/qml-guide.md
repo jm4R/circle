@@ -264,7 +264,7 @@ strings remain English until a library localization mechanism exists.
 
 | QML type | Circle equivalent | Status and important gap |
 |---|---|---|
-| Window | `window` | **partial**: rendering, dimensions, focus, DPR, themes, `title`, `visibility` with `show`/`hide`/`show_minimized`/`show_maximized`/`show_normal`/`show_full_screen`, and `flags` (frameless, stays-on-top, does-not-accept-focus, plus the native `fixed_size`) exist. Native system-move requests and SDL draggable-region hit-tests are extensions; Wayland uses the latter, not direct `start_system_move`. Screen selection and the rest of Qt's flags remain missing. |
+| Window | `window` | **partial**: rendering, dimensions, focus, DPR, themes, `title`, `minimum_width`/`minimum_height`, `visibility` with `show`/`hide`/`show_minimized`/`show_maximized`/`show_normal`/`show_full_screen`, and `flags` (frameless, stays-on-top, does-not-accept-focus, plus the native `fixed_size`) exist. Native system-move requests and SDL draggable-region hit-tests are extensions; Wayland uses the latter, not direct `start_system_move`. Screen selection, `maximumWidth`/`maximumHeight` and the rest of Qt's flags remain missing. |
 | Screen | `window::screen` / `screen` | **partial**: observable per-window geometry, usable/virtual desktop, name, orientation and scale exist; hardware identity and physical DPI are unavailable from portable SDL3. |
 
 ### Effects and shapes

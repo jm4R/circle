@@ -63,6 +63,8 @@ public: /*properties*/
     property<std::string> title;
     property<window_flags> flags{window_flags::window};
     property<window_visibility> visibility{window_visibility::hidden};
+    property<int> minimum_width{0};
+    property<int> minimum_height{0};
 
 public:
     window(unsigned w = 600, unsigned h = 800, bool borderless = false);
@@ -104,6 +106,7 @@ private:
     class sdl_target;
     void refresh_input_panel();
     void apply_visibility(window_visibility mode);
+    void apply_minimum_size();
     void refresh_visibility();
 
     void set_vsync(bool enabled);
@@ -115,6 +118,8 @@ private:
     gfx::window_context ctx_;
     interceptor_handle<window_flags> flags_writer_;
     interceptor_handle<window_visibility> visibility_writer_;
+    interceptor_handle<int> minimum_width_writer_;
+    interceptor_handle<int> minimum_height_writer_;
     std::unique_ptr<sdl_target> target_;
     std::unique_ptr<detail::external_drop> external_drop_;
     std::unique_ptr<detail::web_accessibility> web_accessibility_;

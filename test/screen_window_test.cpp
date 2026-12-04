@@ -246,3 +246,28 @@ TEST_CASE("Window registers and removes a native system move hit test")
     }
     REQUIRE(window.snapshot());
 }
+
+TEST_CASE("Window minimum size grows a smaller window and rejects negatives")
+{
+    circle::application application;
+    circle::window view{300, 200};
+    view.title = "Circle minimum size test";
+    REQUIRE(*view.minimum_width == 0);
+    REQUIRE(*view.minimum_height == 0);
+
+    view.minimum_width = 500;
+    view.minimum_height = 250;
+    REQUIRE(*view.width == Approx(500));
+    REQUIRE(*view.height == Approx(250));
+    int native_width{}, native_height{};
+    SDL_GetWindowMinimumSize(find_native_window("Circle minimum size test"),
+                             &native_width, &native_height);
+    REQUIRE(native_width == 500);
+    REQUIRE(native_height == 250);
+
+    view.minimum_width = 400;
+    REQUIRE(*view.width == Approx(500));
+
+    view.minimum_width = -5;
+    REQUIRE(*view.minimum_width == 0);
+}

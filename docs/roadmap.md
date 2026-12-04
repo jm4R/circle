@@ -64,7 +64,8 @@ claims of complete Qt coverage.
   MouseArea has gesture payloads and drag. Popup has close policies, dim and numeric
   enter/exit transitions; Dialog has standard buttons, results, replacement parts
   and DialogButtonBox. ListView has native add_transition/displaced transitions.
-- **Window integration:** `title`, `visibility` with the Qt show/hide methods,
+- **Window integration:** `title`, `minimum_width`/`minimum_height`,
+  `visibility` with the Qt show/hide methods,
   `flags` (frameless, stays-on-top, does-not-accept-focus and the native
   `fixed_size`), native system-move requests and SDL draggable-region hit tests
   are available. Wayland

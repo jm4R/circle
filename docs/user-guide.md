@@ -1354,6 +1354,16 @@ resizing. The default `window_flags::window` is a decorated, resizable window.
 Pass the mask to the constructor to set the initial flags. After an assignment,
 the property reflects the flags reported by SDL. Backend support can vary.
 
+`window::minimum_width` and `window::minimum_height` bound interactive
+resizing. They default to 0, negative values are stored as 0, and setting one
+larger than the current size grows the window to it. The window never derives
+a minimum from its content, so give it one when a layout must not be squeezed:
+
+```cpp
+view.minimum_width = 640;
+view.minimum_height = 480;
+```
+
 For custom title bars, install a draggable-region predicate before input arrives:
 
 ```cpp
