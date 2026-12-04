@@ -230,7 +230,9 @@ void dialog_button_box::relayout()
     }
     implicit_width = *count == 0 ? 0.f : natural_width - palette.item_spacing;
     implicit_height = *count == 0 ? 0.f : palette.control_height;
-    unit right = *width;
+    // Right-aligned buttons that do not fit start at the left edge and
+    // overflow to the right.
+    unit right = std::max(*width, *implicit_width);
     for (int i = 0; i < *count; ++i)
     {
         auto entry = item_at(i);

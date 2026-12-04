@@ -1,6 +1,7 @@
 #include <catch2/catch.hpp>
 #include <circle/controls/dialog.hpp>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -116,6 +117,24 @@ TEST_CASE("DialogButtonBox is a container of standard and custom buttons")
     REQUIRE_FALSE(box->standard_button(dialog_button_box::cancel));
     REQUIRE(*box->standard_button(dialog_button_box::ok)->x >
             *box->standard_button(dialog_button_box::save)->x);
+}
+
+TEST_CASE("DialogButtonBox narrower than its buttons overflows to the right")
+{
+    auto box = make_ptr<dialog_button_box>();
+    box->standard_buttons = dialog_button_box::ok | dialog_button_box::cancel;
+    const auto natural_width = *box->implicit_width;
+    box->width = natural_width / 2;
+    auto ok = box->standard_button(dialog_button_box::ok);
+    auto cancel = box->standard_button(dialog_button_box::cancel);
+    const auto leftmost = std::min(*ok->x, *cancel->x);
+    const auto rightmost =
+        std::max(*ok->x + *ok->width, *cancel->x + *cancel->width);
+    REQUIRE(leftmost == 0);
+    REQUIRE(rightmost == Approx(natural_width));
+
+    box->width = natural_width + 100;
+    REQUIRE(std::min(*ok->x, *cancel->x) == Approx(100));
 }
 
 TEST_CASE("DialogButtonBox emits once when a custom button returns to a box")
