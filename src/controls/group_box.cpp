@@ -64,8 +64,8 @@ void group_box::update_implicit_size()
          detail::measure_text_width(*title, palette.control_font_size) +
              palette.horizontal_padding * 2,
          content_width + palette.horizontal_padding * 2});
-    implicit_height = std::max(unit{120}, content_top() + content_height +
-                                              palette.horizontal_padding);
+    implicit_height =
+        content_top() + content_height + palette.horizontal_padding;
 }
 
 void group_box::relayout()

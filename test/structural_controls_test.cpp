@@ -136,6 +136,23 @@ TEST_CASE("group box takes its implicit size from a single content child")
     REQUIRE(*value.implicit_width == Approx(160));
 }
 
+TEST_CASE("group box height follows short content without a fixed floor")
+{
+    group_box value;
+    value.title = "Box";
+    const auto palette = light_theme();
+    const auto title_height =
+        palette.small_control_height + palette.item_spacing / 2;
+    auto content = item::tracking_from(value.content_item.get())->add<item>();
+    content->implicit_height = 30;
+    REQUIRE(*value.implicit_height ==
+            Approx(title_height + 30 + palette.horizontal_padding));
+
+    value.title = "";
+    REQUIRE(*value.implicit_height ==
+            Approx(30 + 2 * palette.horizontal_padding));
+}
+
 namespace {
 tool_tip* shared_tip(scene& view)
 {
