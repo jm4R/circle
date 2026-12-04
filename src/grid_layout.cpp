@@ -15,7 +15,7 @@ constexpr int maximum_tracks = 4096;
 
 struct track
 {
-    unit minimum{}, preferred{}, maximum{unbounded}, size{};
+    unit minimum{}, preferred{}, maximum{unbounded}, size{}, position{};
     int stretch{-1};
     bool fill{}, maximum_measured{}, has_item_start{};
 };
@@ -286,33 +286,37 @@ void measure_spans(std::vector<track>& tracks,
 void distribute(std::vector<track>& tracks, unit available, unit spacing,
                 bool uniform)
 {
-    if (uniform && !tracks.empty())
-    {
-        const unit common = std::max(
-            tracks.front().minimum,
-            (available - spacing * (tracks.size() - 1)) / tracks.size());
-        for (auto& value : tracks)
-        {
-            value.size = common;
-        }
-        return;
-    }
     std::vector<detail::layout_axis_cell> cells;
     cells.reserve(tracks.size());
-    for (const auto& value : tracks)
-    {
-        cells.push_back({value.minimum, value.preferred,
-                         value.fill ? value.maximum : value.preferred, 0,
-                         value.stretch});
-    }
     const auto gaps = tracks.empty() ? unit{0} : spacing * (tracks.size() - 1);
-    detail::allocate_layout_axis(
-        cells, available - gaps,
-        std::any_of(tracks.begin(), tracks.end(),
-                    [](const auto& value) { return !value.has_item_start; }));
+    if (uniform && !tracks.empty())
+    {
+        const unit common = std::max(tracks.front().minimum,
+                                     (available - gaps) / tracks.size());
+        for (const auto& value : tracks)
+        {
+            cells.push_back({value.minimum, common, common, common, 0});
+        }
+    }
+    else
+    {
+        for (const auto& value : tracks)
+        {
+            cells.push_back({value.minimum, value.preferred,
+                             value.fill ? value.maximum : value.preferred, 0,
+                             value.stretch});
+        }
+        detail::allocate_layout_axis(
+            cells, available - gaps,
+            std::any_of(tracks.begin(), tracks.end(), [](const auto& value) {
+                return !value.has_item_start;
+            }));
+    }
+    const auto positions = detail::snap_layout_axis(cells, spacing, available);
     for (std::size_t i = 0; i < tracks.size(); ++i)
     {
         tracks[i].size = static_cast<unit>(cells[i].extent);
+        tracks[i].position = static_cast<unit>(positions[i]);
     }
 }
 
@@ -326,10 +330,12 @@ void place_axis(property<unit>& position, property<unit>& size, unit start,
     const auto available = std::max(0.f, extent - before - after);
     const auto natural = preferred < 0 ? std::max(0.f, implicit) : preferred;
     const auto value = std::clamp(fill ? available : natural, lower, upper);
-    position = start + before +
-               (end      ? available - value
-                : center ? (available - value) / 2
-                         : 0);
+    position = start +
+               static_cast<unit>(
+                   detail::snap_to_pixel(end      ? available - value
+                                         : center ? (available - value) / 2
+                                                  : 0)) +
+               before;
     size = value;
 }
 } // namespace
@@ -577,30 +583,16 @@ void grid_layout::polish()
         {
             continue;
         }
-        unit x{}, y{}, w{}, h{};
-        for (int i = 0; i < cell.column; ++i)
-        {
-            x += horizontal_tracks[i].size + hspacing;
-        }
-        for (int i = 0; i < cell.row; ++i)
-        {
-            y += vertical_tracks[i].size + vspacing;
-        }
-        for (int i = cell.column; i < cell.column + cell.columns; ++i)
-        {
-            w += horizontal_tracks[i].size;
-        }
-        for (int i = cell.row; i < cell.row + cell.rows; ++i)
-        {
-            h += vertical_tracks[i].size;
-        }
-        w += hspacing * (cell.columns - 1);
-        h += vspacing * (cell.rows - 1);
+        const auto& first_column = horizontal_tracks[cell.column];
+        const auto& last_column =
+            horizontal_tracks[cell.column + cell.columns - 1];
+        const auto& first_row = vertical_tracks[cell.row];
+        const auto& last_row = vertical_tracks[cell.row + cell.rows - 1];
+        const unit x = first_column.position;
+        const unit y = first_row.position;
+        const unit w = last_column.position + last_column.size - x;
+        const unit h = last_row.position + last_row.size - y;
         const bool rtl = layout_direction == linear_layout::right_to_left;
-        if (rtl)
-        {
-            x = *width - x - w;
-        }
         const auto& hints = cell.child->layout();
         const auto alignment = *hints.alignment;
         cell.child->anchors.clear();
@@ -609,9 +601,15 @@ void grid_layout::polish()
                    *hints.preferred_width, hints.effective_maximum_width(),
                    hints.effective_left_margin(),
                    hints.effective_right_margin(), *hints.fill_width,
-                   rtl ? !(alignment & (align_right | align_hcenter))
-                       : (alignment & align_right),
-                   alignment & align_hcenter);
+                   alignment & align_right, alignment & align_hcenter);
+        if (rtl)
+        {
+            const auto left = hints.effective_left_margin();
+            const auto outer_width =
+                left + *cell.child->width + hints.effective_right_margin();
+            cell.child->x =
+                *width - (*cell.child->x - left) - outer_width + left;
+        }
         place_axis(
             cell.child->y, cell.child->height, y, h,
             *cell.child->implicit_height, hints.effective_minimum_height(),

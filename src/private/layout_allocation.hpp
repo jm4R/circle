@@ -138,4 +138,49 @@ inline void allocate_layout_axis(std::vector<layout_axis_cell>& cells,
     cells.back().extent += remaining;
 }
 
+// Qt Quick Layouts snap cell boundaries to whole pixels: positions are rounded,
+// the last cell ends at the target size and sizes are rounded but never below
+// their minimum. Returns each cell's start; `extent` receives the snapped size.
+inline std::vector<double>
+    snap_layout_axis(std::vector<layout_axis_cell>& cells, double spacing,
+                     double target)
+{
+    std::vector<double> positions(cells.size());
+    if (cells.empty())
+    {
+        return positions;
+    }
+    double minimum = spacing * static_cast<double>(cells.size() - 1);
+    double cursor = 0;
+    for (std::size_t i = 0; i < cells.size(); ++i)
+    {
+        minimum += cells[i].minimum;
+        positions[i] = cursor;
+        cursor += cells[i].extent + spacing;
+    }
+    target = std::max(target, minimum);
+    for (std::size_t i = 0; i < cells.size(); ++i)
+    {
+        const double original = positions[i];
+        positions[i] = std::floor(original + 0.5);
+        const double delta = positions[i] - original;
+        cells[i].extent -= delta;
+        if (i > 0)
+        {
+            cells[i - 1].extent += delta;
+        }
+    }
+    cells.back().extent = target - positions.back();
+    for (auto& cell : cells)
+    {
+        cell.extent = std::max(cell.minimum, std::floor(cell.extent + 0.5));
+    }
+    return positions;
+}
+
+inline double snap_to_pixel(double value)
+{
+    return std::floor(value + 0.5);
+}
+
 } // namespace circle::detail

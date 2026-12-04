@@ -314,7 +314,10 @@ and lets bounded children align inside cells when space exceeds their maxima.
 All-zero factors use preferred-size proportions; zero factors beside positive
 ones preserve preferred size until the remaining cell allocation requires more.
 The private layout_allocation.hpp solver serves both linear layouts and grid
-tracks. A grid track takes the largest measured single-cell maximum, including
+tracks. As with Qt's snapToPixelGrid, cell starts are then rounded to whole
+pixels (the last cell ends at the layout size, sizes are rounded but never below
+their minimum) and each child's outer position inside its cell is rounded
+before RTL mirroring; child sizes are not rounded. A grid track takes the largest measured single-cell maximum, including
 unbounded hints, while placement still bounds each individual item. Explicit
 left/right alignment mirrors with RTL and keeps physical side margins.
 Grid measurement compacts empty and equivalent coverage tracks in local cell

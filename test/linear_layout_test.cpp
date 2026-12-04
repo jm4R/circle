@@ -235,9 +235,58 @@ TEST_CASE("linear layouts support uniform cells")
 
     layout->ensure_polished();
 
-    REQUIRE(first->width == Approx(47.5));
-    REQUIRE(second->width == Approx(47.5));
-    REQUIRE(second->x == Approx(52.5));
+    REQUIRE(first->width == Approx(48));
+    REQUIRE(second->width == Approx(47));
+    REQUIRE(second->x == Approx(53));
+}
+
+TEST_CASE("linear layouts snap cells and centred children to whole pixels")
+{
+    auto layout = make_ptr<row_layout>();
+    layout->width = 100.4f;
+    layout->height = 31;
+    layout->spacing = 0;
+    layout->layout_direction = row_layout::right_to_left;
+    std::vector<item_ptr> children;
+    for (int index = 0; index < 3; ++index)
+    {
+        auto child = layout->add<item>();
+        child->implicit_width = 10;
+        child->implicit_height = 10;
+        child->layout().fill_width = true;
+        children.push_back(child);
+    }
+
+    layout->ensure_polished();
+
+    // Measured with Qt Quick Layouts 6.10.
+    REQUIRE(children[0]->x == Approx(67.4));
+    REQUIRE(children[0]->width == Approx(33));
+    REQUIRE(children[0]->y == Approx(11));
+    REQUIRE(children[1]->x == Approx(33.4));
+    REQUIRE(children[1]->width == Approx(34));
+    REQUIRE(children[2]->x == Approx(0.4).margin(0.001));
+    REQUIRE(children[2]->width == Approx(33));
+}
+
+TEST_CASE("column_layout spreads surplus height in whole pixels")
+{
+    auto layout = make_ptr<column_layout>();
+    layout->width = 50;
+    layout->height = 61;
+    layout->spacing = 6;
+    auto first = layout->add<item>();
+    auto second = layout->add<item>();
+    first->implicit_width = second->implicit_width = 10;
+    first->implicit_height = 10;
+    second->implicit_height = 20;
+
+    layout->ensure_polished();
+
+    // Measured with Qt Quick Layouts 6.10: the second cell starts at 24.33,
+    // snapped to 24, and its centred child at 32.5, snapped to 33.
+    REQUIRE(first->y == Approx(4));
+    REQUIRE(second->y == Approx(33));
 }
 
 TEST_CASE("linear layouts ignore invisible children")

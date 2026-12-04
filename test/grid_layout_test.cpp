@@ -121,3 +121,29 @@ TEST_CASE("GridLayout derives its maximum from non-filling tracks")
     REQUIRE(filler->y == Approx(44));
     REQUIRE(filler->height == Approx(256));
 }
+
+TEST_CASE("GridLayout snaps tracks and centred children to whole pixels")
+{
+    auto layout = make_ptr<grid_layout>();
+    layout->width = 101;
+    layout->height = 51;
+    layout->columns = 2;
+    layout->column_spacing = 0;
+    layout->row_spacing = 0;
+    auto first = layout->add<item>();
+    auto second = layout->add<item>();
+    auto third = layout->add<item>();
+    first->implicit_width = third->implicit_width = 10;
+    second->implicit_width = 20;
+    first->implicit_height = second->implicit_height = third->implicit_height =
+        10;
+    second->layout().fill_width = true;
+
+    layout->ensure_polished();
+
+    // Measured with Qt Quick Layouts 6.10.
+    REQUIRE(first->y == Approx(8));
+    REQUIRE(second->x == Approx(10));
+    REQUIRE(second->width == Approx(91));
+    REQUIRE(third->y == Approx(34));
+}

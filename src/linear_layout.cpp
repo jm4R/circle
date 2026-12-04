@@ -316,28 +316,27 @@ void linear_layout::update_layout()
     // Like Qt Quick Layouts, a layout narrower than its minimum arranges its
     // children in the minimum cross size and lets them overflow together.
     const unit available_cross =
-        std::max(horizontal ? *height : *width, minimum_cross);
+        std::max(minimum_cross,
+                 static_cast<unit>(detail::snap_to_pixel(
+                     std::max(horizontal ? *height : *width, minimum_cross))));
 
-    unit uniform_cell{};
+    std::vector<detail::layout_axis_cell> cells;
+    cells.reserve(entries.size());
+    const auto gaps =
+        entries.empty() ? unit{0} : *spacing * (entries.size() - 1);
     if (*uniform_cell_sizes && !entries.empty())
     {
         const unit count = static_cast<unit>(entries.size());
-        uniform_cell = std::max(
-            uniform_minimum, (available_main - *spacing * (count - 1)) / count);
-        for (auto& value : entries)
+        const unit uniform_cell =
+            std::max(uniform_minimum, (available_main - gaps) / count);
+        for (std::size_t i = 0; i < entries.size(); ++i)
         {
-            const unit extent = std::max(
-                unit{0}, uniform_cell - value.main_before - value.main_after);
-            const unit maximum = value.fill_main
-                                     ? std::max(value.main_min, value.main_max)
-                                     : value.main_preferred;
-            value.main_size = std::min(extent, maximum);
+            cells.push_back(
+                {uniform_minimum, uniform_cell, uniform_cell, uniform_cell, 0});
         }
     }
     else
     {
-        std::vector<detail::layout_axis_cell> cells;
-        cells.reserve(entries.size());
         for (const auto& value : entries)
         {
             const auto margins = value.main_before + value.main_after;
@@ -350,18 +349,28 @@ void linear_layout::update_layout()
                      margins,
                  0, value.stretch == 0 ? -1 : value.stretch});
         }
-        const auto gaps =
-            entries.empty() ? unit{0} : *spacing * (entries.size() - 1);
         detail::allocate_layout_axis(cells, available_main - gaps);
-        for (std::size_t i = 0; i < entries.size(); ++i)
+    }
+    const auto cell_positions =
+        detail::snap_layout_axis(cells, *spacing, available_main);
+    for (std::size_t i = 0; i < entries.size(); ++i)
+    {
+        auto& value = entries[i];
+        value.cell_size = static_cast<unit>(cells[i].extent);
+        const unit content =
+            value.cell_size - value.main_before - value.main_after;
+        if (*uniform_cell_sizes)
         {
-            auto& value = entries[i];
-            value.cell_size = static_cast<unit>(cells[i].extent);
-            value.main_size =
-                value.fill_main ? bounded(value.cell_size - value.main_before -
-                                              value.main_after,
-                                          value.main_min, value.main_max)
-                                : value.main_preferred;
+            const unit maximum = value.fill_main
+                                     ? std::max(value.main_min, value.main_max)
+                                     : value.main_preferred;
+            value.main_size = std::min(std::max(unit{0}, content), maximum);
+        }
+        else
+        {
+            value.main_size = value.fill_main ? bounded(content, value.main_min,
+                                                        value.main_max)
+                                              : value.main_preferred;
         }
     }
 
@@ -371,18 +380,19 @@ void linear_layout::update_layout()
         const unit child_size =
             value.fill_cross ? bounded(extent, value.cross_min, value.cross_max)
                              : value.cross_preferred;
-        unit position = value.cross_before;
+        unit offset{};
         if (horizontal)
         {
             if (has_alignment(value.alignment, align_bottom))
             {
-                position = available_cross - value.cross_after - child_size;
+                offset = extent - child_size;
             }
             else if (!has_alignment(value.alignment, align_top))
             {
-                position = value.cross_before + (extent - child_size) / unit{2};
+                offset = (extent - child_size) / unit{2};
             }
-            value.child->y = position;
+            value.child->y = static_cast<unit>(detail::snap_to_pixel(offset)) +
+                             value.cross_before;
             value.child->height = child_size;
             value.child->width = size;
         }
@@ -395,91 +405,53 @@ void linear_layout::update_layout()
                  *layout_direction == right_to_left);
             if (should_align_right)
             {
-                position = available_cross - value.cross_after - child_size;
+                offset = extent - child_size;
             }
             else if (has_alignment(value.alignment, align_hcenter))
             {
-                position = value.cross_before + (extent - child_size) / unit{2};
+                offset = (extent - child_size) / unit{2};
             }
-            value.child->x = position;
+            value.child->x = static_cast<unit>(detail::snap_to_pixel(offset)) +
+                             value.cross_before;
             value.child->width = child_size;
             value.child->height = size;
         }
     };
 
-    if (*uniform_cell_sizes && !entries.empty())
+    for (std::size_t i = 0; i < entries.size(); ++i)
     {
-        unit cursor{};
-        for (auto& value : entries)
+        auto& value = entries[i];
+        value.child->anchors.clear();
+        const unit slack = value.cell_size - value.main_before -
+                           value.main_after - value.main_size;
+        unit offset{};
+        if (has_alignment(value.alignment,
+                          horizontal ? align_right : align_bottom))
         {
-            value.child->anchors.clear();
-            const unit outer =
-                value.main_before + value.main_size + value.main_after;
-            unit position = cursor;
-            const bool at_end = has_alignment(
-                value.alignment, horizontal ? align_right : align_bottom);
-            const bool centered =
-                horizontal ? has_alignment(value.alignment, align_hcenter)
-                           : !has_alignment(value.alignment, align_top);
-            if (at_end)
-            {
-                position += uniform_cell - outer;
-            }
-            else if (centered)
-            {
-                position += (uniform_cell - outer) / unit{2};
-            }
-            if (horizontal && *layout_direction == right_to_left)
-            {
-                position = available_main - position - outer;
-            }
-            if (horizontal)
-            {
-                value.child->x = position + value.main_before;
-            }
-            else
-            {
-                value.child->y = position + value.main_before;
-            }
-            place_cross(value, value.main_size);
-            cursor += uniform_cell + *spacing;
+            offset = slack;
         }
-    }
-    else
-    {
-        unit cursor{};
-        for (auto& value : entries)
+        else if (horizontal ? has_alignment(value.alignment, align_hcenter)
+                            : !has_alignment(value.alignment, align_top))
         {
-            value.child->anchors.clear();
-            const unit slack = value.cell_size - value.main_before -
-                               value.main_after - value.main_size;
-            unit position = cursor + value.main_before;
-            if (has_alignment(value.alignment,
-                              horizontal ? align_right : align_bottom))
-            {
-                position += slack;
-            }
-            else if (horizontal ? has_alignment(value.alignment, align_hcenter)
-                                : !has_alignment(value.alignment, align_top))
-            {
-                position += slack / 2;
-            }
-            if (horizontal && *layout_direction == right_to_left)
-            {
-                position = available_main - position - value.main_size +
-                           value.main_before - value.main_after;
-            }
-            if (horizontal)
-            {
-                value.child->x = position;
-            }
-            else
-            {
-                value.child->y = position;
-            }
-            place_cross(value, value.main_size);
-            cursor += value.cell_size + *spacing;
+            offset = slack / 2;
         }
+        unit position = static_cast<unit>(
+                            detail::snap_to_pixel(cell_positions[i] + offset)) +
+                        value.main_before;
+        if (horizontal && *layout_direction == right_to_left)
+        {
+            position = available_main - position - value.main_size +
+                       value.main_before - value.main_after;
+        }
+        if (horizontal)
+        {
+            value.child->x = position;
+        }
+        else
+        {
+            value.child->y = position;
+        }
+        place_cross(value, value.main_size);
     }
 }
 
