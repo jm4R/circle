@@ -141,6 +141,9 @@ void measure(std::vector<track>& tracks, std::vector<span_requirement>& spans,
     {
         minimum = maximum = preferred;
     }
+    minimum = detail::ceil_to_pixel(minimum);
+    maximum = std::max(minimum, maximum);
+    preferred = std::clamp(preferred, minimum, maximum);
     tracks[start].has_item_start = true;
     for (int index = start; index < start + span; ++index)
     {
@@ -328,7 +331,9 @@ void place_axis(property<unit>& position, property<unit>& size, unit start,
     const auto lower = std::max(0.f, minimum);
     const auto upper = maximum < 0 ? unbounded : std::max(lower, maximum);
     const auto available = std::max(0.f, extent - before - after);
-    const auto natural = preferred < 0 ? std::max(0.f, implicit) : preferred;
+    const auto natural = preferred < 0
+                             ? std::max(0.f, detail::ceil_to_pixel(implicit))
+                             : preferred;
     const auto value = std::clamp(fill ? available : natural, lower, upper);
     position = start +
                static_cast<unit>(
@@ -540,8 +545,9 @@ void grid_layout::polish()
             hints.effective_top_margin() + hints.effective_bottom_margin();
         measure(horizontal_tracks, horizontal_spans, cell.column, cell.columns,
                 std::max(0.f, hints.effective_minimum_width()) + hm,
-                (*hints.preferred_width < 0 ? *cell.child->implicit_width
-                                            : *hints.preferred_width) +
+                (*hints.preferred_width < 0
+                     ? detail::ceil_to_pixel(*cell.child->implicit_width)
+                     : *hints.preferred_width) +
                     hm,
                 hints.effective_maximum_width() < 0
                     ? -1.f
@@ -549,8 +555,9 @@ void grid_layout::polish()
                 *hints.fill_width, *hints.horizontal_stretch_factor, cell.row);
         measure(vertical_tracks, vertical_spans, cell.row, cell.rows,
                 std::max(0.f, hints.effective_minimum_height()) + vm,
-                (*hints.preferred_height < 0 ? *cell.child->implicit_height
-                                             : *hints.preferred_height) +
+                (*hints.preferred_height < 0
+                     ? detail::ceil_to_pixel(*cell.child->implicit_height)
+                     : *hints.preferred_height) +
                     vm,
                 hints.effective_maximum_height() < 0
                     ? -1.f

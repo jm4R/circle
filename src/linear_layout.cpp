@@ -3,6 +3,7 @@
 #include "private/layout_allocation.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <utility>
@@ -19,7 +20,8 @@ unit lower_hint(unit value)
 
 unit preferred_hint(unit value, unit implicit)
 {
-    return value < 0 ? std::max(unit{0}, implicit) : value;
+    return value < 0 ? std::max(unit{0}, detail::ceil_to_pixel(implicit))
+                     : value;
 }
 
 unit upper_hint(unit value)
@@ -54,6 +56,12 @@ struct linear_layout::entry
     unit cross_after{};
     unit main_size{};
     unit cell_size{};
+    unit main_cell_min{};
+    unit main_cell_preferred{};
+    unit main_cell_max{};
+    unit cross_cell_min{};
+    unit cross_cell_preferred{};
+    unit cross_cell_max{};
     int stretch{-1};
     bool fill_main{};
     bool fill_cross{};
@@ -212,43 +220,60 @@ void linear_layout::update_layout()
         entries.push_back(std::move(value));
     }
 
-    unit implicit_main{};
+    // Qt Quick Layouts round each cell's minimum up to whole pixels so that
+    // snapping never squeezes a child; the preferred and maximum follow it.
+    const auto cell_hints = [](unit minimum, unit preferred, unit maximum,
+                               unit margins) {
+        const unit lower = detail::ceil_to_pixel(minimum + margins);
+        const unit upper =
+            std::max(lower, std::min(unbounded, maximum + margins));
+        return std::array<unit, 3>{
+            lower, bounded(preferred + margins, lower, upper), upper};
+    };
+    for (auto& value : entries)
+    {
+        const auto main = cell_hints(
+            value.fill_main ? value.main_min : value.main_preferred,
+            value.main_preferred,
+            value.fill_main ? std::max(value.main_min, value.main_max)
+                            : value.main_preferred,
+            value.main_before + value.main_after);
+        value.main_cell_min = main[0];
+        value.main_cell_preferred = main[1];
+        value.main_cell_max = main[2];
+        const auto cross = cell_hints(
+            value.fill_cross ? value.cross_min : value.cross_preferred,
+            value.cross_preferred,
+            value.fill_cross ? std::max(value.cross_min, value.cross_max)
+                             : value.cross_preferred,
+            value.cross_before + value.cross_after);
+        value.cross_cell_min = cross[0];
+        value.cross_cell_preferred = cross[1];
+        value.cross_cell_max = cross[2];
+    }
+
+    const unit gaps =
+        entries.empty() ? unit{0} : *spacing * (entries.size() - 1);
+    unit implicit_main = gaps;
+    unit minimum_main = gaps;
+    unit maximum_main = entries.empty() ? unbounded : gaps;
     unit implicit_cross{};
-    unit uniform_preferred_sum{};
-    unit uniform_maximum = unbounded;
-    unit minimum_main{};
     unit minimum_cross{};
+    unit maximum_cross = entries.empty() ? unbounded : unit{0};
+    unit uniform_preferred_sum{};
     unit uniform_minimum{};
+    unit uniform_maximum = unbounded;
     for (const auto& value : entries)
     {
-        const unit margins = value.main_before + value.main_after;
-        uniform_preferred_sum += value.main_preferred + margins;
-        uniform_minimum =
-            std::max(uniform_minimum,
-                     (value.fill_main ? value.main_min : value.main_preferred) +
-                         margins);
-        uniform_maximum =
-            std::min(uniform_maximum,
-                     (value.fill_main ? std::max(value.main_min, value.main_max)
-                                      : value.main_preferred) +
-                         margins);
-        minimum_main +=
-            value.main_before + value.main_after +
-            (value.fill_main ? value.main_min : value.main_preferred);
-        minimum_cross = std::max(
-            minimum_cross,
-            value.cross_before + value.cross_after +
-                (value.fill_cross ? value.cross_min : value.cross_preferred));
-        implicit_main +=
-            value.main_before + value.main_preferred + value.main_after;
-        implicit_cross = std::max(implicit_cross, value.cross_before +
-                                                      value.cross_preferred +
-                                                      value.cross_after);
-    }
-    if (entries.size() > 1)
-    {
-        implicit_main += *spacing * static_cast<unit>(entries.size() - 1);
-        minimum_main += *spacing * static_cast<unit>(entries.size() - 1);
+        implicit_main += value.main_cell_preferred;
+        minimum_main += value.main_cell_min;
+        maximum_main = std::min(unbounded, maximum_main + value.main_cell_max);
+        implicit_cross = std::max(implicit_cross, value.cross_cell_preferred);
+        minimum_cross = std::max(minimum_cross, value.cross_cell_min);
+        maximum_cross = std::max(maximum_cross, value.cross_cell_max);
+        uniform_preferred_sum += value.main_cell_preferred;
+        uniform_minimum = std::max(uniform_minimum, value.main_cell_min);
+        uniform_maximum = std::min(uniform_maximum, value.main_cell_max);
     }
     if (*uniform_cell_sizes && !entries.empty())
     {
@@ -256,34 +281,11 @@ void linear_layout::update_layout()
         const unit count = static_cast<unit>(entries.size());
         const unit preferred = bounded(uniform_preferred_sum / count,
                                        uniform_minimum, uniform_maximum);
-        implicit_main = preferred * count + *spacing * (count - 1);
-        minimum_main = uniform_minimum * count + *spacing * (count - 1);
-    }
-
-    unit maximum_main = entries.empty() ? unbounded : implicit_main;
-    if (*uniform_cell_sizes && !entries.empty())
-    {
-        maximum_main =
-            uniform_maximum >= unbounded
-                ? unbounded
-                : uniform_maximum * static_cast<unit>(entries.size()) +
-                      *spacing * static_cast<unit>(entries.size() - 1);
-    }
-    unit maximum_cross = entries.empty() ? unbounded : unit{0};
-    for (const auto& value : entries)
-    {
-        if (value.fill_main && !*uniform_cell_sizes)
-        {
-            maximum_main =
-                value.main_max >= unbounded
-                    ? unbounded
-                    : std::min(unbounded, maximum_main + value.main_max -
-                                              value.main_preferred);
-        }
-        maximum_cross = std::max(
-            maximum_cross,
-            value.cross_before + value.cross_after +
-                (value.fill_cross ? value.cross_max : value.cross_preferred));
+        implicit_main = preferred * count + gaps;
+        minimum_main = uniform_minimum * count + gaps;
+        maximum_main = uniform_maximum >= unbounded
+                           ? unbounded
+                           : uniform_maximum * count + gaps;
     }
     const auto derived = [](unit value) {
         return value >= unbounded ? unit{-1} : value;
@@ -322,8 +324,6 @@ void linear_layout::update_layout()
 
     std::vector<detail::layout_axis_cell> cells;
     cells.reserve(entries.size());
-    const auto gaps =
-        entries.empty() ? unit{0} : *spacing * (entries.size() - 1);
     if (*uniform_cell_sizes && !entries.empty())
     {
         const unit count = static_cast<unit>(entries.size());
@@ -339,15 +339,9 @@ void linear_layout::update_layout()
     {
         for (const auto& value : entries)
         {
-            const auto margins = value.main_before + value.main_after;
-            cells.push_back(
-                {(value.fill_main ? value.main_min : value.main_preferred) +
-                     margins,
-                 value.main_preferred + margins,
-                 (value.fill_main ? std::max(value.main_min, value.main_max)
-                                  : value.main_preferred) +
-                     margins,
-                 0, value.stretch == 0 ? -1 : value.stretch});
+            cells.push_back({value.main_cell_min, value.main_cell_preferred,
+                             value.main_cell_max, 0,
+                             value.stretch == 0 ? -1 : value.stretch});
         }
         detail::allocate_layout_axis(cells, available_main - gaps);
     }

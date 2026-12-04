@@ -317,7 +317,9 @@ The private layout_allocation.hpp solver serves both linear layouts and grid
 tracks. As with Qt's snapToPixelGrid, cell starts are then rounded to whole
 pixels (the last cell ends at the layout size, sizes are rounded but never below
 their minimum) and each child's outer position inside its cell is rounded
-before RTL mirroring; child sizes are not rounded. A grid track takes the largest measured single-cell maximum, including
+before RTL mirroring. Implicit sizes used as preferred hints and each cell's
+minimum (with margins) are rounded up first, minus a 0.001 tolerance for
+single-precision noise; explicit preferred and maximum hints are not rounded. A grid track takes the largest measured single-cell maximum, including
 unbounded hints, while placement still bounds each individual item. Explicit
 left/right alignment mirrors with RTL and keeps physical side margins.
 Grid measurement compacts empty and equivalent coverage tracks in local cell

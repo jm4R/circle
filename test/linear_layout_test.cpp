@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <circle/column_layout.hpp>
 #include <circle/grid_layout.hpp>
 #include <circle/row_layout.hpp>
@@ -350,13 +351,13 @@ TEST_CASE("linear layouts follow children re-measured while arranging")
     below->implicit_height = 20;
 
     column->polish_tree();
-    REQUIRE(*note->height == Approx(*note->implicit_height));
+    REQUIRE(*note->height == Approx(std::ceil(*note->implicit_height)));
     REQUIRE(*below->y > *note->height);
     const unit wide_height = *note->height;
 
     column->width = 40;
     column->polish_tree();
-    REQUIRE(*note->height == Approx(*note->implicit_height));
+    REQUIRE(*note->height == Approx(std::ceil(*note->implicit_height)));
     REQUIRE(*note->height > wide_height);
 
     column->width = 300;
@@ -734,4 +735,34 @@ TEST_CASE("Explicit maximum below an explicit minimum wins",
         REQUIRE(filling->height == Approx(20));
         REQUIRE(filling->y == Approx(40));
     }
+}
+
+TEST_CASE("linear layouts round implicit sizes and cell minimums up")
+{
+    // Measured with Qt Quick Layouts 6.10.
+    auto layout = make_ptr<column_layout>();
+    layout->spacing = 0;
+    auto fixed = layout->add<item>();
+    fixed->implicit_width = 10.3f;
+    fixed->implicit_height = 10.3f;
+    auto filling = layout->add<item>();
+    filling->implicit_width = 10;
+    filling->implicit_height = 10.3f;
+    filling->layout().fill_height = true;
+    filling->layout().minimum_height = 5.2f;
+    auto explicit_preferred = layout->add<item>();
+    explicit_preferred->implicit_width = 3;
+    explicit_preferred->implicit_height = 3;
+    explicit_preferred->layout().preferred_height = 10.3f;
+
+    layout->ensure_polished();
+
+    REQUIRE(layout->implicit_width == Approx(11));
+    REQUIRE(layout->implicit_height == Approx(33));
+    REQUIRE(fixed->height == Approx(11));
+    REQUIRE(fixed->width == Approx(11));
+    REQUIRE(filling->y == Approx(11));
+    REQUIRE(filling->height == Approx(11));
+    REQUIRE(explicit_preferred->y == Approx(22));
+    REQUIRE(explicit_preferred->height == Approx(10.3));
 }

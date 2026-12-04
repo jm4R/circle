@@ -147,3 +147,27 @@ TEST_CASE("GridLayout snaps tracks and centred children to whole pixels")
     REQUIRE(second->width == Approx(91));
     REQUIRE(third->y == Approx(34));
 }
+
+TEST_CASE("GridLayout rounds implicit sizes and cell minimums up")
+{
+    // Measured with Qt Quick Layouts 6.10.
+    auto layout = make_ptr<grid_layout>();
+    layout->columns = 2;
+    layout->column_spacing = 0;
+    layout->row_spacing = 0;
+    auto implicit = layout->add<item>();
+    implicit->implicit_width = 10.3f;
+    implicit->implicit_height = 4.4f;
+    auto explicit_preferred = layout->add<item>();
+    explicit_preferred->implicit_height = 4;
+    explicit_preferred->layout().preferred_width = 7.6f;
+
+    layout->ensure_polished();
+
+    REQUIRE(layout->implicit_width == Approx(19));
+    REQUIRE(layout->implicit_height == Approx(5));
+    REQUIRE(implicit->width == Approx(11));
+    REQUIRE(implicit->height == Approx(5));
+    REQUIRE(explicit_preferred->x == Approx(11));
+    REQUIRE(explicit_preferred->width == Approx(7.6));
+}

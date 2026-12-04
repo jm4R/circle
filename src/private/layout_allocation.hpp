@@ -183,4 +183,11 @@ inline double snap_to_pixel(double value)
     return std::floor(value + 0.5);
 }
 
+// Qt Quick Layouts round implicit sizes and cell minimums up to whole pixels.
+// The tolerance keeps single-precision noise (17.000002) from adding a pixel.
+inline float ceil_to_pixel(float value)
+{
+    return std::ceil(value - 0.001f);
+}
+
 } // namespace circle::detail
