@@ -175,14 +175,22 @@ TEST_CASE("Nested uniform layouts publish their common minimum and maximum",
         nested = ptr<item>{uniform_layout<grid_layout>(1)};
     }
     outer->add(item::tracking_from(nested.get()));
-    nested->layout().preferred_width = 200;
     auto sibling = outer->add<item>();
-    sibling->layout().minimum_width = 20;
+    sibling->layout().minimum_width = 436;
     sibling->layout().preferred_width = 800;
     sibling->layout().fill_width = true;
     outer->polish_tree();
     REQUIRE(nested->width == Approx(384));
     REQUIRE(nested->layout().effective_maximum_width() == Approx(384));
     REQUIRE(sibling->x == Approx(404));
+    REQUIRE(*sibling->x + *sibling->width == Approx(840));
+
+    // An explicit preferred width caps the derived minimum, as in Qt Quick.
+    nested->layout().preferred_width = 200;
+    sibling->layout().minimum_width = 20;
+    outer->polish_tree();
+    REQUIRE(nested->width == Approx(200));
+    REQUIRE(nested->layout().effective_maximum_width() == Approx(384));
+    REQUIRE(sibling->x == Approx(220));
     REQUIRE(*sibling->x + *sibling->width == Approx(840));
 }

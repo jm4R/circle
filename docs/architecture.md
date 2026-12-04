@@ -328,7 +328,8 @@ Nested layouts publish derived minimum
 bounds through attached metadata, including child margins and spacing. Filling
 children contribute their minimum; fixed children contribute their preferred
 size. Linear and grid parents use those bounds during measurement and placement,
-while explicit attached minima override them. Updates coalesce through the same
+while explicit attached minima override them and explicit preferred or
+maximum sizes cap them (Qt's `boundSize(min, pref)`). Updates coalesce through the same
 child-hint notifications used for preferred sizes.
 Uniform layout cells negotiate common bounds from outer hints including margins,
 and a bounded average preferred hint. Placement keeps equal cell extents while

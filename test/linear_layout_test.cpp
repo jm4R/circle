@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <circle/column_layout.hpp>
 #include <circle/grid_layout.hpp>
 #include <circle/row_layout.hpp>
@@ -369,7 +370,8 @@ TEST_CASE("Nested linear layouts propagate minimum widths through both axes",
         second->visible = true;
     }
     outer->polish_tree();
-    REQUIRE(*group->width >= minimum - .01f);
+    // The explicit preferred width caps the derived minimum (Qt Quick).
+    REQUIRE(*group->width >= std::min<unit>(minimum, 360) - .01f);
     REQUIRE(*cards->width >= minimum - .01f);
     if (second->visible)
     {
@@ -402,9 +404,13 @@ TEST_CASE("Nested linear layouts propagate minimum heights",
     sibling->layout().preferred_height = 400;
     sibling->layout().fill_height = true;
     outer->polish_tree();
-    REQUIRE(*group->height >= 228 - .01f);
-    REQUIRE(*second->y + *second->height <= *group->height + .01f);
-    REQUIRE(*sibling->y + *sibling->height <= *outer->height + .01f);
+    // The explicit preferred height caps the derived minimum, so the group
+    // keeps 160 and its children overflow it at their minima (Qt Quick).
+    REQUIRE(group->height == Approx(160));
+    REQUIRE(second->y == Approx(128));
+    REQUIRE(second->height == Approx(100));
+    REQUIRE(sibling->y == Approx(172));
+    REQUIRE(sibling->height == Approx(188));
 }
 
 TEST_CASE("GridLayout contributes its minimum to a linear parent",
@@ -431,9 +437,13 @@ TEST_CASE("GridLayout contributes its minimum to a linear parent",
     sibling->layout().preferred_width = 600;
     sibling->layout().fill_width = true;
     outer->polish_tree();
-    REQUIRE(*grid->width >= 250 - .01f);
-    REQUIRE(*second->x + *second->width <= *grid->width + .01f);
-    REQUIRE(*sibling->x + *sibling->width <= *outer->width + .01f);
+    // The explicit preferred width caps the derived minimum of 250 (Qt Quick).
+    REQUIRE(grid->width == Approx(200));
+    REQUIRE(first->width == Approx(100));
+    REQUIRE(second->x == Approx(110));
+    REQUIRE(second->width == Approx(140));
+    REQUIRE(sibling->x == Approx(220));
+    REQUIRE(sibling->width == Approx(280));
 }
 
 TEST_CASE("GridLayout respects a nested linear layouts minimum",
@@ -460,9 +470,13 @@ TEST_CASE("GridLayout respects a nested linear layouts minimum",
     sibling->layout().preferred_width = 600;
     sibling->layout().fill_width = true;
     grid->polish_tree();
-    REQUIRE(*group->width >= 248 - .01f);
-    REQUIRE(*second->x + *second->width <= *group->width + .01f);
-    REQUIRE(*sibling->x + *sibling->width <= *grid->width + .01f);
+    // The explicit preferred width caps the derived minimum of 248 (Qt Quick).
+    REQUIRE(group->width == Approx(200));
+    REQUIRE(first->width == Approx(110));
+    REQUIRE(second->x == Approx(118));
+    REQUIRE(second->width == Approx(130));
+    REQUIRE(sibling->x == Approx(220));
+    REQUIRE(sibling->width == Approx(280));
 }
 
 TEST_CASE("GridLayout minimum includes non-filling items in a filled track",
@@ -487,6 +501,50 @@ TEST_CASE("GridLayout minimum includes non-filling items in a filled track",
     REQUIRE(*grid->width >= 80 - .01f);
     REQUIRE(*filling->width >= 80 - .01f);
     REQUIRE(*sibling->x + *sibling->width <= *outer->width + .01f);
+}
+
+TEST_CASE("Explicit nested preferred or maximum caps the derived minimum",
+          "[nested-layout-minimum]")
+{
+    auto outer = make_ptr<row_layout>();
+    outer->width = 140;
+    outer->spacing = 0;
+    auto side = outer->add<column_layout>();
+    auto wide = side->add<item>();
+    wide->implicit_width = 100;
+    wide->implicit_height = 10;
+    auto rest = outer->add<item>();
+    rest->implicit_width = 50;
+    rest->layout().fill_width = true;
+
+    SECTION("Non-filling preferred width")
+    {
+        side->layout().preferred_width = 60;
+        side->layout().fill_width = false;
+        outer->polish_tree();
+        REQUIRE(side->width == Approx(60));
+        REQUIRE(wide->width == Approx(100));
+        REQUIRE(rest->x == Approx(60));
+        REQUIRE(rest->width == Approx(80));
+    }
+    SECTION("Filling preferred width")
+    {
+        side->layout().preferred_width = 60;
+        outer->polish_tree();
+        // Qt snaps these shares to whole pixels: 76 and 64.
+        REQUIRE(side->width == Approx(76).margin(.5));
+        REQUIRE(rest->x == Approx(76).margin(.5));
+        REQUIRE(rest->width == Approx(64).margin(.5));
+    }
+    SECTION("Maximum width")
+    {
+        side->layout().maximum_width = 60;
+        outer->polish_tree();
+        REQUIRE(side->width == Approx(60));
+        REQUIRE(wide->width == Approx(100));
+        REQUIRE(rest->x == Approx(60));
+        REQUIRE(rest->width == Approx(80));
+    }
 }
 
 TEST_CASE("Explicit nested minimum overrides derived bounds and can reset",
