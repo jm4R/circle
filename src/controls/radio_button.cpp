@@ -34,8 +34,7 @@ void radio_button::update_motion()
     const auto palette = resolved_theme();
     indicator_behavior_->animation().duration =
         palette.short_animation_duration;
-    indicator_behavior_->enabled = scene() &&
-                                   palette.animations_enabled &&
+    indicator_behavior_->enabled = scene() && palette.animations_enabled &&
                                    palette.short_animation_duration > 0;
 }
 
@@ -51,10 +50,9 @@ void radio_button::update_implicit_size()
     implicit_width =
         palette.indicator_size + palette.item_spacing +
         detail::measure_text_width(label_text(), palette.control_font_size);
-    implicit_height =
-        std::max(palette.small_control_height, palette.indicator_size) +
-        detail::extra_label_lines_height(label_text(),
-                                         palette.control_font_size);
+    implicit_height = detail::label_control_height(
+        label_text(), palette.control_font_size,
+        std::max(palette.small_control_height, palette.indicator_size));
 }
 
 void radio_button::draw(gfx::context ctx)
@@ -63,7 +61,7 @@ void radio_button::draw(gfx::context ctx)
     const bool active = effectively_enabled();
     const float size = std::min<float>(*height, palette.indicator_size);
     const float y = (*height - size) * 0.5f;
-    const color fill = pressed ? palette.surface_pressed
+    const color fill = pressed   ? palette.surface_pressed
                        : hovered ? palette.surface_hovered
                                  : palette.surface;
     detail::fill_rounded_rect(ctx, 0, y, size, size, size * 0.5f, fill);
@@ -75,11 +73,9 @@ void radio_button::draw(gfx::context ctx)
     if (progress > 0)
     {
         const float dot = size * 0.48f * progress;
-        detail::fill_rounded_rect(ctx, (size - dot) * 0.5f,
-                                  y + (size - dot) * 0.5f, dot, dot,
-                                  dot * 0.5f,
-                                  active ? palette.accent
-                                         : palette.foreground_disabled);
+        detail::fill_rounded_rect(
+            ctx, (size - dot) * 0.5f, y + (size - dot) * 0.5f, dot, dot,
+            dot * 0.5f, active ? palette.accent : palette.foreground_disabled);
     }
     detail::draw_left_text(
         ctx, label_text(),

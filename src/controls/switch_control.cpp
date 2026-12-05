@@ -18,9 +18,8 @@ switch_control::switch_control()
     indicator_behavior_ =
         &behavior_on(indicator_progress_, std::move(animation));
     update_motion();
-    checked.value_changed() += [this](bool value) {
-        indicator_progress_ = value ? 1 : 0;
-    };
+    checked.value_changed() +=
+        [this](bool value) { indicator_progress_ = value ? 1 : 0; };
     redraw_on(indicator_progress_);
     update_implicit_size();
 }
@@ -30,8 +29,7 @@ void switch_control::update_motion()
     const auto palette = resolved_theme();
     indicator_behavior_->animation().duration =
         palette.medium_animation_duration;
-    indicator_behavior_->enabled = scene() &&
-                                   palette.animations_enabled &&
+    indicator_behavior_->enabled = scene() && palette.animations_enabled &&
                                    palette.medium_animation_duration > 0;
 }
 
@@ -48,10 +46,9 @@ void switch_control::update_implicit_size()
     implicit_width =
         track_width + palette.item_spacing +
         detail::measure_text_width(label_text(), palette.control_font_size);
-    implicit_height =
-        std::max(palette.small_control_height, palette.indicator_size) +
-        detail::extra_label_lines_height(label_text(),
-                                         palette.control_font_size);
+    implicit_height = detail::label_control_height(
+        label_text(), palette.control_font_size,
+        std::max(palette.small_control_height, palette.indicator_size));
 }
 
 void switch_control::draw(gfx::context ctx)

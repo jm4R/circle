@@ -75,8 +75,7 @@ void check_box::update_motion()
     const auto palette = resolved_theme();
     indicator_behavior_->animation().duration =
         palette.short_animation_duration;
-    indicator_behavior_->enabled = scene() &&
-                                   palette.animations_enabled &&
+    indicator_behavior_->enabled = scene() && palette.animations_enabled &&
                                    palette.short_animation_duration > 0;
 }
 
@@ -92,10 +91,9 @@ void check_box::update_implicit_size()
     implicit_width =
         palette.indicator_size + palette.item_spacing +
         detail::measure_text_width(label_text(), palette.control_font_size);
-    implicit_height =
-        std::max(palette.small_control_height, palette.indicator_size) +
-        detail::extra_label_lines_height(label_text(),
-                                         palette.control_font_size);
+    implicit_height = detail::label_control_height(
+        label_text(), palette.control_font_size,
+        std::max(palette.small_control_height, palette.indicator_size));
 }
 
 void check_box::draw(gfx::context ctx)

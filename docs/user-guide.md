@@ -844,6 +844,10 @@ Buttons activate on left release inside the control or Space while focused
 clicked, toggled, released, canceled and press_and_hold; toggled has no payload
 and is user-interaction-only. Observe pressed through its property's signal.
 Button adds flat/highlighted; CheckBox and Switch are checkable by default.
+A control's implicit height is the theme height (`control_height`, or
+`small_control_height` for CheckBox, RadioButton and Switch) plus any extra
+lines of a multi-line text, but at least the height of the text itself, so a
+theme font taller than that height grows the control.
 ToolButton is a Button for toolbars: like Qt's Basic style it draws a
 half-transparent background that becomes opaque while pressed.
 Button, ToolButton, MenuItem and TabButton also show `icon` (a grouped value like QML's

@@ -46,5 +46,9 @@ unit measure_text_height(const std::string& text, int pixel_size);
 // Height a label's lines after the first add, as in Qt where "\n" breaks
 // a control's text into lines.
 unit extra_label_lines_height(const std::string& text, int pixel_size);
+// A label's control height: the minimum plus the lines after the first, but
+// never less than all of the label's lines, so a larger font also grows it.
+unit label_control_height(const std::string& text, int pixel_size,
+                          unit minimum);
 
 } // namespace circle::detail

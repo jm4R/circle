@@ -4,6 +4,7 @@
 #include <circle/controls/switch_control.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
+#include <circle/text.hpp>
 
 #include <catch2/catch.hpp>
 
@@ -403,6 +404,36 @@ TEST_CASE("Control labels break lines at newlines like Qt")
     const auto one_line = *box.implicit_height;
     box.text = "One\nTwo\nThree";
     REQUIRE(*box.implicit_height > one_line + 20);
+}
+
+TEST_CASE("indicator controls grow with a label font taller than the theme "
+          "height")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto palette = light_theme();
+    palette.control_font_size = 28;
+    view.theme = palette;
+    auto box = view.content_item->add<check_box>();
+    box->text = "Check";
+    auto radio = view.content_item->add<radio_button>();
+    radio->text = "Radio";
+    auto toggle = view.content_item->add<switch_control>();
+    toggle->text = "Switch";
+
+    // Qt: max(background, content + padding, indicator + padding).
+    circle::text line;
+    line.text = "Check";
+    line.font.pixel_size = 28;
+    REQUIRE(*line.implicit_height > palette.small_control_height);
+    REQUIRE(*box->implicit_height == Approx(*line.implicit_height));
+    REQUIRE(*radio->implicit_height == Approx(*line.implicit_height));
+    REQUIRE(*toggle->implicit_height == Approx(*line.implicit_height));
+
+    palette.control_font_size = 14;
+    view.theme = palette;
+    REQUIRE(*box->implicit_height == Approx(palette.small_control_height));
+    REQUIRE(*toggle->implicit_height == Approx(palette.small_control_height));
 }
 
 TEST_CASE("held button is pressed only while the pointer is over it like Qt")

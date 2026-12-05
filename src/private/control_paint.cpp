@@ -252,4 +252,10 @@ unit extra_label_lines_height(const std::string& text, int pixel_size)
            measure_text_height({}, pixel_size);
 }
 
+unit label_control_height(const std::string& text, int pixel_size, unit minimum)
+{
+    return std::max(minimum + extra_label_lines_height(text, pixel_size),
+                    measure_text_height(text, pixel_size));
+}
+
 } // namespace circle::detail
