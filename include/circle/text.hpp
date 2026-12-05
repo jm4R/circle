@@ -72,6 +72,7 @@ public: /*properties*/
 
     const read_only_property<horizontal_alignment_t>
         effective_horizontal_alignment{effective_horizontal_alignment_};
+    const read_only_property<int> line_count{line_count_};
 
 public:
     explicit text_item();
@@ -94,6 +95,7 @@ private:
 
     property<horizontal_alignment_t> effective_horizontal_alignment_{
         align_left};
+    property<int> line_count_{1};
     bool explicit_horizontal_alignment_{false};
     bool right_to_left_{false};
     unit text_width_{};

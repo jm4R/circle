@@ -259,6 +259,37 @@ TEST_CASE("Empty Text keeps the height of one line like QML")
     REQUIRE(*empty->implicit_height == Approx(*single->implicit_height));
 }
 
+TEST_CASE("Text line_count counts visible lines and notifies changes")
+{
+    circle::runtime host;
+    circle::scene view{200, 100};
+    auto label = view.content_item->add<circle::text>();
+    label->font.pixel_size = 14;
+    REQUIRE(*label->line_count == 1);
+
+    label->text = "a\nb\nc";
+    REQUIRE(*label->line_count == 3);
+
+    int notifications = 0;
+    label->line_count.value_changed().connect([&] { ++notifications; });
+    label->text = "The quick brown fox jumps";
+    REQUIRE(*label->line_count == 1);
+    const auto line_height = *label->implicit_height;
+    label->wrap_mode = circle::text::word_wrap;
+    label->width = 50;
+    REQUIRE(*label->line_count == 5);
+    REQUIRE(*label->implicit_height == 5 * line_height);
+
+    label->text = "ab cd";
+    label->wrap_mode = circle::text::wrap_anywhere;
+    label->width = 1;
+    REQUIRE(*label->line_count == 4);
+    REQUIRE(notifications == 4);
+
+    label->text = "";
+    REQUIRE(*label->line_count == 1);
+}
+
 TEST_CASE("Text lines are ascent plus descent rounded up to whole pixels")
 {
     circle::runtime host;

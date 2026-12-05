@@ -178,6 +178,7 @@ void text_item::recalculate_size()
         text_width_ = text_height_ = {};
         implicit_width = implicit_height = {};
         layout_.reset();
+        line_count_ = 1;
         return;
     }
     // implicit_width, assigned below, feeds back into width via BIND_EQ when
@@ -198,6 +199,7 @@ void text_item::recalculate_size()
         text_width_ = text_height_ = {};
         implicit_width = implicit_height = {};
         layout_.reset();
+        line_count_ = 1;
         recalculating_ = false;
         return;
     }
@@ -273,6 +275,7 @@ void text_item::recalculate_size()
     const std::size_t visual_lines = std::max<std::size_t>(line_count, 1);
     text_height_ = static_cast<unit>(visual_lines * line_height);
 
+    line_count_ = static_cast<int>(visual_lines);
     implicit_width = natural_w;
     implicit_height = text_height_;
 
