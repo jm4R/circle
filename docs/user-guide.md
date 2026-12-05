@@ -653,7 +653,9 @@ current row scrolls it into view. `set_highlight<T>()` creates a view-owned
 highlight under the delegates that moves to the current cell over
 `highlight_move_duration` ms (or at `highlight_move_velocity` px/s when -1).
 `position_view_at_index(index, mode)` with beginning/center/end/visible/contain
-and `index_at(x, y)` work in content coordinates.
+and `index_at(x, y)` work in content coordinates. These internal moves (key
+navigation, model changes, positioning) keep a binding on `content_x`/`content_y`
+or `current_index`; it applies again when its sources change.
 
 ```cpp
 auto highlight = view->set_highlight<circle::rectangle>();

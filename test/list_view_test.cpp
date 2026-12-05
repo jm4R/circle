@@ -526,3 +526,43 @@ TEST_CASE("list_view keeps a delegate alive while its handler resets the model")
     REQUIRE_FALSE(second_row);
     REQUIRE(*view->count == 2);
 }
+
+TEST_CASE("ListView keeps position and current index bindings when it moves "
+          "itself")
+{
+    runtime host_runtime;
+    vector_model<int> model{std::vector<int>(20, 0)};
+    property<unit> source_y{0};
+    property<int> source_index{0};
+    auto view = make_ptr<list_view<int>>();
+    view->width = 100;
+    view->height = 100;
+    view->cell_size = 20;
+    view->set_delegate<item>([](item&, property<int>&, property<int>&) {});
+    view->set_model(model);
+    view->content_y = BIND_EQ(source_y);
+    view->current_index = BIND_EQ(source_index);
+    const auto follows = [&](unit y, int index) {
+        source_index = index;
+        source_y = y;
+        return *view->content_y == y && *view->current_index == index;
+    };
+
+    view->position_view_at_index(15, list_view_base::beginning);
+    REQUIRE(*view->content_y == 300);
+    REQUIRE(follows(50, 4));
+
+    source_y = 150;
+    model.reset(std::vector<int>(30, 1));
+    REQUIRE(*view->content_y == 0);
+    REQUIRE(follows(70, 6));
+
+    key_event down{key_code::down};
+    view->key_pressed(down);
+    REQUIRE(*view->current_index == 7);
+    REQUIRE(follows(30, 3));
+
+    model.insert(0, 7);
+    REQUIRE(*view->current_index == 4);
+    REQUIRE(follows(10, 1));
+}

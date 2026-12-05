@@ -85,11 +85,11 @@ void list_view_base::increment_current_index()
     }
     if (*current_index + 1 < size)
     {
-        current_index = *current_index + 1;
+        current_index.set_current_value(*current_index + 1);
     }
     else if (key_navigation_wraps)
     {
-        current_index = 0;
+        current_index.set_current_value(0);
     }
 }
 
@@ -102,11 +102,11 @@ void list_view_base::decrement_current_index()
     }
     if (*current_index > 0)
     {
-        current_index = *current_index - 1;
+        current_index.set_current_value(*current_index - 1);
     }
     else if (key_navigation_wraps)
     {
-        current_index = size - 1;
+        current_index.set_current_value(size - 1);
     }
 }
 
@@ -165,11 +165,11 @@ void list_view_base::position_view_at_index(int index, position_mode_t mode)
     target = std::clamp(target, unit{0}, std::max(unit{0}, total - viewport));
     if (vertical_view)
     {
-        content_y = target;
+        content_y.set_current_value(target);
     }
     else
     {
-        content_x = target;
+        content_x.set_current_value(target);
     }
 }
 
@@ -224,7 +224,7 @@ void list_view_base::shift_current_index(int first, int count_changed,
         index = first;
     }
     repairing_current_ = true;
-    current_index = index;
+    current_index.set_current_value(index);
     repairing_current_ = false;
 }
 
@@ -247,7 +247,7 @@ void list_view_base::refresh_current()
     if (repaired != *current_index)
     {
         repairing_current_ = true;
-        current_index = repaired;
+        current_index.set_current_value(repaired);
         repairing_current_ = false;
     }
     current_item_ = repaired >= 0 ? instance_at(repaired) : item_ptr{};
@@ -258,11 +258,11 @@ void list_view_base::reset_position()
 {
     if (is_vertical())
     {
-        content_y = 0;
+        content_y.set_current_value(0);
     }
     else
     {
-        content_x = 0;
+        content_x.set_current_value(0);
     }
     if (*current_index >= 0)
     {
