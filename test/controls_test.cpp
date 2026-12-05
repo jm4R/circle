@@ -1,12 +1,19 @@
 #include <circle/controls/button.hpp>
 #include <circle/controls/check_box.hpp>
+#include <circle/controls/combo_box.hpp>
+#include <circle/controls/group_box.hpp>
 #include <circle/controls/radio_button.hpp>
 #include <circle/controls/switch_control.hpp>
+#include <circle/render_target.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <circle/text.hpp>
 
 #include <catch2/catch.hpp>
+
+#include <algorithm>
+#include <cstdint>
+#include <utility>
 
 #include "sk_color_pixel.hpp"
 #include <include/core/SkCanvas.h>
@@ -492,4 +499,82 @@ TEST_CASE("auto-repeat buttons click repeatedly while held like Qt")
     stepper.release(5, 5);
     REQUIRE(clicks == 8);
     REQUIRE(holds == 0);
+}
+
+TEST_CASE("control labels align right-to-left text at the right like Qt")
+{
+    // Qt: the Text of a CheckBox, RadioButton, Switch and GroupBox title and
+    // the TextField of a ComboBox have no explicit alignment, so right-to-left
+    // text aligns right; the indicator stays at the left.
+    runtime host_runtime;
+    scene view{400, 360};
+    auto box = view.content_item->add<check_box>();
+    auto radio = view.content_item->add<radio_button>();
+    auto toggle = view.content_item->add<switch_control>();
+    auto group = view.content_item->add<group_box>();
+    auto combo = view.content_item->add<combo_box>();
+    const std::vector<item*> controls{box.get(), radio.get(), toggle.get(),
+                                      group.get(), combo.get()};
+    for (std::size_t index = 0; index < controls.size(); ++index)
+    {
+        controls[index]->y = static_cast<unit>(index) * 70;
+        controls[index]->width = 300;
+        controls[index]->height = 40;
+    }
+    const auto set_labels = [&](const std::string& value) {
+        box->text = value;
+        radio->text = value;
+        toggle->text = value;
+        group->title = value;
+        combo->model = std::vector<std::string>{value};
+        combo->current_index = 0;
+    };
+
+    raster_target target{400, 360};
+    // First and last columns with label ink between the indicator and the
+    // combo arrow, in the label rows of a control.
+    const auto ink = [&](const item& control, int top, int bottom) {
+        int first = -1, last = -1;
+        for (int y = int(*control.y) + top; y < int(*control.y) + bottom; ++y)
+        {
+            const auto* row =
+                static_cast<const std::uint8_t*>(target.pixels()) +
+                y * target.row_bytes();
+            const int right = &control == combo.get() ? 270 : 296;
+            for (int x = 40; x < right; ++x)
+            {
+                const auto* p = row + x * 4;
+                if (p[0] + p[1] + p[2] < 300)
+                {
+                    first = first < 0 ? x : std::min(first, x);
+                    last = std::max(last, x);
+                }
+            }
+        }
+        return std::pair<int, int>{first, last};
+    };
+    const auto label_rows = [&](const item& control) {
+        return &control == group.get() ? std::pair{2, 24} : std::pair{8, 32};
+    };
+
+    set_labels("משלוח");
+    REQUIRE(view.render(target) == render_result::rendered);
+    for (auto* control : controls)
+    {
+        const auto [top, bottom] = label_rows(*control);
+        const auto [first, last] = ink(*control, top, bottom);
+        INFO("control at y " << *control->y);
+        CHECK(first > 150);
+    }
+
+    set_labels("Shipping");
+    REQUIRE(view.render(target) == render_result::rendered);
+    for (auto* control : controls)
+    {
+        const auto [top, bottom] = label_rows(*control);
+        const auto [first, last] = ink(*control, top, bottom);
+        INFO("control at y " << *control->y);
+        CHECK(first < 100);
+        CHECK(last < 150);
+    }
 }

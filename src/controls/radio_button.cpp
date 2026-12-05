@@ -77,12 +77,13 @@ void radio_button::draw(gfx::context ctx)
             ctx, (size - dot) * 0.5f, y + (size - dot) * 0.5f, dot, dot,
             dot * 0.5f, active ? palette.accent : palette.foreground_disabled);
     }
-    detail::draw_left_text(
-        ctx, label_text(),
-        active ? palette.foreground : palette.foreground_disabled,
-        palette.control_font_size, size + palette.item_spacing, 0, *height,
-        detail::text_underline{mnemonic_range().first,
-                               mnemonic_range().second});
+    detail::draw_label_text(ctx, label_text(),
+                            active ? palette.foreground
+                                   : palette.foreground_disabled,
+                            palette.control_font_size,
+                            size + palette.item_spacing, *width, 0, *height,
+                            detail::text_underline{mnemonic_range().first,
+                                                   mnemonic_range().second});
 }
 
 void radio_button::describe_accessibility(

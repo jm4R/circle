@@ -96,9 +96,10 @@ void group_box::draw(gfx::context ctx)
                                 palette.border);
     if (!title->empty())
     {
-        detail::draw_left_text(ctx, *title, palette.foreground,
-                               palette.control_font_size,
-                               palette.horizontal_padding, 0, title_height());
+        detail::draw_label_text(
+            ctx, *title, palette.foreground, palette.control_font_size,
+            palette.horizontal_padding, *width - palette.horizontal_padding, 0,
+            title_height());
     }
 }
 

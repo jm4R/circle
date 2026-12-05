@@ -66,7 +66,8 @@ std::vector<std::pair<std::size_t, std::size_t>>
 
 void draw_text(gfx::context ctx, const std::string& value, color ink,
                int pixel_size, float x, float y, float width, float height,
-               float alignment, text_underline underline)
+               float alignment, text_underline underline,
+               bool keep_start = false)
 {
     if (!ctx.canvas || !ctx.runtime_service || value.empty())
     {
@@ -99,7 +100,9 @@ void draw_text(gfx::context ctx, const std::string& value, color ink,
         const auto [begin, end] = lines[index];
         const std::string line = value.substr(begin, end - begin);
         const auto shaped = shape_label(line, font);
-        const float left = x + (width - shaped.width) * alignment;
+        const float spare = width - shaped.width;
+        const float left =
+            x + (keep_start ? std::max(0.0f, spare) : spare) * alignment;
         const float baseline =
             layout.baseline + line_height * static_cast<float>(index);
         if (shaped.blob)
@@ -183,6 +186,19 @@ void draw_left_text(gfx::context ctx, const std::string& text, color ink,
                     int pixel_size, float x, float y, float height,
                     text_underline underline)
 {
+    draw_text(ctx, text, ink, pixel_size, x, y, 0, height, 0.0f, underline);
+}
+
+void draw_label_text(gfx::context ctx, const std::string& text, color ink,
+                     int pixel_size, float x, float right, float y,
+                     float height, text_underline underline)
+{
+    if (is_right_to_left(text))
+    {
+        draw_text(ctx, text, ink, pixel_size, x, y, right - x, height, 1.0f,
+                  underline, true);
+        return;
+    }
     draw_text(ctx, text, ink, pixel_size, x, y, 0, height, 0.0f, underline);
 }
 

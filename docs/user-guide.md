@@ -526,7 +526,12 @@ Right-to-left text (by its first strong character) aligns right while
 `horizontal_alignment` has not been assigned; `effective_horizontal_alignment`
 reports the result and `reset_horizontal_alignment()` restores the automatic
 choice. As in Qt Quick, every TextEdit paragraph follows that one alignment,
-while each paragraph keeps its own reading order.
+while each paragraph keeps its own reading order. Control labels follow the
+same rule as the unaligned Text items of the Qt Quick styles: a right-to-left
+CheckBox, RadioButton or Switch label, GroupBox title or ComboBox text ends at
+the control's right edge (before the ComboBox arrow), while the indicator stays
+at the left because Circle has no LayoutMirroring. Button and menu labels keep
+their left or centered alignment, as Qt's IconLabel does.
 
 Input methods receive a Qt-style query of the focused editor (surrounding text,
 cursor and anchor positions, hints and caret rectangle) and may replace text

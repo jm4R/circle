@@ -3,6 +3,7 @@
 #include <circle/controls/popup.hpp>
 
 #include "private/control_paint.hpp"
+#include "private/text_shaping.hpp"
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkPaint.h>
@@ -400,10 +401,21 @@ void combo_box::draw(gfx::context ctx)
             0, 0, std::max(0.0f, indicator_left - palette.item_spacing),
             *height));
     }
-    detail::draw_left_text(
-        ctx, *current_text,
-        active ? palette.foreground : palette.foreground_disabled,
-        palette.control_font_size, palette.horizontal_padding, 0, *height);
+    // Like its non-scrolling text field, right-to-left text ends before the
+    // indicator and is clipped at the start of the control when too wide.
+    const color ink = active ? palette.foreground : palette.foreground_disabled;
+    if (detail::is_right_to_left(*current_text))
+    {
+        detail::draw_right_text(
+            ctx, *current_text, ink, palette.control_font_size,
+            indicator_left - palette.item_spacing, 0, *height);
+    }
+    else
+    {
+        detail::draw_left_text(ctx, *current_text, ink,
+                               palette.control_font_size,
+                               palette.horizontal_padding, 0, *height);
+    }
     if (ctx.canvas)
     {
         ctx.canvas->restore();

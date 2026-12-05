@@ -73,12 +73,13 @@ void switch_control::draw(gfx::context ctx)
         detail::stroke_rounded_rect(ctx, 0, y, track_w, track_h, track_h * 0.5f,
                                     2, palette.focus);
     }
-    detail::draw_left_text(
-        ctx, label_text(),
-        active ? palette.foreground : palette.foreground_disabled,
-        palette.control_font_size, track_w + palette.item_spacing, 0, *height,
-        detail::text_underline{mnemonic_range().first,
-                               mnemonic_range().second});
+    detail::draw_label_text(ctx, label_text(),
+                            active ? palette.foreground
+                                   : palette.foreground_disabled,
+                            palette.control_font_size,
+                            track_w + palette.item_spacing, *width, 0, *height,
+                            detail::text_underline{mnemonic_range().first,
+                                                   mnemonic_range().second});
 }
 
 } // namespace circle

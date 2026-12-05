@@ -146,12 +146,13 @@ void check_box::draw(gfx::context ctx)
         ctx.canvas->restore();
     }
 
-    detail::draw_left_text(
-        ctx, label_text(),
-        active ? palette.foreground : palette.foreground_disabled,
-        palette.control_font_size, size + palette.item_spacing, 0, *height,
-        detail::text_underline{mnemonic_range().first,
-                               mnemonic_range().second});
+    detail::draw_label_text(ctx, label_text(),
+                            active ? palette.foreground
+                                   : palette.foreground_disabled,
+                            palette.control_font_size,
+                            size + palette.item_spacing, *width, 0, *height,
+                            detail::text_underline{mnemonic_range().first,
+                                                   mnemonic_range().second});
 }
 
 void check_box::describe_accessibility(
