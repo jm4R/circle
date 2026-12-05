@@ -383,12 +383,12 @@ void anchors::recalculate_horizontal()
 
     bool changed = false;
 
-    if (overrides_x() && item_->x.assign(calc_x()))
+    if (overrides_width() && item_->width.assign(calc_width()))
     {
         changed = true;
     }
 
-    if (overrides_width() && item_->width.assign(calc_width()))
+    if (overrides_x() && item_->x.assign(calc_x()))
     {
         changed = true;
     }
@@ -415,12 +415,12 @@ void anchors::recalculate_vertical()
 
     bool changed = false;
 
-    if (overrides_y() && item_->y.assign(calc_y()))
+    if (overrides_height() && item_->height.assign(calc_height()))
     {
         changed = true;
     }
 
-    if (overrides_height() && item_->height.assign(calc_height()))
+    if (overrides_y() && item_->y.assign(calc_y()))
     {
         changed = true;
     }
@@ -578,6 +578,14 @@ unit anchors::calc_width() const
     {
         return calc_x(right_) - calc_x(left_) - left_margin - right_margin;
     }
+    if (isset(left_) && isset(horizontal_center_))
+    {
+        return 2 * (calc_x(horizontal_center_) - calc_x(left_) - left_margin);
+    }
+    if (isset(right_) && isset(horizontal_center_))
+    {
+        return 2 * (calc_x(right_) - right_margin - calc_x(horizontal_center_));
+    }
     return item_->width;
 }
 
@@ -586,6 +594,14 @@ unit anchors::calc_height() const
     if (isset(top_) && isset(bottom_))
     {
         return calc_y(bottom_) - calc_y(top_) - top_margin - bottom_margin;
+    }
+    if (isset(top_) && isset(vertical_center_))
+    {
+        return 2 * (calc_y(vertical_center_) - calc_y(top_) - top_margin);
+    }
+    if (isset(bottom_) && isset(vertical_center_))
+    {
+        return 2 * (calc_y(bottom_) - bottom_margin - calc_y(vertical_center_));
     }
     return item_->height;
 }

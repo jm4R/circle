@@ -309,8 +309,6 @@ TEST_CASE("anchors")
             REQUIRE(it->width == 0);
         }
 
-        // other configurations are UB
-
         SECTION("dynamic change")
         {
             it->anchors.set_left(it50, anchors::left);
@@ -612,8 +610,6 @@ TEST_CASE("anchors")
             REQUIRE(it->height == 0);
         }
 
-        // other configurations are UB
-
         SECTION("dynamic change")
         {
             it->anchors.set_top(it50, anchors::top);
@@ -810,4 +806,50 @@ TEST_CASE("Anchors put center lines at whole pixel offsets")
 
     panel->width = 103;
     REQUIRE(*whole->x == 32);
+}
+
+TEST_CASE("An edge and a center anchor stretch an item to twice their distance")
+{
+    // Measured with Qt Quick 6.10.
+    auto panel = make_ptr<item>();
+    panel->width = 101;
+    panel->height = 51;
+    auto sibling = make_ptr<item>();
+    sibling->parent = panel;
+    sibling->x = 3;
+    sibling->y = 2;
+    sibling->width = 101;
+    sibling->height = 7;
+    auto from_left = make_ptr<item>();
+    from_left->parent = panel;
+    from_left->anchors.left_margin = 2;
+    from_left->anchors.set_left(panel, anchors::left);
+    from_left->anchors.set_horizontal_center(panel, anchors::horizontal_center);
+    auto from_right = make_ptr<item>();
+    from_right->parent = panel;
+    from_right->anchors.right_margin = 3;
+    from_right->anchors.set_right(panel, anchors::right);
+    from_right->anchors.set_horizontal_center(panel,
+                                              anchors::horizontal_center);
+    auto from_top = make_ptr<item>();
+    from_top->parent = panel;
+    from_top->anchors.set_top(sibling, anchors::top);
+    from_top->anchors.set_vertical_center(sibling, anchors::vertical_center);
+    auto from_bottom = make_ptr<item>();
+    from_bottom->parent = panel;
+    from_bottom->anchors.set_bottom(panel, anchors::bottom);
+    from_bottom->anchors.set_vertical_center(panel, anchors::vertical_center);
+
+    REQUIRE(*from_left->x == 2);
+    REQUIRE(*from_left->width == 98);
+    REQUIRE(*from_right->x == 4);
+    REQUIRE(*from_right->width == 94);
+    REQUIRE(*from_top->y == 2);
+    REQUIRE(*from_top->height == 8);
+    REQUIRE(*from_bottom->y == 1);
+    REQUIRE(*from_bottom->height == 50);
+
+    panel->width = 121;
+    REQUIRE(*from_right->x == 4);
+    REQUIRE(*from_right->width == 114);
 }
