@@ -219,7 +219,16 @@ void abstract_button::draw_icon_label(gfx::context ctx, rect area, color ink,
         icon_image_->draw(ctx, icon_bounds,
                           icon_color_follows_style_ ? ink : *icon.color);
     }
-    if (show_text)
+    if (show_text && align_left && display != text_under_icon)
+    {
+        // Like the label of a left-aligned IconLabel, every line starts at
+        // the left edge.
+        detail::draw_left_text(
+            ctx, label_text_, ink, palette.control_font_size, text_bounds.x,
+            text_bounds.y, text_bounds.height,
+            detail::text_underline{mnemonic_start_, mnemonic_end_});
+    }
+    else if (show_text)
     {
         detail::draw_centered_text(
             ctx, label_text_, ink, palette.control_font_size, text_bounds.x,

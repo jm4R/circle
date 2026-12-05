@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 
 #include <catch2/catch.hpp>
 
@@ -185,6 +186,42 @@ TEST_CASE("Menu item right-aligns its shortcut and reserves room for it")
     const int right_edge = 300 - static_cast<int>(palette.horizontal_padding);
     REQUIRE(rightmost <= right_edge);
     REQUIRE(rightmost >= right_edge - 3);
+}
+
+TEST_CASE("MenuItem aligns every line of a multi-line text left")
+{
+    runtime host_runtime;
+    scene view{200, 60};
+    auto entry = view.content_item->add<menu_item>();
+    entry->text = "ab\nabcdefghij";
+    entry->width = 200;
+    entry->height = *entry->implicit_height;
+    raster_target target{200, 60, 1};
+    REQUIRE(view.render(target, {render_background::transparent}) ==
+            render_result::rendered);
+    const auto first_ink = [&](int top, int bottom) {
+        for (int x = 0; x < 200; ++x)
+        {
+            for (int y = top; y < bottom; ++y)
+            {
+                const auto* pixel =
+                    static_cast<const std::uint8_t*>(target.pixels()) +
+                    y * target.row_bytes() + x * 4;
+                if (pixel[3] > 100)
+                {
+                    return x;
+                }
+            }
+        }
+        return -1;
+    };
+    const int middle = static_cast<int>(*entry->height / 2);
+    const int first_line = first_ink(0, middle);
+    const int second_line = first_ink(middle, static_cast<int>(*entry->height));
+
+    // Qt: MenuItem's IconLabel is left-aligned, so its lines are too.
+    REQUIRE(first_line >= 0);
+    REQUIRE(std::abs(first_line - second_line) <= 1);
 }
 
 TEST_CASE("MenuItem paints a font independent check indicator")
