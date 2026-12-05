@@ -426,13 +426,21 @@ void anchors::recalculate_vertical()
 anchors::target_relation anchors::classify_target(const item_ptr& it) const
 {
     if (!item_ || !it || it == item_)
+    {
         return target_relation::invalid;
+    }
     if (item_->parent == it)
+    {
         return target_relation::parent;
+    }
     if (item_->parent == it->parent)
+    {
         return target_relation::sibling;
+    }
     if (item_->accepts_external_anchor_target(*it))
+    {
         return target_relation::external_parent;
+    }
     return target_relation::invalid;
 }
 
@@ -445,8 +453,8 @@ unit anchors::calc_x(const horizontal_entry& entry) const
         return {};
     }
     entry.reported_invalid = false;
-    const auto x = relation == target_relation::sibling ? *entry.item->x
-                                                        : unit{0};
+    const auto x =
+        relation == target_relation::sibling ? *entry.item->x : unit{0};
     switch (entry.mode)
     {
     case anchors::left:
@@ -469,8 +477,8 @@ unit anchors::calc_y(const vertical_entry& entry) const
         return {};
     }
     entry.reported_invalid = false;
-    const auto y = relation == target_relation::sibling ? *entry.item->y
-                                                        : unit{0};
+    const auto y =
+        relation == target_relation::sibling ? *entry.item->y : unit{0};
     switch (entry.mode)
     {
     case anchors::top:
@@ -558,30 +566,20 @@ unit anchors::calc_y() const
 
 unit anchors::calc_width() const
 {
-    unit res{};
     if (isset(left_) && isset(right_))
     {
-        res = calc_x(right_) - calc_x(left_) - left_margin - right_margin;
+        return calc_x(right_) - calc_x(left_) - left_margin - right_margin;
     }
-    else
-    {
-        return item_->width;
-    }
-    return res > 0 ? res : 0;
+    return item_->width;
 }
 
 unit anchors::calc_height() const
 {
-    unit res{};
     if (isset(top_) && isset(bottom_))
     {
-        res = calc_y(bottom_) - calc_y(top_) - top_margin - bottom_margin;
+        return calc_y(bottom_) - calc_y(top_) - top_margin - bottom_margin;
     }
-    else
-    {
-        return item_->height;
-    }
-    return res > 0 ? res : 0;
+    return item_->height;
 }
 
 } // namespace circle

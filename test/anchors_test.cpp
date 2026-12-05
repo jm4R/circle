@@ -735,3 +735,36 @@ TEST_CASE("Explicit side margins win over margins in any order")
     REQUIRE(*child->width == 76);
     REQUIRE(*child->height == 91);
 }
+
+TEST_CASE("Anchors give an item a negative size when its margins overlap")
+{
+    // Measured with Qt Quick 6.10: anchored sizes are not clamped at zero.
+    auto panel = make_ptr<item>();
+    panel->width = 30;
+    panel->height = 20;
+    auto inset = make_ptr<item>();
+    inset->parent = panel;
+    inset->anchors.fill(panel);
+    inset->anchors.margins = 24;
+    auto below = make_ptr<item>();
+    below->parent = panel;
+    below->anchors.set_left(inset, anchors::left);
+    below->anchors.set_right(inset, anchors::right);
+    below->anchors.set_top(inset, anchors::bottom);
+
+    REQUIRE(*inset->x == 24);
+    REQUIRE(*inset->y == 24);
+    REQUIRE(*inset->width == -18);
+    REQUIRE(*inset->height == -28);
+    REQUIRE(*below->y == -4);
+    REQUIRE(*below->width == -18);
+
+    auto reference = make_ptr<item>();
+    reference->x = 50;
+    reference->width = 50;
+    auto crossed = make_ptr<item>();
+    crossed->anchors.set_left(reference, anchors::right);
+    crossed->anchors.set_right(reference, anchors::left);
+    REQUIRE(*crossed->x == 100);
+    REQUIRE(*crossed->width == -50);
+}

@@ -234,7 +234,9 @@ next->anchors.left_margin = 8;
 
 Available points are left/horizontal_center/right and top/vertical_center/bottom.
 Per-side margins refine placement. Anchors propagate
-synchronously; container repositioning is deferred.
+synchronously; container repositioning is deferred. A size derived from two
+anchors is not clamped: margins larger than the target give a negative width or
+height, and items anchored to that edge follow it.
 
 Invalid requests (a null or non-parent/non-sibling target, the item itself, or
 a third anchor on one axis) are ignored and reported through the diagnostics
