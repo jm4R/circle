@@ -640,7 +640,9 @@ StackView takes ownership on push/replace; pop returns the removed page owner.
 It retains the first page, hides non-current pages, resizes pages to its viewport
 and exposes current_item/depth/empty/busy as observable state. As in Qt, its
 implicit size is 0×0 whatever the pages or the theme, so give it a size or a
-fill hint in a layout. Replace/clear
+fill hint in a layout. It does not clip by default either: content wider or
+taller than a page, or a page sliding in during a transition, is drawn outside
+the view unless `clip` is set. Replace/clear
 destroy removed pages. Navigation from reentrant mutation callbacks is ignored.
 
 ## Input and interactions

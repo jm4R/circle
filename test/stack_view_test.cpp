@@ -19,7 +19,7 @@ TEST_CASE("stack view has QML-shaped empty defaults")
     REQUIRE_FALSE(*view.current_item);
     REQUIRE(view.depth == 0);
     REQUIRE(view.empty);
-    REQUIRE(view.clip);
+    REQUIRE_FALSE(view.clip);
     REQUIRE(view.implicit_width == Approx(0));
     REQUIRE(view.implicit_height == Approx(0));
     REQUIRE_FALSE(view.is_mouse_target());

@@ -26,7 +26,6 @@ private:
 stack_view::stack_view()
 {
     cursor = "default";
-    clip = true;
     update_implicit_size();
     busy_.value_changed() += [this](bool transitioning) {
         set_blocks_child_pointer_input(transitioning);
