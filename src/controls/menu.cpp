@@ -199,12 +199,14 @@ tracking_ptr<menu_item> menu::insert_entry(int index, entry value)
                 self->current_index = self->index_of(*row);
             }
         });
-    row->implicit_width.value_changed().connect([self]() mutable {
+    auto relayout_menu = [self]() mutable {
         if (self)
         {
             self->relayout();
         }
-    });
+    };
+    row->implicit_width.value_changed().connect(relayout_menu);
+    row->implicit_height.value_changed().connect(relayout_menu);
     if (current)
     {
         current_index = index_of(*current);
@@ -420,22 +422,21 @@ void menu::on_theme_changed()
 
 void menu::relayout()
 {
-    const auto palette = resolved_theme();
     unit widest = 120;
-    for (const auto& entry : items_)
+    // Like the ListView of a Qt Quick Menu, rows keep their implicit heights
+    // (a multi-line item is taller) and stack without gaps.
+    unit next_y{};
+    for (auto& entry : items_)
     {
-        widest = std::max(widest, *entry.row->implicit_width);
+        auto& row = *entry.row;
+        widest = std::max(widest, *row.implicit_width);
+        row.x = 0;
+        row.y = next_y;
+        row.height = *row.implicit_height;
+        next_y += *row.height;
     }
     implicit_width = widest;
-    implicit_height = count() * palette.popup_item_height;
-
-    for (int index = 0; index < count(); ++index)
-    {
-        auto& row = *items_[index].row;
-        row.x = 0;
-        row.y = static_cast<unit>(index) * palette.popup_item_height;
-        row.height = palette.popup_item_height;
-    }
+    implicit_height = next_y;
 }
 
 void menu::focus_next(int direction)

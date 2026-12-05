@@ -28,6 +28,28 @@ TEST_CASE("menu lays out items and follows their widest implicit size")
     REQUIRE(value.width >= second->implicit_width);
 }
 
+TEST_CASE("menu rows keep their implicit heights")
+{
+    runtime host_runtime;
+    menu value;
+    auto first = value.add_item("Open\nrecent file");
+    auto second = value.add_item("Save");
+    const auto one_line = light_theme().popup_item_height;
+
+    // Qt: the menu's ListView stacks items at their implicit heights.
+    REQUIRE(*first->implicit_height > one_line);
+    REQUIRE(*first->height == Approx(*first->implicit_height));
+    REQUIRE(*second->y == Approx(*first->implicit_height));
+    REQUIRE(*second->height == Approx(one_line));
+    REQUIRE(*value.implicit_height ==
+            Approx(*first->implicit_height + one_line));
+
+    first->text = "Open";
+    REQUIRE(*first->height == Approx(one_line));
+    REQUIRE(*second->y == Approx(one_line));
+    REQUIRE(*value.implicit_height == Approx(one_line * 2));
+}
+
 TEST_CASE("menu item publishes activation and closes its menu")
 {
     menu value;

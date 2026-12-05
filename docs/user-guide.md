@@ -989,6 +989,8 @@ gets the height of the tallest one (at least `control_height`), which is also
 the box's implicit height.
 
 Menu owns keyboard-navigable MenuItems; each item's triggered() activates it.
+Items keep their implicit heights (at least `popup_item_height`; a multi-line
+item is taller) and the menu's implicit height is their sum.
 As in Qt Quick, an opened menu has no current item: Down selects the first
 enabled item, and Up/Down skip disabled items without wrapping.
 
