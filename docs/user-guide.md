@@ -505,7 +505,8 @@ Each line of `text`, `text_input`, `text_edit` and of control labels (buttons,
 check boxes...) is the font's ascent plus descent rounded up to whole pixels,
 without leading, so `implicit_height` is a whole number of pixels per line (an
 empty text is one line high). The read-only `line_count` of `text` reports the
-number of laid-out lines, as Qt's `Text.lineCount`.
+number of laid-out lines, as Qt's `Text.lineCount`. A `text` whose width is
+zero or negative is laid out unwrapped whatever its `wrap_mode`, as in Qt.
 
 On native platforms Text, TextInput and TextEdit shape text with HarfBuzz:
 kerning, ligatures and complex scripts such as Arabic or Devanagari render

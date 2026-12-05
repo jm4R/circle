@@ -204,6 +204,11 @@ void text_item::recalculate_size()
         return;
     }
 
+    // A zero or negative width lays the text out unwrapped
+    // (QQuickTextPrivate::setupTextLayout wraps only at width > 0).
+    const float wrap_width = wrap_mode != no_wrap && *width > 0
+                                 ? static_cast<float>(*width)
+                                 : std::numeric_limits<float>::infinity();
     SkFont skFont(sk_ref_sp(f.typeface), f.size);
     render_font_size_ = f.size;
     if (font_size_mode != fixed_size && !value->empty())
@@ -215,13 +220,11 @@ void text_item::recalculate_size()
         const auto fits = [&](float size) {
             skFont.setSize(size);
             detail::text_layout layout;
-            layout.layout(
-                display_text_, skFont,
-                font_size_mode == horizontal_fit ? detail::text_wrap::none
-                                                 : to_text_wrap(*wrap_mode),
-                wrap_mode != no_wrap ? *width
-                                     : std::numeric_limits<float>::infinity(),
-                0);
+            layout.layout(display_text_, skFont,
+                          font_size_mode == horizontal_fit
+                              ? detail::text_wrap::none
+                              : to_text_wrap(*wrap_mode),
+                          wrap_width, 0);
             SkFontMetrics metrics;
             skFont.getMetrics(&metrics);
             const float h =
@@ -261,11 +264,8 @@ void text_item::recalculate_size()
     if (!value->empty())
     {
         layout_ = std::make_unique<detail::text_layout>();
-        const bool wrapping = wrap_mode != no_wrap;
         layout_->layout(display_text_, skFont, to_text_wrap(*wrap_mode),
-                        wrapping ? static_cast<float>(*width)
-                                 : std::numeric_limits<float>::infinity(),
-                        0);
+                        wrap_width, 0);
         line_count = layout_->line_count();
         natural_w = static_cast<unit>(layout_->natural_width());
     }

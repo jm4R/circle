@@ -290,6 +290,28 @@ TEST_CASE("Text line_count counts visible lines and notifies changes")
     REQUIRE(*label->line_count == 1);
 }
 
+TEST_CASE("Text with a zero or negative width does not wrap")
+{
+    circle::runtime host;
+    circle::scene view{200, 100};
+    auto label = view.content_item->add<circle::text>();
+    label->font.pixel_size = 14;
+    label->text = "ab cd";
+    const auto line_height = *label->implicit_height;
+    for (auto mode : {circle::text::word_wrap, circle::text::wrap_anywhere,
+                      circle::text::wrap})
+    {
+        label->wrap_mode = mode;
+        label->width = 1;
+        REQUIRE(*label->line_count > 1);
+        label->width = 0;
+        REQUIRE(*label->line_count == 1);
+        REQUIRE(*label->implicit_height == line_height);
+        label->width = -10;
+        REQUIRE(*label->line_count == 1);
+    }
+}
+
 TEST_CASE("Text lines are ascent plus descent rounded up to whole pixels")
 {
     circle::runtime host;
