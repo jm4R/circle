@@ -85,7 +85,7 @@ void draw_text(gfx::context ctx, const std::string& value, color ink,
     SkFontMetrics metrics{};
     font.getMetrics(&metrics);
     const auto lines = label_lines(value);
-    const float line_height = metrics.fDescent - metrics.fAscent;
+    const float line_height = line_height_of(metrics);
     const auto layout = center_text_vertically(
         metrics.fAscent,
         metrics.fAscent + line_height * static_cast<float>(lines.size()), y,
@@ -236,7 +236,7 @@ unit measure_text_height(const std::string& text, int pixel_size)
             auto font = make_sk_font(font_context);
             SkFontMetrics metrics{};
             font.getMetrics(&metrics);
-            return lines * (metrics.fDescent - metrics.fAscent);
+            return lines * line_height_of(metrics);
         }
     }
     return lines * static_cast<unit>(pixel_size) * 1.2f;

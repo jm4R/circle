@@ -490,9 +490,10 @@ natural size and reports a resource diagnostic once per load attempt.
 `text::text` is the content property; `value` refers to that same property.
 Display text supports alignment, wrapping, font fitting/minimum sizes, style
 colors and capitalization; elide is not implemented yet. Fit keeps an already-fitting requested font size.
-Each line of `text`, `text_input` and `text_edit` is the font's ascent plus
-descent rounded up to whole pixels, without leading, so `implicit_height` is a
-whole number of pixels per line (an empty text is one line high).
+Each line of `text`, `text_input`, `text_edit` and of control labels (buttons,
+check boxes...) is the font's ascent plus descent rounded up to whole pixels,
+without leading, so `implicit_height` is a whole number of pixels per line (an
+empty text is one line high).
 
 On native platforms Text, TextInput and TextEdit shape text with HarfBuzz:
 kerning, ligatures and complex scripts such as Arabic or Devanagari render

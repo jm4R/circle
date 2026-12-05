@@ -336,3 +336,21 @@ TEST_CASE("Text input line is ascent plus descent rounded up to whole pixels")
     REQUIRE(*input->implicit_height == line);
     REQUIRE(input->cursor_rectangle->height == line);
 }
+
+TEST_CASE("Control label lines are ascent plus descent rounded up")
+{
+    circle::runtime host;
+    circle::font descriptor;
+    descriptor.pixel_size = 14;
+    auto font = make_sk_font(descriptor);
+    REQUIRE(font);
+    SkFontMetrics metrics;
+    font->getMetrics(&metrics);
+    const float line = std::ceil(metrics.fDescent - metrics.fAscent);
+    REQUIRE(metrics.fDescent - metrics.fAscent < line);
+
+    // A Qt Quick Controls label is a Text: three lines of Noto Sans 14 px
+    // are 60 px, so a Fusion Button with them is 20 + 20 px taller.
+    REQUIRE(measure_text_height("a\nb\nc", 14) == 3 * line);
+    REQUIRE(extra_label_lines_height("a\nb\nc", 14) == 2 * line);
+}
