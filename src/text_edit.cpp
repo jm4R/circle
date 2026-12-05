@@ -153,11 +153,13 @@ void text_edit::relayout()
         sk_font->getMetrics(&metrics);
         state.line_height = detail::line_height_of(metrics);
         state.ascent = -metrics.fAscent;
-        const float wrap_width =
-            wrap_mode == no_wrap
-                ? std::numeric_limits<float>::infinity()
-                : std::max(0.0f, static_cast<float>(*width - *left_padding -
-                                                    *right_padding));
+        // As in QQuickTextEdit, a negative text width (the item narrower
+        // than its padding) lays the text out unwrapped; zero still wraps.
+        const float text_width =
+            static_cast<float>(*width - *left_padding - *right_padding);
+        const float wrap_width = wrap_mode == no_wrap || text_width < 0
+                                     ? std::numeric_limits<float>::infinity()
+                                     : text_width;
         auto display = *text;
         display.insert(state.display_cursor, *preedit_text);
         state.layout.update(std::move(display), *sk_font,

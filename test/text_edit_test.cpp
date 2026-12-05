@@ -117,6 +117,30 @@ TEST_CASE("text edit measures lines and wraps within its width")
     REQUIRE(edit.position_to_rectangle(0).y == Approx(5));
 }
 
+TEST_CASE("text edit wraps at a zero text width but not at a negative one")
+{
+    editing_fixture fixture;
+    auto& edit = *fixture.edit;
+    edit.text = "ab\ncd";
+    edit.wrap_mode = text_edit::wrap_anywhere;
+    edit.width = 0;
+    REQUIRE(edit.line_count == 4);
+    edit.width = -10;
+    REQUIRE(edit.line_count == 2);
+    REQUIRE(edit.implicit_height == Approx(*edit.content_height));
+
+    // The text width is the width minus the horizontal padding.
+    edit.left_padding = 5;
+    edit.right_padding = 5;
+    edit.width = 10;
+    REQUIRE(edit.line_count == 4);
+    edit.width = 9.5f;
+    REQUIRE(edit.line_count == 2);
+    edit.text = "abc\nd";
+    REQUIRE(edit.cursor_rectangle->y == Approx(0));
+    REQUIRE(edit.position_to_rectangle(3).x > edit.position_to_rectangle(2).x);
+}
+
 TEST_CASE("text edit inserts line breaks and tabs from the keyboard")
 {
     int finished = 0;
