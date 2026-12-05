@@ -18,6 +18,9 @@ public: /*properties*/
     property<unit> top_margin;
     property<unit> bottom_margin;
     property<unit> margins;
+    // Rounds half of this item's width and height, so its center line and
+    // anything centered on it land on whole pixels.
+    property<bool> align_when_centered{true};
 
 public:
     enum horizontal_mode

@@ -853,3 +853,37 @@ TEST_CASE("An edge and a center anchor stretch an item to twice their distance")
     REQUIRE(*from_right->x == 4);
     REQUIRE(*from_right->width == 114);
 }
+
+TEST_CASE("align_when_centered off keeps the exact half size")
+{
+    // Measured with Qt Quick 6.10 (anchors.alignWhenCentered).
+    auto panel = make_ptr<item>();
+    panel->width = 101;
+    panel->height = 51;
+    auto centered = make_ptr<item>();
+    centered->parent = panel;
+    centered->width = 7;
+    centered->height = 3;
+    centered->anchors.align_when_centered = false;
+    centered->anchors.center_in(panel);
+    auto sibling = make_ptr<item>();
+    sibling->parent = panel;
+    sibling->x = 3;
+    sibling->width = 101;
+    auto beside = make_ptr<item>();
+    beside->parent = panel;
+    beside->anchors.set_left(sibling, anchors::horizontal_center);
+
+    REQUIRE(*centered->x == 47.5f);
+    REQUIRE(*centered->y == 24.5f);
+    REQUIRE(*beside->x == 54);
+
+    // As in Qt, items anchored to the sibling follow on its next change.
+    sibling->anchors.align_when_centered = false;
+    REQUIRE(*beside->x == 54);
+    sibling->width = 103;
+    REQUIRE(*beside->x == 54.5f);
+    centered->anchors.align_when_centered = true;
+    REQUIRE(*centered->x == 47);
+    REQUIRE(*centered->y == 24);
+}

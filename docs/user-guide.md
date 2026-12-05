@@ -236,6 +236,8 @@ next->anchors.left_margin = 8;
 Available points are left/horizontal_center/right and top/vertical_center/bottom.
 Center lines sit at a whole-pixel offset: half of the width or height is
 rounded, so a centered item lands on whole pixels even in an odd-sized parent.
+Set `anchors.align_when_centered = false` on an item to keep its exact half
+size.
 Per-side margins refine placement. Anchors propagate
 synchronously; container repositioning is deferred. A size derived from two
 anchors is not clamped: margins larger than the target give a negative width or

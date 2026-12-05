@@ -34,11 +34,10 @@ void report_anchor_error(const char* message)
     report_diagnostic({diagnostic_category::anchors, message});
 }
 
-// QQuickAnchors puts the center line of an item at a whole pixel offset, so
-// centered content does not land between pixels.
-unit center_offset(unit extent)
+unit center_offset(const item& target, unit extent)
 {
-    return std::round(extent / 2);
+    return *target.anchors.align_when_centered ? std::round(extent / 2)
+                                               : extent / 2;
 }
 
 } // namespace
@@ -109,6 +108,10 @@ anchors::anchors(item_ptr parent) : item_{std::move(parent)}
     right_margin.value_changed().connect([this] {
         explicit_right_margin_ |= !propagating_margins_;
         recalculate_horizontal();
+    });
+    align_when_centered.value_changed().connect([this] {
+        recalculate_horizontal();
+        recalculate_vertical();
     });
     item_->x.value_changed().connect([this] {
         if (overrides_x())
@@ -468,7 +471,7 @@ unit anchors::calc_x(const horizontal_entry& entry) const
     case anchors::left:
         return x;
     case anchors::horizontal_center:
-        return x + center_offset(entry.item->width);
+        return x + center_offset(*entry.item, entry.item->width);
     case anchors::right:
         return x + entry.item->width;
     }
@@ -492,7 +495,7 @@ unit anchors::calc_y(const vertical_entry& entry) const
     case anchors::top:
         return y;
     case anchors::vertical_center:
-        return y + center_offset(entry.item->height);
+        return y + center_offset(*entry.item, entry.item->height);
     case anchors::bottom:
         return y + entry.item->height;
     }
@@ -544,7 +547,7 @@ unit anchors::calc_x() const
     }
     else if (isset(horizontal_center_))
     {
-        return calc_x(horizontal_center_) - center_offset(item_->width);
+        return calc_x(horizontal_center_) - center_offset(*item_, item_->width);
     }
     else
     {
@@ -564,7 +567,7 @@ unit anchors::calc_y() const
     }
     else if (isset(vertical_center_))
     {
-        return calc_y(vertical_center_) - center_offset(item_->height);
+        return calc_y(vertical_center_) - center_offset(*item_, item_->height);
     }
     else
     {
