@@ -1275,7 +1275,8 @@ StackView runs `push_enter`/`push_exit`, `pop_enter`/`pop_exit` and
 `replace_enter`/`replace_exit`; the outgoing page stays visible (a popped page
 stays attached even though `pop()` already returned it) until its exit
 finishes, `busy` is true meanwhile, and a new operation finishes running
-transitions first. Row, Column, Grid and Flow run `populate_transition` for the
+transitions first. Pages on the stack follow the view size; a popped or
+replaced page keeps its size while it exits. Row, Column, Grid and Flow run `populate_transition` for the
 children present at their first positioning, `add_transition` for later
 children and `move_transition` from the previous position of children that
 moved:

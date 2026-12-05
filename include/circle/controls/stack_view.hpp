@@ -80,6 +80,8 @@ private:
     };
 
     void attach_page(item_ptr page);
+    // As in Qt, a page that left the stack keeps its size during its exit.
+    void stop_following_size(item_ptr page);
     void release_page(item_ptr page);
     void publish_state();
     void activate_top(bool take_focus, const item_ptr& outgoing = {});

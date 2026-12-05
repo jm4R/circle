@@ -250,6 +250,47 @@ TEST_CASE("stack view runs push, pop and replace transitions")
     REQUIRE_FALSE(*stack->busy);
 }
 
+TEST_CASE("stack view stops resizing a page once it leaves the stack")
+{
+    runtime host;
+    scene view{200, 100};
+    auto stack = view.content_item->add<stack_view>();
+    stack->width = 200;
+    stack->height = 100;
+    auto exit = make_ptr<transition>();
+    exit->animate(&item::x, 0, 200, 100);
+    stack->pop_exit = exit;
+    stack->replace_exit = exit;
+    auto first = stack->push<rectangle>();
+    auto second = stack->push<rectangle>();
+
+    // As in QQuickStackView::geometryChange, only pages still on the stack
+    // follow the view size; an exiting page keeps its size.
+    auto popped = stack->pop();
+    REQUIRE(*stack->busy);
+    stack->width = 120;
+    stack->height = 80;
+    REQUIRE(*first->width == Approx(120));
+    REQUIRE(*first->height == Approx(80));
+    REQUIRE(*popped->width == Approx(200));
+    REQUIRE(*popped->height == Approx(100));
+    host.advance(std::chrono::milliseconds{100});
+    REQUIRE_FALSE(*stack->busy);
+
+    item_ptr replaced{first};
+    stack->replace(make_ptr<rectangle>());
+    stack->width = 160;
+    REQUIRE(*stack->current_item->get()->width == Approx(160));
+    REQUIRE(*replaced->width == Approx(120));
+    host.advance(std::chrono::milliseconds{100});
+
+    // A page pushed again follows the view.
+    stack->push(std::move(popped));
+    REQUIRE(*second->width == Approx(160));
+    stack->width = 140;
+    REQUIRE(*second->width == Approx(140));
+}
+
 TEST_CASE("stack view completes exit after a popped target is destroyed",
           "[stack-view][lifetime]")
 {

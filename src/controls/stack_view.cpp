@@ -175,6 +175,7 @@ ptr<circle::item> stack_view::pop()
     item_ptr outgoing{pages_.back()};
     const bool take_focus = outgoing->focus;
     outgoing->focus = false;
+    stop_following_size(outgoing);
 
     auto result = std::move(pages_.back());
     pages_.pop_back();
@@ -202,6 +203,7 @@ item_ptr stack_view::replace(ptr<circle::item> page)
     {
         take_focus = pages_.back()->focus;
         pages_.back()->focus = false;
+        stop_following_size(item_ptr{pages_.back()});
         replaced = std::move(pages_.back());
         pages_.pop_back();
     }
@@ -259,10 +261,15 @@ void stack_view::attach_page(item_ptr page)
     page->height = BIND_EQ(height);
 }
 
-void stack_view::release_page(item_ptr page)
+void stack_view::stop_following_size(item_ptr page)
 {
     page->width.detach();
     page->height.detach();
+}
+
+void stack_view::release_page(item_ptr page)
+{
+    stop_following_size(page);
     detach_child(page);
 }
 
