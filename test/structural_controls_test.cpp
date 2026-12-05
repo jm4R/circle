@@ -473,3 +473,23 @@ TEST_CASE("Attached ToolTip switches owners during its exit transition")
     REQUIRE(next.visible);
     REQUIRE(tip->text == "Next");
 }
+
+TEST_CASE("ToolTip grows with the lines of its text")
+{
+    // Qt measures the implicit size of the tool tip's Text: its widest line
+    // and every line of its height, plus the padding.
+    circle::runtime host_runtime;
+    circle::scene view{800, 600};
+    auto tip = view.content_item->add<circle::tool_tip>();
+    tip->text = "B paints with the foreground color";
+    const auto widest_line = *tip->implicit_width;
+    const auto one_line = *tip->implicit_height;
+    tip->text = "Brush\nB paints with the foreground color";
+    const auto two_lines = *tip->implicit_height;
+    tip->text = "Brush\nB paints with the foreground color\nShift+drag";
+    const auto three_lines = *tip->implicit_height;
+
+    REQUIRE(*tip->implicit_width == widest_line);
+    REQUIRE(two_lines > one_line);
+    REQUIRE(three_lines - two_lines == Approx(two_lines - one_line));
+}

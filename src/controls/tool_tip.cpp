@@ -380,16 +380,18 @@ void tool_tip::update_implicit_size()
     implicit_width = std::max(
         unit{32}, detail::measure_text_width(*text, palette.control_font_size) +
                       palette.horizontal_padding * 2);
-    implicit_height = palette.small_control_height + 4;
+    implicit_height = detail::label_control_height(
+        *text, palette.control_font_size, palette.small_control_height + 4);
 }
 
 void tool_tip::draw(gfx::context ctx)
 {
     popup::draw(ctx);
     const auto palette = resolved_theme();
-    detail::draw_centered_text(ctx, *text, palette.foreground,
-                               palette.control_font_size, 0, 0, *width,
-                               *height);
+    detail::draw_label_text(ctx, *text, palette.foreground,
+                            palette.control_font_size,
+                            palette.horizontal_padding,
+                            *width - palette.horizontal_padding, 0, *height);
 }
 
 void tool_tip::describe_accessibility(accessible_description& description) const

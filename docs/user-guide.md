@@ -1044,7 +1044,9 @@ when cascading. Selecting a command or calling `dismiss()` closes the menu
 hierarchy. `close()` closes the current menu and its descendants.
 
 ToolTip supports text/delay/timeout/visible and show/hide, with delay 0 and timeout
--1 defaults. `item::attached<tool_tip_attached>()` uses one shared popup per scene;
+-1 defaults. Its implicit size fits the text: the widest line and every
+line of a multi-line text, which starts at the left padding like Qt's
+left-aligned tool tip text. `item::attached<tool_tip_attached>()` uses one shared popup per scene;
 owner redraws and text updates do not restart its delay or timeout. Attached
 `visible` reflects the popup's actual visibility, including the delay, without
 removing a visibility binding when it times out. `show()` uses the configured
