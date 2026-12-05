@@ -140,6 +140,8 @@ spin_box_control::spin_box_control()
     editor_->editing_finished.connect([this] { commit_editor(); });
     editor_->content_width.value_changed().connect(
         [this] { update_implicit_size(); });
+    editor_->implicit_height.value_changed().connect(
+        [this] { update_implicit_size(); });
     // Like QQuickSpinBox, losing focus commits even intermediate text.
     editor_->active_focus.value_changed().connect([this](bool focused) {
         if (!focused && *editable)
@@ -276,10 +278,13 @@ void spin_box_control::update_implicit_size()
     // Like a Qt Quick SpinBox, the displayed text widens it past the
     // background width.
     const unit text_width = editor_ ? *editor_->content_width : unit{0};
-    implicit_width =
-        std::max(unit{180}, text_width + palette.control_height * 2 +
-                                indicator_gap(palette) * 2);
-    implicit_height = palette.control_height;
+    // Like the content height in a Qt Quick SpinBox, a taller editor font
+    // raises it; the square indicators widen with it.
+    const unit content_height = std::max(
+        palette.control_height, editor_ ? *editor_->implicit_height : unit{0});
+    implicit_width = std::max(unit{180}, text_width + content_height * 2 +
+                                             indicator_gap(palette) * 2);
+    implicit_height = content_height;
 }
 
 void spin_box_control::on_theme_changed()

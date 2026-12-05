@@ -936,7 +936,8 @@ bar->add_menu("&Help")->add_item("About");
 Slider and ProgressBar support from/to/value, including reversed ranges.
 Slider has step_size and user-only moved. ProgressBar supports determinate and
 animated indeterminate display and read-only position/visual_position.
-SpinBox is integer; DoubleSpinBox is a native floating-point extension.
+SpinBox is integer; DoubleSpinBox is a native floating-point extension. Both
+are at least as tall as their editor, so a larger theme font raises them.
 ComboBox uses a string-vector model and emits activated(index) on user selection.
 
 Popup moves into the scene overlay, avoiding clipped content ancestors. Modal

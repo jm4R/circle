@@ -145,7 +145,7 @@ TEST_CASE("spin box widens its implicit width for long values like Qt")
     REQUIRE(short_width == Approx(180));
 
     value->value = 1234567890;
-    const auto indicators = 2 * palette.control_height +
+    const auto indicators = 2 * *value->implicit_height +
                             2 * std::max(2.f, palette.item_spacing / 2);
     REQUIRE(*value->implicit_width ==
             Approx(*value->editor()->content_width + indicators));
@@ -153,6 +153,27 @@ TEST_CASE("spin box widens its implicit width for long values like Qt")
 
     value->value = 1;
     REQUIRE(*value->implicit_width == Approx(short_width));
+}
+
+TEMPLATE_TEST_CASE("spin box grows with an editor font taller than the "
+                   "theme height",
+                   "", spin_box, double_spin_box)
+{
+    runtime host_runtime;
+    scene view{600, 100};
+    auto palette = light_theme();
+    palette.control_font_size = 30;
+    view.theme = palette;
+    auto value = view.content_item->add<TestType>();
+    const auto editor = value->editor();
+
+    // Qt: max(background, content + padding, indicators).
+    REQUIRE(*editor->implicit_height > palette.control_height);
+    REQUIRE(*value->implicit_height == Approx(*editor->implicit_height));
+
+    palette.control_font_size = 14;
+    view.theme = palette;
+    REQUIRE(*value->implicit_height == Approx(palette.control_height));
 }
 
 TEMPLATE_TEST_CASE("spin box centers its value without editor padding like Qt",
