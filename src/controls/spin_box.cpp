@@ -62,7 +62,7 @@ void spin_box::set_value(long long candidate, bool user_initiated,
         return;
     }
     updating_ = true;
-    value = static_cast<int>(candidate);
+    value.set_current_value(static_cast<int>(candidate));
     updating_ = false;
     if (user_initiated)
     {
@@ -82,7 +82,7 @@ void spin_box::normalize_value()
     if (normalized != *value)
     {
         updating_ = true;
-        value = normalized;
+        value.set_current_value(normalized);
         updating_ = false;
     }
 }

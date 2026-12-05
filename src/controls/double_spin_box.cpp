@@ -65,7 +65,7 @@ void double_spin_box::set_value(double candidate, bool user_initiated)
         return;
     }
     updating_ = true;
-    value = candidate;
+    value.set_current_value(candidate);
     updating_ = false;
     if (user_initiated)
     {
@@ -88,7 +88,7 @@ void double_spin_box::normalize_value()
     if (normalized != *value)
     {
         updating_ = true;
-        value = normalized;
+        value.set_current_value(normalized);
         updating_ = false;
     }
 }

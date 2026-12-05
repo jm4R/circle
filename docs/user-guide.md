@@ -977,6 +977,8 @@ and increase()/decrease() change `value` without removing a binding on it; the
 binding applies again when its sources change.
 SpinBox is integer; DoubleSpinBox is a native floating-point extension. Both
 are at least as tall as their editor, so a larger theme font raises them.
+Like Slider, both keep a binding on `value` when they clamp it to the range or
+step it (keys, buttons, wheel, increase()/decrease(), a committed edit).
 ComboBox uses a string-vector model and emits activated(index) on user selection.
 
 Popup moves into the scene overlay, avoiding clipped content ancestors. Modal

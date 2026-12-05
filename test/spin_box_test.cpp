@@ -7,6 +7,7 @@
 #include <catch2/catch.hpp>
 
 #include <algorithm>
+#include <type_traits>
 
 using namespace circle;
 
@@ -416,4 +417,44 @@ TEST_CASE("editable spin box validates and commits typed text like Qt")
     view.send_key_event(enter);
     REQUIRE(*value->value == 100);
     REQUIRE(*editor->text == "100");
+}
+
+TEMPLATE_TEST_CASE("spin box keeps a value binding when it clamps or steps",
+                   "[spin-box]", spin_box, double_spin_box)
+{
+    runtime host_runtime;
+    scene view{300, 100};
+    property<int> source{80};
+    auto value = view.content_item->add<TestType>();
+    value->width = 180;
+    value->from = 0;
+    value->to = 50;
+    using value_type = std::remove_cvref_t<decltype(*value->value)>;
+    value->value = BIND((source, number), static_cast<value_type>(number));
+    REQUIRE(*value->value == 50);
+    source = 10;
+    REQUIRE(*value->value == 10);
+
+    // Like QQuickSpinBox::setTo, a narrower range clamps the current value
+    // only; widening it again does not restore the source.
+    source = 30;
+    value->to = 5;
+    REQUIRE(*value->value == 5);
+    value->to = 50;
+    REQUIRE(*value->value == 5);
+    source = 20;
+    REQUIRE(*value->value == 20);
+
+    value->editor()->force_active_focus();
+    key_event up;
+    up.key = key_code::up;
+    view.send_key_event(up);
+    REQUIRE(*value->value == 21);
+    source = 7;
+    REQUIRE(*value->value == 7);
+
+    value->increase();
+    REQUIRE(*value->value == 8);
+    source = 3;
+    REQUIRE(*value->value == 3);
 }
