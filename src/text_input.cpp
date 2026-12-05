@@ -402,12 +402,11 @@ void text_input::on_focus_lost()
 
 void text_input::ensure_visible(int position)
 {
-    const float available =
-        static_cast<float>(*width - *left_padding - *right_padding);
+    const float available = text_area_width();
     const float x = measure_to(to_bytes(position));
-    if (x - scroll_ > available - cursor_width)
+    if (x - scroll_ >= available)
     {
-        scroll_ = x - available + cursor_width;
+        scroll_ = x - available;
     }
     else if (x < scroll_)
     {
@@ -712,10 +711,15 @@ float text_input::line_height() const
     return detail::line_height_of(metrics);
 }
 
+float text_input::text_area_width() const
+{
+    return std::max(
+        0.0f, static_cast<float>(*width - *left_padding - *right_padding));
+}
+
 float text_input::text_left() const
 {
-    const float available =
-        static_cast<float>(*width - *left_padding - *right_padding);
+    const float available = text_area_width();
     const float used = static_cast<float>(*content_width);
     float offset = -scroll_;
     if (!*auto_scroll || used <= available)
@@ -766,25 +770,26 @@ void text_input::relayout()
 
 void text_input::update_scroll()
 {
-    const float available =
-        static_cast<float>(*width - *left_padding - *right_padding);
+    const float available = text_area_width();
     const float used = static_cast<float>(*content_width);
     if (!*auto_scroll || used <= available)
     {
         scroll_ = 0;
         return;
     }
+    // As in QQuickTextInput, the caret may sit on the right edge of the
+    // text area, so a zero-width input shows it at the left padding.
     const float caret_x =
         layout_preedit(measure_to(cursor_byte())).selection_left;
-    if (caret_x - scroll_ > available - cursor_width)
+    if (caret_x - scroll_ >= available)
     {
-        scroll_ = caret_x - available + cursor_width;
+        scroll_ = caret_x - available;
     }
     else if (caret_x < scroll_)
     {
         scroll_ = caret_x;
     }
-    scroll_ = std::clamp(scroll_, 0.0f, used - available + cursor_width);
+    scroll_ = std::clamp(scroll_, 0.0f, used - available);
 }
 
 void text_input::describe_accessibility(

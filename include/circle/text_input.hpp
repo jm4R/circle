@@ -16,7 +16,7 @@ namespace circle {
 namespace detail {
 class input_mask;
 struct shaped_line;
-}
+} // namespace detail
 
 // Single-line editable plain text, modeled on QML TextInput. The members it
 // shares with QML TextEdit live in detail::text_editor.
@@ -101,6 +101,8 @@ private:
     float composed_caret(std::size_t display_bytes) const;
     void reshape();
     float line_height() const;
+    // Width minus horizontal padding, never negative.
+    float text_area_width() const;
     float text_left() const;
     float text_top() const;
     void update_scroll();

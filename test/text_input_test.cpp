@@ -432,6 +432,24 @@ TEST_CASE("text input maps positions and auto-scrolls long text")
     REQUIRE(input.position_at(third.x, 0.0f) == 3);
 }
 
+TEST_CASE("text input scrolls the caret to the edge of its text area")
+{
+    editing_fixture fixture;
+    auto& input = *fixture.input;
+    input.left_padding = 4;
+    input.right_padding = 4;
+    input.text = "a rather long line of text that overflows";
+
+    input.width = 68;
+    REQUIRE(input.cursor_rectangle->x == Approx(64.0f));
+    input.width = 0;
+    REQUIRE(input.cursor_rectangle->x == Approx(4.0f));
+    input.width = -10;
+    REQUIRE(input.cursor_rectangle->x == Approx(4.0f));
+    type_text(fixture.view, "x");
+    REQUIRE(input.cursor_rectangle->x == Approx(4.0f));
+}
+
 TEST_CASE("text input vertical alignment and padding shape the layout")
 {
     editing_fixture fixture;
