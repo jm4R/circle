@@ -27,6 +27,7 @@ protected:
 private:
     void relayout();
     void observe_content();
+    unit title_height() const;
     unit content_top() const;
 
     scoped_connection content_width_changed_;

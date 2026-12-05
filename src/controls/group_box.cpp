@@ -39,12 +39,19 @@ void group_box::observe_content()
     update_implicit_size();
 }
 
+unit group_box::title_height() const
+{
+    const auto palette = resolved_theme();
+    return detail::label_control_height(*title, palette.control_font_size,
+                                        palette.small_control_height);
+}
+
 unit group_box::content_top() const
 {
     const auto palette = resolved_theme();
-    return title->empty()
-               ? palette.horizontal_padding
-               : palette.small_control_height + palette.item_spacing / 2;
+    // Like Qt's topPadding, the content starts below the title's height.
+    return title->empty() ? palette.horizontal_padding
+                          : title_height() + palette.item_spacing / 2;
 }
 
 void group_box::update_implicit_size()
@@ -89,9 +96,9 @@ void group_box::draw(gfx::context ctx)
                                 palette.border);
     if (!title->empty())
     {
-        detail::draw_left_text(
-            ctx, *title, palette.foreground, palette.control_font_size,
-            palette.horizontal_padding, 0, palette.small_control_height);
+        detail::draw_left_text(ctx, *title, palette.foreground,
+                               palette.control_font_size,
+                               palette.horizontal_padding, 0, title_height());
     }
 }
 

@@ -163,6 +163,38 @@ TEST_CASE("group box height follows short content without a fixed floor")
             Approx(30 + 2 * palette.horizontal_padding));
 }
 
+TEST_CASE("group box content starts below a title taller than the theme "
+          "height")
+{
+    runtime host_runtime;
+    scene view{400, 300};
+    auto palette = light_theme();
+    auto value = view.content_item->add<group_box>();
+    value->title = "Box";
+    auto content = item::tracking_from(value->content_item.get())->add<item>();
+    content->implicit_height = 30;
+    const auto one_line = *value->implicit_height;
+    REQUIRE(*value->content_item->y ==
+            Approx(palette.small_control_height + palette.item_spacing / 2));
+
+    // Qt: topPadding = padding + label height + spacing.
+    value->title = "Box\nsecond line";
+    const auto two_lines = *value->implicit_height;
+    REQUIRE(two_lines > one_line + 10);
+    REQUIRE(*value->content_item->y ==
+            Approx(one_line - 30 - palette.horizontal_padding +
+                   (two_lines - one_line)));
+
+    value->title = "Box";
+    palette.control_font_size = 28;
+    view.theme = palette;
+    REQUIRE(*value->implicit_height > one_line + 10);
+
+    palette.control_font_size = light_theme().control_font_size;
+    view.theme = palette;
+    REQUIRE(*value->implicit_height == Approx(one_line));
+}
+
 namespace {
 tool_tip* shared_tip(scene& view)
 {
