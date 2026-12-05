@@ -136,8 +136,7 @@ drawer::drawer()
 {
     modal = true;
     close_policy = close_on_escape | close_on_release_outside;
-    implicit_width = BIND((edge, side), horizontal(side) ? 1.f : 0.f);
-    implicit_height = BIND((edge, side), horizontal(side) ? 0.f : 1.f);
+    drawer::update_implicit_size();
     position_writer_ =
         position.intercept([this](change_request<unit>& request) {
             request.defer();
@@ -162,6 +161,7 @@ drawer::drawer()
     height.value_changed() += place;
     edge.value_changed() += [this] {
         auto self = tracking_from(this);
+        update_implicit_size();
         constrain_to_window();
         if (self)
         {
@@ -251,6 +251,18 @@ void drawer::draw(gfx::context ctx)
         side == top_edge ? std::max(unit{0}, h - 1) : 0,
         along_x ? std::min(w, unit{1}) : w, along_x ? h : std::min(h, unit{1}),
         0, palette.border);
+}
+
+void drawer::update_implicit_size()
+{
+    // The content plus the edge line on the inner side, which is the padding
+    // of a Qt Quick Controls Drawer.
+    auto* content = single_content_child();
+    const unit content_width = content ? *content->implicit_width : unit{0};
+    const unit content_height = content ? *content->implicit_height : unit{0};
+    const bool along_x = horizontal(*edge);
+    implicit_width = content_width + (along_x ? 1 : 0);
+    implicit_height = content_height + (along_x ? 0 : 1);
 }
 
 void drawer::dismiss()

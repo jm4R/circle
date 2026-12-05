@@ -1,5 +1,6 @@
 #include <circle/controls/button.hpp>
 #include <circle/controls/drawer.hpp>
+#include <circle/rectangle.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 
@@ -237,4 +238,36 @@ TEST_CASE("A modal Drawer without dimming blocks input outside its band",
     click();
     REQUIRE(panel->opened);
     REQUIRE(clicks == 3);
+}
+
+TEST_CASE("Drawer takes its implicit size from its single child and edge line",
+          "[drawer]")
+{
+    // Measured with Qt Quick Controls 6.10: the Drawer padding is one pixel
+    // on the inner edge, so an empty left drawer is 1 × 0.
+    runtime service;
+    scene host{service, 400, 300};
+    auto panel = host.content_item->add<drawer>();
+    REQUIRE(*panel->implicit_width == 1);
+    REQUIRE(*panel->implicit_height == 0);
+
+    auto content = panel->add<rectangle>();
+    content->implicit_width = 150;
+    content->implicit_height = 300;
+    REQUIRE(*panel->implicit_width == 151);
+    REQUIRE(*panel->implicit_height == 300);
+
+    host.theme = dark_theme();
+    REQUIRE(*panel->implicit_width == 151);
+
+    panel->height = 200;
+    panel->open();
+    service.advance(std::chrono::milliseconds{1000});
+    REQUIRE(*panel->width == 151);
+    REQUIRE(*panel->height == 200);
+    REQUIRE(*panel->x == 0);
+
+    panel->edge = drawer::top_edge;
+    REQUIRE(*panel->implicit_width == 150);
+    REQUIRE(*panel->implicit_height == 301);
 }

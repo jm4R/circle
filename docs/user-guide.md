@@ -976,8 +976,11 @@ as a QML Popup takes it from the only child of its content item; with no or
 several children it is zero. Unlike Qt, a popup has no padding: children sit
 at its origin.
 
-Drawer slides in from a scene edge. Give it an explicit size and put its
-children directly inside it. `edge` defaults to `left_edge` and also accepts
+Drawer slides in from a scene edge. Put its children directly inside it.
+Without an explicit size it takes the implicit size of its single child plus
+the one-pixel edge line on its inner side, as in Qt; as there, the size along
+the edge (the height of a left or right drawer) does not follow the window, so
+bind it explicitly. `edge` defaults to `left_edge` and also accepts
 `right_edge`, `top_edge` and `bottom_edge`. The drawer controls the slide
 coordinate. Set the other coordinate to offset the drawer along the edge.
 `position` is writable, clamped to 0–1, and changes throughout a slide or swipe.

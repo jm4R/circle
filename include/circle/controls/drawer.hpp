@@ -25,6 +25,7 @@ public:
 
 protected:
     void draw(gfx::context ctx) override;
+    void update_implicit_size() override;
     void dismiss() override;
     void on_theme_changed() override;
     void constrain_to_window() override;
