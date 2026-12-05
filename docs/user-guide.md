@@ -298,7 +298,11 @@ minimum exceeds an explicit maximum, the maximum wins, and the preferred size
 is clamped between them. An explicit preferred or maximum size also caps a
 derived minimum: a nested layout given a preferred width narrower than its
 content keeps that width and its children overflow it. A negative side margin inherits the common margin.
-Row/column default to -1 (automatic placement), spans to one.
+Row/column default to -1 (automatic placement), spans to one. GridLayout places
+children in order from a position that only moves forward: automatic cells
+continue after the previous child and never fill a hole left behind, while an
+explicit row or column moves that position. An unset component of an explicit
+cell is 0, and a row or column beyond `rows`/`columns` is ignored.
 
 ```cpp
 auto layout = view.content_item->add<circle::row_layout>();

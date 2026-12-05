@@ -453,14 +453,6 @@ void grid_layout::polish()
         }
         return true;
     };
-    for (auto& cell : cells)
-    {
-        if (cell.row >= 0 && cell.column >= 0 &&
-            fits(cell.row, cell.column, cell))
-        {
-            occupy(cell);
-        }
-    }
     const bool horizontal = flow == left_to_right;
     int automatic_limit = 0;
     int largest_span = 1;
@@ -474,39 +466,62 @@ void grid_layout::polish()
         std::clamp(horizontal ? (*columns > 0 ? *columns : automatic_limit)
                               : (*rows > 0 ? *rows : automatic_limit),
                    largest_span, maximum_tracks);
+    // As in Qt Quick, cells are placed in child order from a position that
+    // only moves forward: an explicit cell moves it (an unset component of an
+    // explicit cell is 0, an out-of-range one is ignored) and automatic cells
+    // search onwards from it, so holes left behind are not filled.
+    int next_row = 0, next_column = 0;
+    int& flow_index = horizontal ? next_column : next_row;
+    int& cross_index = horizontal ? next_row : next_column;
     int row_count = 0, column_count = 0;
     for (auto& cell : cells)
     {
-        if (cell.row < 0 || cell.column < 0)
+        int row = -1, column = -1;
+        if (cell.row >= 0 || cell.column >= 0)
         {
-            bool found = false;
-            for (int index = 0; index < maximum_tracks * limit && !found;
-                 ++index)
+            row = std::max(cell.row, 0);
+            column = std::max(cell.column, 0);
+            if (*rows > 0 && row >= *rows)
             {
-                const int row = cell.row >= 0 ? cell.row
-                                : horizontal  ? index / limit
-                                              : index % limit;
-                const int column = cell.column >= 0 ? cell.column
-                                   : horizontal     ? index % limit
-                                                    : index / limit;
-                if ((horizontal && cell.column < 0 &&
-                     column + cell.columns > limit) ||
-                    (!horizontal && cell.row < 0 && row + cell.rows > limit))
+                row = -1;
+            }
+            if (*columns > 0 && column >= *columns)
+            {
+                column = -1;
+            }
+        }
+        if (row >= 0)
+        {
+            next_row = row;
+        }
+        if (column >= 0)
+        {
+            next_column = column;
+        }
+        if (row < 0 || column < 0)
+        {
+            const int span = horizontal ? cell.columns : cell.rows;
+            while (cross_index < maximum_tracks &&
+                   (flow_index + span > limit ||
+                    !fits(next_row, next_column, cell)))
+            {
+                if (++flow_index >= limit)
                 {
-                    continue;
-                }
-                if (fits(row, column, cell))
-                {
-                    cell.row = row;
-                    cell.column = column;
-                    occupy(cell);
-                    found = true;
+                    flow_index = 0;
+                    ++cross_index;
                 }
             }
-            if (!found)
+            if (cross_index >= maximum_tracks)
             {
+                cell.row = cell.column = -1;
                 continue;
             }
+        }
+        cell.row = next_row;
+        cell.column = next_column;
+        if (fits(cell.row, cell.column, cell))
+        {
+            occupy(cell);
         }
         if (cell.row + cell.rows > maximum_tracks ||
             cell.column + cell.columns > maximum_tracks)

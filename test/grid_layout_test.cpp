@@ -171,3 +171,68 @@ TEST_CASE("GridLayout rounds implicit sizes and cell minimums up")
     REQUIRE(explicit_preferred->x == Approx(11));
     REQUIRE(explicit_preferred->width == Approx(7.6));
 }
+
+TEST_CASE("GridLayout places automatic cells after the previous cell")
+{
+    // Measured with Qt Quick Layouts 6.10: automatic placement continues from
+    // the previous child's cell and never fills a hole left behind; an
+    // explicit row or column moves that position, and an unset component of
+    // an explicit cell is 0.
+    auto layout = make_ptr<grid_layout>();
+    layout->columns = 3;
+    layout->column_spacing = 0;
+    layout->row_spacing = 0;
+    const auto add_box = [&] {
+        auto box = layout->add<item>();
+        box->implicit_width = 20;
+        box->implicit_height = 20;
+        return box;
+    };
+
+    SECTION("a span that does not fit leaves a hole behind")
+    {
+        auto first = add_box();
+        auto second = add_box();
+        auto wide = add_box();
+        wide->implicit_width = 40;
+        wide->layout().column_span = 2;
+        auto last = add_box();
+        layout->ensure_polished();
+        REQUIRE(first->x == Approx(0));
+        REQUIRE(second->x == Approx(20));
+        REQUIRE(wide->x == Approx(0));
+        REQUIRE(wide->y == Approx(20));
+        REQUIRE(last->x == Approx(40));
+        REQUIRE(last->y == Approx(20));
+    }
+    SECTION("an explicit cell moves the automatic position")
+    {
+        auto pinned = add_box();
+        pinned->layout().row = 1;
+        pinned->layout().column = 1;
+        auto next = add_box();
+        auto wrapped = add_box();
+        layout->ensure_polished();
+        // Row 0 stays empty and collapses.
+        REQUIRE(pinned->x == Approx(20));
+        REQUIRE(pinned->y == Approx(0));
+        REQUIRE(next->x == Approx(40));
+        REQUIRE(next->y == Approx(0));
+        REQUIRE(wrapped->x == Approx(0));
+        REQUIRE(wrapped->y == Approx(20));
+    }
+    SECTION("a row without a column starts at column 0")
+    {
+        auto first = add_box();
+        auto row_only = add_box();
+        row_only->layout().row = 1;
+        auto next = add_box();
+        layout->ensure_polished();
+        REQUIRE(first->x == Approx(0));
+        REQUIRE(first->y == Approx(0));
+        REQUIRE(row_only->x == Approx(0));
+        REQUIRE(row_only->y == Approx(20));
+        REQUIRE(next->x == Approx(20));
+        REQUIRE(next->y == Approx(20));
+    }
+}
