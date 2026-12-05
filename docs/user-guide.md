@@ -972,6 +972,9 @@ bar->add_menu("&Help")->add_item("About");
 Slider and ProgressBar support from/to/value, including reversed ranges.
 Slider has step_size and user-only moved. ProgressBar supports determinate and
 animated indeterminate display and read-only position/visual_position.
+Clamping to the range (also when from/to change), keys, the wheel, the pointer
+and increase()/decrease() change `value` without removing a binding on it; the
+binding applies again when its sources change.
 SpinBox is integer; DoubleSpinBox is a native floating-point extension. Both
 are at least as tall as their editor, so a larger theme font raises them.
 ComboBox uses a string-vector model and emits activated(index) on user selection.

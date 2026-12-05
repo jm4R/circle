@@ -369,3 +369,64 @@ TEST_CASE("Slider uses the dominant axis of a diagonal wheel gesture")
     REQUIRE(moves == 1);
     REQUIRE(wheel.wheel.accepted);
 }
+
+TEST_CASE("slider keeps a value binding when it clamps or moves the value")
+{
+    runtime host_runtime;
+    scene host{400, 300};
+    property<unit> source{150};
+    auto owned_slider = make_ptr<driven_slider>();
+    auto& slider = *owned_slider;
+    slider.width = 118;
+    slider.height = 18;
+    slider.from = 0;
+    slider.to = 100;
+    slider.step_size = 5;
+    slider.value = BIND_EQ(source);
+    host.content_item->add(owned_slider);
+    slider.focus = true;
+    REQUIRE(slider.value == 100.0f);
+    source = 40;
+    REQUIRE(slider.value == 40.0f);
+
+    // Like QQuickSlider::setTo/setFrom, the range clamps the current value
+    // only; widening it again does not restore the source.
+    source = 80;
+    slider.to = 50;
+    REQUIRE(slider.value == 50.0f);
+    slider.to = 100;
+    REQUIRE(slider.value == 50.0f);
+    source = 70;
+    REQUIRE(slider.value == 70.0f);
+
+    slider.key(key_code::right);
+    REQUIRE(slider.value == 75.0f);
+    source = 20;
+    REQUIRE(slider.value == 20.0f);
+
+    slider.press(59, 9);
+    slider.release(59, 9);
+    REQUIRE(slider.value == 50.0f);
+    source = 35;
+    REQUIRE(slider.value == 35.0f);
+
+    slider.increase();
+    REQUIRE(slider.value == 40.0f);
+    source = 10;
+    REQUIRE(slider.value == 10.0f);
+}
+
+TEST_CASE("progress bar keeps a value binding when it clamps the value")
+{
+    property<unit> source{2};
+    progress_bar bar;
+    bar.value = BIND_EQ(source);
+    REQUIRE(bar.value == 1.0f);
+    source = 0.25f;
+    REQUIRE(bar.value == 0.25f);
+    bar.to = 0.1f;
+    REQUIRE(bar.value == Approx(0.1f));
+    bar.to = 1;
+    source = 0.5f;
+    REQUIRE(bar.value == 0.5f);
+}

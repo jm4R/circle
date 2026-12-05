@@ -32,14 +32,16 @@ progress_bar::progress_bar()
 void progress_bar::clamp_value()
 {
     if (clamping_)
+    {
         return;
+    }
     const auto low = std::min(*from, *to);
     const auto high = std::max(*from, *to);
     const auto limited = std::clamp(*value, low, high);
     if (limited != *value)
     {
         clamping_ = true;
-        value = limited;
+        value.set_current_value(limited);
         clamping_ = false;
     }
 }
@@ -50,8 +52,7 @@ void progress_bar::update_position()
 {
     const unit span = *to - *from;
     const unit normalized =
-        span == 0 ? 0 : std::clamp((*value - *from) / span,
-                                   unit{0}, unit{1});
+        span == 0 ? 0 : std::clamp((*value - *from) / span, unit{0}, unit{1});
     position_ = normalized;
     visual_position_ = normalized;
     redraw();
@@ -60,12 +61,14 @@ void progress_bar::update_position()
 void progress_bar::update_indeterminate_animation()
 {
     const auto palette = resolved_theme();
-    const bool animate = palette.animations_enabled &&
-                         palette.progress_animation_duration > 0;
+    const bool animate =
+        palette.animations_enabled && palette.progress_animation_duration > 0;
     if (!*indeterminate || !*visible || !animate)
     {
         if (animation_timer_)
+        {
             animation_timer_->stop();
+        }
         // Keep a static centered segment in reduced-motion mode so the
         // indeterminate state remains visually distinct without movement.
         animation_phase_ = *indeterminate ? 0.5f : 0;
@@ -93,16 +96,18 @@ void progress_bar::update_indeterminate_animation()
                 animation_timer_->stop();
                 return;
             }
-            animation_phase_ = std::fmod(
-                animation_phase_ +
-                    static_cast<unit>(*animation_timer_->interval) /
-                        palette.progress_animation_duration,
-                1.0f);
+            animation_phase_ =
+                std::fmod(animation_phase_ +
+                              static_cast<unit>(*animation_timer_->interval) /
+                                  palette.progress_animation_duration,
+                          1.0f);
             redraw();
         });
     }
     if (!*animation_timer_->running)
+    {
         animation_timer_->restart();
+    }
 }
 
 void progress_bar::update_implicit_size()
@@ -123,8 +128,7 @@ void progress_bar::draw(gfx::context ctx)
     const auto palette = resolved_theme();
     const float h = std::min<float>(*height, palette.slider_track_thickness);
     const float y = (*height - h) * 0.5f;
-    detail::fill_rounded_rect(ctx, 0, y, *width, h, h * 0.5f,
-                              palette.border);
+    detail::fill_rounded_rect(ctx, 0, y, *width, h, h * 0.5f, palette.border);
     if (!*indeterminate)
     {
         detail::fill_rounded_rect(ctx, 0, y, *width * *visual_position, h,
@@ -137,9 +141,11 @@ void progress_bar::draw(gfx::context ctx)
     const unit clipped_left = std::max(unit{0}, left);
     const unit clipped_right = std::min(*width, left + segment);
     if (clipped_right > clipped_left)
+    {
         detail::fill_rounded_rect(ctx, clipped_left, y,
-                                  clipped_right - clipped_left, h,
-                                  h * 0.5f, palette.accent);
+                                  clipped_right - clipped_left, h, h * 0.5f,
+                                  palette.accent);
+    }
 }
 
 void progress_bar::describe_accessibility(

@@ -4,7 +4,6 @@
 
 #include "private/control_paint.hpp"
 
-
 #include <algorithm>
 #include <cmath>
 
@@ -78,19 +77,23 @@ unit slider::snapped(unit candidate) const
 {
     const unit step = std::abs(*step_size);
     if (step <= 0)
+    {
         return bounded(candidate);
+    }
     return bounded(*from + std::round((candidate - *from) / step) * step);
 }
 
 void slider::clamp_value()
 {
     if (clamping_)
+    {
         return;
+    }
     const auto limited = bounded(*value);
     if (limited != *value)
     {
         clamping_ = true;
-        value = limited;
+        value.set_current_value(limited);
         clamping_ = false;
     }
 }
@@ -117,15 +120,19 @@ void slider::set_from_local(float x, float y, bool notify)
         const float local = orientation == horizontal ? x : y;
         ratio = std::clamp((local - thumb * 0.5f) / available, 0.0f, 1.0f);
         if (orientation == vertical)
+        {
             ratio = 1.0f - ratio;
+        }
     }
     const unit candidate = *from + (*to - *from) * ratio;
     const unit updated = snapped(candidate);
     if (updated != *value)
     {
-        value = updated;
+        value.set_current_value(updated);
         if (notify)
+        {
             moved();
+        }
     }
 }
 
@@ -137,7 +144,7 @@ void slider::adjust(int steps)
     const unit updated = bounded(*value + step * static_cast<unit>(steps));
     if (updated != *value)
     {
-        value = updated;
+        value.set_current_value(updated);
         moved();
     }
 }
@@ -154,7 +161,7 @@ void slider::on_event(event& ev)
         const unit updated = bounded(*value + step * steps);
         if (updated != *value)
         {
-            value = updated;
+            value.set_current_value(updated);
             moved();
         }
         ev.wheel.accepted = true;
@@ -252,15 +259,15 @@ void slider::draw(gfx::context ctx)
     {
         const float cy = *height * 0.5f;
         const float start = thumb * 0.5f;
-        const float available = std::max(0.0f, static_cast<float>(*width) - thumb);
+        const float available =
+            std::max(0.0f, static_cast<float>(*width) - thumb);
         const float center = start + available * ratio;
         detail::fill_rounded_rect(ctx, start, cy - track * 0.5f, available,
                                   track, track * 0.5f, palette.border);
-        detail::fill_rounded_rect(ctx, start, cy - track * 0.5f,
-                                  center - start, track, track * 0.5f, accent);
-        detail::fill_rounded_rect(ctx, center - thumb * 0.5f,
-                                  cy - thumb * 0.5f, thumb, thumb,
-                                  thumb * 0.5f,
+        detail::fill_rounded_rect(ctx, start, cy - track * 0.5f, center - start,
+                                  track, track * 0.5f, accent);
+        detail::fill_rounded_rect(ctx, center - thumb * 0.5f, cy - thumb * 0.5f,
+                                  thumb, thumb, thumb * 0.5f,
                                   pressed ? palette.accent_hovered : accent);
         if (visual_focus && active)
         {
@@ -273,16 +280,16 @@ void slider::draw(gfx::context ctx)
     {
         const float cx = *width * 0.5f;
         const float start = thumb * 0.5f;
-        const float available = std::max(0.0f, static_cast<float>(*height) - thumb);
+        const float available =
+            std::max(0.0f, static_cast<float>(*height) - thumb);
         const float center = start + available * (1.0f - ratio);
         detail::fill_rounded_rect(ctx, cx - track * 0.5f, start, track,
                                   available, track * 0.5f, palette.border);
         detail::fill_rounded_rect(ctx, cx - track * 0.5f, center, track,
-                                  start + available - center,
-                                  track * 0.5f, accent);
-        detail::fill_rounded_rect(ctx, cx - thumb * 0.5f,
-                                  center - thumb * 0.5f, thumb, thumb,
-                                  thumb * 0.5f,
+                                  start + available - center, track * 0.5f,
+                                  accent);
+        detail::fill_rounded_rect(ctx, cx - thumb * 0.5f, center - thumb * 0.5f,
+                                  thumb, thumb, thumb * 0.5f,
                                   pressed ? palette.accent_hovered : accent);
         if (visual_focus && active)
         {
@@ -296,13 +303,13 @@ void slider::draw(gfx::context ctx)
 void slider::increase()
 {
     const unit step = *step_size == 0 ? unit{0.1f} : *step_size;
-    value = bounded(*value + step);
+    value.set_current_value(bounded(*value + step));
 }
 
 void slider::decrease()
 {
     const unit step = *step_size == 0 ? unit{0.1f} : *step_size;
-    value = bounded(*value - step);
+    value.set_current_value(bounded(*value - step));
 }
 
 void slider::describe_accessibility(accessible_description& description) const
