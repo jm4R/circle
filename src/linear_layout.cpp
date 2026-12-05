@@ -322,6 +322,11 @@ void linear_layout::update_layout()
                  static_cast<unit>(detail::snap_to_pixel(
                      std::max(horizontal ? *height : *width, minimum_cross))));
 
+    // Right to left mirrors the cells around the layout's own cross size, so
+    // an overflow goes left.
+    const unit mirror_cross =
+        static_cast<unit>(detail::snap_to_pixel(horizontal ? *height : *width));
+
     std::vector<detail::layout_axis_cell> cells;
     cells.reserve(entries.size());
     if (*uniform_cell_sizes && !entries.empty())
@@ -405,7 +410,7 @@ void linear_layout::update_layout()
             // included; the left margin stays on the left of the child.
             value.child->x =
                 *layout_direction == right_to_left
-                    ? available_cross - offset - child_size - value.cross_after
+                    ? mirror_cross - offset - child_size - value.cross_after
                     : offset + value.cross_before;
             value.child->width = child_size;
             value.child->height = size;

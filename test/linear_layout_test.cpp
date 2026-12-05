@@ -169,6 +169,40 @@ TEST_CASE("column_layout mirrors explicit horizontal alignment right to left")
     REQUIRE(filled->width == Approx(90));
 }
 
+TEST_CASE("column_layout narrower than its minimum overflows to the left "
+          "right to left")
+{
+    auto layout = make_ptr<column_layout>();
+    layout->width = 100;
+    layout->spacing = 0;
+    layout->layout_direction = linear_layout::right_to_left;
+    auto add_child = [&] {
+        auto child = layout->add<item>();
+        child->implicit_width = 40;
+        child->implicit_height = 10;
+        return child;
+    };
+    auto wide = add_child();
+    wide->layout().fill_width = true;
+    wide->layout().minimum_width = 150;
+    auto plain = add_child();
+    auto right = add_child();
+    right->layout().alignment = align_right;
+    auto margins = add_child();
+    margins->layout().left_margin = 5;
+    margins->layout().right_margin = 20;
+
+    layout->ensure_polished();
+
+    // Measured with Qt Quick Layouts 6.10: the cells take the minimum width
+    // and mirror around the layout's own width.
+    REQUIRE(wide->x == Approx(-50));
+    REQUIRE(wide->width == Approx(150));
+    REQUIRE(plain->x == Approx(60));
+    REQUIRE(right->x == Approx(-50));
+    REQUIRE(margins->x == Approx(40));
+}
+
 TEST_CASE("linear layouts honor minimum sizes while shrinking")
 {
     auto layout = make_ptr<row_layout>();

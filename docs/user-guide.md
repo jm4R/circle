@@ -292,7 +292,9 @@ still consume the available space and align the bounded children within them.
 A grid track combines the maxima of its items; a smaller cap on one item does
 not constrain a larger item in the same track. An unbounded filling item keeps
 the track unbounded. Logical left/right alignment follows RTL while per-side
-margins retain their physical sides.
+margins retain their physical sides. Right to left mirrors the cells around the
+layout's own size, so children of a layout narrower than its minimum overflow
+on the left.
 GridLayout omits empty tracks and consecutive tracks covered by the same items.
 Logical row/column hints stay unchanged when tracks collapse after hiding an
 item. Spanning items negotiate their minimum, preferred and maximum extents
