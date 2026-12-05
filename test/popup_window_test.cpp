@@ -3,6 +3,7 @@
 #include <circle/controls/button.hpp>
 #include <circle/controls/dialog.hpp>
 #include <circle/controls/popup.hpp>
+#include <circle/rectangle.hpp>
 #include <circle/text_input.hpp>
 #include <circle/window.hpp>
 
@@ -72,6 +73,9 @@ TEST_CASE("Popup, dialog focus and text layout checks")
     window win{640, 480};
 
     auto default_popup = make_ptr<popup>();
+    auto popup_content = default_popup->add<rectangle>();
+    popup_content->implicit_width = 160;
+    popup_content->implicit_height = 80;
     win.content_item->add(default_popup);
     require(*default_popup->width == 160.0f && *default_popup->height == 80.0f,
             "Popup lost its implicit size after theme propagation");

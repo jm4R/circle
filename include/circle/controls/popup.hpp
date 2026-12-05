@@ -8,6 +8,8 @@
 #include <circle/reactive/signal.hpp>
 #include <circle/transition.hpp>
 
+#include <vector>
+
 namespace circle {
 
 class popup_backdrop;
@@ -68,6 +70,9 @@ protected:
     virtual void configure_backdrop(item& backdrop, circle::scene& owner);
     virtual color backdrop_color() const;
     void redraw_backdrop();
+    // Like the content item of a QML Popup, a single child provides the
+    // content size; with no or several children it is zero.
+    item* single_content_child();
     virtual std::shared_ptr<transition_playback>
         play_visibility_transition(bool entering,
                                    std::function<void()> finished);
@@ -81,6 +86,7 @@ private:
     void finish_enter();
     void finish_exit();
     void run_transition(bool entering);
+    void observe_content();
 
     ptr<popup_backdrop> backdrop_;
     item_ptr previous_focus_;
@@ -88,6 +94,7 @@ private:
     std::shared_ptr<transition_playback> playback_;
     bool entering_{}, closing_{};
     interceptor_handle<bool> visibility_;
+    std::vector<scoped_connection> content_size_connections_;
     std::uint64_t transition_generation_{};
 };
 

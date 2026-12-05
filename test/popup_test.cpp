@@ -3,6 +3,7 @@
 #include <circle/controls/control.hpp>
 #include <circle/controls/popup.hpp>
 #include <circle/controls/tool_tip.hpp>
+#include <circle/rectangle.hpp>
 
 #include <catch2/catch.hpp>
 #include <circle/runtime.hpp>
@@ -283,6 +284,11 @@ TEST_CASE("Reopening a popup raises it above older popups at the same z")
     scene view{400, 300};
     auto settings = view.content_item->add<popup>();
     auto preview = view.content_item->add<popup>();
+    for (auto* value : {settings.get(), preview.get()})
+    {
+        value->width = 160;
+        value->height = 80;
+    }
     preview->modal = true;
     settings->open_at(20, 20);
     settings->close();
@@ -655,4 +661,38 @@ TEST_CASE("A centered popup keeps its exact half size")
 
     REQUIRE(*value->x == 213.5f);
     REQUIRE(*value->y == 250.5f);
+}
+
+TEST_CASE("A popup takes its implicit size from its single child")
+{
+    // Measured with Qt Quick Controls 6.10: the content size is the implicit
+    // size of the only child of the content item (Fusion adds padding 6, a
+    // Circle popup has none); with several children it is zero.
+    runtime host_runtime;
+    scene view{800, 600};
+    auto value = view.content_item->add<popup>();
+    REQUIRE(*value->implicit_width == 0);
+    REQUIRE(*value->implicit_height == 0);
+
+    auto content = value->add<rectangle>();
+    content->x = 30;
+    content->implicit_width = 100;
+    content->implicit_height = 50;
+    value->open();
+    REQUIRE(*value->implicit_width == 100);
+    REQUIRE(*value->implicit_height == 50);
+    REQUIRE(*value->width == 100);
+    REQUIRE(*value->height == 50);
+
+    content->implicit_width = 300;
+    REQUIRE(*value->width == 300);
+
+    view.theme = dark_theme();
+    REQUIRE(*value->implicit_width == 300);
+    REQUIRE(*value->implicit_height == 50);
+
+    auto second = value->add<rectangle>();
+    second->implicit_width = 70;
+    REQUIRE(*value->implicit_width == 0);
+    REQUIRE(*value->implicit_height == 0);
 }

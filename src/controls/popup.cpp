@@ -146,6 +146,7 @@ popup::popup() : backdrop_{make_ptr<popup_backdrop>(*this)}
     // center of its target.
     anchors.align_when_centered = false;
     popup::update_implicit_size();
+    children_changed.connect([this] { observe_content(); });
 
     dim = BIND_EQ(modal);
     visibility_ = visible.intercept([this](change_request<bool>& request) {
@@ -167,10 +168,43 @@ popup::popup() : backdrop_{make_ptr<popup_backdrop>(*this)}
     });
 }
 
+item* popup::single_content_child()
+{
+    item* single = nullptr;
+    for (auto& child : children())
+    {
+        if (!child)
+        {
+            continue;
+        }
+        if (single)
+        {
+            return nullptr;
+        }
+        single = child.get();
+    }
+    return single;
+}
+
+void popup::observe_content()
+{
+    content_size_connections_.clear();
+    if (auto* content = single_content_child())
+    {
+        auto update = [this] { update_implicit_size(); };
+        content_size_connections_.emplace_back(
+            content->implicit_width.value_changed().connect(update));
+        content_size_connections_.emplace_back(
+            content->implicit_height.value_changed().connect(update));
+    }
+    update_implicit_size();
+}
+
 void popup::update_implicit_size()
 {
-    implicit_width = 160;
-    implicit_height = 80;
+    auto* content = single_content_child();
+    implicit_width = content ? *content->implicit_width : unit{0};
+    implicit_height = content ? *content->implicit_height : unit{0};
 }
 
 popup::~popup()

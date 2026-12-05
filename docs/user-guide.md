@@ -971,6 +971,10 @@ references to native transitions. `opened` becomes false when closing starts;
 `closed()` follows the exit transition. A `visible` binding survives internal
 opening, closing and dismissal; it can request another cycle after the source
 changes again. `visible` stays true through exit and becomes false at its end.
+Without an explicit size a popup takes the implicit size of its single child,
+as a QML Popup takes it from the only child of its content item; with no or
+several children it is zero. Unlike Qt, a popup has no padding: children sit
+at its origin.
 
 Drawer slides in from a scene edge. Give it an explicit size and put its
 children directly inside it. `edge` defaults to `left_edge` and also accepts

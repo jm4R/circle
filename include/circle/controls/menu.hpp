@@ -43,6 +43,7 @@ public:
 
 protected:
     void set_visible(bool value) override;
+    void update_implicit_size() override;
     void on_theme_changed() override;
     void dismiss_on_escape() override;
     bool outside_parent(point position) const override;

@@ -414,6 +414,11 @@ bool menu::outside_parent(point position) const
     return true;
 }
 
+void menu::update_implicit_size()
+{
+    // relayout() sizes the menu from its rows, not from a single child.
+}
+
 void menu::on_theme_changed()
 {
     popup::on_theme_changed();
