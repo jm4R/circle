@@ -121,6 +121,31 @@ TEST_CASE("flickable maps vertical wheel to horizontal when only horizontal "
     REQUIRE(f->content_y == 0);
 }
 
+TEST_CASE("A non-interactive flickable leaves the wheel to its parent")
+{
+    // Measured in Qt 6.10: a Flickable with interactive false does not
+    // scroll on the wheel, and an enclosing Flickable takes the event.
+    runtime host;
+    scene view{200, 300};
+    auto outer = view.content_item->add<flickable>();
+    outer->width = 200;
+    outer->height = 300;
+    outer->content_height = 600;
+    auto inner = outer->add<flickable>();
+    inner->width = 200;
+    inner->height = 100;
+    inner->content_height = 300;
+    inner->interactive = false;
+
+    wheel_event wheel;
+    wheel.position = {100, 50};
+    wheel.angle_delta = {0, -1};
+    view.send_wheel_event(wheel);
+    REQUIRE(wheel.accepted);
+    REQUIRE(*inner->content_y == 0);
+    REQUIRE(*outer->content_y == Approx(40));
+}
+
 namespace {
 class hit_item : public item
 {

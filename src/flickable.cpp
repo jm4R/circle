@@ -278,7 +278,7 @@ void flickable::on_event(event& ev)
         return;
     }
 
-    if (ev.type != event_type::wheel || !owner_wheel_enabled_)
+    if (ev.type != event_type::wheel || !owner_wheel_enabled_ || !*interactive)
     {
         return;
     }
