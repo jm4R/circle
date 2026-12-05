@@ -392,12 +392,7 @@ void linear_layout::update_layout()
         }
         else
         {
-            const bool should_align_right =
-                has_alignment(value.alignment, align_right) ||
-                (!has_alignment(value.alignment, align_left) &&
-                 !has_alignment(value.alignment, align_hcenter) &&
-                 *layout_direction == right_to_left);
-            if (should_align_right)
+            if (has_alignment(value.alignment, align_right))
             {
                 offset = extent - child_size;
             }
@@ -405,8 +400,13 @@ void linear_layout::update_layout()
             {
                 offset = (extent - child_size) / unit{2};
             }
-            value.child->x = static_cast<unit>(detail::snap_to_pixel(offset)) +
-                             value.cross_before;
+            offset = static_cast<unit>(detail::snap_to_pixel(offset));
+            // Right to left mirrors the whole cell, explicit alignment
+            // included; the left margin stays on the left of the child.
+            value.child->x =
+                *layout_direction == right_to_left
+                    ? available_cross - offset - child_size - value.cross_after
+                    : offset + value.cross_before;
             value.child->width = child_size;
             value.child->height = size;
         }

@@ -1,11 +1,11 @@
 #include <algorithm>
-#include <cmath>
 #include <circle/column_layout.hpp>
 #include <circle/grid_layout.hpp>
 #include <circle/row_layout.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <circle/text.hpp>
+#include <cmath>
 
 #include <catch2/catch.hpp>
 
@@ -136,6 +136,37 @@ TEST_CASE("row_layout supports right-to-left placement")
 
     REQUIRE(first->x == Approx(80));
     REQUIRE(second->x == Approx(27));
+}
+
+TEST_CASE("column_layout mirrors explicit horizontal alignment right to left")
+{
+    auto layout = make_ptr<column_layout>();
+    layout->width = 100;
+    layout->layout_direction = linear_layout::right_to_left;
+    auto add_child = [&](std::uint32_t alignment, bool fill) {
+        auto child = layout->add<item>();
+        child->implicit_width = 20;
+        child->implicit_height = 10;
+        child->layout().left_margin = 10;
+        child->layout().alignment = alignment;
+        child->layout().fill_width = fill;
+        return child;
+    };
+    auto left = add_child(align_left, false);
+    auto right = add_child(align_right, false);
+    auto centred = add_child(align_hcenter, false);
+    auto plain = add_child(align_none, false);
+    auto filled = add_child(align_none, true);
+
+    layout->ensure_polished();
+
+    // Measured with Qt Quick Layouts 6.10.
+    REQUIRE(left->x == Approx(80));
+    REQUIRE(right->x == Approx(10));
+    REQUIRE(centred->x == Approx(45));
+    REQUIRE(plain->x == Approx(80));
+    REQUIRE(filled->x == Approx(10));
+    REQUIRE(filled->width == Approx(90));
 }
 
 TEST_CASE("linear layouts honor minimum sizes while shrinking")
