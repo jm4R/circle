@@ -891,7 +891,9 @@ TabBar is a `container`: content items have an order, `count`,
 owned items and detaches observed ones, while `take_item()` hands an owned item
 back as a `ptr`. Clicking a tab or pressing Left/Right changes `current_index`
 and emits `activated(index)`. `position = tab_bar::footer` moves the indicator
-to the top edge.
+to the top edge. Tabs share the bar's width; their height is that of the
+tallest tab (for example one with a multi-line title), which is also the bar's
+implicit height.
 
 ```cpp
 auto tabs = view.content_item->add<circle::tab_bar>();

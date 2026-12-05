@@ -210,3 +210,25 @@ TEST_CASE("tab bar activates reinserted tabs exactly once")
     REQUIRE(activations == 1);
     REQUIRE(destination_activations == 1);
 }
+
+TEST_CASE("tab bar takes its height from the tallest tab")
+{
+    tab_bar bar;
+    REQUIRE(*bar.implicit_height == 0.0f);
+    auto first = bar.add_tab("One line");
+    auto second = bar.add_tab("Two\nlines");
+    const unit tallest = *second->implicit_height;
+    REQUIRE(tallest > *first->implicit_height);
+    REQUIRE(*bar.implicit_height == tallest);
+    REQUIRE(*first->height == tallest);
+    REQUIRE(*second->height == tallest);
+
+    bar.height = 20;
+    REQUIRE(*first->height == tallest);
+
+    first->text = "Three\nlines\nnow";
+    const unit taller = *first->implicit_height;
+    REQUIRE(taller > tallest);
+    REQUIRE(*bar.implicit_height == taller);
+    REQUIRE(*second->height == taller);
+}

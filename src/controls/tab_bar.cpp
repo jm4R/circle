@@ -23,6 +23,7 @@ struct tab_state : attached_object
     scoped_connection clicked;
     scoped_connection width_changed;
     scoped_connection implicit_width_changed;
+    scoped_connection implicit_height_changed;
 };
 
 class tab_indicator : public control
@@ -128,18 +129,20 @@ void tab_bar::content_added(item& content)
                 }
             }
         });
+    auto relayout_with = [self = item::tracking_from(this), added]() mutable {
+        if (self && added)
+        {
+            auto* bar = static_cast<tab_bar*>(self.get());
+            if (bar->index_of(added.get()) >= 0)
+            {
+                bar->relayout();
+            }
+        }
+    };
     state.implicit_width_changed =
-        content.implicit_width.value_changed().connect(
-            [self = item::tracking_from(this), added]() mutable {
-                if (self && added)
-                {
-                    auto* bar = static_cast<tab_bar*>(self.get());
-                    if (bar->index_of(added.get()) >= 0)
-                    {
-                        bar->relayout();
-                    }
-                }
-            });
+        content.implicit_width.value_changed().connect(relayout_with);
+    state.implicit_height_changed =
+        content.implicit_height.value_changed().connect(relayout_with);
 }
 
 void tab_bar::content_changed()
@@ -166,14 +169,15 @@ void tab_bar::relayout()
         return;
     }
     arranging_ = true;
-    const auto palette = resolved_theme();
     // Like QQuickTabBar: tabs keep an explicit width, the others share the
-    // remaining width equally. Property provenance is not exposed, so a width
-    // differing from the one assigned here (or from the implicit width before
-    // any assignment) counts as explicit.
+    // remaining width equally, and every tab is as high as the tallest one.
+    // Property provenance is not exposed, so a width differing from the one
+    // assigned here (or from the implicit width before any assignment) counts
+    // as explicit.
     std::vector<std::pair<item_ptr, bool>> tabs;
     unit reserved{};
     unit natural{};
+    unit content_height{};
     int resizable{};
     for (int i = 0; i < *count; ++i)
     {
@@ -199,12 +203,13 @@ void tab_bar::relayout()
             natural += *tab->implicit_width;
             ++resizable;
         }
+        content_height = std::max(content_height, *tab->implicit_height);
         tabs.emplace_back(tab, explicit_width);
     }
     const unit spacing_total =
         tabs.empty() ? unit{0} : *spacing * static_cast<unit>(tabs.size() - 1);
     implicit_width = natural + reserved + spacing_total;
-    implicit_height = palette.control_height;
+    implicit_height = content_height;
 
     const unit shared =
         resizable > 0 ? std::max(unit{0}, (*width - reserved - spacing_total) /
@@ -222,7 +227,7 @@ void tab_bar::relayout()
             assigned_now[tab.get()] = shared;
             tab->attached<tab_state>().assigned_width = shared;
         }
-        tab->height = palette.control_height;
+        tab->height = content_height;
         next_x += *tab->width + *spacing;
     }
     assigned_widths_ = std::move(assigned_now);
