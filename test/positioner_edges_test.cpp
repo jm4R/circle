@@ -8,8 +8,10 @@
 #include <circle/row.hpp>
 #include <include/core/SkCanvas.h>
 #include <include/core/SkSurface.h>
+#include <initializer_list>
 #include <limits>
 #include <type_traits>
+#include <vector>
 
 using namespace circle;
 namespace {
@@ -532,5 +534,138 @@ TEST_CASE("Grid measures trailing empty tracks without allocating the "
         CHECK(*p->implicit_width ==
               Approx(18.f + 2.f * static_cast<float>(maximum - 1)));
         CHECK(*p->implicit_height == 40);
+    }
+}
+
+namespace {
+struct sized_child
+{
+    unit width, height;
+    unit x, y;
+};
+
+template <typename Positioner>
+void check_children(Positioner& p, std::initializer_list<sized_child> children,
+                    unit implicit_width, unit implicit_height)
+{
+    std::vector<tracking_ptr<item>> items;
+    for (const auto& child : children)
+    {
+        auto value = p.template add<item>();
+        value->width = child.width;
+        value->height = child.height;
+        items.push_back(value);
+    }
+    p.polish_tree();
+    int index = 0;
+    for (const auto& child : children)
+    {
+        CAPTURE(index);
+        CHECK(*items[index]->x == child.x);
+        CHECK(*items[index]->y == child.y);
+        ++index;
+    }
+    CHECK(*p.implicit_width == implicit_width);
+    CHECK(*p.implicit_height == implicit_height);
+}
+} // namespace
+
+// Qt Quick 6.10.3 positioners skip only a width or height of exactly zero;
+// a negative size takes part (and moves the following children back).
+TEST_CASE("Positioners place children of negative size",
+          "[positioner][positioner-edges]")
+{
+    SECTION("Row")
+    {
+        auto p = make_ptr<row>();
+        p->spacing = 5;
+        check_children(*p,
+                       {{10, 10, 0, 0},
+                        {-10, 10, 15, 0},
+                        {10, -7, 10, 0},
+                        {10, 10, 25, 0}},
+                       35, 10);
+    }
+    SECTION("Row right to left")
+    {
+        auto p = make_ptr<row>();
+        p->spacing = 5;
+        p->width = 100;
+        p->layout_direction = positioner::right_to_left;
+        check_children(*p, {{10, 10, 90, 0}, {-10, 10, 95, 0}, {10, 10, 80, 0}},
+                       20, 10);
+    }
+    SECTION("Row of negative children only")
+    {
+        auto p = make_ptr<row>();
+        p->spacing = 5;
+        check_children(*p, {{-10, -10, 0, 0}, {-10, -10, -5, 0}}, -15, 0);
+    }
+    SECTION("Column")
+    {
+        auto p = make_ptr<column>();
+        p->spacing = 5;
+        check_children(*p,
+                       {{10, 10, 0, 0},
+                        {-20, 10, 0, 15},
+                        {10, -10, 0, 30},
+                        {10, 10, 0, 25}},
+                       10, 35);
+    }
+    SECTION("Column of a negative child only")
+    {
+        auto p = make_ptr<column>();
+        p->spacing = 5;
+        check_children(*p, {{-10, -10, 0, 0}}, 0, -10);
+    }
+    SECTION("Grid")
+    {
+        auto p = make_ptr<grid>();
+        p->columns = 2;
+        p->spacing = 5;
+        check_children(*p,
+                       {{10, 10, 0, 0},
+                        {-20, 10, 15, 0},
+                        {10, -10, 0, 15},
+                        {10, 10, 15, 15}},
+                       25, 25);
+    }
+    SECTION("Grid right to left")
+    {
+        auto p = make_ptr<grid>();
+        p->columns = 2;
+        p->spacing = 5;
+        p->width = 50;
+        p->layout_direction = positioner::right_to_left;
+        check_children(
+            *p, {{10, 10, 40, 0}, {-20, 10, 55, 0}, {10, 10, 40, 15}}, 15, 25);
+    }
+    SECTION("Flow")
+    {
+        auto p = make_ptr<flow>();
+        p->width = 30;
+        p->spacing = 5;
+        check_children(*p,
+                       {{10, 10, 0, 0},
+                        {-20, 10, 15, 0},
+                        {10, -10, 0, 0},
+                        {30, 10, 0, 15}},
+                       30, 25);
+    }
+    SECTION("Flow with a negative child on the last line")
+    {
+        auto p = make_ptr<flow>();
+        p->width = 30;
+        p->spacing = 5;
+        p->padding = 2;
+        check_children(*p, {{20, 10, 2, 2}, {20, -10, 2, 17}}, 24, 14);
+    }
+    SECTION("Flow top to bottom")
+    {
+        auto p = make_ptr<flow>();
+        p->height = 30;
+        p->spacing = 5;
+        p->flow = flow::top_to_bottom;
+        check_children(*p, {{10, 20, 0, 0}, {-10, 20, 15, 0}}, 10, 20);
     }
 }

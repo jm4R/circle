@@ -27,8 +27,7 @@ void grid::reposition()
     items.reserve(children().size());
     for (const auto& child : children())
     {
-        if (!child || !child->visible || *child->width <= unit{0} ||
-            *child->height <= unit{0})
+        if (!child || !takes_part(*child))
         {
             continue;
         }

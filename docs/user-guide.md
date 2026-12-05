@@ -275,6 +275,9 @@ Column has no horizontal direction.
 
 Positioners skip invisible children and children with zero width or height;
 excluded children retain their coordinates and their subtrees are not painted.
+A child of negative size (for example `parent.width - 10` in a collapsed parent)
+still takes part: it gets a position and moves the following children back by
+its size.
 Implicit dimensions include participating sizes, spacing and padding, without
 Row/Column cross-axis offsets. Per-side padding follows `padding` until assigned
 or bound separately; later changes of `padding` preserve that override.

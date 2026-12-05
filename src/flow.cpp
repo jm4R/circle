@@ -37,8 +37,7 @@ void flow_item::reposition()
     items.reserve(children().size());
     for (const auto& child : children())
     {
-        if (!child || !child->visible || *child->width <= unit{0} ||
-            *child->height <= unit{0})
+        if (!child || !takes_part(*child))
         {
             continue;
         }
@@ -85,7 +84,7 @@ void flow_item::reposition()
             lowest = std::max(lowest, y + *child->height);
             y += *child->height + *spacing;
             line_extent = std::max(line_extent, *child->width);
-            widest = std::max(widest, x + line_extent);
+            widest = std::max(widest, x + *child->width);
         }
     }
     set_content_width(widest + *right_padding);
