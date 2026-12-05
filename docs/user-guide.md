@@ -776,7 +776,10 @@ keeps moving after a fast release, decelerating at `flick_deceleration`
 the content edge. `flick(x, y)` and `cancel_flick()` drive it
 programmatically; `moving`, `dragging`, `flicking`, `horizontal_velocity`,
 `vertical_velocity` and the movement/flick signals report progress, and
-`interactive = false` disables dragging. Key events propagate from
+`interactive = false` disables dragging. As in Qt, dragging, flicking, the
+wheel and moving content back into bounds after a resize (only the resized
+axis) keep a binding on `content_x`/`content_y`, so a header flickable bound
+to a view's `content_x` stays in sync. Key events propagate from
 the focused item; Shortcut supports window/application contexts, chords,
 alternative sequences, repeat and ambiguity (as in Qt, repeated presses of an
 ambiguous sequence notify one shortcut at a time, newest first).

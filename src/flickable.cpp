@@ -8,7 +8,6 @@
 #include <include/core/SkCanvas.h>
 #include <include/core/SkRect.h>
 
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -19,11 +18,20 @@ flickable::flickable()
 {
     clip = true;
 
-    auto clamp = [this] { clamp_content_position(); };
-    content_width.value_changed().connect(clamp);
-    content_height.value_changed().connect(clamp);
-    width.value_changed().connect(clamp);
-    height.value_changed().connect(clamp);
+    // A size change moves only its own axis back into bounds, and an internal
+    // move keeps a binding on content_x/content_y.
+    auto clamp_x = [this] {
+        content_x.set_current_value(std::clamp(
+            *content_x, unit{0}, std::max(unit{0}, *content_width - *width)));
+    };
+    auto clamp_y = [this] {
+        content_y.set_current_value(std::clamp(
+            *content_y, unit{0}, std::max(unit{0}, *content_height - *height)));
+    };
+    content_width.value_changed().connect(clamp_x);
+    width.value_changed().connect(clamp_x);
+    content_height.value_changed().connect(clamp_y);
+    height.value_changed().connect(clamp_y);
 
     redraw_on(content_x, content_y, content_width, content_height);
 }
@@ -112,7 +120,7 @@ void flickable::flick(unit x_velocity, unit y_velocity)
                                &position, &extent, &viewport,
                                target](unit sample) mutable {
             const unit end = std::max(unit{0}, *extent - *viewport);
-            position = std::clamp(sample, unit{0}, end);
+            position.set_current_value(std::clamp(sample, unit{0}, end));
             if (self && playback && *playback->running &&
                 (end == 0 || (sample >= end && target > end)))
             {
@@ -261,8 +269,8 @@ void flickable::on_event(event& ev)
                 const float dx = local.first - drag_last_x_;
                 const float dy = local.second - drag_last_y_;
 
-                content_x = *content_x - static_cast<unit>(dx);
-                content_y = *content_y - static_cast<unit>(dy);
+                content_x.set_current_value(*content_x - static_cast<unit>(dx));
+                content_y.set_current_value(*content_y - static_cast<unit>(dy));
                 clamp_content_position();
 
                 drag_last_x_ = local.first;
@@ -294,9 +302,8 @@ void flickable::on_event(event& ev)
 
     const auto local_origin =
         map_to_local(ev.wheel.position.x, ev.wheel.position.y);
-    const auto local_delta_end =
-        map_to_local(ev.wheel.position.x + scene_dx,
-                     ev.wheel.position.y + scene_dy);
+    const auto local_delta_end = map_to_local(ev.wheel.position.x + scene_dx,
+                                              ev.wheel.position.y + scene_dy);
     float dx = local_delta_end.first - local_origin.first;
     float dy = local_delta_end.second - local_origin.second;
 
@@ -311,8 +318,8 @@ void flickable::on_event(event& ev)
     cancel_flick();
     const auto old_x = *content_x;
     const auto old_y = *content_y;
-    content_x = old_x - dx;
-    content_y = old_y - dy;
+    content_x.set_current_value(old_x - dx);
+    content_y.set_current_value(old_y - dy);
     clamp_content_position();
     ev.wheel.accepted = *content_x != old_x || *content_y != old_y;
 }
@@ -350,8 +357,8 @@ void flickable::clamp_content_position()
 {
     const unit max_x = std::max(unit(0), *content_width - *width);
     const unit max_y = std::max(unit(0), *content_height - *height);
-    content_x = std::clamp(*content_x, unit(0), max_x);
-    content_y = std::clamp(*content_y, unit(0), max_y);
+    content_x.set_current_value(std::clamp(*content_x, unit(0), max_x));
+    content_y.set_current_value(std::clamp(*content_y, unit(0), max_y));
 }
 
 } // namespace circle

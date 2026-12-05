@@ -27,10 +27,7 @@ public:
         send_pointer(pointer_event_type::move, x, y);
     }
 
-    void release()
-    {
-        send_pointer(pointer_event_type::release, 0, 0);
-    }
+    void release() { send_pointer(pointer_event_type::release, 0, 0); }
 
     void wheel(float x, float y)
     {
@@ -121,6 +118,50 @@ TEST_CASE("flickable maps vertical wheel to horizontal when only horizontal "
     REQUIRE(f->content_y == 0);
 }
 
+TEST_CASE("Flickable keeps content position bindings through resize fix-up")
+{
+    // Measured in Qt 6.10: contentX: source.x stays bound after a width
+    // change moves it back into bounds, and only the resized axis is fixed.
+    property<unit> source{1000};
+    auto f = make_view(100, 100, 400, 400);
+    f->content_x = BIND_EQ(source);
+    f->content_y = BIND_EQ(source);
+
+    f->width = 120;
+
+    REQUIRE(*f->content_x == 280);
+    REQUIRE(*f->content_y == 1000);
+
+    source = 30;
+
+    REQUIRE(*f->content_x == 30);
+    REQUIRE(*f->content_y == 30);
+}
+
+TEST_CASE("Flickable keeps content position bindings when dragged or wheeled")
+{
+    // Measured in Qt 6.10: dragging or wheeling a Flickable with a bound
+    // contentX/contentY moves it, and the binding still applies afterwards.
+    property<unit> source{10};
+    auto f = make_view(100, 100, 400, 400);
+    f->content_x = BIND_EQ(source);
+    f->content_y = BIND_EQ(source);
+
+    f->press(80.0f, 80.0f);
+    f->move(40.0f, 40.0f);
+    f->release();
+    REQUIRE(*f->content_y == 50);
+    source = 15;
+    REQUIRE(*f->content_x == 15);
+    REQUIRE(*f->content_y == 15);
+
+    f->wheel(0.0f, -1.0f);
+    REQUIRE(*f->content_y == 55);
+    source = 25;
+    REQUIRE(*f->content_x == 25);
+    REQUIRE(*f->content_y == 25);
+}
+
 TEST_CASE("A non-interactive flickable leaves the wheel to its parent")
 {
     // Measured in Qt 6.10: a Flickable with interactive false does not
@@ -197,8 +238,8 @@ TEST_CASE("map_to_window accounts for flickable content offset")
     const auto window_point = child->map_to_window(2, 3);
     REQUIRE(window_point.first == Approx(62.0f));
     REQUIRE(window_point.second == Approx(63.0f));
-    const auto local_point = child->map_to_local(window_point.first,
-                                                  window_point.second);
+    const auto local_point =
+        child->map_to_local(window_point.first, window_point.second);
     REQUIRE(local_point.first == Approx(2.0f));
     REQUIRE(local_point.second == Approx(3.0f));
 }
