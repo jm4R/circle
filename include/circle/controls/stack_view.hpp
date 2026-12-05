@@ -64,6 +64,7 @@ public:
 
 protected:
     void on_event(event& ev) override;
+    void update_implicit_size() override;
 
 private:
     struct running_transition

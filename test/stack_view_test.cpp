@@ -25,6 +25,24 @@ TEST_CASE("stack view has QML-shaped empty defaults")
     REQUIRE_FALSE(view.is_mouse_target());
 }
 
+TEST_CASE("stack view keeps a zero implicit size in a themed scene")
+{
+    runtime host;
+    scene view{200, 100};
+    auto stack = view.content_item->add<stack_view>();
+    stack->push<rectangle>()->implicit_height = 300;
+
+    REQUIRE(stack->implicit_width == Approx(0));
+    REQUIRE(stack->implicit_height == Approx(0));
+
+    auto palette = light_theme();
+    palette.control_height = 48;
+    view.theme = palette;
+
+    REQUIRE(stack->implicit_width == Approx(0));
+    REQUIRE(stack->implicit_height == Approx(0));
+}
+
 TEST_CASE("stack view accepts an initially owned page")
 {
     auto page = make_ptr<rectangle>();

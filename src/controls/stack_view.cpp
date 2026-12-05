@@ -27,8 +27,7 @@ stack_view::stack_view()
 {
     cursor = "default";
     clip = true;
-    implicit_width = 0;
-    implicit_height = 0;
+    update_implicit_size();
     busy_.value_changed() += [this](bool transitioning) {
         set_blocks_child_pointer_input(transitioning);
     };
@@ -273,6 +272,13 @@ void stack_view::publish_state()
     depth_ = static_cast<int>(pages_.size());
     empty_ = pages_.empty();
     current_item_ = pages_.empty() ? item_ptr{} : item_ptr{pages_.back()};
+}
+
+void stack_view::update_implicit_size()
+{
+    // As in Qt, neither the theme nor the pages provide an implicit size.
+    implicit_width = 0;
+    implicit_height = 0;
 }
 
 bool stack_view::is_mouse_target() const
