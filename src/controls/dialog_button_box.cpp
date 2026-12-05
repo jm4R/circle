@@ -9,6 +9,7 @@ struct button_membership
 {
     scoped_connection clicked;
     scoped_connection implicit_width_changed;
+    scoped_connection implicit_height_changed;
 };
 
 struct observed_buttons : attached_object
@@ -158,14 +159,16 @@ void dialog_button_box::content_added(item& content)
                 box->emit_role(role);
             }
         });
+    auto relayout_box = [self = item::tracking_from(this)]() mutable {
+        if (self)
+        {
+            static_cast<dialog_button_box*>(self.get())->relayout();
+        }
+    };
     membership.implicit_width_changed =
-        content.implicit_width.value_changed().connect(
-            [self = item::tracking_from(this)]() mutable {
-                if (self)
-                {
-                    static_cast<dialog_button_box*>(self.get())->relayout();
-                }
-            });
+        content.implicit_width.value_changed().connect(relayout_box);
+    membership.implicit_height_changed =
+        content.implicit_height.value_changed().connect(relayout_box);
 }
 
 void dialog_button_box::content_changed()
@@ -223,13 +226,17 @@ void dialog_button_box::relayout()
     arranging_ = true;
     const auto palette = resolved_theme();
     unit natural_width{};
+    // Like the content height of a Qt Quick DialogButtonBox, the tallest
+    // button sets the height of every button.
+    unit button_height = palette.control_height;
     for (int i = 0; i < *count; ++i)
     {
         natural_width +=
             std::max(72.f, *item_at(i)->implicit_width) + palette.item_spacing;
+        button_height = std::max(button_height, *item_at(i)->implicit_height);
     }
     implicit_width = *count == 0 ? 0.f : natural_width - palette.item_spacing;
-    implicit_height = *count == 0 ? 0.f : palette.control_height;
+    implicit_height = *count == 0 ? 0.f : button_height;
     // Right-aligned buttons that do not fit start at the left edge and
     // overflow to the right.
     unit right = std::max(*width, *implicit_width);
@@ -237,7 +244,7 @@ void dialog_button_box::relayout()
     {
         auto entry = item_at(i);
         entry->width = std::max(72.f, *entry->implicit_width);
-        entry->height = palette.control_height;
+        entry->height = button_height;
         entry->x = right - *entry->width;
         entry->y = 0;
         right = *entry->x - palette.item_spacing;

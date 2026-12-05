@@ -1,5 +1,6 @@
 #include <catch2/catch.hpp>
 #include <circle/controls/dialog.hpp>
+#include <circle/runtime.hpp>
 
 #include <algorithm>
 #include <string>
@@ -169,6 +170,28 @@ TEST_CASE("DialogButtonBox narrower than its buttons overflows to the right")
 
     box->width = natural_width + 100;
     REQUIRE(std::min(*ok->x, *cancel->x) == Approx(100));
+}
+
+TEST_CASE("DialogButtonBox buttons take the tallest button's height")
+{
+    runtime host_runtime;
+    auto box = make_ptr<dialog_button_box>();
+    box->standard_buttons = dialog_button_box::cancel;
+    const auto one_line = *box->implicit_height;
+    auto save = box->add_item<button>();
+    save->text = "Save\nall files";
+    auto cancel = box->standard_button(dialog_button_box::cancel);
+
+    // Qt: implicit content height is the tallest button's, and every button
+    // gets it.
+    REQUIRE(*save->implicit_height > one_line);
+    REQUIRE(*box->implicit_height == Approx(*save->implicit_height));
+    REQUIRE(*save->height == Approx(*save->implicit_height));
+    REQUIRE(*cancel->height == Approx(*save->implicit_height));
+
+    save->text = "Save";
+    REQUIRE(*box->implicit_height == Approx(one_line));
+    REQUIRE(*cancel->height == Approx(one_line));
 }
 
 TEST_CASE("DialogButtonBox emits once when a custom button returns to a box")

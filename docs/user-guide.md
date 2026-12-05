@@ -984,7 +984,9 @@ item provides its own implicit size.
 DialogButtonBox is a `container`: standard buttons are owned entries ordered
 ahead of custom ones, and `add_item(existing_button)` adds an observed custom
 button whose role comes from
-`attached<circle::dialog_button_box_attached>().button_role`.
+`attached<circle::dialog_button_box_attached>().button_role`. Every button
+gets the height of the tallest one (at least `control_height`), which is also
+the box's implicit height.
 
 Menu owns keyboard-navigable MenuItems; each item's triggered() activates it.
 As in Qt Quick, an opened menu has no current item: Down selects the first
