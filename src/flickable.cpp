@@ -278,8 +278,10 @@ void flickable::on_event(event& ev)
         return;
     }
 
-    if (ev.type != event_type::wheel)
+    if (ev.type != event_type::wheel || !owner_wheel_enabled_)
+    {
         return;
+    }
 
     constexpr float scroll_speed = 40.0f;
     float scene_dx = ev.wheel.pixel_delta.x;

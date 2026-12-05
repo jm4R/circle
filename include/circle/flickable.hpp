@@ -80,6 +80,8 @@ private:
     ptr<number_animation> flick_x_;
     ptr<number_animation> flick_y_;
     int flick_axes_{};
+    // Cleared by an owning scroll_area whose wheel_enabled is false.
+    bool owner_wheel_enabled_{true};
 
     friend class scroll_area;
 };

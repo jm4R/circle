@@ -3,6 +3,7 @@
 #include <circle/controls/scroll_area.hpp>
 #include <circle/controls/scroll_bar.hpp>
 #include <circle/embedded_view.hpp>
+#include <circle/flickable.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/row_layout.hpp>
 #include <circle/runtime.hpp>
@@ -247,4 +248,44 @@ TEST_CASE("scroll_area shares a row by its content size")
 
     REQUIRE(area->width == 236);
     REQUIRE(other->x == 241);
+}
+
+TEST_CASE("scroll_area keeps the wheel from an enclosing flickable")
+{
+    // Measured in Qt 6.10: a ScrollView in a Flickable takes every wheel
+    // event, also at the end of its content, unless wheelEnabled is false;
+    // then it neither scrolls nor stops the wheel.
+    embedded_view view;
+    view.set_size(200, 300);
+    auto outer = view.make_content<flickable>();
+    outer->width = 200;
+    outer->height = 300;
+    outer->content_height = 600;
+    auto area = outer->add<scroll_area>();
+    area->y = 50;
+    area->width = 200;
+    area->height = 100;
+    auto content = area->add_content<item>();
+    content->width = 200;
+    content->height = 200;
+
+    const auto wheel_down = [&] {
+        wheel_event wheel;
+        wheel.position = {100, 100};
+        wheel.pixel_delta = {0, -60};
+        return view.handle_event(wheel);
+    };
+    REQUIRE(wheel_down());
+    REQUIRE(area->content_y == 60);
+    REQUIRE(wheel_down());
+    REQUIRE(area->content_y == 100);
+    REQUIRE(wheel_down());
+    REQUIRE(area->content_y == 100);
+    REQUIRE(outer->content_y == 0);
+
+    area->wheel_enabled = false;
+    area->content_y = 0;
+    REQUIRE(wheel_down());
+    REQUIRE(area->content_y == 0);
+    REQUIRE(outer->content_y == 60);
 }

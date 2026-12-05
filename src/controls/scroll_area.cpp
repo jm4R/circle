@@ -66,6 +66,9 @@ scroll_area::scroll_area()
         syncing_ = false;
     });
 
+    wheel_enabled.value_changed().connect(
+        [this] { flickable_->owner_wheel_enabled_ = *wheel_enabled; });
+
     // scroll bar policy forwarding
     horizontal_scroll_bar_policy.value_changed().connect([this] {
         h_bar_->policy = *horizontal_scroll_bar_policy;
@@ -102,9 +105,10 @@ void scroll_area::adopt_content(item& content)
 
 void scroll_area::on_event(event& ev)
 {
-    if (ev.type == event_type::wheel)
+    if (ev.type == event_type::wheel && *wheel_enabled)
     {
         flickable_->on_event(ev);
+        ev.wheel.accepted = true;
     }
 }
 

@@ -19,6 +19,10 @@ public: /*properties*/
         scroll_bar::as_needed};
     property<scroll_bar::policy_t> vertical_scroll_bar_policy{
         scroll_bar::as_needed};
+    // As in ScrollView, the area takes every wheel event over it, also at
+    // the end of its content; when false, the wheel neither scrolls it nor
+    // stops at it.
+    property<bool> wheel_enabled{true};
 
 public:
     scroll_area();
