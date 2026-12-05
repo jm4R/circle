@@ -318,3 +318,44 @@ TEST_CASE("scroll_area keeps the wheel from an enclosing flickable")
     REQUIRE(area->content_y == 0);
     REQUIRE(outer->content_y == 60);
 }
+
+TEST_CASE("scroll_area keeps content position bindings when its view moves")
+{
+    embedded_view view;
+    view.set_size(200, 200);
+    property<unit> source_x{0};
+    property<unit> source_y{0};
+    auto area = view.make_content<scroll_area>();
+    area->width = 100;
+    area->height = 100;
+    area->content_width = 300;
+    area->content_height = 400;
+    area->content_x = BIND_EQ(source_x);
+    area->content_y = BIND_EQ(source_y);
+    const auto follows = [&](unit x, unit y) {
+        source_x = x;
+        source_y = y;
+        return *area->content_x == x && *area->content_y == y &&
+               *area->flickable_item()->content_x == x &&
+               *area->flickable_item()->content_y == y;
+    };
+
+    source_x = 190;
+    source_y = 290;
+    area->width = 150;
+    area->height = 150;
+    REQUIRE(*area->content_x == 150);
+    REQUIRE(*area->content_y == 250);
+    REQUIRE(follows(20, 30));
+
+    wheel_event wheel;
+    wheel.position = {50, 50};
+    wheel.pixel_delta = {0, -40};
+    REQUIRE(view.handle_event(wheel));
+    REQUIRE(*area->content_y == 70);
+    REQUIRE(follows(10, 60));
+
+    area->vertical_scroll_bar()->position = 0.5f;
+    REQUIRE(*area->content_y == 200);
+    REQUIRE(follows(40, 20));
+}

@@ -48,27 +48,27 @@ scroll_area::scroll_area()
     content_x.value_changed().connect([this] {
         if (!syncing_)
         {
-            flickable_->content_x = *content_x;
+            flickable_->content_x.set_current_value(*content_x);
         }
     });
     content_y.value_changed().connect([this] {
         if (!syncing_)
         {
-            flickable_->content_y = *content_y;
+            flickable_->content_y.set_current_value(*content_y);
         }
     });
 
-    // flickable content changed (wheel scroll) → sync bars and public
-    // properties
+    // flickable content changed (wheel, fixup, bar drag) → sync bars and
+    // public properties, keeping a binding on content_x/content_y
     flickable_->content_x.value_changed().connect([this] {
         syncing_ = true;
-        content_x = flickable_->content_x;
+        content_x.set_current_value(*flickable_->content_x);
         sync_scroll_bars();
         syncing_ = false;
     });
     flickable_->content_y.value_changed().connect([this] {
         syncing_ = true;
-        content_y = flickable_->content_y;
+        content_y.set_current_value(*flickable_->content_y);
         sync_scroll_bars();
         syncing_ = false;
     });
@@ -185,14 +185,16 @@ void scroll_area::apply_bar_position_to_content()
     const float vh = static_cast<float>(*height);
     if (ch > vh)
     {
-        flickable_->content_y = static_cast<unit>(*v_bar_->position * ch);
+        flickable_->content_y.set_current_value(
+            static_cast<unit>(*v_bar_->position * ch));
     }
 
     const float cw = static_cast<float>(*flickable_->content_width);
     const float vw = static_cast<float>(*width);
     if (cw > vw)
     {
-        flickable_->content_x = static_cast<unit>(*h_bar_->position * cw);
+        flickable_->content_x.set_current_value(
+            static_cast<unit>(*h_bar_->position * cw));
     }
 }
 
