@@ -225,6 +225,35 @@ TEST_CASE("scroll_area takes its implicit size from its content size")
     REQUIRE(area->implicit_height == 500);
 }
 
+TEST_CASE("scroll_area keeps its view at zero size when it is negative")
+{
+    // Qt 6.10.3: the Flickable of a ScrollView is availableWidth x
+    // availableHeight, never negative, so shrinking the view from -30 to 0
+    // does not move the content back into bounds.
+    auto area = make_ptr<scroll_area>();
+    area->content_width = 200;
+    area->content_height = 200;
+    area->width = -30;
+    area->height = -30;
+    area->polish_tree();
+    REQUIRE(area->flickable_item()->width == 0.0f);
+    REQUIRE(area->flickable_item()->height == 0.0f);
+
+    area->content_x = 220;
+    area->content_y = 220;
+    area->width = 0;
+    area->height = 0;
+    area->polish_tree();
+    REQUIRE(area->content_x == 220.0f);
+    REQUIRE(area->content_y == 220.0f);
+
+    area->width = 120;
+    area->height = 120;
+    area->polish_tree();
+    REQUIRE(area->content_x == 80.0f);
+    REQUIRE(area->content_y == 80.0f);
+}
+
 TEST_CASE("scroll_area shares a row by its content size")
 {
     // Measured in Qt 6.10: a RowLayout 300 wide with spacing 5, a filling

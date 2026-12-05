@@ -13,8 +13,10 @@ scroll_area::scroll_area()
     v_bar_ = item::add<scroll_bar>();
     h_bar_ = item::add<scroll_bar>();
 
-    // flickable fills us
-    flickable_->anchors.fill(flickable_->parent);
+    // Like the Flickable of a ScrollView, the view is the available size,
+    // never negative.
+    flickable_->width = BIND((width, value), std::max(unit{0}, value));
+    flickable_->height = BIND((height, value), std::max(unit{0}, value));
     flickable_->cursor = "pointer";
 
     // vertical scroll bar
@@ -45,14 +47,19 @@ scroll_area::scroll_area()
     // external content_x/content_y → flickable
     content_x.value_changed().connect([this] {
         if (!syncing_)
+        {
             flickable_->content_x = *content_x;
+        }
     });
     content_y.value_changed().connect([this] {
         if (!syncing_)
+        {
             flickable_->content_y = *content_y;
+        }
     });
 
-    // flickable content changed (wheel scroll) → sync bars and public properties
+    // flickable content changed (wheel scroll) → sync bars and public
+    // properties
     flickable_->content_x.value_changed().connect([this] {
         syncing_ = true;
         content_x = flickable_->content_x;
@@ -137,9 +144,8 @@ void scroll_area::sync_scroll_bars()
     if (ch > 0.0f)
     {
         v_bar_->size = std::min(1.0f, vh / ch);
-        v_bar_->position = (ch > vh)
-                               ? static_cast<float>(*content_y) / ch
-                               : 0.0f;
+        v_bar_->position =
+            (ch > vh) ? static_cast<float>(*content_y) / ch : 0.0f;
     }
     else
     {
@@ -150,9 +156,8 @@ void scroll_area::sync_scroll_bars()
     if (cw > 0.0f)
     {
         h_bar_->size = std::min(1.0f, vw / cw);
-        h_bar_->position = (cw > vw)
-                               ? static_cast<float>(*content_x) / cw
-                               : 0.0f;
+        h_bar_->position =
+            (cw > vw) ? static_cast<float>(*content_x) / cw : 0.0f;
     }
     else
     {
@@ -172,17 +177,23 @@ void scroll_area::update_bar_corner()
 void scroll_area::apply_bar_position_to_content()
 {
     if (syncing_)
+    {
         return;
+    }
 
     const float ch = static_cast<float>(*flickable_->content_height);
     const float vh = static_cast<float>(*height);
     if (ch > vh)
+    {
         flickable_->content_y = static_cast<unit>(*v_bar_->position * ch);
+    }
 
     const float cw = static_cast<float>(*flickable_->content_width);
     const float vw = static_cast<float>(*width);
     if (cw > vw)
+    {
         flickable_->content_x = static_cast<unit>(*h_bar_->position * cw);
+    }
 }
 
 } // namespace circle

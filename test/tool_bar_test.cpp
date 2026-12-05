@@ -47,6 +47,28 @@ TEST_CASE("ToolBar content item fills the bar without padding")
     REQUIRE(bar.content_item->height == 48.0f);
 }
 
+TEST_CASE("ToolBar content item does not get a negative size")
+{
+    // Qt 6.10.3: the content item of a ToolBar is availableWidth x
+    // availableHeight, never negative, so a RowLayout filling it is still
+    // arranged when the bar is narrower than zero.
+    tool_bar bar;
+    auto row = bar.content_item->add<row_layout>();
+    row->anchors.fill(item::tracking_from(bar.content_item.get()));
+    auto spacer = row->add<item>();
+    spacer->layout().fill_width = true;
+    bar.width = 120;
+    bar.polish_tree();
+    REQUIRE(spacer->width == 120.0f);
+
+    bar.width = -30;
+    bar.height = -5;
+    bar.polish_tree();
+    REQUIRE(bar.content_item->width == 0.0f);
+    REQUIRE(bar.content_item->height == 0.0f);
+    REQUIRE(spacer->width == 0.0f);
+}
+
 TEST_CASE("ToolBar lays out a row of tool buttons and separators like Qt")
 {
     tool_bar bar;

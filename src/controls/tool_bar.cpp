@@ -12,8 +12,9 @@ tool_bar::tool_bar() : content_item{make_ptr<item>()}
 {
     cursor = "default";
     add(item::tracking_from(content_item.get()));
-    content_item->width = BIND_EQ(width);
-    content_item->height = BIND_EQ(height);
+    // Like a Control's availableWidth/availableHeight, never negative.
+    content_item->width = BIND((width, value), std::max(unit{0}, value));
+    content_item->height = BIND((height, value), std::max(unit{0}, value));
     content_item->children_changed.connect([this] { observe_content(); });
     update_implicit_size();
 }
