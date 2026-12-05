@@ -151,8 +151,7 @@ void text_edit::relayout()
 
         SkFontMetrics metrics{};
         sk_font->getMetrics(&metrics);
-        state.line_height =
-            metrics.fDescent - metrics.fAscent + metrics.fLeading;
+        state.line_height = detail::line_height_of(metrics);
         state.ascent = -metrics.fAscent;
         const float wrap_width =
             wrap_mode == no_wrap

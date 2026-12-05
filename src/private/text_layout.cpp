@@ -47,6 +47,11 @@ std::optional<SkFont> make_sk_font(const circle::font& font)
     return make_sk_font(context);
 }
 
+float line_height_of(const SkFontMetrics& metrics)
+{
+    return std::ceil(metrics.fDescent - metrics.fAscent - 0.001f);
+}
+
 SkColor sk_color(color value, float opacity)
 {
     return SkColorSetARGB(gfx::apply_opacity(value.a, opacity), value.r,

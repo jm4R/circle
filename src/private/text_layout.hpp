@@ -6,6 +6,7 @@
 
 #include <include/core/SkColor.h>
 #include <include/core/SkFont.h>
+#include <include/core/SkFontMetrics.h>
 #include <include/core/SkRefCnt.h>
 #include <include/core/SkTextBlob.h>
 
@@ -20,6 +21,11 @@ namespace circle::detail {
 SkFont make_sk_font(const gfx::font_context& context);
 std::optional<SkFont> make_sk_font(const circle::font& font);
 SkColor sk_color(color value, float opacity);
+
+// Height of one text line: ascent plus descent rounded up to whole pixels,
+// without leading (QTextLine::height() as stacked by QQuickText, TextEdit and
+// TextInput).
+float line_height_of(const SkFontMetrics& metrics);
 
 enum class text_wrap
 {

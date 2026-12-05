@@ -283,3 +283,33 @@ TEST_CASE("Text lines are ascent plus descent rounded up to whole pixels")
     REQUIRE(*one->implicit_height == line);
     REQUIRE(*three->implicit_height == 3 * line);
 }
+
+TEST_CASE("Text edit lines are ascent plus descent rounded up to whole pixels")
+{
+    circle::runtime host;
+    circle::scene view{200, 200};
+    auto edit = view.content_item->add<circle::text_edit>();
+    edit->font.family = "Roboto";
+    edit->font.pixel_size = 14;
+
+    auto font = make_sk_font(edit->font);
+    REQUIRE(font);
+    SkFontMetrics metrics;
+    font->getMetrics(&metrics);
+    const float line = std::ceil(metrics.fDescent - metrics.fAscent);
+    REQUIRE(metrics.fDescent - metrics.fAscent < line);
+
+    // QQuickTextEdit stacks QTextLine::height() like Text: 1, 2 and 5 lines
+    // of Noto Sans 14 px are 20, 40 and 100 px high.
+    edit->text = "x";
+    REQUIRE(*edit->content_height == line);
+    REQUIRE(*edit->implicit_height == line);
+    REQUIRE(edit->cursor_rectangle->height == line);
+    edit->text = "a\nb";
+    REQUIRE(*edit->implicit_height == 2 * line);
+    edit->text = "a\nb\nc\nd\ne";
+    REQUIRE(*edit->content_height == 5 * line);
+    REQUIRE(edit->position_to_rectangle(8).y == 4 * line);
+    edit->text = "";
+    REQUIRE(*edit->implicit_height == line);
+}

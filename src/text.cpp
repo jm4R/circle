@@ -31,13 +31,6 @@ runtime* owner_runtime(text& value)
     return runtime::current();
 }
 
-// Each line is ascent + descent rounded up to whole pixels, without leading
-// (QTextLine::height() as used by QQuickText).
-float line_height_of(const SkFontMetrics& metrics)
-{
-    return std::ceil(metrics.fDescent - metrics.fAscent - 0.001f);
-}
-
 detail::text_wrap to_text_wrap(text::wrap_mode_t mode)
 {
     switch (mode)
@@ -108,7 +101,7 @@ void text_item::draw(gfx::context ctx)
     SkFont skFont(sk_ref_sp(f.typeface), render_font_size_);
     SkFontMetrics metrics{};
     skFont.getMetrics(&metrics);
-    const float line_height = line_height_of(metrics);
+    const float line_height = detail::line_height_of(metrics);
     const float baseline = -metrics.fAscent;
 
     SkPaint paint;
@@ -229,7 +222,8 @@ void text_item::recalculate_size()
                 0);
             SkFontMetrics metrics;
             skFont.getMetrics(&metrics);
-            const float h = layout.line_count() * line_height_of(metrics);
+            const float h =
+                layout.line_count() * detail::line_height_of(metrics);
             return (font_size_mode == vertical_fit ||
                     layout.content_width() <= *width) &&
                    (font_size_mode == horizontal_fit || h <= *height);
@@ -257,7 +251,7 @@ void text_item::recalculate_size()
     }
     SkFontMetrics metrics;
     skFont.getMetrics(&metrics);
-    const float line_height = line_height_of(metrics);
+    const float line_height = detail::line_height_of(metrics);
 
     layout_.reset();
     unit natural_w{};
