@@ -7,6 +7,7 @@
 #include <circle/item.hpp>
 
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -68,6 +69,8 @@ public: /*properties*/
     property<int> minimum_pixel_size{12};
     property<int> minimum_point_size{12};
     property<style_t> style{normal};
+    // Lines beyond this count are not shown; zero or negative shows all.
+    property<int> maximum_line_count{std::numeric_limits<int>::max()};
     property<circle::color> style_color{black};
 
     const read_only_property<horizontal_alignment_t>
@@ -98,6 +101,7 @@ private:
     property<int> line_count_{1};
     bool explicit_horizontal_alignment_{false};
     bool right_to_left_{false};
+    std::size_t visible_line_count_{};
     unit text_width_{};
     unit text_height_{};
     float render_font_size_{};

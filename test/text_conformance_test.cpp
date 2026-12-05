@@ -331,6 +331,53 @@ TEST_CASE("Text tabs advance to the next multiple of 80 pixels")
     REQUIRE(*tabs->line_count == 3);
 }
 
+TEST_CASE("Text maximum_line_count limits the lines and implicit size")
+{
+    circle::runtime host;
+    circle::scene view{400, 100};
+    auto label = view.content_item->add<circle::text>();
+    auto first = view.content_item->add<circle::text>();
+    auto second = view.content_item->add<circle::text>();
+    auto sentence = view.content_item->add<circle::text>();
+    for (auto* each : {label.get(), first.get(), second.get(), sentence.get()})
+    {
+        each->font.pixel_size = 14;
+    }
+    first->text = "a";
+    second->text = "bbbb";
+    sentence->text = "The quick brown fox jumps over";
+    label->text = "a\nbbbb\nc\nd";
+    const auto line_height = *first->implicit_height;
+    REQUIRE(*label->maximum_line_count == std::numeric_limits<int>::max());
+    REQUIRE(*label->line_count == 4);
+
+    label->maximum_line_count = 2;
+    REQUIRE(*label->line_count == 2);
+    REQUIRE(*label->implicit_height == 2 * line_height);
+    REQUIRE(*label->implicit_width == *second->implicit_width);
+
+    label->maximum_line_count = 1;
+    REQUIRE(*label->line_count == 1);
+    REQUIRE(*label->implicit_width == *first->implicit_width);
+
+    for (int unlimited : {0, -1})
+    {
+        label->maximum_line_count = unlimited;
+        REQUIRE(*label->line_count == 4);
+        REQUIRE(*label->implicit_height == 4 * line_height);
+    }
+
+    // Wrapped lines count too; the implicit width stays the unwrapped one.
+    label->text = *sentence->text;
+    label->wrap_mode = circle::text::word_wrap;
+    label->width = 50;
+    REQUIRE(*label->line_count > 2);
+    label->maximum_line_count = 2;
+    REQUIRE(*label->line_count == 2);
+    REQUIRE(*label->implicit_height == 2 * line_height);
+    REQUIRE(*label->implicit_width == *sentence->implicit_width);
+}
+
 TEST_CASE("Text lines are ascent plus descent rounded up to whole pixels")
 {
     circle::runtime host;

@@ -61,6 +61,7 @@ text_item::text_item()
     font_size_mode.value_changed().connect(on_text_change);
     minimum_pixel_size.value_changed().connect(on_text_change);
     minimum_point_size.value_changed().connect(on_text_change);
+    maximum_line_count.value_changed().connect(on_text_change);
     width.value_changed().connect([this] {
         if (wrap_mode != no_wrap || font_size_mode != fixed_size)
         {
@@ -117,8 +118,7 @@ void text_item::draw(gfx::context ctx)
         : vertical_alignment == align_vcenter ? (*height - text_height_) / 2
                                               : 0;
     float y = baseline + vertical_offset;
-    const auto line_count = layout_ ? layout_->line_count() : 0;
-    for (std::size_t index = 0; index < line_count; ++index)
+    for (std::size_t index = 0; index < visible_line_count_; ++index)
     {
         const float lw = layout_->line(index).width;
         const auto alignment = *effective_horizontal_alignment_;
@@ -181,6 +181,7 @@ void text_item::recalculate_size()
         text_width_ = text_height_ = {};
         implicit_width = implicit_height = {};
         layout_.reset();
+        visible_line_count_ = 0;
         line_count_ = 1;
         return;
     }
@@ -202,6 +203,7 @@ void text_item::recalculate_size()
         text_width_ = text_height_ = {};
         implicit_width = implicit_height = {};
         layout_.reset();
+        visible_line_count_ = 0;
         line_count_ = 1;
         recalculating_ = false;
         return;
@@ -271,7 +273,17 @@ void text_item::recalculate_size()
                         wrap_width, tab_stop_distance);
         line_count = layout_->line_count();
         natural_w = static_cast<unit>(layout_->natural_width());
+        if (*maximum_line_count > 0 &&
+            line_count > static_cast<std::size_t>(*maximum_line_count))
+        {
+            // The implicit width comes from the unwrapped lines that remain
+            // visible, as in QQuickText without a wrapping width.
+            line_count = static_cast<std::size_t>(*maximum_line_count);
+            natural_w = static_cast<unit>(
+                layout_->natural_width_of_paragraphs(line_count));
+        }
     }
+    visible_line_count_ = line_count;
 
     text_width_ = natural_w;
     // As in QML, empty text is still one line high.

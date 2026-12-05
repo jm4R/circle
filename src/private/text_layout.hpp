@@ -70,6 +70,8 @@ public:
     std::size_t line_count() const { return line_count_; }
     text_line line(std::size_t index) const;
     float natural_width() const { return natural_width_; }
+    // Largest unwrapped width of the first count paragraphs.
+    float natural_width_of_paragraphs(std::size_t count) const;
     float content_width() const { return content_width_; }
 
     // Line holding the caret at a code point boundary. A wrap position

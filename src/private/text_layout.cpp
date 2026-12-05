@@ -416,6 +416,17 @@ text_layout::paragraph text_layout::layout_paragraph(std::size_t start,
     return result;
 }
 
+float text_layout::natural_width_of_paragraphs(std::size_t count) const
+{
+    float result = 0;
+    for (std::size_t index = 0; index < std::min(count, paragraphs_.size());
+         ++index)
+    {
+        result = std::max(result, paragraphs_[index].natural_width);
+    }
+    return result;
+}
+
 void text_layout::update_totals()
 {
     line_count_ = 0;
