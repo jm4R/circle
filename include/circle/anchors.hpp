@@ -6,6 +6,8 @@
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/ptr.hpp>
 
+#include <optional>
+
 namespace circle {
 
 using item_ptr = circle::tracking_ptr<item>;
@@ -122,8 +124,9 @@ private:
     target_relation classify_target(const item_ptr& item) const;
     bool accepts_target(const item_ptr& source_item, bool conflicting) const;
     void report_invalid_target(bool& reported) const;
-    unit calc_x(const horizontal_entry& entry) const;
-    unit calc_y(const vertical_entry& entry) const;
+    // Empty when the target is no longer a parent or sibling.
+    std::optional<unit> calc_x(const horizontal_entry& entry) const;
+    std::optional<unit> calc_y(const vertical_entry& entry) const;
     bool overrides_x() const;
     bool overrides_y() const;
     bool overrides_width() const;
@@ -131,11 +134,12 @@ private:
     bool x_depends_on_width() const;
     bool y_depends_on_height() const;
 
-    // values with margins included, relative to parent
-    unit calc_x() const;
-    unit calc_y() const;
-    unit calc_width() const;
-    unit calc_height() const;
+    // values with margins included, relative to parent; empty when a target
+    // they need is invalid, so the item keeps its current value
+    std::optional<unit> calc_x() const;
+    std::optional<unit> calc_y() const;
+    std::optional<unit> calc_width() const;
+    std::optional<unit> calc_height() const;
 
 private:
     item_ptr item_;

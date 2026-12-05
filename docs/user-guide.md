@@ -221,7 +221,9 @@ scroll offsets. `map_to_window()` is an alias for scene mapping.
 Anchor an item only to its direct parent or siblings. Use at most two anchors
 per axis: one sets position, two derive position and size. An edge paired with
 the center line on the same axis gives twice the distance between them. Do not
-assign the same geometry independently.
+assign the same geometry independently. When reparenting makes a target neither
+the parent nor a sibling, the item keeps its geometry until the target is valid
+again.
 
 ```cpp
 caption->anchors.center_in(panel);

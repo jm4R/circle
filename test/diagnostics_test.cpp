@@ -79,7 +79,48 @@ TEST_CASE("Anchors report a target invalidated by reparenting once")
     sibling->width = 10;
     sibling->width = 20;
     REQUIRE(capture.messages.size() == 1);
-    REQUIRE(*anchored->x == 0);
+    REQUIRE(*anchored->x == 30);
+}
+
+TEST_CASE("Anchors leave geometry alone while their target is invalid")
+{
+    diagnostic_capture capture;
+    auto root = make_ptr<item>();
+    root->width = 300;
+    root->height = 200;
+    auto host = root->add<item>();
+    host->x = 8;
+    host->y = 20;
+    host->width = 120;
+    host->height = 60;
+    auto dock = root->add<item>();
+    dock->x = 150;
+    auto filled = host->add<item>();
+    filled->anchors.fill(host);
+    filled->anchors.margins = -6;
+    auto source = root->add<item>();
+    source->x = 30;
+    source->width = 40;
+    auto stretched = root->add<item>();
+    stretched->anchors.left_margin = 5;
+    stretched->anchors.set_left(source, anchors::right);
+    stretched->anchors.set_right(root, anchors::right);
+    REQUIRE(*stretched->x == 75);
+    REQUIRE(*stretched->width == 225);
+
+    dock->add(filled);
+    REQUIRE(*filled->x == -6);
+    REQUIRE(*filled->y == -6);
+    REQUIRE(*filled->width == 132);
+    REQUIRE(*filled->height == 72);
+    host->width = 50;
+    REQUIRE(*filled->width == 132);
+
+    dock->add(source);
+    root->width = 250;
+    REQUIRE(*stretched->x == 75);
+    REQUIRE(*stretched->width == 225);
+    REQUIRE(capture.messages.size() == 5);
 }
 
 TEST_CASE("Equality-guarded binding cycles settle on the assigned value")
@@ -112,11 +153,14 @@ TEST_CASE("Anchors refresh immediately when their owner is reparented")
 
     second->add(anchored);
     REQUIRE(capture.messages.size() == 2);
-    REQUIRE(*anchored->x == 0);
-    REQUIRE(*anchored->y == 0);
-    first->add(anchored);
     REQUIRE(*anchored->x == 70);
     REQUIRE(*anchored->y == 50);
+    source->x = 50;
+    source->y = 40;
+    REQUIRE(*anchored->x == 70);
+    first->add(anchored);
+    REQUIRE(*anchored->x == 90);
+    REQUIRE(*anchored->y == 70);
     REQUIRE(capture.messages.size() == 2);
     second->add(anchored);
     REQUIRE(capture.messages.size() == 4);
@@ -138,11 +182,13 @@ TEST_CASE("Anchors refresh when an unchanged source is reparented")
     REQUIRE(capture.messages.empty());
 
     second->add(source);
-    REQUIRE(*anchored->x == 0);
-    REQUIRE(*anchored->y == 0);
-    REQUIRE(capture.messages.size() == 2);
-    first->add(source);
     REQUIRE(*anchored->x == 70);
+    REQUIRE(*anchored->y == 50);
+    REQUIRE(capture.messages.size() == 2);
+    source->x = 40;
+    REQUIRE(*anchored->x == 70);
+    first->add(source);
+    REQUIRE(*anchored->x == 80);
     REQUIRE(*anchored->y == 50);
     REQUIRE(capture.messages.size() == 2);
 }
@@ -169,10 +215,11 @@ TEST_CASE("Anchors refresh immediately when an observed child is detached")
 
     REQUIRE(parent->detach_child(child));
     REQUIRE(capture.messages.size() == 2);
-    REQUIRE(*child->x == -10);
-    REQUIRE(*child->y == -5);
-    parent->add(child);
     REQUIRE(*child->x == 90);
+    REQUIRE(*child->y == 45);
+    parent->width = 100;
+    parent->add(child);
+    REQUIRE(*child->x == 40);
     REQUIRE(*child->y == 45);
     REQUIRE(capture.messages.size() == 2);
 }

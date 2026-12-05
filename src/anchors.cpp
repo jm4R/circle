@@ -4,6 +4,7 @@
 #include <circle/item.hpp>
 
 #include <cmath>
+#include <optional>
 #include <utility>
 
 namespace circle {
@@ -130,9 +131,9 @@ anchors::anchors(item_ptr parent) : item_{std::move(parent)}
         }
         else
         {
-            if (x_depends_on_width())
+            if (const auto x = calc_x(); x && x_depends_on_width())
             {
-                item_->x.assign(calc_x());
+                item_->x.assign(*x);
             }
             horizontal_changed_();
         }
@@ -163,9 +164,9 @@ anchors::anchors(item_ptr parent) : item_{std::move(parent)}
         }
         else
         {
-            if (y_depends_on_height())
+            if (const auto y = calc_y(); y && y_depends_on_height())
             {
-                item_->y.assign(calc_y());
+                item_->y.assign(*y);
             }
             vertical_changed_();
         }
@@ -386,14 +387,20 @@ void anchors::recalculate_horizontal()
 
     bool changed = false;
 
-    if (overrides_width() && item_->width.assign(calc_width()))
+    if (overrides_width())
     {
-        changed = true;
+        if (const auto width = calc_width())
+        {
+            changed |= item_->width.assign(*width);
+        }
     }
 
-    if (overrides_x() && item_->x.assign(calc_x()))
+    if (overrides_x())
     {
-        changed = true;
+        if (const auto x = calc_x())
+        {
+            changed |= item_->x.assign(*x);
+        }
     }
 
     if (changed)
@@ -418,14 +425,20 @@ void anchors::recalculate_vertical()
 
     bool changed = false;
 
-    if (overrides_height() && item_->height.assign(calc_height()))
+    if (overrides_height())
     {
-        changed = true;
+        if (const auto height = calc_height())
+        {
+            changed |= item_->height.assign(*height);
+        }
     }
 
-    if (overrides_y() && item_->y.assign(calc_y()))
+    if (overrides_y())
     {
-        changed = true;
+        if (const auto y = calc_y())
+        {
+            changed |= item_->y.assign(*y);
+        }
     }
 
     if (changed)
@@ -455,13 +468,13 @@ anchors::target_relation anchors::classify_target(const item_ptr& it) const
     return target_relation::invalid;
 }
 
-unit anchors::calc_x(const horizontal_entry& entry) const
+std::optional<unit> anchors::calc_x(const horizontal_entry& entry) const
 {
     const auto relation = classify_target(entry.item);
     if (relation == target_relation::invalid)
     {
         report_invalid_target(entry.reported_invalid);
-        return {};
+        return std::nullopt;
     }
     entry.reported_invalid = false;
     const auto x =
@@ -479,13 +492,13 @@ unit anchors::calc_x(const horizontal_entry& entry) const
     return {};
 }
 
-unit anchors::calc_y(const vertical_entry& entry) const
+std::optional<unit> anchors::calc_y(const vertical_entry& entry) const
 {
     const auto relation = classify_target(entry.item);
     if (relation == target_relation::invalid)
     {
         report_invalid_target(entry.reported_invalid);
-        return {};
+        return std::nullopt;
     }
     entry.reported_invalid = false;
     const auto y =
@@ -535,78 +548,123 @@ bool anchors::y_depends_on_height() const
     return isset(bottom_) || isset(vertical_center_);
 }
 
-unit anchors::calc_x() const
+std::optional<unit> anchors::calc_x() const
 {
     if (isset(left_))
     {
-        return left_margin + calc_x(left_);
+        const auto left_x = calc_x(left_);
+        return left_x ? std::optional{*left_margin + *left_x} : std::nullopt;
     }
-    else if (isset(right_))
+    if (isset(right_))
     {
-        return -right_margin + calc_x(right_) - item_->width;
+        const auto right_x = calc_x(right_);
+        return right_x ? std::optional{*right_x - right_margin - item_->width}
+                       : std::nullopt;
     }
-    else if (isset(horizontal_center_))
+    if (isset(horizontal_center_))
     {
-        return calc_x(horizontal_center_) - center_offset(*item_, item_->width);
+        const auto center_x = calc_x(horizontal_center_);
+        return center_x ? std::optional{*center_x -
+                                        center_offset(*item_, item_->width)}
+                        : std::nullopt;
     }
-    else
-    {
-        return item_->x;
-    }
+    return *item_->x;
 }
 
-unit anchors::calc_y() const
+std::optional<unit> anchors::calc_y() const
 {
     if (isset(top_))
     {
-        return top_margin + calc_y(top_);
+        const auto top_y = calc_y(top_);
+        return top_y ? std::optional{*top_margin + *top_y} : std::nullopt;
     }
-    else if (isset(bottom_))
+    if (isset(bottom_))
     {
-        return -bottom_margin + calc_y(bottom_) - item_->height;
+        const auto bottom_y = calc_y(bottom_);
+        return bottom_y
+                   ? std::optional{*bottom_y - bottom_margin - item_->height}
+                   : std::nullopt;
     }
-    else if (isset(vertical_center_))
+    if (isset(vertical_center_))
     {
-        return calc_y(vertical_center_) - center_offset(*item_, item_->height);
+        const auto center_y = calc_y(vertical_center_);
+        return center_y ? std::optional{*center_y -
+                                        center_offset(*item_, item_->height)}
+                        : std::nullopt;
     }
-    else
-    {
-        return item_->y;
-    }
+    return *item_->y;
 }
 
-unit anchors::calc_width() const
+// Like QQuickAnchorsPrivate::calcStretch, a stretch with an invalid edge
+// leaves the size as it is.
+std::optional<unit> anchors::calc_width() const
 {
     if (isset(left_) && isset(right_))
     {
-        return calc_x(right_) - calc_x(left_) - left_margin - right_margin;
+        const auto left_x = calc_x(left_);
+        const auto right_x = calc_x(right_);
+        if (!left_x || !right_x)
+        {
+            return std::nullopt;
+        }
+        return *right_x - *left_x - left_margin - right_margin;
     }
     if (isset(left_) && isset(horizontal_center_))
     {
-        return 2 * (calc_x(horizontal_center_) - calc_x(left_) - left_margin);
+        const auto left_x = calc_x(left_);
+        const auto center_x = calc_x(horizontal_center_);
+        if (!left_x || !center_x)
+        {
+            return std::nullopt;
+        }
+        return 2 * (*center_x - *left_x - left_margin);
     }
     if (isset(right_) && isset(horizontal_center_))
     {
-        return 2 * (calc_x(right_) - right_margin - calc_x(horizontal_center_));
+        const auto right_x = calc_x(right_);
+        const auto center_x = calc_x(horizontal_center_);
+        if (!right_x || !center_x)
+        {
+            return std::nullopt;
+        }
+        return 2 * (*right_x - right_margin - *center_x);
     }
-    return item_->width;
+    return *item_->width;
 }
 
-unit anchors::calc_height() const
+std::optional<unit> anchors::calc_height() const
 {
     if (isset(top_) && isset(bottom_))
     {
-        return calc_y(bottom_) - calc_y(top_) - top_margin - bottom_margin;
+        const auto top_y = calc_y(top_);
+        const auto bottom_y = calc_y(bottom_);
+        if (!top_y || !bottom_y)
+        {
+            return std::nullopt;
+        }
+        return *bottom_y - *top_y - top_margin - bottom_margin;
     }
     if (isset(top_) && isset(vertical_center_))
     {
-        return 2 * (calc_y(vertical_center_) - calc_y(top_) - top_margin);
+        const auto top_y = calc_y(top_);
+        const auto center_y = calc_y(vertical_center_);
+        if (!top_y || !center_y)
+        {
+            return std::nullopt;
+        }
+        return 2 * (*center_y - *top_y - top_margin);
     }
     if (isset(bottom_) && isset(vertical_center_))
     {
-        return 2 * (calc_y(bottom_) - bottom_margin - calc_y(vertical_center_));
+        const auto bottom_y = calc_y(bottom_);
+        const auto center_y = calc_y(vertical_center_);
+        if (!bottom_y || !center_y)
+        {
+            return std::nullopt;
+        }
+        return 2 * (*bottom_y - bottom_margin - *center_y);
     }
-    return item_->height;
+    return *item_->height;
 }
 
 } // namespace circle

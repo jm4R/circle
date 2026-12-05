@@ -246,8 +246,9 @@ Anchors propagate synchronously. Sources must be the owner parent or a sibling;
 two anchors on one axis derive size as well as position. Three are invalid.
 As in Qt, set_*() rejects null, self, non-parent/non-sibling and third-anchor
 requests and reports them through `report_diagnostic()` (category `anchors`).
-A target invalidated later by reparenting contributes zero and is reported once
-until it becomes valid again or the anchor is reset. Reparenting or detaching
+A target invalidated later by reparenting is reported once until it becomes
+valid again or the anchor is reset; meanwhile, as in QQuickAnchors, the
+position and any stretched size that need it keep their current values. Reparenting or detaching
 an item immediately refreshes its anchors and publishes both anchor axes, even
 with unchanged local geometry, so dependent items revalidate their targets too.
 
