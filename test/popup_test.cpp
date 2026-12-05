@@ -640,3 +640,19 @@ TEST_CASE("Open popups block window shortcuts like Qt Quick Controls")
     press('z');
     REQUIRE(undos == 4);
 }
+
+TEST_CASE("A centered popup keeps its exact half size")
+{
+    // Measured with Qt Quick Controls 6.10: the overlay center is rounded,
+    // the popup's own half size is not.
+    runtime host_runtime;
+    scene view{801, 601};
+    auto value = view.content_item->add<popup>();
+    value->width = 375;
+    value->height = 101;
+    value->anchors.center_in(view.overlay);
+    value->open();
+
+    REQUIRE(*value->x == 213.5f);
+    REQUIRE(*value->y == 250.5f);
+}

@@ -142,6 +142,9 @@ popup::popup() : backdrop_{make_ptr<popup_backdrop>(*this)}
     set_focus_scope(true);
     set_tab_fence(true);
     visible = false;
+    // Qt's popup positioner moves the popup's exact center onto the rounded
+    // center of its target.
+    anchors.align_when_centered = false;
     popup::update_implicit_size();
 
     dim = BIND_EQ(modal);
