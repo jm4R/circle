@@ -236,3 +236,29 @@ TEST_CASE("GridLayout places automatic cells after the previous cell")
         REQUIRE(next->y == Approx(20));
     }
 }
+
+TEST_CASE("GridLayout with a negative size keeps its children in place")
+{
+    grid_layout grid;
+    grid.columns = 2;
+    grid.width = 100;
+    grid.height = 40;
+    auto first = grid.add<item>();
+    auto second = grid.add<item>();
+    for (auto* child : {first.get(), second.get()})
+    {
+        child->implicit_width = 20;
+        child->implicit_height = 10;
+        child->layout().fill_width = true;
+    }
+    grid.polish_tree();
+    REQUIRE(*first->width == Approx(47.5).margin(1));
+    const unit second_x = *second->x;
+
+    grid.width = -10;
+    second->implicit_width = 30;
+    grid.polish_tree();
+    CHECK(*grid.implicit_width == Approx(55));
+    CHECK(*first->width == Approx(47.5).margin(1));
+    CHECK(*second->x == Approx(second_x));
+}

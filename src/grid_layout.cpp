@@ -596,6 +596,14 @@ void grid_layout::polish()
                                  derived_maximum(vertical_tracks, vspacing));
     const unit natural_width = sum(horizontal_tracks, true, hspacing);
     const unit natural_height = sum(vertical_tracks, true, vspacing);
+    // Qt Quick Layouts rearrange only at a valid (non-negative) size; the
+    // children keep their geometry otherwise.
+    if (*width < 0 || *height < 0)
+    {
+        implicit_width = natural_width;
+        implicit_height = natural_height;
+        return;
+    }
     arranging_ = true;
     distribute(horizontal_tracks, *width, hspacing, *uniform_cell_widths);
     distribute(vertical_tracks, *height, vspacing, *uniform_cell_heights);

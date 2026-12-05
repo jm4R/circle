@@ -313,6 +313,12 @@ void linear_layout::update_layout()
         implicit_width = implicit_cross;
         implicit_height = implicit_main;
     }
+    // Qt Quick Layouts rearrange only at a valid (non-negative) size; the
+    // children keep their geometry otherwise.
+    if (*width < 0 || *height < 0)
+    {
+        return;
+    }
 
     const unit available_main = horizontal ? *width : *height;
     // Like Qt Quick Layouts, a layout narrower than its minimum arranges its

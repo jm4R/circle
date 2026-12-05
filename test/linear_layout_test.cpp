@@ -831,3 +831,44 @@ TEST_CASE("linear layouts round implicit sizes and cell minimums up")
     REQUIRE(explicit_preferred->y == Approx(22));
     REQUIRE(explicit_preferred->height == Approx(10.3));
 }
+
+TEST_CASE("linear layouts with a negative size keep their children in place")
+{
+    auto layout = make_ptr<column_layout>();
+    layout->width = 100;
+    layout->spacing = 5;
+    auto first = layout->add<item>();
+    auto second = layout->add<item>();
+    for (auto* child : {first.get(), second.get()})
+    {
+        child->implicit_width = 50;
+        child->implicit_height = 20;
+        child->layout().fill_width = true;
+    }
+    layout->ensure_polished();
+    REQUIRE(*first->width == Approx(100));
+    REQUIRE(*second->y == Approx(25));
+
+    layout->width = -24;
+    second->implicit_height = 30;
+    layout->ensure_polished();
+    CHECK(*layout->implicit_height == Approx(55));
+    CHECK(*first->width == Approx(100));
+    CHECK(*second->width == Approx(100));
+    CHECK(*second->y == Approx(25));
+
+    auto row = make_ptr<row_layout>();
+    row->width = 100;
+    row->height = -1;
+    auto left = row->add<item>();
+    auto right = row->add<item>();
+    for (auto* cell : {left.get(), right.get()})
+    {
+        cell->implicit_width = 40;
+        cell->implicit_height = 10;
+    }
+    row->ensure_polished();
+    CHECK(*right->x == Approx(0));
+    CHECK(*right->height == Approx(10));
+    CHECK(*row->implicit_width == Approx(85));
+}
