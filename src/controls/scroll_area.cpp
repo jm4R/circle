@@ -136,8 +136,8 @@ tracking_ptr<scroll_bar> scroll_area::horizontal_scroll_bar() const
 
 void scroll_area::sync_scroll_bars()
 {
-    const float vw = static_cast<float>(*width);
-    const float vh = static_cast<float>(*height);
+    const float vw = static_cast<float>(*flickable_->width);
+    const float vh = static_cast<float>(*flickable_->height);
     const float cw = static_cast<float>(*flickable_->content_width);
     const float ch = static_cast<float>(*flickable_->content_height);
 
@@ -182,7 +182,7 @@ void scroll_area::apply_bar_position_to_content()
     }
 
     const float ch = static_cast<float>(*flickable_->content_height);
-    const float vh = static_cast<float>(*height);
+    const float vh = static_cast<float>(*flickable_->height);
     if (ch > vh)
     {
         flickable_->content_y.set_current_value(
@@ -190,7 +190,7 @@ void scroll_area::apply_bar_position_to_content()
     }
 
     const float cw = static_cast<float>(*flickable_->content_width);
-    const float vw = static_cast<float>(*width);
+    const float vw = static_cast<float>(*flickable_->width);
     if (cw > vw)
     {
         flickable_->content_x.set_current_value(

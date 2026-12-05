@@ -9,6 +9,7 @@
 #include <include/core/SkRRect.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace circle {
 
@@ -25,6 +26,25 @@ scroll_bar::scroll_bar()
     };
     hovered.value_changed() += update_active;
     pressed.value_changed() += update_active;
+
+    // QQuickScrollBar::setSize: the size stays within [0, 1] and a larger
+    // thumb pulls the position back so that it still ends at 1.
+    size.value_changed() += [this] {
+        if (std::isnan(*size))
+        {
+            return;
+        }
+        const float bounded = std::clamp(*size, 0.0f, 1.0f);
+        if (bounded != *size)
+        {
+            size.set_current_value(bounded);
+            return;
+        }
+        if (*size + *position > 1.0f)
+        {
+            position.set_current_value(1.0f - *size);
+        }
+    };
 }
 
 void scroll_bar::update_implicit_size()
@@ -163,7 +183,8 @@ void scroll_bar::update_position_from_thumb(float local, float track)
     if (raw_size < 1.0f)
     {
         const float max_pos = 1.0f - raw_size;
-        position = std::clamp(normalized * max_pos, 0.0f, max_pos);
+        position.set_current_value(
+            std::clamp(normalized * max_pos, 0.0f, max_pos));
     }
 }
 

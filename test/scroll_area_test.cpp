@@ -359,3 +359,53 @@ TEST_CASE("scroll_area keeps content position bindings when its view moves")
     REQUIRE(*area->content_y == 200);
     REQUIRE(follows(40, 20));
 }
+
+TEST_CASE("scroll_bar keeps a position binding when it is dragged or resized")
+{
+    embedded_view view;
+    view.set_size(20, 104);
+    property<float> source{0.0f};
+    auto bar = view.make_content<scroll_bar>();
+    bar->height = 104;
+    bar->size = 0.5f;
+    bar->position = BIND_EQ(source);
+
+    pointer_event press;
+    press.type = pointer_event_type::press;
+    press.position = {5, 10};
+    press.button = mouse_button::left;
+    press.buttons = mouse_buttons::left;
+    REQUIRE(view.handle_event(press));
+    pointer_event move = press;
+    move.type = pointer_event_type::move;
+    move.position = {5, 35};
+    view.handle_event(move);
+    pointer_event release = move;
+    release.type = pointer_event_type::release;
+    release.buttons = mouse_buttons::none;
+    view.handle_event(release);
+    REQUIRE(*bar->position == Approx(0.25f).margin(0.001f));
+    source = 0.1f;
+    REQUIRE(*bar->position == Approx(0.1f));
+
+    source = 0.7f;
+    bar->size = 0.8f;
+    REQUIRE(*bar->position == Approx(0.2f));
+    source = 0.3f;
+    REQUIRE(*bar->position == Approx(0.3f));
+
+    bar->size = 0.5f;
+    REQUIRE(*bar->position == Approx(0.3f));
+    source = -0.3f;
+    bar->size = 0.7f;
+    REQUIRE(*bar->position == Approx(-0.3f));
+    bar->size = 1.5f;
+    REQUIRE(*bar->size == 1.0f);
+    REQUIRE(*bar->position == Approx(-0.3f));
+    source = 0.5f;
+    bar->size = 0.25f;
+    REQUIRE(*bar->position == Approx(0.5f));
+    bar->size = 2.0f;
+    REQUIRE(*bar->size == 1.0f);
+    REQUIRE(*bar->position == 0.0f);
+}
