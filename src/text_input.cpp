@@ -709,7 +709,7 @@ float text_input::line_height() const
     }
     SkFontMetrics metrics{};
     sk_font->getMetrics(&metrics);
-    return metrics.fDescent - metrics.fAscent;
+    return detail::line_height_of(metrics);
 }
 
 float text_input::text_left() const

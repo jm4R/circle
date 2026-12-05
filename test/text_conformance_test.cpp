@@ -11,6 +11,7 @@
 #include <circle/scene.hpp>
 #include <circle/text.hpp>
 #include <circle/text_edit.hpp>
+#include <circle/text_input.hpp>
 
 #include <include/core/SkFontMetrics.h>
 #include <include/core/SkFontMgr.h>
@@ -312,4 +313,26 @@ TEST_CASE("Text edit lines are ascent plus descent rounded up to whole pixels")
     REQUIRE(edit->position_to_rectangle(8).y == 4 * line);
     edit->text = "";
     REQUIRE(*edit->implicit_height == line);
+}
+
+TEST_CASE("Text input line is ascent plus descent rounded up to whole pixels")
+{
+    circle::runtime host;
+    circle::scene view{200, 100};
+    auto input = view.content_item->add<circle::text_input>();
+    input->font.family = "Roboto";
+    input->font.pixel_size = 14;
+    input->text = "x";
+
+    auto font = make_sk_font(input->font);
+    REQUIRE(font);
+    SkFontMetrics metrics;
+    font->getMetrics(&metrics);
+    const float line = std::ceil(metrics.fDescent - metrics.fAscent);
+    REQUIRE(metrics.fDescent - metrics.fAscent < line);
+
+    // QQuickTextInput is one QTextLine high: Noto Sans 14 px gives 20 px.
+    REQUIRE(*input->content_height == line);
+    REQUIRE(*input->implicit_height == line);
+    REQUIRE(input->cursor_rectangle->height == line);
 }
