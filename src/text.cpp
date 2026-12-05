@@ -22,6 +22,9 @@ namespace circle {
 
 namespace {
 
+// QTextOption's default tab stop distance, which QQuickText keeps.
+constexpr float tab_stop_distance = 80;
+
 runtime* owner_runtime(text& value)
 {
     if (auto* owner = value.scene())
@@ -224,7 +227,7 @@ void text_item::recalculate_size()
                           font_size_mode == horizontal_fit
                               ? detail::text_wrap::none
                               : to_text_wrap(*wrap_mode),
-                          wrap_width, 0);
+                          wrap_width, tab_stop_distance);
             SkFontMetrics metrics;
             skFont.getMetrics(&metrics);
             const float h =
@@ -265,7 +268,7 @@ void text_item::recalculate_size()
     {
         layout_ = std::make_unique<detail::text_layout>();
         layout_->layout(display_text_, skFont, to_text_wrap(*wrap_mode),
-                        wrap_width, 0);
+                        wrap_width, tab_stop_distance);
         line_count = layout_->line_count();
         natural_w = static_cast<unit>(layout_->natural_width());
     }

@@ -312,6 +312,25 @@ TEST_CASE("Text with a zero or negative width does not wrap")
     }
 }
 
+TEST_CASE("Text tabs advance to the next multiple of 80 pixels")
+{
+    circle::runtime host;
+    circle::scene view{400, 100};
+    auto tabs = view.content_item->add<circle::text>();
+    auto last = view.content_item->add<circle::text>();
+    for (auto* label : {tabs.get(), last.get()})
+    {
+        label->font.pixel_size = 14;
+    }
+    last->text = "d";
+    tabs->text = "a\tb c\td";
+    REQUIRE(*tabs->implicit_width == Approx(160 + *last->implicit_width));
+
+    tabs->wrap_mode = circle::text::word_wrap;
+    tabs->width = 45;
+    REQUIRE(*tabs->line_count == 3);
+}
+
 TEST_CASE("Text lines are ascent plus descent rounded up to whole pixels")
 {
     circle::runtime host;
