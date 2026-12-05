@@ -190,3 +190,54 @@ TEST_CASE("text field aligns its placeholder like the QML Basic style")
     const auto [focused_first, focused_last] = ink(60);
     CHECK(focused_last - focused_first <= 3);
 }
+
+TEST_CASE("text field aligns a right-to-left placeholder by its own direction")
+{
+    runtime host_runtime;
+    scene view{400, 100};
+    const auto add_field = [&](unit y, const std::string& placeholder) {
+        auto field = view.content_item->add<text_field>();
+        field->y = y;
+        field->width = 300;
+        field->height = 40;
+        field->placeholder_text = placeholder;
+        return field;
+    };
+    auto hebrew = add_field(0, "רחוב ומספר בית");
+    auto latin = add_field(50, "Street");
+    REQUIRE(*hebrew->effective_horizontal_alignment == text_input::align_left);
+
+    raster_target target{400, 100};
+    const auto ink = [&](unit top) {
+        int first = -1, last = -1;
+        for (int y = int(top) + 8; y < int(top) + 32; ++y)
+        {
+            const auto* row =
+                static_cast<const std::uint8_t*>(target.pixels()) +
+                y * target.row_bytes();
+            for (int x = 4; x < 296; ++x)
+            {
+                const auto* p = row + x * 4;
+                if (p[0] + p[1] + p[2] < 450)
+                {
+                    first = first < 0 ? x : std::min(first, x);
+                    last = std::max(last, x);
+                }
+            }
+        }
+        return std::pair<int, int>{first, last};
+    };
+    REQUIRE(view.render(target) == render_result::rendered);
+    const auto [hebrew_first, hebrew_last] = ink(0);
+    CHECK(hebrew_first > 150);
+    CHECK(hebrew_last <= int(300 - *hebrew->right_padding) + 1);
+    const auto [latin_first, latin_last] = ink(50);
+    CHECK(latin_first <= int(*latin->left_padding) + 3);
+    CHECK(latin_last < 150);
+
+    // An explicit alignment wins over the direction.
+    hebrew->horizontal_alignment = text_input::align_hcenter;
+    hebrew->horizontal_alignment = text_input::align_left;
+    REQUIRE(view.render(target) == render_result::rendered);
+    CHECK(ink(0).first <= int(*hebrew->left_padding) + 3);
+}

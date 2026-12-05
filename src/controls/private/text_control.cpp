@@ -3,6 +3,7 @@
 #include <circle/scene.hpp>
 
 #include "private/control_paint.hpp"
+#include "private/text_shaping.hpp"
 
 #include <include/core/SkCanvas.h>
 
@@ -376,7 +377,10 @@ void text_control<Editor>::draw(gfx::context ctx)
         const float spare =
             available -
             measure_text_width(*placeholder_text, *this->font.pixel_size);
-        const auto alignment = *this->effective_horizontal_alignment;
+        // Like QQuickPlaceholderText, an implicit alignment follows the
+        // placeholder's own direction, not the empty text's.
+        const auto alignment =
+            this->alignment_for(detail::is_right_to_left(*placeholder_text));
         const float offset = spare <= 0                           ? 0
                              : alignment == Editor::align_right   ? spare
                              : alignment == Editor::align_hcenter ? spare / 2

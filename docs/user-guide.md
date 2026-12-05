@@ -601,7 +601,9 @@ the caret nor are accepted, so a read-only TextArea leaves them to its parent.
 TextField and TextArea add themed backgrounds and placeholders; their colors,
 font size and padding (and a Label's color and font size) follow the scene
 theme until explicitly assigned, and an assigned value stays even when a later
-theme passes through it.
+theme passes through it. Without an explicit `horizontal_alignment`, the
+placeholder aligns by its own direction, so a Hebrew or Arabic placeholder
+starts at the right even though the empty text aligns left.
 PasswordField adds a reveal button. Editors offer a built-in right-click/touch-hold
 context menu. Add a TextArea through `scroll_area::add_content()` for viewport
 width, cursor following, viewport-fixed background and page navigation; merely
