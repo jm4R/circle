@@ -12,11 +12,13 @@
 #include <circle/text.hpp>
 #include <circle/text_edit.hpp>
 
+#include <include/core/SkFontMetrics.h>
 #include <include/core/SkFontMgr.h>
 #include <include/core/SkTextBlob.h>
 
 #include <catch2/catch.hpp>
 
+#include <cmath>
 #include <limits>
 #include <string>
 #include <vector>
@@ -254,4 +256,30 @@ TEST_CASE("Empty Text keeps the height of one line like QML")
     REQUIRE(*empty->implicit_width == 0);
     REQUIRE(*empty->implicit_height > 0);
     REQUIRE(*empty->implicit_height == Approx(*single->implicit_height));
+}
+
+TEST_CASE("Text lines are ascent plus descent rounded up to whole pixels")
+{
+    circle::runtime host;
+    circle::scene view{200, 100};
+    auto one = view.content_item->add<circle::text>();
+    auto three = view.content_item->add<circle::text>();
+    for (auto* label : {one.get(), three.get()})
+    {
+        label->font.family = "Roboto";
+        label->font.pixel_size = 14;
+    }
+    one->text = "x";
+    three->text = "a\nb\nc";
+
+    auto font = make_sk_font(one->font);
+    REQUIRE(font);
+    SkFontMetrics metrics;
+    font->getMetrics(&metrics);
+    const float line = std::ceil(metrics.fDescent - metrics.fAscent);
+    REQUIRE(metrics.fDescent - metrics.fAscent < line);
+
+    // QQuickText stacks QTextLine::height(), which rounds each line up.
+    REQUIRE(*one->implicit_height == line);
+    REQUIRE(*three->implicit_height == 3 * line);
 }
