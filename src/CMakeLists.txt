@@ -177,6 +177,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/controls/dialog_button_box.hpp
     ${circle_include_dir}/controls/detail/spin_box_control.hpp
     ${circle_include_dir}/controls/detail/text_control.hpp
+    ${circle_include_dir}/controls/detail/theme_follower.hpp
     ${circle_include_dir}/controls/double_spin_box.hpp
     ${circle_include_dir}/drag.hpp
     ${circle_include_dir}/drag_handler.hpp

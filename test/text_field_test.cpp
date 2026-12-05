@@ -1,3 +1,4 @@
+#include <circle/controls/label.hpp>
 #include <circle/controls/text_field.hpp>
 #include <circle/render_target.hpp>
 #include <circle/runtime.hpp>
@@ -62,6 +63,28 @@ TEST_CASE("text field keeps explicitly assigned styling across state changes")
 
     field.enabled = true;
     REQUIRE(field.placeholder_text_color == light_theme().foreground_muted);
+}
+
+TEST_CASE("explicit control fonts survive a theme that passes through them")
+{
+    runtime host_runtime;
+    scene view{400, 200};
+    auto field = view.content_item->add<text_field>();
+    field->font.pixel_size = 28;
+    auto heading = view.content_item->add<label>();
+    heading->font.pixel_size = 28;
+    auto follower = view.content_item->add<label>();
+
+    // Qt: an assigned font attribute never inherits again.
+    auto palette = light_theme();
+    palette.control_font_size = 28;
+    view.theme = palette;
+    REQUIRE(follower->font.pixel_size == 28);
+    palette.control_font_size = 14;
+    view.theme = palette;
+    REQUIRE(field->font.pixel_size == 28);
+    REQUIRE(heading->font.pixel_size == 28);
+    REQUIRE(follower->font.pixel_size == 14);
 }
 
 TEST_CASE("text field tracks hover as read-only state")

@@ -10,20 +10,6 @@
 #include <type_traits>
 
 namespace circle::detail {
-namespace {
-
-template <typename T>
-void follow_theme(property<T>& target, T& applied, T next)
-{
-    if (*target == applied)
-    {
-        target = next;
-    }
-    applied = next;
-}
-
-} // namespace
-
 template <typename Editor>
 text_control<Editor>::text_control(unit implicit_background_width,
                                    bool vertical_padding)
@@ -47,12 +33,6 @@ text_control<Editor>::text_control(unit implicit_background_width,
         show_context_menu({anchor.first, anchor.second});
         ev.accepted = true;
     });
-    applied_theme_.color = *this->color;
-    applied_theme_.selection_color = *this->selection_color;
-    applied_theme_.selected_text_color = *this->selected_text_color;
-    applied_theme_.placeholder_text_color = *placeholder_text_color;
-    applied_theme_.pixel_size = *this->font.pixel_size;
-
     this->redraw_on(placeholder_text, placeholder_text_color);
     if constexpr (std::is_same_v<Editor, text_edit>)
     {
@@ -146,23 +126,17 @@ void text_control<Editor>::apply_theme()
     const auto palette = resolved_theme();
     const bool active = effectively_enabled();
     const unit vertical = vertical_padding_ ? palette.item_spacing : 0;
-    follow_theme(this->color, applied_theme_.color,
-                 active ? palette.foreground : palette.foreground_disabled);
-    follow_theme(this->selection_color, applied_theme_.selection_color,
-                 palette.selection);
-    follow_theme(this->selected_text_color, applied_theme_.selected_text_color,
-                 palette.foreground);
-    follow_theme(placeholder_text_color, applied_theme_.placeholder_text_color,
-                 active ? palette.foreground_muted
-                        : palette.foreground_disabled);
-    follow_theme(this->font.pixel_size, applied_theme_.pixel_size,
-                 palette.control_font_size);
-    follow_theme(this->left_padding, applied_theme_.left_padding,
-                 palette.horizontal_padding);
-    follow_theme(this->right_padding, applied_theme_.right_padding,
-                 palette.horizontal_padding);
-    follow_theme(this->top_padding, applied_theme_.top_padding, vertical);
-    follow_theme(this->bottom_padding, applied_theme_.bottom_padding, vertical);
+    themed_color_.apply(active ? palette.foreground
+                               : palette.foreground_disabled);
+    themed_selection_color_.apply(palette.selection);
+    themed_selected_text_color_.apply(palette.foreground);
+    themed_placeholder_text_color_.apply(active ? palette.foreground_muted
+                                                : palette.foreground_disabled);
+    themed_pixel_size_.apply(palette.control_font_size);
+    themed_left_padding_.apply(palette.horizontal_padding);
+    themed_right_padding_.apply(palette.horizontal_padding);
+    themed_top_padding_.apply(vertical);
+    themed_bottom_padding_.apply(vertical);
     this->refresh();
 }
 

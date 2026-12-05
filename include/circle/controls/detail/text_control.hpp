@@ -4,6 +4,7 @@
 
 #include <circle/export.hpp>
 
+#include <circle/controls/detail/theme_follower.hpp>
 #include <circle/controls/menu.hpp>
 #include <circle/text_edit.hpp>
 #include <circle/text_input.hpp>
@@ -64,21 +65,6 @@ private:
     void create_context_menu();
     void handle_press_and_hold(const pointer_event& pointer);
 
-    // Theme values last applied to styleable properties; a property still
-    // holding its theme value follows the next theme, an assigned one stays.
-    struct themed_defaults
-    {
-        circle::color color;
-        circle::color selection_color;
-        circle::color selected_text_color;
-        circle::color placeholder_text_color;
-        int pixel_size{-1};
-        unit left_padding{};
-        unit right_padding{};
-        unit top_padding{};
-        unit bottom_padding{};
-    };
-
     property<bool> hovered_{false};
     tracking_ptr<menu> context_menu_;
     tracking_ptr<menu_item> cut_item_;
@@ -89,7 +75,18 @@ private:
     point press_and_hold_position_;
     unit implicit_background_width_;
     bool vertical_padding_;
-    themed_defaults applied_theme_;
+    theme_follower<circle::color> themed_color_{this->color};
+    theme_follower<circle::color> themed_selection_color_{
+        this->selection_color};
+    theme_follower<circle::color> themed_selected_text_color_{
+        this->selected_text_color};
+    theme_follower<circle::color> themed_placeholder_text_color_{
+        placeholder_text_color};
+    theme_follower<int> themed_pixel_size_{this->font.pixel_size};
+    theme_follower<unit> themed_left_padding_{this->left_padding};
+    theme_follower<unit> themed_right_padding_{this->right_padding};
+    theme_follower<unit> themed_top_padding_{this->top_padding};
+    theme_follower<unit> themed_bottom_padding_{this->bottom_padding};
 };
 
 extern template class text_control<text_input>;

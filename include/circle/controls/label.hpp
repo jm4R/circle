@@ -2,6 +2,7 @@
 
 #include <circle/export.hpp>
 
+#include <circle/controls/detail/theme_follower.hpp>
 #include <circle/text.hpp>
 
 namespace circle {
@@ -15,8 +16,8 @@ protected:
     void on_theme_changed() override;
 
 private:
-    circle::color applied_color_;
-    int applied_pixel_size_{-1};
+    detail::theme_follower<circle::color> themed_color_{color};
+    detail::theme_follower<int> themed_pixel_size_{font.pixel_size};
 };
 
 } // namespace circle

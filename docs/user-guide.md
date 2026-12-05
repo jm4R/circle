@@ -590,7 +590,9 @@ defaults to `!read_only` until assigned; when false, arrow/Home/End/Page keys ne
 the caret nor are accepted, so a read-only TextArea leaves them to its parent.
 
 TextField and TextArea add themed backgrounds and placeholders; their colors,
-font size and padding follow the scene theme until explicitly assigned.
+font size and padding (and a Label's color and font size) follow the scene
+theme until explicitly assigned, and an assigned value stays even when a later
+theme passes through it.
 PasswordField adds a reveal button. Editors offer a built-in right-click/touch-hold
 context menu. Add a TextArea through `scroll_area::add_content()` for viewport
 width, cursor following, viewport-fixed background and page navigation; merely
