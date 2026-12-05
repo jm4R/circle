@@ -37,6 +37,10 @@ scroll_area::scroll_area()
     content_height = BIND_EQ(flickable_->children_height);
     flickable_->content_width = BIND_EQ(content_width);
     flickable_->content_height = BIND_EQ(content_height);
+    // Like ScrollView, which has no padding or background here, the
+    // implicit size is the content size.
+    implicit_width = BIND((content_width, value), std::max(unit{0}, value));
+    implicit_height = BIND((content_height, value), std::max(unit{0}, value));
 
     // external content_x/content_y → flickable
     content_x.value_changed().connect([this] {

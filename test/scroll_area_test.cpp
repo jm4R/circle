@@ -1,7 +1,10 @@
+#include <circle/column.hpp>
 #include <circle/controls/control.hpp>
 #include <circle/controls/scroll_area.hpp>
 #include <circle/controls/scroll_bar.hpp>
 #include <circle/embedded_view.hpp>
+#include <circle/rectangle.hpp>
+#include <circle/row_layout.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 
@@ -201,4 +204,47 @@ TEST_CASE("scroll_area leaves the corner free when both bars show")
 
     content->height = 50;
     REQUIRE(h_bar->width == 200);
+}
+
+TEST_CASE("scroll_area takes its implicit size from its content size")
+{
+    auto area = make_ptr<scroll_area>();
+    REQUIRE(area->implicit_width == 0);
+    REQUIRE(area->implicit_height == 0);
+
+    auto content = area->add_content<column>();
+    auto line = content->add<rectangle>();
+    line->implicit_width = 200;
+    line->implicit_height = 30;
+    content->ensure_polished();
+    REQUIRE(area->implicit_width == 200);
+    REQUIRE(area->implicit_height == 30);
+
+    area->content_height = 500;
+    REQUIRE(area->implicit_height == 500);
+}
+
+TEST_CASE("scroll_area shares a row by its content size")
+{
+    // Measured in Qt 6.10: a RowLayout 300 wide with spacing 5, a filling
+    // ScrollView around a 200 px wide Column and a filling 50 px Rectangle.
+    auto row = make_ptr<row_layout>();
+    row->width = 300;
+    row->height = 50;
+    row->spacing = 5;
+    auto area = row->add<scroll_area>();
+    area->layout().fill_width = true;
+    auto content = area->add_content<column>();
+    auto line = content->add<rectangle>();
+    line->width = 200;
+    line->height = 30;
+    auto other = row->add<rectangle>();
+    other->implicit_width = 50;
+    other->implicit_height = 10;
+    other->layout().fill_width = true;
+
+    row->polish_tree();
+
+    REQUIRE(area->width == 236);
+    REQUIRE(other->x == 241);
 }
