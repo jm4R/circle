@@ -3,6 +3,7 @@
 #include <circle/diagnostics.hpp>
 #include <circle/item.hpp>
 
+#include <cmath>
 #include <utility>
 
 namespace circle {
@@ -31,6 +32,13 @@ struct depth_guard
 void report_anchor_error(const char* message)
 {
     report_diagnostic({diagnostic_category::anchors, message});
+}
+
+// QQuickAnchors puts the center line of an item at a whole pixel offset, so
+// centered content does not land between pixels.
+unit center_offset(unit extent)
+{
+    return std::round(extent / 2);
 }
 
 } // namespace
@@ -460,7 +468,7 @@ unit anchors::calc_x(const horizontal_entry& entry) const
     case anchors::left:
         return x;
     case anchors::horizontal_center:
-        return x + entry.item->width / 2;
+        return x + center_offset(entry.item->width);
     case anchors::right:
         return x + entry.item->width;
     }
@@ -484,7 +492,7 @@ unit anchors::calc_y(const vertical_entry& entry) const
     case anchors::top:
         return y;
     case anchors::vertical_center:
-        return y + entry.item->height / 2;
+        return y + center_offset(entry.item->height);
     case anchors::bottom:
         return y + entry.item->height;
     }
@@ -536,7 +544,7 @@ unit anchors::calc_x() const
     }
     else if (isset(horizontal_center_))
     {
-        return calc_x(horizontal_center_) - item_->width / 2;
+        return calc_x(horizontal_center_) - center_offset(item_->width);
     }
     else
     {
@@ -556,7 +564,7 @@ unit anchors::calc_y() const
     }
     else if (isset(vertical_center_))
     {
-        return calc_y(vertical_center_) - item_->height / 2;
+        return calc_y(vertical_center_) - center_offset(item_->height);
     }
     else
     {

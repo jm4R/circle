@@ -768,3 +768,46 @@ TEST_CASE("Anchors give an item a negative size when its margins overlap")
     REQUIRE(*crossed->x == 100);
     REQUIRE(*crossed->width == -50);
 }
+
+TEST_CASE("Anchors put center lines at whole pixel offsets")
+{
+    // Measured with Qt Quick 6.10: half of each width and height is rounded.
+    auto panel = make_ptr<item>();
+    panel->width = 101;
+    panel->height = 51;
+    auto whole = make_ptr<item>();
+    whole->parent = panel;
+    whole->width = 40;
+    whole->height = 20;
+    whole->anchors.center_in(panel);
+    auto fractional = make_ptr<item>();
+    fractional->parent = panel;
+    fractional->width = 20.5f;
+    fractional->height = 9.5f;
+    fractional->anchors.center_in(panel);
+    auto sibling = make_ptr<item>();
+    sibling->parent = panel;
+    sibling->x = 3;
+    sibling->y = 2;
+    sibling->width = 101;
+    sibling->height = 7;
+    auto beside = make_ptr<item>();
+    beside->parent = panel;
+    beside->anchors.set_left(sibling, anchors::horizontal_center);
+    beside->anchors.set_top(sibling, anchors::vertical_center);
+    auto negative = make_ptr<item>();
+    negative->parent = panel;
+    negative->width = -5;
+    negative->anchors.set_horizontal_center(panel, anchors::horizontal_center);
+
+    REQUIRE(*whole->x == 31);
+    REQUIRE(*whole->y == 16);
+    REQUIRE(*fractional->x == 41);
+    REQUIRE(*fractional->y == 21);
+    REQUIRE(*beside->x == 54);
+    REQUIRE(*beside->y == 6);
+    REQUIRE(*negative->x == 54);
+
+    panel->width = 103;
+    REQUIRE(*whole->x == 32);
+}
