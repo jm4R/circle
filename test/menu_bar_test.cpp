@@ -158,6 +158,25 @@ TEST_CASE("MenuBar item padding follows Basic MenuBarItem")
     REQUIRE(bare.implicit_width >= 12 + 16);
 }
 
+TEST_CASE("MenuBar items keep their implicit height in a lower or taller bar")
+{
+    menu_bar bar;
+    bar.add_menu("File");
+    bar.add_menu("Edit");
+    auto file_item = bar.item_at(0);
+    auto edit_item = bar.item_at(1);
+    edit_item->implicit_height = *file_item->implicit_height + 10;
+
+    bar.height = 12;
+    REQUIRE(*file_item->y == 0.0f);
+    REQUIRE(*file_item->height == *file_item->implicit_height);
+    REQUIRE(*edit_item->height == *edit_item->implicit_height);
+
+    bar.height = 100;
+    REQUIRE(*file_item->height == *file_item->implicit_height);
+    REQUIRE(*edit_item->height == *edit_item->implicit_height);
+}
+
 TEST_CASE("MenuBar opens a menu below its item on press and toggles it")
 {
     fixture f;

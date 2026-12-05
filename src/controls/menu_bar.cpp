@@ -25,7 +25,6 @@ menu_bar::menu_bar()
 {
     cursor = "default";
     spacing.value_changed().connect([this] { update_implicit_size(); });
-    height.value_changed().connect([this] { relayout(); });
     update_implicit_size();
 }
 
@@ -282,6 +281,8 @@ void menu_bar::update_implicit_size()
 
 void menu_bar::relayout()
 {
+    // Like the Row content item of QML MenuBar, items keep their implicit
+    // size at the top of the bar, whatever the bar's height.
     unit next_x{};
     for (int index = 0; index < *count; ++index)
     {
@@ -293,7 +294,7 @@ void menu_bar::relayout()
         content->x = next_x;
         content->y = 0;
         content->width = *content->implicit_width;
-        content->height = *height;
+        content->height = *content->implicit_height;
         next_x += *content->implicit_width + *spacing;
     }
 }
