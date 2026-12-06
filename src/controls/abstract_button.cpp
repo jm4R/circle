@@ -442,7 +442,7 @@ void abstract_button::uncheck_auto_exclusive_siblings()
         if (button && button != this && button->auto_exclusive &&
             !button->group_ && button->checkable && button->checked)
         {
-            button->checked = false;
+            button->checked.set_current_value(false);
         }
     }
 }

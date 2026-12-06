@@ -2,6 +2,7 @@
 #include <circle/controls/check_box.hpp>
 #include <circle/controls/radio_button.hpp>
 #include <circle/diagnostics.hpp>
+#include <circle/reactive/bind.hpp>
 
 #include <catch2/catch.hpp>
 
@@ -87,6 +88,43 @@ TEST_CASE("Exclusive button groups span parents and track the checked button")
     group.checked_button = tracking_ptr<abstract_button>{};
     REQUIRE_FALSE(*first->checked);
     REQUIRE(group.check_state == check_state::unchecked);
+}
+
+TEST_CASE("Exclusive buttons keep the checked bindings of buttons they uncheck")
+{
+    property<int> source{0};
+    property<int> choices[3]{0, 1, 2};
+    auto parent = make_ptr<item>();
+    auto group = make_ptr<button_group>();
+    const bool grouped = GENERATE(false, true);
+    auto first = make_ptr<clickable<radio_button>>();
+    auto second = make_ptr<clickable<radio_button>>();
+    auto third = make_ptr<clickable<radio_button>>();
+    clickable<radio_button>* radios[3] = {first.get(), second.get(),
+                                          third.get()};
+    for (int index = 0; index < 3; ++index)
+    {
+        radios[index]->checked = BIND((source, s), (choices[index], c), s == c);
+        if (grouped)
+        {
+            group->add_button(*radios[index]);
+        }
+    }
+    parent->add(first);
+    parent->add(second);
+    parent->add(third);
+    REQUIRE(radios[0]->checked);
+
+    radios[1]->click();
+    REQUIRE_FALSE(radios[0]->checked);
+    REQUIRE(radios[1]->checked);
+
+    source = 2;
+    REQUIRE(radios[2]->checked);
+    source = 0;
+    REQUIRE(radios[0]->checked);
+    REQUIRE_FALSE(radios[1]->checked);
+    REQUIRE_FALSE(radios[2]->checked);
 }
 
 TEST_CASE("Non-exclusive groups report a tristate check state")

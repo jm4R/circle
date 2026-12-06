@@ -17,7 +17,7 @@ button_group::button_group()
             auto value = assigned;
             if (value && value->group_ == this)
             {
-                value->checked = true;
+                value->checked.set_current_value(true);
                 return;
             }
             if (!value && exclusive)
@@ -26,7 +26,7 @@ button_group::button_group()
                 {
                     if (entry.button && entry.button->checked)
                     {
-                        entry.button->checked = false;
+                        entry.button->checked.set_current_value(false);
                     }
                 }
             }
@@ -81,7 +81,7 @@ void button_group::remove_button(abstract_button& button)
     // selection by unchecking it.
     if (checked_button->get() == &button)
     {
-        checked_button = tracking_ptr<abstract_button>{};
+        checked_button.set_current_value(tracking_ptr<abstract_button>{});
     }
     button.group_ = {};
     erase_member(&button);
@@ -101,7 +101,7 @@ void button_group::erase_member(const abstract_button* button)
     if (checked_button->get() == button)
     {
         updating_ = true;
-        checked_button = tracking_ptr<abstract_button>{};
+        checked_button.set_current_value(tracking_ptr<abstract_button>{});
         updating_ = false;
     }
     update_check_state();
@@ -139,16 +139,16 @@ void button_group::update_checked(abstract_button& button, bool checked)
                 if (entry.button && entry.button.get() != &button &&
                     entry.button->checked)
                 {
-                    entry.button->checked = false;
+                    entry.button->checked.set_current_value(false);
                 }
             }
         }
-        checked_button =
-            static_pointer_cast<abstract_button>(item::tracking_from(&button));
+        checked_button.set_current_value(
+            static_pointer_cast<abstract_button>(item::tracking_from(&button)));
     }
     else if (checked_button->get() == &button)
     {
-        checked_button = tracking_ptr<abstract_button>{};
+        checked_button.set_current_value(tracking_ptr<abstract_button>{});
     }
     updating_ = false;
     update_check_state();

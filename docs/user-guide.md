@@ -911,7 +911,8 @@ cycle through the partial state.
 RadioButton uses `auto_exclusive` by default. Checking it unchecks auto-exclusive
 siblings outside a ButtonGroup. A radio button with `auto_exclusive = false`
 can toggle off when it has no group. Members of a non-exclusive group can also
-toggle off.
+toggle off. An exclusive group or
+auto-exclusive sibling that unchecks a button keeps a binding on its `checked`.
 
 A `button_group` can enforce exclusivity across parents. With
 `exclusive = false`, it reports a tristate `check_state`. The caller owns the buttons and
