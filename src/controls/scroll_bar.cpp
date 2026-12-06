@@ -22,7 +22,7 @@ scroll_bar::scroll_bar()
               interactive, thickness, padding);
 
     auto update_active = [this] {
-        active = *interactive && (*pressed || *hovered);
+        active.set_current_value(*interactive && (*pressed || *hovered));
     };
     hovered.value_changed() += update_active;
     pressed.value_changed() += update_active;

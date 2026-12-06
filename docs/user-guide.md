@@ -1096,7 +1096,9 @@ size/position/activity; keep indicator owners alive. Offset changes activate
 attached indicators for 200 ms. Once activated, they remain active while the
 Flickable is moving and deactivate when movement ends.
 ScrollBar is interactive; ScrollIndicator is not. ScrollArea composes scrollbars
-and content attachment.
+and content attachment. Hover and press update ScrollBar `active` without
+removing a binding on it. Unlike Qt, a ScrollArea's bars do not become active
+while its content moves.
 
 ## Accessibility
 

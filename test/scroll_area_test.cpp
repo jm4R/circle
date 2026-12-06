@@ -4,6 +4,7 @@
 #include <circle/controls/scroll_bar.hpp>
 #include <circle/embedded_view.hpp>
 #include <circle/flickable.hpp>
+#include <circle/reactive/bind.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/row_layout.hpp>
 #include <circle/runtime.hpp>
@@ -92,6 +93,20 @@ TEST_CASE("scroll bar respects enabled state")
 
     bar->enabled = true;
     REQUIRE(bar->is_mouse_target());
+}
+
+TEST_CASE("scroll bar keeps an active binding when pressing changes it")
+{
+    scroll_bar bar;
+    property<bool> source{false};
+    bar.active = BIND_EQ(source);
+
+    bar.pressed = true;
+    REQUIRE(bar.active);
+    bar.pressed = false;
+    REQUIRE_FALSE(bar.active);
+    source = true;
+    REQUIRE(bar.active);
 }
 
 TEST_CASE("ScrollBar waits for touch movement or release before moving")
