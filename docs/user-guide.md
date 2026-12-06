@@ -881,6 +881,9 @@ clicked, toggled, released, canceled and press_and_hold; toggled has no payload
 and is user-interaction-only. Observe pressed through its property's signal.
 `toggle()` flips `checked` as in Qt: also on a button that is not checkable,
 without emitting toggled and without removing a binding on `checked`.
+A click, Space and a tri-state cycle also keep a binding on `checked` or
+`check_state`, and so does the CheckBox keeping `checked` and `check_state` in
+step; the binding applies again when its sources change.
 Button adds flat/highlighted; CheckBox and Switch are checkable by default.
 A control's implicit height is the theme height (`control_height`, or
 `small_control_height` for CheckBox, RadioButton and Switch) plus any extra

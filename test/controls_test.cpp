@@ -288,6 +288,45 @@ TEST_CASE("toggle flips checked without toggled and keeps a binding")
     REQUIRE_FALSE(plain.checked);
 }
 
+TEST_CASE("check box keeps checked and check_state bindings when it toggles")
+{
+    property<bool> source{false};
+    driven<check_box> box;
+    box.width = 120;
+    box.height = 24;
+    box.checked = BIND_EQ(source);
+
+    box.press(5, 5);
+    box.release(5, 5);
+    REQUIRE(box.checked);
+    source = true;
+    source = false;
+    REQUIRE_FALSE(box.checked);
+
+    // QQuickCheckBox::setCheckState updates checked through setChecked.
+    box.check_state = check_state::partially_checked;
+    REQUIRE_FALSE(box.checked);
+    source = true;
+    REQUIRE(box.checked);
+
+    property<check_state> state_source{check_state::unchecked};
+    driven<check_box> tristate_box;
+    tristate_box.width = 120;
+    tristate_box.height = 24;
+    tristate_box.tristate = true;
+    tristate_box.check_state = BIND_EQ(state_source);
+    tristate_box.press(5, 5);
+    tristate_box.release(5, 5);
+    REQUIRE(tristate_box.check_state == check_state::partially_checked);
+    state_source = check_state::checked;
+    REQUIRE(tristate_box.check_state == check_state::checked);
+
+    tristate_box.checked = false;
+    REQUIRE(tristate_box.check_state == check_state::unchecked);
+    state_source = check_state::partially_checked;
+    REQUIRE(tristate_box.check_state == check_state::partially_checked);
+}
+
 TEST_CASE("radio buttons are auto-exclusive among siblings")
 {
     auto parent = make_ptr<item>();

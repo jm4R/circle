@@ -27,8 +27,9 @@ check_box::check_box()
         if (!synchronizing_)
         {
             synchronizing_ = true;
-            check_state = value ? circle::check_state::checked
-                                : circle::check_state::unchecked;
+            check_state.set_current_value(value
+                                              ? circle::check_state::checked
+                                              : circle::check_state::unchecked);
             synchronizing_ = false;
         }
         indicator_progress_ = value ? 1 : 0;
@@ -37,7 +38,7 @@ check_box::check_box()
         if (!synchronizing_)
         {
             synchronizing_ = true;
-            checked = state == circle::check_state::checked;
+            checked.set_current_value(state == circle::check_state::checked);
             synchronizing_ = false;
         }
         indicator_progress_ = state == circle::check_state::unchecked ? 0 : 1;
@@ -56,13 +57,13 @@ bool check_box::advance_check_state()
     switch (*check_state)
     {
     case circle::check_state::unchecked:
-        check_state = circle::check_state::partially_checked;
+        check_state.set_current_value(circle::check_state::partially_checked);
         break;
     case circle::check_state::partially_checked:
-        check_state = circle::check_state::checked;
+        check_state.set_current_value(circle::check_state::checked);
         break;
     case circle::check_state::checked:
-        check_state = circle::check_state::unchecked;
+        check_state.set_current_value(circle::check_state::unchecked);
         break;
     }
     // QQuickCheckBox::nextCheckState sets a tri-state box's checkState

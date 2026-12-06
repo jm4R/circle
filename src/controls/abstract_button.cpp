@@ -399,7 +399,7 @@ bool abstract_button::advance_check_state()
     {
         return false;
     }
-    checked = next;
+    checked.set_current_value(next);
     return true;
 }
 
