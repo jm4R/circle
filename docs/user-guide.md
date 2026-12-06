@@ -1051,6 +1051,8 @@ item is taller) and the menu's implicit height is their sum.
 As in Qt Quick, an opened menu has no current item: Down selects the first
 enabled item, and Up/Down skip disabled items without wrapping.
 Keyboard and hover navigation keep a binding on `current_index`.
+As in Qt Quick, a menu whose `cascade` is true resets `current_index` to -1
+when it closes; a non-cascading menu replaced by its submenu keeps it.
 
 Use `add_menu()` or `insert_menu()` to add a submenu. The parent observes the
 submenu, so keep its owning pointer alive.

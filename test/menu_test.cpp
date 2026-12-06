@@ -143,6 +143,24 @@ TEST_CASE("menu keeps a current index binding while it navigates")
     REQUIRE(value.current_index == 2);
 }
 
+TEST_CASE("cascading menu resets its current index when it closes")
+{
+    menu value;
+    value.add_item("First");
+    value.add_item("Second");
+    const bool cascading = GENERATE(true, false);
+    value.cascade = cascading;
+    value.open();
+    key_event down{key_code::down, SDL_SCANCODE_UNKNOWN, key_modifiers::none,
+                   false, false};
+    value.key_pressed(down);
+    REQUIRE(value.current_index == 0);
+
+    // QQuickMenu::itemChange clears it only for a cascading menu.
+    value.close();
+    REQUIRE(value.current_index == (cascading ? -1 : 0));
+}
+
 TEST_CASE("tool tip can show immediately without taking mouse input")
 {
     tool_tip tip;

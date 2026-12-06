@@ -24,6 +24,12 @@ menu::menu()
         unsigned(close_on_escape | (cascading ? close_on_press_outside_parent
                                               : close_on_press_outside)));
     current_index.value_changed() += [this] { update_current_item(); };
+    closed += [this] {
+        if (cascade)
+        {
+            current_index.set_current_value(-1);
+        }
+    };
     key_pressed.connect_own([this](key_event& ev) {
         if (ev.accepted)
         {
