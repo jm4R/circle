@@ -879,6 +879,8 @@ Buttons activate on left release inside the control or Space while focused
 (menu items also on Return/Enter, as in Qt). A release outside cancels. AbstractButton exposes text, checkable, checked,
 clicked, toggled, released, canceled and press_and_hold; toggled has no payload
 and is user-interaction-only. Observe pressed through its property's signal.
+`toggle()` flips `checked` as in Qt: also on a button that is not checkable,
+without emitting toggled and without removing a binding on `checked`.
 Button adds flat/highlighted; CheckBox and Switch are checkable by default.
 A control's implicit height is the theme height (`control_height`, or
 `small_control_height` for CheckBox, RadioButton and Switch) plus any extra

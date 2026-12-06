@@ -71,6 +71,10 @@ public:
     abstract_button();
     ~abstract_button() override;
 
+    // Flips `checked` without emitting toggled, also on a button that is not
+    // checkable, and keeps a binding on `checked`.
+    void toggle();
+
     void describe_accessibility(
         accessible_description& description) const override;
     bool perform_accessibility_action(accessible_action action) override;

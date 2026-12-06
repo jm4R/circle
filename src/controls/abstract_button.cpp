@@ -372,6 +372,11 @@ void abstract_button::on_event(event& ev)
     }
 }
 
+void abstract_button::toggle()
+{
+    checked.set_current_value(!*checked);
+}
+
 bool abstract_button::next_check_state() const
 {
     return !*checked;

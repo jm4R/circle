@@ -4,6 +4,7 @@
 #include <circle/controls/group_box.hpp>
 #include <circle/controls/radio_button.hpp>
 #include <circle/controls/switch_control.hpp>
+#include <circle/reactive/bind.hpp>
 #include <circle/render_target.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
@@ -267,6 +268,24 @@ TEST_CASE("toggled reports interactive checked changes only")
     check.release(5, 5);
     REQUIRE(check.checked);
     REQUIRE(toggles == 1);
+}
+
+TEST_CASE("toggle flips checked without toggled and keeps a binding")
+{
+    property<bool> source{false};
+    button plain;
+    plain.checked = BIND_EQ(source);
+    int toggles = 0;
+    plain.toggled += [&] { ++toggles; };
+
+    plain.toggle();
+    REQUIRE(plain.checked);
+    REQUIRE_FALSE(plain.checkable);
+    REQUIRE(toggles == 0);
+
+    source = true;
+    source = false;
+    REQUIRE_FALSE(plain.checked);
 }
 
 TEST_CASE("radio buttons are auto-exclusive among siblings")
