@@ -170,6 +170,38 @@ TEST_CASE("combo box keyboard navigation activates selections")
     REQUIRE_FALSE(combo.popup_open);
 }
 
+TEST_CASE(
+    "combo box keeps current index and popup bindings when it changes them")
+{
+    runtime host_runtime;
+    scene host{400, 300};
+    auto owned_combo = make_ptr<driven_combo_box>();
+    auto& combo = *owned_combo;
+    combo.model = std::vector<std::string>{"One", "Two", "Three"};
+    host.content_item->add(owned_combo);
+    combo.focus = true;
+    property<int> index_source{0};
+    property<bool> open_source{false};
+    combo.current_index = BIND_EQ(index_source);
+    combo.popup_open = BIND_EQ(open_source);
+
+    combo.key(key_code::down);
+    REQUIRE(combo.current_index == 1);
+    index_source = 2;
+    REQUIRE(combo.current_index == 2);
+
+    combo.key(key_code::space);
+    REQUIRE(combo.popup_open);
+    combo.key(key_code::up);
+    combo.key(key_code::return_key);
+    REQUIRE(combo.current_index == 1);
+    REQUIRE_FALSE(combo.popup_open);
+    index_source = 0;
+    REQUIRE(combo.current_index == 0);
+    open_source = true;
+    REQUIRE(combo.popup_open);
+}
+
 TEST_CASE("combo box escape dismisses its popup")
 {
     runtime host_runtime;

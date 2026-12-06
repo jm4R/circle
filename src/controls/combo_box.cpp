@@ -41,14 +41,14 @@ public:
         {
             if (!ancestor->visible)
             {
-                owner_.popup_open = false;
+                owner_.popup_open.set_current_value(false);
                 return;
             }
             visibility_connections_.emplace_back(
                 ancestor->visible.value_changed().connect([this](bool shown) {
                     if (!shown)
                     {
-                        owner_.popup_open = false;
+                        owner_.popup_open.set_current_value(false);
                     }
                 }));
         }
@@ -114,7 +114,7 @@ combo_box::combo_box()
         update_implicit_size();
         if (model->empty())
         {
-            popup_open = false;
+            popup_open.set_current_value(false);
         }
         layout_popup();
         redraw();
@@ -160,7 +160,7 @@ combo_box::combo_box()
         .connect([this](bool open) {
             if (!open && popup_open)
             {
-                popup_open = false;
+                popup_open.set_current_value(false);
             }
         });
     width.value_changed() += [this] { layout_popup(); };
@@ -172,7 +172,7 @@ combo_box::combo_box()
         }
         if (ev.key == key_code::escape && popup_open)
         {
-            popup_open = false;
+            popup_open.set_current_value(false);
         }
         else if (ev.key == key_code::space ||
                  (popup_open && (ev.key == key_code::return_key ||
@@ -271,7 +271,7 @@ void combo_box::toggle_popup()
     {
         return;
     }
-    popup_open = !*popup_open;
+    popup_open.set_current_value(!*popup_open);
 }
 
 void combo_box::move_to(int index)
@@ -318,8 +318,8 @@ void combo_box::select_item(int index)
     {
         return;
     }
-    current_index = index;
-    popup_open = false;
+    current_index.set_current_value(index);
+    popup_open.set_current_value(false);
     activated(index);
 }
 
@@ -515,7 +515,7 @@ bool combo_box::perform_accessibility_action(accessible_action action)
     if (action == accessible_action::press ||
         action == accessible_action::show_menu)
     {
-        popup_open = !*popup_open;
+        popup_open.set_current_value(!*popup_open);
         return true;
     }
     return control::perform_accessibility_action(action);

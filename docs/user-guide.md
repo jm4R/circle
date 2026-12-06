@@ -986,6 +986,9 @@ are at least as tall as their editor, so a larger theme font raises them.
 Like Slider, both keep a binding on `value` when they clamp it to the range or
 step it (keys, buttons, wheel, increase()/decrease(), a committed edit).
 ComboBox uses a string-vector model and emits activated(index) on user selection.
+Picking an item with the pointer or keys and opening or closing the list keep
+bindings on `current_index` and `popup_open`; replacing the model selects the
+first item, also without removing a binding on `current_index`.
 
 Popup moves into the scene overlay, avoiding clipped content ancestors. Modal
 popups block background input; a press that closes a non-modal popup (a Menu or
