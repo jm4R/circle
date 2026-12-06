@@ -196,7 +196,7 @@ tracking_ptr<menu_item> menu::insert_entry(int index, entry value)
         [self, row](bool focused) mutable {
             if (self && row && focused)
             {
-                self->current_index = self->index_of(*row);
+                self->current_index.set_current_value(self->index_of(*row));
             }
         });
     auto relayout_menu = [self]() mutable {
@@ -209,7 +209,7 @@ tracking_ptr<menu_item> menu::insert_entry(int index, entry value)
     row->implicit_height.value_changed().connect(relayout_menu);
     if (current)
     {
-        current_index = index_of(*current);
+        current_index.set_current_value(index_of(*current));
     }
     relayout();
     return row;
@@ -278,7 +278,7 @@ void menu::erase_sub_menu(int index, bool destroying)
     }
     if (self)
     {
-        current_index = current ? index_of(*current) : -1;
+        current_index.set_current_value(current ? index_of(*current) : -1);
         relayout();
     }
 }
@@ -302,7 +302,7 @@ void menu::set_visible(bool value)
     {
         auto owner = parent_menu_;
         cascading_sub_menu_ = owner && *cascade;
-        current_index = -1;
+        current_index.set_current_value(-1);
         if (self && owner)
         {
             prepare_sub_menu(*owner);
@@ -333,7 +333,7 @@ void menu::prepare_sub_menu(menu& owner)
         return;
     }
 
-    owner.current_index = index;
+    owner.current_index.set_current_value(index);
     if (!self || !parent || !row || self->parent_menu_ != parent)
     {
         return;
@@ -457,7 +457,7 @@ void menu::focus_next(int direction)
         const auto candidate = item_at(index);
         if (candidate->enabled && candidate->visible)
         {
-            current_index = index;
+            current_index.set_current_value(index);
             return;
         }
     }
@@ -528,7 +528,7 @@ void menu::on_entry_hovered(const menu_item& row)
     }
     auto self = tracking_from(this);
     auto hovered = item_at(index_of(row));
-    current_index = index_of(row);
+    current_index.set_current_value(index_of(row));
     if (!self || !hovered || !*hovered->sub_menu ||
         !(*hovered->sub_menu)->cascade)
     {
@@ -561,7 +561,7 @@ void menu::open_sub_menu(const menu_item& row, bool select_first)
 
     auto self = tracking_from(this);
     auto source = item_at(index_of(row));
-    current_index = index_of(row);
+    current_index.set_current_value(index_of(row));
     if (!self || !source || !child)
     {
         return;
@@ -608,7 +608,7 @@ void menu::return_to_parent()
         parent->open();
         if (parent)
         {
-            parent->current_index = parent_index;
+            parent->current_index.set_current_value(parent_index);
         }
     }
 }

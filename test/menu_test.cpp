@@ -1,5 +1,6 @@
 #include <circle/controls/menu.hpp>
 #include <circle/controls/tool_tip.hpp>
+#include <circle/reactive/bind.hpp>
 #include <circle/render_target.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
@@ -118,6 +119,28 @@ TEST_CASE("menu opens without a current item and arrows stop at the ends")
     value.close();
     value.open();
     REQUIRE_FALSE(first->focus);
+}
+
+TEST_CASE("menu keeps a current index binding while it navigates")
+{
+    menu value;
+    value.add_item("First");
+    value.add_item("Second");
+    value.add_item("Third");
+    property<int> source{-1};
+    value.current_index = BIND_EQ(source);
+    value.open();
+    const auto press = [&](key_code key) {
+        key_event ev{key, SDL_SCANCODE_UNKNOWN, key_modifiers::none, false,
+                     false};
+        value.key_pressed(ev);
+    };
+
+    press(key_code::down);
+    press(key_code::down);
+    REQUIRE(value.current_index == 1);
+    source = 2;
+    REQUIRE(value.current_index == 2);
 }
 
 TEST_CASE("tool tip can show immediately without taking mouse input")

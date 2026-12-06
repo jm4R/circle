@@ -1050,6 +1050,7 @@ Items keep their implicit heights (at least `popup_item_height`; a multi-line
 item is taller) and the menu's implicit height is their sum.
 As in Qt Quick, an opened menu has no current item: Down selects the first
 enabled item, and Up/Down skip disabled items without wrapping.
+Keyboard and hover navigation keep a binding on `current_index`.
 
 Use `add_menu()` or `insert_menu()` to add a submenu. The parent observes the
 submenu, so keep its owning pointer alive.
