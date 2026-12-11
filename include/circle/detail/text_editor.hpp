@@ -194,6 +194,7 @@ protected:
 
     bool selection_held_by_popup_{false};
     bool focus_on_touch_release_{false};
+    bool separate_undo_on_move_{false};
 
 private:
     // One edit as the replaced byte range, so history does not copy the
@@ -260,6 +261,7 @@ private:
     bool show_caret_{true};
     bool changing_text_{false};
     bool syncing_state_{false};
+    bool undo_separator_pending_{false};
 
     bool selecting_with_mouse_{false};
     selection_mode_t drag_mode_{select_characters};

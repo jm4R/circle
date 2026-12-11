@@ -180,6 +180,7 @@ void text_editor::on_text_changed()
         preedit_text_ = std::string{};
         preedit_selection_start_ = preedit_selection_length_ = 0;
         undo_stack_.clear();
+        undo_separator_pending_ = false;
         redo_stack_.clear();
         cursor_ = anchor_ = cursor_after_assignment();
     }
@@ -755,6 +756,7 @@ void text_editor::redo()
     const auto cursor = step.cursor_after;
     const auto anchor = step.anchor_after;
     undo_stack_.push_back(std::move(step));
+    undo_separator_pending_ = separate_undo_on_move_;
     assign_text(std::move(updated), cursor, anchor);
 }
 
@@ -1003,6 +1005,7 @@ void text_editor::edit_bytes(std::size_t start, std::size_t end,
     }
     if (validated != updated)
     {
+        undo_separator_pending_ = false;
         undo_stack_.push_back({0, *text, validated, cursor_, anchor_,
                                validated_cursor, validated_cursor});
         redo_stack_.clear();
@@ -1021,10 +1024,11 @@ void text_editor::edit_bytes(std::size_t start, std::size_t end,
 
 void text_editor::record_undo(undo_step step)
 {
-    // Like Qt's undo stacks, consecutive typing is one step (also after it
-    // replaced a selection) and consecutive deleting another; moving the
-    // caret in between starts a new step.
-    if (!undo_stack_.empty() && redo_stack_.empty())
+    // QQuickTextInput separates edits even when the caret returns to its
+    // old position. QTextDocument can merge them based on adjacency alone.
+    const bool separate = undo_separator_pending_;
+    undo_separator_pending_ = false;
+    if (!separate && !undo_stack_.empty() && redo_stack_.empty())
     {
         auto& previous = undo_stack_.back();
         const bool continues = previous.cursor_after == step.cursor_before &&
@@ -1070,6 +1074,10 @@ void text_editor::record_undo(undo_step step)
 
 void text_editor::set_cursor_bytes(std::size_t cursor, std::size_t anchor)
 {
+    if (separate_undo_on_move_ && cursor != cursor_)
+    {
+        undo_separator_pending_ = true;
+    }
     cursor_ = std::min(cursor, text->size());
     anchor_ = std::min(anchor, text->size());
     show_caret_ = true;

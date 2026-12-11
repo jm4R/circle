@@ -8,6 +8,7 @@
 
 #include <catch2/catch.hpp>
 
+#include <type_traits>
 #include <vector>
 
 using namespace circle;
@@ -677,6 +678,48 @@ TEST_CASE("text input undo merges typing and deleting runs like Qt")
     press_key(fixture.view, key_code::z, key_modifiers::left_control);
     REQUIRE(*input.text == "hello world");
     REQUIRE(*input.selected_text == "world");
+}
+
+TEMPLATE_TEST_CASE("Editor undo grouping after a caret round trip and redo",
+                   "[text]", text_input, text_edit)
+{
+    runtime host_runtime;
+    scene view{400, 100};
+    auto editor = view.content_item->add<TestType>();
+    editor->focus = true;
+    type_text(view, "a");
+    type_text(view, "b");
+    press_key(view, key_code::left);
+    press_key(view, key_code::right);
+    type_text(view, "c");
+    editor->undo();
+    constexpr bool single_line = std::is_same_v<TestType, text_input>;
+    REQUIRE(*editor->text == (single_line ? "ab" : ""));
+    editor->redo();
+    REQUIRE(*editor->text == "abc");
+    type_text(view, "d");
+    editor->undo();
+    REQUIRE(*editor->text == (single_line ? "abc" : ""));
+}
+
+TEST_CASE(
+    "Text input distinguishes blocked and completed cursor moves for undo")
+{
+    editing_fixture fixture;
+    auto& input = *fixture.input;
+    type_text(fixture.view, "a");
+    press_key(fixture.view, key_code::right);
+    type_text(fixture.view, "b");
+    input.undo();
+    REQUIRE(input.text->empty());
+
+    input.text = "abcd";
+    press_key(fixture.view, key_code::backspace);
+    input.cursor_position = 2;
+    input.cursor_position = 3;
+    press_key(fixture.view, key_code::backspace);
+    input.undo();
+    REQUIRE(*input.text == "abc");
 }
 
 TEST_CASE("text input leaves navigation keys with Alt or Meta to its parents")

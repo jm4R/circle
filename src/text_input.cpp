@@ -36,6 +36,7 @@ struct text_input::shaped_display
 
 text_input::text_input()
 {
+    separate_undo_on_move_ = true;
     auto redisplay = [this] {
         invalidate_layout();
         refresh();
