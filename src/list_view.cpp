@@ -13,6 +13,8 @@ namespace circle {
 
 list_view_base::list_view_base()
 {
+    key_navigation_enabled = BIND_EQ(interactive);
+
     // Only the scrolling axis gets a content size; the other stays 0, so
     // flickable clamps it to no scrolling at all. flickable also clamps the
     // scroll position whenever these change, so resizing the model or

@@ -418,6 +418,45 @@ TEST_CASE("ListView keyboard navigation scrolls the current row into view")
     REQUIRE_FALSE(highlight);
 }
 
+TEST_CASE(
+    "ListView key navigation follows interactive until explicitly assigned")
+{
+    runtime host_runtime;
+    vector_model<int> model{{0, 1, 2, 3}};
+    auto view = make_ptr<list_view<int>>();
+    view->width = 100;
+    view->height = 60;
+    view->cell_size = 20;
+    view->set_delegate<item>([](item&, property<int>&, property<int>&) {});
+    view->set_model(model);
+    const auto down = [&] {
+        key_event event{key_code::down};
+        view->key_pressed(event);
+        return event.accepted;
+    };
+
+    view->interactive = false;
+    REQUIRE_FALSE(view->key_navigation_enabled);
+    REQUIRE_FALSE(down());
+    REQUIRE(view->current_index == 0);
+
+    view->interactive = true;
+    REQUIRE(view->key_navigation_enabled);
+    REQUIRE(down());
+    REQUIRE(view->current_index == 1);
+
+    view->key_navigation_enabled = true;
+    view->interactive = false;
+    REQUIRE(view->key_navigation_enabled);
+    REQUIRE(down());
+    REQUIRE(view->current_index == 2);
+
+    view->key_navigation_enabled = false;
+    view->interactive = true;
+    REQUIRE_FALSE(down());
+    REQUIRE(view->current_index == 2);
+}
+
 TEST_CASE("ListView Contain aligns oversized cells to their beginning")
 {
     runtime host_runtime;
