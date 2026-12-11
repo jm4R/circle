@@ -21,6 +21,7 @@ struct tab_state : attached_object
     std::optional<unit> assigned_width;
     item_ptr bar;
     scoped_connection clicked;
+    scoped_connection checked_changed;
     scoped_connection width_changed;
     scoped_connection implicit_width_changed;
     scoped_connection implicit_height_changed;
@@ -103,20 +104,36 @@ void tab_bar::content_added(item& content)
     auto added = item::tracking_from(&content);
     if (auto* button = dynamic_cast<abstract_button*>(&content))
     {
-        state.clicked = button->clicked.connect(
-            [self = item::tracking_from(this), added]() mutable {
-                if (!self || !added)
+        auto select = [self = item::tracking_from(this),
+                       added](bool activate) mutable {
+            if (!self || !added)
+            {
+                return;
+            }
+            auto* bar = static_cast<tab_bar*>(self.get());
+            const int index = bar->index_of(added.get());
+            if (index < 0)
+            {
+                return;
+            }
+            if (*bar->current_index != index)
+            {
+                bar->current_index.set_current_value(index);
+            }
+            if (activate && self)
+            {
+                bar->activated(index);
+            }
+        };
+        state.checked_changed = button->checked.value_changed().connect(
+            [select](bool checked) mutable {
+                if (checked)
                 {
-                    return;
-                }
-                auto* bar = static_cast<tab_bar*>(self.get());
-                const int index = bar->index_of(added.get());
-                if (index >= 0)
-                {
-                    bar->current_index.set_current_value(index);
-                    bar->activated(index);
+                    select(false);
                 }
             });
+        state.clicked =
+            button->clicked.connect([select]() mutable { select(true); });
     }
     state.width_changed = content.width.value_changed().connect(
         [self = item::tracking_from(this), added]() mutable {
@@ -157,7 +174,7 @@ void tab_bar::synchronize_tabs()
     {
         if (auto* button = dynamic_cast<abstract_button*>(item_at(i).get()))
         {
-            button->checked = i == *current_index;
+            button->checked.set_current_value(i == *current_index);
         }
     }
 }

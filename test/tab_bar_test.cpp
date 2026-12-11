@@ -24,6 +24,54 @@ TEST_CASE("tab bar selects its first tab and synchronizes checks")
     REQUIRE(second->checked);
 }
 
+TEST_CASE("checking a tab selects it and keeps its binding")
+{
+    property<bool> selected{false};
+    tab_bar bar;
+    auto first = bar.add_tab("First");
+    auto second = bar.add_tab("Second");
+    int activations{};
+    bar.activated += [&](int) { ++activations; };
+    second->checked = BIND_EQ(selected);
+    selected = true;
+    REQUIRE(*bar.current_index == 1);
+    REQUIRE(*bar.current_item == second);
+    REQUIRE_FALSE(first->checked);
+
+    bar.move_item(1, 0);
+    first->checked = true;
+    REQUIRE(*bar.current_index == 1);
+    REQUIRE_FALSE(second->checked);
+    selected = false;
+    selected = true;
+    REQUIRE(*bar.current_index == 0);
+    REQUIRE(*bar.current_item == second);
+    REQUIRE(activations == 0);
+
+    selected = false;
+    REQUIRE(*bar.current_item == second);
+    auto owner = bar.take_item(0);
+    selected = true;
+    REQUIRE(second->checked);
+    REQUIRE(*bar.current_item == first);
+}
+
+TEST_CASE("standalone tab buttons respect auto exclusivity")
+{
+    auto parent = make_ptr<item>();
+    auto first = parent->add<tab_button>();
+    auto second = parent->add<tab_button>();
+    REQUIRE(first->auto_exclusive);
+    first->checked = true;
+    second->checked = true;
+    REQUIRE_FALSE(first->checked);
+    second->activate_mnemonic();
+    REQUIRE(second->checked);
+    second->auto_exclusive = false;
+    second->activate_mnemonic();
+    REQUIRE_FALSE(second->checked);
+}
+
 TEST_CASE("tab activation publishes selected index")
 {
     tab_bar bar;

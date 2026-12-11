@@ -16,6 +16,7 @@ constexpr unit content_vertical_padding = 6;
 tab_button::tab_button()
 {
     checkable = true;
+    auto_exclusive = true;
     icon.width = 24;
     icon.height = 24;
     update_icon_color();
