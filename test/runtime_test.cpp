@@ -5,6 +5,7 @@
 #include <circle/application.hpp>
 #include <circle/diagnostics.hpp>
 #include <circle/number_animation.hpp>
+#include <circle/reactive/bind.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <circle/text.hpp>
@@ -388,10 +389,159 @@ TEST_CASE("Timer running property controls scheduling like QML Timer",
 
     ticker.triggered_on_start = true;
     ticker.restart();
+    REQUIRE(triggers == 1);
+    host.advance(1ms);
     REQUIRE(triggers == 2);
     ticker.interval = 5;
     REQUIRE(triggers == 2);
     REQUIRE(*ticker.running);
+}
+
+TEST_CASE(
+    "One-shot timers default to one second and keep their running binding",
+    "[runtime][timer]")
+{
+    runtime host;
+    property<bool> armed{false};
+    timer shutter{host};
+    shutter.running = BIND_EQ(armed);
+    int triggers = 0;
+    shutter.triggered += [&] { ++triggers; };
+
+    REQUIRE(*shutter.interval == 1000);
+    armed = true;
+    host.advance(999ms);
+    REQUIRE(triggers == 0);
+    host.advance(1ms);
+    REQUIRE(triggers == 1);
+    REQUIRE_FALSE(shutter.running);
+
+    armed = false;
+    armed = true;
+    REQUIRE(shutter.running);
+    shutter.stop();
+    armed = false;
+    armed = true;
+    REQUIRE(shutter.running);
+
+    host.advance(500ms);
+    std::vector<bool> states;
+    shutter.running.value_changed() +=
+        [&](bool running) { states.push_back(running); };
+    shutter.restart();
+    REQUIRE(states == std::vector<bool>{false, true});
+    REQUIRE(host.state().next_timer == 1000ms);
+    armed = false;
+    REQUIRE_FALSE(host.state().next_timer);
+
+    shutter.start();
+    armed = true;
+    armed = false;
+    REQUIRE_FALSE(shutter.running);
+    host.advance(2s);
+    REQUIRE(triggers == 1);
+}
+
+TEST_CASE("Timer publishes running and triggered in QML order",
+          "[runtime][timer]")
+{
+    runtime host;
+    timer ticker{host};
+    ticker.interval = 20;
+    ticker.triggered_on_start = true;
+    std::vector<std::string> events;
+    ticker.running.value_changed() += [&](bool running) {
+        events.emplace_back(running ? "running:true" : "running:false");
+    };
+    ticker.triggered += [&] {
+        events.emplace_back(ticker.running ? "triggered:true"
+                                           : "triggered:false");
+    };
+
+    ticker.start();
+    REQUIRE(events == std::vector<std::string>{"running:true"});
+
+    SECTION("start signal precedes timeout without shifting the deadline")
+    {
+        host.advance(1ms);
+        REQUIRE(events ==
+                std::vector<std::string>{"running:true", "triggered:true"});
+        REQUIRE(host.state().next_timer == 19ms);
+        host.advance(19ms);
+        REQUIRE(events ==
+                std::vector<std::string>{"running:true", "triggered:true",
+                                         "triggered:false", "running:false"});
+    }
+
+    SECTION("restart publishes both running changes before the start signal")
+    {
+        host.advance(6ms);
+        events.clear();
+        ticker.restart();
+        REQUIRE(events ==
+                std::vector<std::string>{"running:false", "running:true"});
+        host.advance(1ms);
+        REQUIRE(events == std::vector<std::string>{"running:false",
+                                                   "running:true",
+                                                   "triggered:true"});
+        REQUIRE(host.state().next_timer == 19ms);
+        host.advance(19ms);
+        REQUIRE(events == std::vector<std::string>{
+                              "running:false", "running:true", "triggered:true",
+                              "triggered:false", "running:false"});
+    }
+
+    SECTION("stop cancels the queued start signal")
+    {
+        ticker.stop();
+        host.advance(20ms);
+        REQUIRE(events ==
+                std::vector<std::string>{"running:true", "running:false"});
+        REQUIRE_FALSE(host.state().next_timer);
+    }
+
+    SECTION("both triggers are due in the same runtime step")
+    {
+        ticker.interval = 1;
+        host.advance(1ms);
+        REQUIRE(events ==
+                std::vector<std::string>{"running:true", "triggered:true",
+                                         "triggered:false", "running:false"});
+    }
+}
+
+TEST_CASE("A timer can be destroyed by its state changes", "[runtime][timer]")
+{
+    runtime host;
+    auto ticker = std::make_unique<timer>(host);
+    SECTION("during restart")
+    {
+        ticker->start();
+        ticker->running.value_changed() += [&] { ticker.reset(); };
+        ticker->restart();
+    }
+    SECTION("during one-shot completion")
+    {
+        ticker->start();
+        ticker->running.value_changed() += [&] { ticker.reset(); };
+        host.advance(1s);
+    }
+    SECTION("at the first trigger")
+    {
+        ticker->triggered_on_start = true;
+        ticker->triggered += [&] { ticker.reset(); };
+        ticker->start();
+        REQUIRE(ticker);
+        host.advance(1ms);
+    }
+    SECTION("at the one-shot trigger")
+    {
+        ticker->triggered += [&] { ticker.reset(); };
+        ticker->start();
+        host.advance(1s);
+    }
+    REQUIRE_FALSE(ticker);
+    REQUIRE_FALSE(host.state().next_timer);
 }
 
 TEST_CASE("Background work completes on the owner thread", "[runtime][tasks]")
