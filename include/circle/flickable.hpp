@@ -60,6 +60,7 @@ public:
 protected:
     void render_content(gfx::context ctx) override;
     void on_event(event& ev) override;
+    void cancel_pointer_state() override;
     void draw(gfx::context ctx) override;
     std::pair<float, float> to_children_space(float local_x,
                                               float local_y) const override;

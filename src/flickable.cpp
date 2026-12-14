@@ -33,6 +33,12 @@ flickable::flickable()
     content_height.value_changed().connect(clamp_y);
     height.value_changed().connect(clamp_y);
 
+    interactive.value_changed().connect([this](bool is_interactive) {
+        if (!is_interactive)
+        {
+            cancel_pointer_state();
+        }
+    });
     redraw_on(content_x, content_y, content_width, content_height);
 }
 
@@ -60,7 +66,12 @@ void flickable::set_moving(bool value)
     {
         return;
     }
+    auto self = tracking_from(this);
     moving_ = value;
+    if (!self || *moving_ != value)
+    {
+        return;
+    }
     if (value)
     {
         movement_started();
@@ -218,6 +229,30 @@ bool flickable::is_mouse_target() const
     return true;
 }
 
+void flickable::cancel_pointer_state()
+{
+    if (!dragging_)
+    {
+        return;
+    }
+    auto self = tracking_from(this);
+    dragging_ = false;
+    if (!self || dragging_ || flicking_)
+    {
+        return;
+    }
+    horizontal_velocity_ = 0;
+    if (!self || dragging_ || flicking_)
+    {
+        return;
+    }
+    vertical_velocity_ = 0;
+    if (self && !dragging_ && !flicking_)
+    {
+        set_moving(false);
+    }
+}
+
 void flickable::on_event(event& ev)
 {
     if (ev.type == event_type::pointer)
@@ -240,19 +275,20 @@ void flickable::on_event(event& ev)
             }
             break;
 
-        case pointer_event_type::release:
         case pointer_event_type::cancel:
-            if (*dragging_ && (ev.pointer.button == mouse_button::left ||
-                               ev.pointer.type == pointer_event_type::cancel))
+            cancel_pointer_state();
+            break;
+
+        case pointer_event_type::release:
+            if (*dragging_ && ev.pointer.button == mouse_button::left)
             {
                 dragging_ = false;
                 horizontal_velocity_ = 0;
                 vertical_velocity_ = 0;
                 const auto velocity = velocity_.velocity();
                 constexpr unit minimum_flick_velocity = 50;
-                if (ev.pointer.type == pointer_event_type::release &&
-                    std::hypot(velocity.x, velocity.y) >=
-                        minimum_flick_velocity)
+                if (std::hypot(velocity.x, velocity.y) >=
+                    minimum_flick_velocity)
                 {
                     flick(velocity.x, velocity.y);
                 }

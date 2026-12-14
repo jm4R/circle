@@ -244,6 +244,70 @@ TEST_CASE("map_to_window accounts for flickable content offset")
     REQUIRE(local_point.second == Approx(3.0f));
 }
 
+TEST_CASE("Flickable cancels the active drag when made non-interactive")
+{
+    runtime host;
+    scene view{200, 200};
+    auto area = view.content_item->add<flickable>();
+    area->width = 200;
+    area->height = 200;
+    area->content_height = 1000;
+    int ended = 0;
+    area->movement_ended += [&] { ++ended; };
+
+    const auto send = [&](pointer_event_type type, float y, unsigned time) {
+        pointer_event event{};
+        event.type = type;
+        event.position = {100, y};
+        event.button = type == pointer_event_type::move ? mouse_button::none
+                                                        : mouse_button::left;
+        event.buttons = type == pointer_event_type::release
+                            ? mouse_buttons::none
+                            : mouse_buttons::left;
+        event.timestamp = std::uint64_t{time} * 1'000'000;
+        view.send_pointer_event(event);
+    };
+
+    send(pointer_event_type::press, 150, 1000);
+    send(pointer_event_type::move, 110, 1020);
+    REQUIRE(area->dragging);
+    REQUIRE(area->content_y == Approx(40));
+
+    SECTION("interactive changes during a drag")
+    {
+        area->interactive = false;
+        REQUIRE_FALSE(area->dragging);
+        REQUIRE_FALSE(area->moving);
+        REQUIRE(area->vertical_velocity == 0);
+        send(pointer_event_type::move, 75, 1040);
+        send(pointer_event_type::release, 75, 1041);
+        REQUIRE_FALSE(area->flicking);
+        REQUIRE(area->content_y == Approx(40));
+        REQUIRE(ended == 1);
+    }
+
+    SECTION("the scene cancels the grabbed pointer")
+    {
+        view.cancel_pointer_sequence();
+        REQUIRE_FALSE(area->dragging);
+        REQUIRE_FALSE(area->moving);
+        REQUIRE(area->vertical_velocity == 0);
+        REQUIRE(ended == 1);
+    }
+
+    SECTION("existing momentum continues after interactive becomes false")
+    {
+        send(pointer_event_type::release, 110, 1021);
+        REQUIRE(area->flicking);
+        area->interactive = false;
+        REQUIRE(area->moving);
+        REQUIRE(area->flicking);
+        host.advance(std::chrono::milliseconds{100});
+        REQUIRE(area->content_y > 40);
+        REQUIRE(ended == 0);
+    }
+}
+
 TEST_CASE("Flickable flicks with deceleration after a fast drag")
 {
     runtime host;
