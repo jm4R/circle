@@ -21,22 +21,18 @@ public:
         error
     };
 
-private:
-    property<status_t> status_{uncompiled};
-    property<std::string> log_;
-
 public:
     property<std::string> fragment_shader;
     property<bool> blending{true};
-    const read_only_property<status_t> status{status_};
-    const read_only_property<std::string> log{log_};
+    read_only_property<status_t, shader_effect> status{uncompiled};
+    read_only_property<std::string, shader_effect> log;
     shader_effect();
     ~shader_effect() override;
     void set_uniform(std::string name, std::vector<float> values);
     void set_uniform(std::string name, unit value);
     void set_uniform(std::string name, color value);
     void bind_uniform(std::string name, const property<unit>& value);
-    void bind_uniform(std::string name, const read_only_property<unit>& value);
+    void bind_uniform(std::string name, property_view<unit> value);
     void set_sampler(std::string name, item_ptr source);
 
 protected:

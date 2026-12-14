@@ -19,18 +19,13 @@ public:
         error
     };
 
-private:
-    property<item_ptr> item_;
-    property<status_t> status_{null};
-    property<float> progress_{0};
-
 public:
     property<bool> active{true};
     property<bool> asynchronous{false};
     property<tracking_ptr<component>> source_component;
-    const read_only_property<item_ptr> item{item_};
-    const read_only_property<status_t> status{status_};
-    const read_only_property<float> progress{progress_};
+    read_only_property<item_ptr, loader> item;
+    read_only_property<status_t, loader> status{null};
+    read_only_property<float, loader> progress{0};
     signal<> loaded;
 
     loader();

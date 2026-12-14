@@ -27,7 +27,7 @@ stack_view::stack_view()
 {
     cursor = "default";
     update_implicit_size();
-    busy_.value_changed() += [this](bool transitioning) {
+    busy.value_changed() += [this](bool transitioning) {
         set_blocks_child_pointer_input(transitioning);
     };
 }
@@ -74,7 +74,7 @@ void stack_view::run_transition(const tracking_ptr<transition>& spec,
     }
     running_.push_back(
         {nullptr, page, identity, removed && exiting, std::move(owned)});
-    busy_ = true;
+    busy.set(true);
     auto playback = spec->run(*page, [self = item::tracking_from(this),
                                       identity]() mutable {
         if (self)
@@ -106,7 +106,7 @@ void stack_view::transition_finished(const circle::item* page)
     running_.erase(found);
     if (entry.page)
     {
-        const bool current = entry.page.get() == current_item_->get();
+        const bool current = entry.page.get() == current_item->get();
         if (entry.removed)
         {
             if (entry.page->parent == this)
@@ -119,7 +119,7 @@ void stack_view::transition_finished(const circle::item* page)
             entry.page->visible = false;
         }
     }
-    busy_ = !running_.empty();
+    busy.set(!running_.empty());
 }
 
 void stack_view::finish_transitions()
@@ -146,7 +146,7 @@ item_ptr stack_view::push(ptr<circle::item> page)
     finish_transitions();
     mutation_guard guard{changing_};
     item_ptr result{page};
-    item_ptr outgoing = *current_item_;
+    item_ptr outgoing = *current_item;
     const bool take_focus = outgoing && outgoing->focus;
     const auto exit = *push_exit;
     const bool keep_outgoing_visible = exit && *exit->enabled && scene();
@@ -183,7 +183,7 @@ ptr<circle::item> stack_view::pop()
     activate_top(take_focus);
     publish_state();
     run_transition(*pop_exit, outgoing, true, true);
-    run_transition(*pop_enter, *current_item_, false, false);
+    run_transition(*pop_enter, *current_item, false, false);
     result->visible = true;
     return result;
 }
@@ -232,7 +232,7 @@ void stack_view::clear()
 
     finish_transitions();
     mutation_guard guard{changing_};
-    current_item_ = item_ptr{};
+    current_item.set(item_ptr{});
     for (auto& page : pages_)
     {
         item_ptr child{page};
@@ -275,9 +275,9 @@ void stack_view::release_page(item_ptr page)
 
 void stack_view::publish_state()
 {
-    depth_ = static_cast<int>(pages_.size());
-    empty_ = pages_.empty();
-    current_item_ = pages_.empty() ? item_ptr{} : item_ptr{pages_.back()};
+    depth.set(static_cast<int>(pages_.size()));
+    empty.set(pages_.empty());
+    current_item.set(pages_.empty() ? item_ptr{} : item_ptr{pages_.back()});
 }
 
 void stack_view::update_implicit_size()

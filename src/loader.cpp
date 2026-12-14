@@ -62,7 +62,7 @@ void loader::reload()
         set_polish_needed();
         return;
     }
-    item_ = item_ptr{};
+    item.set(item_ptr{});
     if (!still_current())
     {
         return;
@@ -82,17 +82,17 @@ void loader::reload()
     {
         return;
     }
-    progress_ = *source_component ? 1.f : 0.f;
+    progress.set(*source_component ? 1.f : 0.f);
     if (!still_current())
     {
         return;
     }
     if (!active || !*source_component)
     {
-        status_ = null;
+        status.set(null);
         return;
     }
-    status_ = loading;
+    status.set(loading);
     if (!still_current())
     {
         return;
@@ -157,7 +157,7 @@ void loader::instantiate()
             reload();
             return;
         }
-        status_ = error;
+        status.set(error);
         return;
     }
     if (!self)
@@ -172,7 +172,7 @@ void loader::instantiate()
     }
     if (!next)
     {
-        status_ = error;
+        status.set(error);
         return;
     }
     auto child = circle::item::tracking_from(next.get());
@@ -197,12 +197,12 @@ void loader::instantiate()
     {
         return;
     }
-    item_ = child;
+    item.set(child);
     if (!still_current() || !child || item_owner_.get() != child.get())
     {
         return;
     }
-    status_ = ready;
+    status.set(ready);
     if (!still_current() || !child || item_owner_.get() != child.get())
     {
         return;

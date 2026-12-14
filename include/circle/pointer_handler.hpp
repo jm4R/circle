@@ -67,7 +67,6 @@ public:
 
 private:
     item_ptr parent_;
-    property<bool> active_{false};
 
 public: /*properties*/
     const item_ptr& parent{parent_};
@@ -79,7 +78,7 @@ public: /*properties*/
         can_take_over_from_handlers_of_different_type |
         approves_take_over_by_anything};
     property<unit> margin{0};
-    const read_only_property<bool> active{active_};
+    read_only_property<bool, pointer_handler> active{false};
 
 public: /*signals*/
     signal<const handler_point&> canceled;

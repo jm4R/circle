@@ -68,7 +68,7 @@ void item_layer::render(gfx::context ctx)
     {
         source_rect = impl_->effect->effect_rect(target);
         const auto image = texture(ctx);
-        impl_->effect->has_proxy_source_ = false;
+        impl_->effect->set_has_proxy_source(false);
         impl_->effect->render_effect(ctx, image, target, target);
     }
     else

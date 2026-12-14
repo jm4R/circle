@@ -118,7 +118,7 @@ public: /*properties*/
     // whether keyboard input is actually delivered to this item or to an
     // item inside this focus scope.
     property<bool> focus;
-    const read_only_property<bool> active_focus{active_focus_};
+    read_only_property<bool, item> active_focus{false};
     property<bool> active_focus_on_tab{false};
     property<std::string> cursor{"default"};
     property<unit> children_width{0};
@@ -345,7 +345,6 @@ protected:
 
 protected:
     property<circle::focus_reason> focus_reason_{circle::focus_reason::other};
-    property<bool> active_focus_{false};
 
     void set_focus_scope(bool enabled) { focus_scope_ = enabled; }
     // Keeps Tab/Shift+Tab traversal that starts inside this item inside it.
@@ -375,6 +374,8 @@ protected:
     const std::vector<item*>& paint_order();
 
 private:
+    void set_active_focus_state(bool active) { active_focus.set(active); }
+
     friend class anchors;
     friend class positioner;
     friend class item_layer;

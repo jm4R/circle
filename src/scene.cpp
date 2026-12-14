@@ -868,8 +868,8 @@ void scene::update_input_method_area()
 void scene::set_input_panel_state(bool visible, rect area)
 {
     runtime_->require_owner_thread();
-    input_panel_rectangle_ = visible ? area : rect{};
-    input_panel_visible_ = visible;
+    input_panel_rectangle.set(visible ? area : rect{});
+    input_panel_visible.set(visible);
 }
 
 void scene::cancel_pointer_sequence()
@@ -1097,7 +1097,7 @@ void scene::detach_subtree(item& subtree, bool destroying)
              current = current->parent.get())
         {
             if (current->focus_scope_ && current->parent &&
-                current->active_focus_)
+                current->active_focus)
             {
                 fallback = current;
                 break;
@@ -1228,7 +1228,7 @@ void scene::set_active_focus(item* target, circle::focus_reason reason)
     for (auto* current = losing.get(); current; current = current->parent.get())
     {
         if ((current == losing.get() || current->focus_scope_) &&
-            current->active_focus_ && !is_gaining(current))
+            current->active_focus && !is_gaining(current))
         {
             lost.push_back(item::tracking_from(current));
         }
@@ -1238,7 +1238,7 @@ void scene::set_active_focus(item* target, circle::focus_reason reason)
         if (entry)
         {
             entry->focus_reason_ = reason;
-            entry->active_focus_ = false;
+            entry->set_active_focus_state(false);
         }
         if (focused_item_.get() != target)
         {
@@ -1247,10 +1247,10 @@ void scene::set_active_focus(item* target, circle::focus_reason reason)
     }
     for (auto it = gaining.rbegin(); it != gaining.rend(); ++it)
     {
-        if (*it && !(*it)->active_focus_)
+        if (*it && !(*it)->active_focus)
         {
             (*it)->focus_reason_ = reason;
-            (*it)->active_focus_ = true;
+            (*it)->set_active_focus_state(true);
         }
         if (focused_item_.get() != target)
         {

@@ -17,25 +17,15 @@ class CIRCLE_API drop_area : public item
 public:
     class drag_state
     {
-    private:
-        property<unit> x_{0};
-        property<unit> y_{0};
-        property<item_ptr> source_;
-
     public: /*properties*/
-        const read_only_property<unit> x{x_};
-        const read_only_property<unit> y{y_};
-        const read_only_property<item_ptr> source{source_};
-
-        friend class drop_area;
+        read_only_property<unit, drop_area> x{0};
+        read_only_property<unit, drop_area> y{0};
+        read_only_property<item_ptr, drop_area> source;
     };
-
-private:
-    property<bool> contains_drag_{false};
 
 public: /*properties*/
     property<std::vector<std::string>> keys;
-    const read_only_property<bool> contains_drag{contains_drag_};
+    read_only_property<bool, drop_area> contains_drag{false};
     drag_state drag;
 
 public: /*signals*/

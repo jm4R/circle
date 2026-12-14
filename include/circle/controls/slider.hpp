@@ -16,10 +16,6 @@ public:
         vertical
     };
 
-private:
-    property<unit> position_{0};
-    property<unit> visual_position_{0};
-
 public: /*properties*/
     property<bool>& pressed{pressed_};
     property<unit> from{0};
@@ -29,8 +25,8 @@ public: /*properties*/
     property<orientation_t> orientation{horizontal};
     // QML position/visualPosition: the value as a 0..1 fraction; the visual
     // one grows upwards for a vertical slider.
-    const read_only_property<unit> position{position_};
-    const read_only_property<unit> visual_position{visual_position_};
+    read_only_property<unit, slider> position{0};
+    read_only_property<unit, slider> visual_position{0};
 
 public: /*signals*/
     signal<> moved;

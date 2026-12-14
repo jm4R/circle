@@ -140,10 +140,10 @@ void text_edit::relayout()
         state.valid = static_cast<bool>(sk_font);
         if (!sk_font)
         {
-            line_count_ = 1 + static_cast<int>(
-                                  std::count(text->begin(), text->end(), '\n'));
-            content_width_ = 0;
-            content_height_ = 0;
+            line_count.set(1 + static_cast<int>(std::count(text->begin(),
+                                                           text->end(), '\n')));
+            set_content_width(0);
+            set_content_height(0);
             publish_implicit_size(*left_padding + *right_padding,
                                   *top_padding + *bottom_padding);
             continue;
@@ -167,9 +167,9 @@ void text_edit::relayout()
                             static_cast<float>(*tab_stop_distance));
 
         const auto lines = state.layout.line_count();
-        line_count_ = static_cast<int>(lines);
-        content_width_ = static_cast<unit>(state.layout.content_width());
-        content_height_ = static_cast<unit>(lines * state.line_height);
+        line_count.set(static_cast<int>(lines));
+        set_content_width(static_cast<unit>(state.layout.content_width()));
+        set_content_height(static_cast<unit>(lines * state.line_height));
         publish_implicit_size(static_cast<unit>(state.layout.natural_width()) +
                                   *left_padding + *right_padding,
                               *content_height + *top_padding + *bottom_padding);

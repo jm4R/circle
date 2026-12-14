@@ -112,7 +112,7 @@ drag::drag(item& attachee) : attachee_{attachee}
             return;
         }
         session_->leave();
-        target_ = item_ptr{};
+        target.set(item_ptr{});
         update();
     };
     connections_.emplace_back(keys.value_changed().connect(restart));
@@ -151,9 +151,10 @@ drop_action drag::drop()
     {
         return drop_action::ignore;
     }
-    const auto target = session_->target();
+    const auto drop_target = session_->target();
     const auto result = session_->drop(hot_spot_in_scene(), make_event());
-    target_ = result == drop_action::ignore ? item_ptr{} : item_ptr{target};
+    target.set(result == drop_action::ignore ? item_ptr{}
+                                             : item_ptr{drop_target});
     dropping_ = true;
     active = false;
     dropping_ = false;
@@ -193,7 +194,7 @@ void drag::on_active_changed()
     session_.reset();
     if (!dropping_)
     {
-        target_ = item_ptr{};
+        target.set(item_ptr{});
     }
 }
 
@@ -204,7 +205,7 @@ void drag::update()
         return;
     }
     session_->move(hot_spot_in_scene(), make_event());
-    target_ = session_->target();
+    target.set(session_->target());
 }
 
 drag_event drag::make_event() const

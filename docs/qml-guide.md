@@ -321,13 +321,13 @@ Qt 5 modules. Circle has no Qt runtime dependency.
 
 ### Read-only state migration
 
-Derived observables use `read_only_property<T>` rather than writable properties
+Derived observables use `read_only_property<T, Owner>` or borrowed `property_view<T>` handles rather than writable properties
 or raw const property references. Read syntax and BIND dependencies remain the
 same; explicitly typed notification callbacks now accept
-`const read_only_property<T>&`. Do not assign derived image source dimensions,
+`const property_view<T>&`. Do not assign derived image source dimensions,
 ListView count, ComboBox current text, control hover or button/MouseArea press
 state. Change their inputs or deliver input events instead. Subclasses publish
-control state through protected writers.
+control state through the protected API of their base class.
 
 [Slider.pressed](https://doc.qt.io/qt-6/qml-qtquick-controls-slider.html#pressed-prop)
 and [ScrollBar.pressed](https://doc.qt.io/qt-6/qml-qtquick-controls-scrollbar.html#pressed-prop)

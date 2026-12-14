@@ -32,7 +32,7 @@ public: /*properties*/
     // keys neither move the caret nor are accepted.
     property<bool> select_by_keyboard{true};
 
-    const read_only_property<int> line_count{line_count_};
+    read_only_property<int, text_edit> line_count{1};
 
 public:
     explicit text_edit();
@@ -76,7 +76,6 @@ private:
     float line_height() const;
     void move_vertically(int lines, bool extend_selection);
 
-    property<int> line_count_{1};
     std::unique_ptr<layout_state> layout_;
     bool explicit_select_by_keyboard_{};
     bool deriving_select_by_keyboard_{};

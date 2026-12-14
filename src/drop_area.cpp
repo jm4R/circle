@@ -70,9 +70,9 @@ bool drop_area::accepts_keys(const std::vector<std::string>& offered) const
 
 void drop_area::track(const drag_event& event)
 {
-    drag.x_ = event.x;
-    drag.y_ = event.y;
-    drag.source_ = event.source;
+    drag.x.set(event.x);
+    drag.y.set(event.y);
+    drag.source.set(event.source);
 }
 
 bool drop_area::handle_drag_enter(drag_event& event)
@@ -94,10 +94,10 @@ bool drop_area::handle_drag_enter(drag_event& event)
     entered(event);
     if (!event.accepted)
     {
-        drag.source_ = item_ptr{};
+        drag.source.set(item_ptr{});
         return false;
     }
-    contains_drag_ = true;
+    contains_drag.set(true);
     return true;
 }
 
@@ -110,8 +110,8 @@ void drop_area::handle_drag_move(drag_event& event)
 
 void drop_area::handle_drag_leave()
 {
-    contains_drag_ = false;
-    drag.source_ = item_ptr{};
+    contains_drag.set(false);
+    drag.source.set(item_ptr{});
     exited();
 }
 
@@ -123,8 +123,8 @@ void drop_area::handle_drop(drag_event& event)
     }
     track(event);
     dropped(event);
-    contains_drag_ = false;
-    drag.source_ = item_ptr{};
+    contains_drag.set(false);
+    drag.source.set(item_ptr{});
 }
 
 } // namespace circle

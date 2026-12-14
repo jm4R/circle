@@ -20,11 +20,6 @@ class number_animation;
 
 class CIRCLE_API list_view_base : public flickable
 {
-protected:
-    property<int> count_{0};
-    property<item_ptr> current_item_;
-    property<item_ptr> highlight_item_;
-
 public:
     enum orientation_t
     {
@@ -48,7 +43,7 @@ public: /*properties*/
     // Size of one cell along the scrolling axis: height when vertical, width
     // when horizontal. The other axis is stretched to the viewport.
     property<unit> cell_size{40};
-    const read_only_property<int> count{count_};
+    read_only_property<int, list_view_base> count{0};
     property<tracking_ptr<transition>> add_transition;
     property<tracking_ptr<transition>> displaced;
 
@@ -57,8 +52,8 @@ public: /*properties*/
     property<int> current_index{-1};
     // The current row's delegate while it is instantiated (visible); the view
     // recycles delegates, so an off-screen current row has none.
-    const read_only_property<item_ptr> current_item{current_item_};
-    const read_only_property<item_ptr> highlight_item{highlight_item_};
+    read_only_property<item_ptr, list_view_base> current_item;
+    read_only_property<item_ptr, list_view_base> highlight_item;
     property<bool> highlight_follows_current_item{true};
     // Milliseconds; -1 derives the duration from highlight_move_velocity.
     property<int> highlight_move_duration{-1};
@@ -93,6 +88,7 @@ public:
 
 protected:
     list_view_base();
+    void set_count(int value) { count.set(value); }
     void describe_accessibility(
         accessible_description& description) const override;
 
@@ -366,7 +362,7 @@ private:
         {
             return;
         }
-        count_ = model_->size();
+        set_count(model_->size());
         refresh_current();
         update_visible();
     }
@@ -416,7 +412,7 @@ private:
                 added_indices_.insert(index);
             }
         }
-        this->count_ = model_->size();
+        this->set_count(model_->size());
         shift_current_index(first, count, inserted);
         updating_model_ = false;
         update_visible();

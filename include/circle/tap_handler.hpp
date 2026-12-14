@@ -27,23 +27,16 @@ public:
 
     static constexpr auto any_modifier = key_modifiers::any;
 
-private:
-    property<handler_point> point_;
-    property<bool> pressed_{false};
-    property<int> tap_count_{0};
-    property<unit> time_held_{-1.0f};
-
 public: /*properties*/
     property<mouse_buttons> accepted_buttons{mouse_buttons::left};
     property<key_modifiers> accepted_modifiers{any_modifier};
-    property<gesture_policy_t> gesture_policy{
-        gesture_policy_t::drag_threshold};
+    property<gesture_policy_t> gesture_policy{gesture_policy_t::drag_threshold};
     property<unit> long_press_threshold{0.8f};
 
-    const read_only_property<handler_point> point{point_};
-    const read_only_property<bool> pressed{pressed_};
-    const read_only_property<int> tap_count{tap_count_};
-    const read_only_property<unit> time_held{time_held_};
+    read_only_property<handler_point, tap_handler> point;
+    read_only_property<bool, tap_handler> pressed{false};
+    read_only_property<int, tap_handler> tap_count{0};
+    read_only_property<unit, tap_handler> time_held{-1.0f};
 
 public: /*signals*/
     signal<const handler_point&, mouse_button> double_tapped;

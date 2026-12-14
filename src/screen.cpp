@@ -40,15 +40,15 @@ void screen::refresh(SDL_Window* window)
     SDL_Rect bounds{};
     if (display && SDL_GetDisplayBounds(display, &bounds))
     {
-        width_ = bounds.w;
-        height_ = bounds.h;
+        width.set(bounds.w);
+        height.set(bounds.h);
     }
 
     SDL_Rect usable{};
     if (display && SDL_GetDisplayUsableBounds(display, &usable))
     {
-        desktop_available_width_ = usable.w;
-        desktop_available_height_ = usable.h;
+        desktop_available_width.set(usable.w);
+        desktop_available_height.set(usable.h);
     }
 
     int count{};
@@ -75,31 +75,31 @@ void screen::refresh(SDL_Window* window)
         }
         if (found)
         {
-            virtual_x_ = left;
-            virtual_y_ = top;
-            virtual_width_ = right - left;
-            virtual_height_ = bottom - top;
+            virtual_x.set(left);
+            virtual_y.set(top);
+            virtual_width.set(right - left);
+            virtual_height.set(bottom - top);
         }
     }
     SDL_free(displays);
 
     const char* display_name = display ? SDL_GetDisplayName(display) : nullptr;
-    name_ = display_name ? display_name : "";
+    name.set(display_name ? display_name : "");
 
     const float scale = std::max(0.0f, SDL_GetWindowDisplayScale(window));
-    device_pixel_ratio_ = scale > 0.0f ? scale : 1.0f;
+    device_pixel_ratio.set(scale > 0.0f ? scale : 1.0f);
     constexpr float logical_dpi = 96.0f;
     constexpr float millimeters_per_inch = 25.4f;
-    logical_pixel_density_ =
-        logical_dpi * *device_pixel_ratio / millimeters_per_inch;
-    pixel_density_ = *logical_pixel_density;
+    logical_pixel_density.set(logical_dpi * *device_pixel_ratio /
+                              millimeters_per_inch);
+    pixel_density.set(*logical_pixel_density);
 
     if (display)
     {
-        primary_orientation_ =
-            to_orientation(SDL_GetNaturalDisplayOrientation(display));
-        orientation_ =
-            to_orientation(SDL_GetCurrentDisplayOrientation(display));
+        primary_orientation.set(
+            to_orientation(SDL_GetNaturalDisplayOrientation(display)));
+        orientation.set(
+            to_orientation(SDL_GetCurrentDisplayOrientation(display)));
     }
 }
 

@@ -36,8 +36,8 @@ shader_effect::shader_effect() : impl_{std::make_unique<shader_effect_impl>()}
     fragment_shader.value_changed() += [this] {
         impl_->dirty = true;
         impl_->program = nullptr;
-        status_ = uncompiled;
-        log_ = std::string{};
+        status.set(uncompiled);
+        log.set(std::string{});
         set_polish_needed();
     };
     redraw_on(blending);
@@ -68,16 +68,15 @@ void shader_effect::set_uniform(std::string name, color value)
 
 void shader_effect::bind_uniform(std::string name, const property<unit>& value)
 {
-    bind_uniform(std::move(name), read_only_property<unit>{value});
+    bind_uniform(std::move(name), property_view<unit>{value});
 }
 
-void shader_effect::bind_uniform(std::string name,
-                                 const read_only_property<unit>& value)
+void shader_effect::bind_uniform(std::string name, property_view<unit> value)
 {
     set_uniform(name, *value);
     auto& binding = impl_->bindings[name];
     binding.changed = value.value_changed().connect(
-        [this, name](const read_only_property<unit>& value) {
+        [this, name](const property_view<unit>& value) {
             impl_->uniforms[name] = {*value};
             redraw();
         });
@@ -117,16 +116,17 @@ void shader_effect::compile()
         const auto data = SkData::MakeFromFileName(path.c_str());
         if (!data || data->size() > 4 * 1024 * 1024)
         {
-            log_ = "Cannot read fragment shader (maximum source size is 4 MiB)";
-            status_ = error;
+            log.set(
+                "Cannot read fragment shader (maximum source size is 4 MiB)");
+            status.set(error);
             return;
         }
         source.assign(static_cast<const char*>(data->data()), data->size());
     }
     const auto result = SkRuntimeEffect::MakeForShader(SkString(source));
     impl_->program = result.effect;
-    log_ = std::string{result.errorText.c_str()};
-    status_ = impl_->program ? compiled : error;
+    log.set(std::string{result.errorText.c_str()});
+    status.set(impl_->program ? compiled : error);
 }
 
 void shader_effect::draw(gfx::context ctx)
@@ -155,8 +155,8 @@ void shader_effect::draw(gfx::context ctx)
             uniform->sizeInBytes() != values.size() * sizeof(float) ||
             uniform->type >= SkRuntimeEffect::Uniform::Type::kInt)
         {
-            log_ = "Uniform type or size mismatch: " + name;
-            status_ = error;
+            log.set("Uniform type or size mismatch: " + name);
+            status.set(error);
             return;
         }
         builder.uniform(name).set(values.data(),
@@ -177,8 +177,8 @@ void shader_effect::draw(gfx::context ctx)
     {
         if (child.type != SkRuntimeEffect::ChildType::kShader)
         {
-            log_ = "ShaderEffect supports shader children only";
-            status_ = error;
+            log.set("ShaderEffect supports shader children only");
+            status.set(error);
             return;
         }
         auto input = SkShaders::Color(SK_ColorTRANSPARENT);
@@ -208,12 +208,12 @@ void shader_effect::draw(gfx::context ctx)
     auto shader = builder.makeShader();
     if (!shader)
     {
-        log_ = "Cannot instantiate fragment shader";
-        status_ = error;
+        log.set("Cannot instantiate fragment shader");
+        status.set(error);
         return;
     }
-    log_ = std::string{};
-    status_ = compiled;
+    log.set(std::string{});
+    status.set(compiled);
     SkPaint paint;
     paint.setShader(std::move(shader));
     if (!opacity_uniform)

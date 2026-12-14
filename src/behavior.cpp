@@ -11,9 +11,8 @@ struct behavior::state
 
     behavior* owner{};
     interceptor_handle<unit> publication;
-    property<unit> target;
-    const read_only_property<unit> target_view{target};
-    const read_only_property<bool> running_view;
+    read_only_property<unit, behavior> target;
+    const property_view<bool> running_view;
     std::uint64_t generation{};
     property<unit>* source{};
     scoped_connection moved;
@@ -86,7 +85,7 @@ behavior::behavior(property<unit>& target, ptr<number_animation> animation)
                 s->source = &value;
             }
         });
-    s->target = *target;
+    s->target.set(*target);
     s->publication = target.intercept(
         [weak = std::weak_ptr<state>{s}](change_request<unit>& request) {
             auto s = weak.lock();
@@ -98,7 +97,7 @@ behavior::behavior(property<unit>& target, ptr<number_animation> animation)
             if (auto notify = s->override_request)
             {
                 request.defer();
-                s->target = goal;
+                s->target.set(goal);
                 notify(goal);
                 return;
             }
@@ -118,7 +117,7 @@ behavior::behavior(property<unit>& target, ptr<number_animation> animation)
                 request.defer();
                 return;
             }
-            s->target = goal;
+            s->target.set(goal);
             if (!s->owner || generation != s->generation)
             {
                 request.defer();
@@ -193,14 +192,14 @@ behavior::~behavior()
     // changes into a partially destroyed owner.
 }
 
-const read_only_property<bool>& behavior::running() const
+const property_view<bool>& behavior::running() const
 {
     return state_->running_view;
 }
 
-const read_only_property<unit>& behavior::target_value() const
+const read_only_property<unit, behavior>& behavior::target_value() const
 {
-    return state_->target_view;
+    return state_->target;
 }
 bool behavior::attached() const
 {

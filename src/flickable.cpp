@@ -62,13 +62,13 @@ std::uint64_t pointer_time(std::uint64_t timestamp)
 
 void flickable::set_moving(bool value)
 {
-    if (*moving_ == value)
+    if (*moving == value)
     {
         return;
     }
     auto self = tracking_from(this);
-    moving_ = value;
-    if (!self || *moving_ != value)
+    moving.set(value);
+    if (!self || *moving != value)
     {
         return;
     }
@@ -149,9 +149,9 @@ void flickable::flick(unit x_velocity, unit y_velocity)
     {
         return;
     }
-    horizontal_velocity_ = x_velocity;
-    vertical_velocity_ = y_velocity;
-    flicking_ = true;
+    horizontal_velocity.set(x_velocity);
+    vertical_velocity.set(y_velocity);
+    flicking.set(true);
     set_moving(true);
     flick_started();
     if (flick_x_)
@@ -168,17 +168,17 @@ void flickable::finish_flick_axis()
 {
     if (flick_axes_ > 0 && --flick_axes_ == 0)
     {
-        flicking_ = false;
-        horizontal_velocity_ = 0;
-        vertical_velocity_ = 0;
+        flicking.set(false);
+        horizontal_velocity.set(0);
+        vertical_velocity.set(0);
         flick_ended();
-        set_moving(*dragging_);
+        set_moving(*dragging);
     }
 }
 
 void flickable::cancel_flick()
 {
-    const bool was_flicking = *flicking_;
+    const bool was_flicking = *flicking;
     flick_axes_ = 0;
     if (flick_x_)
     {
@@ -192,11 +192,11 @@ void flickable::cancel_flick()
     }
     if (was_flicking)
     {
-        flicking_ = false;
-        horizontal_velocity_ = 0;
-        vertical_velocity_ = 0;
+        flicking.set(false);
+        horizontal_velocity.set(0);
+        vertical_velocity.set(0);
         flick_ended();
-        set_moving(*dragging_);
+        set_moving(*dragging);
     }
 }
 
@@ -231,23 +231,23 @@ bool flickable::is_mouse_target() const
 
 void flickable::cancel_pointer_state()
 {
-    if (!dragging_)
+    if (!dragging)
     {
         return;
     }
     auto self = tracking_from(this);
-    dragging_ = false;
-    if (!self || dragging_ || flicking_)
+    dragging.set(false);
+    if (!self || dragging || flicking)
     {
         return;
     }
-    horizontal_velocity_ = 0;
-    if (!self || dragging_ || flicking_)
+    horizontal_velocity.set(0);
+    if (!self || dragging || flicking)
     {
         return;
     }
-    vertical_velocity_ = 0;
-    if (self && !dragging_ && !flicking_)
+    vertical_velocity.set(0);
+    if (self && !dragging && !flicking)
     {
         set_moving(false);
     }
@@ -265,7 +265,7 @@ void flickable::on_event(event& ev)
             if (ev.pointer.button == mouse_button::left && interactive)
             {
                 cancel_flick();
-                dragging_ = true;
+                dragging.set(true);
                 set_moving(true);
                 drag_last_x_ = local.first;
                 drag_last_y_ = local.second;
@@ -280,11 +280,11 @@ void flickable::on_event(event& ev)
             break;
 
         case pointer_event_type::release:
-            if (*dragging_ && ev.pointer.button == mouse_button::left)
+            if (*dragging && ev.pointer.button == mouse_button::left)
             {
-                dragging_ = false;
-                horizontal_velocity_ = 0;
-                vertical_velocity_ = 0;
+                dragging.set(false);
+                horizontal_velocity.set(0);
+                vertical_velocity.set(0);
                 const auto velocity = velocity_.velocity();
                 constexpr unit minimum_flick_velocity = 50;
                 if (std::hypot(velocity.x, velocity.y) >=
@@ -292,7 +292,7 @@ void flickable::on_event(event& ev)
                 {
                     flick(velocity.x, velocity.y);
                 }
-                if (!*flicking_)
+                if (!*flicking)
                 {
                     set_moving(false);
                 }
@@ -300,7 +300,7 @@ void flickable::on_event(event& ev)
             break;
 
         case pointer_event_type::move:
-            if (*dragging_)
+            if (*dragging)
             {
                 const float dx = local.first - drag_last_x_;
                 const float dy = local.second - drag_last_y_;
@@ -314,8 +314,8 @@ void flickable::on_event(event& ev)
                 velocity_.add({local.first, local.second},
                               pointer_time(ev.pointer.timestamp));
                 const auto velocity = velocity_.velocity();
-                horizontal_velocity_ = velocity.x;
-                vertical_velocity_ = velocity.y;
+                horizontal_velocity.set(velocity.x);
+                vertical_velocity.set(velocity.y);
             }
             break;
         }

@@ -78,7 +78,7 @@ text_item::text_item()
         explicit_horizontal_alignment_ = true;
         update_effective_alignment();
     });
-    redraw_on(effective_horizontal_alignment_, vertical_alignment, style,
+    redraw_on(effective_horizontal_alignment, vertical_alignment, style,
               style_color);
     color.value_changed().connect([this] { redraw(); });
     recalculate_size();
@@ -121,7 +121,7 @@ void text_item::draw(gfx::context ctx)
     for (std::size_t index = 0; index < visible_line_count_; ++index)
     {
         const float lw = layout_->line(index).width;
-        const auto alignment = *effective_horizontal_alignment_;
+        const auto alignment = *effective_horizontal_alignment;
         const float x = alignment == align_right     ? *width - lw
                         : alignment == align_hcenter ? (*width - lw) / 2
                                                      : 0;
@@ -182,7 +182,7 @@ void text_item::recalculate_size()
         implicit_width = implicit_height = {};
         layout_.reset();
         visible_line_count_ = 0;
-        line_count_ = 1;
+        line_count.set(1);
         return;
     }
     // implicit_width, assigned below, feeds back into width via BIND_EQ when
@@ -204,7 +204,7 @@ void text_item::recalculate_size()
         implicit_width = implicit_height = {};
         layout_.reset();
         visible_line_count_ = 0;
-        line_count_ = 1;
+        line_count.set(1);
         recalculating_ = false;
         return;
     }
@@ -265,32 +265,32 @@ void text_item::recalculate_size()
 
     layout_.reset();
     unit natural_w{};
-    std::size_t line_count = 0;
+    std::size_t visible_lines = 0;
     if (!value->empty())
     {
         layout_ = std::make_unique<detail::text_layout>();
         layout_->layout(display_text_, skFont, to_text_wrap(*wrap_mode),
                         wrap_width, tab_stop_distance);
-        line_count = layout_->line_count();
+        visible_lines = layout_->line_count();
         natural_w = static_cast<unit>(layout_->natural_width());
         if (*maximum_line_count > 0 &&
-            line_count > static_cast<std::size_t>(*maximum_line_count))
+            visible_lines > static_cast<std::size_t>(*maximum_line_count))
         {
             // The implicit width comes from the unwrapped lines that remain
             // visible, as in QQuickText without a wrapping width.
-            line_count = static_cast<std::size_t>(*maximum_line_count);
+            visible_lines = static_cast<std::size_t>(*maximum_line_count);
             natural_w = static_cast<unit>(
-                layout_->natural_width_of_paragraphs(line_count));
+                layout_->natural_width_of_paragraphs(visible_lines));
         }
     }
-    visible_line_count_ = line_count;
+    visible_line_count_ = visible_lines;
 
     text_width_ = natural_w;
     // As in QML, empty text is still one line high.
-    const std::size_t visual_lines = std::max<std::size_t>(line_count, 1);
+    const std::size_t visual_lines = std::max<std::size_t>(visible_lines, 1);
     text_height_ = static_cast<unit>(visual_lines * line_height);
 
-    line_count_ = static_cast<int>(visual_lines);
+    line_count.set(static_cast<int>(visual_lines));
     implicit_width = natural_w;
     implicit_height = text_height_;
 
@@ -306,10 +306,10 @@ void text_item::reset_horizontal_alignment()
 
 void text_item::update_effective_alignment()
 {
-    effective_horizontal_alignment_ =
-        !explicit_horizontal_alignment_ && right_to_left_
-            ? align_right
-            : *horizontal_alignment;
+    effective_horizontal_alignment.set(!explicit_horizontal_alignment_ &&
+                                               right_to_left_
+                                           ? align_right
+                                           : *horizontal_alignment);
 }
 
 void text_item::describe_accessibility(

@@ -23,10 +23,6 @@ public:
         round
     };
 
-private:
-    property<unit> source_width_{0};
-    property<unit> source_height_{0};
-
 public: /*properties*/
     property<std::string> source;
     property<int> border_left{0};
@@ -36,8 +32,8 @@ public: /*properties*/
     property<tile_mode_t> horizontal_tile_mode{tile_mode_t::stretch};
     property<tile_mode_t> vertical_tile_mode{tile_mode_t::stretch};
     property<bool> smooth{true};
-    const read_only_property<unit> source_width{source_width_};
-    const read_only_property<unit> source_height{source_height_};
+    read_only_property<unit, border_image> source_width{0};
+    read_only_property<unit, border_image> source_height{0};
 
 public:
     explicit border_image();

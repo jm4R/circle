@@ -15,15 +15,13 @@ namespace circle {
 // group observes its buttons and never owns them.
 class CIRCLE_API button_group : public object
 {
-protected:
-    property<circle::check_state> check_state_{circle::check_state::unchecked};
-
 public: /*properties*/
     property<bool> exclusive{true};
     // Assigning a member checks it; assigning null in an exclusive group
     // unchecks the current button.
     property<tracking_ptr<abstract_button>> checked_button;
-    const read_only_property<circle::check_state> check_state{check_state_};
+    read_only_property<circle::check_state, button_group> check_state{
+        circle::check_state::unchecked};
 
 public: /*signals*/
     signal<abstract_button&> clicked;
@@ -36,6 +34,9 @@ public:
     void add_button(abstract_button& button);
     void remove_button(abstract_button& button);
     std::vector<tracking_ptr<abstract_button>> buttons() const;
+
+protected:
+    void set_check_state(circle::check_state value) { check_state.set(value); }
 
 private:
     friend class abstract_button;

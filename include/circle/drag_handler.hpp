@@ -15,19 +15,17 @@ class drag_handler;
 
 class CIRCLE_API drag_axis
 {
-private:
-    property<unit> active_value_{0};
-
 public: /*properties*/
     property<bool> enabled{true};
     property<unit> minimum{std::numeric_limits<unit>::lowest()};
     property<unit> maximum{std::numeric_limits<unit>::max()};
-    const read_only_property<unit> active_value{active_value_};
+    read_only_property<unit, drag_axis> active_value{0};
 
 public: /*signals*/
     signal<unit> active_value_changed;
 
 private:
+    void reset_active_value() { active_value.set(0); }
     void set_active_value(unit value, const tracking_ptr<drag_handler>& owner);
 
     friend class drag_handler;
@@ -46,10 +44,6 @@ public:
 
     static constexpr auto any_modifier = key_modifiers::any;
 
-private:
-    property<handler_point> centroid_;
-    property<circle::point> active_translation_;
-
 public: /*properties*/
     property<mouse_buttons> accepted_buttons{mouse_buttons::left};
     property<key_modifiers> accepted_modifiers{any_modifier};
@@ -58,9 +52,8 @@ public: /*properties*/
     drag_axis x_axis;
     drag_axis y_axis;
 
-    const read_only_property<handler_point> centroid{centroid_};
-    const read_only_property<circle::point> active_translation{
-        active_translation_};
+    read_only_property<handler_point, drag_handler> centroid;
+    read_only_property<circle::point, drag_handler> active_translation;
 
 public:
     explicit drag_handler(item& parent_item);

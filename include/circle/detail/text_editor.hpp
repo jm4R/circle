@@ -71,23 +71,22 @@ public: /*properties*/
     property<unit> right_padding{0};
     property<unit> bottom_padding{0};
 
-    const read_only_property<int> length{length_};
-    const read_only_property<int> selection_start{selection_start_};
-    const read_only_property<int> selection_end{selection_end_};
-    const read_only_property<std::string> selected_text{selected_text_};
-    const read_only_property<rect> cursor_rectangle{cursor_rectangle_};
-    const read_only_property<unit> content_width{content_width_};
-    const read_only_property<unit> content_height{content_height_};
-    const read_only_property<bool> can_undo{can_undo_};
-    const read_only_property<bool> can_redo{can_redo_};
+    read_only_property<int, text_editor> length{0};
+    read_only_property<int, text_editor> selection_start{0};
+    read_only_property<int, text_editor> selection_end{0};
+    read_only_property<std::string, text_editor> selected_text;
+    read_only_property<rect, text_editor> cursor_rectangle;
+    read_only_property<unit, text_editor> content_width{0};
+    read_only_property<unit, text_editor> content_height{0};
+    read_only_property<bool, text_editor> can_undo{false};
+    read_only_property<bool, text_editor> can_redo{false};
     // Refreshed when the editor gains focus and after its own clipboard
     // writes; Circle has no clipboard change notification.
-    const read_only_property<bool> can_paste{can_paste_};
-    const read_only_property<bool> input_method_composing{
-        input_method_composing_};
-    const read_only_property<std::string> preedit_text{preedit_text_};
-    const read_only_property<h_alignment_t> effective_horizontal_alignment{
-        effective_horizontal_alignment_};
+    read_only_property<bool, text_editor> can_paste{false};
+    read_only_property<bool, text_editor> input_method_composing{false};
+    read_only_property<std::string, text_editor> preedit_text;
+    read_only_property<h_alignment_t, text_editor>
+        effective_horizontal_alignment{align_left};
 
 public: /*signals*/
     signal<> editing_finished;
@@ -236,21 +235,9 @@ private:
     void start_caret_blink();
     void stop_caret_blink();
 
-    property<int> length_{0};
-    property<int> selection_start_{0};
-    property<int> selection_end_{0};
-    property<std::string> selected_text_;
-    property<rect> cursor_rectangle_;
-    property<bool> can_undo_{false};
-    property<bool> can_redo_{false};
-    property<bool> can_paste_{false};
-    property<bool> input_method_composing_{false};
-    property<std::string> preedit_text_;
-
 protected:
-    property<unit> content_width_{0};
-    property<unit> content_height_{0};
-    property<h_alignment_t> effective_horizontal_alignment_{align_left};
+    void set_content_width(unit value) { content_width.set(value); }
+    void set_content_height(unit value) { content_height.set(value); }
 
     // Alignment of a paragraph with the given direction.
     h_alignment_t alignment_for(bool right_to_left) const;

@@ -27,11 +27,8 @@ public: /*properties*/
         close_on_escape = 16
     };
 
-private:
-    property<bool> opened_{false};
-
 public:
-    const read_only_property<bool> opened{opened_};
+    read_only_property<bool, popup> opened{false};
     property<bool> modal{false};
     property<bool> dim{false};
     property<unsigned> close_policy{close_on_escape | close_on_press_outside};

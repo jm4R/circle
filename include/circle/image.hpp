@@ -46,16 +46,6 @@ public:
         error
     };
 
-private:
-    property<unit> painted_width_{0};
-    property<unit> painted_height_{0};
-
-private:
-    property<unit> source_width_{0};
-    property<unit> source_height_{0};
-    property<status_t> status_{null};
-    property<float> progress_{0};
-
 public: /*properties*/
     property<std::string> source;
     property<fill_mode_t> fill_mode{stretch};
@@ -66,12 +56,12 @@ public: /*properties*/
     property<bool> asynchronous{false};
     // Shares decoded pixels through runtime::images().
     property<bool> cache{true};
-    const read_only_property<status_t> status{status_};
-    const read_only_property<float> progress{progress_};
-    const read_only_property<unit> painted_width{painted_width_};
-    const read_only_property<unit> painted_height{painted_height_};
-    const read_only_property<unit> source_width{source_width_};
-    const read_only_property<unit> source_height{source_height_};
+    read_only_property<status_t, image> status{null};
+    read_only_property<float, image> progress{0};
+    read_only_property<unit, image> painted_width{0};
+    read_only_property<unit, image> painted_height{0};
+    read_only_property<unit, image> source_width{0};
+    read_only_property<unit, image> source_height{0};
 
 public:
     explicit image();

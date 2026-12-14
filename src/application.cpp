@@ -53,10 +53,8 @@ application::application(application_options options)
         wake.type = event_type::user;
         post_event(std::move(wake));
     });
-    continuous_connection_ =
-        continuous_render_changed.connect([this](bool enabled) {
-            set_vsync(enabled);
-        });
+    continuous_connection_ = continuous_render_changed.connect(
+        [this](bool enabled) { set_vsync(enabled); });
     // SDL_PushEvent is safe from worker threads and ends SDL_WaitEvent.
     set_background_wake([] {
         gfx::event ready{};
@@ -113,9 +111,9 @@ void application::process_frame(bool wait_for_event)
     {
         if (runtime_state.next_timer)
         {
-            const auto timeout = std::clamp<std::int64_t>(
-                runtime_state.next_timer->count(), 0,
-                std::numeric_limits<int>::max());
+            const auto timeout =
+                std::clamp<std::int64_t>(runtime_state.next_timer->count(), 0,
+                                         std::numeric_limits<int>::max());
             if (gfx::event_wait_timeout(ev, static_cast<int>(timeout)))
             {
                 handle_sdl_event(ev);
@@ -207,7 +205,7 @@ void application::handle_sdl_event(const gfx::event& ev)
         quit_ = true;
         break;
     case SDL_EVENT_WILL_ENTER_BACKGROUND:
-        application_state_ = circle::application_state::inactive;
+        application_state.set(circle::application_state::inactive);
         break;
     case SDL_EVENT_DID_ENTER_BACKGROUND:
         // Touches in flight never finish once the platform suspends us.
@@ -215,25 +213,25 @@ void application::handle_sdl_event(const gfx::event& ev)
         {
             window->cancel_pointer_sequence();
         }
-        application_state_ = circle::application_state::suspended;
+        application_state.set(circle::application_state::suspended);
         break;
     case SDL_EVENT_WILL_ENTER_FOREGROUND:
-        application_state_ = circle::application_state::inactive;
+        application_state.set(circle::application_state::inactive);
         break;
     case SDL_EVENT_DID_ENTER_FOREGROUND:
-        application_state_ = circle::application_state::active;
+        application_state.set(circle::application_state::active);
         for (auto* window : windows_)
         {
             window->request_update();
         }
         break;
     case SDL_EVENT_WINDOW_FOCUS_GAINED:
-        application_state_ = circle::application_state::active;
+        application_state.set(circle::application_state::active);
         break;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
-        if (*application_state_ == circle::application_state::active)
+        if (*application_state == circle::application_state::active)
         {
-            application_state_ = circle::application_state::inactive;
+            application_state.set(circle::application_state::inactive);
         }
         break;
     case SDL_EVENT_LOW_MEMORY:

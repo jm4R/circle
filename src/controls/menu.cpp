@@ -137,7 +137,7 @@ void menu::insert_menu(int index, tracking_ptr<menu> value)
 
     entry added;
     added.row = make_ptr<menu_item>();
-    added.row->sub_menu_ = value;
+    added.row->sub_menu.set(value);
     added.row->text = BIND_EQ(value->title);
     auto self = tracking_from(this);
     auto row = tracking_from(added.row.get());
@@ -172,7 +172,7 @@ tracking_ptr<menu_item> menu::insert_entry(int index, entry value)
     {
         return {};
     }
-    row->menu_ = self;
+    row->menu.set(self);
     row->width = BIND_EQ(width);
     row->clicked.connect([self, row]() mutable {
         if (!self || !row)

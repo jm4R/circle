@@ -244,9 +244,9 @@ combo_box::combo_box()
 void combo_box::update_current_text()
 {
     const int index = *current_index;
-    current_text_ = index >= 0 && index < count()
-                        ? (*model)[static_cast<std::size_t>(index)]
-                        : std::string{};
+    current_text.set(index >= 0 && index < count()
+                         ? (*model)[static_cast<std::size_t>(index)]
+                         : std::string{});
 }
 
 void combo_box::layout_popup()

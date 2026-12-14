@@ -166,7 +166,7 @@ multi_effect::multi_effect() : impl_(std::make_unique<multi_effect_impl>())
               mask_threshold_max, mask_spread_at_min, mask_spread_at_max,
               mask_inverted);
     auto geometry_changed = [this] {
-        item_rect_ = effect_rect({*width, *height});
+        item_rect.set(effect_rect({*width, *height}));
     };
     width.value_changed() += geometry_changed;
     height.value_changed() += geometry_changed;
@@ -206,14 +206,14 @@ void multi_effect::draw(gfx::context ctx)
     item_ptr input = *source;
     if (!input)
     {
-        has_proxy_source_ = false;
+        has_proxy_source.set(false);
         return;
     }
     for (item* ancestor = this; ancestor; ancestor = ancestor->parent.get())
     {
         if (ancestor == input.get())
         {
-            has_proxy_source_ = false;
+            has_proxy_source.set(false);
             return;
         }
     }
@@ -229,7 +229,7 @@ void multi_effect::draw(gfx::context ctx)
     const rect capture_area{area.x * sx, area.y * sy, area.width * sx,
                             area.height * sy};
     const auto image = impl_->source.get(ctx, capture_area);
-    has_proxy_source_ = impl_->source.active();
+    has_proxy_source.set(impl_->source.active());
     render_effect(ctx, image, {*input->width, *input->height},
                   {*width, *height});
 }
@@ -250,7 +250,7 @@ void multi_effect::render_effect(gfx::context ctx, const gfx::texture& input,
     } rendering(impl_->rendering);
 
     const auto area = effect_rect(target);
-    item_rect_ = area;
+    item_rect.set(area);
     const auto mask = mask_enabled ? impl_->mask.get(ctx) : gfx::texture{};
     if (mask_enabled && !mask)
     {

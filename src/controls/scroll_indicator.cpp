@@ -170,8 +170,8 @@ scroll_indicator::scroll_indicator()
 void scroll_indicator::update_metrics()
 {
     const bool is_horizontal = *orientation == orientation_t::horizontal;
-    horizontal_ = is_horizontal;
-    vertical_ = !is_horizontal;
+    horizontal.set(is_horizontal);
+    vertical.set(!is_horizontal);
 
     const float raw_size = std::clamp(*size, 0.0f, 1.0f);
     const float min_size = std::clamp(*minimum_size, 0.0f, 1.0f);
@@ -186,8 +186,8 @@ void scroll_indicator::update_metrics()
     const float effective_size = std::max(
         min_size, std::min(preferred_size + std::min(0.0f, visual_offset),
                            1.0f - visual_offset));
-    visual_size_ = effective_size;
-    visual_position_ = std::clamp(visual_offset, 0.0f, 1.0f - effective_size);
+    visual_size.set(effective_size);
+    visual_position.set(std::clamp(visual_offset, 0.0f, 1.0f - effective_size));
 }
 
 void scroll_indicator::update_implicit_size()

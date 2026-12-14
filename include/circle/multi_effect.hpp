@@ -13,10 +13,6 @@ struct multi_effect_impl;
 
 class CIRCLE_API multi_effect : public item
 {
-private:
-    property<bool> has_proxy_source_{false};
-    property<rect> item_rect_;
-
 public:
     property<item_ptr> source;
     property<bool> auto_padding_enabled{true};
@@ -46,8 +42,8 @@ public:
     property<unit> mask_spread_at_max{0};
     property<bool> mask_inverted{false};
 
-    const read_only_property<bool> has_proxy_source{has_proxy_source_};
-    const read_only_property<rect> item_rect{item_rect_};
+    read_only_property<bool, multi_effect> has_proxy_source{false};
+    read_only_property<rect, multi_effect> item_rect;
 
     multi_effect();
     ~multi_effect() override;
@@ -58,6 +54,7 @@ protected:
 
 private:
     friend class item_layer;
+    void set_has_proxy_source(bool value) { has_proxy_source.set(value); }
     rect effect_rect(size target) const;
     void render_effect(gfx::context ctx, const gfx::texture& input,
                        size source_size, size target);

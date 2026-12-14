@@ -73,8 +73,7 @@ key_code named_key(std::string_view lower_value)
 std::string lower(std::string value)
 {
     std::transform(value.begin(), value.end(), value.begin(), [](char ch) {
-        return static_cast<char>(
-            std::tolower(static_cast<unsigned char>(ch)));
+        return static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
     });
     return value;
 }
@@ -165,13 +164,21 @@ unsigned normalized_modifiers(key_modifiers modifiers)
 {
     unsigned result{};
     if ((modifiers & key_modifiers::control) != key_modifiers::none)
+    {
         result |= modifier_ctrl;
+    }
     if ((modifiers & key_modifiers::shift) != key_modifiers::none)
+    {
         result |= modifier_shift;
+    }
     if ((modifiers & key_modifiers::alt) != key_modifiers::none)
+    {
         result |= modifier_alt;
+    }
     if ((modifiers & key_modifiers::meta) != key_modifiers::none)
+    {
         result |= modifier_meta;
+    }
     return result;
 }
 
@@ -281,8 +288,8 @@ bool shortcut::matches(const circle::scene& event_scene,
 
 void shortcut::update_text()
 {
-    portable_text_ = portable_text_of(*sequence);
-    native_text_ = *portable_text_;
+    portable_text.set(portable_text_of(*sequence));
+    native_text.set(*portable_text);
 }
 
 } // namespace circle

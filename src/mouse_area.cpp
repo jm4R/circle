@@ -44,7 +44,7 @@ mouse_area::mouse_area() : filter_drag_{make_ptr<drag_handler>(*this)}
     filter_drag_->active.value_changed() += [this](bool active) {
         if (drag.filter_children)
         {
-            drag.active_ = active;
+            drag.active.set(active);
         }
     };
 }
@@ -108,7 +108,7 @@ void mouse_area::update_drag(const pointer_event& pointer)
             return;
         }
         dragged_ = true;
-        drag.active_ = true;
+        drag.active.set(true);
         if (hold_timer_)
         {
             hold_timer_->stop();
@@ -161,7 +161,7 @@ void mouse_area::on_hover(bool inside)
 {
     auto self = item::tracking_from(this);
     const bool was_inside = *contains_mouse;
-    contains_mouse_ = inside;
+    contains_mouse.set(inside);
     if (!self)
     {
         return;
@@ -190,7 +190,7 @@ void mouse_area::cancel_pointer_state()
         hold_timer_->stop();
         hold_timer_ = nullptr;
     }
-    contains_mouse_ = false;
+    contains_mouse.set(false);
     if (!self || self->pointer_generation_ != generation)
     {
         return;
@@ -207,7 +207,7 @@ void mouse_area::cancel_pointer_state()
     }
     press_inside_ = false;
     pressed_buttons_ = mouse_buttons::none;
-    drag.active_ = false;
+    drag.active.set(false);
     if (self && self->pointer_generation_ == generation && was_pressed)
     {
         canceled();
@@ -261,7 +261,7 @@ void mouse_area::on_event(event& ev)
         const bool was_inside = *contains_mouse;
         const auto x = ev.pointer.position.x;
         const auto y = ev.pointer.position.y;
-        contains_mouse_ = contains_point(x, y);
+        contains_mouse.set(contains_point(x, y));
         if (!self || self->pointer_generation_ != generation)
         {
             return false;
@@ -271,7 +271,7 @@ void mouse_area::on_event(event& ev)
         {
             if (ancestor->clip && !ancestor->contains_point(x, y))
             {
-                contains_mouse_ = false;
+                contains_mouse.set(false);
                 if (!self || self->pointer_generation_ != generation)
                 {
                     return false;
@@ -389,7 +389,7 @@ void mouse_area::on_event(event& ev)
             {
                 return;
             }
-            drag.active_ = false;
+            drag.active.set(false);
             if (hold_timer_)
             {
                 hold_timer_->stop();
@@ -524,7 +524,7 @@ void mouse_area::on_event(event& ev)
         double_click_ = false;
         if (!still_pressed)
         {
-            drag.active_ = false;
+            drag.active.set(false);
             if (!hover_enabled && contains_mouse)
             {
                 on_hover(false);

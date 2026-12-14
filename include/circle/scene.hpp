@@ -67,10 +67,6 @@ enum class render_result
 // window; circle::window is the SDL-backed scene.
 class CIRCLE_API scene
 {
-private:
-    property<bool> input_panel_visible_{false};
-    property<rect> input_panel_rectangle_;
-
 public: /*properties*/
     property<unit> width;
     property<unit> height;
@@ -80,9 +76,8 @@ public: /*properties*/
     // menus, tooltips and modal barriers belong here.
     ptr<scene_content_item> overlay;
     // Qt.inputMethod.visible / keyboardRectangle, as reported by the host.
-    const read_only_property<bool> input_panel_visible{input_panel_visible_};
-    const read_only_property<rect> input_panel_rectangle{
-        input_panel_rectangle_};
+    read_only_property<bool, scene> input_panel_visible{false};
+    read_only_property<rect, scene> input_panel_rectangle;
 
 public: /*signals*/
     // Emitted when the scene goes from up to date to pending; repeated

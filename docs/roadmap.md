@@ -133,10 +133,9 @@ for binding examples and the limits of these alternatives.
 
 Before completing dependent public APIs, resolve:
 
-1. **Observable read-only values — resolved.** `read_only_property<T>` supplies
-   a shared non-owning view; owners retain private/protected `property<T>` writers.
-   Existing const-reference state, derived control state and decoded image
-   dimensions use the view. Signals and bindings preserve publication order.
+1. **Observable read-only values — resolved.** `read_only_property<T, Owner>`
+   stores the value and restricts writes to the owner. `property_view<T>`
+   provides a common read-only handle. Signals and bindings preserve publication order.
 2. **Requested versus active focus — resolved.** `focus` is a scoped request,
    `active_focus` a read-only view; `focus_scope` and Popup are scopes and
    adoption/restoration follow Qt rules. Popup keeps `take_focus` as its
@@ -231,7 +230,7 @@ not a repository asset.
 
 ## Phase 1 — Stabilize reactive and focus contracts
 
-1. **Implemented:** pointer-sized `read_only_property<T>` views keep writers
+1. **Implemented:** pointer-sized `property_view<T>` handles keep writers
    private/protected, adapt notifications without exposing mutable callback
    payloads, and work directly in BIND/BIND_EQ. Existing const-reference members,
    Behavior state and derived image/control/view state are migrated. Slider and
@@ -419,7 +418,7 @@ Start with Phase 0 and the first three items of Phase 1:
    checks, then extend lifetime stress coverage.
 2. Explicit export annotations and Linux ABI owner auditing are implemented;
    add PE/Mach-O export audits to the Windows/macOS jobs.
-3. `read_only_property<T>` and derived-state migrations are implemented.
+3. `read_only_property<T, Owner>` and derived-state migrations are implemented.
 4. Requested versus active focus and Tab/Shift+Tab traversal are implemented.
 
 This tranche has the largest leverage: it protects all later work, removes

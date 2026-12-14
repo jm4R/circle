@@ -12,17 +12,15 @@ namespace circle {
 class CIRCLE_API control : public item
 {
 protected:
-    property<bool> hovered_{false};
     property<bool> pressed_{false};
-    property<bool> visual_focus_{false};
 
 public: /*properties*/
-    const read_only_property<bool> hovered{hovered_};
-    const read_only_property<bool> pressed{pressed_};
-    const read_only_property<circle::focus_reason> focus_reason{focus_reason_};
+    read_only_property<bool, control> hovered{false};
+    const property_view<bool> pressed{pressed_};
+    const property_view<circle::focus_reason> focus_reason{focus_reason_};
     // Active focus gained from the keyboard (Tab, Backtab or a shortcut);
     // styles draw focus indication only then.
-    const read_only_property<bool> visual_focus{visual_focus_};
+    read_only_property<bool, control> visual_focus{false};
     // Tab focus sets active_focus_on_tab; click focus takes active focus on a
     // left press inside the control.
     property<circle::focus_policy> focus_policy{circle::focus_policy::no_focus};
@@ -36,6 +34,8 @@ public:
     bool is_mouse_target() const override;
 
 protected:
+    void set_hovered(bool value) { hovered.set(value); }
+    void set_visual_focus(bool value) { visual_focus.set(value); }
     circle::theme resolved_theme() const;
     bool effectively_enabled() const;
     virtual void update_implicit_size();

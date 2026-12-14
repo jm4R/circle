@@ -61,19 +61,19 @@ void tap_handler::begin_press(const event& ev)
     press_time_ = std::chrono::steady_clock::now();
     long_press_emitted_ = false;
     auto self = tracking_from(this);
-    pressed_ = true;
+    pressed.set(true);
     if (!self)
     {
         return;
     }
-    time_held_ = 0.0f;
+    time_held.set(0.0f);
     if (!self)
     {
         return;
     }
     const auto point = make_point(ev, press_scene_);
     remember_point(point);
-    point_ = point;
+    this->point.set(point);
     if (self)
     {
         start_long_press_timer();
@@ -82,26 +82,26 @@ void tap_handler::begin_press(const event& ev)
 
 void tap_handler::update_held_time()
 {
-    if (!pressed_)
+    if (!pressed)
     {
-        time_held_ = -1.0f;
+        time_held.set(-1.0f);
         return;
     }
 
     const auto elapsed = std::chrono::steady_clock::now() - press_time_;
-    time_held_ = std::chrono::duration<unit>(elapsed).count();
+    time_held.set(std::chrono::duration<unit>(elapsed).count());
 }
 
 void tap_handler::cancel_gesture(const handler_point& value)
 {
     auto self = tracking_from(this);
     stop_long_press_timer();
-    pressed_ = false;
+    pressed.set(false);
     if (!self)
     {
         return;
     }
-    time_held_ = -1.0f;
+    time_held.set(-1.0f);
     if (!self)
     {
         return;
@@ -118,8 +118,8 @@ void tap_handler::finish_press(const event& ev)
     auto self = tracking_from(this);
     const auto release_point = make_point(ev, press_scene_);
     remember_point(release_point);
-    point_ = release_point;
-    if (!self || !pressed_)
+    point.set(release_point);
+    if (!self || !pressed)
     {
         return;
     }
@@ -134,13 +134,13 @@ void tap_handler::finish_press(const event& ev)
         return;
     }
 
-    bool valid = *pressed_ && !long_press_emitted_;
+    bool valid = *pressed && !long_press_emitted_;
     if (*long_press_threshold > 0 && *time_held >= *long_press_threshold)
     {
         valid = false;
     }
     stop_long_press_timer();
-    pressed_ = false;
+    pressed.set(false);
     if (!self)
     {
         return;
@@ -156,8 +156,8 @@ void tap_handler::finish_press(const event& ev)
             distance(release_point.scene_position, last_tap_scene_) <=
                 std::max(0, *drag_threshold);
 
-        const int new_count = continues_sequence ? *tap_count_ + 1 : 1;
-        tap_count_ = new_count;
+        const int new_count = continues_sequence ? *tap_count + 1 : 1;
+        tap_count.set(new_count);
         if (!self)
         {
             return;
@@ -185,7 +185,7 @@ void tap_handler::finish_press(const event& ev)
         }
     }
 
-    time_held_ = -1.0f;
+    time_held.set(-1.0f);
     if (self)
     {
         reset_point();
@@ -207,7 +207,7 @@ void tap_handler::start_long_press_timer()
             std::make_unique<timer>(owner_scene->runtime_service());
         long_press_timer_->repeat = false;
         long_press_timer_->triggered.connect([this] {
-            if (!pressed_)
+            if (!pressed)
             {
                 return;
             }
@@ -239,7 +239,7 @@ void tap_handler::stop_long_press_timer()
 void tap_handler::reset_point()
 {
     pressed_button_ = mouse_button::none;
-    point_ = handler_point{};
+    point.set(handler_point{});
 }
 
 pointer_handler::event_result
@@ -264,20 +264,20 @@ pointer_handler::event_result
 
     case pointer_event_type::move:
     {
-        if (!pressed_)
+        if (!pressed)
         {
             return event_result::release;
         }
 
         const auto current = make_point(ev, press_scene_);
         remember_point(current);
-        point_ = current;
+        point.set(current);
         if (!self)
         {
             return event_result::release;
         }
         update_held_time();
-        if (!self || !pressed_)
+        if (!self || !pressed)
         {
             return event_result::release;
         }
@@ -299,7 +299,7 @@ pointer_handler::event_result
     }
 
     case pointer_event_type::release:
-        if (!pressed_)
+        if (!pressed)
         {
             return event_result::release;
         }
@@ -320,12 +320,12 @@ void tap_handler::handle_grab_canceled(const handler_point&)
 {
     auto self = tracking_from(this);
     stop_long_press_timer();
-    pressed_ = false;
+    pressed.set(false);
     if (!self)
     {
         return;
     }
-    time_held_ = -1.0f;
+    time_held.set(-1.0f);
     if (self)
     {
         reset_point();

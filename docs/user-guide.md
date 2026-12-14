@@ -132,9 +132,9 @@ stack overflows. Circle does not detect binding loops.
 
 ### Read-only observable state
 
-`read_only_property<T>` exposes derived state while its owner retains a private
-`property<T>` writer. Read it with `get()`, `*value`, `value->member` or conversion
-to `const T&`. Use it directly in `BIND`/`BIND_EQ` and observe its
+`read_only_property<T, Owner>` stores derived state in one member. Only
+`Owner` can call its `set()` method. Read it with `get()`, `*value`, `value->member`
+or conversion to `const T&`. Use it directly in `BIND`/`BIND_EQ` and observe its
 `value_changing()`, `value_changed()` and `before_destroyed()` notifications.
 Callback arguments are read-only views, so a notification does not expose the
 writer. `connect(callback, arguments...)` invokes the callback once immediately
@@ -142,20 +142,19 @@ and then on changes; `|=` has the same immediate-subscription convenience.
 
 ```cpp
 class model : public circle::object {
-    circle::property<int> count_{0};
 public:
-    const circle::read_only_property<int> count{count_};
-    void append() { count_ = *count_ + 1; }
+    circle::read_only_property<int, model> count{0};
+    void append() { count.set(*count + 1); }
 };
 
 model rows;
 circle::property<int> doubled{BIND((rows.count, value), value * 2)};
 ```
 
-A view is a non-owning reference: keep the writer alive at the same address
-when reading the view. Copying the view does not extend its lifetime. Keep owners nonmovable, as Circle
-objects are, or explicitly rebuild their views after copying/moving. Bindings
-and existing subscriptions retain their dependency connections independently;
+Use `property_view<T>` for APIs that borrow a property independently of its
+owner type. A view can be copied, and its source must remain alive at the
+same address for direct reads. Bindings and existing subscriptions retain their
+dependency connections independently;
 bindings follow a moved writer and detach safely when it is destroyed. Retain
 connection handles for explicit disconnection or use `scoped_connection` and
 `connection_blocker`. Notification proxies do not expose signal emission or
@@ -165,8 +164,8 @@ Read-only state now includes editor selection/content/undo state, loader and
 shader status, screen metrics, pointer-handler state, popup/stack/progress state,
 image decode dimensions, list count, ComboBox current text and control hover.
 Button and MouseArea press state is read-only. Slider and ScrollBar deliberately
-retain writable `pressed`, matching their Qt Quick Controls contract. Custom
-control implementations publish through protected `hovered_`/`pressed_` writers.
+retain writable `pressed`, matching their Qt Quick Controls contract. Control
+subclasses can publish state through the protected API of their base class.
 
 ## Ownership and the visual tree
 

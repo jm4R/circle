@@ -19,12 +19,12 @@ unit constrained(unit value, const drag_axis& axis)
 void drag_axis::set_active_value(unit value,
                                  const tracking_ptr<drag_handler>& owner)
 {
-    const auto delta = value - *active_value_;
+    const auto delta = value - *active_value;
     if (delta == 0)
     {
         return;
     }
-    active_value_ = value;
+    active_value.set(value);
     if (owner)
     {
         active_value_changed(delta);
@@ -43,17 +43,17 @@ drag_handler::drag_handler(item& parent_item) : pointer_handler{parent_item}
             auto self = tracking_from(this);
             const bool had_x = *x_axis.active_value != 0;
             const bool had_y = *y_axis.active_value != 0;
-            x_axis.active_value_ = 0;
+            x_axis.reset_active_value();
             if (!self)
             {
                 return;
             }
-            y_axis.active_value_ = 0;
+            y_axis.reset_active_value();
             if (!self)
             {
                 return;
             }
-            active_translation_ = circle::point{};
+            active_translation.set(circle::point{});
             if (!self)
             {
                 return;
@@ -181,7 +181,7 @@ void drag_handler::begin_press(const event& ev)
     press_was_outside_target_ =
         target_item &&
         !target_item->contains_point(press_scene_.x, press_scene_.y);
-    centroid_ = pending_point_;
+    centroid.set(pending_point_);
 }
 
 void drag_handler::begin_drag()
@@ -208,7 +208,7 @@ void drag_handler::begin_drag()
     {
         return;
     }
-    active_translation_ = circle::point{};
+    active_translation.set(circle::point{});
     if (!self)
     {
         return;
@@ -252,7 +252,7 @@ void drag_handler::update_drag(const event& ev)
     pending_point_ = current_point;
     remember_point(current_point);
     auto self = tracking_from(this);
-    centroid_ = current_point;
+    centroid.set(current_point);
     if (self)
     {
         apply_drag(current_point.scene_position);
@@ -270,7 +270,7 @@ void drag_handler::apply_drag(circle::point scene_position)
         const circle::point translation{
             *x_axis.enabled ? scene_position.x - press_scene_.x : 0.f,
             *y_axis.enabled ? scene_position.y - press_scene_.y : 0.f};
-        const auto previous = *active_translation_;
+        const auto previous = *active_translation;
         const circle::point accumulated{
             constrained(persistent_translation->x + translation.x - previous.x,
                         x_axis),
@@ -286,7 +286,7 @@ void drag_handler::apply_drag(circle::point scene_position)
         {
             return;
         }
-        active_translation_ = translation;
+        active_translation.set(translation);
         if (!self)
         {
             return;
@@ -321,13 +321,13 @@ void drag_handler::apply_drag(circle::point scene_position)
     target_item->y = desired.y;
     if (self && parent)
     {
-        auto point = *centroid_;
+        auto point = *centroid;
         const auto local = parent->map_to_local(point.scene_position.x,
                                                 point.scene_position.y);
         point.position = {local.first, local.second};
         pending_point_ = point;
         remember_point(point);
-        centroid_ = point;
+        centroid.set(point);
     }
 }
 
@@ -377,7 +377,7 @@ void drag_handler::apply_external_persistent_change()
 void drag_handler::reset_centroid()
 {
     pending_point_ = {};
-    centroid_ = handler_point{};
+    centroid.set(handler_point{});
 }
 
 pointer_handler::event_result
@@ -403,7 +403,7 @@ pointer_handler::event_result
         pending_point_ = make_point(ev, press_scene_);
         remember_point(pending_point_);
         auto self = tracking_from(this);
-        centroid_ = pending_point_;
+        centroid.set(pending_point_);
         if (!self)
         {
             return event_result::release;

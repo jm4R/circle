@@ -16,13 +16,10 @@ class combo_popup_target;
 
 class CIRCLE_API combo_box : public control
 {
-private:
-    property<std::string> current_text_;
-
 public: /*properties*/
     property<std::vector<std::string>> model;
     property<int> current_index{-1};
-    const read_only_property<std::string> current_text{current_text_};
+    read_only_property<std::string, combo_box> current_text;
     property<bool> popup_open{false};
 
 public: /*signals*/

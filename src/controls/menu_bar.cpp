@@ -204,7 +204,7 @@ void menu_bar::update_menus()
             values.push_back(std::move(value));
         }
     }
-    menus_ = std::move(values);
+    menus.set(std::move(values));
 }
 
 bool menu_bar::has_open_menu() const

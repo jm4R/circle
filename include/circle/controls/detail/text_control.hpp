@@ -27,9 +27,8 @@ public: /*properties*/
     property<std::string> placeholder_text;
     property<circle::color> placeholder_text_color;
     property<bool> hover_enabled{true};
-    const read_only_property<bool> hovered{hovered_};
-    const read_only_property<circle::focus_reason> focus_reason{
-        this->focus_reason_};
+    read_only_property<bool, text_control> hovered{false};
+    const property_view<circle::focus_reason> focus_reason{this->focus_reason_};
 
 public:
     bool is_mouse_target() const override;
@@ -65,7 +64,6 @@ private:
     void create_context_menu();
     void handle_press_and_hold(const pointer_event& pointer);
 
-    property<bool> hovered_{false};
     tracking_ptr<menu> context_menu_;
     tracking_ptr<menu_item> cut_item_;
     tracking_ptr<menu_item> copy_item_;

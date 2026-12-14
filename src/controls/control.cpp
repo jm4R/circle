@@ -10,10 +10,10 @@ control::control()
     redraw_on(hovered, pressed, active_focus, visual_focus);
     auto update_visual_focus = [this] {
         const auto reason = *focus_reason_;
-        visual_focus_ =
-            *active_focus && (reason == circle::focus_reason::tab ||
-                              reason == circle::focus_reason::backtab ||
-                              reason == circle::focus_reason::shortcut);
+        set_visual_focus(*active_focus &&
+                         (reason == circle::focus_reason::tab ||
+                          reason == circle::focus_reason::backtab ||
+                          reason == circle::focus_reason::shortcut));
     };
     active_focus.value_changed() += update_visual_focus;
     focus_reason_.value_changed() += update_visual_focus;
@@ -63,12 +63,12 @@ void control::on_theme_changed()
 
 void control::on_hover(bool inside)
 {
-    hovered_ = inside && effectively_enabled();
+    set_hovered(inside && effectively_enabled());
 }
 
 void control::cancel_pointer_state()
 {
-    hovered_ = false;
+    set_hovered(false);
     pressed_ = false;
 }
 
@@ -81,7 +81,7 @@ void control::on_event(event& ev)
 
     if (!effectively_enabled())
     {
-        hovered_ = false;
+        set_hovered(false);
         pressed_ = false;
         return;
     }
@@ -89,13 +89,14 @@ void control::on_event(event& ev)
     switch (ev.pointer.type)
     {
     case pointer_event_type::move:
-        hovered_ = contains_point(ev.pointer.position.x, ev.pointer.position.y);
+        set_hovered(
+            contains_point(ev.pointer.position.x, ev.pointer.position.y));
         break;
     case pointer_event_type::press:
         if (ev.pointer.button == mouse_button::left &&
             contains_point(ev.pointer.position.x, ev.pointer.position.y))
         {
-            hovered_ = true;
+            set_hovered(true);
             pressed_ = true;
             if (has_focus_policy(focus_policy,
                                  circle::focus_policy::click_focus))
@@ -108,8 +109,8 @@ void control::on_event(event& ev)
     case pointer_event_type::release:
         if (ev.pointer.button == mouse_button::left)
         {
-            hovered_ =
-                contains_point(ev.pointer.position.x, ev.pointer.position.y);
+            set_hovered(
+                contains_point(ev.pointer.position.x, ev.pointer.position.y));
             pressed_ = false;
         }
         break;

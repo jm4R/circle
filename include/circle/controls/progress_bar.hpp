@@ -14,18 +14,14 @@ class timer;
 
 class CIRCLE_API progress_bar : public control
 {
-private:
-    property<unit> position_{0};
-    property<unit> visual_position_{0};
-
 public: /*properties*/
     property<unit> from{0};
     property<unit> to{1};
     property<unit> value{0};
     property<bool> indeterminate{false};
 
-    const read_only_property<unit> position{position_};
-    const read_only_property<unit> visual_position{visual_position_};
+    read_only_property<unit, progress_bar> position{0};
+    read_only_property<unit, progress_bar> visual_position{0};
 
 public:
     progress_bar();

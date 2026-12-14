@@ -15,25 +15,22 @@
 
 using namespace circle;
 
-static_assert(sizeof(read_only_property<int>) == sizeof(void*));
-static_assert(!std::is_assignable_v<read_only_property<int>&, int>);
-static_assert(
-    !std::is_assignable_v<read_only_property<int>&, read_only_property<int>>);
-static_assert(
-    !std::is_convertible_v<read_only_property<int>, const property<int>&>);
-static_assert(
-    !std::is_constructible_v<read_only_property<int>, property<int>&&>);
+static_assert(sizeof(property_view<int>) == sizeof(void*));
+static_assert(!std::is_assignable_v<property_view<int>&, int>);
+static_assert(!std::is_assignable_v<property_view<int>&, property_view<int>>);
+static_assert(!std::is_convertible_v<property_view<int>, const property<int>&>);
+static_assert(!std::is_constructible_v<property_view<int>, property<int>&&>);
 
 TEST_CASE("Read-only views preserve binding publication order",
           "[property][read-only]")
 {
     property<int> writer{1};
-    const read_only_property<int> view{writer};
+    const property_view<int> view{writer};
     property<int> doubled{BIND((view, value), value * 2)};
     std::vector<int> changes;
     view.value_changing().connect([&](const auto& observed) {
         static_assert(std::is_same_v<std::decay_t<decltype(observed)>,
-                                     read_only_property<int>>);
+                                     property_view<int>>);
         changes.push_back(*observed);
     });
     view.value_changed().connect([&](const auto& observed) {
@@ -51,7 +48,7 @@ TEST_CASE("Read-only connections subscribe immediately and retain arguments",
           "[property][read-only]")
 {
     property<std::string> writer{"first"};
-    read_only_property<std::string> view{writer};
+    property_view<std::string> view{writer};
     std::vector<std::string> values;
     auto callback = [](std::vector<std::string>* output, const auto& value) {
         output->push_back(value.get());
@@ -69,7 +66,7 @@ TEST_CASE("Read-only bindings follow the writer after moving storage",
           "[property][read-only]")
 {
     property<int> original{2};
-    const read_only_property<int> view{original};
+    const property_view<int> view{original};
     property<int> destination{BIND_EQ(view)};
     property<int> moved{std::move(original)};
     moved = 7;
@@ -84,7 +81,7 @@ TEST_CASE(
     auto writer = std::make_unique<property<int>>(4);
     int destructions = 0;
     {
-        const read_only_property<int> view{*writer};
+        const property_view<int> view{*writer};
         view.before_destroyed() += [&](const auto& value) {
             REQUIRE(value == 4);
             ++destructions;
@@ -115,7 +112,7 @@ TEST_CASE("An immediate read-only callback may destroy its writer",
           "[property][read-only]")
 {
     auto writer = std::make_unique<property<int>>(1);
-    const read_only_property<int> view{*writer};
+    const property_view<int> view{*writer};
     auto observation = view.connect([&] { writer.reset(); });
     REQUIRE_FALSE(writer);
     REQUIRE_FALSE(observation.active());
@@ -125,7 +122,7 @@ TEST_CASE("An immediate read-only callback may move its writer",
           "[property][read-only]")
 {
     property<int> writer{1};
-    const read_only_property<int> view{writer};
+    const property_view<int> view{writer};
     std::optional<property<int>> moved;
     std::vector<int> values;
     scoped_connection observation = view.connect([&](const auto& value) {
@@ -144,7 +141,7 @@ TEST_CASE(
     "[property][read-only]")
 {
     auto writer = std::make_unique<property<int>>(0);
-    const read_only_property<int> view{*writer};
+    const property_view<int> view{*writer};
     bool late_callback = false;
     view.value_changed() += [&] { writer.reset(); };
     view.value_changed() += [&] { late_callback = true; };

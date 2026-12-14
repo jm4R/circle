@@ -279,7 +279,7 @@ void popup::set_visible(bool value)
         {
             return;
         }
-        opened_ = false;
+        opened.set(false);
         if (self && generation == transition_generation_)
         {
             run_transition(false);
@@ -329,7 +329,7 @@ void popup::finish_enter()
 {
     playback_.reset();
     entering_ = false;
-    opened_ = true;
+    opened.set(true);
 }
 
 void popup::finish_exit()

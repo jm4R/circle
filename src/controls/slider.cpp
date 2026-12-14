@@ -104,8 +104,8 @@ void slider::update_position()
     const unit ratio =
         span == 0 ? unit{0}
                   : std::clamp((*value - *from) / span, unit{0}, unit{1});
-    position_ = ratio;
-    visual_position_ = orientation == vertical ? 1 - ratio : ratio;
+    position.set(ratio);
+    visual_position.set(orientation == vertical ? 1 - ratio : ratio);
 }
 
 void slider::set_from_local(float x, float y, bool notify)

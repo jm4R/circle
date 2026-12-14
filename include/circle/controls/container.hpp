@@ -17,14 +17,10 @@ namespace circle {
 // ownership back through the returned ptr.
 class CIRCLE_API container : public control
 {
-protected:
-    property<int> count_{0};
-    property<item_ptr> current_item_;
-
 public: /*properties*/
-    const read_only_property<int> count{count_};
+    read_only_property<int, container> count{0};
     property<int> current_index{-1};
-    const read_only_property<item_ptr> current_item{current_item_};
+    read_only_property<item_ptr, container> current_item;
 
 public:
     container();
@@ -52,6 +48,11 @@ public:
     void decrement_current_index();
 
 protected:
+    void set_count(int value) { count.set(value); }
+    void set_current_item(item_ptr value)
+    {
+        current_item.set(std::move(value));
+    }
     // Called after the content list or its order changed.
     virtual void content_changed() {}
     // Called when a content item enters the container, before content_changed.

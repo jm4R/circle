@@ -115,7 +115,7 @@ void item::describe_accessibility(accessible_description& description) const
         description.states |= accessible_state::focusable;
         description.actions |= accessible_action::set_focus;
     }
-    if (active_focus_)
+    if (active_focus)
     {
         description.states |= accessible_state::focused;
     }

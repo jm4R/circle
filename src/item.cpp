@@ -95,7 +95,7 @@ item* item::deepest_scoped_focus()
 
 bool item::focus_scope_receives_input() const
 {
-    return active_focus_ || (!parent && const_cast<item*>(this)->scene());
+    return active_focus || (!parent && const_cast<item*>(this)->scene());
 }
 
 void item::on_focus_requested(bool requested)
@@ -109,7 +109,7 @@ void item::on_focus_requested(bool requested)
         {
             scope->scoped_focus_ = {};
         }
-        if (active_focus_)
+        if (active_focus)
         {
             if (auto* owner = scene())
             {
@@ -264,7 +264,7 @@ void item::yield_active_focus()
     item* fallback = nullptr;
     for (auto* current = parent.get(); current; current = current->parent.get())
     {
-        if (current->focus_scope_ && current->parent && current->active_focus_)
+        if (current->focus_scope_ && current->parent && current->active_focus)
         {
             fallback = current;
             break;

@@ -249,7 +249,8 @@ void border_image::load(gfx::context ctx)
 {
     gfx::texture_destroy(impl_->ctx);
     impl_->cached_snapshot = nullptr;
-    source_width_ = source_height_ = 0.f;
+    source_height.set(0.f);
+    source_width.set(0.f);
     implicit_width = implicit_height = 0.f;
 
     if (source.get().empty())
@@ -276,8 +277,8 @@ void border_image::load(gfx::context ctx)
         return;
     }
     impl_->cached_source = source.get();
-    source_width_ = impl_->cached_snapshot->width();
-    source_height_ = impl_->cached_snapshot->height();
+    source_width.set(impl_->cached_snapshot->width());
+    source_height.set(impl_->cached_snapshot->height());
     implicit_width = source_width;
     implicit_height = source_height;
 

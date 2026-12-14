@@ -185,7 +185,7 @@ void pointer_handler::set_grab(grab_state state)
     const auto generation = ++grab_generation_;
     const auto point = last_point_;
     grab_state_ = state;
-    active_ = state == grab_state::exclusive_grab;
+    active.set(state == grab_state::exclusive_grab);
     if (!self || grab_generation_ != generation)
     {
         return;
@@ -210,7 +210,7 @@ void pointer_handler::release_grab()
     const bool also_passive = std::exchange(retained_passive_, false);
     const auto point = last_point_;
     grab_state_ = grab_state::none;
-    active_ = false;
+    active.set(false);
     if (!self || grab_generation_ != generation)
     {
         return;
@@ -236,7 +236,7 @@ void pointer_handler::cancel_grab()
     const bool also_passive = std::exchange(retained_passive_, false);
     const auto point = last_point_;
     grab_state_ = grab_state::none;
-    active_ = false;
+    active.set(false);
     if (!self || grab_generation_ != generation)
     {
         return;

@@ -155,14 +155,14 @@ bool text_editor::is_mouse_target() const
 void text_editor::refresh()
 {
     relayout();
-    cursor_rectangle_ = caret_rectangle();
+    cursor_rectangle.set(caret_rectangle());
     sync_state();
     redraw();
 }
 
 void text_editor::refresh_cursor()
 {
-    cursor_rectangle_ = caret_rectangle();
+    cursor_rectangle.set(caret_rectangle());
     redraw();
 }
 
@@ -177,7 +177,7 @@ void text_editor::on_text_changed()
             text = std::move(normalized);
             return;
         }
-        preedit_text_ = std::string{};
+        preedit_text.set(std::string{});
         preedit_selection_start_ = preedit_selection_length_ = 0;
         undo_stack_.clear();
         undo_separator_pending_ = false;
@@ -723,8 +723,8 @@ text_editor::h_alignment_t text_editor::alignment_for(bool right_to_left) const
 
 void text_editor::update_effective_alignment()
 {
-    effective_horizontal_alignment_ =
-        alignment_for(detail::is_right_to_left(*text));
+    effective_horizontal_alignment.set(
+        alignment_for(detail::is_right_to_left(*text)));
 }
 
 void text_editor::undo()
@@ -874,7 +874,7 @@ std::optional<rect> text_editor::input_method_area() const
     {
         return {};
     }
-    const auto area = *cursor_rectangle_;
+    const auto area = *cursor_rectangle;
     const auto origin = map_to_scene(area.x, area.y);
     return rect{origin.first, origin.second, area.width,
                 std::max(1.0f, area.height)};
@@ -953,13 +953,13 @@ std::size_t text_editor::cursor_after_assignment() const
 
 std::size_t text_editor::preedit_caret_bytes() const
 {
-    return byte_offset_for_codepoint(*preedit_text_, preedit_selection_start_);
+    return byte_offset_for_codepoint(*preedit_text, preedit_selection_start_);
 }
 
 std::pair<std::size_t, std::size_t> text_editor::preedit_selection_bytes() const
 {
     return {preedit_caret_bytes(),
-            byte_offset_for_codepoint(*preedit_text_,
+            byte_offset_for_codepoint(*preedit_text,
                                       preedit_selection_start_ +
                                           preedit_selection_length_)};
 }
@@ -1341,7 +1341,7 @@ void text_editor::set_preedit(const input_method_event& event)
             ? 0
             : std::clamp(event.selection_length, 0,
                          codepoints - preedit_selection_start_);
-    preedit_text_ = composition;
+    preedit_text.set(composition);
     show_caret_ = true;
     invalidate_layout();
     refresh();
@@ -1349,12 +1349,12 @@ void text_editor::set_preedit(const input_method_event& event)
 
 void text_editor::clear_preedit()
 {
-    if (preedit_text_->empty() && preedit_selection_start_ == 0 &&
+    if (preedit_text->empty() && preedit_selection_start_ == 0 &&
         preedit_selection_length_ == 0)
     {
         return;
     }
-    preedit_text_ = std::string{};
+    preedit_text.set(std::string{});
     preedit_selection_start_ = 0;
     preedit_selection_length_ = 0;
     invalidate_layout();
@@ -1366,14 +1366,14 @@ void text_editor::sync_state()
     syncing_state_ = true;
     cursor_ = std::min(cursor_, text->size());
     anchor_ = std::min(anchor_, text->size());
-    length_ = to_position(text->size());
-    selection_start_ = to_position(selection_low());
-    selection_end_ = to_position(selection_high());
-    selected_text_ =
-        text->substr(selection_low(), selection_high() - selection_low());
-    can_undo_ = !read_only && !undo_stack_.empty();
-    can_redo_ = !read_only && !redo_stack_.empty();
-    input_method_composing_ = !preedit_text_->empty();
+    length.set(to_position(text->size()));
+    selection_start.set(to_position(selection_low()));
+    selection_end.set(to_position(selection_high()));
+    selected_text.set(
+        text->substr(selection_low(), selection_high() - selection_low()));
+    can_undo.set(!read_only && !undo_stack_.empty());
+    can_redo.set(!read_only && !redo_stack_.empty());
+    input_method_composing.set(!preedit_text->empty());
     cursor_position = to_position(cursor_);
     syncing_state_ = false;
 }
@@ -1381,7 +1381,7 @@ void text_editor::sync_state()
 void text_editor::refresh_can_paste()
 {
     const auto* owner = scene();
-    can_paste_ = !read_only && owner && !owner->clipboard_text().empty();
+    can_paste.set(!read_only && owner && !owner->clipboard_text().empty());
 }
 
 void text_editor::start_caret_blink()

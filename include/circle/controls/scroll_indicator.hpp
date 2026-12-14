@@ -19,12 +19,6 @@ public:
         vertical
     };
 
-private:
-    property<bool> horizontal_{false};
-    property<bool> vertical_{true};
-    property<float> visual_position_{0.0f};
-    property<float> visual_size_{0.0f};
-
 public: /*properties*/
     property<bool> active{false};
     property<orientation_t> orientation{orientation_t::vertical};
@@ -32,10 +26,10 @@ public: /*properties*/
     property<float> size{0.0f};
     property<float> minimum_size{0.0f};
 
-    const read_only_property<bool> horizontal{horizontal_};
-    const read_only_property<bool> vertical{vertical_};
-    const read_only_property<float> visual_position{visual_position_};
-    const read_only_property<float> visual_size{visual_size_};
+    read_only_property<bool, scroll_indicator> horizontal{false};
+    read_only_property<bool, scroll_indicator> vertical{true};
+    read_only_property<float, scroll_indicator> visual_position{0.0f};
+    read_only_property<float, scroll_indicator> visual_size{0.0f};
 
 public:
     scroll_indicator();

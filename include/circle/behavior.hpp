@@ -19,8 +19,8 @@ public:
 
     property<bool> enabled{true};
     number_animation& animation() { return *animation_; }
-    const read_only_property<bool>& running() const;
-    const read_only_property<unit>& target_value() const;
+    const property_view<bool>& running() const;
+    const read_only_property<unit, behavior>& target_value() const;
     bool attached() const;
     void detach();
 

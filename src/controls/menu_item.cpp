@@ -23,7 +23,7 @@ public:
     {
         width = 8;
         height = 10;
-        visible = BIND((owner.sub_menu_, submenu), bool(submenu));
+        visible = BIND((owner.sub_menu, submenu), bool(submenu));
         x = BIND((owner.width, row_width), (width, arrow_width),
                  (right_margin_, margin), row_width - arrow_width - margin);
         y = BIND((owner.height, row_height), (height, arrow_height),
@@ -67,7 +67,7 @@ menu_item::menu_item()
         redraw();
     });
     redraw_on(highlighted);
-    sub_menu_.value_changed() += [this] { update_implicit_size(); };
+    sub_menu.value_changed() += [this] { update_implicit_size(); };
     arrow.value_changed() += [this] { attach_arrow(); };
     default_arrow_ = ptr<item>{make_ptr<sub_menu_arrow>(*this)};
     arrow = tracking_from(default_arrow_.get());
@@ -106,7 +106,7 @@ void menu_item::update_implicit_size()
                                 detail::measure_text_width(
                                     *shortcut, palette.control_font_size);
     const unit arrow_width =
-        sub_menu_.get() && *arrow ? *(*arrow)->width + palette.item_spacing : 0;
+        sub_menu.get() && *arrow ? *(*arrow)->width + palette.item_spacing : 0;
     implicit_width =
         std::max(unit{120}, indicator_width + palette.horizontal_padding * 2 +
                                 content.width + shortcut_width + arrow_width);
@@ -161,7 +161,7 @@ void menu_item::draw(gfx::context ctx)
     }
     const unit content_left = indicator_width + palette.horizontal_padding;
     const unit arrow_width =
-        sub_menu_.get() && *arrow ? *(*arrow)->width + palette.item_spacing : 0;
+        sub_menu.get() && *arrow ? *(*arrow)->width + palette.item_spacing : 0;
     draw_icon_label(
         ctx,
         {content_left, 0,

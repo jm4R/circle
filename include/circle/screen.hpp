@@ -24,48 +24,26 @@ public:
         inverted_landscape_orientation
     };
 
-private:
-    property<int> width_;
-    property<int> height_;
-    property<int> desktop_available_width_;
-    property<int> desktop_available_height_;
-    property<int> virtual_x_;
-    property<int> virtual_y_;
-    property<int> virtual_width_;
-    property<int> virtual_height_;
-    property<float> pixel_density_;
-    property<float> logical_pixel_density_;
-    property<float> device_pixel_ratio_{1.0f};
-    property<std::string> name_;
-    property<std::string> manufacturer_;
-    property<std::string> model_;
-    property<std::string> serial_number_;
-    property<orientation_t> orientation_{orientation_t::primary_orientation};
-    property<orientation_t> primary_orientation_{
-        orientation_t::primary_orientation};
-
 public: /*read-only properties*/
-    const read_only_property<int> width{width_};
-    const read_only_property<int> height{height_};
-    const read_only_property<int> desktop_available_width{
-        desktop_available_width_};
-    const read_only_property<int> desktop_available_height{
-        desktop_available_height_};
-    const read_only_property<int> virtual_x{virtual_x_};
-    const read_only_property<int> virtual_y{virtual_y_};
-    const read_only_property<int> virtual_width{virtual_width_};
-    const read_only_property<int> virtual_height{virtual_height_};
-    const read_only_property<float> pixel_density{pixel_density_};
-    const read_only_property<float> logical_pixel_density{
-        logical_pixel_density_};
-    const read_only_property<float> device_pixel_ratio{device_pixel_ratio_};
-    const read_only_property<std::string> name{name_};
-    const read_only_property<std::string> manufacturer{manufacturer_};
-    const read_only_property<std::string> model{model_};
-    const read_only_property<std::string> serial_number{serial_number_};
-    const read_only_property<orientation_t> orientation{orientation_};
-    const read_only_property<orientation_t> primary_orientation{
-        primary_orientation_};
+    read_only_property<int, screen> width;
+    read_only_property<int, screen> height;
+    read_only_property<int, screen> desktop_available_width;
+    read_only_property<int, screen> desktop_available_height;
+    read_only_property<int, screen> virtual_x;
+    read_only_property<int, screen> virtual_y;
+    read_only_property<int, screen> virtual_width;
+    read_only_property<int, screen> virtual_height;
+    read_only_property<float, screen> pixel_density;
+    read_only_property<float, screen> logical_pixel_density;
+    read_only_property<float, screen> device_pixel_ratio{1.0f};
+    read_only_property<std::string, screen> name;
+    read_only_property<std::string, screen> manufacturer;
+    read_only_property<std::string, screen> model;
+    read_only_property<std::string, screen> serial_number;
+    read_only_property<orientation_t, screen> orientation{
+        orientation_t::primary_orientation};
+    read_only_property<orientation_t, screen> primary_orientation{
+        orientation_t::primary_orientation};
 
 public:
     screen(const screen&) = delete;

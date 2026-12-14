@@ -42,8 +42,8 @@ public: /*properties*/
     // including literals and blank characters.
     property<std::string> input_mask;
 
-    const read_only_property<std::string> display_text{display_text_};
-    const read_only_property<bool> acceptable_input{acceptable_input_};
+    read_only_property<std::string, text_input> display_text;
+    read_only_property<bool, text_input> acceptable_input{true};
 
 public: /*signals*/
     signal<> accepted;
@@ -112,8 +112,6 @@ private:
     // Applies the validator's fixup when the text is not yet acceptable.
     bool make_acceptable();
 
-    property<std::string> display_text_;
-    property<bool> acceptable_input_{true};
     scoped_connection validator_changed_;
     std::unique_ptr<detail::input_mask> mask_;
     struct shaped_display;

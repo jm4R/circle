@@ -4,8 +4,8 @@
 
 #include <circle/event.hpp>
 #include <circle/fwd.hpp>
-#include <circle/read_only_property.hpp>
 #include <circle/reactive/signal.hpp>
+#include <circle/read_only_property.hpp>
 #include <circle/runtime.hpp>
 #include <circle/utils/gfx.hpp>
 
@@ -46,15 +46,11 @@ private:
 
 class CIRCLE_API application : private application_base, public runtime
 {
-private:
-    property<circle::application_state> application_state_{
-        circle::application_state::active};
-
 public:
     // QML Application.state. Mobile platforms report background/foreground
     // transitions; desktops report whether any window has keyboard focus.
-    const read_only_property<circle::application_state> application_state{
-        application_state_};
+    read_only_property<circle::application_state, application>
+        application_state{circle::application_state::active};
 
     explicit application(application_options options = {});
     ~application();

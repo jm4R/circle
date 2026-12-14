@@ -168,15 +168,15 @@ void button_group::update_check_state()
     }
     if (checked_count == 0)
     {
-        check_state_ = circle::check_state::unchecked;
+        set_check_state(circle::check_state::unchecked);
     }
     else if (checked_count == total)
     {
-        check_state_ = circle::check_state::checked;
+        set_check_state(circle::check_state::checked);
     }
     else
     {
-        check_state_ = circle::check_state::partially_checked;
+        set_check_state(circle::check_state::partially_checked);
     }
 }
 

@@ -53,8 +53,8 @@ void progress_bar::update_position()
     const unit span = *to - *from;
     const unit normalized =
         span == 0 ? 0 : std::clamp((*value - *from) / span, unit{0}, unit{1});
-    position_ = normalized;
-    visual_position_ = normalized;
+    position.set(normalized);
+    visual_position.set(normalized);
     redraw();
 }
 

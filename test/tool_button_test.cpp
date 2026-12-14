@@ -18,9 +18,9 @@ public:
     using tool_button::default_icon_color;
     using tool_button::resolved_theme;
 
-    void set_hovered(bool value) { hovered_ = value; }
+    using tool_button::set_hovered;
     void set_pressed(bool value) { pressed_ = value; }
-    void set_visual_focus(bool value) { visual_focus_ = value; }
+    using tool_button::set_visual_focus;
 };
 
 SkColor sk(color value)

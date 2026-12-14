@@ -15,13 +15,6 @@ class number_animation;
 
 class CIRCLE_API flickable : public item
 {
-private:
-    property<bool> moving_{false};
-    property<bool> dragging_{false};
-    property<bool> flicking_{false};
-    property<unit> horizontal_velocity_{0};
-    property<unit> vertical_velocity_{0};
-
 public: /*properties*/
     property<unit> content_width{0};
     property<unit> content_height{0};
@@ -31,14 +24,14 @@ public: /*properties*/
     // Pixels per second squared, as QML flickDeceleration.
     property<unit> flick_deceleration{1500};
     property<unit> maximum_flick_velocity{2500};
-    const read_only_property<bool> moving{moving_};
-    const read_only_property<bool> dragging{dragging_};
-    const read_only_property<bool> flicking{flicking_};
+    read_only_property<bool, flickable> moving{false};
+    read_only_property<bool, flickable> dragging{false};
+    read_only_property<bool, flickable> flicking{false};
     // Velocity in pixels per second while dragging or flicking, signed like
     // the finger movement (positive moves content towards its start), as in
     // QML.
-    const read_only_property<unit> horizontal_velocity{horizontal_velocity_};
-    const read_only_property<unit> vertical_velocity{vertical_velocity_};
+    read_only_property<unit, flickable> horizontal_velocity{0};
+    read_only_property<unit, flickable> vertical_velocity{0};
 
 public: /*signals*/
     signal<> movement_started;

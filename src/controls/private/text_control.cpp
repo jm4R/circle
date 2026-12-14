@@ -47,7 +47,7 @@ text_control<Editor>::text_control(unit implicit_background_width,
         this->redraw();
         if (!enabled_hover)
         {
-            hovered_ = false;
+            hovered.set(false);
         }
     };
 
@@ -166,13 +166,13 @@ bool text_control<Editor>::is_hover_target() const
 template <typename Editor>
 void text_control<Editor>::on_hover(bool inside)
 {
-    hovered_ = inside && hover_enabled && effectively_enabled();
+    hovered.set(inside && hover_enabled && effectively_enabled());
 }
 
 template <typename Editor>
 void text_control<Editor>::cancel_pointer_state()
 {
-    hovered_ = false;
+    hovered.set(false);
     if (press_and_hold_timer_)
     {
         press_and_hold_timer_->stop();
@@ -196,9 +196,9 @@ void text_control<Editor>::on_event(event& ev)
         }
         else
         {
-            hovered_ =
+            hovered.set(
                 hover_enabled &&
-                this->contains_point(pointer.position.x, pointer.position.y);
+                this->contains_point(pointer.position.x, pointer.position.y));
         }
         if (pointer.type == pointer_event_type::press &&
             pointer.button == mouse_button::right &&

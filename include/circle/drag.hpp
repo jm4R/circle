@@ -151,7 +151,7 @@ public: /*properties*/
     // Delivered to drop areas of the same process with the MIME data.
     property<drag_payload> payload;
 
-    const read_only_property<item_ptr> target{target_};
+    read_only_property<item_ptr, drag> target;
 
 public: /*signals*/
     // QML Drag.dragFinished: the action of a finished drop or system drag.
@@ -173,7 +173,6 @@ private:
     point hot_spot_in_scene() const;
 
     item& attachee_;
-    property<item_ptr> target_;
     std::unique_ptr<detail::drag_session> session_;
     std::vector<scoped_connection> connections_;
     bool dropping_{};

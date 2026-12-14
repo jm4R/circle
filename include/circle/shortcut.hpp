@@ -22,10 +22,6 @@ public:
         application_shortcut
     };
 
-private:
-    property<std::string> native_text_;
-    property<std::string> portable_text_;
-
 public: /*properties*/
     property<bool> auto_repeat{true};
     property<shortcut_context> context{shortcut_context::window_shortcut};
@@ -33,8 +29,8 @@ public: /*properties*/
     property<std::string> sequence;
     property<std::vector<std::string>> sequences;
 
-    const read_only_property<std::string> native_text{native_text_};
-    const read_only_property<std::string> portable_text{portable_text_};
+    read_only_property<std::string, shortcut> native_text;
+    read_only_property<std::string, shortcut> portable_text;
 
 public: /*signals*/
     signal<> activated;

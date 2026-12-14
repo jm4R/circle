@@ -61,13 +61,11 @@ noncopyable and nonmovable; property movement is a separate dependency feature.
 
 ### Read-only property views
 
-`read_only_property<T>` is a pointer-sized, allocation-free view constructed
-from an lvalue `const property<T>&`. The owner keeps the writer private or
-protected. It cannot assign values, rebind itself or convert back to a writable
-property, and temporary writers are rejected. The constructor only stores an
-address, preserving member initialization order for views declared before their
-private writers. Views do not track lifetime or relocation when read directly;
-Circle objects remain nonmovable and normal reference lifetime rules apply.
+`read_only_property<T, Owner>` in reactive-cpp owns its storage and restricts
+`set()` to the designated owner class. Subclasses that publish base-class state use
+the base class's protected API. `property_view<T>` borrows an existing property
+when an API needs to observe it independently of the owner's type. Direct reads
+through a view require its source to remain alive at the same address.
 
 Notification proxies connect directly to the original signal rather than
 re-emitting, preserving the two-phase notification order. They pass a temporary
@@ -83,8 +81,10 @@ original view after that callback. Ordinary signal subscriptions and bindings
 still use explicit/scoped connection ownership. `item::redraw_on` accepts both
 writable properties and the restricted views through their notification API.
 Image dimensions, MouseArea state and control derived state are now published
-through private/protected writers; Slider and ScrollBar retain explicit writable
-`pressed` aliases because Qt specifies that mutability.
+through owner-controlled fields; Slider and ScrollBar retain explicit writable
+`pressed` aliases because Qt specifies that mutability. MouseArea exposes borrowed views of
+`pressed` and `contains_press` so it can coordinate their notifications during
+reentrant pointer events.
 
 ### Notification and binding protocol
 

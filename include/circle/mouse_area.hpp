@@ -12,6 +12,7 @@
 namespace circle {
 class timer;
 class drag_handler;
+class mouse_area;
 
 class CIRCLE_API mouse_area_drag
 {
@@ -23,9 +24,6 @@ public:
         x_and_y_axis
     };
 
-private:
-    property<bool> active_{false};
-
 public:
     property<item_ptr> target;
     property<axis_t> axis{x_and_y_axis};
@@ -36,14 +34,12 @@ public:
     property<unit> threshold{10};
     property<bool> smoothed{true};
     property<bool> filter_children{false};
-    const read_only_property<bool> active{active_};
-    friend class mouse_area;
+    read_only_property<bool, mouse_area> active{false};
 };
 
 class CIRCLE_API mouse_area : public item
 {
 private:
-    property<bool> contains_mouse_{false};
     property<bool> pressed_{false};
     property<bool> contains_press_{false};
 
@@ -51,9 +47,9 @@ public: /*properties*/
     property<bool> enabled{true};
     // Like Qt, without hover the area tracks the pointer only while pressed.
     property<bool> hover_enabled{false};
-    const read_only_property<bool> contains_mouse{contains_mouse_};
-    const read_only_property<bool> pressed{pressed_};
-    const read_only_property<bool> contains_press{contains_press_};
+    read_only_property<bool, mouse_area> contains_mouse{false};
+    const property_view<bool> pressed{pressed_};
+    const property_view<bool> contains_press{contains_press_};
     property<int> press_and_hold_interval{800};
     // QML acceptedButtons: presses of other buttons are not accepted and
     // reach the items below.

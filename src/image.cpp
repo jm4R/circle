@@ -245,8 +245,8 @@ void image::update_painted_size()
         w = *source_width;
         h = *source_height;
     }
-    painted_width_ = w;
-    painted_height_ = h;
+    painted_width.set(w);
+    painted_height.set(h);
 }
 
 void image::update_implicit_size()
@@ -330,9 +330,10 @@ void image::start_loading()
             return;
         }
     }
-    status_ = loading;
-    progress_ = 0;
-    source_width_ = source_height_ = 0.f;
+    status.set(loading);
+    progress.set(0);
+    source_height.set(0.f);
+    source_width.set(0.f);
     implicit_width = implicit_height = 0.f;
     auto decoded = std::make_shared<sk_sp<SkImage>>();
     const auto generation = impl_->generation;
@@ -367,27 +368,28 @@ void image::publish_loaded()
     const auto& loaded = impl_->cached_snapshot;
     if (!loaded)
     {
-        source_width_ = source_height_ = 0.f;
+        source_height.set(0.f);
+        source_width.set(0.f);
         implicit_width = implicit_height = 0.f;
-        progress_ = 0;
+        progress.set(0);
         if (source->empty())
         {
-            status_ = null;
+            status.set(null);
         }
         else
         {
-            status_ = error;
+            status.set(error);
             report_diagnostic({diagnostic_category::resources,
                                "Image: Cannot open: " + *source});
         }
         redraw();
         return;
     }
-    source_width_ = static_cast<unit>(loaded->width());
-    source_height_ = static_cast<unit>(loaded->height());
+    source_width.set(static_cast<unit>(loaded->width()));
+    source_height.set(static_cast<unit>(loaded->height()));
     update_implicit_size();
-    progress_ = 1;
-    status_ = ready;
+    progress.set(1);
+    status.set(ready);
     redraw();
 }
 

@@ -252,7 +252,7 @@ void list_view_base::refresh_current()
         current_index.set_current_value(repaired);
         repairing_current_ = false;
     }
-    current_item_ = repaired >= 0 ? instance_at(repaired) : item_ptr{};
+    current_item.set(repaired >= 0 ? instance_at(repaired) : item_ptr{});
     place_highlight(true);
 }
 
@@ -278,7 +278,7 @@ void list_view_base::install_highlight(ptr<item> highlight)
     highlight_owner_ = std::move(highlight);
     auto tracked = item::tracking_from(highlight_owner_.get());
     insert(tracked, 0);
-    highlight_item_ = tracked;
+    highlight_item.set(tracked);
     place_highlight(false);
 }
 
@@ -293,7 +293,7 @@ void list_view_base::clear_highlight()
     {
         detach_child(item::tracking_from(highlight_owner_.get()));
     }
-    highlight_item_ = item_ptr{};
+    highlight_item.set(item_ptr{});
     highlight_owner_ = {};
 }
 

@@ -195,8 +195,8 @@ void container::repair_current_index(int preferred)
 
 void container::publish_state()
 {
-    count_ = static_cast<int>(items_.size());
-    current_item_ = item_at(*current_index);
+    set_count(static_cast<int>(items_.size()));
+    set_current_item(item_at(*current_index));
 }
 
 } // namespace circle
