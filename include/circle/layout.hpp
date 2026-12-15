@@ -69,6 +69,7 @@ public:
 private:
     friend class linear_layout;
     friend class grid_layout;
+    friend class stack_layout;
     signal<>& changed() { return changed_; }
     unit effective_minimum_width() const;
     unit effective_minimum_height() const;

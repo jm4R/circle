@@ -38,6 +38,7 @@ add_executable(circle-test
     tool_button_test.cpp
     image_loading_test.cpp
     grid_layout_test.cpp
+    stack_layout_test.cpp
     grid_stretch_test.cpp
     sparse_grid_test.cpp
     input_event_test.cpp

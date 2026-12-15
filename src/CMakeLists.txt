@@ -55,6 +55,7 @@ add_library(circle-core-objects OBJECT
     gradient.cpp
     grid.cpp
     grid_layout.cpp
+    stack_layout.cpp
     flow.cpp
     focus_scope.cpp
     private/mnemonic.hpp private/mnemonic.cpp
@@ -208,6 +209,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/gradient.hpp
     ${circle_include_dir}/grid.hpp
     ${circle_include_dir}/grid_layout.hpp
+    ${circle_include_dir}/stack_layout.hpp
     ${circle_include_dir}/flow.hpp
     ${circle_include_dir}/focus_scope.hpp
     ${circle_include_dir}/diagnostics.hpp

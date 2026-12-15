@@ -77,6 +77,7 @@
 #include <circle/shape.hpp>
 #include <circle/shape_path.hpp>
 #include <circle/shortcut.hpp>
+#include <circle/stack_layout.hpp>
 #include <circle/tap_handler.hpp>
 #include <circle/text.hpp>
 #include <circle/text_edit.hpp>
