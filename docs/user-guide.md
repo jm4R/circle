@@ -102,7 +102,10 @@ Include `<circle/reactive/property.hpp>` for `property`, `read_only_property`,
 
 `property<T>` stores an observable value. Read it with `*property` or its value
 conversion; assignment updates it and removes an existing binding, even when the
-assigned value equals the current value. A binding computes from explicitly
+assigned value equals the current value. Use `has_provider()` to check for any installed
+value provider. `make_binding([offset](unit w) { return w + offset; }, width)`
+stores the callable by value. Captured state is not observed. Keep borrowed
+captures alive for the lifetime of the binding. A binding computes from explicitly
 listed dependencies:
 
 ```cpp
@@ -280,6 +283,7 @@ Column has no horizontal direction.
 | `grid` | Arrange own-sized children in cells; rows/columns, flow and per-axis spacing. |
 | `flow` | Wrap own-sized children at a constrained width or height. |
 | `row_layout`, `column_layout` | Negotiate child sizes using attached hints. |
+| `stack_layout` | Show the page at `current_index`. All pages contribute to implicit size. The selected page fills both axes within its minimum and maximum constraints. |
 | `grid_layout` | Negotiate a grid, including automatic/explicit cells and spans. |
 
 Positioners skip invisible children and children with zero width or height;
@@ -473,7 +477,7 @@ partial compatibility.
 | Input | `mouse_area`, `pointer_handler`, `tap_handler`, `drag_handler`, `shortcut` |
 | Data transfer | attached `drag`, `drop_area`, `drag_event` |
 | Positioning | `row`, `column`, `grid`, `flow`, `anchors` |
-| Layouts | `row_layout`, `column_layout`, `grid_layout`, `layout_attached` |
+| Layouts | `row_layout`, `column_layout`, `grid_layout`, `stack_layout`, `layout_attached` |
 | Models and views | `list_model<T>`, `vector_model<T>`, `repeater<T>`, `list_view<T>` |
 | Dynamic content | `component`, `loader`, `stack_view` |
 | Scrolling | `flickable`, `scroll_area`, `scroll_bar`, `scroll_indicator` |
@@ -723,6 +727,10 @@ If a pressed handler hides, disables or unloads its target, the accepted press
 remains consumed; explicitly setting `mouse.accepted=false` still passes it
 below. Containment callbacks may remove their item. Destruction removes the
 item's routes without emitting canceled or hover signals on the dying item.
+
+`children_rect` is the bounding rectangle of all direct children in local
+coordinates, including hidden children and negative offsets. With no children
+it is an empty rectangle at the origin.
 
 The `z` property accepts fractional values, so a sibling at `0.5f` appears
 between siblings at `0` and `1`. The read-only `children_width` and
@@ -996,7 +1004,13 @@ bar->add_menu("&Help")->add_item("About");
 ```
 
 Slider and ProgressBar support from/to/value, including reversed ranges.
-Slider has step_size and user-only moved. ProgressBar supports determinate and
+Slider defaults to `live = true` and `snap_mode = slider::no_snap`. Set
+`slider::snap_always` to round to `step_size` while dragging or
+`slider::snap_on_release` to round on release. With `live = false` the handle
+moves during a drag and `value` is committed on release. Keyboard and wheel
+steps still use `step_size`. The `moved` signal reports interactive motion.
+
+ProgressBar supports determinate and
 animated indeterminate display and read-only position/visual_position.
 Clamping to the range (also when from/to change), keys, the wheel, the pointer
 and increase()/decrease() change `value` without removing a binding on it; the
@@ -1005,7 +1019,10 @@ SpinBox is integer; DoubleSpinBox is a native floating-point extension. Both
 are at least as tall as their editor, so a larger theme font raises them.
 Like Slider, both keep a binding on `value` when they clamp it to the range or
 step it (keys, buttons, wheel, increase()/decrease(), a committed edit).
-ComboBox uses a string-vector model and emits activated(index) on user selection.
+ComboBox uses a string-vector model. `text_at(index)` returns an empty string
+outside the model. `highlighted_index` tracks the open popup's highlighted row
+and returns to -1 on close. User navigation emits `highlighted(index)` and
+committing a selection emits `activated(index)`.
 Picking an item with the pointer or keys and opening or closing the list keep
 bindings on `current_index` and `popup_open`; replacing the model selects the
 first item, also without removing a binding on `current_index`.

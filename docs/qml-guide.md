@@ -258,6 +258,7 @@ strings remain English until a library localization mechanism exists.
 |---|---|---|
 | Layout | `item::layout()` / `layout_attached` | **ready** for minimum/preferred/maximum/fill/alignment/margin/stretch hints and grid placement/span metadata consumed by the corresponding layouts. |
 | RowLayout, ColumnLayout | `row_layout`, `column_layout` | **ready** for linear size negotiation, margins, alignment, stretch factors, RTL and uniform cells. |
+| StackLayout | `stack_layout` | Current page, count, implicit size and min/preferred/max hints. |
 | GridLayout | `grid_layout` | **ready** for automatic/explicit placement, spans, size negotiation, spacing, alignment, RTL and uniform cell widths/heights. |
 
 ### QtQuick.Window
@@ -297,8 +298,8 @@ strings remain English until a library localization mechanism exists.
 | CheckBox | check_box (`check_state`, `tristate`) | `nextCheckState` is the protected virtual `advance_check_state()`, not an assignable function. |
 | RadioButton | radio_button (`auto_exclusive` by default) | Complete for sibling exclusivity and ButtonGroup membership. |
 | Switch | switch_control | No thumb dragging or full read-only position API. |
-| Slider | slider | No full live/snap/visual-position API. |
-| ComboBox | combo_box | String-vector model; no editable/model-role/highlight surface. |
+| Slider | slider | Supports live updates, all three snap modes, position and visual_position. |
+| ComboBox | combo_box | String-vector model, highlighted_index, highlighted(index) and text_at(index). Editing and roles remain open. |
 | TextField / TextArea | text_field / text_area | No pressed/released/hold payload signals or replaceable backgrounds. |
 | GroupBox | group_box | Partial label metrics/replacement API: the content starts below the title's height (at least `small_control_height`), as Qt's topPadding follows the label, but the label is not replaceable. |
 | Menu / MenuItem | `menu` / `menu_item` | Submenus support `add_menu`, `insert_menu`, `menu_at`, `remove_menu`, `take_menu`, `dismiss`, `cascade`, `overlap`, `current_index`, and the item properties `menu`, `sub_menu`, `highlighted` and `arrow`. Circle defaults to cascading menus and observes supplied submenus. Detaching a submenu preserves its external owner. Menu icons, RTL mirroring, native menus and the Action/content replacement model are unavailable. |
