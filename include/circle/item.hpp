@@ -109,7 +109,7 @@ public: /*properties*/
     property<float> rotation{0.0f};
     property<float> opacity{1.0f};
     property<transform_origin_t> transform_origin{center};
-    property<int> z{0};
+    property<unit> z{0};
     property<bool> visible{true};
     property<bool> enabled{true};
     property<bool> clip{false};
@@ -120,8 +120,8 @@ public: /*properties*/
     read_only_property<bool, item> active_focus{false};
     property<bool> active_focus_on_tab{false};
     property<std::string> cursor{"default"};
-    property<unit> children_width{0};
-    property<unit> children_height{0};
+    read_only_property<unit, item> children_width{0};
+    read_only_property<unit, item> children_height{0};
     circle::anchors anchors;
     circle::item_layer layer;
 

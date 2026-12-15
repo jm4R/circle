@@ -223,7 +223,7 @@ TEST_CASE("A delegate may destroy its repeater during setup",
     CHECK(target->children().empty());
 }
 
-TEST_CASE("Repeater remains empty until its delegate is configured",
+TEST_CASE("Repeater counts model rows before its delegate is configured",
           "[repeater][repeater-ownership]")
 {
     class counting_model : public vector_model<int>
@@ -241,9 +241,17 @@ TEST_CASE("Repeater remains empty until its delegate is configured",
     auto rep = target->add<repeater<int>>();
     rep->set_target(target);
     rep->set_model(model);
-    CHECK(*rep->count == 0);
+    property<int> count = BIND_EQ(rep->count);
+    CHECK(*count == 2);
     CHECK_FALSE(rep->item_at(0));
-    CHECK(model.reads == 0);
+    model.append(4);
+    CHECK(*count == 3);
+    model.remove(2);
+    CHECK(*count == 2);
+    model.clear();
+    CHECK(*count == 0);
+    model.reset({1, 2});
+    CHECK(*count == 2);
     model.set(0, 3);
     CHECK(model.reads == 0);
     rep->set_delegate<item>([](item&, property<int>&, property<int>&) {});

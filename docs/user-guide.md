@@ -448,6 +448,12 @@ are reactive row value/index properties, not container globals. Generated items
 belong to the enclosing row, not the invisible repeater itself. See the
 [declarative example](../examples/demo-declarative/demo_declarative.cpp).
 
+`repeater<T>::count` reports the number of model rows even before
+`set_delegate()`. Use `item_at(index)` to check whether a delegate exists.
+ComboBox, Menu, Container and ListView also expose a read-only `count`
+property. For example, `button->enabled = BIND((combo->count, n), n > 0);`
+enables a button whenever the combo box has options.
+
 ## Component catalogue
 
 Include `circle/<type>.hpp`, or `circle/controls/<type>.hpp` for GUI controls;
@@ -717,6 +723,11 @@ If a pressed handler hides, disables or unloads its target, the accepted press
 remains consumed; explicitly setting `mouse.accepted=false` still passes it
 below. Containment callbacks may remove their item. Destruction removes the
 item's routes without emitting canceled or hover signals on the dying item.
+
+The `z` property accepts fractional values, so a sibling at `0.5f` appears
+between siblings at `0` and `1`. The read-only `children_width` and
+`children_height` measure the furthest right and bottom edges of visible
+children from the origin, with a minimum of zero.
 
 Press targeting visits children with nonnegative z before their parent and negative
 z children after it. A parent's rejected press can therefore reach a negative

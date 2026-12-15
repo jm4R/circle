@@ -94,6 +94,7 @@ combo_box::combo_box()
     popup_owner_ = std::move(popup);
     popup_target_->z = 1000;
 
+    count.set(BIND(model, static_cast<int>(model.size())));
     model.value_changed() += [this] {
         auto self = tracking_from(this);
         // Replacing a string model selects its first item without activation.
@@ -201,7 +202,7 @@ combo_box::combo_box()
                 // Like QQuickComboBox, an open popup without a highlighted
                 // item highlights the first one on Down and ignores Up.
                 const int next = highlighted_index_ + direction;
-                if (next >= 0 && next < count())
+                if (next >= 0 && next < *count)
                 {
                     highlighted_index_ = next;
                     redraw();
@@ -212,7 +213,7 @@ combo_box::combo_box()
                 // Like QQuickComboBox, stepping past either end does nothing
                 // and in particular does not emit activated again.
                 const int next = *current_index + direction;
-                if (next >= 0 && next < count())
+                if (next >= 0 && next < *count)
                 {
                     select_item(next);
                 }
@@ -224,7 +225,7 @@ combo_box::combo_box()
             {
                 return;
             }
-            move_to(ev.key == key_code::home ? 0 : count() - 1);
+            move_to(ev.key == key_code::home ? 0 : *count - 1);
         }
         else if (const int found = next_item_starting_with(ev.key); found >= 0)
         {
@@ -244,7 +245,7 @@ combo_box::combo_box()
 void combo_box::update_current_text()
 {
     const int index = *current_index;
-    current_text.set(index >= 0 && index < count()
+    current_text.set(index >= 0 && index < *count
                          ? (*model)[static_cast<std::size_t>(index)]
                          : std::string{});
 }
@@ -257,7 +258,7 @@ void combo_box::layout_popup()
     }
     const auto palette = resolved_theme();
     popup_target_->width = *width;
-    popup_target_->height = count() * palette.popup_item_height;
+    popup_target_->height = *count * palette.popup_item_height;
     if (popup_open)
     {
         auto target = static_pointer_cast<combo_popup_target>(popup_target_);
@@ -298,9 +299,9 @@ int combo_box::next_item_starting_with(key_code key) const
     }
     const int start = popup_open && highlighted_index_ >= 0 ? highlighted_index_
                                                             : *current_index;
-    for (int step = 1; step <= count(); ++step)
+    for (int step = 1; step <= *count; ++step)
     {
-        const int index = ((start + step) % count() + count()) % count();
+        const int index = ((start + step) % *count + *count) % *count;
         const auto& value = (*model)[static_cast<std::size_t>(index)];
         if (!value.empty() &&
             static_cast<std::uint32_t>(std::tolower(
@@ -314,7 +315,7 @@ int combo_box::next_item_starting_with(key_code key) const
 
 void combo_box::select_item(int index)
 {
-    if (index < 0 || index >= count())
+    if (index < 0 || index >= *count)
     {
         return;
     }
@@ -338,7 +339,7 @@ int combo_box::popup_index_at(float device_x, float device_y) const
         return -1;
     }
     return std::clamp(static_cast<int>(local.second / row_height), 0,
-                      count() - 1);
+                      *count - 1);
 }
 
 void combo_box::update_implicit_size()
@@ -459,7 +460,7 @@ void combo_box::draw_popup(gfx::context ctx)
     detail::fill_rounded_rect(ctx, 0, 0, *popup_target_->width,
                               *popup_target_->height, palette.corner_radius,
                               palette.surface);
-    for (int i = 0; i < count(); ++i)
+    for (int i = 0; i < *count; ++i)
     {
         const float y = i * row_height;
         if (i == highlighted_index_)

@@ -88,6 +88,11 @@ See [external integration](external-framework-integration.md) for the full contr
 
 ### API migration notes
 
+- Replace `combo_box::count()` and `menu::count()` with the read-only `count`
+  property. Use `*control.count` for an integer snapshot or `BIND_EQ(control.count)`
+  for a live value. Repeater count and Item child extents are also read-only.
+  Item `z` now uses `unit`, including in explicitly typed callbacks.
+
 - Replace Popup dismissal booleans with close_policy.
 - `tab_bar::count()` is now the read-only `count` property inherited from
   `container`; `add_tab()` still returns an owned `tab_button`.

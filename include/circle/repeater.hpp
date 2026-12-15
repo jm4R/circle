@@ -18,7 +18,7 @@ template <typename T>
 class repeater : public item
 {
 public:
-    property<int> count{0};
+    read_only_property<int, repeater> count{0};
 
     repeater() { visible = false; }
 
@@ -35,6 +35,10 @@ public:
                 if (factory_)
                 {
                     enqueue({change_kind::remove, first, size, {}});
+                }
+                else
+                {
+                    count.set(model_->size());
                 }
             }));
         model_connections_.emplace_back(
@@ -119,7 +123,12 @@ private:
 
     void request_reset()
     {
-        auto values = factory_ ? snapshot(0, model_->size()) : std::vector<T>{};
+        if (!factory_)
+        {
+            count.set(model_->size());
+            return;
+        }
+        auto values = snapshot(0, model_->size());
         ++revision_;
         pending_.clear();
         enqueue({change_kind::reset, 0, 0, std::move(values)});
@@ -130,6 +139,10 @@ private:
         if (factory_)
         {
             enqueue({change_kind::insert, first, 0, snapshot(first, size)});
+        }
+        else
+        {
+            count.set(model_->size());
         }
     }
 
@@ -242,7 +255,7 @@ private:
         {
             return;
         }
-        count = static_cast<int>(entries_.size());
+        count.set(static_cast<int>(entries_.size()));
     }
 
     void create_entry(std::shared_ptr<entry> current)

@@ -18,10 +18,15 @@ using namespace circle;
 TEST_CASE("menu lays out items and follows their widest implicit size")
 {
     menu value;
+    value.count.value_changed() += [&] {
+        auto row = value.item_at(*value.count - 1);
+        REQUIRE(row);
+        REQUIRE(row->menu.get().get() == &value);
+    };
     auto first = value.add_item("Open");
     auto second = value.add_item("A much longer command");
 
-    REQUIRE(value.count() == 2);
+    REQUIRE(value.count == 2);
     REQUIRE(value.item_at(0) == first);
     REQUIRE(value.item_at(1) == second);
     REQUIRE(value.item_at(2) == nullptr);
@@ -307,6 +312,7 @@ TEST_CASE("menu stores submenus at item indices and observes their lifetime",
           "[submenu]")
 {
     menu root;
+    property<int> count = BIND_EQ(root.count);
     auto leading = root.add_item("Before");
     auto sort = make_ptr<menu>();
     sort->title = "Sort by";
@@ -315,7 +321,7 @@ TEST_CASE("menu stores submenus at item indices and observes their lifetime",
     recent->title = "Recent";
     root.insert_menu(0, recent);
 
-    REQUIRE(root.count() == 3);
+    REQUIRE(*count == 3);
     REQUIRE(root.item_at(1) == leading);
     REQUIRE(leading->menu.get().get() == &root);
     REQUIRE_FALSE(leading->sub_menu.get());
@@ -332,15 +338,15 @@ TEST_CASE("menu stores submenus at item indices and observes their lifetime",
     REQUIRE_FALSE(root.take_menu(1));
     REQUIRE(root.take_menu(2) == sort);
     REQUIRE_FALSE(row);
-    REQUIRE(root.count() == 2);
+    REQUIRE(*count == 2);
     REQUIRE(sort->title == "Sort");
     root.add_menu(sort);
     root.remove_menu(*sort);
-    REQUIRE(root.count() == 2);
+    REQUIRE(*count == 2);
     REQUIRE(sort);
 
     recent.reset();
-    REQUIRE(root.count() == 1);
+    REQUIRE(*count == 1);
     REQUIRE(root.item_at(0) == leading);
 }
 

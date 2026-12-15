@@ -1035,8 +1035,8 @@ void item::recalculate_children_rect()
             max_h = bottom;
         }
     }
-    children_width = max_w;
-    children_height = max_h;
+    children_width.set(max_w);
+    children_height.set(max_h);
 }
 
 void item::notify_effective_enabled_changed()

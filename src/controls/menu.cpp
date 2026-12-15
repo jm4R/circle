@@ -112,12 +112,12 @@ tracking_ptr<menu_item> menu::add_item(std::string value)
     entry added;
     added.row = make_ptr<menu_item>();
     added.row->text = std::move(value);
-    return insert_entry(count(), std::move(added));
+    return insert_entry(row_count(), std::move(added));
 }
 
 void menu::add_menu(tracking_ptr<menu> value)
 {
-    insert_menu(count(), std::move(value));
+    insert_menu(row_count(), std::move(value));
 }
 
 void menu::insert_menu(int index, tracking_ptr<menu> value)
@@ -162,7 +162,7 @@ void menu::insert_menu(int index, tracking_ptr<menu> value)
 
 tracking_ptr<menu_item> menu::insert_entry(int index, entry value)
 {
-    index = std::clamp(index, 0, count());
+    index = std::clamp(index, 0, row_count());
     auto row = tracking_from(value.row.get());
     auto self = tracking_from(this);
     const auto current = item_at(*current_index);
@@ -217,13 +217,16 @@ tracking_ptr<menu_item> menu::insert_entry(int index, entry value)
     {
         current_index.set_current_value(index_of(*current));
     }
-    relayout();
+    if (self)
+    {
+        update_count_and_layout();
+    }
     return row;
 }
 
 tracking_ptr<menu_item> menu::item_at(int index) const
 {
-    if (index < 0 || index >= count())
+    if (index < 0 || index >= row_count())
     {
         return {};
     }
@@ -238,7 +241,7 @@ tracking_ptr<menu> menu::menu_at(int index) const
 
 void menu::remove_menu(const menu& value)
 {
-    for (int index = 0; index < count(); ++index)
+    for (int index = 0; index < row_count(); ++index)
     {
         if (menu_at(index).get() == &value)
         {
@@ -260,7 +263,7 @@ tracking_ptr<menu> menu::take_menu(int index)
 
 void menu::erase_sub_menu(int index, bool destroying)
 {
-    if (index < 0 || index >= count())
+    if (index < 0 || index >= row_count())
     {
         return;
     }
@@ -285,13 +288,26 @@ void menu::erase_sub_menu(int index, bool destroying)
     if (self)
     {
         current_index.set_current_value(current ? index_of(*current) : -1);
+    }
+    if (self)
+    {
+        update_count_and_layout();
+    }
+}
+
+void menu::update_count_and_layout()
+{
+    auto self = tracking_from(this);
+    count.set(row_count());
+    if (self)
+    {
         relayout();
     }
 }
 
 int menu::index_of(const menu_item& row) const
 {
-    for (int index = 0; index < count(); ++index)
+    for (int index = 0; index < row_count(); ++index)
     {
         if (items_[index].row.get() == &row)
         {
@@ -329,7 +345,7 @@ void menu::prepare_sub_menu(menu& owner)
     auto self = tracking_from(this);
     auto parent = tracking_from(&owner);
     int index = 0;
-    while (index < owner.count() && owner.menu_at(index) != self)
+    while (index < owner.row_count() && owner.menu_at(index) != self)
     {
         ++index;
     }
@@ -457,7 +473,7 @@ void menu::focus_next(int direction)
     {
         return;
     }
-    for (int index = current + direction; index >= 0 && index < count();
+    for (int index = current + direction; index >= 0 && index < row_count();
          index += direction)
     {
         const auto candidate = item_at(index);

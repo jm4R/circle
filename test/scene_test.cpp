@@ -242,7 +242,7 @@ TEST_CASE("Negative z children render below their parent's content", "[scene]")
     child->width = 20;
     child->height = 20;
     child->color = color{0, 0, 0xff};
-    child->z = -1;
+    child->z = -0.5f;
 
     raster_target target{20, 20};
     REQUIRE(view.render(target) == render_result::rendered);
@@ -665,7 +665,7 @@ TEST_CASE("z changes stacking order but not the order of children", "[scene]")
     };
 
     click();
-    first->z = 1;
+    first->z = 0.5f;
     click();
     first->z = 0;
     click();

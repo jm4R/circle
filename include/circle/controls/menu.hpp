@@ -23,6 +23,7 @@ public: /*properties*/
     property<std::string> title;
     property<bool> cascade;
     property<unit> overlap{1};
+    read_only_property<int, menu> count{0};
     property<int> current_index{-1};
 
 public:
@@ -32,7 +33,6 @@ public:
         accessible_description& description) const override;
 
     tracking_ptr<menu_item> add_item(std::string text);
-    int count() const { return static_cast<int>(items_.size()); }
     tracking_ptr<menu_item> item_at(int index) const;
     void add_menu(tracking_ptr<menu> value);
     void insert_menu(int index, tracking_ptr<menu> value);
@@ -55,9 +55,11 @@ private:
         scoped_connection sub_menu_destroyed;
     };
 
+    int row_count() const { return static_cast<int>(items_.size()); }
     tracking_ptr<menu_item> insert_entry(int index, entry value);
     void erase_sub_menu(int index, bool destroying);
     int index_of(const menu_item& row) const;
+    void update_count_and_layout();
     void relayout();
     void focus_next(int direction);
     void update_current_item();

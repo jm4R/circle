@@ -45,7 +45,7 @@ TEST_CASE("combo box selects the first item and publishes current text")
     REQUIRE(combo.current_text->empty());
 
     combo.model = std::vector<std::string>{"One", "Two", "Three"};
-    REQUIRE(combo.count() == 3);
+    REQUIRE(combo.count == 3);
     REQUIRE(combo.current_index == 0);
     REQUIRE(combo.current_text == "One");
 
@@ -56,14 +56,17 @@ TEST_CASE("combo box selects the first item and publishes current text")
 TEST_CASE("combo box repairs its index when the model shrinks")
 {
     combo_box combo;
+    property<int> count = BIND_EQ(combo.count);
     combo.model = std::vector<std::string>{"One", "Two", "Three"};
     combo.current_index = 2;
     combo.model = std::vector<std::string>{"Only"};
 
+    REQUIRE(*count == 1);
     REQUIRE(combo.current_index == 0);
     REQUIRE(combo.current_text == "Only");
 
     combo.model = std::vector<std::string>{};
+    REQUIRE(*count == 0);
     REQUIRE(combo.current_index == -1);
     REQUIRE(combo.current_text->empty());
     REQUIRE_FALSE(combo.popup_open);

@@ -17,6 +17,7 @@ class CIRCLE_API combo_box : public control
 {
 public: /*properties*/
     property<std::vector<std::string>> model;
+    read_only_property<int, combo_box> count{0};
     property<int> current_index{-1};
     read_only_property<std::string, combo_box> current_text;
     property<bool> popup_open{false};
@@ -31,8 +32,6 @@ public:
     void describe_accessibility(
         accessible_description& description) const override;
     bool perform_accessibility_action(accessible_action action) override;
-
-    int count() const { return static_cast<int>(model->size()); }
 
 protected:
     void draw(gfx::context ctx) override;
