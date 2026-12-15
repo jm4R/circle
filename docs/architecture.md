@@ -61,11 +61,22 @@ noncopyable and nonmovable; property movement is a separate dependency feature.
 
 ### Read-only property views
 
-`read_only_property<T, Owner>` in reactive-cpp owns its storage and restricts
-`set()` to the designated owner class. Subclasses that publish base-class state use
-the base class's protected API. `property_view<T>` borrows an existing property
-when an API needs to observe it independently of the owner's type. Direct reads
-through a view require its source to remain alive at the same address.
+Use `read_only_property<T, Owner>` for derived state owned by a single
+class. The field stores the value and only `Owner` can call `set()`. When
+subclasses need to publish changes, expose a protected operation on the base
+class, such as `control::set_hovered()`.
+
+Use a `property_view<T>` over an existing writer when two APIs share storage
+or publication needs direct access to signals. For example, `control` exposes
+a read-only view of `pressed_` while Slider and ScrollBar expose the same
+property as writable. MouseArea coordinates notifications for `pressed` and
+`contains_press` during reentrant pointer events. Direct reads through a view
+require its source to remain alive at the same address.
+
+Accessors intended for direct use in `BIND` or `BIND_EQ` must return lvalues.
+For example, `behavior::running()` returns a reference to a stored view of the
+animator's property. `behavior::target_value()` returns a reference to the
+behavior's own read-only property.
 
 Notification proxies connect directly to the original signal rather than
 re-emitting, preserving the two-phase notification order. They pass a temporary
@@ -73,18 +84,13 @@ const view of the actual notifying writer to callbacks. This also permits a
 subscription to outlive the original view object without capturing its address.
 `is_any_signal` and `detail::deref_impl` adaptations integrate with reactive-cpp's
 observer and binding protocol; binding captures use its existing `property_ref`
-movement/lifetime behavior. Keep these extension tests when updating reactive-cpp.
+movement/lifetime behavior. The reactive-cpp suite covers these contracts.
 
 Immediate `connect()` tracks destruction and movement while the initial callback
 runs, then subscribes only if the writer survived. It does not dereference the
 original view after that callback. Ordinary signal subscriptions and bindings
 still use explicit/scoped connection ownership. `item::redraw_on` accepts both
 writable properties and the restricted views through their notification API.
-Image dimensions, MouseArea state and control derived state are now published
-through owner-controlled fields; Slider and ScrollBar retain explicit writable
-`pressed` aliases because Qt specifies that mutability. MouseArea exposes borrowed views of
-`pressed` and `contains_press` so it can coordinate their notifications during
-reentrant pointer events.
 
 ### Notification and binding protocol
 

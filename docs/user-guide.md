@@ -151,21 +151,27 @@ model rows;
 circle::property<int> doubled{BIND((rows.count, value), value * 2)};
 ```
 
-Use `property_view<T>` for APIs that borrow a property independently of its
-owner type. A view can be copied, and its source must remain alive at the
-same address for direct reads. Bindings and existing subscriptions retain their
-dependency connections independently;
-bindings follow a moved writer and detach safely when it is destroyed. Retain
-connection handles for explicit disconnection or use `scoped_connection` and
-`connection_blocker`. Notification proxies do not expose signal emission or
-`signal_blocker` access to the owner's entire signal.
+For a function that observes properties from different owners, take
+`property_view<T>` by value. For example, a button and a text field declare
+`hovered` in different base classes, but both can use the same function.
 
-Read-only state now includes editor selection/content/undo state, loader and
-shader status, screen metrics, pointer-handler state, popup/stack/progress state,
-image decode dimensions, list count, ComboBox current text and control hover.
-Button and MouseArea press state is read-only. Slider and ScrollBar deliberately
-retain writable `pressed`, matching their Qt Quick Controls contract. Control
-subclasses can publish state through the protected API of their base class.
+```cpp
+circle::connection observe_hover(circle::property_view<bool> hovered,
+                                 void (*on_hover)(bool))
+{
+    return hovered.connect([on_hover](const auto& value) { on_hover(*value); });
+}
+```
+
+A view borrows its source. For direct reads, keep the source alive at the same
+address. Subscriptions and bindings can outlive the view. Bindings follow a
+moved writer and detach when it is destroyed. Keep the returned connection
+for explicit disconnection or use `scoped_connection` for automatic cleanup.
+
+Read-only properties include editor selection, loader and shader status, image
+dimensions, list count and control hover. Button and MouseArea expose
+`pressed` as read-only. Slider and ScrollBar expose a writable `pressed`,
+matching their Qt Quick Controls contract.
 
 ## Ownership and the visual tree
 

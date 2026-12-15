@@ -118,12 +118,16 @@ TEST_CASE("Behavior publishes samples, not the requested target", "[behavior]")
     rectangle owner;
     owner.width = 100.f;
     auto& b = owner.behavior_on(owner.width, f.animator());
+    property<bool> running = BIND_EQ(b.running());
+    property<unit> target = BIND_EQ(b.target_value());
     property<unit> twice = BIND((owner.width, w), 2 * w);
     std::vector<unit> seen;
     twice.value_changed() += [&] { seen.push_back(*twice); };
     owner.width = 300.f;
     REQUIRE(owner.width == 100.f);
     REQUIRE(b.target_value() == 300.f);
+    REQUIRE(target == 300.f);
+    REQUIRE(*running);
     REQUIRE(seen.empty());
     f.clock->advance(50);
     REQUIRE(owner.width == 200.f);
@@ -131,6 +135,7 @@ TEST_CASE("Behavior publishes samples, not the requested target", "[behavior]")
     f.clock->advance(50);
     REQUIRE(owner.width == 300.f);
     REQUIRE(seen == std::vector<unit>{400, 600});
+    REQUIRE_FALSE(*running);
     REQUIRE_FALSE(*b.running());
     REQUIRE_FALSE(f.clock->running());
     REQUIRE(f.clock->starts == f.clock->stops);
