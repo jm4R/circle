@@ -66,9 +66,9 @@ protected:
         }
         if (ev.pointer.type == pointer_event_type::move)
         {
-            owner_.highlighted_index_ = owner_.popup_index_at(
-                ev.pointer.position.x, ev.pointer.position.y);
-            owner_.redraw();
+            owner_.set_highlight(owner_.popup_index_at(ev.pointer.position.x,
+                                                       ev.pointer.position.y),
+                                 true);
         }
         else if (ev.pointer.type == pointer_event_type::release &&
                  ev.pointer.button == mouse_button::left)
@@ -117,8 +117,12 @@ combo_box::combo_box()
         {
             popup_open.set_current_value(false);
         }
-        layout_popup();
-        redraw();
+        if (self)
+        {
+            layout_popup();
+            redraw();
+            set_highlight(*current_index, false);
+        }
     };
     // Like QQuickComboBox, an assigned index is kept as is: -1 or an index
     // past the end selects nothing until a model replacement.
@@ -152,8 +156,8 @@ combo_box::combo_box()
         }
         if (self)
         {
-            highlighted_index_ = popup_open ? *current_index : -1;
             redraw();
+            set_highlight(*current_index, false);
         }
     };
     static_pointer_cast<combo_popup_target>(popup_target_)
@@ -181,9 +185,9 @@ combo_box::combo_box()
                                  ev.key == key_code::keypad_enter)))
         {
             // Like QQuickComboBox, Return and Enter only accept an open popup.
-            if (popup_open && highlighted_index_ >= 0)
+            if (popup_open && *highlighted_index >= 0)
             {
-                select_item(highlighted_index_);
+                select_item(*highlighted_index);
             }
             else
             {
@@ -201,11 +205,10 @@ combo_box::combo_box()
             {
                 // Like QQuickComboBox, an open popup without a highlighted
                 // item highlights the first one on Down and ignores Up.
-                const int next = highlighted_index_ + direction;
+                const int next = *highlighted_index + direction;
                 if (next >= 0 && next < *count)
                 {
-                    highlighted_index_ = next;
-                    redraw();
+                    set_highlight(next, true);
                 }
             }
             else
@@ -242,12 +245,33 @@ combo_box::combo_box()
     layout_popup();
 }
 
+std::string combo_box::text_at(int index) const
+{
+    return index >= 0 && index < *count
+               ? (*model)[static_cast<std::size_t>(index)]
+               : std::string{};
+}
+
 void combo_box::update_current_text()
 {
-    const int index = *current_index;
-    current_text.set(index >= 0 && index < *count
-                         ? (*model)[static_cast<std::size_t>(index)]
-                         : std::string{});
+    current_text.set(text_at(*current_index));
+}
+
+void combo_box::set_highlight(int index, bool interactive)
+{
+    if (!popup_open || index < 0 || index >= *count)
+    {
+        index = -1;
+    }
+    auto self = tracking_from(this);
+    if (highlighted_index.set(index) && self && *highlighted_index == index)
+    {
+        redraw();
+        if (interactive && index >= 0)
+        {
+            highlighted(index);
+        }
+    }
 }
 
 void combo_box::layout_popup()
@@ -279,8 +303,7 @@ void combo_box::move_to(int index)
 {
     if (popup_open)
     {
-        highlighted_index_ = index;
-        redraw();
+        set_highlight(index, true);
     }
     else if (index != *current_index)
     {
@@ -297,7 +320,7 @@ int combo_box::next_item_starting_with(key_code key) const
     {
         return -1;
     }
-    const int start = popup_open && highlighted_index_ >= 0 ? highlighted_index_
+    const int start = popup_open && *highlighted_index >= 0 ? *highlighted_index
                                                             : *current_index;
     for (int step = 1; step <= *count; ++step)
     {
@@ -319,9 +342,16 @@ void combo_box::select_item(int index)
     {
         return;
     }
+    auto self = tracking_from(this);
     current_index.set_current_value(index);
-    popup_open.set_current_value(false);
-    activated(index);
+    if (self)
+    {
+        popup_open.set_current_value(false);
+    }
+    if (self)
+    {
+        activated(index);
+    }
 }
 
 int combo_box::popup_index_at(float device_x, float device_y) const
@@ -463,7 +493,7 @@ void combo_box::draw_popup(gfx::context ctx)
     for (int i = 0; i < *count; ++i)
     {
         const float y = i * row_height;
-        if (i == highlighted_index_)
+        if (i == *highlighted_index)
         {
             detail::fill_rounded_rect(ctx, 1, y + 1, *popup_target_->width - 2,
                                       row_height - 2, palette.corner_radius,

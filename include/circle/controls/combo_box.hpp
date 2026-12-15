@@ -20,14 +20,17 @@ public: /*properties*/
     read_only_property<int, combo_box> count{0};
     property<int> current_index{-1};
     read_only_property<std::string, combo_box> current_text;
+    read_only_property<int, combo_box> highlighted_index{-1};
     property<bool> popup_open{false};
 
 public: /*signals*/
     signal<int> activated;
+    signal<int> highlighted;
 
 public:
     combo_box();
     ~combo_box() override;
+    std::string text_at(int index) const;
 
     void describe_accessibility(
         accessible_description& description) const override;
@@ -47,13 +50,13 @@ private:
     void toggle_popup();
     void select_item(int index);
     void move_to(int index);
+    void set_highlight(int index, bool interactive);
     int next_item_starting_with(key_code key) const;
     void draw_popup(gfx::context ctx);
     int popup_index_at(float device_x, float device_y) const;
 
     ptr<combo_popup_target> popup_owner_;
     tracking_ptr<item> popup_target_;
-    int highlighted_index_{-1};
 };
 
 } // namespace circle

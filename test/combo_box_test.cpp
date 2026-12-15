@@ -46,6 +46,9 @@ TEST_CASE("combo box selects the first item and publishes current text")
 
     combo.model = std::vector<std::string>{"One", "Two", "Three"};
     REQUIRE(combo.count == 3);
+    REQUIRE(combo.text_at(1) == "Two");
+    REQUIRE(combo.text_at(-1).empty());
+    REQUIRE(combo.text_at(3).empty());
     REQUIRE(combo.current_index == 0);
     REQUIRE(combo.current_text == "One");
 
@@ -163,10 +166,17 @@ TEST_CASE("combo box keyboard navigation activates selections")
     REQUIRE(combo.current_index == 1);
     REQUIRE(activated == 1);
 
+    std::vector<int> highlights;
+    combo.highlighted += [&](int index) { highlights.push_back(index); };
     combo.key(key_code::space);
     REQUIRE(combo.popup_open);
+    REQUIRE(combo.highlighted_index == 1);
     combo.key(key_code::down);
+    REQUIRE(combo.highlighted_index == 2);
+    REQUIRE(combo.current_index == 1);
+    REQUIRE(highlights == std::vector<int>{2});
     combo.key(key_code::return_key);
+    REQUIRE(combo.highlighted_index == -1);
     REQUIRE(combo.current_index == 2);
     REQUIRE(combo.current_text == "Three");
     REQUIRE(activated == 2);
