@@ -1,10 +1,9 @@
 #pragma once
 
-#include <circle/read_only_property.hpp>
-
 #include <circle/export.hpp>
 
 #include <circle/pointer_handler.hpp>
+#include <circle/reactive/property.hpp>
 
 #include <cstdint>
 #include <limits>

@@ -5,7 +5,6 @@
 #include <circle/item.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
-#include <circle/read_only_property.hpp>
 #include <circle/theme.hpp>
 
 #include <cstdint>

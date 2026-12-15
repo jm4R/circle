@@ -5,7 +5,7 @@
 #include <circle/controls/abstract_button.hpp>
 #include <circle/item.hpp>
 #include <circle/object.hpp>
-#include <circle/read_only_property.hpp>
+#include <circle/reactive/property.hpp>
 
 #include <vector>
 

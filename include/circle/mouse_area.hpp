@@ -1,11 +1,10 @@
 #pragma once
 
-#include <circle/read_only_property.hpp>
-
 #include <circle/export.hpp>
 
 #include <circle/detail/connected_signal.hpp>
 #include <circle/item.hpp>
+#include <circle/reactive/property.hpp>
 #include <cstdint>
 #include <limits>
 

@@ -1,13 +1,12 @@
 #pragma once
 
-#include <circle/read_only_property.hpp>
-
 #include <circle/export.hpp>
 
 #include <circle/color.hpp>
 #include <circle/font.hpp>
 #include <circle/geometry.hpp>
 #include <circle/item.hpp>
+#include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
 #include <circle/timer.hpp>
 

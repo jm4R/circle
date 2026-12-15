@@ -74,9 +74,9 @@ property as writable. MouseArea coordinates notifications for `pressed` and
 require its source to remain alive at the same address.
 
 Accessors intended for direct use in `BIND` or `BIND_EQ` must return lvalues.
-For example, `behavior::running()` returns a reference to a stored view of the
-animator's property. `behavior::target_value()` returns a reference to the
-behavior's own read-only property.
+Both `behavior::running()` and `behavior::target_value()` return references to
+views stored in the behavior's state. This keeps the underlying writer types
+out of the public signatures and supports `BIND_EQ(b.target_value())`.
 
 Notification proxies connect directly to the original signal rather than
 re-emitting, preserving the two-phase notification order. They pass a temporary

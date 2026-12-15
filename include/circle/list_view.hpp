@@ -1,11 +1,10 @@
 #pragma once
 
-#include <circle/read_only_property.hpp>
-
 #include <circle/export.hpp>
 
 #include <circle/flickable.hpp>
 #include <circle/list_model.hpp>
+#include <circle/reactive/property.hpp>
 #include <circle/transition.hpp>
 
 #include <functional>

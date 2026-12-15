@@ -59,7 +59,7 @@
 #include <circle/property_action.hpp>
 #include <circle/radial_gradient.hpp>
 #include <circle/reactive/bind.hpp>
-#include <circle/read_only_property.hpp>
+#include <circle/reactive/property.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/rectangular_glow.hpp>
 #include <circle/rectangular_shadow.hpp>

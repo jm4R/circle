@@ -96,6 +96,10 @@ loop, use the [external integration guide](external-framework-integration.md).
 
 ## Properties, bindings and signals
 
+Include `<circle/reactive/property.hpp>` for `property`, `read_only_property`,
+`property_view` and `property_ref`. Include `<circle/reactive/bind.hpp>` for
+`BIND` and `BIND_EQ`.
+
 `property<T>` stores an observable value. Read it with `*property` or its value
 conversion; assignment updates it and removes an existing binding, even when the
 assigned value equals the current value. A binding computes from explicitly

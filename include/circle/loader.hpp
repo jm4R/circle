@@ -1,10 +1,9 @@
 #pragma once
 
-#include <circle/read_only_property.hpp>
-
 #include <circle/export.hpp>
 
 #include <circle/component.hpp>
+#include <circle/reactive/property.hpp>
 
 namespace circle {
 

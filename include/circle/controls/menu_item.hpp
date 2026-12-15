@@ -3,7 +3,7 @@
 #include <circle/export.hpp>
 
 #include <circle/controls/abstract_button.hpp>
-#include <circle/read_only_property.hpp>
+#include <circle/reactive/property.hpp>
 
 namespace circle {
 

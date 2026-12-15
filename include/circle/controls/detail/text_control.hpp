@@ -1,11 +1,10 @@
 #pragma once
 
-#include <circle/read_only_property.hpp>
-
 #include <circle/export.hpp>
 
 #include <circle/controls/detail/theme_follower.hpp>
 #include <circle/controls/menu.hpp>
+#include <circle/reactive/property.hpp>
 #include <circle/text_edit.hpp>
 #include <circle/text_input.hpp>
 #include <circle/theme.hpp>

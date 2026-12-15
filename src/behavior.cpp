@@ -12,6 +12,7 @@ struct behavior::state
     behavior* owner{};
     interceptor_handle<unit> publication;
     read_only_property<unit, behavior> target;
+    const property_view<unit> target_view = target;
     const property_view<bool> running_view;
     std::uint64_t generation{};
     property<unit>* source{};
@@ -197,10 +198,11 @@ const property_view<bool>& behavior::running() const
     return state_->running_view;
 }
 
-const read_only_property<unit, behavior>& behavior::target_value() const
+const property_view<unit>& behavior::target_value() const
 {
-    return state_->target;
+    return state_->target_view;
 }
+
 bool behavior::attached() const
 {
     return !state_->detached && state_->publication.valid();

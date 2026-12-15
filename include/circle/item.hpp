@@ -9,7 +9,6 @@
 #include <circle/reactive/bind.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/ptr.hpp>
-#include <circle/read_only_property.hpp>
 #include <circle/utils/gfx.hpp>
 
 #include <cstdint>

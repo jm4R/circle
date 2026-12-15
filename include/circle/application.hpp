@@ -4,8 +4,8 @@
 
 #include <circle/event.hpp>
 #include <circle/fwd.hpp>
+#include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
-#include <circle/read_only_property.hpp>
 #include <circle/runtime.hpp>
 #include <circle/utils/gfx.hpp>
 

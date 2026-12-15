@@ -6,6 +6,7 @@
 #include <circle/reactive/transaction.hpp>
 #include <circle/rectangle.hpp>
 #include <memory>
+#include <type_traits>
 #include <vector>
 
 using namespace circle;
@@ -118,6 +119,10 @@ TEST_CASE("Behavior publishes samples, not the requested target", "[behavior]")
     rectangle owner;
     owner.width = 100.f;
     auto& b = owner.behavior_on(owner.width, f.animator());
+    static_assert(
+        std::is_same_v<decltype(b.running()), const property_view<bool>&>);
+    static_assert(
+        std::is_same_v<decltype(b.target_value()), const property_view<unit>&>);
     property<bool> running = BIND_EQ(b.running());
     property<unit> target = BIND_EQ(b.target_value());
     property<unit> twice = BIND((owner.width, w), 2 * w);

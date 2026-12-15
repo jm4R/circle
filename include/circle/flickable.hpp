@@ -5,7 +5,6 @@
 #include <circle/detail/velocity_tracker.hpp>
 #include <circle/item.hpp>
 #include <circle/reactive/property.hpp>
-#include <circle/read_only_property.hpp>
 
 #include <utility>
 
