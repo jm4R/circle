@@ -16,12 +16,21 @@ public:
         vertical
     };
 
+    enum snap_mode_t
+    {
+        no_snap,
+        snap_always,
+        snap_on_release
+    };
+
 public: /*properties*/
     property<bool>& pressed{pressed_};
     property<unit> from{0};
     property<unit> to{1};
     property<unit> value{0};
     property<unit> step_size{0};
+    property<snap_mode_t> snap_mode{no_snap};
+    property<bool> live{true};
     property<orientation_t> orientation{horizontal};
     // QML position/visualPosition: the value as a 0..1 fraction; the visual
     // one grows upwards for a vertical slider.
@@ -52,7 +61,8 @@ private:
     unit snapped(unit candidate) const;
     void clamp_value();
     void update_position();
-    void set_from_local(float x, float y, bool notify);
+    void set_position_from_value(unit candidate);
+    void set_from_local(float x, float y, bool released);
     void adjust(int steps);
     bool clamping_{};
 };

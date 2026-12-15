@@ -94,6 +94,7 @@ TEST_CASE("slider click and drag update a stepped value")
     slider.from = 0;
     slider.to = 100;
     slider.step_size = 10;
+    slider.snap_mode = slider::snap_always;
     int moves = 0;
     slider.moved += [&] { ++moves; };
 
@@ -103,6 +104,35 @@ TEST_CASE("slider click and drag update a stepped value")
     REQUIRE(slider.value == 100.0f);
     slider.release(109, 9);
     REQUIRE(moves == 2);
+}
+
+TEST_CASE("Slider separates snapping, handle motion and value publication")
+{
+    driven_slider control;
+    control.width = 118;
+    control.height = 18;
+    control.to = 100;
+    control.step_size = 10;
+    REQUIRE(control.live);
+    REQUIRE(control.snap_mode == slider::no_snap);
+    control.press(52, 9);
+    REQUIRE(*control.value == Approx(43));
+    control.release(52, 9);
+    control.snap_mode = slider::snap_on_release;
+    control.live = false;
+    control.press(52, 9);
+    control.move(66, 9);
+    REQUIRE(*control.position == Approx(0.57));
+    REQUIRE(*control.value == Approx(43));
+    control.release(66, 9);
+    REQUIRE(*control.position == Approx(0.6));
+    REQUIRE(*control.value == Approx(60));
+    control.snap_mode = slider::snap_always;
+    control.press(52, 9);
+    REQUIRE(*control.position == Approx(0.4));
+    REQUIRE(*control.value == Approx(60));
+    control.release(52, 9);
+    REQUIRE(*control.value == Approx(40));
 }
 
 TEST_CASE("vertical slider increases toward the top")
@@ -130,6 +160,7 @@ TEST_CASE("Slider defers a touch press and tracks motion along its own axis")
     control->to = 100;
     control->value = 30;
     control->step_size = 10;
+    control->snap_mode = slider::snap_always;
     const auto send = [&](pointer_event_type type, point position) {
         pointer_event event{};
         event.type = type;

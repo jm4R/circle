@@ -100,15 +100,24 @@ void slider::clamp_value()
 
 void slider::update_position()
 {
+    set_position_from_value(*value);
+}
+
+void slider::set_position_from_value(unit candidate)
+{
     const unit span = *to - *from;
     const unit ratio =
         span == 0 ? unit{0}
-                  : std::clamp((*value - *from) / span, unit{0}, unit{1});
+                  : std::clamp((candidate - *from) / span, unit{0}, unit{1});
+    auto self = tracking_from(this);
     position.set(ratio);
-    visual_position.set(orientation == vertical ? 1 - ratio : ratio);
+    if (self && *position == ratio)
+    {
+        visual_position.set(orientation == vertical ? 1 - ratio : ratio);
+    }
 }
 
-void slider::set_from_local(float x, float y, bool notify)
+void slider::set_from_local(float x, float y, bool released)
 {
     const auto palette = resolved_theme();
     const float thumb = palette.slider_thumb_size;
@@ -125,14 +134,23 @@ void slider::set_from_local(float x, float y, bool notify)
         }
     }
     const unit candidate = *from + (*to - *from) * ratio;
-    const unit updated = snapped(candidate);
-    if (updated != *value)
+    const bool snap =
+        snap_mode == snap_always || (released && snap_mode == snap_on_release);
+    const unit updated = snap ? snapped(candidate) : bounded(candidate);
+    auto self = tracking_from(this);
+    const auto previous = *position;
+    if ((live || released) && updated != *value)
     {
         value.set_current_value(updated);
-        if (notify)
-        {
-            moved();
-        }
+    }
+    else
+    {
+        set_position_from_value(updated);
+    }
+    if (self && *position != previous)
+    {
+        redraw();
+        moved();
     }
 }
 
@@ -219,7 +237,7 @@ void slider::on_event(event& ev)
             drag->dragging = true;
         }
     }
-    set_from_local(x, y, true);
+    set_from_local(x, y, type == pointer_event_type::release);
 }
 
 void slider::cancel_pointer_state()
@@ -228,7 +246,13 @@ void slider::cancel_pointer_state()
     {
         drag->active = false;
     }
+    auto self = tracking_from(this);
     control::cancel_pointer_state();
+    if (self)
+    {
+        redraw();
+        update_position();
+    }
 }
 
 void slider::update_implicit_size()
