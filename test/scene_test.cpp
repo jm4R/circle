@@ -230,6 +230,29 @@ TEST_CASE("Rectangle border preserves interior gradient colors", "[scene]")
     REQUIRE(pixel_at(target, 67, 47) == near_end);
 }
 
+TEST_CASE("Children bounds include offsets and hidden items", "[scene]")
+{
+    item parent;
+    property<rect> bounds = BIND_EQ(parent.children_rect);
+    REQUIRE(*bounds == rect{});
+    auto child = parent.add<item>();
+    child->x = -20;
+    child->y = 5;
+    child->width = 100;
+    child->height = 30;
+    REQUIRE(*bounds == rect{-20, 5, 100, 30});
+    REQUIRE(parent.children_width == 80);
+    child->visible = false;
+    REQUIRE(parent.children_width == 0);
+    REQUIRE(*bounds == rect{-20, 5, 100, 30});
+    auto other = make_ptr<item>();
+    parent.add(other);
+    other->x = 90;
+    REQUIRE(*bounds == rect{-20, 0, 110, 35});
+    other.reset();
+    REQUIRE(*bounds == rect{-20, 5, 100, 30});
+}
+
 TEST_CASE("Negative z children render below their parent's content", "[scene]")
 {
     runtime host_runtime;

@@ -120,6 +120,7 @@ public: /*properties*/
     read_only_property<bool, item> active_focus{false};
     property<bool> active_focus_on_tab{false};
     property<std::string> cursor{"default"};
+    read_only_property<rect, item> children_rect;
     read_only_property<unit, item> children_width{0};
     read_only_property<unit, item> children_height{0};
     circle::anchors anchors;

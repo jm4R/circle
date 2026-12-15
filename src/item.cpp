@@ -1016,27 +1016,33 @@ void item::draw(gfx::context ctx)
 
 void item::recalculate_children_rect()
 {
-    unit max_w{0};
-    unit max_h{0};
-    for (const auto& child : children_)
+    unit max_w{}, max_h{};
+    unit left{}, top{}, right{}, bottom{};
+    bool first = true;
+    for (auto& child : children_)
     {
-        if (!child || !child->visible)
+        if (!child || child.before_destroyed().pending_emission())
         {
             continue;
         }
-        const unit right = child->x + child->width;
-        const unit bottom = child->y + child->height;
-        if (right > max_w)
+        const unit x = *child->x;
+        const unit y = *child->y;
+        const unit end_x = x + *child->width;
+        const unit end_y = y + *child->height;
+        left = first ? x : std::min(left, x);
+        top = first ? y : std::min(top, y);
+        right = first ? end_x : std::max(right, end_x);
+        bottom = first ? end_y : std::max(bottom, end_y);
+        first = false;
+        if (child->visible)
         {
-            max_w = right;
-        }
-        if (bottom > max_h)
-        {
-            max_h = bottom;
+            max_w = std::max(max_w, end_x);
+            max_h = std::max(max_h, end_y);
         }
     }
     children_width.set(max_w);
     children_height.set(max_h);
+    children_rect.set(rect{left, top, right - left, bottom - top});
 }
 
 void item::notify_effective_enabled_changed()
