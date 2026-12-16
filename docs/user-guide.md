@@ -101,12 +101,8 @@ Include `<circle/reactive/property.hpp>` for `property`, `read_only_property`,
 `BIND` and `BIND_EQ`.
 
 `property<T>` stores an observable value. Read it with `*property` or its value
-conversion; assignment updates it and removes an existing binding, even when the
-assigned value equals the current value. Use `has_provider()` to check for any installed
-value provider. `make_binding([offset](unit w) { return w + offset; }, width)`
-stores the callable by value. Captured state is not observed. Keep borrowed
-captures alive for the lifetime of the binding. A binding computes from explicitly
-listed dependencies:
+conversion. `BIND` generates a captureless lambda. List each dependency before
+the expression and use a local name such as `h` for a member expression.
 
 ```cpp
 panel->radius = BIND((panel->height, h), h / 3);
@@ -114,10 +110,33 @@ caption->visible = BIND((panel->width, w), w >= 120);
 caption->opacity = BIND_EQ(panel->opacity);
 ```
 
-`BIND_EQ(source)` follows one source. Assign a different binding to replace it;
-`detach()` removes the provider while retaining the current value. Copying a
-property copies its visible value, not its binding. Bind to font members such as
-`font.pixel_size`, not to the whole `font` aggregate.
+`BIND_EQ(source)` follows one source. Bind to individual font members such as
+`font.pixel_size`. Copying a property copies only its visible value.
+
+Use `make_binding` for extra state. It stores the callable by value and accepts
+move-only lambdas. In this example, a width change recomputes the radius using
+the original copy of `offset`.
+
+```cpp
+unit offset = 2;
+panel->radius = make_binding(
+    [offset](unit w) { return w / 3 + offset; }, panel->width);
+```
+
+Only explicitly listed dependencies trigger updates. To observe changes to
+`offset`, make it a property and list it alongside the width. If you capture
+a reference, a raw pointer or `this`, keep the referenced object alive for
+the lifetime of the binding.
+
+Use `has_provider()` to check for any installed value provider. How you update
+a bound property determines whether it continues to follow its source.
+
+| Operation | Effect on the binding |
+| --- | --- |
+| `width = 100` | Removes the binding even if the width is already 100. |
+| `width.set_current_value(100)` | Keeps the binding. The next update from the source can change the width again. |
+| `width.detach()` | Removes the provider and keeps the current width. |
+| `width = BIND_EQ(other)` | Replaces the binding and follows `other`. |
 
 Signals use `connect(callback)` or `+= callback`. A plain `connection` does
 not disconnect when its local handle goes out of scope. Call `disconnect()`

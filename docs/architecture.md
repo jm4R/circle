@@ -83,8 +83,9 @@ re-emitting, preserving the two-phase notification order. They pass a temporary
 const view of the actual notifying writer to callbacks. This also permits a
 subscription to outlive the original view object without capturing its address.
 `is_any_signal` and `detail::deref_impl` adaptations integrate with reactive-cpp's
-observer and binding protocol; binding captures use its existing `property_ref`
-movement/lifetime behavior. The reactive-cpp suite covers these contracts.
+observer and binding protocol. Explicit property dependencies use `property_ref`
+to follow a moved writer. Objects captured by a callable passed to `make_binding`
+receive no such tracking. The reactive-cpp suite covers the writer lifetime rules.
 
 Immediate `connect()` tracks destruction and movement while the initial callback
 runs, then subscribes only if the writer survived. It does not dereference the
