@@ -141,7 +141,7 @@ for binding examples and the limits of these alternatives.
 
 Before completing dependent public APIs, resolve:
 
-1. **Observable read-only values — resolved.** `read_only_property<T, Owner>`
+1. **Observable read-only values — resolved.** `readonly_property<T, Owner>`
    stores the value and restricts writes to the owner. `property_view<T>`
    provides a common read-only handle. Signals and bindings preserve publication order.
 2. **Requested versus active focus — resolved.** `focus` is a scoped request,
@@ -426,7 +426,7 @@ Start with Phase 0 and the first three items of Phase 1:
    checks, then extend lifetime stress coverage.
 2. Explicit export annotations and Linux ABI owner auditing are implemented;
    add PE/Mach-O export audits to the Windows/macOS jobs.
-3. `read_only_property<T, Owner>` and derived-state migrations are implemented.
+3. `readonly_property<T, Owner>` and derived-state migrations are implemented.
 4. Requested versus active focus and Tab/Shift+Tab traversal are implemented.
 
 This tranche has the largest leverage: it protects all later work, removes

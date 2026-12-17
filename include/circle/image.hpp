@@ -55,12 +55,12 @@ public: /*properties*/
     property<bool> asynchronous{false};
     // Shares decoded pixels through runtime::images().
     property<bool> cache{true};
-    read_only_property<status_t, image> status{null};
-    read_only_property<float, image> progress{0};
-    read_only_property<unit, image> painted_width{0};
-    read_only_property<unit, image> painted_height{0};
-    read_only_property<unit, image> source_width{0};
-    read_only_property<unit, image> source_height{0};
+    readonly_property<status_t, image> status{null};
+    readonly_property<float, image> progress{0};
+    readonly_property<unit, image> painted_width{0};
+    readonly_property<unit, image> painted_height{0};
+    readonly_property<unit, image> source_width{0};
+    readonly_property<unit, image> source_height{0};
 
 public:
     explicit image();

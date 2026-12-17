@@ -23,8 +23,8 @@ public: /*properties*/
     property<std::string> shortcut;
     property<bool> highlighted{false};
     property<item_ptr> arrow;
-    read_only_property<tracking_ptr<circle::menu>, circle::menu> menu;
-    read_only_property<tracking_ptr<circle::menu>, circle::menu> sub_menu;
+    readonly_property<tracking_ptr<circle::menu>, circle::menu> menu;
+    readonly_property<tracking_ptr<circle::menu>, circle::menu> sub_menu;
 
 public: /*signals*/
     signal<> triggered;

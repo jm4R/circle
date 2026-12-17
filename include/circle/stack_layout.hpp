@@ -8,7 +8,7 @@ namespace circle {
 class CIRCLE_API stack_layout : public item
 {
 public:
-    read_only_property<int, stack_layout> count{0};
+    readonly_property<int, stack_layout> count{0};
     property<int> current_index{-1};
 
     stack_layout();

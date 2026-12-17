@@ -26,7 +26,7 @@ public: /*properties*/
     property<std::string> placeholder_text;
     property<circle::color> placeholder_text_color;
     property<bool> hover_enabled{true};
-    read_only_property<bool, text_control> hovered{false};
+    readonly_property<bool, text_control> hovered{false};
     const property_view<circle::focus_reason> focus_reason{this->focus_reason_};
 
 public:

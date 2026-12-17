@@ -18,9 +18,9 @@ namespace circle {
 class CIRCLE_API container : public control
 {
 public: /*properties*/
-    read_only_property<int, container> count{0};
+    readonly_property<int, container> count{0};
     property<int> current_index{-1};
-    read_only_property<item_ptr, container> current_item;
+    readonly_property<item_ptr, container> current_item;
 
 public:
     container();

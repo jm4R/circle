@@ -41,8 +41,8 @@ public: /*properties*/
     // including literals and blank characters.
     property<std::string> input_mask;
 
-    read_only_property<std::string, text_input> display_text;
-    read_only_property<bool, text_input> acceptable_input{true};
+    readonly_property<std::string, text_input> display_text;
+    readonly_property<bool, text_input> acceptable_input{true};
 
 public: /*signals*/
     signal<> accepted;

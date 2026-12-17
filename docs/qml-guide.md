@@ -322,7 +322,8 @@ Qt 5 modules. Circle has no Qt runtime dependency.
 
 ### Read-only state migration
 
-Derived observables use `read_only_property<T, Owner>` or borrowed `property_view<T>` handles rather than writable properties
+QML's `readonly property` maps to `readonly_property<T, Owner>`; only `Owner`
+can write it. Derived observables use `readonly_property<T, Owner>` or borrowed `property_view<T>` handles rather than writable properties
 or raw const property references. Read syntax and BIND dependencies remain the
 same; explicitly typed notification callbacks now accept
 `const property_view<T>&`. Do not assign derived image source dimensions,

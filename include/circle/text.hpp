@@ -73,9 +73,9 @@ public: /*properties*/
     property<int> maximum_line_count{std::numeric_limits<int>::max()};
     property<circle::color> style_color{black};
 
-    read_only_property<horizontal_alignment_t, text_item>
+    readonly_property<horizontal_alignment_t, text_item>
         effective_horizontal_alignment{align_left};
-    read_only_property<int, text_item> line_count{1};
+    readonly_property<int, text_item> line_count{1};
 
 public:
     explicit text_item();

@@ -16,10 +16,10 @@ namespace circle {
 class CIRCLE_API stack_view : public control
 {
 public: /*properties*/
-    read_only_property<bool, stack_view> busy{false};
-    read_only_property<item_ptr, stack_view> current_item;
-    read_only_property<int, stack_view> depth{0};
-    read_only_property<bool, stack_view> empty{true};
+    readonly_property<bool, stack_view> busy{false};
+    readonly_property<item_ptr, stack_view> current_item;
+    readonly_property<int, stack_view> depth{0};
+    readonly_property<bool, stack_view> empty{true};
     // Observed transitions (keep their owners alive), as QML pushEnter etc.
     // Exit transitions keep the outgoing page shown, and a popped page
     // attached, until they finish; busy is true meanwhile.

@@ -25,10 +25,10 @@ public: /*properties*/
     property<float> size{0.0f};
     property<float> minimum_size{0.0f};
 
-    read_only_property<bool, scroll_indicator> horizontal{false};
-    read_only_property<bool, scroll_indicator> vertical{true};
-    read_only_property<float, scroll_indicator> visual_position{0.0f};
-    read_only_property<float, scroll_indicator> visual_size{0.0f};
+    readonly_property<bool, scroll_indicator> horizontal{false};
+    readonly_property<bool, scroll_indicator> vertical{true};
+    readonly_property<float, scroll_indicator> visual_position{0.0f};
+    readonly_property<float, scroll_indicator> visual_size{0.0f};
 
 public:
     scroll_indicator();

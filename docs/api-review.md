@@ -47,17 +47,17 @@ Punkty 2, 6, 10 i 11 pozostają otwarte.
 
 ## 1. Spójność właściwości
 
-Po wprowadzeniu `read_only_property<T, Owner>` warto domknąć migrację
+Po wprowadzeniu `readonly_property<T, Owner>` warto domknąć migrację
 wartości pochodnych. W szczególności użytkownik powinien móc obserwować
 liczbę elementów w taki sam sposób we wszystkich kontrolkach.
 
 | Element | Obecne API | Propozycja |
 |---|---|---|
-| [list_view](../include/circle/list_view.hpp) | `read_only_property<int, ...> count` | Zachować |
-| [container](../include/circle/controls/container.hpp) | `read_only_property<int, ...> count` | Zachować |
-| [repeater](../include/circle/repeater.hpp) | `property<int> count` | `read_only_property<int, ...> count` |
-| [combo_box](../include/circle/controls/combo_box.hpp) | `int count() const` | `read_only_property<int, ...> count` |
-| [menu](../include/circle/controls/menu.hpp) | `int count() const` | `read_only_property<int, ...> count` |
+| [list_view](../include/circle/list_view.hpp) | `readonly_property<int, ...> count` | Zachować |
+| [container](../include/circle/controls/container.hpp) | `readonly_property<int, ...> count` | Zachować |
+| [repeater](../include/circle/repeater.hpp) | `property<int> count` | `readonly_property<int, ...> count` |
+| [combo_box](../include/circle/controls/combo_box.hpp) | `int count() const` | `readonly_property<int, ...> count` |
+| [menu](../include/circle/controls/menu.hpp) | `int count() const` | `readonly_property<int, ...> count` |
 | [item](../include/circle/item.hpp) | Zapisywalne `children_width`, `children_height` | Ograniczyć zapis do właściciela, rozważyć `children_rect` |
 | [item](../include/circle/item.hpp) | `property<int> z` | `property<unit> z` |
 
@@ -128,7 +128,7 @@ Proponowane API odpowiada grupie [Item.childrenRect](https://doc.qt.io/qt-6/qml-
 i pozwala publikować cztery współrzędne w jednym powiadomieniu.
 
 ```cpp
-read_only_property<rect, item> children_rect;
+readonly_property<rect, item> children_rect;
 ```
 
 ```cpp
@@ -417,7 +417,7 @@ button.clicked += callback;         // po kliknięciu
 
 ## Co warto zachować
 
-- `property<T>`, `read_only_property<T, Owner>` i wspólny `property_view<T>`.
+- `property<T>`, `readonly_property<T, Owner>` i wspólny `property_view<T>`.
 - `BIND` z konkretnymi typami parametrów dla IDE oraz `BIND_EQ`.
 - `signal<>` i składnię `+=`.
 - Rozróżnienie własności przez `ptr<T>` i obserwacji przez `tracking_ptr<T>`.

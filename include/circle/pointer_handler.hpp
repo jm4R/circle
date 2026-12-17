@@ -76,7 +76,7 @@ public: /*properties*/
         can_take_over_from_handlers_of_different_type |
         approves_take_over_by_anything};
     property<unit> margin{0};
-    read_only_property<bool, pointer_handler> active{false};
+    readonly_property<bool, pointer_handler> active{false};
 
 public: /*signals*/
     signal<const handler_point&> canceled;

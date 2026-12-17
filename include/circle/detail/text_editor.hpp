@@ -70,21 +70,21 @@ public: /*properties*/
     property<unit> right_padding{0};
     property<unit> bottom_padding{0};
 
-    read_only_property<int, text_editor> length{0};
-    read_only_property<int, text_editor> selection_start{0};
-    read_only_property<int, text_editor> selection_end{0};
-    read_only_property<std::string, text_editor> selected_text;
-    read_only_property<rect, text_editor> cursor_rectangle;
-    read_only_property<unit, text_editor> content_width{0};
-    read_only_property<unit, text_editor> content_height{0};
-    read_only_property<bool, text_editor> can_undo{false};
-    read_only_property<bool, text_editor> can_redo{false};
+    readonly_property<int, text_editor> length{0};
+    readonly_property<int, text_editor> selection_start{0};
+    readonly_property<int, text_editor> selection_end{0};
+    readonly_property<std::string, text_editor> selected_text;
+    readonly_property<rect, text_editor> cursor_rectangle;
+    readonly_property<unit, text_editor> content_width{0};
+    readonly_property<unit, text_editor> content_height{0};
+    readonly_property<bool, text_editor> can_undo{false};
+    readonly_property<bool, text_editor> can_redo{false};
     // Refreshed when the editor gains focus and after its own clipboard
     // writes; Circle has no clipboard change notification.
-    read_only_property<bool, text_editor> can_paste{false};
-    read_only_property<bool, text_editor> input_method_composing{false};
-    read_only_property<std::string, text_editor> preedit_text;
-    read_only_property<h_alignment_t, text_editor>
+    readonly_property<bool, text_editor> can_paste{false};
+    readonly_property<bool, text_editor> input_method_composing{false};
+    readonly_property<std::string, text_editor> preedit_text;
+    readonly_property<h_alignment_t, text_editor>
         effective_horizontal_alignment{align_left};
 
 public: /*signals*/

@@ -27,7 +27,7 @@ public: /*properties*/
     };
 
 public:
-    read_only_property<bool, popup> opened{false};
+    readonly_property<bool, popup> opened{false};
     property<bool> modal{false};
     property<bool> dim{false};
     property<unsigned> close_policy{close_on_escape | close_on_press_outside};

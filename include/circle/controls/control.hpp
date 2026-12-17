@@ -14,12 +14,12 @@ protected:
     property<bool> pressed_{false};
 
 public: /*properties*/
-    read_only_property<bool, control> hovered{false};
+    readonly_property<bool, control> hovered{false};
     const property_view<bool> pressed{pressed_};
     const property_view<circle::focus_reason> focus_reason{focus_reason_};
     // Active focus gained from the keyboard (Tab, Backtab or a shortcut);
     // styles draw focus indication only then.
-    read_only_property<bool, control> visual_focus{false};
+    readonly_property<bool, control> visual_focus{false};
     // Tab focus sets active_focus_on_tab; click focus takes active focus on a
     // left press inside the control.
     property<circle::focus_policy> focus_policy{circle::focus_policy::no_focus};

@@ -31,7 +31,7 @@ public: /*properties*/
     // keys neither move the caret nor are accepted.
     property<bool> select_by_keyboard{true};
 
-    read_only_property<int, text_edit> line_count{1};
+    readonly_property<int, text_edit> line_count{1};
 
 public:
     explicit text_edit();

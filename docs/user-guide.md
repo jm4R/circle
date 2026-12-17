@@ -96,7 +96,7 @@ loop, use the [external integration guide](external-framework-integration.md).
 
 ## Properties, bindings and signals
 
-Include `<circle/reactive/property.hpp>` for `property`, `read_only_property`,
+Include `<circle/reactive/property.hpp>` for `property`, `readonly_property`,
 `property_view` and `property_ref`. Include `<circle/reactive/bind.hpp>` for
 `BIND` and `BIND_EQ`.
 
@@ -158,7 +158,7 @@ stack overflows. Circle does not detect binding loops.
 
 ### Read-only observable state
 
-`read_only_property<T, Owner>` stores derived state in one member. Only
+`readonly_property<T, Owner>` stores derived state in one member. Only
 `Owner` can call its `set()` method. Read it with `get()`, `*value`, `value->member`
 or conversion to `const T&`. Use it directly in `BIND`/`BIND_EQ` and observe its
 `value_changing()`, `value_changed()` and `before_destroyed()` notifications.
@@ -169,7 +169,7 @@ and then on changes; `|=` has the same immediate-subscription convenience.
 ```cpp
 class model : public circle::object {
 public:
-    circle::read_only_property<int, model> count{0};
+    circle::readonly_property<int, model> count{0};
     void append() { count.set(*count + 1); }
 };
 

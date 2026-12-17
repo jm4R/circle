@@ -17,10 +17,10 @@ class CIRCLE_API combo_box : public control
 {
 public: /*properties*/
     property<std::vector<std::string>> model;
-    read_only_property<int, combo_box> count{0};
+    readonly_property<int, combo_box> count{0};
     property<int> current_index{-1};
-    read_only_property<std::string, combo_box> current_text;
-    read_only_property<int, combo_box> highlighted_index{-1};
+    readonly_property<std::string, combo_box> current_text;
+    readonly_property<int, combo_box> highlighted_index{-1};
     property<bool> popup_open{false};
 
 public: /*signals*/

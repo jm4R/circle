@@ -20,7 +20,7 @@ public: /*properties*/
     // Assigning a member checks it; assigning null in an exclusive group
     // unchecks the current button.
     property<tracking_ptr<abstract_button>> checked_button;
-    read_only_property<circle::check_state, button_group> check_state{
+    readonly_property<circle::check_state, button_group> check_state{
         circle::check_state::unchecked};
 
 public: /*signals*/

@@ -23,8 +23,8 @@ public:
 public:
     property<std::string> fragment_shader;
     property<bool> blending{true};
-    read_only_property<status_t, shader_effect> status{uncompiled};
-    read_only_property<std::string, shader_effect> log;
+    readonly_property<status_t, shader_effect> status{uncompiled};
+    readonly_property<std::string, shader_effect> log;
     shader_effect();
     ~shader_effect() override;
     void set_uniform(std::string name, std::vector<float> values);

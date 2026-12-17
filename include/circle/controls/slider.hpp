@@ -34,8 +34,8 @@ public: /*properties*/
     property<orientation_t> orientation{horizontal};
     // QML position/visualPosition: the value as a 0..1 fraction; the visual
     // one grows upwards for a vertical slider.
-    read_only_property<unit, slider> position{0};
-    read_only_property<unit, slider> visual_position{0};
+    readonly_property<unit, slider> position{0};
+    readonly_property<unit, slider> visual_position{0};
 
 public: /*signals*/
     signal<> moved;

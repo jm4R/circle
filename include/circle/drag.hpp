@@ -149,7 +149,7 @@ public: /*properties*/
     // Delivered to drop areas of the same process with the MIME data.
     property<drag_payload> payload;
 
-    read_only_property<item_ptr, drag> target;
+    readonly_property<item_ptr, drag> target;
 
 public: /*signals*/
     // QML Drag.dragFinished: the action of a finished drop or system drag.

@@ -23,14 +23,14 @@ public: /*properties*/
     // Pixels per second squared, as QML flickDeceleration.
     property<unit> flick_deceleration{1500};
     property<unit> maximum_flick_velocity{2500};
-    read_only_property<bool, flickable> moving{false};
-    read_only_property<bool, flickable> dragging{false};
-    read_only_property<bool, flickable> flicking{false};
+    readonly_property<bool, flickable> moving{false};
+    readonly_property<bool, flickable> dragging{false};
+    readonly_property<bool, flickable> flicking{false};
     // Velocity in pixels per second while dragging or flicking, signed like
     // the finger movement (positive moves content towards its start), as in
     // QML.
-    read_only_property<unit, flickable> horizontal_velocity{0};
-    read_only_property<unit, flickable> vertical_velocity{0};
+    readonly_property<unit, flickable> horizontal_velocity{0};
+    readonly_property<unit, flickable> vertical_velocity{0};
 
 public: /*signals*/
     signal<> movement_started;

@@ -41,8 +41,8 @@ public:
     property<unit> mask_spread_at_max{0};
     property<bool> mask_inverted{false};
 
-    read_only_property<bool, multi_effect> has_proxy_source{false};
-    read_only_property<rect, multi_effect> item_rect;
+    readonly_property<bool, multi_effect> has_proxy_source{false};
+    readonly_property<rect, multi_effect> item_rect;
 
     multi_effect();
     ~multi_effect() override;

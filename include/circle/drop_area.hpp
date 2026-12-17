@@ -17,14 +17,14 @@ public:
     class drag_state
     {
     public: /*properties*/
-        read_only_property<unit, drop_area> x{0};
-        read_only_property<unit, drop_area> y{0};
-        read_only_property<item_ptr, drop_area> source;
+        readonly_property<unit, drop_area> x{0};
+        readonly_property<unit, drop_area> y{0};
+        readonly_property<item_ptr, drop_area> source;
     };
 
 public: /*properties*/
     property<std::vector<std::string>> keys;
-    read_only_property<bool, drop_area> contains_drag{false};
+    readonly_property<bool, drop_area> contains_drag{false};
     drag_state drag;
 
 public: /*signals*/

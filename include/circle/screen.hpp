@@ -23,24 +23,24 @@ public:
     };
 
 public: /*read-only properties*/
-    read_only_property<int, screen> width;
-    read_only_property<int, screen> height;
-    read_only_property<int, screen> desktop_available_width;
-    read_only_property<int, screen> desktop_available_height;
-    read_only_property<int, screen> virtual_x;
-    read_only_property<int, screen> virtual_y;
-    read_only_property<int, screen> virtual_width;
-    read_only_property<int, screen> virtual_height;
-    read_only_property<float, screen> pixel_density;
-    read_only_property<float, screen> logical_pixel_density;
-    read_only_property<float, screen> device_pixel_ratio{1.0f};
-    read_only_property<std::string, screen> name;
-    read_only_property<std::string, screen> manufacturer;
-    read_only_property<std::string, screen> model;
-    read_only_property<std::string, screen> serial_number;
-    read_only_property<orientation_t, screen> orientation{
+    readonly_property<int, screen> width;
+    readonly_property<int, screen> height;
+    readonly_property<int, screen> desktop_available_width;
+    readonly_property<int, screen> desktop_available_height;
+    readonly_property<int, screen> virtual_x;
+    readonly_property<int, screen> virtual_y;
+    readonly_property<int, screen> virtual_width;
+    readonly_property<int, screen> virtual_height;
+    readonly_property<float, screen> pixel_density;
+    readonly_property<float, screen> logical_pixel_density;
+    readonly_property<float, screen> device_pixel_ratio{1.0f};
+    readonly_property<std::string, screen> name;
+    readonly_property<std::string, screen> manufacturer;
+    readonly_property<std::string, screen> model;
+    readonly_property<std::string, screen> serial_number;
+    readonly_property<orientation_t, screen> orientation{
         orientation_t::primary_orientation};
-    read_only_property<orientation_t, screen> primary_orientation{
+    readonly_property<orientation_t, screen> primary_orientation{
         orientation_t::primary_orientation};
 
 public:

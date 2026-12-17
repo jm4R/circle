@@ -49,8 +49,8 @@ class CIRCLE_API application : private application_base, public runtime
 public:
     // QML Application.state. Mobile platforms report background/foreground
     // transitions; desktops report whether any window has keyboard focus.
-    read_only_property<circle::application_state, application>
-        application_state{circle::application_state::active};
+    readonly_property<circle::application_state, application> application_state{
+        circle::application_state::active};
 
     explicit application(application_options options = {});
     ~application();

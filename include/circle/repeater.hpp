@@ -18,7 +18,7 @@ template <typename T>
 class repeater : public item
 {
 public:
-    read_only_property<int, repeater> count{0};
+    readonly_property<int, repeater> count{0};
 
     repeater() { visible = false; }
 

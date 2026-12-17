@@ -18,7 +18,7 @@ public: /*properties*/
     property<bool> enabled{true};
     property<unit> minimum{std::numeric_limits<unit>::lowest()};
     property<unit> maximum{std::numeric_limits<unit>::max()};
-    read_only_property<unit, drag_axis> active_value{0};
+    readonly_property<unit, drag_axis> active_value{0};
 
 public: /*signals*/
     signal<unit> active_value_changed;
@@ -51,8 +51,8 @@ public: /*properties*/
     drag_axis x_axis;
     drag_axis y_axis;
 
-    read_only_property<handler_point, drag_handler> centroid;
-    read_only_property<circle::point, drag_handler> active_translation;
+    readonly_property<handler_point, drag_handler> centroid;
+    readonly_property<circle::point, drag_handler> active_translation;
 
 public:
     explicit drag_handler(item& parent_item);

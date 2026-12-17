@@ -27,8 +27,8 @@ public: /*properties*/
     property<std::string> sequence;
     property<std::vector<std::string>> sequences;
 
-    read_only_property<std::string, shortcut> native_text;
-    read_only_property<std::string, shortcut> portable_text;
+    readonly_property<std::string, shortcut> native_text;
+    readonly_property<std::string, shortcut> portable_text;
 
 public: /*signals*/
     signal<> activated;

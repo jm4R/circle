@@ -19,8 +19,8 @@ public: /*properties*/
     property<unit> value{0};
     property<bool> indeterminate{false};
 
-    read_only_property<unit, progress_bar> position{0};
-    read_only_property<unit, progress_bar> visual_position{0};
+    readonly_property<unit, progress_bar> position{0};
+    readonly_property<unit, progress_bar> visual_position{0};
 
 public:
     progress_bar();

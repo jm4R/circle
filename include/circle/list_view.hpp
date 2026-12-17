@@ -42,7 +42,7 @@ public: /*properties*/
     // Size of one cell along the scrolling axis: height when vertical, width
     // when horizontal. The other axis is stretched to the viewport.
     property<unit> cell_size{40};
-    read_only_property<int, list_view_base> count{0};
+    readonly_property<int, list_view_base> count{0};
     property<tracking_ptr<transition>> add_transition;
     property<tracking_ptr<transition>> displaced;
 
@@ -51,8 +51,8 @@ public: /*properties*/
     property<int> current_index{-1};
     // The current row's delegate while it is instantiated (visible); the view
     // recycles delegates, so an off-screen current row has none.
-    read_only_property<item_ptr, list_view_base> current_item;
-    read_only_property<item_ptr, list_view_base> highlight_item;
+    readonly_property<item_ptr, list_view_base> current_item;
+    readonly_property<item_ptr, list_view_base> highlight_item;
     property<bool> highlight_follows_current_item{true};
     // Milliseconds; -1 derives the duration from highlight_move_velocity.
     property<int> highlight_move_duration{-1};

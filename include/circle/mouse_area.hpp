@@ -33,7 +33,7 @@ public:
     property<unit> threshold{10};
     property<bool> smoothed{true};
     property<bool> filter_children{false};
-    read_only_property<bool, mouse_area> active{false};
+    readonly_property<bool, mouse_area> active{false};
 };
 
 class CIRCLE_API mouse_area : public item
@@ -46,7 +46,7 @@ public: /*properties*/
     property<bool> enabled{true};
     // Like Qt, without hover the area tracks the pointer only while pressed.
     property<bool> hover_enabled{false};
-    read_only_property<bool, mouse_area> contains_mouse{false};
+    readonly_property<bool, mouse_area> contains_mouse{false};
     const property_view<bool> pressed{pressed_};
     const property_view<bool> contains_press{contains_press_};
     property<int> press_and_hold_interval{800};

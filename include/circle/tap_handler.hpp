@@ -32,10 +32,10 @@ public: /*properties*/
     property<gesture_policy_t> gesture_policy{gesture_policy_t::drag_threshold};
     property<unit> long_press_threshold{0.8f};
 
-    read_only_property<handler_point, tap_handler> point;
-    read_only_property<bool, tap_handler> pressed{false};
-    read_only_property<int, tap_handler> tap_count{0};
-    read_only_property<unit, tap_handler> time_held{-1.0f};
+    readonly_property<handler_point, tap_handler> point;
+    readonly_property<bool, tap_handler> pressed{false};
+    readonly_property<int, tap_handler> tap_count{0};
+    readonly_property<unit, tap_handler> time_held{-1.0f};
 
 public: /*signals*/
     signal<const handler_point&, mouse_button> double_tapped;

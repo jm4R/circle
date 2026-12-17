@@ -23,7 +23,7 @@ public: /*properties*/
     property<std::string> title;
     property<bool> cascade;
     property<unit> overlap{1};
-    read_only_property<int, menu> count{0};
+    readonly_property<int, menu> count{0};
     property<int> current_index{-1};
 
 public:

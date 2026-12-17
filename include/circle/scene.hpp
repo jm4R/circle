@@ -75,8 +75,8 @@ public: /*properties*/
     // menus, tooltips and modal barriers belong here.
     ptr<scene_content_item> overlay;
     // Qt.inputMethod.visible / keyboardRectangle, as reported by the host.
-    read_only_property<bool, scene> input_panel_visible{false};
-    read_only_property<rect, scene> input_panel_rectangle;
+    readonly_property<bool, scene> input_panel_visible{false};
+    readonly_property<rect, scene> input_panel_rectangle;
 
 public: /*signals*/
     // Emitted when the scene goes from up to date to pending; repeated

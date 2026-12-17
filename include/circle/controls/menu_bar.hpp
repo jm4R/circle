@@ -20,7 +20,7 @@ namespace circle {
 class CIRCLE_API menu_bar : public container
 {
 public: /*properties*/
-    read_only_property<std::vector<tracking_ptr<menu>>, menu_bar> menus;
+    readonly_property<std::vector<tracking_ptr<menu>>, menu_bar> menus;
     property<unit> spacing{0};
 
 public:

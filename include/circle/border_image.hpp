@@ -31,8 +31,8 @@ public: /*properties*/
     property<tile_mode_t> horizontal_tile_mode{tile_mode_t::stretch};
     property<tile_mode_t> vertical_tile_mode{tile_mode_t::stretch};
     property<bool> smooth{true};
-    read_only_property<unit, border_image> source_width{0};
-    read_only_property<unit, border_image> source_height{0};
+    readonly_property<unit, border_image> source_width{0};
+    readonly_property<unit, border_image> source_height{0};
 
 public:
     explicit border_image();

@@ -117,12 +117,12 @@ public: /*properties*/
     // whether keyboard input is actually delivered to this item or to an
     // item inside this focus scope.
     property<bool> focus;
-    read_only_property<bool, item> active_focus{false};
+    readonly_property<bool, item> active_focus{false};
     property<bool> active_focus_on_tab{false};
     property<std::string> cursor{"default"};
-    read_only_property<rect, item> children_rect;
-    read_only_property<unit, item> children_width{0};
-    read_only_property<unit, item> children_height{0};
+    readonly_property<rect, item> children_rect;
+    readonly_property<unit, item> children_width{0};
+    readonly_property<unit, item> children_height{0};
     circle::anchors anchors;
     circle::item_layer layer;
 

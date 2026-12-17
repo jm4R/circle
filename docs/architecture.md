@@ -61,7 +61,7 @@ noncopyable and nonmovable; property movement is a separate dependency feature.
 
 ### Read-only property views
 
-Use `read_only_property<T, Owner>` for derived state owned by a single
+Use `readonly_property<T, Owner>` for derived state owned by a single
 class. The field stores the value and only `Owner` can call `set()`. When
 subclasses need to publish changes, expose a protected operation on the base
 class, such as `control::set_hovered()`.
