@@ -378,6 +378,17 @@ TEST_CASE("Text maximum_line_count limits the lines and implicit size")
     REQUIRE(*label->implicit_width == *sentence->implicit_width);
 }
 
+TEST_CASE("Line height rounds fractional metrics up and preserves whole pixels")
+{
+    SkFontMetrics metrics{};
+    metrics.fAscent = -11.5f;
+    metrics.fDescent = 2.5f;
+    REQUIRE(line_height_of(metrics) == 14);
+
+    metrics.fDescent = 2.75f;
+    REQUIRE(line_height_of(metrics) == 15);
+}
+
 TEST_CASE("Text lines are ascent plus descent rounded up to whole pixels")
 {
     circle::runtime host;
@@ -397,7 +408,6 @@ TEST_CASE("Text lines are ascent plus descent rounded up to whole pixels")
     SkFontMetrics metrics;
     font->getMetrics(&metrics);
     const float line = std::ceil(metrics.fDescent - metrics.fAscent);
-    REQUIRE(metrics.fDescent - metrics.fAscent < line);
 
     // QQuickText stacks QTextLine::height(), which rounds each line up.
     REQUIRE(*one->implicit_height == line);
@@ -417,7 +427,6 @@ TEST_CASE("Text edit lines are ascent plus descent rounded up to whole pixels")
     SkFontMetrics metrics;
     font->getMetrics(&metrics);
     const float line = std::ceil(metrics.fDescent - metrics.fAscent);
-    REQUIRE(metrics.fDescent - metrics.fAscent < line);
 
     // QQuickTextEdit stacks QTextLine::height() like Text: 1, 2 and 5 lines
     // of Noto Sans 14 px are 20, 40 and 100 px high.
@@ -448,7 +457,6 @@ TEST_CASE("Text input line is ascent plus descent rounded up to whole pixels")
     SkFontMetrics metrics;
     font->getMetrics(&metrics);
     const float line = std::ceil(metrics.fDescent - metrics.fAscent);
-    REQUIRE(metrics.fDescent - metrics.fAscent < line);
 
     // QQuickTextInput is one QTextLine high: Noto Sans 14 px gives 20 px.
     REQUIRE(*input->content_height == line);
@@ -466,7 +474,6 @@ TEST_CASE("Control label lines are ascent plus descent rounded up")
     SkFontMetrics metrics;
     font->getMetrics(&metrics);
     const float line = std::ceil(metrics.fDescent - metrics.fAscent);
-    REQUIRE(metrics.fDescent - metrics.fAscent < line);
 
     // A Qt Quick Controls label is a Text: three lines of Noto Sans 14 px
     // are 60 px, so a Fusion Button with them is 20 + 20 px taller.
