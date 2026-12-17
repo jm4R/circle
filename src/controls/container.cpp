@@ -121,7 +121,7 @@ void container::erase_entry(std::size_t position)
     auto removed = std::move(items_[position]);
     items_.erase(items_.begin() + removed_index);
     removed.destroyed.disconnect();
-    if (removed.content && removed.content->parent == this)
+    if (removed.content && removed.content->parent() == this)
     {
         detach_child(removed.content);
     }

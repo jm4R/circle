@@ -143,7 +143,7 @@ TEST_CASE("Text input rejects invalid edits and gates accepted")
 {
     runtime host_runtime;
     scene view{400, 100};
-    auto input = view.content_item->add<text_input>();
+    auto input = view.content_item()->add<text_input>();
     auto numbers = make_ptr<int_validator>();
     numbers->bottom = 1;
     numbers->top = 120;
@@ -193,7 +193,7 @@ TEST_CASE("Input masks place literals, blanks and case conversions")
 {
     runtime host_runtime;
     scene view{400, 100};
-    auto input = view.content_item->add<text_input>();
+    auto input = view.content_item()->add<text_input>();
     input->input_mask = ">AA-999;_";
     REQUIRE(input->text == "__-___");
     REQUIRE(*input->cursor_position == 0);
@@ -238,7 +238,7 @@ TEST_CASE("Optional mask positions and masks combine with validators")
 {
     runtime host_runtime;
     scene view{400, 100};
-    auto input = view.content_item->add<text_input>();
+    auto input = view.content_item()->add<text_input>();
     input->input_mask = "009";
     input->focus = true;
     type_text(view, "7");

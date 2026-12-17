@@ -29,7 +29,7 @@ TEST_CASE("stack view keeps a zero implicit size in a themed scene")
 {
     runtime host;
     scene view{200, 100};
-    auto stack = view.content_item->add<stack_view>();
+    auto stack = view.content_item()->add<stack_view>();
     stack->push<rectangle>()->implicit_height = 300;
 
     REQUIRE(stack->implicit_width == Approx(0));
@@ -53,7 +53,7 @@ TEST_CASE("stack view accepts an initially owned page")
     REQUIRE(view.depth == 1);
     REQUIRE_FALSE(view.empty);
     REQUIRE(*view.current_item == page_ref);
-    REQUIRE(page_ref->parent == &view);
+    REQUIRE(page_ref->parent() == &view);
     REQUIRE(page_ref->visible);
 }
 
@@ -71,7 +71,7 @@ TEST_CASE("stack view pushes owned pages and exposes only the top")
     REQUIRE(view.depth == 1);
     REQUIRE_FALSE(view.empty);
     REQUIRE(*view.current_item == first_ref);
-    REQUIRE(first_ref->parent == &view);
+    REQUIRE(first_ref->parent() == &view);
     REQUIRE(first_ref->visible);
     REQUIRE(first_ref->width == Approx(100));
     REQUIRE(first_ref->height == Approx(80));
@@ -103,7 +103,7 @@ TEST_CASE("stack view pop returns ownership and keeps the first page")
 
     REQUIRE(popped);
     REQUIRE(popped.get() == second_ref.get());
-    REQUIRE_FALSE(second_ref->parent);
+    REQUIRE_FALSE(second_ref->parent());
     REQUIRE(second_ref->visible);
     REQUIRE(view.depth == 1);
     REQUIRE(*view.current_item == first_ref);
@@ -198,7 +198,7 @@ TEST_CASE("stack view runs push, pop and replace transitions")
 {
     runtime host;
     scene view{200, 100};
-    auto stack = view.content_item->add<stack_view>();
+    auto stack = view.content_item()->add<stack_view>();
     stack->width = 200;
     stack->height = 100;
     auto slide_in = make_ptr<transition>();
@@ -225,11 +225,11 @@ TEST_CASE("stack view runs push, pop and replace transitions")
 
     auto popped = stack->pop();
     REQUIRE(popped.get() == second.get());
-    REQUIRE(popped->parent == stack.get());
+    REQUIRE(popped->parent() == stack.get());
     REQUIRE(*first->visible);
     REQUIRE(*stack->busy);
     host.advance(std::chrono::milliseconds{100});
-    REQUIRE_FALSE(popped->parent);
+    REQUIRE_FALSE(popped->parent());
     REQUIRE_FALSE(*stack->busy);
 
     auto third = make_ptr<rectangle>();
@@ -254,7 +254,7 @@ TEST_CASE("stack view stops resizing a page once it leaves the stack")
 {
     runtime host;
     scene view{200, 100};
-    auto stack = view.content_item->add<stack_view>();
+    auto stack = view.content_item()->add<stack_view>();
     stack->width = 200;
     stack->height = 100;
     auto exit = make_ptr<transition>();
@@ -296,7 +296,7 @@ TEST_CASE("stack view completes exit after a popped target is destroyed",
 {
     runtime host;
     scene view{200, 100};
-    auto stack = view.content_item->add<stack_view>();
+    auto stack = view.content_item()->add<stack_view>();
     stack->width = 200;
     stack->height = 100;
     auto exit = make_ptr<transition>();
@@ -308,7 +308,7 @@ TEST_CASE("stack view completes exit after a popped target is destroyed",
     auto popped = stack->pop();
     item_ptr target{popped};
     REQUIRE(stack->busy);
-    REQUIRE(target->parent == stack.get());
+    REQUIRE(target->parent() == stack.get());
     popped = nullptr;
     REQUIRE_FALSE(target);
 
@@ -323,7 +323,7 @@ TEST_CASE("StackView blocks new pointer input during transitions")
 {
     runtime host;
     scene view{380, 160};
-    auto stack = view.content_item->add<stack_view>();
+    auto stack = view.content_item()->add<stack_view>();
     stack->width = 380;
     stack->height = 160;
     auto enter = make_ptr<transition>();
@@ -385,7 +385,7 @@ TEST_CASE("stack view interrupts exit after a popped target is destroyed",
 {
     runtime host;
     scene view{200, 100};
-    auto stack = view.content_item->add<stack_view>();
+    auto stack = view.content_item()->add<stack_view>();
     stack->width = 200;
     stack->height = 100;
     auto exit = make_ptr<transition>();

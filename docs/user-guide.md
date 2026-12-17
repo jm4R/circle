@@ -67,8 +67,8 @@ int main()
     circle::application app;
     circle::window view{640, 480};
 
-    auto panel = view.content_item->add<circle::rectangle>();
-    panel->anchors.fill(view.content_item);
+    auto panel = view.content_item()->add<circle::rectangle>();
+    panel->anchors.fill(view.content_item());
     panel->color = 0x243040;
 
     auto caption = panel->add<circle::text>();
@@ -90,7 +90,7 @@ the application. Objects, properties and rendering are owner-thread operations.
 Do not mutate a scene from a worker thread.
 
 `application` supplies the event loop and timing services. `window` supplies a
-scene, normal `content_item`, and an `overlay` drawn above it. Most programs
+scene, normal `content_item()`, and an `overlay()` drawn above it. Most programs
 need only these two host objects. For CPU/offscreen output or a host-owned event
 loop, use the [external integration guide](external-framework-integration.md).
 
@@ -218,10 +218,44 @@ auto tracked = circle::tracking_ptr<circle::rectangle>{owned};
 owned = nullptr;                   // destroys and detaches it; tracked becomes null
 ```
 
-Reparenting an item owned by a tree transfers the owning tree slot.
-`children()` contains non-owning references. `insert()` is index-based;
-`insert_after(sibling, child)` is useful when order is defined relative to an
-existing child.
+Use `child->parent()` to read the visual parent. An unattached item has a
+null parent. To move a child, call `add(child)` on its new parent. Use
+`insert(child, index)` or `insert_after(sibling, child)` to choose its
+position. Reparenting transfers ownership if the old parent owned the child
+through `add<T>()`. An external owner keeps ownership.
+
+```cpp
+auto left = circle::make_ptr<circle::item>();
+auto right = circle::make_ptr<circle::item>();
+auto child = left->add<circle::rectangle>();
+child->width = BIND_EQ(child->parent()->width);
+
+right->add(child);
+child->width = BIND_EQ(child->parent()->width); // Follow the new parent.
+```
+
+A binding selects its dependencies when installed. Moving the child does
+not redirect a binding to the new parent's width. Reinstall it as shown
+above if it should follow the new parent.
+
+`children()` returns a const reference to the list of tracking pointers.
+You can modify a child through a valid pointer. During destruction the list
+can temporarily contain null entries. Use the tree operations above to
+change membership.
+
+The following getters return const references to handles. They allow access
+to the object without copying the handle or allowing callers to replace it.
+
+| Getter | Return type |
+| --- | --- |
+| `item::parent()`, `pointer_handler::parent()` | `const item_ptr&` |
+| `scene::content_item()`, `scene::overlay()` | `const ptr<scene_content_item>&` |
+| `group_box::content_item()`, `tool_bar::content_item()` | `const ptr<item>&` |
+
+Keep a reference only while the object exposing it is alive. Copy an
+`item_ptr` to keep tracking the original object independently. A dialog's
+`content_item` remains a writable property. In a declarative `CHILD` block,
+`parent` remains a local tracking pointer.
 
 `add<T>()` also owns non-visual `object` subclasses such as timers and pointer
 handlers. They are not visual children. Object-specific references such as an
@@ -234,7 +268,7 @@ All dimensions and coordinates use `unit` (float) in logical pixels. Device
 pixel ratio affects rasterization, not layout or input coordinates.
 Every `item` provides `x`, `y`, `width`, `height`, `implicit_width`,
 `implicit_height`, `visible`, `enabled`, `opacity`, `scale`, `rotation`,
-`transform_origin`, `focus`, read-only `active_focus`, `parent` and `anchors`.
+`transform_origin`, `focus`, read-only `active_focus`, `parent()` and `anchors`.
 
 Initially width/height follow implicit sizes. Explicit assignment replaces that
 fallback. Text and images publish natural dimensions; containers derive their
@@ -258,10 +292,10 @@ again.
 
 ```cpp
 caption->anchors.center_in(panel);
-panel->anchors.fill(view.content_item);
+panel->anchors.fill(view.content_item());
 panel->anchors.margins = 12;
 
-auto next = view.content_item->add<circle::rectangle>();
+auto next = view.content_item()->add<circle::rectangle>();
 next->anchors.set_left(panel, circle::anchors::right);
 next->anchors.left_margin = 8;
 ```
@@ -354,8 +388,8 @@ explicit row or column moves that position. An unset component of an explicit
 cell is 0, and a row or column beyond `rows`/`columns` is ignored.
 
 ```cpp
-auto layout = view.content_item->add<circle::row_layout>();
-layout->anchors.fill(view.content_item);
+auto layout = view.content_item()->add<circle::row_layout>();
+layout->anchors.fill(view.content_item());
 auto field = layout->add<circle::text_field>();
 field->layout().fill_width = true;
 field->layout().minimum_width = 120;
@@ -402,7 +436,7 @@ COMPONENT(circle::rectangle, message_panel)
 };
 ```
 
-Create it normally with `view.content_item->add<message_panel>()`. Imperative
+Create it normally with `view.content_item()->add<message_panel>()`. Imperative
 setup can freely follow declarative construction.
 
 | Macro | Meaning |
@@ -625,7 +659,7 @@ the whole input and treats a prefix of a possible match as intermediate.
 ```cpp
 #include <circle/validator.hpp>
 
-auto port = view.content_item->add<circle::int_validator>();
+auto port = view.content_item()->add<circle::int_validator>();
 port->bottom = 1;
 port->top = 65535;
 field->validator = port;
@@ -845,7 +879,7 @@ and adopted when the subtree enters a scene, unless that scope already has one.
 ```cpp
 #include <circle/focus_scope.hpp>
 
-auto toolbar = view.content_item->add<circle::focus_scope>();
+auto toolbar = view.content_item()->add<circle::focus_scope>();
 auto search = toolbar->add<circle::text_field>();
 search->focus = true;   // remembered inside toolbar, not yet active
 toolbar->focus = true;  // search now has active_focus
@@ -968,7 +1002,7 @@ keeps the group alive while the buttons reference it.
 ```cpp
 #include <circle/controls/button_group.hpp>
 
-auto choices = view.content_item->add<circle::button_group>();
+auto choices = view.content_item()->add<circle::button_group>();
 first->attached<circle::button_group_attached>().group = choices;
 choices->add_button(*second); // equivalent imperative form
 choices->clicked += [](circle::abstract_button& b) { /* ... */ };
@@ -989,7 +1023,7 @@ tallest tab (for example one with a multi-line title), which is also the bar's
 implicit height.
 
 ```cpp
-auto tabs = view.content_item->add<circle::tab_bar>();
+auto tabs = view.content_item()->add<circle::tab_bar>();
 tabs->add_tab("General");                 // owned tab_button
 auto custom = circle::make_ptr<circle::tab_button>();
 custom->text = "Advanced";
@@ -998,13 +1032,13 @@ tabs->current_index = 1;
 ```
 
 ToolBar is a Pane-like bar for window headers and footers. Like GroupBox, its
-children go into `content_item`, which fills the bar; a single child, usually
+children go into `content_item()`, which fills the bar; a single child, usually
 a `row_layout`, provides the implicit size. `position` is `header` by default.
 
 ```cpp
-auto bar = view.content_item->add<circle::tool_bar>();
-auto row = bar->content_item->add<circle::row_layout>();
-row->anchors.fill(circle::item::tracking_from(bar->content_item.get()));
+auto bar = view.content_item()->add<circle::tool_bar>();
+auto row = bar->content_item()->add<circle::row_layout>();
+row->anchors.fill(bar->content_item());
 auto open = row->add<circle::tool_button>();
 open->text = "Open";
 row->add<circle::tool_separator>();       // vertical by default
@@ -1016,7 +1050,7 @@ observed. Pressing an item (or Alt with its mnemonic) opens the menu below it;
 while one is open, hovering another item or Left/Right switches menus.
 
 ```cpp
-auto bar = view.content_item->add<circle::menu_bar>();
+auto bar = view.content_item()->add<circle::menu_bar>();
 auto file = bar->add_menu("&File");     // Alt+F opens it
 file->add_item("&Open")->triggered.connect([] { /* ... */ });
 bar->add_menu("&Help")->add_item("About");
@@ -1073,7 +1107,7 @@ coordinate. Set the other coordinate to offset the drawer along the edge.
 `open()` and `close()` animate it to 1 and 0, respectively.
 
 ```cpp
-auto cart = win.content_item->add<circle::drawer>();
+auto cart = win.content_item()->add<circle::drawer>();
 cart->edge = circle::drawer::right_edge;
 cart->width = 320;
 cart->height = BIND_EQ(win.height);
@@ -1114,7 +1148,7 @@ Use `add_menu()` or `insert_menu()` to add a submenu. The parent observes the
 submenu, so keep its owning pointer alive.
 
 ```cpp
-auto context = win.content_item->add<circle::menu>();
+auto context = win.content_item()->add<circle::menu>();
 auto sort = circle::make_ptr<circle::menu>();
 sort->title = "Sort by";
 sort->add_item("Name")->triggered += [&] { sort_by_name(); };
@@ -1469,7 +1503,7 @@ Optional qt_Size receives item width/height; optional qt_Opacity receives
 inherited presentation opacity. If absent, Circle applies opacity to output.
 
 ```cpp
-auto shader = view.content_item->add<circle::shader_effect>();
+auto shader = view.content_item()->add<circle::shader_effect>();
 shader->anchors.fill(panel);
 shader->fragment_shader = "effects/tint.sksl";
 shader->set_sampler("source", panel);

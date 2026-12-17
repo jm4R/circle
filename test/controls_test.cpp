@@ -139,8 +139,8 @@ TEST_CASE("Control observes reasons for focus entering and leaving")
 {
     runtime host_runtime;
     scene view{200, 100};
-    auto first = view.content_item->add<button>();
-    auto second = view.content_item->add<button>();
+    auto first = view.content_item()->add<button>();
+    auto second = view.content_item()->add<button>();
     first->force_active_focus(focus_reason::tab);
     REQUIRE(first->focus_reason == focus_reason::tab);
     second->force_active_focus(focus_reason::shortcut);
@@ -221,7 +221,7 @@ TEST_CASE("button supports keyboard activation")
     scene host{400, 300};
     auto owned_control = make_ptr<driven<button>>();
     auto& control = *owned_control;
-    host.content_item->add(owned_control);
+    host.content_item()->add(owned_control);
     control.focus = true;
     int clicks = 0;
     control.clicked += [&] { ++clicks; };
@@ -246,7 +246,7 @@ TEST_CASE("check box and switch toggle on activation")
 
     auto owned_toggle = make_ptr<driven<switch_control>>();
     auto& toggle = *owned_toggle;
-    host.content_item->add(owned_toggle);
+    host.content_item()->add(owned_toggle);
     toggle.focus = true;
     toggle.key(key_code::space);
     REQUIRE(toggle.checked);
@@ -418,7 +418,7 @@ TEST_CASE("button double click emits double_clicked instead of a second click")
 {
     runtime host_runtime;
     scene view{200, 100};
-    auto target = view.content_item->add<button>();
+    auto target = view.content_item()->add<button>();
     target->width = 100;
     target->height = 36;
     int clicks = 0;
@@ -479,11 +479,11 @@ TEST_CASE("indicator controls grow with a label font taller than the theme "
     auto palette = light_theme();
     palette.control_font_size = 28;
     view.theme = palette;
-    auto box = view.content_item->add<check_box>();
+    auto box = view.content_item()->add<check_box>();
     box->text = "Check";
-    auto radio = view.content_item->add<radio_button>();
+    auto radio = view.content_item()->add<radio_button>();
     radio->text = "Radio";
-    auto toggle = view.content_item->add<switch_control>();
+    auto toggle = view.content_item()->add<switch_control>();
     toggle->text = "Switch";
 
     // Qt: max(background, content + padding, indicator + padding).
@@ -535,7 +535,7 @@ TEST_CASE("auto-repeat buttons click repeatedly while held like Qt")
     stepper.width = 60;
     stepper.height = 30;
     stepper.auto_repeat = true;
-    host.content_item->add(owned);
+    host.content_item()->add(owned);
     int clicks = 0;
     int holds = 0;
     stepper.clicked += [&] { ++clicks; };
@@ -566,11 +566,11 @@ TEST_CASE("control labels align right-to-left text at the right like Qt")
     // text aligns right; the indicator stays at the left.
     runtime host_runtime;
     scene view{400, 360};
-    auto box = view.content_item->add<check_box>();
-    auto radio = view.content_item->add<radio_button>();
-    auto toggle = view.content_item->add<switch_control>();
-    auto group = view.content_item->add<group_box>();
-    auto combo = view.content_item->add<combo_box>();
+    auto box = view.content_item()->add<check_box>();
+    auto radio = view.content_item()->add<radio_button>();
+    auto toggle = view.content_item()->add<switch_control>();
+    auto group = view.content_item()->add<group_box>();
+    auto combo = view.content_item()->add<combo_box>();
     const std::vector<item*> controls{box.get(), radio.get(), toggle.get(),
                                       group.get(), combo.get()};
     for (std::size_t index = 0; index < controls.size(); ++index)

@@ -7,10 +7,10 @@
 
 namespace circle {
 
-group_box::group_box() : content_item{make_ptr<item>()}
+group_box::group_box() : content_item_{make_ptr<item>()}
 {
     cursor = "default";
-    add(item::tracking_from(content_item.get()));
+    add(item::tracking_from(content_item_.get()));
     title.value_changed().connect([this] {
         update_implicit_size();
         relayout();
@@ -18,7 +18,7 @@ group_box::group_box() : content_item{make_ptr<item>()}
     });
     width.value_changed().connect([this] { relayout(); });
     height.value_changed().connect([this] { relayout(); });
-    content_item->children_changed.connect([this] { observe_content(); });
+    content_item_->children_changed.connect([this] { observe_content(); });
     update_implicit_size();
     relayout();
 }
@@ -27,7 +27,7 @@ void group_box::observe_content()
 {
     content_width_changed_.disconnect();
     content_height_changed_.disconnect();
-    const auto& children = content_item->children();
+    const auto& children = content_item_->children();
     if (children.size() == 1 && children.front())
     {
         auto update = [this] { update_implicit_size(); };
@@ -60,7 +60,7 @@ void group_box::update_implicit_size()
     // Like a QML Pane, a single content child provides the content size.
     unit content_width{};
     unit content_height{};
-    const auto& children = content_item->children();
+    const auto& children = content_item_->children();
     if (children.size() == 1 && children.front())
     {
         content_width = *children.front()->implicit_width;
@@ -78,11 +78,11 @@ void group_box::relayout()
 {
     const auto palette = resolved_theme();
     const unit top = content_top();
-    content_item->x = palette.horizontal_padding;
-    content_item->y = top;
-    content_item->width =
+    content_item_->x = palette.horizontal_padding;
+    content_item_->y = top;
+    content_item_->width =
         std::max(unit{0}, *width - palette.horizontal_padding * 2);
-    content_item->height =
+    content_item_->height =
         std::max(unit{0}, *height - top - palette.horizontal_padding);
 }
 

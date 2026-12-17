@@ -92,8 +92,8 @@ classDiagram
     }
     class application
     class scene {
-        +content_item
-        +overlay
+        +content_item()
+        +overlay()
         +update_requested
         +render_if_needed(target)
         +send_*_event(event)

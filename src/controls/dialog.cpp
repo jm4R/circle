@@ -79,7 +79,7 @@ void dialog::observe_parts()
 
 void dialog::replace_part(item_ptr& previous, item_ptr next)
 {
-    if (previous && previous != next && previous->parent.get() == this)
+    if (previous && previous != next && previous->parent().get() == this)
     {
         detach_child(previous);
     }

@@ -89,7 +89,7 @@ void stack_layout::select_page()
         {
             return;
         }
-        if (page && page->parent == this)
+        if (page && page->parent() == this)
         {
             page->visible.set_current_value(page == selected_);
         }
@@ -143,7 +143,7 @@ void stack_layout::polish()
     }
     implicit_height = preferred.height;
     auto current = [&] {
-        return self && page && page == selected_ && page->parent == this;
+        return self && page && page == selected_ && page->parent() == this;
     };
     if (current())
     {

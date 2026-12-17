@@ -32,7 +32,8 @@ rect scene_bounds(const item& value)
 
 bool effectively_enabled(const item& value)
 {
-    for (const item* current = &value; current; current = current->parent.get())
+    for (const item* current = &value; current;
+         current = current->parent().get())
     {
         if (!current->enabled)
         {

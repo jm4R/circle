@@ -155,6 +155,11 @@ tracked objects with make_ptr; obtaining a tracking pointer from an unowned
 stack object is not a general supported lifetime mechanism.
 
 Item keeps non-owning visual children and separate owning storage.
+The private `parent_` tracking pointer is exposed through `parent()`.
+Only tree operations update the link and the child list. Public `children()`
+allows traversal through a const reference. Scene roots, ToolBar and GroupBox
+content use private owning handles exposed by const reference. Constness
+protects the handle while retaining mutable access to the pointed-to item.
 `add<T>()` owns created items in owning_items_; add(existing reference) attaches
 without taking ownership. Non-item `add<T>()` uses owning_objects_, constructing
 T(item&) when possible or T() otherwise. They do not appear in children().

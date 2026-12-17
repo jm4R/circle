@@ -37,7 +37,7 @@ public:
         }
         // The overlay has no visibility relationship to the opener's tree.
         for (auto* ancestor = static_cast<item*>(&owner_); ancestor;
-             ancestor = ancestor->parent.get())
+             ancestor = ancestor->parent().get())
         {
             if (!ancestor->visible)
             {

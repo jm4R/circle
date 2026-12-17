@@ -13,7 +13,7 @@ void unload_from_loader_callback(int mode)
     int fires = 0, loads = 0, clicks = 0;
     bool armed = false;
     tracking_ptr<loader> inner;
-    auto outer = view.content_item->add<loader>();
+    auto outer = view.content_item()->add<loader>();
     outer->width = 300;
     outer->height = 110;
     auto fire = [&, outer](int cause) mutable {
@@ -53,7 +53,7 @@ void unload_from_loader_callback(int mode)
         };
         child.loaded += [&] { ++loads; };
     });
-    auto heartbeat = view.content_item->add<button>();
+    auto heartbeat = view.content_item()->add<button>();
     heartbeat->x = 320;
     heartbeat->y = 150;
     heartbeat->width = 150;

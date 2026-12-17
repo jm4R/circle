@@ -423,7 +423,7 @@ TEST_CASE("Positioners animate populated, added and moved children")
 {
     runtime host;
     scene view{400, 100};
-    auto line = view.content_item->add<row>();
+    auto line = view.content_item()->add<row>();
     line->spacing = 10;
     auto fade_in = make_ptr<transition>();
     fade_in->animate(&item::opacity, 0, 1, 100);

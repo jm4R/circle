@@ -43,7 +43,7 @@ TEST_CASE("Drag recognition respects enabled direction and per-axis threshold",
     const auto& test = cases[index];
     runtime host;
     scene view{500, 500};
-    auto tile = view.content_item->add<rectangle>();
+    auto tile = view.content_item()->add<rectangle>();
     tile->x = tile->y = 90;
     tile->width = 90;
     tile->height = 70;

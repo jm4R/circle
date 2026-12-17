@@ -140,7 +140,7 @@ TEST_CASE("spin box widens its implicit width for long values like Qt")
     auto palette = light_theme();
     palette.control_font_size = 30;
     view.theme = palette;
-    auto value = view.content_item->add<spin_box>();
+    auto value = view.content_item()->add<spin_box>();
     value->to = 2000000000;
     const auto short_width = *value->implicit_width;
     REQUIRE(short_width == Approx(180));
@@ -165,7 +165,7 @@ TEMPLATE_TEST_CASE("spin box grows with an editor font taller than the "
     auto palette = light_theme();
     palette.control_font_size = 30;
     view.theme = palette;
-    auto value = view.content_item->add<TestType>();
+    auto value = view.content_item()->add<TestType>();
     const auto editor = value->editor();
 
     // Qt: max(background, content + padding, indicators).
@@ -182,7 +182,7 @@ TEMPLATE_TEST_CASE("spin box centers its value without editor padding like Qt",
 {
     runtime host_runtime;
     scene view{300, 100};
-    auto value = view.content_item->add<TestType>();
+    auto value = view.content_item()->add<TestType>();
     value->width = 110;
     value->value = 10;
     const auto editor = value->editor();
@@ -242,7 +242,7 @@ TEMPLATE_TEST_CASE(
 {
     runtime host_runtime;
     scene view{300, 100};
-    auto value = view.content_item->add<TestType>();
+    auto value = view.content_item()->add<TestType>();
     value->wheel_enabled = true;
     value->width = 180;
     value->from = 0;
@@ -319,7 +319,7 @@ TEST_CASE("spin box ignores the wheel unless wheel_enabled like Qt")
 {
     runtime host_runtime;
     scene view{300, 100};
-    auto value = view.content_item->add<spin_box>();
+    auto value = view.content_item()->add<spin_box>();
     value->width = 180;
     value->value = 5;
     event wheel{};
@@ -335,7 +335,7 @@ TEST_CASE("holding a spin box indicator repeats like Qt")
 {
     runtime host_runtime;
     scene view{300, 100};
-    auto value = view.content_item->add<spin_box>();
+    auto value = view.content_item()->add<spin_box>();
     value->width = 180;
     value->to = 100;
     int modified = 0;
@@ -374,13 +374,13 @@ TEST_CASE("editable spin box validates and commits typed text like Qt")
 {
     runtime host_runtime;
     scene view{300, 100};
-    auto value = view.content_item->add<spin_box>();
+    auto value = view.content_item()->add<spin_box>();
     value->width = 180;
     value->from = -20;
     value->to = 100;
     value->value = 5;
     value->editable = true;
-    auto other = view.content_item->add<item>();
+    auto other = view.content_item()->add<item>();
     int modified = 0;
     value->value_modified += [&] { ++modified; };
     auto editor = value->editor();
@@ -425,7 +425,7 @@ TEMPLATE_TEST_CASE("spin box keeps a value binding when it clamps or steps",
     runtime host_runtime;
     scene view{300, 100};
     property<int> source{80};
-    auto value = view.content_item->add<TestType>();
+    auto value = view.content_item()->add<TestType>();
     value->width = 180;
     value->from = 0;
     value->to = 50;

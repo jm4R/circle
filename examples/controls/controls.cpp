@@ -19,13 +19,13 @@ ptr<item> make_stack_page(std::string title, std::uint32_t background)
 {
     auto page = make_ptr<item>();
     auto panel = page->add<rectangle>();
-    panel->anchors.fill(panel->parent);
+    panel->anchors.fill(panel->parent());
     panel->color = argb(background);
     panel->radius = 8;
     auto caption = page->add<label>();
     caption->value = std::move(title);
     caption->font.pixel_size = 22;
-    caption->anchors.center_in(caption->parent);
+    caption->anchors.center_in(caption->parent());
     return page;
 }
 
@@ -103,8 +103,8 @@ COMPONENT(column_layout, buttons_page)
                 obj.title = "CheckBox and RadioButton";
                 fill_layout(obj);
                 obj.layout().horizontal_stretch_factor = 1;
-                auto content = obj.content_item->add<column>();
-                content->anchors.fill(content->parent);
+                auto content = obj.content_item()->add<column>();
+                content->anchors.fill(content->parent());
                 content->spacing = 12;
                 auto checked = content->add<check_box>();
                 checked->text = "Checked option";
@@ -125,8 +125,8 @@ COMPONENT(column_layout, buttons_page)
                 obj.title = "Switch";
                 fill_layout(obj);
                 obj.layout().horizontal_stretch_factor = 1;
-                auto content = obj.content_item->add<column>();
-                content->anchors.fill(content->parent);
+                auto content = obj.content_item()->add<column>();
+                content->anchors.fill(content->parent());
                 content->spacing = 14;
                 auto off = content->add<switch_control>();
                 off->text = "Off";
@@ -652,8 +652,8 @@ COMPONENT(column_layout, events_page)
         {
             obj.title = "Window features";
             fill_layout(obj);
-            auto content = obj.content_item->add<column>();
-            content->anchors.fill(content->parent);
+            auto content = obj.content_item()->add<column>();
+            content->anchors.fill(content->parent());
             content->spacing = 12;
             auto shortcut_note = content->add<label>();
             shortcut_note->value =
@@ -1078,9 +1078,9 @@ int main()
 {
     application application;
     circle::window main_window{980, 720};
-    auto view = main_window.content_item->add<gallery>();
-    view->anchors.fill(view->parent);
-    view->navigation->sample_dialog->anchors.center_in(main_window.overlay);
+    auto view = main_window.content_item()->add<gallery>();
+    view->anchors.fill(view->parent());
+    view->navigation->sample_dialog->anchors.center_in(main_window.overlay());
 
     auto apply_theme = [&] {
         auto selected = *view->dark_theme ? dark_theme() : light_theme();

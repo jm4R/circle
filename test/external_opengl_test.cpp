@@ -418,7 +418,7 @@ TEST_CASE("External OpenGL renders to a borrowed nonzero framebuffer",
 
     external_opengl_target target{device, first.descriptor(2.0f)};
     scene view{app, 64, 48};
-    auto box = view.content_item->add<rectangle>();
+    auto box = view.content_item()->add<rectangle>();
     box->x = 8;
     box->y = 6;
     box->width = 32;
@@ -484,7 +484,7 @@ TEST_CASE("Destroying an external OpenGL device invalidates retained targets",
     gl_host host;
     gl_attachment attachment{host, 64, 48};
     scene view{app, 64, 48};
-    auto box = view.content_item->add<rectangle>();
+    auto box = view.content_item()->add<rectangle>();
     box->width = 32;
     box->height = 24;
     box->layer.enabled = true;

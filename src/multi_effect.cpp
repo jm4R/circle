@@ -209,7 +209,7 @@ void multi_effect::draw(gfx::context ctx)
         has_proxy_source.set(false);
         return;
     }
-    for (item* ancestor = this; ancestor; ancestor = ancestor->parent.get())
+    for (item* ancestor = this; ancestor; ancestor = ancestor->parent().get())
     {
         if (ancestor == input.get())
         {

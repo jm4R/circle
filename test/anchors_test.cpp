@@ -144,7 +144,7 @@ TEST_CASE("anchors")
 
     SECTION("calculate x: as child")
     {
-        it->parent = it50;
+        it50->add(it);
 
         SECTION("no horizontal")
         {
@@ -445,7 +445,7 @@ TEST_CASE("anchors")
 
     SECTION("calculate y: as child")
     {
-        it->parent = it50;
+        it50->add(it);
 
         SECTION("no vertical")
         {
@@ -631,7 +631,7 @@ TEST_CASE("anchors")
     SECTION("propagation: child height tracks parent external height change")
     {
         auto it2 = make_ptr<item>();
-        it2->parent = it;
+        it->add(it2);
 
         it->anchors.set_top(it50, anchors::bottom);
         it->height = 100;
@@ -650,7 +650,7 @@ TEST_CASE("anchors")
     SECTION("propagation: child width tracks parent external width change")
     {
         auto it2 = make_ptr<item>();
-        it2->parent = it;
+        it->add(it2);
 
         it->anchors.set_left(it50, anchors::right);
         it->width = 100;
@@ -739,11 +739,11 @@ TEST_CASE("Anchors give an item a negative size when its margins overlap")
     panel->width = 30;
     panel->height = 20;
     auto inset = make_ptr<item>();
-    inset->parent = panel;
+    panel->add(inset);
     inset->anchors.fill(panel);
     inset->anchors.margins = 24;
     auto below = make_ptr<item>();
-    below->parent = panel;
+    panel->add(below);
     below->anchors.set_left(inset, anchors::left);
     below->anchors.set_right(inset, anchors::right);
     below->anchors.set_top(inset, anchors::bottom);
@@ -772,27 +772,27 @@ TEST_CASE("Anchors put center lines at whole pixel offsets")
     panel->width = 101;
     panel->height = 51;
     auto whole = make_ptr<item>();
-    whole->parent = panel;
+    panel->add(whole);
     whole->width = 40;
     whole->height = 20;
     whole->anchors.center_in(panel);
     auto fractional = make_ptr<item>();
-    fractional->parent = panel;
+    panel->add(fractional);
     fractional->width = 20.5f;
     fractional->height = 9.5f;
     fractional->anchors.center_in(panel);
     auto sibling = make_ptr<item>();
-    sibling->parent = panel;
+    panel->add(sibling);
     sibling->x = 3;
     sibling->y = 2;
     sibling->width = 101;
     sibling->height = 7;
     auto beside = make_ptr<item>();
-    beside->parent = panel;
+    panel->add(beside);
     beside->anchors.set_left(sibling, anchors::horizontal_center);
     beside->anchors.set_top(sibling, anchors::vertical_center);
     auto negative = make_ptr<item>();
-    negative->parent = panel;
+    panel->add(negative);
     negative->width = -5;
     negative->anchors.set_horizontal_center(panel, anchors::horizontal_center);
 
@@ -815,28 +815,28 @@ TEST_CASE("An edge and a center anchor stretch an item to twice their distance")
     panel->width = 101;
     panel->height = 51;
     auto sibling = make_ptr<item>();
-    sibling->parent = panel;
+    panel->add(sibling);
     sibling->x = 3;
     sibling->y = 2;
     sibling->width = 101;
     sibling->height = 7;
     auto from_left = make_ptr<item>();
-    from_left->parent = panel;
+    panel->add(from_left);
     from_left->anchors.left_margin = 2;
     from_left->anchors.set_left(panel, anchors::left);
     from_left->anchors.set_horizontal_center(panel, anchors::horizontal_center);
     auto from_right = make_ptr<item>();
-    from_right->parent = panel;
+    panel->add(from_right);
     from_right->anchors.right_margin = 3;
     from_right->anchors.set_right(panel, anchors::right);
     from_right->anchors.set_horizontal_center(panel,
                                               anchors::horizontal_center);
     auto from_top = make_ptr<item>();
-    from_top->parent = panel;
+    panel->add(from_top);
     from_top->anchors.set_top(sibling, anchors::top);
     from_top->anchors.set_vertical_center(sibling, anchors::vertical_center);
     auto from_bottom = make_ptr<item>();
-    from_bottom->parent = panel;
+    panel->add(from_bottom);
     from_bottom->anchors.set_bottom(panel, anchors::bottom);
     from_bottom->anchors.set_vertical_center(panel, anchors::vertical_center);
 
@@ -861,17 +861,17 @@ TEST_CASE("align_when_centered off keeps the exact half size")
     panel->width = 101;
     panel->height = 51;
     auto centered = make_ptr<item>();
-    centered->parent = panel;
+    panel->add(centered);
     centered->width = 7;
     centered->height = 3;
     centered->anchors.align_when_centered = false;
     centered->anchors.center_in(panel);
     auto sibling = make_ptr<item>();
-    sibling->parent = panel;
+    panel->add(sibling);
     sibling->x = 3;
     sibling->width = 101;
     auto beside = make_ptr<item>();
-    beside->parent = panel;
+    panel->add(beside);
     beside->anchors.set_left(sibling, anchors::horizontal_center);
 
     REQUIRE(*centered->x == 47.5f);

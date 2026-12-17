@@ -453,11 +453,11 @@ anchors::target_relation anchors::classify_target(const item_ptr& it) const
     {
         return target_relation::invalid;
     }
-    if (item_->parent == it)
+    if (item_->parent() == it)
     {
         return target_relation::parent;
     }
-    if (item_->parent == it->parent)
+    if (item_->parent() == it->parent())
     {
         return target_relation::sibling;
     }

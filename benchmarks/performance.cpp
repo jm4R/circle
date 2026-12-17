@@ -188,13 +188,13 @@ void effects(runtime& host)
 {
     scene view{host, 256, 256};
     raster_target target{256, 256};
-    auto source = view.content_item->add<rectangle>();
+    auto source = view.content_item()->add<rectangle>();
     source->x = 64;
     source->y = 64;
     source->width = 128;
     source->height = 128;
     source->layer.enabled = true;
-    auto effect = view.content_item->add<multi_effect>();
+    auto effect = view.content_item()->add<multi_effect>();
     effect->source = source;
     effect->x = 64;
     effect->y = 64;

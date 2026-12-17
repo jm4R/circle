@@ -21,16 +21,16 @@ scroll_area::scroll_area()
 
     // vertical scroll bar
     v_bar_->orientation = scroll_bar::vertical;
-    v_bar_->anchors.set_top(v_bar_->parent, anchors::top);
-    v_bar_->anchors.set_bottom(v_bar_->parent, anchors::bottom);
-    v_bar_->anchors.set_right(v_bar_->parent, anchors::right);
+    v_bar_->anchors.set_top(v_bar_->parent(), anchors::top);
+    v_bar_->anchors.set_bottom(v_bar_->parent(), anchors::bottom);
+    v_bar_->anchors.set_right(v_bar_->parent(), anchors::right);
     v_bar_->z = 10;
 
     // horizontal scroll bar
     h_bar_->orientation = scroll_bar::horizontal;
-    h_bar_->anchors.set_left(h_bar_->parent, anchors::left);
-    h_bar_->anchors.set_right(h_bar_->parent, anchors::right);
-    h_bar_->anchors.set_bottom(h_bar_->parent, anchors::bottom);
+    h_bar_->anchors.set_left(h_bar_->parent(), anchors::left);
+    h_bar_->anchors.set_right(h_bar_->parent(), anchors::right);
+    h_bar_->anchors.set_bottom(h_bar_->parent(), anchors::bottom);
     h_bar_->z = 10;
 
     // Like ScrollView, the content size defaults to a binding to the content

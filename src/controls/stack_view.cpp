@@ -109,7 +109,7 @@ void stack_view::transition_finished(const circle::item* page)
         const bool current = entry.page.get() == current_item->get();
         if (entry.removed)
         {
-            if (entry.page->parent == this)
+            if (entry.page->parent() == this)
             {
                 release_page(entry.page);
             }

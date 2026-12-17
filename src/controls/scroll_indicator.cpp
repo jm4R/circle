@@ -53,7 +53,7 @@ void scroll_indicator_attached::attach(tracking_ptr<scroll_indicator>& previous,
         previous->size.detach();
         previous->position.detach();
         previous->active = false;
-        if (previous->parent == owner_)
+        if (previous->parent() == owner_)
         {
             previous->x.detach();
             previous->y.detach();
@@ -69,7 +69,7 @@ void scroll_indicator_attached::attach(tracking_ptr<scroll_indicator>& previous,
     auto& content = *owner_;
     next->orientation = horizontal ? scroll_indicator::orientation_t::horizontal
                                    : scroll_indicator::orientation_t::vertical;
-    if (!next->parent)
+    if (!next->parent())
     {
         content.add(item::tracking_from(next.get()));
     }
@@ -81,7 +81,7 @@ void scroll_indicator_attached::attach(tracking_ptr<scroll_indicator>& previous,
         next->position =
             BIND((content.content_x, offset), (content.content_width, extent),
                  extent > 0 ? offset / extent : 0.f);
-        if (next->parent == owner_)
+        if (next->parent() == owner_)
         {
             next->width = BIND_EQ(content.width);
             next->x = BIND_EQ(content.content_x);
@@ -98,7 +98,7 @@ void scroll_indicator_attached::attach(tracking_ptr<scroll_indicator>& previous,
         next->position =
             BIND((content.content_y, offset), (content.content_height, extent),
                  extent > 0 ? offset / extent : 0.f);
-        if (next->parent == owner_)
+        if (next->parent() == owner_)
         {
             next->height = BIND_EQ(content.height);
             next->y = BIND_EQ(content.content_y);

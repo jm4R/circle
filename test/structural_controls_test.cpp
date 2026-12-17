@@ -25,16 +25,16 @@ TEST_CASE("group box exposes a laid out content item")
     value.height = 180;
     value.title = "Preferences";
 
-    REQUIRE(value.content_item);
-    REQUIRE(value.content_item->x > 0);
-    REQUIRE(value.content_item->y > 0);
-    REQUIRE(value.content_item->width < value.width);
-    REQUIRE(value.content_item->height < value.height);
+    REQUIRE(value.content_item());
+    REQUIRE(value.content_item()->x > 0);
+    REQUIRE(value.content_item()->y > 0);
+    REQUIRE(value.content_item()->width < value.width);
+    REQUIRE(value.content_item()->height < value.height);
     REQUIRE_FALSE(value.is_mouse_target());
 
     auto child = make_ptr<item>();
-    value.content_item->add(child);
-    REQUIRE(child->parent == value.content_item.get());
+    value.content_item()->add(child);
+    REQUIRE(child->parent() == value.content_item().get());
 }
 #include <circle/controls/tool_tip.hpp>
 #include <circle/runtime.hpp>
@@ -44,16 +44,16 @@ TEST_CASE("Attached ToolTip shares one popup per scene and observes timing")
 {
     circle::runtime host_runtime;
     circle::scene view{200, 100};
-    auto first = view.content_item->add<circle::item>();
+    auto first = view.content_item()->add<circle::item>();
     auto animated_child = first->add<circle::item>();
-    auto second = view.content_item->add<circle::item>();
+    auto second = view.content_item()->add<circle::item>();
     auto& tip = first->attached<circle::tool_tip_attached>();
     tip.text = "First";
     tip.delay = 50;
     tip.timeout = 100;
     tip.visible = true;
     circle::tool_tip* shared = nullptr;
-    for (auto child : view.overlay->children())
+    for (auto child : view.overlay()->children())
     {
         if (auto found = dynamic_cast<circle::tool_tip*>(child.get()))
         {
@@ -86,7 +86,7 @@ TEST_CASE("Attached ToolTip is centered above its owner and flips below")
     circle::scene view{300, 200};
     auto shown_tip = [&](circle::item& owner) -> circle::tool_tip& {
         owner.attached<circle::tool_tip_attached>().show("Save (Ctrl+S)");
-        for (auto child : view.overlay->children())
+        for (auto child : view.overlay()->children())
         {
             if (auto found = dynamic_cast<circle::tool_tip*>(child.get()))
             {
@@ -97,7 +97,7 @@ TEST_CASE("Attached ToolTip is centered above its owner and flips below")
         throw;
     };
     auto place = [&](float x, float y) {
-        auto owner = view.content_item->add<circle::item>();
+        auto owner = view.content_item()->add<circle::item>();
         owner->x = x;
         owner->y = y;
         owner->width = 80;
@@ -126,7 +126,7 @@ TEST_CASE("group box takes its implicit size from a single content child")
     group_box value;
     value.title = "Box";
     const auto padding = light_theme().horizontal_padding;
-    auto content = item::tracking_from(value.content_item.get())->add<item>();
+    auto content = item::tracking_from(value.content_item().get())->add<item>();
     content->implicit_width = 300;
     content->implicit_height = 200;
     REQUIRE(*value.implicit_width == Approx(300 + 2 * padding));
@@ -137,7 +137,7 @@ TEST_CASE("group box width follows narrow content and title without a floor")
 {
     group_box value;
     const auto padding = light_theme().horizontal_padding;
-    auto content = item::tracking_from(value.content_item.get())->add<item>();
+    auto content = item::tracking_from(value.content_item().get())->add<item>();
     content->implicit_width = 10;
     REQUIRE(*value.implicit_width == Approx(10 + 2 * padding));
 
@@ -153,7 +153,7 @@ TEST_CASE("group box height follows short content without a fixed floor")
     const auto palette = light_theme();
     const auto title_height =
         palette.small_control_height + palette.item_spacing / 2;
-    auto content = item::tracking_from(value.content_item.get())->add<item>();
+    auto content = item::tracking_from(value.content_item().get())->add<item>();
     content->implicit_height = 30;
     REQUIRE(*value.implicit_height ==
             Approx(title_height + 30 + palette.horizontal_padding));
@@ -169,19 +169,20 @@ TEST_CASE("group box content starts below a title taller than the theme "
     runtime host_runtime;
     scene view{400, 300};
     auto palette = light_theme();
-    auto value = view.content_item->add<group_box>();
+    auto value = view.content_item()->add<group_box>();
     value->title = "Box";
-    auto content = item::tracking_from(value->content_item.get())->add<item>();
+    auto content =
+        item::tracking_from(value->content_item().get())->add<item>();
     content->implicit_height = 30;
     const auto one_line = *value->implicit_height;
-    REQUIRE(*value->content_item->y ==
+    REQUIRE(*value->content_item()->y ==
             Approx(palette.small_control_height + palette.item_spacing / 2));
 
     // Qt: topPadding = padding + label height + spacing.
     value->title = "Box\nsecond line";
     const auto two_lines = *value->implicit_height;
     REQUIRE(two_lines > one_line + 10);
-    REQUIRE(*value->content_item->y ==
+    REQUIRE(*value->content_item()->y ==
             Approx(one_line - 30 - palette.horizontal_padding +
                    (two_lines - one_line)));
 
@@ -198,7 +199,7 @@ TEST_CASE("group box content starts below a title taller than the theme "
 namespace {
 tool_tip* shared_tip(scene& view)
 {
-    for (auto child : view.overlay->children())
+    for (auto child : view.overlay()->children())
     {
         if (auto found = dynamic_cast<tool_tip*>(child.get()))
         {
@@ -213,7 +214,7 @@ TEST_CASE("ToolTip show respects delay and preserves configured timeout")
 {
     runtime host_runtime;
     scene view{400, 200};
-    auto tip = view.content_item->add<tool_tip>();
+    auto tip = view.content_item()->add<tool_tip>();
     tip->delay = 50;
     tip->timeout = 100;
     tip->show("Delayed");
@@ -240,7 +241,7 @@ TEST_CASE("ToolTip timeout changes update an open deadline")
 {
     runtime host_runtime;
     scene view{400, 200};
-    auto tip = view.content_item->add<tool_tip>();
+    auto tip = view.content_item()->add<tool_tip>();
     tip->show("Deadline", 100);
     host_runtime.advance(std::chrono::milliseconds{50});
     SECTION("Negative timeout cancels the deadline")
@@ -269,7 +270,7 @@ TEST_CASE("Attached ToolTip text and delay changes preserve an open deadline")
 {
     runtime host_runtime;
     scene view{400, 200};
-    auto owner = view.content_item->add<item>();
+    auto owner = view.content_item()->add<item>();
     owner->x = 150;
     owner->y = 100;
     owner->width = 100;
@@ -301,7 +302,7 @@ TEST_CASE("Attached ToolTip show uses transient text and timeout overrides")
 {
     runtime host_runtime;
     scene view{400, 200};
-    auto owner = view.content_item->add<item>();
+    auto owner = view.content_item()->add<item>();
     auto& attached = owner->attached<tool_tip_attached>();
     attached.text = "Configured";
     attached.timeout = 100;
@@ -330,7 +331,7 @@ TEST_CASE(
 {
     runtime host_runtime;
     scene view{400, 200};
-    auto owner = view.content_item->add<item>();
+    auto owner = view.content_item()->add<item>();
     auto& attached = owner->attached<tool_tip_attached>();
     property<bool> requested{false};
     attached.text = "Bound";
@@ -365,7 +366,7 @@ TEST_CASE("ToolTip timeout starts after its enter transition finishes")
 {
     runtime host_runtime;
     scene view{400, 200};
-    auto tip = view.content_item->add<tool_tip>();
+    auto tip = view.content_item()->add<tool_tip>();
     auto enter = make_ptr<transition>();
     enter->animate(&item::opacity, 0, 1, 100);
     tip->enter = enter;
@@ -387,7 +388,7 @@ TEST_CASE("Attached ToolTip stays visible until its exit transition finishes")
 {
     runtime host_runtime;
     scene view{400, 200};
-    auto owner = view.content_item->add<item>();
+    auto owner = view.content_item()->add<item>();
     auto& attached = owner->attached<tool_tip_attached>();
     attached.show("Leaving");
     auto* tip = shared_tip(view);
@@ -408,8 +409,8 @@ TEST_CASE("Attached ToolTip transfers an open hint without a new delay")
     using namespace std::chrono_literals;
     runtime host_runtime;
     scene view{400, 200};
-    auto first = view.content_item->add<item>();
-    auto second = view.content_item->add<item>();
+    auto first = view.content_item()->add<item>();
+    auto second = view.content_item()->add<item>();
     auto& previous = first->attached<tool_tip_attached>();
     auto& next = second->attached<tool_tip_attached>();
     previous.text = "Rose";
@@ -453,8 +454,8 @@ TEST_CASE("Attached ToolTip switches owners during its exit transition")
 {
     runtime host_runtime;
     scene view{400, 200};
-    auto first = view.content_item->add<item>();
-    auto second = view.content_item->add<item>();
+    auto first = view.content_item()->add<item>();
+    auto second = view.content_item()->add<item>();
     auto& previous = first->attached<tool_tip_attached>();
     auto& next = second->attached<tool_tip_attached>();
     previous.show("Previous");
@@ -480,7 +481,7 @@ TEST_CASE("ToolTip grows with the lines of its text")
     // and every line of its height, plus the padding.
     circle::runtime host_runtime;
     circle::scene view{800, 600};
-    auto tip = view.content_item->add<circle::tool_tip>();
+    auto tip = view.content_item()->add<circle::tool_tip>();
     tip->text = "B paints with the foreground color";
     const auto widest_line = *tip->implicit_width;
     const auto one_line = *tip->implicit_height;

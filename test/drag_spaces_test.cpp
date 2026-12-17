@@ -39,7 +39,7 @@ TEST_CASE("Drag centroid follows a transformed target after movement",
 {
     runtime host;
     scene view{1000, 800};
-    auto target = tile(*view.content_item);
+    auto target = tile(*view.content_item());
     const bool rotate = GENERATE(false, true);
     target->scale = rotate ? .8f : 1.5f;
     target->rotation = rotate ? 30.f : 0.f;
@@ -60,7 +60,7 @@ TEST_CASE("Drag translations use scene units with a transformed ancestor",
 {
     runtime host;
     scene view{1000, 800};
-    auto parent = view.content_item->add<item>();
+    auto parent = view.content_item()->add<item>();
     parent->x = 24;
     parent->y = 180;
     parent->width = 290;
@@ -87,7 +87,7 @@ TEST_CASE(
 {
     runtime host;
     scene view{1000, 800};
-    auto target = tile(*view.content_item);
+    auto target = tile(*view.content_item());
     target->scale = 1.3f;
     target->rotation = -25;
     auto drag = target->add<drag_handler>();

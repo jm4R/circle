@@ -19,15 +19,15 @@ int main()
     {
         circle::runtime host;
         circle::scene view{host, 128, 128};
-        auto field = view.content_item->add<circle::text_field>();
+        auto field = view.content_item()->add<circle::text_field>();
         field->text = "Shared library";
-        auto area = view.content_item->add<circle::text_area>();
+        auto area = view.content_item()->add<circle::text_area>();
         area->text = "Public headers";
-        auto button = view.content_item->add<circle::button>();
+        auto button = view.content_item()->add<circle::button>();
         button->text = "Button";
-        auto number = view.content_item->add<circle::double_spin_box>();
+        auto number = view.content_item()->add<circle::double_spin_box>();
         number->value = 2.5;
-        auto dialog = view.content_item->add<circle::dialog>();
+        auto dialog = view.content_item()->add<circle::dialog>();
         dialog->standard_buttons = circle::dialog::ok | circle::dialog::cancel;
         circle::shape_path path{0, 0};
         path.add(circle::path_line{10, 10});

@@ -21,7 +21,7 @@ struct drag_target
     tracking_ptr<drag_handler> handler;
     explicit drag_target(scene& view)
     {
-        tile = view.content_item->add<rectangle>();
+        tile = view.content_item()->add<rectangle>();
         tile->x = 80;
         tile->y = 60;
         tile->width = 100;

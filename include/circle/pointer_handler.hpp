@@ -67,7 +67,6 @@ private:
     item_ptr parent_;
 
 public: /*properties*/
-    const item_ptr& parent{parent_};
     property<item_ptr> target;
     property<int> drag_threshold{10};
     property<bool> enabled{true};
@@ -85,6 +84,8 @@ public: /*signals*/
 public:
     explicit pointer_handler(item& parent_item);
     ~pointer_handler() override;
+
+    const item_ptr& parent() const noexcept { return parent_; }
 
 protected:
     enum class event_result

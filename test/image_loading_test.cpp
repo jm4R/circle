@@ -172,7 +172,7 @@ TEST_CASE("PreserveAspectCrop images crop to their bounds without clip")
     runtime host;
     temporary_png file{20, 10};
     scene view{30, 10};
-    auto picture = view.content_item->add<image>();
+    auto picture = view.content_item()->add<image>();
     picture->x = 10;
     picture->width = 10;
     picture->height = 10;

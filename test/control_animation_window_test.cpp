@@ -58,10 +58,12 @@ TEST_CASE("Control selection and TabBar indicator animation checks")
     application.install_animation_driver(std::move(driver));
     window window{320, 180};
 
-    auto toggle = window.content_item->add<inspectable_selection<switch_control>>();
-    auto check = window.content_item->add<inspectable_selection<check_box>>();
-    auto radio = window.content_item->add<inspectable_selection<radio_button>>();
-    auto tabs = window.content_item->add<inspectable_tab_bar>();
+    auto toggle =
+        window.content_item()->add<inspectable_selection<switch_control>>();
+    auto check = window.content_item()->add<inspectable_selection<check_box>>();
+    auto radio =
+        window.content_item()->add<inspectable_selection<radio_button>>();
+    auto tabs = window.content_item()->add<inspectable_tab_bar>();
     auto first_tab = tabs->add_tab("One");
     auto second_tab = tabs->add_tab("A much longer tab");
     const unit first_indicator_x = tabs->indicator_x();

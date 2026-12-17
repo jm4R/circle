@@ -129,7 +129,8 @@ void conical_gradient::draw(gfx::context ctx)
 
     if (item_ptr mask_item = *source)
     {
-        for (item* ancestor = this; ancestor; ancestor = ancestor->parent.get())
+        for (item* ancestor = this; ancestor;
+             ancestor = ancestor->parent().get())
         {
             if (ancestor == mask_item.get())
             {

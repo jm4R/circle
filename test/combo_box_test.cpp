@@ -157,7 +157,7 @@ TEST_CASE("combo box keyboard navigation activates selections")
     auto owned_combo = make_ptr<driven_combo_box>();
     auto& combo = *owned_combo;
     combo.model = std::vector<std::string>{"One", "Two", "Three"};
-    host.content_item->add(owned_combo);
+    host.content_item()->add(owned_combo);
     combo.focus = true;
     int activated = -1;
     combo.activated += [&](int index) { activated = index; };
@@ -191,7 +191,7 @@ TEST_CASE(
     auto owned_combo = make_ptr<driven_combo_box>();
     auto& combo = *owned_combo;
     combo.model = std::vector<std::string>{"One", "Two", "Three"};
-    host.content_item->add(owned_combo);
+    host.content_item()->add(owned_combo);
     combo.focus = true;
     property<int> index_source{0};
     property<bool> open_source{false};
@@ -222,7 +222,7 @@ TEST_CASE("combo box escape dismisses its popup")
     auto owned_combo = make_ptr<driven_combo_box>();
     auto& combo = *owned_combo;
     combo.model = std::vector<std::string>{"One"};
-    host.content_item->add(owned_combo);
+    host.content_item()->add(owned_combo);
     combo.focus = true;
     combo.key(key_code::space);
     REQUIRE(combo.popup_open);
@@ -237,7 +237,7 @@ TEST_CASE("combo box arrow keys stop at the ends without activating")
     auto owned_combo = make_ptr<driven_combo_box>();
     auto& combo = *owned_combo;
     combo.model = std::vector<std::string>{"One", "Two"};
-    host.content_item->add(owned_combo);
+    host.content_item()->add(owned_combo);
     combo.focus = true;
     int activations = 0;
     combo.activated += [&](int) { ++activations; };
@@ -259,7 +259,7 @@ TEST_CASE("combo box jumps with Home, End and first letters like Qt")
     auto& combo = *owned_combo;
     combo.model = std::vector<std::string>{"Apple", "Banana", "Blueberry",
                                            "Cherry", "Date"};
-    host.content_item->add(owned_combo);
+    host.content_item()->add(owned_combo);
     combo.focus = true;
     int activations = 0;
     combo.activated += [&](int) { ++activations; };
@@ -283,7 +283,7 @@ TEST_CASE("combo box opens on Space but not on Return like Qt")
     auto owned_combo = make_ptr<driven_combo_box>();
     auto& combo = *owned_combo;
     combo.model = std::vector<std::string>{"One", "Two"};
-    host.content_item->add(owned_combo);
+    host.content_item()->add(owned_combo);
     combo.focus = true;
     combo.key(key_code::return_key);
     REQUIRE_FALSE(combo.popup_open);
@@ -305,7 +305,7 @@ TEST_CASE("combo box popup without a current item starts at the first one")
     auto& combo = *owned_combo;
     combo.model = std::vector<std::string>{"One", "Two", "Three"};
     combo.current_index = -1;
-    host.content_item->add(owned_combo);
+    host.content_item()->add(owned_combo);
     combo.focus = true;
 
     combo.key(key_code::space);
@@ -325,7 +325,7 @@ TEST_CASE("ComboBox closes its overlay when its owner tree becomes hidden")
 {
     runtime host_runtime;
     scene host{400, 300};
-    auto dialog = host.content_item->add<popup>();
+    auto dialog = host.content_item()->add<popup>();
     dialog->modal = true;
     auto panel = dialog->add<item>();
     auto combo = panel->add<combo_box>();
@@ -369,7 +369,7 @@ TEST_CASE("combo box clips long text before its indicator like Qt")
 {
     runtime host_runtime;
     scene view{300, 140};
-    auto box = view.content_item->add<combo_box>();
+    auto box = view.content_item()->add<combo_box>();
     box->width = 120;
     box->height = 32;
     box->model = std::vector<std::string>{std::string(40, 'W')};

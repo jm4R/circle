@@ -36,8 +36,8 @@ TEST_CASE("Requested focus is exclusive while active focus follows the scene")
 {
     runtime host_runtime;
     scene view{200, 100};
-    auto first = view.content_item->add<item>();
-    auto second = view.content_item->add<item>();
+    auto first = view.content_item()->add<item>();
+    auto second = view.content_item()->add<item>();
     std::vector<bool> first_changes;
     first->active_focus.value_changed() +=
         [&](bool value) { first_changes.push_back(value); };
@@ -61,9 +61,9 @@ TEST_CASE("Focus scopes remember requested focus while inactive")
 {
     runtime host_runtime;
     scene view{200, 100};
-    auto scope = view.content_item->add<focus_scope>();
+    auto scope = view.content_item()->add<focus_scope>();
     auto inner = scope->add<item>();
-    auto outside = view.content_item->add<item>();
+    auto outside = view.content_item()->add<item>();
 
     inner->focus = true;
     REQUIRE(*inner->focus);
@@ -94,7 +94,7 @@ TEST_CASE("Forced active focus requests focus in every enclosing scope")
 {
     runtime host_runtime;
     scene view{200, 100};
-    auto outer = view.content_item->add<focus_scope>();
+    auto outer = view.content_item()->add<focus_scope>();
     auto middle = outer->add<focus_scope>();
     auto target = middle->add<item>();
     auto sibling = outer->add<item>();
@@ -119,13 +119,13 @@ TEST_CASE("Attached subtrees adopt requested focus unless the scope has one")
     requested->focus = true;
     REQUIRE(incoming->scoped_focus_item() == requested.get());
 
-    view.content_item->add(incoming);
+    view.content_item()->add(incoming);
     REQUIRE(view.active_focus_item() == requested.get());
     REQUIRE(*requested->active_focus);
 
     auto late = make_ptr<item>();
     late->focus = true;
-    view.content_item->add(late);
+    view.content_item()->add(late);
     REQUIRE_FALSE(*late->focus);
     REQUIRE(view.active_focus_item() == requested.get());
 }
@@ -135,7 +135,7 @@ TEST_CASE("Leaving the scene keeps requested focus but drops active focus")
     runtime host_runtime;
     scene view{200, 100};
     auto holder = make_ptr<item>();
-    view.content_item->add(holder);
+    view.content_item()->add(holder);
     auto target = holder->add<item>();
     target->focus = true;
     REQUIRE(*target->active_focus);
@@ -154,7 +154,7 @@ TEST_CASE("Hidden, disabled and destroyed items yield active focus")
 {
     runtime host_runtime;
     scene view{200, 100};
-    auto scope = view.content_item->add<focus_scope>();
+    auto scope = view.content_item()->add<focus_scope>();
     auto target = make_ptr<item>();
     scope->add(target);
     target->force_active_focus();
@@ -182,15 +182,15 @@ TEST_CASE("Tab traversal follows tree order and skips unavailable items")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto first = view.content_item->add<button>();
-    auto group = view.content_item->add<item>();
+    auto first = view.content_item()->add<button>();
+    auto group = view.content_item()->add<item>();
     auto nested = group->add<button>();
-    auto hidden = view.content_item->add<button>();
+    auto hidden = view.content_item()->add<button>();
     hidden->visible = false;
-    auto disabled = view.content_item->add<button>();
+    auto disabled = view.content_item()->add<button>();
     disabled->enabled = false;
-    auto plain = view.content_item->add<item>();
-    auto last = view.content_item->add<text_field>();
+    auto plain = view.content_item()->add<item>();
+    auto last = view.content_item()->add<text_field>();
 
     REQUIRE(press_tab(view));
     REQUIRE(view.active_focus_item() == first.get());
@@ -220,10 +220,10 @@ TEST_CASE("Tab traversal stays inside an open popup")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto outside = view.content_item->add<button>();
-    auto closed = view.content_item->add<popup>();
+    auto outside = view.content_item()->add<button>();
+    auto closed = view.content_item()->add<popup>();
     closed->add<button>();
-    auto dialog = view.content_item->add<popup>();
+    auto dialog = view.content_item()->add<popup>();
     auto inside_first = dialog->add<button>();
     auto inside_second = dialog->add<button>();
 
@@ -246,9 +246,9 @@ TEST_CASE("Editors keep Tab while Shift+Tab moves focus and Ctrl+Tab does not")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto before = view.content_item->add<button>();
-    auto editor = view.content_item->add<text_area>();
-    auto after = view.content_item->add<button>();
+    auto before = view.content_item()->add<button>();
+    auto editor = view.content_item()->add<text_area>();
+    auto after = view.content_item()->add<button>();
     editor->force_active_focus();
 
     REQUIRE(press_tab(view));
@@ -275,9 +275,9 @@ TEST_CASE("Focus policy controls tab stops and click focus")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto spin = view.content_item->add<spin_box>();
-    auto group = view.content_item->add<group_box>();
-    auto target = view.content_item->add<button>();
+    auto spin = view.content_item()->add<spin_box>();
+    auto group = view.content_item()->add<group_box>();
+    auto target = view.content_item()->add<button>();
 
     REQUIRE_FALSE(*group->active_focus_on_tab);
     REQUIRE(*target->active_focus_on_tab);
@@ -303,8 +303,8 @@ TEST_CASE("Visual focus follows keyboard focus reasons only")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto first = view.content_item->add<button>();
-    auto second = view.content_item->add<button>();
+    auto first = view.content_item()->add<button>();
+    auto second = view.content_item()->add<button>();
     first->force_active_focus(focus_reason::mouse);
     REQUIRE(*first->active_focus);
     REQUIRE_FALSE(*first->visual_focus);
@@ -320,7 +320,7 @@ TEST_CASE("Alt mnemonics accept non-ASCII letters like Qt")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto turtle = view.content_item->add<button>();
+    auto turtle = view.content_item()->add<button>();
     turtle->text = "&\xc5\xbb\xc3\xb3\xc5\x82w";
     int turtles = 0;
     turtle->clicked += [&] { ++turtles; };
@@ -343,7 +343,7 @@ TEST_CASE("Mnemonic markup handles ampersand runs, a trailing ampersand and "
     scene view{400, 300};
     std::vector<std::string> activated;
     const auto add_button = [&](const std::string& text) {
-        auto result = view.content_item->add<button>();
+        auto result = view.content_item()->add<button>();
         result->text = text;
         result->clicked += [&activated, text] { activated.push_back(text); };
         return result;
@@ -381,11 +381,11 @@ TEST_CASE("Alt mnemonics activate unique matches and cycle ambiguous ones")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto save = view.content_item->add<button>();
+    auto save = view.content_item()->add<button>();
     save->text = "&Save";
-    auto first = view.content_item->add<check_box>();
+    auto first = view.content_item()->add<check_box>();
     first->text = "&Bold";
-    auto second = view.content_item->add<check_box>();
+    auto second = view.content_item()->add<check_box>();
     second->text = "&Black && white";
     int saves = 0;
     save->clicked += [&] { ++saves; };
@@ -432,7 +432,7 @@ TEST_CASE("Dialogs, menus and editors work without a pointer")
         return ev.accepted;
     };
 
-    auto confirm = view.content_item->add<dialog>();
+    auto confirm = view.content_item()->add<dialog>();
     confirm->standard_buttons = dialog::ok | dialog::cancel;
     int rejected = 0;
     confirm->rejected += [&] { ++rejected; };
@@ -442,7 +442,7 @@ TEST_CASE("Dialogs, menus and editors work without a pointer")
     REQUIRE(rejected == 1);
     REQUIRE(confirm->result == dialog::rejected_result);
 
-    auto actions = view.content_item->add<menu>();
+    auto actions = view.content_item()->add<menu>();
     auto copy = actions->add_item("&Copy");
     auto paste = actions->add_item("&Paste");
     int pasted = 0;
@@ -458,7 +458,7 @@ TEST_CASE("Dialogs, menus and editors work without a pointer")
     press(key_code::return_key);
     REQUIRE(pasted + copied == 2);
 
-    auto field = view.content_item->add<text_field>();
+    auto field = view.content_item()->add<text_field>();
     field->text = "editable";
     field->force_active_focus(focus_reason::tab);
     REQUIRE(press(key_code::f10, key_modifiers::left_shift));

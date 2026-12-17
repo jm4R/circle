@@ -150,7 +150,7 @@ void menu::insert_menu(int index, tracking_ptr<menu> value)
         });
     value->parent_menu_ = self;
     value->default_cascade_ = BIND_EQ(cascade);
-    if (self && value && !value->parent)
+    if (self && value && !value->parent())
     {
         add(value);
     }
@@ -280,7 +280,7 @@ void menu::erase_sub_menu(int index, bool destroying)
         value->default_cascade_ = true;
         value->cascading_sub_menu_ = false;
         value->close();
-        if (self && value->parent == this)
+        if (self && value->parent() == this)
         {
             detach_child(value);
         }
@@ -361,7 +361,7 @@ void menu::prepare_sub_menu(menu& owner)
         return;
     }
     owner.open_sub_menu_ = self;
-    if (!this->parent || scene() != owner.scene())
+    if (!this->parent() || scene() != owner.scene())
     {
         owner.add(self);
         if (!self || !parent || !row)

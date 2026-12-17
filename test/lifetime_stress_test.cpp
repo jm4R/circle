@@ -39,7 +39,7 @@ TEST_CASE(
     for (int generation = 0; generation < 64; ++generation)
     {
         auto source = std::make_unique<scene>(host, 32, 32);
-        auto subtree = source->content_item->add<item>();
+        auto subtree = source->content_item()->add<item>();
         std::vector<tracking_ptr<counted_item>> observers;
         for (int index = 0; index < 32; ++index)
         {
@@ -48,10 +48,10 @@ TEST_CASE(
             child->request_polish();
             observers.push_back(child);
         }
-        survivor.content_item->add(subtree);
+        survivor.content_item()->add(subtree);
         REQUIRE(subtree->scene() == &survivor);
         source.reset();
-        survivor.content_item->polish_tree();
+        survivor.content_item()->polish_tree();
         REQUIRE(destructions == generation * 32);
         for (const auto& observer : observers)
         {
@@ -68,7 +68,7 @@ TEST_CASE(
             REQUIRE_FALSE(observer);
         }
         REQUIRE(destructions == (generation + 1) * 32);
-        survivor.content_item->polish_tree();
+        survivor.content_item()->polish_tree();
     }
 }
 

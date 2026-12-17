@@ -59,7 +59,7 @@ circle::ptr<circle::item> make_area(circle::window& window, float x,
     result->y = y;
     result->width = 100;
     result->height = 80;
-    window.content_item->add(circle::item::tracking_from(result.get()));
+    window.content_item()->add(circle::item::tracking_from(result.get()));
     return result;
 }
 
@@ -76,7 +76,7 @@ TEST_CASE("Tap handler gesture, policy and coexistence checks")
     auto mouse = make_ptr<mouse_area>();
     mouse->width = 100;
     mouse->height = 80;
-    window.content_item->add(item::tracking_from(mouse.get()));
+    window.content_item()->add(item::tracking_from(mouse.get()));
     int mouse_clicks{};
     mouse->clicked.connect([&] { ++mouse_clicks; });
 

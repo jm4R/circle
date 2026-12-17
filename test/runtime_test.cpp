@@ -212,7 +212,7 @@ TEST_CASE("Attached text retains its scene runtime during foreign activation",
     runtime first;
     runtime second;
     scene first_scene{first, 100, 40};
-    auto label = first_scene.content_item->add<text>();
+    auto label = first_scene.content_item()->add<text>();
 
     {
         runtime_activation activate_second{second};

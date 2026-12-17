@@ -71,7 +71,7 @@ bool text_control<Editor>::is_mouse_target() const
 template <typename Editor>
 bool text_control<Editor>::effectively_enabled() const
 {
-    for (const item* current = this; current; current = current->parent.get())
+    for (const item* current = this; current; current = current->parent().get())
     {
         if (!current->enabled)
         {

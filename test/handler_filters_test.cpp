@@ -33,7 +33,7 @@ TEST_CASE("Handler mouse-button filters do not reject touchscreen points",
     runtime host;
     int taps = 0;
     scene view{400, 300};
-    auto tile = view.content_item->add<rectangle>();
+    auto tile = view.content_item()->add<rectangle>();
     tile->width = 300;
     tile->height = 200;
     if (use_drag)
@@ -73,7 +73,7 @@ TEST_CASE("Tap threshold compares each scene component independently",
     runtime host;
     int taps = 0, cancels = 0;
     scene view{400, 300};
-    auto tile = view.content_item->add<rectangle>();
+    auto tile = view.content_item()->add<rectangle>();
     tile->width = 300;
     tile->height = 200;
     auto tap = tile->add<tap_handler>();
@@ -96,7 +96,7 @@ TEST_CASE("Tap bounds apply on release and during drag-threshold motion",
 {
     runtime host;
     scene view{300, 200};
-    auto tile = view.content_item->add<rectangle>();
+    auto tile = view.content_item()->add<rectangle>();
     tile->x = 20;
     tile->width = 100;
     tile->height = 70;

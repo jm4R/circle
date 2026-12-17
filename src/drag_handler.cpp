@@ -110,13 +110,13 @@ circle::point drag_handler::pointer_in_target_space(circle::point scene) const
 {
     const auto target_item = *target;
     const item* coordinate_space = nullptr;
-    if (target_item && target_item->parent)
+    if (target_item && target_item->parent())
     {
-        coordinate_space = target_item->parent.get();
+        coordinate_space = target_item->parent().get();
     }
-    else if (!target_item && parent)
+    else if (!target_item && parent())
     {
-        coordinate_space = parent.get();
+        coordinate_space = parent().get();
     }
 
     if (!coordinate_space)
@@ -131,15 +131,15 @@ circle::point drag_handler::pointer_in_target_space(circle::point scene) const
 bool drag_handler::target_is_descendant_of_parent() const
 {
     const auto target_item = *target;
-    if (!target_item || !parent || target_item == parent)
+    if (!target_item || !parent() || target_item == parent())
     {
         return false;
     }
 
-    for (auto* current = target_item->parent.get(); current;
-         current = current->parent.get())
+    for (auto* current = target_item->parent().get(); current;
+         current = current->parent().get())
     {
-        if (current == parent.get())
+        if (current == parent().get())
         {
             return true;
         }
@@ -319,11 +319,11 @@ void drag_handler::apply_drag(circle::point scene_position)
         return;
     }
     target_item->y = desired.y;
-    if (self && parent)
+    if (self && parent())
     {
         auto point = *centroid;
-        const auto local = parent->map_to_local(point.scene_position.x,
-                                                point.scene_position.y);
+        const auto local = parent()->map_to_local(point.scene_position.x,
+                                                  point.scene_position.y);
         point.position = {local.first, local.second};
         pending_point_ = point;
         remember_point(point);

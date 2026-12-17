@@ -23,7 +23,7 @@ void unload_from_drag(int mode)
     int unloads = 0, clicks = 0;
     tracking_ptr<drag_handler> handler;
     scene view{500, 300};
-    auto slot = view.content_item->add<loader>();
+    auto slot = view.content_item()->add<loader>();
     slot->width = 240;
     slot->height = 96;
     auto fire = [slot, &unloads](int cause, int expected) mutable {
@@ -64,7 +64,7 @@ void unload_from_drag(int mode)
             }
         };
     });
-    auto heartbeat = view.content_item->add<button>();
+    auto heartbeat = view.content_item()->add<button>();
     heartbeat->x = 300;
     heartbeat->y = 150;
     heartbeat->width = 150;

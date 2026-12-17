@@ -77,7 +77,7 @@ TEST_CASE("text area grows with its lines and follows the window theme")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto area = view.content_item->add<text_area>();
+    auto area = view.content_item()->add<text_area>();
     area->text = "one";
     const auto single_line = *area->implicit_height;
 
@@ -98,7 +98,7 @@ TEST_CASE("a wrapped text area scrolls horizontally to an unbreakable word")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto scroll = view.content_item->add<scroll_area>();
+    auto scroll = view.content_item()->add<scroll_area>();
     scroll->width = 200;
     scroll->height = 100;
     auto viewport = scroll->flickable_item();
@@ -123,7 +123,7 @@ TEST_CASE("text area in a scroll area behaves like a QML ScrollView child")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto scroll = view.content_item->add<scroll_area>();
+    auto scroll = view.content_item()->add<scroll_area>();
     scroll->width = 200;
     scroll->height = 100;
     auto viewport = scroll->flickable_item();
@@ -165,21 +165,21 @@ TEST_CASE("Text controls clip their text to the padded area like Qt Quick")
         lines += "Overflowing line\n";
     }
 
-    auto area = view.content_item->add<text_area>();
+    auto area = view.content_item()->add<text_area>();
     area->text = lines;
     area->width = 150;
     area->height = 40;
-    view.content_item->polish_tree();
+    view.content_item()->polish_tree();
     REQUIRE(*area->implicit_height > 100);
     REQUIRE(opaque_pixels(*area, 0, 0, 150, 40) > 0);
     REQUIRE(opaque_pixels(*area, 0, 41, 300, 200) == 0);
 
-    auto field = view.content_item->add<text_field>();
+    auto field = view.content_item()->add<text_field>();
     field->text = "A long single line that does not fit into the field";
     field->auto_scroll = false;
     field->width = 80;
     field->height = 30;
-    view.content_item->polish_tree();
+    view.content_item()->polish_tree();
     REQUIRE(opaque_pixels(*field, 0, 0, 80, 30) > 0);
     REQUIRE(opaque_pixels(*field, 82, 0, 300, 200) == 0);
 }
@@ -188,7 +188,7 @@ TEST_CASE("text area implicit width includes its placeholder like Qt Quick")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto area = view.content_item->add<text_area>();
+    auto area = view.content_item()->add<text_area>();
     const auto empty_width = *area->implicit_width;
     area->placeholder_text = std::string(80, 'x');
     REQUIRE(*area->implicit_width > empty_width + 100);
@@ -201,7 +201,7 @@ TEST_CASE("scroll area takes its implicit size from its text area like Qt "
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto scroll = view.content_item->add<scroll_area>();
+    auto scroll = view.content_item()->add<scroll_area>();
     scroll->width = 200;
     scroll->height = 100;
     auto area = scroll->add_content<text_area>();

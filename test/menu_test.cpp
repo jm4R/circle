@@ -202,7 +202,7 @@ TEST_CASE("Menu item right-aligns its shortcut and reserves room for it")
 {
     runtime host_runtime;
     scene view{300, 32};
-    auto entry = view.content_item->add<menu_item>();
+    auto entry = view.content_item()->add<menu_item>();
     entry->text = "Duplicate the selection";
     const unit without_shortcut = *entry->implicit_width;
     entry->shortcut = "Ctrl+X";
@@ -238,7 +238,7 @@ TEST_CASE("MenuItem aligns every line of a multi-line text left")
 {
     runtime host_runtime;
     scene view{200, 60};
-    auto entry = view.content_item->add<menu_item>();
+    auto entry = view.content_item()->add<menu_item>();
     entry->text = "ab\nabcdefghij";
     entry->width = 200;
     entry->height = *entry->implicit_height;
@@ -274,7 +274,7 @@ TEST_CASE("MenuItem paints a font independent check indicator")
 {
     runtime host_runtime;
     scene view{80, 32};
-    auto entry = view.content_item->add<menu_item>();
+    auto entry = view.content_item()->add<menu_item>();
     entry->width = 80;
     entry->height = 32;
     entry->checkable = true;
@@ -355,9 +355,9 @@ TEST_CASE("Cascading submenus receive keyboard input and restore menu focus",
 {
     runtime host_runtime;
     scene view{420, 300};
-    auto background = view.content_item->add<item>();
+    auto background = view.content_item()->add<item>();
     background->force_active_focus();
-    auto root = view.content_item->add<menu>();
+    auto root = view.content_item()->add<menu>();
     auto child = make_ptr<menu>();
     child->title = "Sort";
     child->overlap = 4;
@@ -413,7 +413,7 @@ TEST_CASE("menu hover and click navigate submenu hierarchies", "[submenu]")
 {
     runtime host_runtime;
     scene view{500, 300};
-    auto root = view.content_item->add<menu>();
+    auto root = view.content_item()->add<menu>();
     auto first = make_ptr<menu>();
     first->title = "First";
     auto action = first->add_item("Action");

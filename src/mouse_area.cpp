@@ -81,11 +81,11 @@ void mouse_area::start_hold_timer()
 point mouse_area::drag_position(point scene) const
 {
     const auto target = *drag.target;
-    if (target && target->parent)
+    if (target && target->parent())
     {
-        const auto local = target->parent->map_to_local(scene.x, scene.y);
+        const auto local = target->parent()->map_to_local(scene.x, scene.y);
         const auto position =
-            target->parent->to_children_space(local.first, local.second);
+            target->parent()->to_children_space(local.first, local.second);
         return {position.first, position.second};
     }
     return scene;
@@ -142,7 +142,7 @@ bool mouse_area::is_mouse_target() const
         return false;
     }
     // As in Qt Quick, a disabled ancestor disables the whole subtree.
-    for (const item* current = this; current; current = current->parent.get())
+    for (const item* current = this; current; current = current->parent().get())
     {
         if (!current->enabled)
         {
@@ -266,8 +266,8 @@ void mouse_area::on_event(event& ev)
         {
             return false;
         }
-        for (auto* ancestor = parent.get(); ancestor;
-             ancestor = ancestor->parent.get())
+        for (auto* ancestor = parent().get(); ancestor;
+             ancestor = ancestor->parent().get())
         {
             if (ancestor->clip && !ancestor->contains_point(x, y))
             {

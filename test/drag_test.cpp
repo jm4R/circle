@@ -40,7 +40,7 @@ struct area_log
 tracking_ptr<drop_area> add_area(scene& view, unit x, unit width,
                                  std::vector<std::string> keys = {})
 {
-    auto area = view.content_item->add<drop_area>();
+    auto area = view.content_item()->add<drop_area>();
     area->x = x;
     area->width = width;
     area->height = 100;
@@ -64,7 +64,7 @@ TEST_CASE("Drag delivers enter, move, exit and drop to drop areas")
         event.accept(drop_action::copy);
     };
 
-    auto tile = view.content_item->add<item>();
+    auto tile = view.content_item()->add<item>();
     tile->x = 10;
     tile->y = 10;
     tile->width = 20;
@@ -114,7 +114,7 @@ TEST_CASE("Drop areas filter drags by keys and by their entered handler")
     auto picky = add_area(view, 0, 100);
     picky->entered += [](drag_event& event) { event.accepted = false; };
 
-    auto tile = view.content_item->add<item>();
+    auto tile = view.content_item()->add<item>();
     tile->width = 10;
     tile->height = 10;
     auto inner = tile->add<drop_area>();
@@ -138,7 +138,7 @@ TEST_CASE("DropArea matches anchored keys with nonempty UTF-8 wildcards")
     runtime host;
     scene view{300, 200};
     auto area = add_area(view, 0, 100);
-    auto token = view.content_item->add<item>();
+    auto token = view.content_item()->add<item>();
     auto& transfer = token->attached<drag>();
     const auto matches = [&](std::string pattern, std::string key) {
         area->keys = {std::move(pattern)};
@@ -166,13 +166,13 @@ TEST_CASE("DropArea rejects new drags under a disabled ancestor")
     runtime host;
     scene view{300, 200};
     auto fallback = add_area(view, 0, 100);
-    auto wing = view.content_item->add<item>();
+    auto wing = view.content_item()->add<item>();
     wing->enabled = false;
     auto frame = wing->add<item>();
     auto area = frame->add<drop_area>();
     area->width = 100;
     area->height = 100;
-    auto token = view.content_item->add<item>();
+    auto token = view.content_item()->add<item>();
     auto& transfer = token->attached<drag>();
 
     transfer.start();
@@ -268,7 +268,7 @@ TEST_CASE("Drags carry in-process payloads and binary MIME data")
     runtime host_runtime;
     scene view{400, 200};
     auto target = add_area(view, 0, 200);
-    auto source = view.content_item->add<item>();
+    auto source = view.content_item()->add<item>();
     source->x = 20;
     source->y = 20;
     source->width = 10;
@@ -318,7 +318,7 @@ TEST_CASE("Automatic drags run host platform drags when available")
     };
     runtime host_runtime;
     platform_scene view{400, 200};
-    auto source = view.content_item->add<item>();
+    auto source = view.content_item()->add<item>();
     auto& dragging = source->attached<drag>();
     dragging.drag_type = drag::automatic;
     dragging.mime_data = mime_data_map{{"text/plain", "hello"}};
@@ -344,14 +344,14 @@ TEST_CASE("MouseArea drag stays active while released drops the Drag")
 {
     runtime host;
     scene view{300, 200};
-    auto basket = view.content_item->add<drop_area>();
+    auto basket = view.content_item()->add<drop_area>();
     basket->x = 150;
     basket->width = 100;
     basket->height = 100;
     int dropped = 0;
     basket->dropped += [&](drag_event&) { ++dropped; };
 
-    auto token = view.content_item->add<item>();
+    auto token = view.content_item()->add<item>();
     token->width = token->height = 40;
     auto& token_drag = token->attached<drag>();
     auto area = token->add<mouse_area>();
@@ -391,9 +391,9 @@ TEST_CASE("Drag restarts active sequences when metadata changes")
     runtime host_runtime;
     scene view{400, 200};
     auto area = add_area(view, 0, 100, {"tile"});
-    auto tile = view.content_item->add<item>();
+    auto tile = view.content_item()->add<item>();
     tile->width = tile->height = 20;
-    auto alias = view.content_item->add<item>();
+    auto alias = view.content_item()->add<item>();
     auto& data = tile->attached<drag>();
     data.keys = {"tile"};
     data.supported_actions = drop_action::copy | drop_action::move;
@@ -452,7 +452,7 @@ TEST_CASE("Drag proposed action changes send a move without restarting")
     runtime host_runtime;
     scene view{400, 200};
     auto area = add_area(view, 0, 100);
-    auto tile = view.content_item->add<item>();
+    auto tile = view.content_item()->add<item>();
     auto& data = tile->attached<drag>();
     int enters{}, exits{}, moves{};
     drop_action last_proposal{};
@@ -476,7 +476,7 @@ TEST_CASE("Drag retains the successful drop target until another sequence")
     runtime host_runtime;
     scene view{400, 200};
     auto area = add_area(view, 0, 100);
-    auto tile = view.content_item->add<item>();
+    auto tile = view.content_item()->add<item>();
     bool reject{};
     area->dropped += [&](drag_event& event) {
         event.accept(drop_action::copy);
@@ -511,10 +511,10 @@ TEST_CASE("Drag retains its completed target without owning it")
     runtime host_runtime;
     scene view{400, 200};
     auto area = make_ptr<drop_area>();
-    view.content_item->add(area);
+    view.content_item()->add(area);
     area->width = area->height = 100;
     area->dropped += [](drag_event& event) { event.accept(drop_action::copy); };
-    auto tile = view.content_item->add<item>();
+    auto tile = view.content_item()->add<item>();
     auto& data = tile->attached<drag>();
     data.start();
     REQUIRE(data.drop() == drop_action::copy);

@@ -41,10 +41,10 @@ TEST_CASE("ToolBar content item fills the bar without padding")
     tool_bar bar;
     bar.width = 300;
     bar.height = 48;
-    REQUIRE(bar.content_item->x == 0.0f);
-    REQUIRE(bar.content_item->y == 0.0f);
-    REQUIRE(bar.content_item->width == 300.0f);
-    REQUIRE(bar.content_item->height == 48.0f);
+    REQUIRE(bar.content_item()->x == 0.0f);
+    REQUIRE(bar.content_item()->y == 0.0f);
+    REQUIRE(bar.content_item()->width == 300.0f);
+    REQUIRE(bar.content_item()->height == 48.0f);
 }
 
 TEST_CASE("ToolBar content item does not get a negative size")
@@ -53,8 +53,8 @@ TEST_CASE("ToolBar content item does not get a negative size")
     // availableHeight, never negative, so a RowLayout filling it is still
     // arranged when the bar is narrower than zero.
     tool_bar bar;
-    auto row = bar.content_item->add<row_layout>();
-    row->anchors.fill(item::tracking_from(bar.content_item.get()));
+    auto row = bar.content_item()->add<row_layout>();
+    row->anchors.fill(item::tracking_from(bar.content_item().get()));
     auto spacer = row->add<item>();
     spacer->layout().fill_width = true;
     bar.width = 120;
@@ -64,16 +64,16 @@ TEST_CASE("ToolBar content item does not get a negative size")
     bar.width = -30;
     bar.height = -5;
     bar.polish_tree();
-    REQUIRE(bar.content_item->width == 0.0f);
-    REQUIRE(bar.content_item->height == 0.0f);
+    REQUIRE(bar.content_item()->width == 0.0f);
+    REQUIRE(bar.content_item()->height == 0.0f);
     REQUIRE(spacer->width == 0.0f);
 }
 
 TEST_CASE("ToolBar lays out a row of tool buttons and separators like Qt")
 {
     tool_bar bar;
-    auto row = bar.content_item->add<row_layout>();
-    row->anchors.fill(item::tracking_from(bar.content_item.get()));
+    auto row = bar.content_item()->add<row_layout>();
+    row->anchors.fill(item::tracking_from(bar.content_item().get()));
     auto first = row->add<tool_button>();
     auto divider = row->add<tool_separator>();
     auto second = row->add<tool_button>();
@@ -99,8 +99,8 @@ TEST_CASE("ToolBar lays out a row of tool buttons and separators like Qt")
 TEST_CASE("ToolBar implicit size ignores several content children")
 {
     tool_bar bar;
-    bar.content_item->add<tool_button>();
-    bar.content_item->add<tool_button>();
+    bar.content_item()->add<tool_button>();
+    bar.content_item()->add<tool_button>();
     REQUIRE(bar.implicit_width == 0.0f);
 }
 

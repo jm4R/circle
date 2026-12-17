@@ -34,7 +34,7 @@ TEST_CASE("An item click is canceled only when a handler may take it over",
     const bool allowed = GENERATE(false, true);
     if (use_button)
     {
-        auto widget = view.content_item->add<button>();
+        auto widget = view.content_item()->add<button>();
         target = widget;
         pressed = [widget] { return *widget->pressed; };
         widget->pressed.value_changed() += [&](bool value) {
@@ -49,7 +49,7 @@ TEST_CASE("An item click is canceled only when a handler may take it over",
     }
     else
     {
-        auto widget = view.content_item->add<mouse_area>();
+        auto widget = view.content_item()->add<mouse_area>();
         target = widget;
         pressed = [widget] { return *widget->pressed; };
         widget->pressed_changed += [&] { ++events.presses; };
@@ -98,7 +98,7 @@ TEST_CASE(
     runtime host;
     bool canceled = false;
     scene view{500, 300};
-    auto target = view.content_item->add<mouse_area>();
+    auto target = view.content_item()->add<mouse_area>();
     target->x = 40;
     target->y = 56;
     target->width = 240;

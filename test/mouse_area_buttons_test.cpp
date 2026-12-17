@@ -26,7 +26,7 @@ TEST_CASE("MouseArea releases each accepted button independently",
 {
     runtime host;
     scene view{100, 100};
-    auto area = view.content_item->add<mouse_area>();
+    auto area = view.content_item()->add<mouse_area>();
     area->width = area->height = 100;
     area->accepted_buttons = mouse_buttons::left | mouse_buttons::right;
     std::vector<mouse_event> releases, clicks;
@@ -64,7 +64,7 @@ TEST_CASE("MouseArea ignores buttons outside its accepted sequence",
 {
     runtime host;
     scene view{100, 100};
-    auto area = view.content_item->add<mouse_area>();
+    auto area = view.content_item()->add<mouse_area>();
     area->width = area->height = 100;
     int presses = 0, releases = 0, clicks = 0;
     mouse_event last;
@@ -101,7 +101,7 @@ TEST_CASE("MouseArea clears the sequence when a secondary press is rejected",
 {
     runtime host;
     scene view{100, 100};
-    auto area = view.content_item->add<mouse_area>();
+    auto area = view.content_item()->add<mouse_area>();
     area->width = area->height = 100;
     area->accepted_buttons = mouse_buttons::left | mouse_buttons::right;
     int releases = 0, clicks = 0, holds = 0, cancels = 0;
@@ -142,7 +142,7 @@ TEST_CASE("Canceling MouseArea from released suppresses a pending click",
 {
     runtime host;
     scene view{100, 100};
-    auto area = view.content_item->add<mouse_area>();
+    auto area = view.content_item()->add<mouse_area>();
     area->width = area->height = 100;
     area->accepted_buttons = mouse_buttons::left | mouse_buttons::right;
     int clicks = 0;
@@ -164,7 +164,7 @@ TEST_CASE("MouseArea pressed handler observes the current press state",
 {
     runtime host;
     scene view{100, 100};
-    auto area = view.content_item->add<mouse_area>();
+    auto area = view.content_item()->add<mouse_area>();
     area->width = area->height = 100;
     const bool reject = GENERATE(false, true);
     bool pressed_during = false, inside_during = false;
@@ -190,7 +190,7 @@ TEST_CASE("MouseArea notifies press state after its payload handlers",
 {
     runtime host;
     scene view{100, 100};
-    auto area = view.content_item->add<mouse_area>();
+    auto area = view.content_item()->add<mouse_area>();
     area->width = area->height = 100;
     std::string order;
     area->pressed_changed += [&](mouse_event&) {

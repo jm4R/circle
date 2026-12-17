@@ -14,7 +14,7 @@ namespace circle {
 namespace {
 bool belongs_to_subtree(const item* candidate, const item& subtree)
 {
-    for (auto* current = candidate; current; current = current->parent.get())
+    for (auto* current = candidate; current; current = current->parent().get())
     {
         if (current == &subtree)
         {
@@ -374,13 +374,13 @@ void popup::open_below(const item& anchor, unit gap)
 bool popup::accepts_external_anchor_target(const item& target) const
 {
     auto* owner = scene();
-    return owner && owner->overlay.get() == &target;
+    return owner && owner->overlay().get() == &target;
 }
 
 void popup::show_popup()
 {
     auto* owner = scene();
-    const bool already_in_overlay = owner && parent == owner->overlay.get();
+    const bool already_in_overlay = owner && parent() == owner->overlay().get();
     if (take_focus && owner)
     {
         auto active = owner->active_focus_item();
@@ -395,7 +395,7 @@ void popup::show_popup()
     {
         // Closed popups stay attached. Reopening puts both the backdrop and
         // the popup above older siblings at the same z.
-        auto& overlay = *owner->overlay;
+        auto& overlay = *owner->overlay();
         std::stable_partition(
             overlay.children_.begin(), overlay.children_.end(),
             [this](const auto& child) {
@@ -433,7 +433,7 @@ void popup::hide_popup()
     // Like Qt Quick, a popup that lost focus to another popup (a dialog opened
     // from a menu item) leaves focus alone; that popup restores ours instead
     // of an item inside this now hidden popup.
-    for (auto& child : owner->overlay->children())
+    for (auto& child : owner->overlay()->children())
     {
         auto* other = dynamic_cast<popup*>(child.get());
         if (other && other != this &&
@@ -452,30 +452,30 @@ void popup::attach_to_overlay()
         return;
     }
 
-    if (backdrop_->parent != owner->overlay.get())
+    if (backdrop_->parent() != owner->overlay().get())
     {
-        std::size_t index = owner->overlay->children().size();
-        for (std::size_t i = 0; i < owner->overlay->children().size(); ++i)
+        std::size_t index = owner->overlay()->children().size();
+        for (std::size_t i = 0; i < owner->overlay()->children().size(); ++i)
         {
-            if (owner->overlay->children()[i].get() == this)
+            if (owner->overlay()->children()[i].get() == this)
             {
                 index = i;
                 break;
             }
         }
-        owner->overlay->insert(item::tracking_from(backdrop_.get()), index);
+        owner->overlay()->insert(item::tracking_from(backdrop_.get()), index);
         configure_backdrop(*backdrop_, *owner);
     }
-    if (parent != owner->overlay.get())
+    if (parent() != owner->overlay().get())
     {
-        original_parent_ = parent;
-        owner->overlay->add(item::tracking_from(this));
+        original_parent_ = parent();
+        owner->overlay()->add(item::tracking_from(this));
     }
 }
 
 void popup::configure_backdrop(item& backdrop, circle::scene& owner)
 {
-    backdrop.anchors.fill(owner.overlay);
+    backdrop.anchors.fill(owner.overlay());
 }
 
 color popup::backdrop_color() const

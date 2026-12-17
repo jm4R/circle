@@ -316,8 +316,8 @@ int main()
 {
     application application;
     circle::window main_window{860, 620};
-    auto view = main_window.content_item->add<text_editor_demo>();
-    view->anchors.fill(view->parent);
+    auto view = main_window.content_item()->add<text_editor_demo>();
+    view->anchors.fill(view->parent());
     view->dark_theme.value_changed() += [&](bool dark) {
         main_window.theme = dark ? dark_theme() : light_theme();
     };

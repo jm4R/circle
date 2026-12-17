@@ -206,16 +206,16 @@ void check_owning_pointer_replacement()
     scene view{200, 100};
     auto visual = make_ptr<rectangle>();
     auto old_visual = object::tracking_from(visual.get());
-    view.content_item->add(old_visual);
+    view.content_item()->add(old_visual);
     visual = make_ptr<rectangle>();
     check(!old_visual,
           "visual ptr replacement did not invalidate its observer");
-    view.content_item->polish_tree();
-    check(view.content_item->children().empty(),
+    view.content_item()->polish_tree();
+    check(view.content_item()->children().empty(),
           "polish did not remove the destroyed child's empty slot");
-    view.content_item->add(object::tracking_from(visual.get()));
-    view.content_item->polish_tree();
-    check(view.content_item->children().size() == 1,
+    view.content_item()->add(object::tracking_from(visual.get()));
+    view.content_item()->polish_tree();
+    check(view.content_item()->children().size() == 1,
           "visual ptr replacement broke later polish");
 }
 
@@ -669,18 +669,18 @@ int main(int argc, char* argv[])
     check(!main_window.hardware_accelerated(),
           "a software renderer was reported as hardware accelerated");
 
-    auto surface = main_window.content_item->add<rectangle>();
-    surface->anchors.fill(surface->parent);
+    auto surface = main_window.content_item()->add<rectangle>();
+    surface->anchors.fill(surface->parent());
     surface->color = idle_color;
     auto area = surface->add<mouse_area>();
-    area->anchors.fill(area->parent);
+    area->anchors.fill(area->parent());
     int clicks{};
     area->clicked.connect([&] {
         ++clicks;
         surface->color = clicked_color;
     });
 
-    auto accessible_button = main_window.content_item->add<button>();
+    auto accessible_button = main_window.content_item()->add<button>();
     accessible_button->text = "Smoke";
     accessible_button->x = 240;
     accessible_button->y = 190;

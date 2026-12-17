@@ -10,10 +10,13 @@ class CIRCLE_API group_box : public control
 {
 public: /*properties*/
     property<std::string> title;
-    ptr<item> content_item;
+
+private:
+    ptr<item> content_item_;
 
 public:
     group_box();
+    const ptr<item>& content_item() const noexcept { return content_item_; }
     void describe_accessibility(
         accessible_description& description) const override;
 

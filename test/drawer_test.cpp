@@ -32,7 +32,7 @@ TEST_CASE("Drawer follows its edge and publishes animated position", "[drawer]")
 {
     runtime service;
     scene host{service, 400, 300};
-    auto panel = host.content_item->add<drawer>();
+    auto panel = host.content_item()->add<drawer>();
     panel->width = 100;
     panel->height = 80;
 
@@ -91,7 +91,7 @@ TEST_CASE("Drawer handles edge swipes and interactive dismissal", "[drawer]")
 {
     runtime service;
     scene host{service, 400, 300};
-    auto panel = host.content_item->add<drawer>();
+    auto panel = host.content_item()->add<drawer>();
     panel->edge = drawer::right_edge;
     panel->width = 100;
     panel->height = 260;
@@ -190,7 +190,7 @@ TEST_CASE("A modal Drawer without dimming blocks input outside its band",
 {
     runtime service;
     scene host{service, 400, 300};
-    auto action = host.content_item->add<button>();
+    auto action = host.content_item()->add<button>();
     action->x = 10;
     action->y = 10;
     action->width = 80;
@@ -198,7 +198,7 @@ TEST_CASE("A modal Drawer without dimming blocks input outside its band",
     int clicks = 0;
     action->clicked += [&] { ++clicks; };
 
-    auto panel = host.content_item->add<drawer>();
+    auto panel = host.content_item()->add<drawer>();
     panel->width = 100;
     panel->height = 120;
     SECTION("drawer on the right, below the button")
@@ -247,7 +247,7 @@ TEST_CASE("Drawer takes its implicit size from its single child and edge line",
     // on the inner edge, so an empty left drawer is 1 × 0.
     runtime service;
     scene host{service, 400, 300};
-    auto panel = host.content_item->add<drawer>();
+    auto panel = host.content_item()->add<drawer>();
     REQUIRE(*panel->implicit_width == 1);
     REQUIRE(*panel->implicit_height == 0);
 

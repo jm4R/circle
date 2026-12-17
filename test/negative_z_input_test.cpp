@@ -20,7 +20,7 @@ struct targets
     tracking_ptr<mouse_area> parent, child;
     explicit targets(scene& view)
     {
-        parent = view.content_item->add<mouse_area>();
+        parent = view.content_item()->add<mouse_area>();
         parent->x = 30;
         parent->width = parent->height = 100;
         parent->hover_enabled = true;
@@ -38,13 +38,14 @@ TEST_CASE("Pointer targeting places a parent ahead of its negative-z child",
     runtime host;
     scene view{200, 120};
     targets pair{view};
-    REQUIRE(view.content_item->find_mouse_target(50, 50) == pair.parent.get());
-    REQUIRE(view.content_item->find_mouse_target(10, 50) == pair.child.get());
+    REQUIRE(view.content_item()->find_mouse_target(50, 50) ==
+            pair.parent.get());
+    REQUIRE(view.content_item()->find_mouse_target(10, 50) == pair.child.get());
     pair.child->z = 0;
-    REQUIRE(view.content_item->find_mouse_target(50, 50) == pair.child.get());
+    REQUIRE(view.content_item()->find_mouse_target(50, 50) == pair.child.get());
     pair.child->z = -1;
     pair.parent->clip = true;
-    REQUIRE(view.content_item->find_mouse_target(10, 50) == nullptr);
+    REQUIRE(view.content_item()->find_mouse_target(10, 50) == nullptr);
 }
 TEST_CASE("A rejected parent press reaches its negative-z child",
           "[input][negative-z]")

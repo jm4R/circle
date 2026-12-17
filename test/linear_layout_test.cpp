@@ -405,7 +405,7 @@ TEST_CASE("linear layouts follow children re-measured while arranging")
 {
     runtime host;
     scene view{300, 400};
-    auto column = view.content_item->add<column_layout>();
+    auto column = view.content_item()->add<column_layout>();
     column->width = 300;
     column->height = 400;
     auto note = column->add<text>();

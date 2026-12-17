@@ -231,11 +231,11 @@ std::string portable_text_of(std::string_view sequence)
 // tool tips never block.
 bool blocked_by_popup(const circle::scene& owner)
 {
-    if (!owner.overlay)
+    if (!owner.overlay())
     {
         return false;
     }
-    const auto& children = owner.overlay->children();
+    const auto& children = owner.overlay()->children();
     return std::any_of(children.begin(), children.end(), [](const auto& child) {
         const auto* candidate = dynamic_cast<const popup*>(child.get());
         return candidate && *candidate->visible &&

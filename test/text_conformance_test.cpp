@@ -221,7 +221,7 @@ TEST_CASE("Conformance: editing agrees with the shaped model")
 {
     runtime host_runtime;
     scene view{400, 200};
-    auto editor = view.content_item->add<text_edit>();
+    auto editor = view.content_item()->add<text_edit>();
     editor->width = 300;
     editor->height = 120;
     const std::string accented = "e\xcc\x81";
@@ -251,8 +251,8 @@ TEST_CASE("Empty Text keeps the height of one line like QML")
 {
     circle::runtime host;
     circle::scene view{200, 100};
-    auto empty = view.content_item->add<circle::text>();
-    auto single = view.content_item->add<circle::text>();
+    auto empty = view.content_item()->add<circle::text>();
+    auto single = view.content_item()->add<circle::text>();
     single->text = "x";
     REQUIRE(*empty->implicit_width == 0);
     REQUIRE(*empty->implicit_height > 0);
@@ -263,7 +263,7 @@ TEST_CASE("Text line_count counts visible lines and notifies changes")
 {
     circle::runtime host;
     circle::scene view{200, 100};
-    auto label = view.content_item->add<circle::text>();
+    auto label = view.content_item()->add<circle::text>();
     label->font.pixel_size = 14;
     REQUIRE(*label->line_count == 1);
 
@@ -294,7 +294,7 @@ TEST_CASE("Text with a zero or negative width does not wrap")
 {
     circle::runtime host;
     circle::scene view{200, 100};
-    auto label = view.content_item->add<circle::text>();
+    auto label = view.content_item()->add<circle::text>();
     label->font.pixel_size = 14;
     label->text = "ab cd";
     const auto line_height = *label->implicit_height;
@@ -316,8 +316,8 @@ TEST_CASE("Text tabs advance to the next multiple of 80 pixels")
 {
     circle::runtime host;
     circle::scene view{400, 100};
-    auto tabs = view.content_item->add<circle::text>();
-    auto last = view.content_item->add<circle::text>();
+    auto tabs = view.content_item()->add<circle::text>();
+    auto last = view.content_item()->add<circle::text>();
     for (auto* label : {tabs.get(), last.get()})
     {
         label->font.pixel_size = 14;
@@ -335,10 +335,10 @@ TEST_CASE("Text maximum_line_count limits the lines and implicit size")
 {
     circle::runtime host;
     circle::scene view{400, 100};
-    auto label = view.content_item->add<circle::text>();
-    auto first = view.content_item->add<circle::text>();
-    auto second = view.content_item->add<circle::text>();
-    auto sentence = view.content_item->add<circle::text>();
+    auto label = view.content_item()->add<circle::text>();
+    auto first = view.content_item()->add<circle::text>();
+    auto second = view.content_item()->add<circle::text>();
+    auto sentence = view.content_item()->add<circle::text>();
     for (auto* each : {label.get(), first.get(), second.get(), sentence.get()})
     {
         each->font.pixel_size = 14;
@@ -382,8 +382,8 @@ TEST_CASE("Text lines are ascent plus descent rounded up to whole pixels")
 {
     circle::runtime host;
     circle::scene view{200, 100};
-    auto one = view.content_item->add<circle::text>();
-    auto three = view.content_item->add<circle::text>();
+    auto one = view.content_item()->add<circle::text>();
+    auto three = view.content_item()->add<circle::text>();
     for (auto* label : {one.get(), three.get()})
     {
         label->font.family = "Roboto";
@@ -408,7 +408,7 @@ TEST_CASE("Text edit lines are ascent plus descent rounded up to whole pixels")
 {
     circle::runtime host;
     circle::scene view{200, 200};
-    auto edit = view.content_item->add<circle::text_edit>();
+    auto edit = view.content_item()->add<circle::text_edit>();
     edit->font.family = "Roboto";
     edit->font.pixel_size = 14;
 
@@ -438,7 +438,7 @@ TEST_CASE("Text input line is ascent plus descent rounded up to whole pixels")
 {
     circle::runtime host;
     circle::scene view{200, 100};
-    auto input = view.content_item->add<circle::text_input>();
+    auto input = view.content_item()->add<circle::text_input>();
     input->font.family = "Roboto";
     input->font.pixel_size = 14;
     input->text = "x";

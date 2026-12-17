@@ -27,7 +27,7 @@ TEST_CASE("Canceling a pointer sequence during press does not resurrect it",
 {
     runtime host_runtime;
     scene view{100, 100};
-    auto area = view.content_item->add<mouse_area>();
+    auto area = view.content_item()->add<mouse_area>();
     area->width = area->height = 100;
     int holds = 0, clicks = 0, cancels = 0;
     area->canceled += [&] { ++cancels; };
@@ -56,7 +56,7 @@ TEST_CASE("MouseArea composed gestures require an accepting handler",
 {
     runtime host_runtime;
     scene view{100, 100};
-    auto area = view.content_item->add<mouse_area>();
+    auto area = view.content_item()->add<mouse_area>();
     area->width = area->height = 100;
     int clicks = 0, presses = 0, releases = 0;
     area->clicked += [&](mouse_event&) { ++clicks; };
@@ -103,7 +103,7 @@ TEST_CASE("Gesture release callbacks may destroy their target",
     {
         auto owner = make_ptr<button>();
         owner->width = owner->height = 80;
-        view.content_item->add(owner);
+        view.content_item()->add(owner);
         owner->released += [&] { owner = nullptr; };
         pointer_event pointer;
         pointer.position = {20, 20};
@@ -120,7 +120,7 @@ TEST_CASE("Gesture release callbacks may destroy their target",
     {
         auto owner = make_ptr<mouse_area>();
         owner->width = owner->height = 80;
-        view.content_item->add(owner);
+        view.content_item()->add(owner);
         owner->released += [&] { owner = nullptr; };
         pointer_event pointer;
         pointer.position = {20, 20};
@@ -140,7 +140,7 @@ TEST_CASE("MouseArea release hold double click and motion carry local events",
 {
     runtime host_runtime;
     scene view{200, 100};
-    auto area = view.content_item->add<mouse_area>();
+    auto area = view.content_item()->add<mouse_area>();
     area->x = 10;
     area->width = 100;
     area->height = 80;
@@ -204,7 +204,7 @@ TEST_CASE("MouseArea drag respects transforms axes bounds and anchors",
 {
     runtime host_runtime;
     scene view{300, 200};
-    auto parent = view.content_item->add<item>();
+    auto parent = view.content_item()->add<item>();
     parent->width = parent->height = 100;
     parent->transform_origin = item::top_left;
     parent->scale = 2;
@@ -330,7 +330,7 @@ TEST_CASE("Scene accepts platform-neutral input", "[input][scene]")
 {
     runtime host_runtime;
     scene view{200, 100};
-    auto probe = view.content_item->add<input_probe>();
+    auto probe = view.content_item()->add<input_probe>();
     probe->width = 200;
     probe->height = 100;
     probe->focus = true;
@@ -384,7 +384,7 @@ TEST_CASE("Scene stops accepted wheel events and rejects a second pointer",
 {
     runtime host_runtime;
     scene view{200, 100};
-    auto parent = view.content_item->add<input_probe>();
+    auto parent = view.content_item()->add<input_probe>();
     parent->width = 200;
     parent->height = 100;
     auto child = parent->add<input_probe>();
@@ -433,7 +433,7 @@ TEST_CASE("Releasing one of several mouse buttons keeps the grab",
 {
     runtime host_runtime;
     scene view{200, 60};
-    auto control = view.content_item->add<button>();
+    auto control = view.content_item()->add<button>();
     control->width = 100;
     control->height = 40;
 
@@ -465,10 +465,10 @@ TEST_CASE("A further button press keeps the original grabber", "[input][scene]")
 {
     runtime host_runtime;
     scene view{200, 40};
-    auto first = view.content_item->add<button>();
+    auto first = view.content_item()->add<button>();
     first->width = 100;
     first->height = 40;
-    auto second = view.content_item->add<button>();
+    auto second = view.content_item()->add<button>();
     second->x = 100;
     second->width = 100;
     second->height = 40;
@@ -513,7 +513,7 @@ TEST_CASE("Mouse area reports presses through pressed_changed",
 {
     runtime host_runtime;
     scene view{100, 100};
-    auto area = view.content_item->add<mouse_area>();
+    auto area = view.content_item()->add<mouse_area>();
     area->x = 10;
     area->y = 20;
     area->width = 50;
@@ -563,7 +563,7 @@ TEST_CASE("Mouse area stays pressed until every button is released",
 {
     runtime host_runtime;
     scene view{100, 100};
-    auto area = view.content_item->add<mouse_area>();
+    auto area = view.content_item()->add<mouse_area>();
     area->width = 100;
     area->height = 100;
     int clicks = 0;
@@ -595,7 +595,7 @@ TEST_CASE("Drag handler ignores releasing another held button",
 {
     runtime host_runtime;
     scene view{300, 100};
-    auto area = view.content_item->add<item>();
+    auto area = view.content_item()->add<item>();
     area->width = 100;
     area->height = 100;
     auto drag = make_ptr<drag_handler>(*area);
@@ -636,7 +636,7 @@ TEST_CASE("A lost pointer sequence can be cancelled by the host",
 {
     runtime host_runtime;
     scene view{100, 100};
-    auto probe = view.content_item->add<input_probe>();
+    auto probe = view.content_item()->add<input_probe>();
     probe->width = 100;
     probe->height = 100;
     probe->accept_events = true;
@@ -666,7 +666,7 @@ TEST_CASE("Pointer handlers accept grabbed sequences", "[input][scene]")
 {
     runtime host_runtime;
     scene view{200, 100};
-    auto area = view.content_item->add<item>();
+    auto area = view.content_item()->add<item>();
     area->width = 100;
     area->height = 100;
     auto handler = make_ptr<tap_handler>(*area);
@@ -691,14 +691,14 @@ TEST_CASE("Consumed pointer sequences stay accepted while dragging",
 {
     runtime host_runtime;
     scene view{200, 60};
-    auto first = view.content_item->add<mouse_area>();
+    auto first = view.content_item()->add<mouse_area>();
     first->width = 100;
     first->height = 20;
-    auto second = view.content_item->add<mouse_area>();
+    auto second = view.content_item()->add<mouse_area>();
     second->x = 100;
     second->width = 100;
     second->height = 20;
-    auto control = view.content_item->add<button>();
+    auto control = view.content_item()->add<button>();
     control->y = 20;
     control->width = 100;
     control->height = 40;
@@ -736,7 +736,7 @@ TEST_CASE("Text input displays preedit and publishes the IME candidate area",
     runtime host_runtime;
     input_service_scene view{200, 100};
     raster_target target{200, 100};
-    auto editor = view.content_item->add<text_input>();
+    auto editor = view.content_item()->add<text_input>();
     editor->x = 10;
     editor->y = 20;
     editor->width = 150;
@@ -781,7 +781,7 @@ TEST_CASE("Pressing a focused editor starts text input again", "[input][ime]")
 {
     runtime host_runtime;
     input_service_scene view{200, 100};
-    auto editor = view.content_item->add<text_input>();
+    auto editor = view.content_item()->add<text_input>();
     editor->width = 150;
     editor->height = 32;
 
@@ -814,7 +814,7 @@ TEST_CASE("A touch focuses an editor and starts text input on release",
 {
     runtime host_runtime;
     input_service_scene view{200, 100};
-    auto editor = view.content_item->add<text_input>();
+    auto editor = view.content_item()->add<text_input>();
     editor->width = 150;
     editor->height = 32;
 
@@ -847,7 +847,7 @@ TEST_CASE("Text input sessions carry effective input method hints",
 {
     runtime host_runtime;
     input_service_scene view{200, 100};
-    auto field = view.content_item->add<text_input>();
+    auto field = view.content_item()->add<text_input>();
     field->input_method_hints = input_method_hints::digits_only;
     field->focus = true;
     REQUIRE(view.starts == 1);
@@ -869,7 +869,7 @@ TEST_CASE("Text input sessions carry effective input method hints",
     REQUIRE((view.hints & input_method_hints::sensitive_data) ==
             input_method_hints::sensitive_data);
 
-    auto area = view.content_item->add<text_edit>();
+    auto area = view.content_item()->add<text_edit>();
     area->focus = true;
     REQUIRE(view.starts == 5);
     REQUIRE(view.hints == input_method_hints::multi_line);
@@ -883,7 +883,7 @@ TEST_CASE("Text field context menu copies, pastes and keeps the selection",
 {
     runtime host_runtime;
     input_service_scene view{300, 200};
-    auto field = view.content_item->add<text_field>();
+    auto field = view.content_item()->add<text_field>();
     field->width = 200;
     field->text = "hello world";
     field->focus = true;
@@ -901,7 +901,7 @@ TEST_CASE("Text field context menu copies, pastes and keeps the selection",
     view.send_pointer_event(release);
 
     menu* context = nullptr;
-    for (auto& child : view.overlay->children())
+    for (auto& child : view.overlay()->children())
     {
         if (auto* candidate = dynamic_cast<menu*>(child.get()))
         {
@@ -938,7 +938,7 @@ TEST_CASE("Text field context menu pastes an asynchronously read clipboard",
     runtime host_runtime;
     input_service_scene view{300, 200};
     view.asynchronous_clipboard = true;
-    auto field = view.content_item->add<text_field>();
+    auto field = view.content_item()->add<text_field>();
     field->width = 200;
     field->text = "abc";
     field->focus = true;
@@ -954,7 +954,7 @@ TEST_CASE("Text field context menu pastes an asynchronously read clipboard",
     view.send_pointer_event(press);
 
     menu* context = nullptr;
-    for (auto& child : view.overlay->children())
+    for (auto& child : view.overlay()->children())
     {
         if (auto* candidate = dynamic_cast<menu*>(child.get()))
         {
@@ -979,7 +979,7 @@ TEST_CASE("Pasting starts a password-echo-on-edit session like typing",
     runtime host_runtime;
     input_service_scene view{300, 200};
     view.clipboard = "new";
-    auto field = view.content_item->add<text_field>();
+    auto field = view.content_item()->add<text_field>();
     field->width = 200;
     field->echo_mode = text_input::password_echo_on_edit;
     field->text = "secret";
@@ -1006,7 +1006,7 @@ TEST_CASE("Pasting starts a password-echo-on-edit session like typing",
     press.buttons = mouse_buttons::right;
     view.send_pointer_event(press);
     menu* context = nullptr;
-    for (auto& child : view.overlay->children())
+    for (auto& child : view.overlay()->children())
     {
         if (auto* candidate = dynamic_cast<menu*>(child.get()))
         {
@@ -1027,7 +1027,7 @@ TEST_CASE("Holding a finger on a text field opens its context menu",
     using namespace std::chrono_literals;
     runtime host_runtime;
     input_service_scene view{300, 200};
-    auto field = view.content_item->add<text_field>();
+    auto field = view.content_item()->add<text_field>();
     field->width = 200;
     field->text = "hello world";
 
@@ -1045,7 +1045,7 @@ TEST_CASE("Holding a finger on a text field opens its context menu",
     release.buttons = mouse_buttons::none;
 
     auto context_menu = [&]() -> menu* {
-        for (auto& child : view.overlay->children())
+        for (auto& child : view.overlay()->children())
         {
             if (auto* candidate = dynamic_cast<menu*>(child.get()))
             {
@@ -1088,8 +1088,8 @@ TEST_CASE("A new text-input session republishes an unchanged IME area",
     runtime host_runtime;
     input_service_scene view{200, 100};
     raster_target target{200, 100};
-    auto first = view.content_item->add<text_input>();
-    auto second = view.content_item->add<text_input>();
+    auto first = view.content_item()->add<text_input>();
+    auto second = view.content_item()->add<text_input>();
     for (auto* editor : {first.get(), second.get()})
     {
         editor->width = 150;
@@ -1111,7 +1111,7 @@ TEST_CASE("Text input uses scene clipboard services", "[input][clipboard]")
 {
     runtime host_runtime;
     input_service_scene view{200, 100};
-    auto editor = view.content_item->add<text_input>();
+    auto editor = view.content_item()->add<text_input>();
     editor->width = 150;
     editor->height = 32;
     editor->text = "copy me";
@@ -1211,7 +1211,7 @@ TEST_CASE("SDL adapter copies and normalizes input payloads", "[input][sdl]")
 
     runtime host_runtime;
     scene view{100, 100};
-    auto probe = view.content_item->add<input_probe>();
+    auto probe = view.content_item()->add<input_probe>();
     probe->width = 100;
     probe->height = 100;
     source = {};
@@ -1237,14 +1237,14 @@ TEST_CASE("Simultaneous touch points route to independent grabbers",
 {
     runtime host_runtime;
     scene view{300, 100};
-    auto left = view.content_item->add<button>();
+    auto left = view.content_item()->add<button>();
     left->width = 100;
     left->height = 100;
-    auto right = view.content_item->add<button>();
+    auto right = view.content_item()->add<button>();
     right->x = 150;
     right->width = 100;
     right->height = 100;
-    auto tapped = view.content_item->add<item>();
+    auto tapped = view.content_item()->add<item>();
     tapped->x = 260;
     tapped->width = 40;
     tapped->height = 100;
@@ -1297,7 +1297,7 @@ TEST_CASE("Pointer handler points report velocity from timestamps",
 {
     runtime host_runtime;
     scene view{300, 100};
-    auto surface = view.content_item->add<item>();
+    auto surface = view.content_item()->add<item>();
     surface->width = 300;
     surface->height = 100;
     auto drag = surface->add<drag_handler>();
@@ -1326,7 +1326,7 @@ TEST_CASE("A disabled ancestor stops a mouse area from receiving clicks",
 {
     runtime host_runtime;
     scene view{200, 100};
-    auto panel = view.content_item->add<item>();
+    auto panel = view.content_item()->add<item>();
     panel->width = 200;
     panel->height = 100;
     auto area = panel->add<mouse_area>();
@@ -1361,10 +1361,10 @@ TEST_CASE("Mouse area accepts only its accepted buttons", "[input][scene]")
 {
     runtime host_runtime;
     scene view{200, 100};
-    auto left_only = view.content_item->add<mouse_area>();
+    auto left_only = view.content_item()->add<mouse_area>();
     left_only->width = 100;
     left_only->height = 100;
-    auto both = view.content_item->add<mouse_area>();
+    auto both = view.content_item()->add<mouse_area>();
     both->x = 100;
     both->width = 100;
     both->height = 100;
@@ -1400,10 +1400,10 @@ TEST_CASE("An unaccepted press reaches the item below", "[input][scene]")
 {
     runtime host_runtime;
     scene view{200, 100};
-    auto below = view.content_item->add<mouse_area>();
+    auto below = view.content_item()->add<mouse_area>();
     below->width = 200;
     below->height = 100;
-    auto above = view.content_item->add<mouse_area>();
+    auto above = view.content_item()->add<mouse_area>();
     above->width = 200;
     above->height = 100;
     above->accepted_buttons = mouse_buttons::right;
@@ -1438,7 +1438,7 @@ TEST_CASE("SDL wheel directions move Flickable towards the requested edge",
 {
     runtime host_runtime;
     scene view{200, 100};
-    auto content = view.content_item->add<flickable>();
+    auto content = view.content_item()->add<flickable>();
     content->width = 200;
     content->height = 100;
     content->content_width = 800;

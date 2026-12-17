@@ -69,11 +69,11 @@ TEST_CASE("explicit control fonts survive a theme that passes through them")
 {
     runtime host_runtime;
     scene view{400, 200};
-    auto field = view.content_item->add<text_field>();
+    auto field = view.content_item()->add<text_field>();
     field->font.pixel_size = 28;
-    auto heading = view.content_item->add<label>();
+    auto heading = view.content_item()->add<label>();
     heading->font.pixel_size = 28;
-    auto follower = view.content_item->add<label>();
+    auto follower = view.content_item()->add<label>();
 
     // Qt: an assigned font attribute never inherits again.
     auto palette = light_theme();
@@ -91,7 +91,7 @@ TEST_CASE("text field tracks hover as read-only state")
 {
     runtime host_runtime;
     scene view{300, 100};
-    auto field = view.content_item->add<text_field>();
+    auto field = view.content_item()->add<text_field>();
     field->width = 200;
     REQUIRE_FALSE(field->hovered);
     REQUIRE(field->hover_enabled);
@@ -137,7 +137,7 @@ TEST_CASE("text field aligns its placeholder like the QML Basic style")
     const auto add_field = [&](unit y, unit width,
                                text_input::h_alignment_t alignment,
                                const std::string& placeholder) {
-        auto field = view.content_item->add<text_field>();
+        auto field = view.content_item()->add<text_field>();
         field->y = y;
         field->width = width;
         field->height = 40;
@@ -196,7 +196,7 @@ TEST_CASE("text field aligns a right-to-left placeholder by its own direction")
     runtime host_runtime;
     scene view{400, 100};
     const auto add_field = [&](unit y, const std::string& placeholder) {
-        auto field = view.content_item->add<text_field>();
+        auto field = view.content_item()->add<text_field>();
         field->y = y;
         field->width = 300;
         field->height = 40;

@@ -161,7 +161,7 @@ TEST_CASE("Popup release-outside policy observes gestures grabbed by children")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto popup = view.content_item->add<circle::popup>();
+    auto popup = view.content_item()->add<circle::popup>();
     popup->width = popup->height = 100;
     popup->modal = true;
     popup->close_policy = popup::close_on_release_outside;
@@ -213,7 +213,7 @@ TEST_CASE("Popup outside-parent policy tests its original visual parent")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto parent = view.content_item->add<item>();
+    auto parent = view.content_item()->add<item>();
     parent->width = parent->height = 200;
     auto value = parent->add<popup>();
     value->width = value->height = 40;
@@ -243,10 +243,10 @@ TEST_CASE("A press closing a non-modal popup reaches the content below")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto target = view.content_item->add<control>();
+    auto target = view.content_item()->add<control>();
     target->x = target->y = 200;
     target->width = target->height = 80;
-    auto value = view.content_item->add<popup>();
+    auto value = view.content_item()->add<popup>();
     value->width = value->height = 100;
     value->open();
     const auto press = [&](float x, float y) {
@@ -282,8 +282,8 @@ TEST_CASE("Reopening a popup raises it above older popups at the same z")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto settings = view.content_item->add<popup>();
-    auto preview = view.content_item->add<popup>();
+    auto settings = view.content_item()->add<popup>();
+    auto preview = view.content_item()->add<popup>();
     for (auto* value : {settings.get(), preview.get()})
     {
         value->width = 160;
@@ -325,8 +325,8 @@ TEST_CASE("Pressing another combo box closes the open popup and opens its own")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto first = view.content_item->add<combo_box>();
-    auto second = view.content_item->add<combo_box>();
+    auto first = view.content_item()->add<combo_box>();
+    auto second = view.content_item()->add<combo_box>();
     for (auto* combo : {first.get(), second.get()})
     {
         combo->width = 120;
@@ -434,11 +434,11 @@ TEST_CASE("Closing a popup that lost focus to another popup keeps that focus")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto origin = view.content_item->add<item>();
+    auto origin = view.content_item()->add<item>();
     origin->force_active_focus();
-    auto first = view.content_item->add<popup>();
+    auto first = view.content_item()->add<popup>();
     auto first_entry = first->add<item>();
-    auto second = view.content_item->add<popup>();
+    auto second = view.content_item()->add<popup>();
 
     first->open();
     first_entry->force_active_focus();
@@ -460,7 +460,7 @@ TEST_CASE("Popup visibility binding survives repeated source changes",
     runtime host_runtime;
     property<bool> requested{false};
     scene view{400, 200};
-    auto value = view.content_item->add<popup>();
+    auto value = view.content_item()->add<popup>();
     value->visible = BIND_EQ(requested);
     for (int iteration = 0; iteration < 3; ++iteration)
     {
@@ -478,7 +478,7 @@ TEST_CASE("Popup methods and Escape preserve its visibility binding",
     runtime host_runtime;
     property<bool> requested{false};
     scene view{400, 200};
-    auto value = view.content_item->add<popup>();
+    auto value = view.content_item()->add<popup>();
     value->visible = BIND_EQ(requested);
     requested = true;
     REQUIRE(value->opened);
@@ -506,7 +506,7 @@ TEST_CASE("Popup visibility publishes only actual transition boundaries",
     runtime host_runtime;
     property<bool> requested{false};
     scene view{400, 200};
-    auto value = view.content_item->add<popup>();
+    auto value = view.content_item()->add<popup>();
     auto enter = make_ptr<transition>();
     auto exit = make_ptr<transition>();
     enter->animate(&item::opacity, 0, 1, 100);
@@ -543,7 +543,7 @@ TEST_CASE("Local ToolTip visible binding honors delay and survives timeout",
     runtime host_runtime;
     property<bool> requested{false};
     scene view{400, 200};
-    auto tip = view.content_item->add<tool_tip>();
+    auto tip = view.content_item()->add<tool_tip>();
     tip->delay = 50;
     tip->timeout = 100;
     tip->visible = BIND_EQ(requested);
@@ -568,7 +568,7 @@ TEST_CASE(
 {
     runtime host_runtime;
     scene view{400, 200};
-    auto tip = view.content_item->add<tool_tip>();
+    auto tip = view.content_item()->add<tool_tip>();
     tip->delay = 50;
     int shows = 0;
     tip->about_to_show += [&] { ++shows; };
@@ -611,9 +611,9 @@ TEST_CASE("Open popups block window shortcuts like Qt Quick Controls")
         view.send_key_event(key);
     };
 
-    auto menu_like = view.content_item->add<popup>();
-    auto tip = view.content_item->add<tool_tip>();
-    auto combo = view.content_item->add<combo_box>();
+    auto menu_like = view.content_item()->add<popup>();
+    auto tip = view.content_item()->add<tool_tip>();
+    auto combo = view.content_item()->add<combo_box>();
     combo->model = std::vector<std::string>{"a", "b"};
 
     menu_like->open();
@@ -653,10 +653,10 @@ TEST_CASE("A centered popup keeps its exact half size")
     // the popup's own half size is not.
     runtime host_runtime;
     scene view{801, 601};
-    auto value = view.content_item->add<popup>();
+    auto value = view.content_item()->add<popup>();
     value->width = 375;
     value->height = 101;
-    value->anchors.center_in(view.overlay);
+    value->anchors.center_in(view.overlay());
     value->open();
 
     REQUIRE(*value->x == 213.5f);
@@ -670,7 +670,7 @@ TEST_CASE("A popup takes its implicit size from its single child")
     // Circle popup has none); with several children it is zero.
     runtime host_runtime;
     scene view{800, 600};
-    auto value = view.content_item->add<popup>();
+    auto value = view.content_item()->add<popup>();
     REQUIRE(*value->implicit_width == 0);
     REQUIRE(*value->implicit_height == 0);
 

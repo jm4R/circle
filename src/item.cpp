@@ -55,7 +55,7 @@ void item::force_active_focus(circle::focus_reason reason)
     for (auto* scope = self ? self->enclosing_focus_scope() : nullptr; scope;
          scope = scope->enclosing_focus_scope())
     {
-        if (!scope->parent)
+        if (!scope->parent())
         {
             break;
         }
@@ -73,9 +73,10 @@ void item::force_active_focus(circle::focus_reason reason)
 
 item* item::enclosing_focus_scope()
 {
-    for (auto* current = parent.get(); current; current = current->parent.get())
+    for (auto* current = parent_.get(); current;
+         current = current->parent().get())
     {
-        if (current->focus_scope_ || !current->parent)
+        if (current->focus_scope_ || !current->parent())
         {
             return current;
         }
@@ -95,7 +96,7 @@ item* item::deepest_scoped_focus()
 
 bool item::focus_scope_receives_input() const
 {
-    return active_focus || (!parent && const_cast<item*>(this)->scene());
+    return active_focus || (!parent_ && const_cast<item*>(this)->scene());
 }
 
 void item::on_focus_requested(bool requested)
@@ -114,8 +115,8 @@ void item::on_focus_requested(bool requested)
             if (auto* owner = scene())
             {
                 owner->set_active_focus(
-                    scope && scope->focus_scope_ && scope->parent ? scope
-                                                                  : nullptr,
+                    scope && scope->focus_scope_ && scope->parent() ? scope
+                                                                    : nullptr,
                     reason);
             }
         }
@@ -145,9 +146,9 @@ void item::on_focus_requested(bool requested)
 item_ptr item::next_item_in_focus_chain(bool forward)
 {
     item* fence = this;
-    while (!fence->tab_fence_ && fence->parent)
+    while (!fence->tab_fence_ && fence->parent())
     {
-        fence = fence->parent.get();
+        fence = fence->parent().get();
     }
     std::vector<item*> order;
     const auto collect = [&](item& current, auto& self) -> void {
@@ -193,7 +194,7 @@ void item::release_scoped_focus()
         return;
     }
     for (auto* current = scope->scoped_focus_.get(); current;
-         current = current->parent.get())
+         current = current->parent().get())
     {
         if (current == this)
         {
@@ -249,7 +250,7 @@ void item::yield_active_focus()
     }
     bool inside = false;
     for (auto* current = owner->focused_item_.get(); current;
-         current = current->parent.get())
+         current = current->parent().get())
     {
         if (current == this)
         {
@@ -262,9 +263,10 @@ void item::yield_active_focus()
         return;
     }
     item* fallback = nullptr;
-    for (auto* current = parent.get(); current; current = current->parent.get())
+    for (auto* current = parent_.get(); current;
+         current = current->parent().get())
     {
-        if (current->focus_scope_ && current->parent && current->active_focus)
+        if (current->focus_scope_ && current->parent() && current->active_focus)
         {
             fallback = current;
             break;
@@ -307,9 +309,9 @@ item::item() : anchors{tracking_from(this)}, layer{*this}
     enabled.value_changed() += reset_when_unavailable;
     enabled.value_changed() += [this] { notify_effective_enabled_changed(); };
     z.value_changed().connect([this] {
-        if (parent)
+        if (parent_)
         {
-            parent->paint_order_dirty_ = true;
+            parent_->paint_order_dirty_ = true;
             redraw_presentation();
         }
     });
@@ -345,11 +347,11 @@ const layout_attached& item::layout() const
 
 void item::insert(item_ptr child, std::size_t index)
 {
-    if (!child || child->parent == this)
+    if (!child || child->parent() == this)
     {
         return;
     }
-    for (auto* ancestor = this; ancestor; ancestor = ancestor->parent.get())
+    for (auto* ancestor = this; ancestor; ancestor = ancestor->parent().get())
     {
         if (ancestor == child.get())
         {
@@ -362,13 +364,13 @@ void item::insert(item_ptr child, std::size_t index)
     {
         old_scene->detach_subtree(*child);
     }
-    else if (old_scene && child->parent)
+    else if (old_scene && child->parent())
     {
         child->yield_active_focus();
     }
     child->release_scoped_focus();
     // Moving a source between trees must invalidate both cached ancestors.
-    if (auto* old = child->parent.get())
+    if (auto* old = child->parent().get())
     {
         old->children_.erase(
             std::remove(old->children_.begin(), old->children_.end(), child),
@@ -385,13 +387,13 @@ void item::insert(item_ptr child, std::size_t index)
         old->recalculate_children_rect();
         old->children_changed();
     }
-    child->parent = tracking_from(this);
+    child->parent_ = tracking_from(this);
     child->notify_theme_changed();
     child->adopt_requested_focus();
     auto* child_ptr = child.get();
     child.before_destroyed().connect(
         [self = tracking_from(this), child_ptr]() mutable {
-            if (!self || child_ptr->parent != self)
+            if (!self || child_ptr->parent() != self)
             {
                 return;
             }
@@ -404,7 +406,7 @@ void item::insert(item_ptr child, std::size_t index)
             self->children_changed.emit();
         });
     auto geom_changed = [self = tracking_from(this), child]() mutable {
-        if (!self || !child || child->parent != self)
+        if (!self || !child || child->parent() != self)
         {
             return;
         }
@@ -417,7 +419,7 @@ void item::insert(item_ptr child, std::size_t index)
     child->height.value_changed().connect(geom_changed);
     child->visible.value_changed().connect(
         [self = tracking_from(this), child]() mutable {
-            if (!self || !child || child->parent != self)
+            if (!self || !child || child->parent() != self)
             {
                 return;
             }
@@ -438,19 +440,19 @@ void item::insert(item_ptr child, std::size_t index)
     children_changed.emit();
     // Parent changes affect this child's anchors and items anchored to it,
     // even when its local geometry does not change.
-    if (attached && attached->parent == this)
+    if (attached && attached->parent() == this)
     {
         attached->anchors.recalculate_horizontal();
     }
-    if (attached && attached->parent == this)
+    if (attached && attached->parent() == this)
     {
         attached->anchors.recalculate_vertical();
     }
-    if (attached && attached->parent == this)
+    if (attached && attached->parent() == this)
     {
         attached->anchors.horizontal_changed().emit();
     }
-    if (attached && attached->parent == this)
+    if (attached && attached->parent() == this)
     {
         attached->anchors.vertical_changed().emit();
     }
@@ -547,12 +549,12 @@ bool item::accepts_external_anchor_target(const item&) const
 
 scene* item::scene()
 {
-    return parent ? parent->scene() : nullptr;
+    return parent_ ? parent_->scene() : nullptr;
 }
 
 const scene* item::scene() const
 {
-    return parent ? parent->scene() : nullptr;
+    return parent_ ? parent_->scene() : nullptr;
 }
 
 window* item::window()
@@ -617,7 +619,7 @@ std::pair<float, float> item::origin_offset() const
 void item::render(gfx::context& ctx)
 {
     if (visible && hidden_source_refs_ == 0 && ctx.canvas &&
-        !(positioner_cull_parent_ && positioner_cull_parent_ == parent))
+        !(positioner_cull_parent_ && positioner_cull_parent_ == parent_))
     {
         ensure_polished();
         ctx.canvas->save();
@@ -732,24 +734,24 @@ std::pair<float, float> item::from_children_space(float child_x,
 
 std::pair<float, float> item::map_to_local(float scene_x, float scene_y) const
 {
-    if (!parent)
+    if (!parent_)
     {
         return to_local(scene_x, scene_y);
     }
-    const auto [plx, ply] = parent->map_to_local(scene_x, scene_y);
-    const auto [cx, cy] = parent->to_children_space(plx, ply);
+    const auto [plx, ply] = parent_->map_to_local(scene_x, scene_y);
+    const auto [cx, cy] = parent_->to_children_space(plx, ply);
     return to_local(cx, cy);
 }
 
 std::pair<float, float> item::map_to_scene(float local_x, float local_y) const
 {
     const SkPoint mapped = transform_matrix().mapPoint({local_x, local_y});
-    if (!parent)
+    if (!parent_)
     {
         return {mapped.x(), mapped.y()};
     }
-    const auto [px, py] = parent->from_children_space(mapped.x(), mapped.y());
-    return parent->map_to_scene(px, py);
+    const auto [px, py] = parent_->from_children_space(mapped.x(), mapped.y());
+    return parent_->map_to_scene(px, py);
 }
 
 bool item::contains_local(float local_x, float local_y) const
@@ -925,7 +927,7 @@ bool item::overrides_shortcut(const key_event&) const
 
 bool item::detach_child(item_ptr child)
 {
-    if (!child || child->parent != this)
+    if (!child || child->parent() != this)
     {
         return false;
     }
@@ -953,22 +955,22 @@ bool item::detach_child(item_ptr child)
     child->release_scoped_focus();
     children_.erase(position);
     paint_order_dirty_ = true;
-    child->parent = item_ptr{};
+    child->parent_ = item_ptr{};
     recalculate_children_rect();
     children_changed.emit();
-    if (child && !child->parent)
+    if (child && !child->parent())
     {
         child->anchors.recalculate_horizontal();
     }
-    if (child && !child->parent)
+    if (child && !child->parent())
     {
         child->anchors.recalculate_vertical();
     }
-    if (child && !child->parent)
+    if (child && !child->parent())
     {
         child->anchors.horizontal_changed().emit();
     }
-    if (child && !child->parent)
+    if (child && !child->parent())
     {
         child->anchors.vertical_changed().emit();
     }
@@ -1098,9 +1100,9 @@ void item::redraw_presentation()
     notifying_visual_ = true;
     ++visual_revision_;
     visual_changed();
-    if (parent)
+    if (parent_)
     {
-        parent->redraw();
+        parent_->redraw();
     }
     else if (auto* owner = scene())
     {

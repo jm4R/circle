@@ -339,7 +339,7 @@ TEST_CASE("a subclass can detach an externally owned child")
     REQUIRE(parent->detach_child(child));
     REQUIRE(parent->children().empty());
     REQUIRE(child);
-    REQUIRE_FALSE(child->parent);
+    REQUIRE_FALSE(child->parent());
     REQUIRE(changes == 1);
     REQUIRE_FALSE(parent->detach_child(child));
 }
@@ -356,7 +356,7 @@ TEST_CASE("a subclass cannot detach a child owned by the base item")
     auto child = parent->add<item>();
 
     REQUIRE_FALSE(parent->detach_child(child));
-    REQUIRE(child->parent == parent.get());
+    REQUIRE(child->parent() == parent.get());
 }
 
 TEST_CASE("insert indexes skip children destroyed by their external owner")

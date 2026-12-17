@@ -160,7 +160,7 @@ TEST_CASE("Scene renders into owned raster targets without a window", "[scene]")
 {
     runtime host_runtime;
     scene view{40, 20};
-    auto red = view.content_item->add<rectangle>();
+    auto red = view.content_item()->add<rectangle>();
     red->x = 20;
     red->width = 10;
     red->height = 20;
@@ -212,8 +212,8 @@ TEST_CASE("Rectangle border preserves interior gradient colors", "[scene]")
     const auto direction = GENERATE(gradient::horizontal, gradient::vertical);
     runtime host_runtime;
     scene view{80, 60};
-    auto tile = view.content_item->add<rectangle>();
-    tile->anchors.fill(view.content_item);
+    auto tile = view.content_item()->add<rectangle>();
+    tile->anchors.fill(view.content_item());
     tile->gradient = gradient{direction, {{0, black}, {1, white}}};
     tile->border_color = red;
 
@@ -257,7 +257,7 @@ TEST_CASE("Negative z children render below their parent's content", "[scene]")
 {
     runtime host_runtime;
     scene view{20, 20};
-    auto parent = view.content_item->add<rectangle>();
+    auto parent = view.content_item()->add<rectangle>();
     parent->width = 20;
     parent->height = 20;
     parent->color = color{0xff, 0, 0};
@@ -281,7 +281,7 @@ TEST_CASE("Scene snapshot uses the frame path, DPR and background options",
 {
     runtime host_runtime;
     scene view{10, 6};
-    auto red = view.content_item->add<rectangle>();
+    auto red = view.content_item()->add<rectangle>();
     red->x = 5;
     red->width = 5;
     red->height = 6;
@@ -333,7 +333,7 @@ TEST_CASE("Raster targets borrow caller memory and validate descriptors",
     std::vector<std::uint32_t> memory(row_bytes / 4 * height, sentinel);
 
     scene view{width, height};
-    auto fill = view.content_item->add<rectangle>();
+    auto fill = view.content_item()->add<rectangle>();
     fill->width = width;
     fill->height = height;
     fill->color = color{0, 0, 0xff};
@@ -384,7 +384,7 @@ TEST_CASE("Scene coalesces update requests and keeps changes made mid-frame",
     REQUIRE(view.render_if_needed(target) == render_result::up_to_date);
     REQUIRE(frames == 1);
 
-    auto box = view.content_item->add<rectangle>();
+    auto box = view.content_item()->add<rectangle>();
     box->width = 5;
     box->color = color{0, 0xff, 0};
     REQUIRE(view.update_pending());
@@ -395,7 +395,7 @@ TEST_CASE("Scene coalesces update requests and keeps changes made mid-frame",
     REQUIRE(frames == 3);
 
     // Polish-time changes are painted in the same frame.
-    auto hook = view.content_item->add<draw_hook>();
+    auto hook = view.content_item()->add<draw_hook>();
     hook->on_polish = [&] { box->height = 20; };
     hook->request_polish();
     REQUIRE(requests == 2);
@@ -422,8 +422,8 @@ TEST_CASE("Polish work is isolated per scene and drains unattached trees",
     scene second{20, 20};
     raster_target target{20, 20};
 
-    auto first_hook = first.content_item->add<draw_hook>();
-    auto second_hook = second.content_item->add<draw_hook>();
+    auto first_hook = first.content_item()->add<draw_hook>();
+    auto second_hook = second.content_item()->add<draw_hook>();
     int second_polishes = 0;
     second_hook->on_polish = [&] { ++second_polishes; };
     second_hook->request_polish();
@@ -463,7 +463,7 @@ TEST_CASE("Unavailable targets and reentrant renders keep the scene pending",
     REQUIRE(requests == 1);
     REQUIRE(view.render(target) == render_result::rendered);
 
-    auto box = view.content_item->add<rectangle>();
+    auto box = view.content_item()->add<rectangle>();
     box->width = 4;
     REQUIRE(requests == 2);
     REQUIRE(view.render_if_needed(unavailable) ==
@@ -472,7 +472,7 @@ TEST_CASE("Unavailable targets and reentrant renders keep the scene pending",
     REQUIRE(view.update_pending());
     REQUIRE(requests == 2);
 
-    auto hook = view.content_item->add<draw_hook>();
+    auto hook = view.content_item()->add<draw_hook>();
     render_result nested{};
     hook->on_draw = [&] { nested = view.render(target); };
     REQUIRE(view.render_if_needed(target) == render_result::rendered);
@@ -519,18 +519,18 @@ TEST_CASE("Scenes own independent themes, overlays and focus", "[scene]")
     first.theme = custom;
 
     auto control = make_ptr<button>();
-    first.content_item->add(control);
+    first.content_item()->add(control);
     REQUIRE(*control->implicit_height == 50.0f);
-    second.content_item->add(control);
+    second.content_item()->add(control);
     REQUIRE(*control->implicit_height == light_theme().control_height);
     REQUIRE(control->scene() == &second);
 
     auto menu = make_ptr<popup>();
     menu->width = 150;
     menu->height = 60;
-    first.content_item->add(menu);
+    first.content_item()->add(menu);
     menu->open_at(120, 80);
-    REQUIRE(menu->parent == first.overlay.get());
+    REQUIRE(menu->parent() == first.overlay().get());
     REQUIRE(*menu->x == 50.0f);
     REQUIRE(*menu->y == 40.0f);
     REQUIRE(first.active_focus_item() == menu.get());
@@ -552,7 +552,7 @@ TEST_CASE("Moving a subtree clears input state from its old scene", "[scene]")
     auto control = make_ptr<button>();
     control->width = 40;
     control->height = 40;
-    first.content_item->add(control);
+    first.content_item()->add(control);
 
     auto tap = make_ptr<tap_handler>(*control);
     int canceled_grabs = 0;
@@ -566,7 +566,7 @@ TEST_CASE("Moving a subtree clears input state from its old scene", "[scene]")
     REQUIRE(*tap->pressed);
     REQUIRE(first.active_focus_item() == control.get());
 
-    second.content_item->add(control);
+    second.content_item()->add(control);
 
     REQUIRE(control->scene() == &second);
     REQUIRE_FALSE(first.active_focus_item());
@@ -673,8 +673,8 @@ TEST_CASE("z changes stacking order but not the order of children", "[scene]")
 {
     application app;
     scene view{100, 100};
-    auto first = view.content_item->add<mouse_area>();
-    auto second = view.content_item->add<mouse_area>();
+    auto first = view.content_item()->add<mouse_area>();
+    auto second = view.content_item()->add<mouse_area>();
     for (auto* area : {first.get(), second.get()})
     {
         area->width = area->height = 50;
@@ -693,9 +693,9 @@ TEST_CASE("z changes stacking order but not the order of children", "[scene]")
     first->z = 0;
     click();
     REQUIRE(hits == "212");
-    REQUIRE(view.content_item->children().front() == first.get());
+    REQUIRE(view.content_item()->children().front() == first.get());
 
-    auto positioned = view.content_item->add<row>();
+    auto positioned = view.content_item()->add<row>();
     auto left = positioned->add<item>();
     auto middle = positioned->add<item>();
     auto right = positioned->add<item>();
@@ -715,7 +715,7 @@ TEST_CASE("MouseArea tracks the pointer only while pressed without hover",
 {
     application app;
     scene view{200, 100};
-    auto area = view.content_item->add<mouse_area>();
+    auto area = view.content_item()->add<mouse_area>();
     area->x = 10;
     area->y = 10;
     area->width = 30;
@@ -748,7 +748,7 @@ TEST_CASE("MouseArea emits released while still pressed like Qt", "[scene]")
 {
     application app;
     scene view{200, 100};
-    auto area = view.content_item->add<mouse_area>();
+    auto area = view.content_item()->add<mouse_area>();
     area->width = area->height = 50;
     std::string log;
     area->pressed.value_changed().connect(
@@ -765,8 +765,8 @@ TEST_CASE("Focused text editors override colliding shortcuts like Qt",
 {
     application app;
     scene view{200, 100};
-    auto field = view.content_item->add<text_input>();
-    auto other = view.content_item->add<item>();
+    auto field = view.content_item()->add<text_input>();
+    auto other = view.content_item()->add<item>();
     std::string log;
     shortcut select_all{view};
     select_all.sequence = "Ctrl+A";
@@ -809,7 +809,7 @@ TEST_CASE("Scenes route injected pointer and key events", "[scene]")
 {
     application app;
     scene view{100, 100};
-    auto area = view.content_item->add<mouse_area>();
+    auto area = view.content_item()->add<mouse_area>();
     area->x = 10;
     area->y = 10;
     area->width = 30;
@@ -830,7 +830,7 @@ TEST_CASE("Scenes route injected pointer and key events", "[scene]")
     view.send_event(button_event(pointer_event_type::release, 80, 80));
     REQUIRE(clicks == 1);
 
-    auto receiver = view.content_item->add<item>();
+    auto receiver = view.content_item()->add<item>();
     int keys = 0;
     receiver->key_pressed.connect([&](key_event& ev) {
         keys += ev.key == key_code::a;
@@ -881,9 +881,10 @@ TEST_CASE("A key handler may destroy the focused item after accepting the key",
     application app;
     scene view{100, 100};
     int parent_keys = 0;
-    view.content_item->key_pressed.connect([&](key_event&) { ++parent_keys; });
+    view.content_item()->key_pressed.connect(
+        [&](key_event&) { ++parent_keys; });
     auto owned = make_ptr<item>();
-    view.content_item->add(tracking_ptr<item>{owned});
+    view.content_item()->add(tracking_ptr<item>{owned});
     owned->key_pressed.connect([&](key_event& ev) {
         ev.accepted = true;
         owned = nullptr;
@@ -898,7 +899,7 @@ TEST_CASE("A key handler may destroy the focused item after accepting the key",
     REQUIRE(parent_keys == 0);
 
     auto released = make_ptr<item>();
-    view.content_item->add(tracking_ptr<item>{released});
+    view.content_item()->add(tracking_ptr<item>{released});
     released->key_released.connect([&](key_event& ev) {
         ev.accepted = true;
         released = nullptr;
@@ -927,7 +928,7 @@ TEST_CASE("Clip bounds the item's own painting", "[scene]")
 {
     runtime host_runtime;
     scene view{40, 40};
-    auto painter = view.content_item->add<oversized_painter>();
+    auto painter = view.content_item()->add<oversized_painter>();
     painter->x = 10;
     painter->y = 10;
     painter->width = 10;
@@ -949,7 +950,7 @@ TEST_CASE("A disabled checked check box greys out its indicator", "[scene]")
 {
     runtime host_runtime;
     scene view{120, 18};
-    auto box = view.content_item->add<check_box>();
+    auto box = view.content_item()->add<check_box>();
     box->width = 120;
     box->height = 18;
     box->checked = true;

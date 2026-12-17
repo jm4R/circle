@@ -8,14 +8,14 @@
 
 namespace circle {
 
-tool_bar::tool_bar() : content_item{make_ptr<item>()}
+tool_bar::tool_bar() : content_item_{make_ptr<item>()}
 {
     cursor = "default";
-    add(item::tracking_from(content_item.get()));
+    add(item::tracking_from(content_item_.get()));
     // Like a Control's availableWidth/availableHeight, never negative.
-    content_item->width = BIND((width, value), std::max(unit{0}, value));
-    content_item->height = BIND((height, value), std::max(unit{0}, value));
-    content_item->children_changed.connect([this] { observe_content(); });
+    content_item_->width = BIND((width, value), std::max(unit{0}, value));
+    content_item_->height = BIND((height, value), std::max(unit{0}, value));
+    content_item_->children_changed.connect([this] { observe_content(); });
     update_implicit_size();
 }
 
@@ -23,7 +23,7 @@ void tool_bar::observe_content()
 {
     content_width_changed_.disconnect();
     content_height_changed_.disconnect();
-    const auto& children = content_item->children();
+    const auto& children = content_item_->children();
     if (children.size() == 1 && children.front())
     {
         auto update = [this] { update_implicit_size(); };
@@ -39,7 +39,7 @@ void tool_bar::update_implicit_size()
 {
     unit content_width{};
     unit content_height{};
-    const auto& children = content_item->children();
+    const auto& children = content_item_->children();
     if (children.size() == 1 && children.front())
     {
         content_width = *children.front()->implicit_width;

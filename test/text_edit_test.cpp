@@ -57,7 +57,7 @@ struct editing_fixture
 {
     runtime host_runtime;
     clipboard_scene view{400, 300};
-    tracking_ptr<text_edit> edit = view.content_item->add<text_edit>();
+    tracking_ptr<text_edit> edit = view.content_item()->add<text_edit>();
 
     editing_fixture()
     {
@@ -223,7 +223,7 @@ TEST_CASE("text edit leaves unused arrow keys to its parents like Qt Quick")
     editing_fixture fixture;
     auto& edit = *fixture.edit;
     std::string parent_keys;
-    fixture.view.content_item->key_pressed.connect([&](key_event& ev) {
+    fixture.view.content_item()->key_pressed.connect([&](key_event& ev) {
         parent_keys += ev.key == key_code::up     ? "U"
                        : ev.key == key_code::down ? "D"
                        : ev.key == key_code::left ? "L"

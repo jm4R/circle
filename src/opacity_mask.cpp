@@ -56,7 +56,7 @@ void opacity_mask::draw(gfx::context ctx)
     {
         return;
     }
-    for (item* ancestor = this; ancestor; ancestor = ancestor->parent.get())
+    for (item* ancestor = this; ancestor; ancestor = ancestor->parent().get())
     {
         if (ancestor == source->get() || ancestor == mask_source->get())
         {

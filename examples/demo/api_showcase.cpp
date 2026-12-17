@@ -464,7 +464,7 @@ private:
         first->uniform_cell_widths = BIND_EQ(uniform->checked);
         auto swap = action(page, "Move badge between layouts", 470, 346, 260);
         swap->clicked += [first, second, badge]() mutable {
-            if (badge->parent == first)
+            if (badge->parent() == first)
             {
                 second->add(badge);
             }

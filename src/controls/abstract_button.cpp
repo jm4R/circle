@@ -431,11 +431,11 @@ void abstract_button::leave_button_group()
 
 void abstract_button::uncheck_auto_exclusive_siblings()
 {
-    if (!parent)
+    if (!parent())
     {
         return;
     }
-    for (auto& sibling : parent->children())
+    for (auto& sibling : parent()->children())
     {
         auto* button =
             sibling ? dynamic_cast<abstract_button*>(sibling.get()) : nullptr;

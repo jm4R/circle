@@ -384,7 +384,7 @@ void grid_layout::polish()
     observed_.erase(std::remove_if(observed_.begin(), observed_.end(),
                                    [this](const auto& value) {
                                        return !value.child ||
-                                              value.child->parent != this;
+                                              value.child->parent() != this;
                                    }),
                     observed_.end());
     std::vector<cell> cells;
@@ -402,7 +402,7 @@ void grid_layout::polish()
             observed_.push_back({child, {}});
             auto self = item::tracking_from(this);
             const auto changed = [self, child]() mutable {
-                if (self && child && child->parent == self)
+                if (self && child && child->parent() == self)
                 {
                     self->schedule();
                 }

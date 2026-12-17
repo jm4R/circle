@@ -42,7 +42,7 @@ bool pointer_handler::effectively_enabled() const
     }
 
     for (const item* current = parent_.get(); current;
-         current = current->parent.get())
+         current = current->parent().get())
     {
         if (!current->enabled || !current->visible)
         {
@@ -68,8 +68,8 @@ bool pointer_handler::parent_contains(circle::point scene_position) const
         parent_->map_to_local(scene_position.x, scene_position.y);
     const auto extra = std::max(unit{0}, *margin);
     return local_x >= -extra && local_y >= -extra &&
-           local_x < *parent->width + extra &&
-           local_y < *parent->height + extra;
+           local_x < *parent_->width + extra &&
+           local_y < *parent_->height + extra;
 }
 
 std::uint64_t pointer_handler::event_time(std::uint64_t timestamp)

@@ -113,7 +113,7 @@ TEST_CASE("ScrollBar waits for touch movement or release before moving")
 {
     runtime service;
     scene view{20, 104};
-    auto bar = view.content_item->add<scroll_bar>();
+    auto bar = view.content_item()->add<scroll_bar>();
     bar->height = 104;
     bar->size = .2f;
 

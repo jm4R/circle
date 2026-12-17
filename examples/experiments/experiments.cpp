@@ -632,8 +632,8 @@ try
     window window{1000, 680};
     window.theme = dark_theme();
 
-    auto view = window.content_item->add<showcase>();
-    view->anchors.fill(view->parent);
+    auto view = window.content_item()->add<showcase>();
+    view->anchors.fill(view->parent());
 
     if (argc == 3 && std::string_view(args[1]) == "--snapshot")
     {

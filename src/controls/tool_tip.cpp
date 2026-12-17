@@ -97,7 +97,7 @@ void tool_tip_attached::show(std::string value, int duration)
     }
     auto* owner_scene = owner_->scene();
     shared_tool_tip* shared = nullptr;
-    for (auto child : owner_scene->overlay->children())
+    for (auto child : owner_scene->overlay()->children())
     {
         if ((shared = dynamic_cast<shared_tool_tip*>(child.get())))
         {
@@ -106,7 +106,7 @@ void tool_tip_attached::show(std::string value, int duration)
     }
     if (!shared)
     {
-        shared = owner_scene->overlay->add<shared_tool_tip>().get();
+        shared = owner_scene->overlay()->add<shared_tool_tip>().get();
     }
     auto previous_owner = shared->owner;
     auto owner = owner_;

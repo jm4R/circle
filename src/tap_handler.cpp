@@ -195,7 +195,7 @@ void tap_handler::finish_press(const event& ev)
 void tap_handler::start_long_press_timer()
 {
     stop_long_press_timer();
-    auto* owner_scene = parent ? parent->scene() : nullptr;
+    auto* owner_scene = parent() ? parent()->scene() : nullptr;
     if (*long_press_threshold <= 0 || !owner_scene)
     {
         return;

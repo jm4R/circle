@@ -126,7 +126,7 @@ void drop_shadow::draw(gfx::context ctx)
     {
         return;
     }
-    for (item* ancestor = this; ancestor; ancestor = ancestor->parent.get())
+    for (item* ancestor = this; ancestor; ancestor = ancestor->parent().get())
     {
         if (ancestor == input_item.get())
         {

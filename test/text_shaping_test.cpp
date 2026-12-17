@@ -159,7 +159,7 @@ TEST_CASE("Editors move and delete by grapheme clusters")
 {
     runtime host_runtime;
     scene view{400, 200};
-    auto editor = view.content_item->add<text_edit>();
+    auto editor = view.content_item()->add<text_edit>();
     editor->width = 300;
     editor->height = 100;
     // "e" + combining acute, a woman technologist ZWJ sequence, then "x".
@@ -205,7 +205,7 @@ TEST_CASE("Hit testing and password masks use grapheme clusters")
     }
 
     scene view{400, 100};
-    auto secret = view.content_item->add<text_input>();
+    auto secret = view.content_item()->add<text_input>();
     secret->echo_mode = text_input::password;
     secret->text = "a\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x92\xbb";
     REQUIRE(*secret->display_text == "\xe2\x80\xa2\xe2\x80\xa2");
@@ -229,7 +229,7 @@ TEST_CASE("Right-to-left text aligns right unless alignment is assigned")
     REQUIRE(*label.effective_horizontal_alignment == text::align_right);
 
     scene view{400, 200};
-    auto editor = view.content_item->add<text_edit>();
+    auto editor = view.content_item()->add<text_edit>();
     editor->width = 300;
     editor->height = 100;
     editor->text = "hello\nשלום";
@@ -246,7 +246,7 @@ TEST_CASE("Right-to-left text aligns right unless alignment is assigned")
     REQUIRE(editor->position_to_rectangle(0).x > 250);
     REQUIRE(editor->position_to_rectangle(5).x > 200);
 
-    auto field = view.content_item->add<text_input>();
+    auto field = view.content_item()->add<text_input>();
     field->width = 300;
     field->text = "مرحبا";
     REQUIRE(*field->effective_horizontal_alignment == text_input::align_right);
@@ -286,7 +286,7 @@ TEST_CASE("Text direction skips the byte order mark and honours bidi marks")
     }
 
     scene view{400, 200};
-    auto editor = view.content_item->add<text_edit>();
+    auto editor = view.content_item()->add<text_edit>();
     editor->width = 300;
     editor->height = 100;
     editor->text = "\xef\xbb\xbf"

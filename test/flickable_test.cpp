@@ -168,7 +168,7 @@ TEST_CASE("A non-interactive flickable leaves the wheel to its parent")
     // scroll on the wheel, and an enclosing Flickable takes the event.
     runtime host;
     scene view{200, 300};
-    auto outer = view.content_item->add<flickable>();
+    auto outer = view.content_item()->add<flickable>();
     outer->width = 200;
     outer->height = 300;
     outer->content_height = 600;
@@ -248,7 +248,7 @@ TEST_CASE("Flickable cancels the active drag when made non-interactive")
 {
     runtime host;
     scene view{200, 200};
-    auto area = view.content_item->add<flickable>();
+    auto area = view.content_item()->add<flickable>();
     area->width = 200;
     area->height = 200;
     area->content_height = 1000;
@@ -312,7 +312,7 @@ TEST_CASE("Flickable flicks with deceleration after a fast drag")
 {
     runtime host;
     scene view{200, 200};
-    auto area = view.content_item->add<flickable>();
+    auto area = view.content_item()->add<flickable>();
     area->width = 200;
     area->height = 200;
     area->content_height = 5000;
@@ -373,7 +373,7 @@ TEST_CASE("Flickable scrolls under a mouse_area without a wheel handler")
 {
     runtime host;
     scene view{200, 200};
-    auto area = view.content_item->add<flickable>();
+    auto area = view.content_item()->add<flickable>();
     area->width = 200;
     area->height = 200;
     area->content_height = 1000;
@@ -402,7 +402,7 @@ TEST_CASE("Flickable respects bounds that change during a flick")
     using namespace std::chrono_literals;
     runtime host;
     scene view{400, 300};
-    auto area = view.content_item->add<flickable>();
+    auto area = view.content_item()->add<flickable>();
     area->width = 400;
     area->height = 300;
     area->content_width = 2200;

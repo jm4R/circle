@@ -19,6 +19,7 @@ sekcjach dokumentują stan wyjściowy oraz rozważane warianty.
 | Punkt | Zaimplementowano | Pozostało |
 |---|---|---|
 | 1 | Spójne, obserwowalne `count`, rozmiary dzieci tylko do odczytu i ułamkowe `z` | — |
+| 2 | `parent()` i `children()` zwracają stałe referencje. Rodzica zmienia się przez `add()`, `insert()` lub `insert_after()`. Uchwyty do zawartości sceny, nakładki, GroupBox i ToolBar są chronione przed podmianą. | Binding do właściwości rodzica trzeba ponownie zainstalować po zmianie rodzica. |
 | 3 | `item::children_rect` obejmuje wszystkie bezpośrednie dzieci, również ukryte. Dotychczasowe wymiary dotyczą widocznych dzieci. | — |
 | 4A | `make_binding` przyjmuje lambdy z capture, również przenoszalne bez kopiowania. `BIND` nadal generuje lambdę bez capture. | Warianty 4B i 4C pozostają eksperymentami. |
 | 5 | `property::has_provider()` informuje o podłączonym źródle wartości. | Diagnostyka cykli i utraty bindingów. |
@@ -26,7 +27,7 @@ sekcjach dokumentują stan wyjściowy oraz rozważane warianty.
 | 8 | `combo_box::highlighted_index`, `highlighted(int)` i `text_at(int)`. | Role modelu, `find()`, `display_text`. |
 | 9 | `slider::live` oraz `snap_mode`. Aby zachować przyciąganie podczas przeciągania, ustaw `slider::snap_always`. | — |
 
-Punkty 2, 6, 10 i 11 pozostają otwarte.
+Punkty 6, 10 i 11 pozostają otwarte.
 
 ## Proponowana kolejność prac
 
@@ -89,6 +90,12 @@ i kolejność trafień przy obsłudze wejścia.
 [Item.z](https://doc.qt.io/qt-6/qml-qtquick-item.html#z-prop).
 
 ## 2. Drzewo elementów
+
+**Wdrożono.** W aktualnym API poniższe bezpośrednie modyfikacje nie kompilują
+się. Użyj `other_parent->add(child)`, a do odczytu `child->parent()`.
+Szczegóły opisuje [przewodnik](user-guide.md#ownership-and-the-visual-tree).
+
+### Stan przed zmianą
 
 [Publiczny interfejs item](../include/circle/item.hpp) udostępnia pole
 `item_ptr parent` i modyfikowalną referencję do wektora zwracanego przez

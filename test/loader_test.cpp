@@ -10,9 +10,9 @@ TEST_CASE("Loader keeps a loaded editor's focus request within its scope")
 {
     runtime host_runtime;
     scene view{480, 280};
-    auto source = view.content_item->add<item>();
+    auto source = view.content_item()->add<item>();
     source->force_active_focus();
-    auto proof = view.content_item->add<loader>();
+    auto proof = view.content_item()->add<loader>();
     proof->active = false;
     proof->asynchronous = true;
     proof->set_component<item>([](item& page) {
@@ -22,7 +22,7 @@ TEST_CASE("Loader keeps a loaded editor's focus request within its scope")
 
     proof->active = true;
     REQUIRE(proof->status == loader::loading);
-    view.content_item->polish_tree();
+    view.content_item()->polish_tree();
     REQUIRE(proof->status == loader::ready);
     auto notes = (*proof->item)->children().front();
     REQUIRE(notes->focus);
@@ -83,7 +83,7 @@ TEST_CASE("Loader preserves mutable component setup state between loads",
 {
     runtime host;
     scene view{100, 100};
-    auto value = view.content_item->add<loader>();
+    auto value = view.content_item()->add<loader>();
     value->set_component<item>([generation = 0](item& child) mutable {
         child.width = static_cast<unit>(++generation);
     });

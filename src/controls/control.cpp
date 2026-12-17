@@ -26,7 +26,7 @@ control::control()
 
 bool control::effectively_enabled() const
 {
-    for (const item* current = this; current; current = current->parent.get())
+    for (const item* current = this; current; current = current->parent().get())
     {
         if (!current->enabled)
         {

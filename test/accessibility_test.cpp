@@ -64,26 +64,26 @@ TEST_CASE("Scenes expose a flattened semantic tree with control defaults")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto ok = view.content_item->add<button>();
+    auto ok = view.content_item()->add<button>();
     ok->text = "OK";
     ok->x = 10;
     ok->y = 20;
     ok->width = 80;
     ok->height = 30;
-    auto wrapper = view.content_item->add<item>();
+    auto wrapper = view.content_item()->add<item>();
     auto caption = wrapper->add<text>();
     caption->text = "Volume";
     auto volume = wrapper->add<slider>();
     volume->value = 0.25f;
-    auto group = view.content_item->add<group_box>();
+    auto group = view.content_item()->add<group_box>();
     group->title = "Mode";
     auto choice = group->add<radio_button>();
     choice->text = "Fast";
     choice->checked = true;
-    auto hidden = view.content_item->add<button>();
+    auto hidden = view.content_item()->add<button>();
     hidden->text = "Hidden";
     hidden->visible = false;
-    auto field = view.content_item->add<text_field>();
+    auto field = view.content_item()->add<text_field>();
     field->placeholder_text = "Search";
     field->text = "circle";
 
@@ -122,12 +122,12 @@ TEST_CASE("Attached accessible properties override and ignore semantics")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto icon = view.content_item->add<item>();
+    auto icon = view.content_item()->add<item>();
     auto& semantics = icon->attached<accessible>();
     semantics.role = accessible_role::graphic;
     semantics.name = "Logo";
     semantics.description = "Company logo";
-    auto decorated = view.content_item->add<button>();
+    auto decorated = view.content_item()->add<button>();
     decorated->text = "Inner";
     decorated->attached<accessible>().ignored = true;
     auto inner = decorated->add<check_box>();
@@ -146,13 +146,13 @@ TEST_CASE("Accessibility actions operate controls through the scene")
 {
     runtime host_runtime;
     scene view{400, 300};
-    auto push = view.content_item->add<button>();
+    auto push = view.content_item()->add<button>();
     int clicks = 0;
     push->clicked += [&] { ++clicks; };
-    auto toggle = view.content_item->add<check_box>();
-    auto level = view.content_item->add<slider>();
+    auto toggle = view.content_item()->add<check_box>();
+    auto level = view.content_item()->add<slider>();
     level->step_size = 0.5f;
-    auto field = view.content_item->add<text_field>();
+    auto field = view.content_item()->add<text_field>();
 
     REQUIRE(view.perform_accessibility_action(*push, accessible_action::press));
     REQUIRE(clicks == 1);
@@ -185,7 +185,7 @@ TEST_CASE("Accessibility adapters receive coalesced tree and focus updates")
     view.set_accessibility_adapter(&adapter);
     REQUIRE(adapter.tree_changes == 1);
 
-    auto push = view.content_item->add<button>();
+    auto push = view.content_item()->add<button>();
     push->text = "First";
     push->text = "Second";
     REQUIRE(adapter.tree_changes == 1);
@@ -212,7 +212,7 @@ TEST_CASE("The web adapter maps roles and routes DOM actions to items")
 {
     runtime host_runtime;
     scene view{200, 100};
-    auto push = view.content_item->add<button>();
+    auto push = view.content_item()->add<button>();
     push->text = "Go";
     int clicks = 0;
     push->clicked += [&] { ++clicks; };

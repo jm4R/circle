@@ -17,7 +17,7 @@ struct input_counts
 };
 auto underlay(scene& view, input_counts& data)
 {
-    auto value = view.content_item->add<mouse_area>();
+    auto value = view.content_item()->add<mouse_area>();
     value->width = value->height = 100;
     value->pressed_changed += [&data] { ++data.underlay_presses; };
     value->clicked += [&data] { ++data.underlay_clicks; };
@@ -44,7 +44,7 @@ TEST_CASE(
     input_counts data;
     scene view{100, 100};
     auto below = underlay(view, data);
-    auto parent = view.content_item->add<item>();
+    auto parent = view.content_item()->add<item>();
     parent->width = parent->height = 100;
     auto top = parent->add<mouse_area>();
     top->width = top->height = 100;
@@ -82,7 +82,7 @@ TEST_CASE("A Loader target deleted from pressed still consumes that press",
     input_counts data;
     scene view{100, 100};
     auto below = underlay(view, data);
-    auto slot = view.content_item->add<loader>();
+    auto slot = view.content_item()->add<loader>();
     slot->width = slot->height = 100;
     slot->set_component<mouse_area>([slot, &data](mouse_area& top) mutable {
         top.pressed_changed += [slot, &data]() mutable {
@@ -109,7 +109,7 @@ TEST_CASE("Deleting a Loader target during containment entry is safe",
     input_counts data;
     scene view{100, 100};
     auto below = underlay(view, data);
-    auto slot = view.content_item->add<loader>();
+    auto slot = view.content_item()->add<loader>();
     slot->width = slot->height = 100;
     const bool from_notification = GENERATE(true, false);
     slot->set_component<mouse_area>(
@@ -140,7 +140,7 @@ TEST_CASE("Deleting a grabbed target from containment callbacks is safe",
     input_counts data;
     scene view{200, 100};
     auto below = underlay(view, data);
-    auto slot = view.content_item->add<loader>();
+    auto slot = view.content_item()->add<loader>();
     slot->width = slot->height = 100;
     const auto callback =
         GENERATE(containment_callback::entered, containment_callback::exited,
@@ -198,7 +198,7 @@ TEST_CASE("Containment cleanup notifications may remove their target",
     int top_clicks = 0;
     scene view{100, 100};
     auto below = underlay(view, data);
-    auto slot = view.content_item->add<loader>();
+    auto slot = view.content_item()->add<loader>();
     slot->width = slot->height = 100;
     const auto moment = GENERATE(cleanup::release, cleanup::reject,
                                  cleanup::cancel, cleanup::hover_disable);

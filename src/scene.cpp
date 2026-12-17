@@ -22,7 +22,7 @@ namespace {
 
 bool belongs_to_subtree(const item* candidate, const item& subtree)
 {
-    for (auto* current = candidate; current; current = current->parent.get())
+    for (auto* current = candidate; current; current = current->parent().get())
     {
         if (current == &subtree)
         {
@@ -41,19 +41,19 @@ scene::scene(unit w, unit h) : scene{runtime::current_required(), w, h} {}
 scene::scene(circle::runtime& runtime, unit w, unit h)
     : width{w},
       height{h},
-      content_item{make_ptr<scene_content_item>(*this)},
-      overlay{make_ptr<scene_content_item>(*this)},
+      content_item_{make_ptr<scene_content_item>(*this)},
+      overlay_{make_ptr<scene_content_item>(*this)},
       root_{make_ptr<scene_content_item>(*this)},
       runtime_{&runtime}
 {
     root_->width = BIND_EQ(width);
     root_->height = BIND_EQ(height);
-    content_item->width = BIND_EQ(width);
-    content_item->height = BIND_EQ(height);
-    overlay->width = BIND_EQ(width);
-    overlay->height = BIND_EQ(height);
-    root_->add(item::tracking_from(content_item.get()));
-    root_->add(item::tracking_from(overlay.get()));
+    content_item_->width = BIND_EQ(width);
+    content_item_->height = BIND_EQ(height);
+    overlay_->width = BIND_EQ(width);
+    overlay_->height = BIND_EQ(height);
+    root_->add(item::tracking_from(content_item_.get()));
+    root_->add(item::tracking_from(overlay_.get()));
     width.value_changed() += [this]() { request_update(); };
     height.value_changed() += [this]() { request_update(); };
     theme.value_changed() += [this]() {
@@ -491,7 +491,7 @@ void scene::on_key_event(key_event& ev)
         {
             break;
         }
-        current = current->parent;
+        current = current->parent();
     }
 
     const auto blocking =
@@ -520,9 +520,9 @@ bool scene::dispatch_mnemonic(const key_event& ev)
         return false;
     }
     item* scope = focused_item_.get();
-    while (scope && !scope->tab_fence_ && scope->parent)
+    while (scope && !scope->tab_fence_ && scope->parent())
     {
-        scope = scope->parent.get();
+        scope = scope->parent().get();
     }
     if (!scope)
     {
@@ -648,7 +648,7 @@ bool scene::update_hover(bool deliver_motion)
         if (candidate && (candidate == grabbed || candidate->is_hover_target()))
         {
             for (auto* current = candidate.get(); current;
-                 current = current->parent.get())
+                 current = current->parent().get())
             {
                 if (current->is_hover_target() &&
                     current->contains_point(pointer.position.x,
@@ -1082,7 +1082,8 @@ void scene::on_mouse_wheel(event& ev)
     const float mx = ev.wheel.position.x;
     const float my = ev.wheel.position.y;
     item* target = root_->find_mouse_target(mx, my);
-    for (item* cur = target; cur && !ev.wheel.accepted; cur = cur->parent.get())
+    for (item* cur = target; cur && !ev.wheel.accepted;
+         cur = cur->parent().get())
     {
         cur->on_event(ev);
     }
@@ -1093,10 +1094,10 @@ void scene::detach_subtree(item& subtree, bool destroying)
     if (belongs_to_subtree(focused_item_.get(), subtree))
     {
         item* fallback = nullptr;
-        for (auto* current = subtree.parent.get(); current;
-             current = current->parent.get())
+        for (auto* current = subtree.parent().get(); current;
+             current = current->parent().get())
         {
-            if (current->focus_scope_ && current->parent &&
+            if (current->focus_scope_ && current->parent() &&
                 current->active_focus)
             {
                 fallback = current;
@@ -1207,9 +1208,9 @@ void scene::set_active_focus(item* target, circle::focus_reason reason)
         return;
     }
     std::vector<item_ptr> gaining;
-    for (auto* current = target; current; current = current->parent.get())
+    for (auto* current = target; current; current = current->parent().get())
     {
-        if (current == target || (current->focus_scope_ && current->parent))
+        if (current == target || (current->focus_scope_ && current->parent()))
         {
             gaining.push_back(item::tracking_from(current));
         }
@@ -1225,7 +1226,8 @@ void scene::set_active_focus(item* target, circle::focus_reason reason)
                            });
     };
     std::vector<item_ptr> lost;
-    for (auto* current = losing.get(); current; current = current->parent.get())
+    for (auto* current = losing.get(); current;
+         current = current->parent().get())
     {
         if ((current == losing.get() || current->focus_scope_) &&
             current->active_focus && !is_gaining(current))

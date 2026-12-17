@@ -76,8 +76,8 @@ std::vector<tracking_ptr<drop_area>>
     drag_session::drop_areas_at(point position) const
 {
     std::vector<item_ptr> found;
-    for (item* layer : {static_cast<item*>(owner_.overlay.get()),
-                        static_cast<item*>(owner_.content_item.get())})
+    for (item* layer : {static_cast<item*>(owner_.overlay().get()),
+                        static_cast<item*>(owner_.content_item().get())})
     {
         layer->collect_items_at(position.x, position.y, found);
     }
@@ -100,7 +100,7 @@ std::vector<tracking_ptr<drop_area>>
 bool drag_session::excluded(const item& candidate) const
 {
     for (const item* current = &candidate; current;
-         current = current->parent.get())
+         current = current->parent().get())
     {
         if (current == excluded_)
         {

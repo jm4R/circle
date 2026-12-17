@@ -58,7 +58,7 @@ circle::ptr<circle::item> make_area(circle::window& window, float x, float y,
     result->y = y;
     result->width = width;
     result->height = height;
-    window.content_item->add(circle::item::tracking_from(result.get()));
+    window.content_item()->add(circle::item::tracking_from(result.get()));
     return result;
 }
 

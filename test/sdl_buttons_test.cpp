@@ -23,7 +23,7 @@ void send_sdl_button(scene& view, bool down, Uint8 button, Uint32 device = 7)
 }
 auto make_area(scene& view, std::vector<mouse_buttons>& masks)
 {
-    auto area = view.content_item->add<mouse_area>();
+    auto area = view.content_item()->add<mouse_area>();
     area->width = area->height = 100;
     area->accepted_buttons =
         mouse_buttons::left | mouse_buttons::right | mouse_buttons::middle;

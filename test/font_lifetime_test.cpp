@@ -19,7 +19,7 @@ TEST_CASE("Last font database releases strike caches without disturbing live "
     auto owner = std::make_unique<runtime>();
     {
         scene view{*owner, 128, 64};
-        auto label = view.content_item->add<text>();
+        auto label = view.content_item()->add<text>();
         label->text = "Font lifetime";
         label->font.pixel_size = 24;
         REQUIRE(view.snapshot());

@@ -133,7 +133,7 @@ TEST_CASE("Attached ScrollIndicator stays active during a stationary drag")
 {
     runtime host_runtime;
     scene view{200, 150};
-    auto content = view.content_item->add<flickable>();
+    auto content = view.content_item()->add<flickable>();
     content->width = 200;
     content->height = 150;
     content->content_width = 600;

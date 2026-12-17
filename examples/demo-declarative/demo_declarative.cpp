@@ -274,12 +274,12 @@ int main()
     application app;
     window window{520, 320};
 
-    auto background = window.content_item->add<rectangle>();
-    background->anchors.fill(background->parent);
+    auto background = window.content_item()->add<rectangle>();
+    background->anchors.fill(background->parent());
     background->color = 0x171b26;
 
-    auto table = window.content_item->add<dice_table>();
-    table->anchors.fill(table->parent);
+    auto table = window.content_item()->add<dice_table>();
+    table->anchors.fill(table->parent());
     table->anchors.margins = 24;
 
     window.show();

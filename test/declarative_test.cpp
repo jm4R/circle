@@ -140,7 +140,7 @@ TEST_CASE("item::add owns a non-item object constructed with its parent")
     auto owner = make_ptr<item>();
     auto tap = owner->add<tap_handler>();
     REQUIRE(tap);
-    REQUIRE(tap->parent.get() == owner.get());
+    REQUIRE(tap->parent().get() == owner.get());
     REQUIRE(owner->children().empty());
 
     owner.reset();
@@ -163,11 +163,11 @@ TEST_CASE("CHILD and DECLARE accept pointer handlers")
     auto* target = panel->children().front().get();
 
     REQUIRE(panel->tap);
-    REQUIRE(panel->tap->parent.get() == target);
+    REQUIRE(panel->tap->parent().get() == target);
     REQUIRE_FALSE(panel->tap->enabled);
 
     REQUIRE(panel->drag);
-    REQUIRE(panel->drag->parent.get() == target);
+    REQUIRE(panel->drag->parent().get() == target);
     REQUIRE_FALSE(panel->drag->y_axis.enabled);
 }
 
@@ -181,9 +181,9 @@ TEST_CASE("COMPONENT inheritance preserves each BODY and DECLARE owner",
     REQUIRE(panel->children().size() == 3);
     REQUIRE(*panel->inherited_child->width == 12);
     REQUIRE(*panel->inherited_child->height == 7);
-    REQUIRE(panel->inherited_child->parent.get() == panel.get());
+    REQUIRE(panel->inherited_child->parent().get() == panel.get());
     REQUIRE(*panel->own_child->width == 18);
-    REQUIRE(panel->own_tap->parent.get() == panel->own_child.get());
+    REQUIRE(panel->own_tap->parent().get() == panel->own_child.get());
     REQUIRE_FALSE(panel->own_tap->enabled);
     auto inherited = item::tracking_from(panel->inherited_child.get());
     auto own = item::tracking_from(panel->own_child.get());
@@ -201,7 +201,7 @@ TEST_CASE("Derived COMPONENT supports DECLARE without a new BODY",
     REQUIRE(panel.inherited_child);
     REQUIRE(panel.unattached_child);
     REQUIRE(panel.children().size() == 1);
-    REQUIRE_FALSE(panel.unattached_child->parent);
+    REQUIRE_FALSE(panel.unattached_child->parent());
 }
 
 namespace {

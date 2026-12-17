@@ -187,7 +187,7 @@ void shader_effect::draw(gfx::context ctx)
         {
             bool cycle = false;
             for (item* ancestor = this; ancestor;
-                 ancestor = ancestor->parent.get())
+                 ancestor = ancestor->parent().get())
             {
                 cycle |= ancestor == found->second.source.get();
             }

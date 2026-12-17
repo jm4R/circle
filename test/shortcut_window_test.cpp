@@ -67,7 +67,7 @@ TEST_CASE("Shortcut dispatch, scope and ambiguity checks")
     const auto second_id = other_window_id(first_id);
 
     auto focused = make_ptr<item>();
-    first_window.content_item->add(focused);
+    first_window.content_item()->add(focused);
     focused->focus = true;
     int focused_keys{};
     focused->key_pressed.connect([&] { ++focused_keys; });

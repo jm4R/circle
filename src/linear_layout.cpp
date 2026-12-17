@@ -112,7 +112,7 @@ void linear_layout::observe_children()
     observed_children_.erase(
         std::remove_if(observed_children_.begin(), observed_children_.end(),
                        [this](const auto& child) {
-                           return !child || child->parent != this;
+                           return !child || child->parent() != this;
                        }),
         observed_children_.end());
 
@@ -128,19 +128,19 @@ void linear_layout::observe_children()
         observed_children_.push_back(child);
         auto self = item::tracking_from(this);
         child->implicit_width.value_changed().connect([self, child]() mutable {
-            if (self && child && child->parent == self)
+            if (self && child && child->parent() == self)
             {
                 self->child_hints_changed();
             }
         });
         child->implicit_height.value_changed().connect([self, child]() mutable {
-            if (self && child && child->parent == self)
+            if (self && child && child->parent() == self)
             {
                 self->child_hints_changed();
             }
         });
         child->layout().changed().connect([self, child]() mutable {
-            if (self && child && child->parent == self)
+            if (self && child && child->parent() == self)
             {
                 self->child_hints_changed();
             }

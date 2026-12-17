@@ -70,10 +70,14 @@ public: /*properties*/
     property<unit> width;
     property<unit> height;
     property<circle::theme> theme{light_theme()};
-    ptr<scene_content_item> content_item;
+
+private:
+    ptr<scene_content_item> content_item_;
     // Top-level layer rendered and hit-tested above content_item. Popups,
     // menus, tooltips and modal barriers belong here.
-    ptr<scene_content_item> overlay;
+    ptr<scene_content_item> overlay_;
+
+public: /*properties*/
     // Qt.inputMethod.visible / keyboardRectangle, as reported by the host.
     readonly_property<bool, scene> input_panel_visible{false};
     readonly_property<rect, scene> input_panel_rectangle;
@@ -91,6 +95,12 @@ public:
 
     scene(const scene&) = delete;
     scene& operator=(const scene&) = delete;
+
+    const ptr<scene_content_item>& content_item() const noexcept
+    {
+        return content_item_;
+    }
+    const ptr<scene_content_item>& overlay() const noexcept { return overlay_; }
 
     // The SDL window hosting this scene, or nullptr for offscreen and
     // externally hosted scenes.

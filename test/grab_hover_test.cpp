@@ -43,7 +43,8 @@ TEST_CASE("An item grab suppresses sibling hover until release",
 {
     runtime host;
     scene view{200, 100};
-    auto below = area(*view.content_item), above = area(*view.content_item, 50);
+    auto below = area(*view.content_item()),
+         above = area(*view.content_item(), 50);
     below->hover_enabled = GENERATE(true, false);
     int releases = 0, clicks = 0;
     below->released += [&] { ++releases; };
@@ -66,7 +67,8 @@ TEST_CASE("MouseArea enabled changes preserve an already accepted sequence",
 {
     runtime host;
     scene view{200, 100};
-    auto below = area(*view.content_item), above = area(*view.content_item, 50);
+    auto below = area(*view.content_item()),
+         above = area(*view.content_item(), 50);
     int clicks = 0, releases = 0, cancels = 0;
     below->clicked += [&] { ++clicks; };
     below->released += [&] { ++releases; };
@@ -98,9 +100,9 @@ TEST_CASE("Unavailable Item ancestors cancel a grabbed sequence",
 {
     runtime host;
     scene view{200, 100};
-    auto parent = view.content_item->add<item>();
+    auto parent = view.content_item()->add<item>();
     parent->width = parent->height = 100;
-    auto below = area(*parent), above = area(*view.content_item, 50);
+    auto below = area(*parent), above = area(*view.content_item(), 50);
     int clicks = 0, releases = 0, cancels = 0;
     below->clicked += [&] { ++clicks; };
     below->released += [&] { ++releases; };
@@ -134,7 +136,8 @@ TEST_CASE("Disabling hover during a grab preserves the current press",
 {
     runtime host;
     scene view{200, 100};
-    auto below = area(*view.content_item), above = area(*view.content_item, 50);
+    auto below = area(*view.content_item()),
+         above = area(*view.content_item(), 50);
     begin(view);
     below->hover_enabled = false;
     view.snapshot();
@@ -151,8 +154,8 @@ TEST_CASE("Controls retain exclusive hover while their mouse is grabbed",
 {
     runtime host;
     scene view{200, 100};
-    auto below = view.content_item->add<button>(),
-         above = view.content_item->add<button>();
+    auto below = view.content_item()->add<button>(),
+         above = view.content_item()->add<button>();
     below->width = below->height = 100;
     above->x = 50;
     above->width = above->height = 100;
@@ -173,7 +176,7 @@ TEST_CASE("An unavailable grab may cancel the scene from its canceled handler",
 {
     runtime host;
     scene view{200, 100};
-    auto parent = view.content_item->add<item>();
+    auto parent = view.content_item()->add<item>();
     parent->width = parent->height = 100;
     auto below = area(*parent);
     int cancels = 0;
@@ -195,8 +198,8 @@ TEST_CASE("A render without visual changes preserves bare MouseArea hover "
 {
     runtime host;
     scene view{200, 100};
-    auto below = view.content_item->add<mouse_area>(),
-         above = view.content_item->add<mouse_area>();
+    auto below = view.content_item()->add<mouse_area>(),
+         above = view.content_item()->add<mouse_area>();
     below->width = below->height = 100;
     below->hover_enabled = true;
     above->x = 50;

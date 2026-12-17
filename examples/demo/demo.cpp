@@ -61,13 +61,13 @@ int main(int argc, char** argv)
     application app;
     window window{1000, 740};
     window.theme = dark_theme();
-    auto dashboard = window.content_item->add<item>();
-    dashboard->anchors.fill(window.content_item);
+    auto dashboard = window.content_item()->add<item>();
+    dashboard->anchors.fill(window.content_item());
 
     const auto all_tracks = generate_tracks();
 
     auto background = dashboard->add<rectangle>();
-    background->anchors.fill(background->parent);
+    background->anchors.fill(background->parent());
     background->gradient =
         gradient{gradient::vertical, {{0, 0x11151c}, {1, 0x1b2230}}};
 
@@ -335,7 +335,7 @@ int main(int argc, char** argv)
         label->value = BIND_EQ(data);
 
         auto click = r.add<mouse_area>();
-        click->anchors.fill(click->parent);
+        click->anchors.fill(click->parent());
         click->clicked.connect(
             [&current_track, &data] { current_track = *data; });
     });
@@ -359,35 +359,35 @@ int main(int argc, char** argv)
         playlist_model.reset(filtered);
     });
 
-    auto showcase = add_api_showcase(*window.content_item, window);
-    showcase->anchors.fill(window.content_item);
+    auto showcase = add_api_showcase(*window.content_item(), window);
+    showcase->anchors.fill(window.content_item());
     showcase->visible = false;
     dashboard->visible = BIND((showcase->visible, showing), !showing);
-    auto navigation = window.content_item->add<button>();
+    auto navigation = window.content_item()->add<button>();
     navigation->x = 24;
     navigation->width = 210;
     navigation->height = 36;
-    navigation->anchors.set_bottom(window.content_item, anchors::bottom);
+    navigation->anchors.set_bottom(window.content_item(), anchors::bottom);
     navigation->anchors.bottom_margin = 16;
     navigation->text =
         BIND((showcase->visible, showing),
              std::string(showing ? "Back to player" : "Open API showcase"));
     navigation->clicked +=
         [showcase]() mutable { showcase->visible = !*showcase->visible; };
-    auto borders = window.content_item->add<button>();
+    auto borders = window.content_item()->add<button>();
     borders->x = 250;
     borders->width = 210;
     borders->height = 36;
-    borders->anchors.set_bottom(window.content_item, anchors::bottom);
+    borders->anchors.set_bottom(window.content_item(), anchors::bottom);
     borders->anchors.bottom_margin = 16;
     borders->text = "Restore window borders";
     borders->clicked +=
         [showcase]() mutable { restore_demo_borders(*showcase); };
-    auto quit = window.content_item->add<button>();
+    auto quit = window.content_item()->add<button>();
     quit->width = 110;
     quit->height = 36;
-    quit->anchors.set_right(window.content_item, anchors::right);
-    quit->anchors.set_bottom(window.content_item, anchors::bottom);
+    quit->anchors.set_right(window.content_item(), anchors::right);
+    quit->anchors.set_bottom(window.content_item(), anchors::bottom);
     quit->anchors.margins = 16;
     quit->text = "Quit";
     quit->clicked += [&app] { app.quit(); };

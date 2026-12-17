@@ -178,9 +178,9 @@ drawer::~drawer()
 void drawer::on_theme_changed()
 {
     if (auto* owner = scene();
-        owner && (!swipe_ || swipe_->parent != owner->overlay))
+        owner && (!swipe_ || swipe_->parent() != owner->overlay()))
     {
-        swipe_ = make_ptr<swipe_handler>(*owner->overlay, *this);
+        swipe_ = make_ptr<swipe_handler>(*owner->overlay(), *this);
         scene_width_changed_ = owner->width.value_changed().connect(
             [this] { constrain_to_window(); });
         scene_height_changed_ = owner->height.value_changed().connect(
@@ -343,7 +343,7 @@ bool drawer::can_start_swipe(point scene_position) const
     {
         return false;
     }
-    for (const auto& item : owner->overlay->children())
+    for (const auto& item : owner->overlay()->children())
     {
         const auto* other =
             item ? dynamic_cast<const popup*>(item.get()) : nullptr;

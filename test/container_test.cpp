@@ -13,7 +13,7 @@ TEST_CASE("Container orders observed and owned items with a current index")
     REQUIRE(*box.count == 1);
     REQUIRE(*box.current_index == 0);
     REQUIRE(box.current_item->get() == external.get());
-    REQUIRE(external->parent == &box);
+    REQUIRE(external->parent() == &box);
 
     auto owned = box.add_item<item>();
     auto front = make_ptr<item>();
@@ -38,7 +38,7 @@ TEST_CASE("Container orders observed and owned items with a current index")
 
     box.remove_item(front);
     REQUIRE(front);
-    REQUIRE_FALSE(front->parent);
+    REQUIRE_FALSE(front->parent());
     REQUIRE(*box.count == 1);
     REQUIRE(box.current_item->get() == external.get());
 
@@ -58,7 +58,7 @@ TEST_CASE("Taking an owned item returns its ownership")
     auto taken = box.take_item(0);
     REQUIRE(taken.get() == created.get());
     REQUIRE(created);
-    REQUIRE_FALSE(created->parent);
+    REQUIRE_FALSE(created->parent());
     REQUIRE(*box.count == 0);
     taken = {};
     REQUIRE_FALSE(created);

@@ -39,7 +39,7 @@ try
     runtime host;
     scene view{host, 320, 180};
     view.theme = dark_theme();
-    auto layout = view.content_item->add<column>();
+    auto layout = view.content_item()->add<column>();
     layout->padding = 16;
     layout->spacing = 12;
 

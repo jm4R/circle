@@ -23,7 +23,7 @@ void mutate_during_creation(int mode)
     scene view{600, 200};
     int created = 0;
     bool armed = false, fired = false;
-    auto line = view.content_item->add<row>();
+    auto line = view.content_item()->add<row>();
     line->spacing = 8;
     auto head = line->add<rectangle>();
     head->width = 64;

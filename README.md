@@ -58,8 +58,8 @@ int main()
     circle::window view{360, 180};
     view.title = "Hello, Circle";
 
-    auto panel = view.content_item->add<volume_panel>();
-    panel->anchors.fill(view.content_item);
+    auto panel = view.content_item()->add<volume_panel>();
+    panel->anchors.fill(view.content_item());
     panel->anchors.margins = 24;
 
     view.show();
@@ -83,8 +83,8 @@ int main()
     circle::window view{360, 180};
     view.title = "Hello, Circle";
 
-    auto layout = view.content_item->add<circle::column_layout>();
-    layout->anchors.fill(view.content_item);
+    auto layout = view.content_item()->add<circle::column_layout>();
+    layout->anchors.fill(view.content_item());
     layout->anchors.margins = 24;
 
     auto volume = layout->add<circle::slider>();

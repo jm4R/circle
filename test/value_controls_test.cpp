@@ -154,7 +154,7 @@ TEST_CASE("Slider defers a touch press and tracks motion along its own axis")
 {
     runtime host_runtime;
     scene host{220, 220};
-    auto control = host.content_item->add<slider>();
+    auto control = host.content_item()->add<slider>();
     control->width = 120;
     control->height = 120;
     control->to = 100;
@@ -216,7 +216,7 @@ TEST_CASE("slider keyboard interaction steps like QQuickSlider")
     slider.to = 0;
     slider.value = 6;
     slider.step_size = 2;
-    host.content_item->add(owned_slider);
+    host.content_item()->add(owned_slider);
     slider.focus = true;
 
     // Like QQuickSlider: value += stepSize regardless of the range direction.
@@ -252,7 +252,7 @@ TEST_CASE("slider keyboard presses and pointer drags track separate state")
 {
     runtime host_runtime;
     scene host{240, 100};
-    auto control = host.content_item->add<slider>();
+    auto control = host.content_item()->add<slider>();
     control->width = 200;
     control->height = 40;
     control->step_size = 1;
@@ -343,7 +343,7 @@ TEST_CASE("slider ignores the wheel unless wheel_enabled like Qt")
     auto& value = *owned_slider;
     value.width = 200;
     value.value = 0.5f;
-    host.content_item->add(owned_slider);
+    host.content_item()->add(owned_slider);
     int moves = 0;
     value.moved += [&] { ++moves; };
 
@@ -367,7 +367,7 @@ TEST_CASE("Slider uses the dominant axis of a diagonal wheel gesture")
 {
     runtime host_runtime;
     scene host{400, 300};
-    auto fader = host.content_item->add<slider>();
+    auto fader = host.content_item()->add<slider>();
     fader->width = 200;
     fader->to = 100;
     fader->value = 30;
@@ -414,7 +414,7 @@ TEST_CASE("slider keeps a value binding when it clamps or moves the value")
     slider.to = 100;
     slider.step_size = 5;
     slider.value = BIND_EQ(source);
-    host.content_item->add(owned_slider);
+    host.content_item()->add(owned_slider);
     slider.focus = true;
     REQUIRE(slider.value == 100.0f);
     source = 40;

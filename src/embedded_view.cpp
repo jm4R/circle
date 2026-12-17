@@ -299,12 +299,12 @@ bool embedded_view::update_pending() const
 
 item& embedded_view::content_item()
 {
-    return *impl_->view.content_item;
+    return *impl_->view.content_item();
 }
 
 item& embedded_view::overlay()
 {
-    return *impl_->view.overlay;
+    return *impl_->view.overlay();
 }
 
 property<circle::theme>& embedded_view::theme()

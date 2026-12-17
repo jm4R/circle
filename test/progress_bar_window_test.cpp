@@ -26,7 +26,7 @@ TEST_CASE("Indeterminate ProgressBar animates and settles when determinate")
     bar->width = 200;
     bar->height = 20;
     bar->indeterminate = true;
-    window.content_item->add(item::tracking_from(bar.get()));
+    window.content_item()->add(item::tracking_from(bar.get()));
 
     const auto initial_revision = bar->visual_revision();
     bool animation_advanced{};

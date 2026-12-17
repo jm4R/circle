@@ -97,8 +97,10 @@ public:
         bottom_right
     };
 
+private:
+    item_ptr parent_;
+
 public: /*properties*/
-    item_ptr parent;
     property<unit> x;
     property<unit> y;
     property<unit> width;
@@ -152,6 +154,7 @@ public:
     // whole tree. Returns this item when no other candidate exists.
     item_ptr next_item_in_focus_chain(bool forward = true);
 
+    const item_ptr& parent() const noexcept { return parent_; }
     void add(item_ptr child);
     void insert(item_ptr child, std::size_t index);
     // Inserts after sibling, or at the end if sibling is not a child.
@@ -242,8 +245,7 @@ public:
         }
     }
 
-    const std::vector<item_ptr>& children() const { return children_; }
-    std::vector<item_ptr>& children() { return children_; }
+    const std::vector<item_ptr>& children() const noexcept { return children_; }
 
     virtual void render(gfx::context& ctx);
     virtual gfx::texture texture(gfx::context ctx);

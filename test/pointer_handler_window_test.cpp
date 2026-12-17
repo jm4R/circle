@@ -115,21 +115,21 @@ TEST_CASE("Pointer handler grab routing between overlapping handlers")
     auto click_target = make_ptr<mouse_area>();
     click_target->width = 120;
     click_target->height = 100;
-    window.content_item->add(item::tracking_from(click_target.get()));
+    window.content_item()->add(item::tracking_from(click_target.get()));
     int clicks{};
     click_target->clicked.connect([&] { ++clicks; });
 
     auto lower = make_ptr<item>();
     lower->width = 120;
     lower->height = 100;
-    window.content_item->add(item::tracking_from(lower.get()));
+    window.content_item()->add(item::tracking_from(lower.get()));
     auto passive =
         make_ptr<probe_handler>(*lower, probe_handler::behavior::passive);
 
     auto upper = make_ptr<item>();
     upper->width = 120;
     upper->height = 100;
-    window.content_item->add(item::tracking_from(upper.get()));
+    window.content_item()->add(item::tracking_from(upper.get()));
     auto drag = make_ptr<probe_handler>(
         *upper, probe_handler::behavior::exclusive_on_motion);
 

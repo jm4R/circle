@@ -6,7 +6,7 @@
 
 namespace circle {
 
-// Like a QML Pane: add children to content_item, which fills the bar, and a
+// Like a QML Pane: add children to content_item(), which fills the bar, and a
 // single content child (usually a row_layout) provides the implicit size.
 class CIRCLE_API tool_bar : public control
 {
@@ -19,10 +19,13 @@ public:
 
 public: /*properties*/
     property<position_t> position{header};
-    ptr<item> content_item;
+
+private:
+    ptr<item> content_item_;
 
 public:
     tool_bar();
+    const ptr<item>& content_item() const noexcept { return content_item_; }
     void describe_accessibility(
         accessible_description& description) const override;
 

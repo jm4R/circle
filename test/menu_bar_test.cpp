@@ -22,14 +22,14 @@ struct fixture
 {
     fixture()
     {
-        bar = view.content_item->add<menu_bar>();
+        bar = view.content_item()->add<menu_bar>();
         file = bar->add_menu("&File");
         file->add_item("New");
         edit = bar->add_menu("&Edit");
         edit->add_item("Cut");
         help = bar->add_menu("&Help");
         help->add_item("About");
-        other = view.content_item->add<button>();
+        other = view.content_item()->add<button>();
         other->y = 200;
         other->focus_policy = focus_policy::strong_focus;
         bar->width = *bar->implicit_width;

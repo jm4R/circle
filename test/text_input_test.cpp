@@ -65,7 +65,7 @@ struct editing_fixture
 {
     runtime host_runtime;
     clipboard_scene view{400, 100};
-    tracking_ptr<text_input> input = view.content_item->add<text_input>();
+    tracking_ptr<text_input> input = view.content_item()->add<text_input>();
 
     editing_fixture()
     {
@@ -84,7 +84,7 @@ TEST_CASE("text input focused before entering a scene receives text input")
     clipboard_scene view{400, 100};
     auto input = make_ptr<text_input>();
     input->focus = true;
-    view.content_item->add(input);
+    view.content_item()->add(input);
     REQUIRE(view.active_focus_item().get() == input.get());
 
     type_text(view, "typed");
@@ -271,7 +271,7 @@ TEST_CASE("text input keeps printable keys from its parents like Qt Quick")
     editing_fixture fixture;
     auto& input = *fixture.input;
     std::vector<key_code> parent_keys;
-    fixture.view.content_item->key_pressed.connect(
+    fixture.view.content_item()->key_pressed.connect(
         [&](key_event& ev) { parent_keys.push_back(ev.key); });
 
     REQUIRE(press_key(fixture.view, key_code::j));
@@ -481,7 +481,7 @@ TEST_CASE("Scenes publish input method state for the focused editor")
     runtime host_runtime;
     recording_scene view{400, 100};
     raster_target target{400, 100};
-    auto input = view.content_item->add<text_input>();
+    auto input = view.content_item()->add<text_input>();
     input->width = 300;
     input->height = 30;
     input->text = "zażółć wrold";
@@ -639,7 +639,7 @@ TEST_CASE("text input keeps pasted line breaks without width like Qt")
     REQUIRE(*input.text == "two\nli");
 
     tracking_ptr<text_input> plain =
-        fixture.view.content_item->add<text_input>();
+        fixture.view.content_item()->add<text_input>();
     plain->font.pixel_size = 16;
     plain->text = "twoli";
     REQUIRE(*input.implicit_width == Approx(*plain->implicit_width));
@@ -685,7 +685,7 @@ TEMPLATE_TEST_CASE("Editor undo grouping after a caret round trip and redo",
 {
     runtime host_runtime;
     scene view{400, 100};
-    auto editor = view.content_item->add<TestType>();
+    auto editor = view.content_item()->add<TestType>();
     editor->focus = true;
     type_text(view, "a");
     type_text(view, "b");

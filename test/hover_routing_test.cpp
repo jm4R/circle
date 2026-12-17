@@ -43,8 +43,8 @@ TEST_CASE("Hover follows sibling stacking instead of geometric overlap",
     int exits = 0;
     runtime host;
     scene view{200, 100};
-    auto below = make_area(*view.content_item),
-         above = make_area(*view.content_item, 50);
+    auto below = make_area(*view.content_item()),
+         above = make_area(*view.content_item(), 50);
     below->exited += [&] { ++exits; };
     move_pointer(view, 20, 20);
     REQUIRE(below->contains_mouse);
@@ -62,7 +62,7 @@ TEST_CASE("Hover reaches each containing ancestor of the hovered child",
 {
     runtime host;
     scene view{200, 100};
-    auto parent = make_area(*view.content_item),
+    auto parent = make_area(*view.content_item()),
          child = make_area(*parent, 20, 20);
     child->width = child->height = 40;
     int entries = 0, exits = 0;
@@ -87,8 +87,8 @@ TEST_CASE("MouseArea without hover allows the area below to hover",
 {
     runtime host;
     scene view{100, 100};
-    auto below = make_area(*view.content_item),
-         above = make_area(*view.content_item);
+    auto below = make_area(*view.content_item()),
+         above = make_area(*view.content_item());
     above->hover_enabled = false;
     int clicks = 0;
     above->clicked += [&] { ++clicks; };
@@ -103,8 +103,8 @@ TEST_CASE("Disabled MouseArea passes hover and presses below",
 {
     runtime host;
     scene view{100, 100};
-    auto below = make_area(*view.content_item),
-         above = make_area(*view.content_item);
+    auto below = make_area(*view.content_item()),
+         above = make_area(*view.content_item());
     above->enabled = false;
     int below_clicks = 0, above_clicks = 0;
     below->clicked += [&] { ++below_clicks; };
@@ -121,8 +121,8 @@ TEST_CASE("A frame refreshes hover after a stationary scene mutation",
 {
     runtime host;
     scene view{100, 100};
-    auto below = make_area(*view.content_item),
-         above = make_area(*view.content_item);
+    auto below = make_area(*view.content_item()),
+         above = make_area(*view.content_item());
     move_pointer(view, 20, 20);
     REQUIRE(above->contains_mouse);
     SECTION("Visibility")
@@ -154,7 +154,7 @@ TEST_CASE("Changing clip refreshes hover over overflow",
 {
     runtime host;
     scene view{200, 100};
-    auto container = view.content_item->add<item>();
+    auto container = view.content_item()->add<item>();
     container->width = container->height = 50;
     auto child = make_area(*container, 30, 0);
     move_pointer(view, 70, 20);
@@ -171,8 +171,8 @@ TEST_CASE("Occluding sibling clears a control hover state",
 {
     runtime host;
     scene view{200, 100};
-    auto below = view.content_item->add<button>(),
-         above = view.content_item->add<button>();
+    auto below = view.content_item()->add<button>(),
+         above = view.content_item()->add<button>();
     below->width = below->height = 100;
     above->x = 50;
     above->width = above->height = 100;
@@ -188,7 +188,7 @@ TEST_CASE("A stationary hover refresh does not synthesize motion payloads",
 {
     runtime host;
     scene view{200, 100};
-    auto parent = make_area(*view.content_item),
+    auto parent = make_area(*view.content_item()),
          child = make_area(*parent, 20, 20);
     child->width = child->height = 40;
     int parent_moves = 0, child_moves = 0;

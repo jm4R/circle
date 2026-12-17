@@ -382,7 +382,7 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
         REQUIRE(*public_window.height == 60.f);
         public_window.width = 120.f;
         public_window.height = 90.f;
-        auto panel = public_window.content_item->add<rectangle>();
+        auto panel = public_window.content_item()->add<rectangle>();
         panel->width = panel->height = 40.f;
         panel->color = blue;
         const auto snapshot = public_window.snapshot();
@@ -444,11 +444,11 @@ TEST_CASE("Scene renders into a GPU texture target", "[gpu]")
 {
     application app;
     scene view{64, 32};
-    auto panel = view.content_item->add<rectangle>();
+    auto panel = view.content_item()->add<rectangle>();
     panel->width = 32;
     panel->height = 32;
     panel->color = color{0, 0, 0xff};
-    auto halo = view.content_item->add<rectangular_glow>();
+    auto halo = view.content_item()->add<rectangular_glow>();
     halo->x = 44;
     halo->y = 8;
     halo->width = halo->height = 12;

@@ -115,7 +115,7 @@ TEST_CASE("Dialog replaces its button box without retaining old actions")
     box->standard_buttons = dialog_button_box::yes | dialog_button_box::no;
     auto old = *value.footer;
     value.footer = item::tracking_from(box.get());
-    REQUIRE_FALSE(old->parent);
+    REQUIRE_FALSE(old->parent());
     value.open();
     box->standard_button(dialog_button_box::yes)->clicked();
     REQUIRE(value.result == dialog::accepted_result);
