@@ -275,16 +275,13 @@ void spin_box_control::on_event(event& ev)
 void spin_box_control::update_implicit_size()
 {
     const auto palette = resolved_theme();
-    // Like a Qt Quick SpinBox, the displayed text widens it past the
-    // background width.
+    // Publish height first: changing width can synchronously relayout the
+    // editor and report a newer height while the font is changing.
+    implicit_height = std::max(palette.control_height,
+                               editor_ ? *editor_->implicit_height : unit{0});
     const unit text_width = editor_ ? *editor_->content_width : unit{0};
-    // Like the content height in a Qt Quick SpinBox, a taller editor font
-    // raises it; the square indicators widen with it.
-    const unit content_height = std::max(
-        palette.control_height, editor_ ? *editor_->implicit_height : unit{0});
-    implicit_width = std::max(unit{180}, text_width + content_height * 2 +
+    implicit_width = std::max(unit{180}, text_width + *implicit_height * 2 +
                                              indicator_gap(palette) * 2);
-    implicit_height = content_height;
 }
 
 void spin_box_control::on_theme_changed()

@@ -163,7 +163,7 @@ TEMPLATE_TEST_CASE("spin box grows with an editor font taller than the "
     runtime host_runtime;
     scene view{600, 100};
     auto palette = light_theme();
-    palette.control_font_size = 30;
+    palette.control_font_size = 48;
     view.theme = palette;
     auto value = view.content_item()->add<TestType>();
     const auto editor = value->editor();
@@ -175,6 +175,7 @@ TEMPLATE_TEST_CASE("spin box grows with an editor font taller than the "
     palette.control_font_size = 14;
     view.theme = palette;
     REQUIRE(*value->implicit_height == Approx(palette.control_height));
+    REQUIRE(*value->implicit_width == Approx(180));
 }
 
 TEMPLATE_TEST_CASE("spin box centers its value without editor padding like Qt",

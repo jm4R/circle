@@ -187,7 +187,7 @@ TEST_CASE("group box content starts below a title taller than the theme "
                    (two_lines - one_line)));
 
     value->title = "Box";
-    palette.control_font_size = 28;
+    palette.control_font_size = 48;
     view.theme = palette;
     REQUIRE(*value->implicit_height > one_line + 10);
 
