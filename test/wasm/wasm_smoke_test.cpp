@@ -295,12 +295,16 @@ void check_repeater_model_callbacks()
     auto rep = target->add<repeater<bool>>();
     rep->set_target(target);
     rep->set_model(bits);
-    check(*rep->count == 0 && !rep->item_at(0),
-          "Repeater created rows before its delegate was configured");
+    check(*rep->count == 0,
+          "Repeater reported a nonzero count before delegate setup");
+    check(!rep->item_at(0),
+          "Repeater created an item before its delegate was configured");
     rep->set_delegate<item>(
         [](item& child, property<int>&, property<bool>& data) {
             child.width = BIND((data, value), value ? 20.f : 10.f);
         });
+    check(*rep->count == bits.size() && rep->item_at(0),
+          "Repeater did not populate the model after delegate setup");
     bits.set(0, false);
     bits.append(true);
     check(*rep->count == 3 && *rep->item_at(0)->width == 10 &&

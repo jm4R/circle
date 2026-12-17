@@ -75,10 +75,10 @@ button->enabled = BIND((combo->count, count), count > 0);
 ```
 
 Przy migracji z `count()` do `count` trzeba też zmienić wywołania w aplikacjach.
-W Repeaterze sama zmiana typu nie wystarczy. Circle publikuje rozmiar
-`entries_`, a QML określa `count` na podstawie modelu. Różnicę widać np.
-po ustawieniu modelu przed utworzeniem delegatów. Dostępność konkretnego
-delegata można sprawdzić przez `item_at(index)`.
+W Qt Quick 6.10.3 `Repeater.count` wynosi zero, gdy ustawiono model, ale
+jeszcze nie przypisano delegata. Po przypisaniu delegata licznik odzwierciedla
+rozmiar modelu. Circle zachowuje tę samą kolejność. Dostępność konkretnej
+instancji można sprawdzić przez `item_at(index)`.
 
 Qt definiuje `Item.z` jako `real`. Typ `unit` pozwoliłby umieścić element
 pomiędzy warstwami 0 i 1. Warto przy tym sprawdzić sortowanie rodzeństwa

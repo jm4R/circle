@@ -702,9 +702,10 @@ placing it under Flickable does not establish that attachment.
 ### Models and dynamic content
 
 `list_model<T>` exposes typed rows and insert/remove/change/reset notifications;
-`vector_model<T>` supplies vector-backed storage. Repeater creates every delegate;
-its `count` is zero until a delegate is configured. `item_at()` returns null
-for an uncreated instance. Delegate setup may insert, remove
+`vector_model<T>` supplies vector-backed storage. Repeater's `count` stays
+zero until a delegate is configured, then follows the model's row count.
+`item_at()` returns null until the corresponding item exists.
+Delegate setup may insert, remove
 or reset model rows. Direct mutations in setup update role/index/count bindings
 before returning, and setup for newly inserted rows may run reentrantly. Active
 rows are not constructed twice. Edits from role/binding notifications generated
