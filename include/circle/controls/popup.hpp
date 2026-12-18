@@ -84,7 +84,7 @@ private:
     void run_transition(bool entering);
     void observe_content();
 
-    ptr<popup_backdrop> backdrop_;
+    tracking_ptr<popup_backdrop> backdrop_;
     item_ptr previous_focus_;
     item_ptr original_parent_;
     std::shared_ptr<transition_playback> playback_;

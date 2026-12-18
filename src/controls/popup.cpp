@@ -62,82 +62,85 @@ class popup_backdrop : public item
 {
 public:
     using item::redraw;
-    explicit popup_backdrop(popup& owner) : owner_{owner}
+    explicit popup_backdrop(popup& owner) : owner_{tracking_from(&owner)}
     {
         release_observer_ = make_ptr<popup_release_observer>(
             *this, [this](const pointer_event& pointer) {
-                if (owner_.contains_point(pointer.position.x,
-                                          pointer.position.y))
+                if (!owner_ || owner_->contains_point(pointer.position.x,
+                                                      pointer.position.y))
                 {
                     return;
                 }
-                const auto policy = *owner_.close_policy;
+                const auto policy = *owner_->close_policy;
                 if ((policy & popup::close_on_release_outside) ||
                     ((policy & popup::close_on_release_outside_parent) &&
-                     owner_.outside_parent(pointer.position)))
+                     owner_->outside_parent(pointer.position)))
                 {
-                    owner_.dismiss();
+                    owner_->dismiss();
                 }
             });
         release_observer_->enabled = BIND(
-            (owner_.modal, modal), (owner_.close_policy, policy),
+            (owner.modal, modal), (owner.close_policy, policy),
             modal && bool(policy & (popup::close_on_release_outside |
                                     popup::close_on_release_outside_parent)));
     }
 
     bool is_mouse_target() const override
     {
-        return visible &&
-               (*owner_.modal || (*owner_.close_policy &
-                                  (popup::close_on_press_outside |
-                                   popup::close_on_press_outside_parent)));
+        return owner_ && visible &&
+               (*owner_->modal || (*owner_->close_policy &
+                                   (popup::close_on_press_outside |
+                                    popup::close_on_press_outside_parent)));
     }
 
     // As in Qt Quick, only a modal popup blocks hover of the content below.
-    bool is_hover_target() const override { return visible && *owner_.modal; }
+    bool is_hover_target() const override
+    {
+        return owner_ && visible && *owner_->modal;
+    }
 
 protected:
     void draw(gfx::context ctx) override
     {
-        if (owner_.dim)
+        if (owner_ && owner_->dim)
         {
             detail::fill_rounded_rect(ctx, 0, 0, *width, *height, 0,
-                                      owner_.backdrop_color());
+                                      owner_->backdrop_color());
         }
     }
 
     void on_event(event& ev) override
     {
-        if (ev.type != event_type::pointer)
+        if (!owner_ || ev.type != event_type::pointer)
         {
             return;
         }
         // As in Qt Quick, only a modal popup blocks the content below it; a
         // press that closes a non-modal popup still reaches that content.
-        ev.pointer.accepted = *owner_.modal;
-        const auto policy = *owner_.close_policy;
-        const bool outside_parent = owner_.outside_parent(ev.pointer.position);
+        ev.pointer.accepted = *owner_->modal;
+        const auto policy = *owner_->close_policy;
+        const bool outside_parent = owner_->outside_parent(ev.pointer.position);
         const bool press = ev.pointer.type == pointer_event_type::press &&
                            ((policy & popup::close_on_press_outside) ||
                             ((policy & popup::close_on_press_outside_parent) &&
                              outside_parent));
         const bool release =
-            owner_.modal && ev.pointer.type == pointer_event_type::release &&
+            owner_->modal && ev.pointer.type == pointer_event_type::release &&
             ((policy & popup::close_on_release_outside) ||
              ((policy & popup::close_on_release_outside_parent) &&
               outside_parent));
         if (ev.pointer.button == mouse_button::left && (press || release))
         {
-            owner_.dismiss();
+            owner_->dismiss();
         }
     }
 
 private:
-    popup& owner_;
+    tracking_ptr<popup> owner_;
     ptr<popup_release_observer> release_observer_;
 };
 
-popup::popup() : backdrop_{make_ptr<popup_backdrop>(*this)}
+popup::popup() : backdrop_{retain_item(make_ptr<popup_backdrop>(*this))}
 {
     set_focus_scope(true);
     set_tab_fence(true);
@@ -463,7 +466,7 @@ void popup::attach_to_overlay()
                 break;
             }
         }
-        owner->overlay()->insert(item::tracking_from(backdrop_.get()), index);
+        owner->overlay()->insert(backdrop_, index);
         configure_backdrop(*backdrop_, *owner);
     }
     if (parent() != owner->overlay().get())

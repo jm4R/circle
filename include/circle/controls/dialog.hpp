@@ -44,10 +44,10 @@ private:
     void observe_parts();
     unit header_height() const;
     unit footer_height() const;
-    ptr<label> header_owner_;
-    ptr<item> content_owner_;
-    ptr<dialog_button_box> footer_owner_;
+    item_ptr default_content_;
     item_ptr previous_header_, previous_footer_, previous_content_;
+    scoped_connection default_content_changed_;
+    scoped_connection default_footer_height_changed_;
     std::vector<scoped_connection> button_connections_;
     std::vector<scoped_connection> part_size_connections_;
 };

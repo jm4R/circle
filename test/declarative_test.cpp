@@ -256,3 +256,28 @@ TEST_CASE("A declared child may be named add")
     REQUIRE(*component->add->width == 5);
     REQUIRE(component->children().size() == 2);
 }
+
+namespace {
+COMPONENT(item, repeated_panel)
+{
+    trackable<vector_model<int>> rows{{7}};
+    BODY(repeated_panel)
+    {
+        CHILDREN(root->rows, item)
+        {
+            obj.width = BIND(model, static_cast<unit>(model));
+        };
+    }
+};
+} // namespace
+
+TEST_CASE("CHILDREN deduces the row type from an inline model",
+          "[model-lifetime]")
+{
+    auto panel = make_ptr<repeated_panel>();
+    REQUIRE(panel->children().size() == 2);
+    auto child = panel->children().back();
+    CHECK(*child->width == 7);
+    panel->rows->set(0, 12);
+    CHECK(*child->width == 12);
+}

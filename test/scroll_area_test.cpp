@@ -97,16 +97,16 @@ TEST_CASE("scroll bar respects enabled state")
 
 TEST_CASE("scroll bar keeps an active binding when pressing changes it")
 {
-    scroll_bar bar;
+    trackable<scroll_bar> bar;
     property<bool> source{false};
-    bar.active = BIND_EQ(source);
+    bar->active = BIND_EQ(source);
 
-    bar.pressed = true;
-    REQUIRE(bar.active);
-    bar.pressed = false;
-    REQUIRE_FALSE(bar.active);
+    bar->pressed = true;
+    REQUIRE(bar->active);
+    bar->pressed = false;
+    REQUIRE_FALSE(bar->active);
     source = true;
-    REQUIRE(bar.active);
+    REQUIRE(bar->active);
 }
 
 TEST_CASE("ScrollBar waits for touch movement or release before moving")

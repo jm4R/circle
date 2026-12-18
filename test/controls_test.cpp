@@ -151,37 +151,37 @@ TEST_CASE("Control observes reasons for focus entering and leaving")
 
 TEST_CASE("button flat and highlighted states match the QML surface")
 {
-    button control;
-    control.width = 100;
-    control.height = 36;
-    REQUIRE_FALSE(*control.flat);
-    REQUIRE_FALSE(*control.highlighted);
+    trackable<button> control;
+    control->width = 100;
+    control->height = 36;
+    REQUIRE_FALSE(*control->flat);
+    REQUIRE_FALSE(*control->highlighted);
 
-    const auto initial_revision = control.visual_revision();
-    control.flat = true;
-    REQUIRE(control.visual_revision() > initial_revision);
-    REQUIRE(center_pixel(control) == SK_ColorTRANSPARENT);
+    const auto initial_revision = control->visual_revision();
+    control->flat = true;
+    REQUIRE(control->visual_revision() > initial_revision);
+    REQUIRE(center_pixel(*control) == SK_ColorTRANSPARENT);
 
-    control.highlighted = true;
+    control->highlighted = true;
     const auto accent = light_theme().accent;
-    REQUIRE(center_pixel(control) ==
+    REQUIRE(center_pixel(*control) ==
             SkColorSetARGB(accent.a, accent.r, accent.g, accent.b));
 }
 
 TEST_CASE("checked button is drawn like a highlighted one")
 {
-    button control;
-    control.width = 100;
-    control.height = 36;
-    control.flat = true;
-    control.checkable = true;
-    control.checked = true;
+    trackable<button> control;
+    control->width = 100;
+    control->height = 36;
+    control->flat = true;
+    control->checkable = true;
+    control->checked = true;
     const auto accent = light_theme().accent;
-    REQUIRE(center_pixel(control) ==
+    REQUIRE(center_pixel(*control) ==
             SkColorSetARGB(accent.a, accent.r, accent.g, accent.b));
 
-    control.checked = false;
-    REQUIRE(center_pixel(control) == SK_ColorTRANSPARENT);
+    control->checked = false;
+    REQUIRE(center_pixel(*control) == SK_ColorTRANSPARENT);
 }
 
 TEST_CASE("button cancels a click released outside")
@@ -273,19 +273,19 @@ TEST_CASE("toggled reports interactive checked changes only")
 TEST_CASE("toggle flips checked without toggled and keeps a binding")
 {
     property<bool> source{false};
-    button plain;
-    plain.checked = BIND_EQ(source);
+    trackable<button> plain;
+    plain->checked = BIND_EQ(source);
     int toggles = 0;
-    plain.toggled += [&] { ++toggles; };
+    plain->toggled += [&] { ++toggles; };
 
-    plain.toggle();
-    REQUIRE(plain.checked);
-    REQUIRE_FALSE(plain.checkable);
+    plain->toggle();
+    REQUIRE(plain->checked);
+    REQUIRE_FALSE(plain->checkable);
     REQUIRE(toggles == 0);
 
     source = true;
     source = false;
-    REQUIRE_FALSE(plain.checked);
+    REQUIRE_FALSE(plain->checked);
 }
 
 TEST_CASE("check box keeps checked and check_state bindings when it toggles")
@@ -349,19 +349,19 @@ TEST_CASE("radio buttons are auto-exclusive among siblings")
 
 TEST_CASE("button family publishes useful implicit sizes")
 {
-    button push;
-    check_box check;
-    radio_button radio;
-    switch_control toggle;
+    trackable<button> push;
+    trackable<check_box> check;
+    trackable<radio_button> radio;
+    trackable<switch_control> toggle;
 
-    push.text = "Continue";
-    check.text = radio.text = toggle.text = "Option";
+    push->text = "Continue";
+    check->text = radio->text = toggle->text = "Option";
 
-    REQUIRE(push.implicit_width >= 72);
-    REQUIRE(push.implicit_height == light_theme().control_height);
-    REQUIRE(check.implicit_width > light_theme().indicator_size);
-    REQUIRE(radio.implicit_width > light_theme().indicator_size);
-    REQUIRE(toggle.implicit_width > light_theme().indicator_size);
+    REQUIRE(push->implicit_width >= 72);
+    REQUIRE(push->implicit_height == light_theme().control_height);
+    REQUIRE(check->implicit_width > light_theme().indicator_size);
+    REQUIRE(radio->implicit_width > light_theme().indicator_size);
+    REQUIRE(toggle->implicit_width > light_theme().indicator_size);
 }
 
 TEST_CASE("check box check_state mirrors checked and cycles when tristate")
@@ -401,17 +401,17 @@ TEST_CASE("check box check_state mirrors checked and cycles when tristate")
 TEST_CASE("Control implicit widths follow real text metrics")
 {
     runtime host_runtime;
-    button wide;
-    wide.text = "WWWWWWWW";
-    button narrow;
-    narrow.text = "iiiiiiii";
-    REQUIRE(*wide.implicit_width > *narrow.implicit_width + 40);
+    trackable<button> wide;
+    wide->text = "WWWWWWWW";
+    trackable<button> narrow;
+    narrow->text = "iiiiiiii";
+    REQUIRE(*wide->implicit_width > *narrow->implicit_width + 40);
 
-    check_box wide_box;
-    wide_box.text = "WWWWWWWW";
-    check_box narrow_box;
-    narrow_box.text = "iiiiiiii";
-    REQUIRE(*wide_box.implicit_width > *narrow_box.implicit_width + 40);
+    trackable<check_box> wide_box;
+    wide_box->text = "WWWWWWWW";
+    trackable<check_box> narrow_box;
+    narrow_box->text = "iiiiiiii";
+    REQUIRE(*wide_box->implicit_width > *narrow_box->implicit_width + 40);
 }
 
 TEST_CASE("button double click emits double_clicked instead of a second click")
@@ -455,20 +455,20 @@ TEST_CASE("button double click emits double_clicked instead of a second click")
 TEST_CASE("Control labels break lines at newlines like Qt")
 {
     runtime host_runtime;
-    button single;
-    single.text = "Line";
-    button wide;
-    wide.text = "Longer line";
-    button double_line;
-    double_line.text = "Line\nLonger line";
-    REQUIRE(*double_line.implicit_width == Approx(*wide.implicit_width));
-    REQUIRE(*double_line.implicit_height > *single.implicit_height + 10);
+    trackable<button> single;
+    single->text = "Line";
+    trackable<button> wide;
+    wide->text = "Longer line";
+    trackable<button> double_line;
+    double_line->text = "Line\nLonger line";
+    REQUIRE(*double_line->implicit_width == Approx(*wide->implicit_width));
+    REQUIRE(*double_line->implicit_height > *single->implicit_height + 10);
 
-    check_box box;
-    box.text = "One";
-    const auto one_line = *box.implicit_height;
-    box.text = "One\nTwo\nThree";
-    REQUIRE(*box.implicit_height > one_line + 20);
+    trackable<check_box> box;
+    box->text = "One";
+    const auto one_line = *box->implicit_height;
+    box->text = "One\nTwo\nThree";
+    REQUIRE(*box->implicit_height > one_line + 20);
 }
 
 TEST_CASE("indicator controls grow with a label font taller than the theme "
@@ -487,13 +487,13 @@ TEST_CASE("indicator controls grow with a label font taller than the theme "
     toggle->text = "Switch";
 
     // Qt: max(background, content + padding, indicator + padding).
-    circle::text line;
-    line.text = "Check";
-    line.font.pixel_size = 28;
-    REQUIRE(*line.implicit_height > palette.small_control_height);
-    REQUIRE(*box->implicit_height == Approx(*line.implicit_height));
-    REQUIRE(*radio->implicit_height == Approx(*line.implicit_height));
-    REQUIRE(*toggle->implicit_height == Approx(*line.implicit_height));
+    trackable<circle::text> line;
+    line->text = "Check";
+    line->font.pixel_size = 28;
+    REQUIRE(*line->implicit_height > palette.small_control_height);
+    REQUIRE(*box->implicit_height == Approx(*line->implicit_height));
+    REQUIRE(*radio->implicit_height == Approx(*line->implicit_height));
+    REQUIRE(*toggle->implicit_height == Approx(*line->implicit_height));
 
     palette.control_font_size = 14;
     view.theme = palette;

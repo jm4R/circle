@@ -55,7 +55,7 @@ private:
     void draw_popup(gfx::context ctx);
     int popup_index_at(float device_x, float device_y) const;
 
-    ptr<combo_popup_target> popup_owner_;
+    scoped_connection popup_opened_changed_;
     tracking_ptr<item> popup_target_;
 };
 

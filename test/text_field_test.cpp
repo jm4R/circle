@@ -10,59 +10,59 @@ using namespace circle;
 
 TEST_CASE("text field is a text input with the TextInput surface")
 {
-    text_field field;
-    text_input& input = field;
-    field.text = "Circle";
+    trackable<text_field> field;
+    text_input& input = *field;
+    field->text = "Circle";
     REQUIRE(input.text == "Circle");
-    REQUIRE(field.length == 6);
+    REQUIRE(field->length == 6);
 
-    field.read_only = true;
+    field->read_only = true;
     REQUIRE(input.read_only);
 
     int finishes = 0;
-    field.editing_finished += [&] { ++finishes; };
+    field->editing_finished += [&] { ++finishes; };
     input.editing_finished();
     REQUIRE(finishes == 1);
 }
 
 TEST_CASE("text field applies theme padding and alignment")
 {
-    text_field field;
-    field.width = 200;
-    field.height = 40;
+    trackable<text_field> field;
+    field->width = 200;
+    field->height = 40;
 
-    REQUIRE(field.left_padding == light_theme().horizontal_padding);
-    REQUIRE(field.right_padding == light_theme().horizontal_padding);
-    REQUIRE(field.vertical_alignment == text_input::align_vcenter);
-    REQUIRE(field.implicit_height == light_theme().control_height);
-    REQUIRE(field.implicit_width >= 180);
-    REQUIRE(field.color == light_theme().foreground);
-    REQUIRE(field.selection_color == light_theme().selection);
-    REQUIRE(field.font.pixel_size == light_theme().control_font_size);
+    REQUIRE(field->left_padding == light_theme().horizontal_padding);
+    REQUIRE(field->right_padding == light_theme().horizontal_padding);
+    REQUIRE(field->vertical_alignment == text_input::align_vcenter);
+    REQUIRE(field->implicit_height == light_theme().control_height);
+    REQUIRE(field->implicit_width >= 180);
+    REQUIRE(field->color == light_theme().foreground);
+    REQUIRE(field->selection_color == light_theme().selection);
+    REQUIRE(field->font.pixel_size == light_theme().control_font_size);
 }
 
 TEST_CASE("text field implicit width stays at its background width")
 {
-    text_field field;
-    const auto background_width = *field.implicit_width;
-    field.text = std::string(200, 'x');
-    REQUIRE(field.implicit_width == background_width);
+    trackable<text_field> field;
+    const auto background_width = *field->implicit_width;
+    field->text = std::string(200, 'x');
+    REQUIRE(field->implicit_width == background_width);
 }
 
 TEST_CASE("text field keeps explicitly assigned styling across state changes")
 {
-    text_field field;
-    field.color = 0x123456;
-    field.left_padding = 3;
-    field.enabled = false;
+    trackable<text_field> field;
+    field->color = 0x123456;
+    field->left_padding = 3;
+    field->enabled = false;
 
-    REQUIRE(field.color == circle::color{0x123456});
-    REQUIRE(field.left_padding == 3);
-    REQUIRE(field.right_padding == light_theme().horizontal_padding);
-    REQUIRE(field.placeholder_text_color == light_theme().foreground_disabled);
+    REQUIRE(field->color == circle::color{0x123456});
+    REQUIRE(field->left_padding == 3);
+    REQUIRE(field->right_padding == light_theme().horizontal_padding);
+    REQUIRE(field->placeholder_text_color == light_theme().foreground_disabled);
 
-    field.enabled = true;
-    REQUIRE(field.placeholder_text_color == light_theme().foreground_muted);
+    field->enabled = true;
+    REQUIRE(field->placeholder_text_color == light_theme().foreground_muted);
 }
 
 TEST_CASE("explicit control fonts survive a theme that passes through them")

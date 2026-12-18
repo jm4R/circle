@@ -118,28 +118,28 @@ TEST_CASE("Image fill modes preserve aspect and react to geometry")
 {
     const auto file = write_png("image-fit", 20, 10,
                                 [](SkCanvas& c) { c.clear(SK_ColorRED); });
-    image img;
-    REQUIRE(*img.smooth);
-    img.source = file.path.string();
-    img.width = img.height = 100;
-    img.fill_mode = image::preserve_aspect_fit;
-    auto result = render(img, 100, 100);
-    REQUIRE(*img.painted_width == Approx(100));
-    REQUIRE(*img.painted_height == Approx(50));
+    trackable<image> img;
+    REQUIRE(*img->smooth);
+    img->source = file.path.string();
+    img->width = img->height = 100;
+    img->fill_mode = image::preserve_aspect_fit;
+    auto result = render(*img, 100, 100);
+    REQUIRE(*img->painted_width == Approx(100));
+    REQUIRE(*img->painted_height == Approx(50));
     REQUIRE(pixel(result, 50, 5) == SK_ColorTRANSPARENT);
     REQUIRE(pixel(result, 50, 50) == SK_ColorRED);
-    img.vertical_alignment = image::align_top;
-    REQUIRE(pixel(render(img, 100, 100), 50, 5) == SK_ColorRED);
-    img.fill_mode = image::preserve_aspect_crop;
-    REQUIRE(*img.painted_width == Approx(200));
-    REQUIRE(*img.painted_height == Approx(100));
-    img.width = 40;
-    REQUIRE(*img.painted_width == Approx(200));
-    img.fill_mode = image::pad;
-    REQUIRE(*img.painted_width == Approx(20));
-    REQUIRE(*img.painted_height == Approx(10));
-    img.fill_mode = image::tile;
-    REQUIRE(pixel(render(img, 100, 100), 30, 90) == SK_ColorRED);
+    img->vertical_alignment = image::align_top;
+    REQUIRE(pixel(render(*img, 100, 100), 50, 5) == SK_ColorRED);
+    img->fill_mode = image::preserve_aspect_crop;
+    REQUIRE(*img->painted_width == Approx(200));
+    REQUIRE(*img->painted_height == Approx(100));
+    img->width = 40;
+    REQUIRE(*img->painted_width == Approx(200));
+    img->fill_mode = image::pad;
+    REQUIRE(*img->painted_width == Approx(20));
+    REQUIRE(*img->painted_height == Approx(10));
+    img->fill_mode = image::tile;
+    REQUIRE(pixel(render(*img, 100, 100), 30, 90) == SK_ColorRED);
 }
 
 TEST_CASE("Image smooth selects linear filtering")
@@ -149,17 +149,17 @@ TEST_CASE("Image smooth selects linear filtering")
         fill(c, 1, 0, 1, 1, SK_ColorWHITE);
     });
 
-    image img;
-    img.source = file.path.string();
-    img.width = 4;
-    img.height = 1;
+    trackable<image> img;
+    img->source = file.path.string();
+    img->width = 4;
+    img->height = 1;
 
-    const auto smooth_pixel = pixel(render(img, 4, 1), 1, 0);
+    const auto smooth_pixel = pixel(render(*img, 4, 1), 1, 0);
     REQUIRE(SkColorGetR(smooth_pixel) > 0);
     REQUIRE(SkColorGetR(smooth_pixel) < 255);
 
-    img.smooth = false;
-    REQUIRE(pixel(render(img, 4, 1), 1, 0) == SK_ColorBLACK);
+    img->smooth = false;
+    REQUIRE(pixel(render(*img, 4, 1), 1, 0) == SK_ColorBLACK);
 }
 
 TEST_CASE("border_image has QML BorderImage-like defaults")

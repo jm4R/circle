@@ -35,6 +35,9 @@ protected:
     virtual void on_event(event& ev);
 
 private:
+    friend class item;
+    using enable_tracking_from_this<object>::invalidate_tracking;
+
     std::vector<std::unique_ptr<behavior>> behaviors_;
     friend class application;
     friend class scene;

@@ -83,96 +83,96 @@ struct fixture
 
 TEST_CASE("MenuBar has the Basic defaults")
 {
-    probe_menu_bar bar;
-    REQUIRE(bar.count == 0);
-    REQUIRE(bar.menus->empty());
-    REQUIRE(bar.spacing == 0.0f);
-    REQUIRE(bar.focus_policy == focus_policy::no_focus);
-    REQUIRE(bar.implicit_width == 0.0f);
-    REQUIRE(bar.implicit_height == bar.resolved_theme().control_height);
+    trackable<probe_menu_bar> bar;
+    REQUIRE(bar->count == 0);
+    REQUIRE(bar->menus->empty());
+    REQUIRE(bar->spacing == 0.0f);
+    REQUIRE(bar->focus_policy == focus_policy::no_focus);
+    REQUIRE(bar->implicit_width == 0.0f);
+    REQUIRE(bar->implicit_height == bar->resolved_theme().control_height);
 
     accessible_description description;
-    bar.describe_accessibility(description);
+    bar->describe_accessibility(description);
     REQUIRE(description.role == accessible_role::menu_bar);
 
-    menu_bar_item bar_item;
-    REQUIRE(bar_item.menu->get() == nullptr);
-    REQUIRE_FALSE(bar_item.highlighted);
-    REQUIRE(bar_item.focus_policy == focus_policy::no_focus);
-    REQUIRE(bar_item.icon.width == 24.0f);
-    REQUIRE(bar_item.icon.height == 24.0f);
+    trackable<menu_bar_item> bar_item;
+    REQUIRE(bar_item->menu->get() == nullptr);
+    REQUIRE_FALSE(bar_item->highlighted);
+    REQUIRE(bar_item->focus_policy == focus_policy::no_focus);
+    REQUIRE(bar_item->icon.width == 24.0f);
+    REQUIRE(bar_item->icon.height == 24.0f);
 }
 
 TEST_CASE("MenuBar manages menus like QML addMenu, insertMenu, removeMenu and "
           "takeMenu")
 {
-    menu_bar bar;
-    auto file = bar.add_menu("&File");
-    auto help = bar.add_menu("Help");
-    menu observed;
-    observed.title = "Edit";
-    bar.insert_menu(1, item::tracking_from(&observed));
+    trackable<menu_bar> bar;
+    auto file = bar->add_menu("&File");
+    auto help = bar->add_menu("Help");
+    trackable<menu> observed;
+    observed->title = "Edit";
+    bar->insert_menu(1, observed);
 
-    REQUIRE(bar.count == 3);
-    REQUIRE(bar.menu_at(0) == file);
-    REQUIRE(bar.menu_at(1).get() == &observed);
-    REQUIRE(bar.menu_at(2) == help);
-    REQUIRE(bar.menu_at(3) == nullptr);
-    REQUIRE(bar.menus->size() == 3);
-    auto edit_item = static_pointer_cast<menu_bar_item>(bar.item_at(1));
-    REQUIRE(edit_item->menu->get() == &observed);
+    REQUIRE(bar->count == 3);
+    REQUIRE(bar->menu_at(0) == file);
+    REQUIRE(bar->menu_at(1).get() == observed.get());
+    REQUIRE(bar->menu_at(2) == help);
+    REQUIRE(bar->menu_at(3) == nullptr);
+    REQUIRE(bar->menus->size() == 3);
+    auto edit_item = static_pointer_cast<menu_bar_item>(bar->item_at(1));
+    REQUIRE(edit_item->menu->get() == observed.get());
     REQUIRE(edit_item->text == "Edit");
-    observed.title = "&Edit";
+    observed->title = "&Edit";
     REQUIRE(edit_item->text == "&Edit");
 
-    REQUIRE(bar.item_at(0)->x == 0.0f);
-    REQUIRE(bar.item_at(1)->x == bar.item_at(0)->implicit_width);
-    REQUIRE(bar.implicit_width == *bar.item_at(0)->implicit_width +
-                                      *bar.item_at(1)->implicit_width +
-                                      *bar.item_at(2)->implicit_width);
+    REQUIRE(bar->item_at(0)->x == 0.0f);
+    REQUIRE(bar->item_at(1)->x == bar->item_at(0)->implicit_width);
+    REQUIRE(bar->implicit_width == *bar->item_at(0)->implicit_width +
+                                       *bar->item_at(1)->implicit_width +
+                                       *bar->item_at(2)->implicit_width);
 
-    bar.remove_menu(observed);
-    REQUIRE(bar.count == 2);
-    REQUIRE(observed.title == "&Edit");
+    bar->remove_menu(*observed);
+    REQUIRE(bar->count == 2);
+    REQUIRE(observed->title == "&Edit");
 
-    auto taken = bar.take_menu(0);
+    auto taken = bar->take_menu(0);
     REQUIRE(taken.get() == file.get());
-    REQUIRE(bar.count == 1);
-    REQUIRE(bar.menu_at(0) == help);
+    REQUIRE(bar->count == 1);
+    REQUIRE(bar->menu_at(0) == help);
 
-    bar.remove_menu(*help);
+    bar->remove_menu(*help);
     REQUIRE(help == nullptr);
-    REQUIRE(bar.count == 0);
-    REQUIRE(bar.menus->empty());
+    REQUIRE(bar->count == 0);
+    REQUIRE(bar->menus->empty());
 }
 
 TEST_CASE("MenuBar item padding follows Basic MenuBarItem")
 {
-    menu_bar bar;
-    bar.add_menu("File");
-    auto bar_item = bar.item_at(0);
+    trackable<menu_bar> bar;
+    bar->add_menu("File");
+    auto bar_item = bar->item_at(0);
     REQUIRE(bar_item->implicit_height >= light_theme().control_height);
-    menu_bar_item bare;
-    bare.text = "File";
-    bare.display = abstract_button::text_only;
-    REQUIRE(bare.implicit_width >= 12 + 16);
+    trackable<menu_bar_item> bare;
+    bare->text = "File";
+    bare->display = abstract_button::text_only;
+    REQUIRE(bare->implicit_width >= 12 + 16);
 }
 
 TEST_CASE("MenuBar items keep their implicit height in a lower or taller bar")
 {
-    menu_bar bar;
-    bar.add_menu("File");
-    bar.add_menu("Edit");
-    auto file_item = bar.item_at(0);
-    auto edit_item = bar.item_at(1);
+    trackable<menu_bar> bar;
+    bar->add_menu("File");
+    bar->add_menu("Edit");
+    auto file_item = bar->item_at(0);
+    auto edit_item = bar->item_at(1);
     edit_item->implicit_height = *file_item->implicit_height + 10;
 
-    bar.height = 12;
+    bar->height = 12;
     REQUIRE(*file_item->y == 0.0f);
     REQUIRE(*file_item->height == *file_item->implicit_height);
     REQUIRE(*edit_item->height == *edit_item->implicit_height);
 
-    bar.height = 100;
+    bar->height = 100;
     REQUIRE(*file_item->height == *file_item->implicit_height);
     REQUIRE(*edit_item->height == *edit_item->implicit_height);
 }

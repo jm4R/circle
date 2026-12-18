@@ -88,10 +88,7 @@ combo_box::~combo_box() = default;
 combo_box::combo_box()
 {
     focus_policy = circle::focus_policy::strong_focus;
-    auto popup = make_ptr<combo_popup_target>(*this);
-    add(popup);
-    popup_target_ = popup;
-    popup_owner_ = std::move(popup);
+    popup_target_ = add_internal<combo_popup_target>(*this);
     popup_target_->z = 1000;
 
     count.set(BIND(model, static_cast<int>(model.size())));
@@ -160,14 +157,15 @@ combo_box::combo_box()
             set_highlight(*current_index, false);
         }
     };
-    static_pointer_cast<combo_popup_target>(popup_target_)
-        ->opened.value_changed()
-        .connect([this](bool open) {
-            if (!open && popup_open)
-            {
-                popup_open.set_current_value(false);
-            }
-        });
+    popup_opened_changed_ =
+        static_pointer_cast<combo_popup_target>(popup_target_)
+            ->opened.value_changed()
+            .connect([this](bool open) {
+                if (!open && popup_open)
+                {
+                    popup_open.set_current_value(false);
+                }
+            });
     width.value_changed() += [this] { layout_popup(); };
     height.value_changed() += [this] { layout_popup(); };
     key_pressed.connect_own([this](key_event& ev) {

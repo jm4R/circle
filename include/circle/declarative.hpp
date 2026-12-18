@@ -1,6 +1,7 @@
 #pragma once
 
 #include <circle/item.hpp>
+#include <circle/repeater.hpp>
 
 #include <type_traits>
 
@@ -118,7 +119,7 @@ public:                                                                        \
     ::circle::detail::make_repeat_builder<type>(obj, model_ref) +              \
         [root](type & obj, ::circle::property<int> & index,                    \
                ::circle::property<typename std::remove_reference_t<            \
-                       decltype(model_ref)>::value_type> &                     \
+                       decltype(*model_ref)>::value_type> &                    \
                    model) mutable
 
 #define SLOT [root]() mutable

@@ -8,14 +8,14 @@
 
 namespace circle {
 
-tool_bar::tool_bar() : content_item_{make_ptr<item>()}
+tool_bar::tool_bar() : content_item_{add_internal<item>()}
 {
     cursor = "default";
-    add(item::tracking_from(content_item_.get()));
     // Like a Control's availableWidth/availableHeight, never negative.
     content_item_->width = BIND((width, value), std::max(unit{0}, value));
     content_item_->height = BIND((height, value), std::max(unit{0}, value));
-    content_item_->children_changed.connect([this] { observe_content(); });
+    content_children_changed_ =
+        content_item_->children_changed.connect([this] { observe_content(); });
     update_implicit_size();
 }
 

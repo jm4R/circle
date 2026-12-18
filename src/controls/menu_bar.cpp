@@ -19,6 +19,12 @@ struct menu_bar_item_state : attached_object
     scoped_connection menu_key_pressed;
 };
 
+// Item clears its visual owners before destroying attached objects.
+struct menu_owners : attached_object
+{
+    std::vector<ptr<menu>> values;
+};
+
 } // namespace
 
 menu_bar::menu_bar()
@@ -28,21 +34,14 @@ menu_bar::menu_bar()
     update_implicit_size();
 }
 
-menu_bar::~menu_bar()
-{
-    // Destroys the items before the owned menus they reference.
-    while (count > 0)
-    {
-        take_item(*count - 1);
-    }
-}
+menu_bar::~menu_bar() = default;
 
 tracking_ptr<menu> menu_bar::add_menu(std::string title)
 {
     auto created = make_ptr<menu>();
     created->title = std::move(title);
     auto result = item::tracking_from(created.get());
-    owned_menus_.push_back(std::move(created));
+    attached<menu_owners>().values.push_back(std::move(created));
     add_menu(result);
     return static_pointer_cast<menu>(result);
 }
@@ -69,8 +68,7 @@ void menu_bar::remove_menu(const menu& value)
     {
         if (menu_at(index).get() == &value)
         {
-            take_item(index);
-            release_menu(&value);
+            take_menu(index);
             return;
         }
     }
@@ -84,26 +82,23 @@ ptr<menu> menu_bar::take_menu(int index)
         return {};
     }
     take_item(index);
-    ptr<menu> result;
-    for (auto it = owned_menus_.begin(); it != owned_menus_.end(); ++it)
+    auto* owners = find_attached<menu_owners>();
+    if (!owners)
     {
-        if (it->get() == value.get())
-        {
-            result = std::move(*it);
-            owned_menus_.erase(it);
-            break;
-        }
+        return {};
     }
+    auto& menus = owners->values;
+    auto found =
+        std::find_if(menus.begin(), menus.end(), [&](const auto& owned) {
+            return owned.get() == value.get();
+        });
+    if (found == menus.end())
+    {
+        return {};
+    }
+    auto result = std::move(*found);
+    menus.erase(found);
     return result;
-}
-
-void menu_bar::release_menu(const menu* value)
-{
-    owned_menus_.erase(std::remove_if(owned_menus_.begin(), owned_menus_.end(),
-                                      [value](const ptr<menu>& owned) {
-                                          return owned.get() == value;
-                                      }),
-                       owned_menus_.end());
 }
 
 tracking_ptr<menu> menu_bar::menu_at(int index) const

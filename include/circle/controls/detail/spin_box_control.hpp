@@ -45,14 +45,12 @@ private:
     void relayout();
     void start_press_repeat(bool increase);
 
-    ptr<text_field> editor_owner_;
-    ptr<button> increase_owner_;
-    ptr<button> decrease_owner_;
     tracking_ptr<text_field> editor_;
     tracking_ptr<button> increase_button_;
     tracking_ptr<button> decrease_button_;
     ptr<timer> press_repeat_;
     bool press_repeated_{};
+    std::vector<scoped_connection> part_connections_;
 };
 
 } // namespace circle::detail

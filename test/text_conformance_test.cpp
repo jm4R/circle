@@ -242,9 +242,9 @@ TEST_CASE("Conformance: editing agrees with the shaped model")
 TEST_CASE("Text defaults to black like QML Text")
 {
     circle::runtime host;
-    circle::text value;
-    REQUIRE(*value.color == circle::black);
-    REQUIRE(*value.style_color == circle::black);
+    trackable<circle::text> value;
+    REQUIRE(*value->color == circle::black);
+    REQUIRE(*value->style_color == circle::black);
 }
 
 TEST_CASE("Empty Text keeps the height of one line like QML")

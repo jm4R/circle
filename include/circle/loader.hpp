@@ -57,7 +57,7 @@ private:
     void reload();
     void instantiate();
     void update_size(bool loader_geometry_changed = false);
-    ptr<circle::item> item_owner_;
+    item_ptr loaded_item_;
     ptr<component> component_owner_;
     scoped_connection source_destroyed_;
     std::size_t generation_{};

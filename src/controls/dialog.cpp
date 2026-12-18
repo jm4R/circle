@@ -5,15 +5,15 @@
 namespace circle {
 
 dialog::dialog()
-    : header_owner_{make_ptr<label>()},
-      content_owner_{make_ptr<item>()},
-      footer_owner_{make_ptr<dialog_button_box>()}
 {
-    header_owner_->text = BIND_EQ(title);
-    footer_owner_->standard_buttons = BIND_EQ(standard_buttons);
-    header = item::tracking_from(header_owner_.get());
-    footer = item::tracking_from(footer_owner_.get());
-    content_item = item::tracking_from(content_owner_.get());
+    auto default_header = retain_item(make_ptr<label>());
+    default_content_ = retain_item(make_ptr<item>());
+    auto default_footer = retain_item(make_ptr<dialog_button_box>());
+    default_header->text = BIND_EQ(title);
+    default_footer->standard_buttons = BIND_EQ(standard_buttons);
+    header = default_header;
+    footer = default_footer;
+    content_item = default_content_;
     replace_part(previous_header_, *header);
     replace_part(previous_footer_, *footer);
     replace_part(previous_content_, *content_item);
@@ -34,11 +34,14 @@ dialog::dialog()
         observe_parts();
         relayout();
     };
-    content_owner_->children_changed.connect([this] { observe_parts(); });
+    default_content_changed_ =
+        default_content_->children_changed.connect([this] { observe_parts(); });
     width.value_changed() += [this] { relayout(); };
     height.value_changed() += [this] { relayout(); };
     standard_buttons.value_changed() += [this] { relayout(); };
-    footer_owner_->implicit_height.value_changed() += [this] { relayout(); };
+    default_footer_height_changed_ =
+        default_footer->implicit_height.value_changed().connect(
+            [this] { relayout(); });
     connect_button_boxes();
     observe_parts();
     relayout();
@@ -68,8 +71,8 @@ void dialog::observe_parts()
     observe(content.get());
     // Like a QML Popup, a single child of the default content item provides
     // the content size.
-    const auto& children = content_owner_->children();
-    if (content.get() == content_owner_.get() && children.size() == 1)
+    const auto& children = default_content_->children();
+    if (content == default_content_ && children.size() == 1)
     {
         auto single_child = children.front();
         observe(single_child.get());
@@ -169,7 +172,7 @@ unit dialog::footer_height() const
 void dialog::update_implicit_size()
 {
     // The constructor of the popup base calls this before the parts exist.
-    if (!content_owner_)
+    if (!default_content_)
     {
         return;
     }
@@ -184,8 +187,8 @@ void dialog::update_implicit_size()
     {
         content_width = *content->implicit_width;
         content_height = *content->implicit_height;
-        const auto& children = content_owner_->children();
-        if (content.get() == content_owner_.get() && children.size() == 1)
+        const auto& children = default_content_->children();
+        if (content == default_content_ && children.size() == 1)
         {
             content_width = *children.front()->implicit_width;
             content_height = *children.front()->implicit_height;

@@ -150,23 +150,64 @@ replacement, so tracking invalidation and scene detachment happen before object
 destruction; self-move assignments are preserved. The reactive-cpp revision
 pinned in CMakeLists.txt provides this, and ptr_lifetime_test.cpp covers scalar
 observers and visual-tree cleanup.
-Tracking_ptr connects to the owning pointer's invalidation channel. Create
-tracked objects with make_ptr; obtaining a tracking pointer from an unowned
-stack object is not a general supported lifetime mechanism.
+Tracking_ptr connects to the owner's invalidation channel. Create objects
+with `make_ptr<T>()` or store them inline in `trackable<T>`.
+
+When a derived constructor throws, the owner cannot emit `before_destroyed`
+on a complete object. At the start of `item::~item()`, `invalidate_tracking()`
+clears outstanding parent and anchor handles and detaches bindings before
+owned children are released. Otherwise their destruction could notify an
+already destroyed derived class via `children_changed`. This cannot protect
+callbacks that run earlier, while the derived members themselves unwind.
+`object` hides the inherited name and grants access to `item`. Subclasses
+do not need to repeat the call for children owned by `item`.
+
+For permanent visual children, follow the [custom item ownership pattern](user-guide.md#owning-children-in-a-custom-item).
+When reviewing a separately owned child, test a derived constructor that
+throws after attaching it. Check both `children_changed` and an independent
+child destruction callback holding a tracking pointer to the parent.
+Disconnecting tree callbacks alone can silence the signal while leaving
+that pointer live. A guard in the throwing class's destructor cannot help
+if its non-delegating constructor never completes.
+
+Each child stores six scoped connections for its current parent. Detaching,
+reparenting or destroying the parent disconnects them. Checking only the
+parent pointer would let old callbacks fire again on a round trip from A
+to B and back to A. These connections cannot invalidate independent observers.
+See [tracking lifetime](tracking-lifetime.md) for the failure cases.
 
 Item keeps non-owning visual children and separate owning storage.
 The private `parent_` tracking pointer is exposed through `parent()`.
 Only tree operations update the link and the child list. Public `children()`
-allows traversal through a const reference. Scene roots, ToolBar and GroupBox
-content use private owning handles exposed by const reference. Constness
-protects the handle while retaining mutable access to the pointed-to item.
+allows traversal through a const reference. Scene roots expose owning handles
+by const reference. ToolBar and GroupBox expose a const reference to a tracking
+handle for their content. Constness protects the handle while retaining
+mutable access to the pointed-to item.
 `add<T>()` owns created items in owning_items_; add(existing reference) attaches
 without taking ownership. Non-item `add<T>()` uses owning_objects_, constructing
 T(item&) when possible or T() otherwise. They do not appear in children().
 
-Reparenting a tree-owned item transfers its owning slot and invalidates both
-ancestor chains. Protected detach_child() is for children separately owned by
-a subclass; it refuses children stored in the base `add<T>()` owning storage.
+Reparenting invalidates both ancestor chains. For an ordinary `add<T>()` child,
+the owning slot moves to the new parent. Protected `add_internal<T>(args...)`
+also stores the part in `owning_items_` and marks it as internal.
+The slot stays with the original component across visual parent changes,
+including moves to the scene overlay. This keeps private controls and their
+callbacks from outliving the component. `detach_child()` refuses ordinary
+and internal children owned by their current visual parent.
+
+For replaceable parts, `retain_item()` stores an existing owner in
+`owning_items_` without attaching it. Visual attachment, detachment and
+reparenting leave the owner in place. `take_retained_item()` takes the owner
+out of storage without changing the visual tree. Loader uses it to discard
+its old instance. StackView uses it to return a popped page and to destroy a
+replaced page after its exit transition. Dialog and MenuItem retain their
+default parts so they can be detached and restored.
+
+Popup retains its backdrop while the overlay provides its visual parent.
+The backdrop tracks its Popup when drawing or handling input. MenuBar keeps
+its typed menu owners in attached storage. Its Container base owns the rows
+in `owning_items_`, so `~item()` unlinks and destroys the rows before it
+releases the attached storage. `take_menu()` can still return a `ptr<menu>`.
 Children() can temporarily contain null slots until compaction.
 
 Permanent item destruction silently removes that item's own pointer grab and hover entries;
@@ -361,6 +402,13 @@ to fix by secretly shrinking or stretching every child.
 
 ### Models and delegate lifecycle
 
+ListView and Repeater borrow a model through `tracking_ptr<list_model<T>>`.
+An inline `trackable` or heap-backed `ptr` emits `before_destroyed` before
+the concrete model destructor starts. Both views use the same path as an
+explicit `set_model(nullptr)`. Repeater supersedes queued changes with an
+empty reset. ListView defers resets requested inside delegate updates until
+iteration finishes, then retires the old entries for the next polish.
+
 Repeater is invisible and owns generated delegates attached to its target
 (the enclosing item), not under itself. Row index/data slots exist before their
 visual instances. Model notifications snapshot their affected data. Direct
@@ -375,8 +423,7 @@ applied. Removing a pending row never constructs its obsolete delegate. Reset
 supersedes older work.
 Active slots and the delegate callable remain alive while setup runs, even if setup
 replaces the model/delegate or destroys the repeater. Model subscriptions are
-scoped and replaced on set_model. A model passed by reference must remain alive
-while it is used. A target is required. It uses
+scoped and replaced on set_model. A target is required. It uses
 insert_after(nearest earlier instantiated delegate or repeater) to preserve
 sibling/model order even when a later row is constructed first, without calculating
 list indices or flushing the target's pending state.

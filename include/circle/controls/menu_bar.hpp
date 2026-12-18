@@ -48,9 +48,6 @@ private:
     void open_neighbour_of(const menu_bar_item& current, int direction);
     void close_menus_except(const menu_bar_item& opening);
     bool has_open_menu() const;
-    void release_menu(const menu* value);
-
-    std::vector<ptr<menu>> owned_menus_;
 };
 
 } // namespace circle

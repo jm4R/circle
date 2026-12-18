@@ -114,12 +114,13 @@ anchors::anchors(item_ptr parent) : item_{std::move(parent)}
         recalculate_horizontal();
         recalculate_vertical();
     });
+    // A derived destructor can still change geometry after tracking ends.
     item_->x.value_changed().connect([this] {
         if (overrides_x())
         {
             recalculate_horizontal();
         }
-        else
+        else if (item_)
         {
             horizontal_changed_();
         }
@@ -129,7 +130,7 @@ anchors::anchors(item_ptr parent) : item_{std::move(parent)}
         {
             recalculate_horizontal();
         }
-        else
+        else if (item_)
         {
             if (const auto x = calc_x(); x && x_depends_on_width())
             {
@@ -152,7 +153,7 @@ anchors::anchors(item_ptr parent) : item_{std::move(parent)}
         {
             recalculate_vertical();
         }
-        else
+        else if (item_)
         {
             vertical_changed_();
         }
@@ -162,7 +163,7 @@ anchors::anchors(item_ptr parent) : item_{std::move(parent)}
         {
             recalculate_vertical();
         }
-        else
+        else if (item_)
         {
             if (const auto y = calc_y(); y && y_depends_on_height())
             {

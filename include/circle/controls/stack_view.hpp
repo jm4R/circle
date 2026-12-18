@@ -66,10 +66,10 @@ private:
         item_ptr page;
         // Completion must still identify this entry after page is destroyed.
         const circle::item* identity{};
-        // Removed pages are released when their exit finishes; a replaced
-        // page is owned here until then.
+        // Removed pages are detached when their exit finishes. Replaced pages
+        // also release their retained ownership at that point.
         bool removed{};
-        ptr<circle::item> owned;
+        bool replaced{};
     };
 
     void attach_page(item_ptr page);
@@ -79,12 +79,11 @@ private:
     void publish_state();
     void activate_top(bool take_focus, const item_ptr& outgoing = {});
     void run_transition(const tracking_ptr<transition>& spec, item_ptr page,
-                        bool exiting, bool removed,
-                        ptr<circle::item> owned = {});
+                        bool exiting, bool removed, bool replaced = false);
     void transition_finished(const circle::item* page);
     void finish_transitions();
 
-    std::vector<ptr<circle::item>> pages_;
+    std::vector<item_ptr> pages_;
     std::vector<running_transition> running_;
     bool changing_{false};
 };

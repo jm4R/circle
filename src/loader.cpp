@@ -67,7 +67,7 @@ void loader::reload()
     {
         return;
     }
-    item_owner_ = nullptr;
+    take_retained_item(std::exchange(loaded_item_, {})).reset();
     if (!still_current())
     {
         return;
@@ -117,7 +117,7 @@ void loader::polish()
     {
         instantiate();
     }
-    else if (active && *source_component && !item_owner_)
+    else if (active && *source_component && !loaded_item_)
     {
         reload();
     }
@@ -177,7 +177,7 @@ void loader::instantiate()
     }
     auto child = circle::item::tracking_from(next.get());
     auto size_changed = [self, child]() mutable {
-        if (self && child && self->item_owner_.get() == child.get())
+        if (self && child && self->loaded_item_ == child)
         {
             self->update_size();
         }
@@ -191,19 +191,19 @@ void loader::instantiate()
     {
         return;
     }
-    item_owner_ = std::move(next);
+    loaded_item_ = retain_item(std::move(next));
     update_size(true);
-    if (!still_current() || !child || item_owner_.get() != child.get())
+    if (!still_current() || !child || loaded_item_ != child)
     {
         return;
     }
     item.set(child);
-    if (!still_current() || !child || item_owner_.get() != child.get())
+    if (!still_current() || !child || loaded_item_ != child)
     {
         return;
     }
     status.set(ready);
-    if (!still_current() || !child || item_owner_.get() != child.get())
+    if (!still_current() || !child || loaded_item_ != child)
     {
         return;
     }
@@ -212,7 +212,7 @@ void loader::instantiate()
 
 void loader::update_size(bool loader_geometry_changed)
 {
-    if (!item_owner_)
+    if (!loaded_item_)
     {
         return;
     }
@@ -222,10 +222,10 @@ void loader::update_size(bool loader_geometry_changed)
         return;
     }
     auto self = circle::item::tracking_from(this);
-    auto child = circle::item::tracking_from(item_owner_.get());
+    auto child = loaded_item_;
     updating_size_ = true;
     auto still_current = [&] {
-        return self && child && self->item_owner_.get() == child.get();
+        return self && child && self->loaded_item_ == child;
     };
     if (loader_geometry_changed && width_explicit_)
     {

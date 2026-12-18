@@ -124,28 +124,32 @@ template <typename T>
 class list_view : public list_view_base
 {
 public:
-    void set_model(list_model<T>& model)
+    void set_model(tracking_ptr<list_model<T>> model)
     {
         model_connections_.clear();
-        reset_items();
-        model_ = &model;
+        model_ = std::move(model);
+        if (!model_)
+        {
+            request_reset();
+            return;
+        }
         model_connections_.emplace_back(
-            model.rows_inserted.connect([this](int first, int count) {
-                on_rows_changed(first, count, true);
+            model_.before_destroyed().connect([this] { set_model(nullptr); }));
+        model_connections_.emplace_back(
+            model_->rows_inserted.connect([this](int first, int count) {
+                update_model([&] { on_rows_changed(first, count, true); });
             }));
         model_connections_.emplace_back(
-            model.rows_removed.connect([this](int first, int count) {
-                on_rows_changed(first, count, false);
+            model_->rows_removed.connect([this](int first, int count) {
+                update_model([&] { on_rows_changed(first, count, false); });
             }));
-        model_connections_.emplace_back(model.data_changed.connect(
-            [this](int first, int last) { on_data_changed(first, last); }));
-        model_connections_.emplace_back(model.model_reset.connect([this] {
-            reset_items();
-            on_model_changed();
-            reset_position();
-        }));
-        on_model_changed();
-        reset_position();
+        model_connections_.emplace_back(
+            model_->data_changed.connect([this](int first, int last) {
+                update_model([&] { on_data_changed(first, last); });
+            }));
+        model_connections_.emplace_back(
+            model_->model_reset.connect([this] { request_reset(); }));
+        request_reset();
     }
 
     template <typename ItemType>
@@ -159,14 +163,23 @@ public:
         };
         if (model_)
         {
-            on_model_changed();
+            update_visible();
         }
     }
 
 protected:
     void update_visible() override
     {
-        if (!factory_ || !setup_ || !model_ || updating_model_)
+        if (!updating_model_ && model_ && factory_)
+        {
+            update_model([this] { layout_delegates(); });
+        }
+    }
+
+private:
+    void layout_delegates()
+    {
+        if (!factory_ || !model_ || reset_pending_)
         {
             return;
         }
@@ -218,9 +231,16 @@ protected:
         {
             if (active_.count(i) == 0)
             {
+                if (reset_pending_)
+                {
+                    return;
+                }
                 auto e = take_or_create(i);
-                e->index = i;
-                e->data = model_->at(i);
+                if (reset_pending_)
+                {
+                    retire(std::move(e));
+                    return;
+                }
                 e->instance->visible = true;
                 e->added = added_indices_.count(i) != 0;
                 active_[i] = std::move(e);
@@ -283,6 +303,7 @@ protected:
         refresh_current();
     }
 
+protected:
     item_ptr instance_at(int index) const override
     {
         const auto found = active_.find(index);
@@ -293,25 +314,9 @@ protected:
         return item::tracking_from(found->second->instance.get());
     }
 
-    // Like QML, a reset leaves the old delegates alive until the next polish,
-    // so a delegate's own handler that resets the model can still read its
-    // index (-1 by then) and data.
     void reset_items() override
     {
-        for (auto& [index, value] : active_)
-        {
-            retire(std::move(value));
-        }
-        for (auto& value : pool_)
-        {
-            retire(std::move(value));
-        }
-        active_.clear();
-        pool_.clear();
-        if (!retired_.empty())
-        {
-            set_polish_needed();
-        }
+        update_model([this] { retire_items(); });
     }
 
     void polish() override
@@ -340,6 +345,11 @@ private:
         {
             auto e = std::move(pool_.back());
             pool_.pop_back();
+            e->index = index;
+            if (!reset_pending_)
+            {
+                e->data = model_->at(index);
+            }
             return e;
         }
         // Create new entry: delegate called once, bindings set up
@@ -355,15 +365,58 @@ private:
         return e;
     }
 
-    void on_model_changed()
+    // Like QML, a reset leaves the old delegates alive until the next polish,
+    // so a delegate's own handler that resets the model can still read its
+    // index (-1 by then) and data.
+    void retire_items()
     {
-        if (!model_)
+        for (auto& [index, value] : active_)
         {
+            retire(std::move(value));
+        }
+        for (auto& value : pool_)
+        {
+            retire(std::move(value));
+        }
+        active_.clear();
+        pool_.clear();
+        if (!retired_.empty())
+        {
+            set_polish_needed();
+        }
+    }
+
+    void request_reset()
+    {
+        update_model([this] { reset_pending_ = true; });
+    }
+
+    // A delegate callback can replace or destroy the model while we iterate
+    // active_. Finish that operation before retiring the entries it uses.
+    template <typename Fn>
+    void update_model(Fn operation)
+    {
+        if (updating_model_)
+        {
+            reset_pending_ = true;
             return;
         }
-        set_count(model_->size());
-        refresh_current();
-        update_visible();
+        struct update_guard
+        {
+            bool& updating;
+            ~update_guard() { updating = false; }
+        } guard{updating_model_};
+        updating_model_ = true;
+        operation();
+        while (reset_pending_)
+        {
+            reset_pending_ = false;
+            retire_items();
+            set_count(model_ ? model_->size() : 0);
+            refresh_current();
+            reset_position();
+            layout_delegates();
+        }
     }
 
     void retire(std::unique_ptr<entry> value)
@@ -386,7 +439,6 @@ private:
 
     void on_rows_changed(int first, int count, bool inserted)
     {
-        updating_model_ = true;
         std::map<int, std::unique_ptr<entry>> next;
         for (auto& [index, value] : active_)
         {
@@ -404,6 +456,10 @@ private:
             next[destination] = std::move(value);
         }
         active_ = std::move(next);
+        if (reset_pending_)
+        {
+            return;
+        }
         if (inserted)
         {
             for (int index = first; index < first + count; ++index)
@@ -413,8 +469,7 @@ private:
         }
         this->set_count(model_->size());
         shift_current_index(first, count, inserted);
-        updating_model_ = false;
-        update_visible();
+        layout_delegates();
         added_indices_.clear();
     }
 
@@ -422,6 +477,10 @@ private:
     {
         for (auto& [idx, e] : active_)
         {
+            if (reset_pending_)
+            {
+                return;
+            }
             if (idx >= first && idx <= last)
             {
                 e->data = model_->at(idx);
@@ -429,7 +488,7 @@ private:
         }
     }
 
-    list_model<T>* model_{};
+    tracking_ptr<list_model<T>> model_;
     std::function<ptr<item>()> factory_;
     std::function<void(item&, property<int>&, property<T>&)> setup_;
 
@@ -439,6 +498,7 @@ private:
     std::vector<scoped_connection> model_connections_;
     std::set<int> added_indices_;
     bool updating_model_{};
+    bool reset_pending_{};
 };
 
 } // namespace circle

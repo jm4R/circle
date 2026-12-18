@@ -202,12 +202,27 @@ matching their Qt Quick Controls contract.
 ## Ownership and the visual tree
 
 `ptr<T>` is an owning handle created by `make_ptr<T>()`.
-`tracking_ptr<T>` observes an owned object and becomes null when its owning
-handle destroys it; it does not extend lifetime.
+Use `trackable<T>` for a local item or a member stored inline. It keeps the
+item at a stable address and cannot be copied or moved. Both owners notify
+observers before destruction. A `tracking_ptr<T>` observes either owner and
+becomes null when the object is destroyed.
 
-`parent->add<T>(args...)` creates and owns a child and returns a tracking
+Create visual items through one of these owners or through `add<T>()`.
+A bare local such as `rectangle child;` skips public `before_destroyed`
+notifications and can leave the parent's geometry out of date.
+
+```cpp
+auto panel = circle::make_ptr<circle::item>();
+{
+    circle::trackable<circle::rectangle> child;
+    child->width = 120;
+    panel->add(child);
+} // The child is destroyed and the panel updates its bounds.
+```
+
+`parent->add<T>()` creates and owns a child and returns a tracking
 pointer. `parent->add(existing_tracking_pointer)` only attaches an externally
-owned object. Keep its `ptr` alive. Do not assume attaching any reference
+owned object. Keep its `ptr` or `trackable` alive. Do not assume attaching any reference
 transfers ownership.
 
 ```cpp
@@ -222,7 +237,8 @@ Use `child->parent()` to read the visual parent. An unattached item has a
 null parent. To move a child, call `add(child)` on its new parent. Use
 `insert(child, index)` or `insert_after(sibling, child)` to choose its
 position. Reparenting transfers ownership if the old parent owned the child
-through `add<T>()`. An external owner keeps ownership.
+through `add<T>()`. External owners and components that created a part with
+`add_internal<T>()` retain ownership.
 
 ```cpp
 auto left = circle::make_ptr<circle::item>();
@@ -250,7 +266,7 @@ to the object without copying the handle or allowing callers to replace it.
 | --- | --- |
 | `item::parent()`, `pointer_handler::parent()` | `const item_ptr&` |
 | `scene::content_item()`, `scene::overlay()` | `const ptr<scene_content_item>&` |
-| `group_box::content_item()`, `tool_bar::content_item()` | `const ptr<item>&` |
+| `group_box::content_item()`, `tool_bar::content_item()` | `const item_ptr&` |
 
 Keep a reference only while the object exposing it is alive. Copy an
 `item_ptr` to keep tracking the original object independently. A dialog's
@@ -261,6 +277,47 @@ Keep a reference only while the object exposing it is alive. Copy an
 handlers. They are not visual children. Object-specific references such as an
 effect source, transition, attached indicator or custom dialog part are normally
 observations, not ownership transfers; retain their owners.
+
+### Owning children in a custom item
+
+Use the protected `add_internal<T>(args...)` for a permanent visual part
+of your component. Store the returned `tracking_ptr<T>` if you need to
+access it later. The part appears in `children()` just like an ordinary
+child. Its lifetime stays tied to the component even when another item
+becomes its visual parent. For example, an editor still owns its context
+menu while the scene overlay displays it.
+
+Use `add<T>()` for ordinary children whose ownership should follow their
+visual parent. Both methods store the owner in the `item` base.
+
+```cpp
+class status_panel : public circle::item
+{
+public:
+    status_panel() : indicator_{add_internal<circle::rectangle>()}
+    {
+        indicator_->width = 12;
+        indicator_->height = 12;
+    }
+
+    void show_indicator(bool show) { indicator_->visible = show; }
+
+private:
+    circle::tracking_ptr<circle::rectangle> indicator_;
+};
+```
+
+If construction throws after the child has been added, the `item` base
+invalidates handles to the parent before destroying its children. A child
+owned by a `ptr<T>` or `trackable<T>` member of the derived class would be
+destroyed earlier and could trigger callbacks on a partially destroyed parent.
+Calling `add(existing_child)` alone leaves that ownership unchanged.
+
+If the child must be replaced or returned to the caller, plan its lifetime
+separately. Check which callbacks can run when construction fails. Avoid
+capturing a raw `this` in child callbacks that can outlive the derived class.
+Use a `scoped_connection` member to disconnect callbacks before the fields
+they use are destroyed.
 
 ## Item geometry and layout
 
@@ -500,13 +557,13 @@ CHILD(circle::row, entries)
 }
 ```
 
-Here `entry_model` is a `list_model<std::string>`; `model` and `index`
+Here `entry_model` is a `trackable<vector_model<std::string>>`. The names `model` and `index`
 are reactive row value/index properties, not container globals. Generated items
 belong to the enclosing row, not the invisible repeater itself. See the
 [declarative example](../examples/demo-declarative/demo_declarative.cpp).
 
-`repeater<T>::count` reports the number of model rows even before
-`set_delegate()`. Use `item_at(index)` to check whether a delegate exists.
+`repeater<T>::count` stays zero until both the model and delegate are
+configured. Use `item_at(index)` to check whether a delegate exists.
 ComboBox, Menu, Container and ListView also expose a read-only `count`
 property. For example, `button->enabled = BIND((combo->count, n), n > 0);`
 enables a button whenever the combo box has options.
@@ -704,15 +761,47 @@ placing it under Flickable does not establish that attachment.
 `list_model<T>` exposes typed rows and insert/remove/change/reset notifications;
 `vector_model<T>` supplies vector-backed storage. Repeater's `count` stays
 zero until a delegate is configured, then follows the model's row count.
-`item_at()` returns null until the corresponding item exists.
+`item_at(index)` returns an `item_ptr` that becomes null when its delegate
+is destroyed. An invalid index or a row without a delegate returns an empty
+handle.
 Delegate setup may insert, remove
 or reset model rows. Direct mutations in setup update role/index/count bindings
 before returning, and setup for newly inserted rows may run reentrantly. Active
 rows are not constructed twice. Edits from role/binding notifications generated
 by model updates are visible synchronously as well. Later nested writes take
 precedence over an outer range notification. Incremental changes preserve
-unaffected delegates. Assigning another model disconnects the old one. Models are
-passed by reference and must remain alive while used.
+unaffected delegates. Assigning another model disconnects the old one.
+
+#### Model lifetime
+
+`list_view<T>` and `repeater<T>` accept a `tracking_ptr<list_model<T>>`.
+For a local variable or member, wrap the concrete model in `trackable`.
+For a movable owner, use `make_ptr`. Both owners convert to the tracking
+pointer automatically. Existing code that passes a bare model by reference
+must wrap the model and use `->` to access its rows.
+
+```cpp
+auto view = make_ptr<list_view<int>>();
+{
+    trackable<vector_model<int>> rows{{10, 20, 30}};
+    view->set_model(rows);
+    rows->append(42);
+    assert(*view->count == 4);
+}
+assert(*view->count == 0);
+
+auto rows = make_ptr<vector_model<int>>();
+view->set_model(rows);
+view->set_model(nullptr);
+```
+
+The view borrows the model. Destroying the owner or calling
+`set_model(nullptr)` clears the count and removes the delegates.
+ListView clears `current_item`, sets `current_index` to -1 and retires
+the old delegates until the next polish. A delegate callback already
+in progress can finish before ListView applies the reset.
+
+#### ListView
 
 ListView recycles fixed-cell delegates in either orientation. It is not a
 variable-height or sectioned view.

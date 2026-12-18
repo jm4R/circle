@@ -15,32 +15,51 @@
 
 using namespace circle;
 
+TEST_CASE("MenuItem detaches and can restore its default arrow")
+{
+    auto row = make_ptr<menu_item>();
+    auto original = *row->arrow;
+    auto custom = make_ptr<item>();
+    row->arrow = item::tracking_from(custom.get());
+    REQUIRE(original);
+    CHECK_FALSE(original->parent());
+    CHECK(custom->parent() == row.get());
+
+    row->arrow = original;
+    CHECK_FALSE(custom->parent());
+    CHECK(original->parent() == row.get());
+    row->arrow = item::tracking_from(custom.get());
+    row.reset();
+    CHECK_FALSE(original);
+    CHECK_FALSE(custom->parent());
+}
+
 TEST_CASE("menu lays out items and follows their widest implicit size")
 {
-    menu value;
-    value.count.value_changed() += [&] {
-        auto row = value.item_at(*value.count - 1);
+    trackable<menu> value;
+    value->count.value_changed() += [&] {
+        auto row = value->item_at(*value->count - 1);
         REQUIRE(row);
-        REQUIRE(row->menu.get().get() == &value);
+        REQUIRE(row->menu.get().get() == value.get());
     };
-    auto first = value.add_item("Open");
-    auto second = value.add_item("A much longer command");
+    auto first = value->add_item("Open");
+    auto second = value->add_item("A much longer command");
 
-    REQUIRE(value.count == 2);
-    REQUIRE(value.item_at(0) == first);
-    REQUIRE(value.item_at(1) == second);
-    REQUIRE(value.item_at(2) == nullptr);
+    REQUIRE(value->count == 2);
+    REQUIRE(value->item_at(0) == first);
+    REQUIRE(value->item_at(1) == second);
+    REQUIRE(value->item_at(2) == nullptr);
     REQUIRE(second->y == light_theme().popup_item_height);
-    REQUIRE(value.height == light_theme().popup_item_height * 2);
-    REQUIRE(value.width >= second->implicit_width);
+    REQUIRE(value->height == light_theme().popup_item_height * 2);
+    REQUIRE(value->width >= second->implicit_width);
 }
 
 TEST_CASE("menu rows keep their implicit heights")
 {
     runtime host_runtime;
-    menu value;
-    auto first = value.add_item("Open\nrecent file");
-    auto second = value.add_item("Save");
+    trackable<menu> value;
+    auto first = value->add_item("Open\nrecent file");
+    auto second = value->add_item("Save");
     const auto one_line = light_theme().popup_item_height;
 
     // Qt: the menu's ListView stacks items at their implicit heights.
@@ -48,42 +67,42 @@ TEST_CASE("menu rows keep their implicit heights")
     REQUIRE(*first->height == Approx(*first->implicit_height));
     REQUIRE(*second->y == Approx(*first->implicit_height));
     REQUIRE(*second->height == Approx(one_line));
-    REQUIRE(*value.implicit_height ==
+    REQUIRE(*value->implicit_height ==
             Approx(*first->implicit_height + one_line));
 
     first->text = "Open";
     REQUIRE(*first->height == Approx(one_line));
     REQUIRE(*second->y == Approx(one_line));
-    REQUIRE(*value.implicit_height == Approx(one_line * 2));
+    REQUIRE(*value->implicit_height == Approx(one_line * 2));
 }
 
 TEST_CASE("menu item publishes activation and closes its menu")
 {
-    menu value;
-    value.add_item("Open");
-    auto save = value.add_item("Save");
+    trackable<menu> value;
+    value->add_item("Open");
+    auto save = value->add_item("Save");
     int triggers = 0;
     save->triggered += [&] { ++triggers; };
 
-    value.open();
+    value->open();
     save->clicked();
 
     REQUIRE(triggers == 1);
-    REQUIRE_FALSE(value.opened);
+    REQUIRE_FALSE(value->opened);
 }
 
 TEST_CASE("menu keyboard navigation skips disabled entries")
 {
-    menu value;
-    auto first = value.add_item("First");
-    auto disabled = value.add_item("Disabled");
-    auto third = value.add_item("Third");
+    trackable<menu> value;
+    auto first = value->add_item("First");
+    auto disabled = value->add_item("Disabled");
+    auto third = value->add_item("Third");
     disabled->enabled = false;
-    value.open();
+    value->open();
     const auto press = [&](key_code key) {
         key_event ev{key, SDL_SCANCODE_UNKNOWN, key_modifiers::none, false,
                      false};
-        value.key_pressed(ev);
+        value->key_pressed(ev);
         return ev.accepted;
     };
 
@@ -96,17 +115,17 @@ TEST_CASE("menu keyboard navigation skips disabled entries")
 
 TEST_CASE("menu opens without a current item and arrows stop at the ends")
 {
-    menu value;
-    auto first = value.add_item("First");
-    auto second = value.add_item("Second");
-    value.open();
+    trackable<menu> value;
+    auto first = value->add_item("First");
+    auto second = value->add_item("Second");
+    value->open();
     REQUIRE_FALSE(first->focus);
     REQUIRE_FALSE(second->focus);
 
     const auto press = [&](key_code key) {
         key_event ev{key, SDL_SCANCODE_UNKNOWN, key_modifiers::none, false,
                      false};
-        value.key_pressed(ev);
+        value->key_pressed(ev);
     };
     press(key_code::up);
     REQUIRE_FALSE(first->focus);
@@ -121,81 +140,81 @@ TEST_CASE("menu opens without a current item and arrows stop at the ends")
     REQUIRE(first->focus);
     REQUIRE_FALSE(second->focus);
 
-    value.close();
-    value.open();
+    value->close();
+    value->open();
     REQUIRE_FALSE(first->focus);
 }
 
 TEST_CASE("menu keeps a current index binding while it navigates")
 {
-    menu value;
-    value.add_item("First");
-    value.add_item("Second");
-    value.add_item("Third");
+    trackable<menu> value;
+    value->add_item("First");
+    value->add_item("Second");
+    value->add_item("Third");
     property<int> source{-1};
-    value.current_index = BIND_EQ(source);
-    value.open();
+    value->current_index = BIND_EQ(source);
+    value->open();
     const auto press = [&](key_code key) {
         key_event ev{key, SDL_SCANCODE_UNKNOWN, key_modifiers::none, false,
                      false};
-        value.key_pressed(ev);
+        value->key_pressed(ev);
     };
 
     press(key_code::down);
     press(key_code::down);
-    REQUIRE(value.current_index == 1);
+    REQUIRE(value->current_index == 1);
     source = 2;
-    REQUIRE(value.current_index == 2);
+    REQUIRE(value->current_index == 2);
 }
 
 TEST_CASE("cascading menu resets its current index when it closes")
 {
-    menu value;
-    value.add_item("First");
-    value.add_item("Second");
+    trackable<menu> value;
+    value->add_item("First");
+    value->add_item("Second");
     const bool cascading = GENERATE(true, false);
-    value.cascade = cascading;
-    value.open();
+    value->cascade = cascading;
+    value->open();
     key_event down{key_code::down, SDL_SCANCODE_UNKNOWN, key_modifiers::none,
                    false, false};
-    value.key_pressed(down);
-    REQUIRE(value.current_index == 0);
+    value->key_pressed(down);
+    REQUIRE(value->current_index == 0);
 
     // QQuickMenu::itemChange clears it only for a cascading menu.
-    value.close();
-    REQUIRE(value.current_index == (cascading ? -1 : 0));
+    value->close();
+    REQUIRE(value->current_index == (cascading ? -1 : 0));
 }
 
 TEST_CASE("tool tip can show immediately without taking mouse input")
 {
-    tool_tip tip;
-    REQUIRE(tip.delay == 0);
-    REQUIRE(tip.timeout == -1);
-    tip.delay = 0;
-    tip.show_at("Helpful text", 10, 20);
+    trackable<tool_tip> tip;
+    REQUIRE(tip->delay == 0);
+    REQUIRE(tip->timeout == -1);
+    tip->delay = 0;
+    tip->show_at("Helpful text", 10, 20);
 
-    REQUIRE(tip.opened);
-    REQUIRE(tip.visible);
-    REQUIRE_FALSE(tip.is_mouse_target());
-    REQUIRE(tip.width > 32);
+    REQUIRE(tip->opened);
+    REQUIRE(tip->visible);
+    REQUIRE_FALSE(tip->is_mouse_target());
+    REQUIRE(tip->width > 32);
 
-    tip.hide();
-    REQUIRE_FALSE(tip.opened);
+    tip->hide();
+    REQUIRE_FALSE(tip->opened);
 }
 
 TEST_CASE("tool tip show uses QML timeout semantics")
 {
-    tool_tip tip;
-    tip.x = 12;
-    tip.y = 34;
+    trackable<tool_tip> tip;
+    tip->x = 12;
+    tip->y = 34;
 
-    tip.show("Immediate", 250);
+    tip->show("Immediate", 250);
 
-    REQUIRE(tip.text == "Immediate");
-    REQUIRE(tip.timeout == 250);
-    REQUIRE(tip.opened);
-    REQUIRE(tip.x == Approx(12.0f));
-    REQUIRE(tip.y == Approx(34.0f));
+    REQUIRE(tip->text == "Immediate");
+    REQUIRE(tip->timeout == 250);
+    REQUIRE(tip->opened);
+    REQUIRE(tip->x == Approx(12.0f));
+    REQUIRE(tip->y == Approx(34.0f));
 }
 
 TEST_CASE("Menu item right-aligns its shortcut and reserves room for it")
@@ -311,43 +330,43 @@ TEST_CASE("MenuItem paints a font independent check indicator")
 TEST_CASE("menu stores submenus at item indices and observes their lifetime",
           "[submenu]")
 {
-    menu root;
-    property<int> count = BIND_EQ(root.count);
-    auto leading = root.add_item("Before");
+    trackable<menu> root;
+    property<int> count = BIND_EQ(root->count);
+    auto leading = root->add_item("Before");
     auto sort = make_ptr<menu>();
     sort->title = "Sort by";
-    root.add_menu(sort);
+    root->add_menu(sort);
     auto recent = make_ptr<menu>();
     recent->title = "Recent";
-    root.insert_menu(0, recent);
+    root->insert_menu(0, recent);
 
     REQUIRE(*count == 3);
-    REQUIRE(root.item_at(1) == leading);
-    REQUIRE(leading->menu.get().get() == &root);
+    REQUIRE(root->item_at(1) == leading);
+    REQUIRE(leading->menu.get().get() == root.get());
     REQUIRE_FALSE(leading->sub_menu.get());
     REQUIRE_FALSE((*leading->arrow)->visible);
-    REQUIRE_FALSE(root.menu_at(1));
-    REQUIRE(root.menu_at(2) == sort);
-    auto row = root.item_at(2);
+    REQUIRE_FALSE(root->menu_at(1));
+    REQUIRE(root->menu_at(2) == sort);
+    auto row = root->item_at(2);
     REQUIRE(*row->sub_menu == sort);
     REQUIRE((*row->arrow)->visible);
     REQUIRE(row->text == "Sort by");
     sort->title = "Sort";
     REQUIRE(row->text == "Sort");
 
-    REQUIRE_FALSE(root.take_menu(1));
-    REQUIRE(root.take_menu(2) == sort);
+    REQUIRE_FALSE(root->take_menu(1));
+    REQUIRE(root->take_menu(2) == sort);
     REQUIRE_FALSE(row);
     REQUIRE(*count == 2);
     REQUIRE(sort->title == "Sort");
-    root.add_menu(sort);
-    root.remove_menu(*sort);
+    root->add_menu(sort);
+    root->remove_menu(*sort);
     REQUIRE(*count == 2);
     REQUIRE(sort);
 
     recent.reset();
     REQUIRE(*count == 1);
-    REQUIRE(root.item_at(0) == leading);
+    REQUIRE(root->item_at(0) == leading);
 }
 
 TEST_CASE("Cascading submenus receive keyboard input and restore menu focus",

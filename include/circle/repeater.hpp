@@ -24,21 +24,28 @@ public:
 
     void set_target(item_ptr target) { target_ = std::move(target); }
 
-    void set_model(list_model<T>& model)
+    void set_model(tracking_ptr<list_model<T>> model)
     {
         model_connections_.clear();
-        model_ = &model;
-        model_connections_.emplace_back(model.rows_inserted.connect(
+        model_ = std::move(model);
+        if (!model_)
+        {
+            request_reset();
+            return;
+        }
+        model_connections_.emplace_back(
+            model_.before_destroyed().connect([this] { set_model(nullptr); }));
+        model_connections_.emplace_back(model_->rows_inserted.connect(
             [this](int first, int size) { on_inserted(first, size); }));
         model_connections_.emplace_back(
-            model.rows_removed.connect([this](int first, int size) {
+            model_->rows_removed.connect([this](int first, int size) {
                 if (factory_)
                 {
                     enqueue({change_kind::remove, first, size, {}});
                 }
             }));
         model_connections_.emplace_back(
-            model.data_changed.connect([this](int first, int last) {
+            model_->data_changed.connect([this](int first, int last) {
                 if (factory_)
                 {
                     enqueue({change_kind::update, first, 0,
@@ -46,7 +53,7 @@ public:
                 }
             }));
         model_connections_.emplace_back(
-            model.model_reset.connect([this] { request_reset(); }));
+            model_->model_reset.connect([this] { request_reset(); }));
         request_reset();
     }
 
@@ -66,11 +73,11 @@ public:
         }
     }
 
-    item* item_at(int index)
+    item_ptr item_at(int index) const
     {
         if (index >= 0 && index < static_cast<int>(entries_.size()))
         {
-            return entries_[index]->instance.get();
+            return entries_[index]->instance;
         }
         return nullptr;
     }
@@ -123,7 +130,7 @@ private:
         {
             return;
         }
-        auto values = snapshot(0, model_->size());
+        auto values = model_ ? snapshot(0, model_->size()) : std::vector<T>{};
         ++revision_;
         pending_.clear();
         enqueue({change_kind::reset, 0, 0, std::move(values)});
@@ -408,7 +415,7 @@ private:
     }
 
     item_ptr target_{};
-    list_model<T>* model_{};
+    tracking_ptr<list_model<T>> model_;
     std::shared_ptr<delegate_factory> factory_;
     std::vector<std::shared_ptr<entry>> entries_;
     std::deque<change> pending_;
@@ -437,14 +444,14 @@ struct repeat_builder
     }
 };
 
-template <typename ItemType, typename T>
-repeat_builder<ItemType, T> make_repeat_builder(item& parent,
-                                                list_model<T>& model)
+template <typename ItemType, typename Model>
+auto make_repeat_builder(item& parent, const Model& model)
 {
+    using T = typename Model::value_type::value_type;
     auto rep = parent.template add<repeater<T>>();
     rep->set_target(parent.tracking_from(&parent));
     rep->set_model(model);
-    return {rep};
+    return repeat_builder<ItemType, T>{rep};
 }
 
 } // namespace detail

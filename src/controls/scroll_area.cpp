@@ -9,9 +9,9 @@ scroll_area::scroll_area()
 {
     clip = true;
 
-    flickable_ = item::add<flickable>();
-    v_bar_ = item::add<scroll_bar>();
-    h_bar_ = item::add<scroll_bar>();
+    flickable_ = item::add_internal<flickable>();
+    v_bar_ = item::add_internal<scroll_bar>();
+    h_bar_ = item::add_internal<scroll_bar>();
 
     // Like the Flickable of a ScrollView, the view is the available size,
     // never negative.

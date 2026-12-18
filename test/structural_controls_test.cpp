@@ -7,34 +7,34 @@ using namespace circle;
 
 TEST_CASE("separator follows orientation and thickness")
 {
-    separator value;
-    value.thickness = 3;
-    REQUIRE(value.orientation == separator::horizontal);
-    REQUIRE(value.implicit_height == 3.0f);
-    REQUIRE_FALSE(value.is_mouse_target());
+    trackable<separator> value;
+    value->thickness = 3;
+    REQUIRE(value->orientation == separator::horizontal);
+    REQUIRE(value->implicit_height == 3.0f);
+    REQUIRE_FALSE(value->is_mouse_target());
 
-    value.orientation = separator::vertical;
-    REQUIRE(value.implicit_width == 3.0f);
-    REQUIRE(value.implicit_height == 1.0f);
+    value->orientation = separator::vertical;
+    REQUIRE(value->implicit_width == 3.0f);
+    REQUIRE(value->implicit_height == 1.0f);
 }
 
 TEST_CASE("group box exposes a laid out content item")
 {
-    group_box value;
-    value.width = 300;
-    value.height = 180;
-    value.title = "Preferences";
+    trackable<group_box> value;
+    value->width = 300;
+    value->height = 180;
+    value->title = "Preferences";
 
-    REQUIRE(value.content_item());
-    REQUIRE(value.content_item()->x > 0);
-    REQUIRE(value.content_item()->y > 0);
-    REQUIRE(value.content_item()->width < value.width);
-    REQUIRE(value.content_item()->height < value.height);
-    REQUIRE_FALSE(value.is_mouse_target());
+    REQUIRE(value->content_item());
+    REQUIRE(value->content_item()->x > 0);
+    REQUIRE(value->content_item()->y > 0);
+    REQUIRE(value->content_item()->width < value->width);
+    REQUIRE(value->content_item()->height < value->height);
+    REQUIRE_FALSE(value->is_mouse_target());
 
     auto child = make_ptr<item>();
-    value.content_item()->add(child);
-    REQUIRE(child->parent() == value.content_item().get());
+    value->content_item()->add(child);
+    REQUIRE(child->parent() == value->content_item().get());
 }
 #include <circle/controls/tool_tip.hpp>
 #include <circle/runtime.hpp>
@@ -123,43 +123,43 @@ TEST_CASE("Attached ToolTip is centered above its owner and flips below")
 
 TEST_CASE("group box takes its implicit size from a single content child")
 {
-    group_box value;
-    value.title = "Box";
+    trackable<group_box> value;
+    value->title = "Box";
     const auto padding = light_theme().horizontal_padding;
-    auto content = item::tracking_from(value.content_item().get())->add<item>();
+    auto content = value->content_item()->add<item>();
     content->implicit_width = 300;
     content->implicit_height = 200;
-    REQUIRE(*value.implicit_width == Approx(300 + 2 * padding));
-    REQUIRE(*value.implicit_height > 200 + padding);
+    REQUIRE(*value->implicit_width == Approx(300 + 2 * padding));
+    REQUIRE(*value->implicit_height > 200 + padding);
 }
 
 TEST_CASE("group box width follows narrow content and title without a floor")
 {
-    group_box value;
+    trackable<group_box> value;
     const auto padding = light_theme().horizontal_padding;
-    auto content = item::tracking_from(value.content_item().get())->add<item>();
+    auto content = value->content_item()->add<item>();
     content->implicit_width = 10;
-    REQUIRE(*value.implicit_width == Approx(10 + 2 * padding));
+    REQUIRE(*value->implicit_width == Approx(10 + 2 * padding));
 
-    value.title = "Box";
-    REQUIRE(*value.implicit_width > 10 + 2 * padding);
-    REQUIRE(*value.implicit_width < 80);
+    value->title = "Box";
+    REQUIRE(*value->implicit_width > 10 + 2 * padding);
+    REQUIRE(*value->implicit_width < 80);
 }
 
 TEST_CASE("group box height follows short content without a fixed floor")
 {
-    group_box value;
-    value.title = "Box";
+    trackable<group_box> value;
+    value->title = "Box";
     const auto palette = light_theme();
     const auto title_height =
         palette.small_control_height + palette.item_spacing / 2;
-    auto content = item::tracking_from(value.content_item().get())->add<item>();
+    auto content = value->content_item()->add<item>();
     content->implicit_height = 30;
-    REQUIRE(*value.implicit_height ==
+    REQUIRE(*value->implicit_height ==
             Approx(title_height + 30 + palette.horizontal_padding));
 
-    value.title = "";
-    REQUIRE(*value.implicit_height ==
+    value->title = "";
+    REQUIRE(*value->implicit_height ==
             Approx(30 + 2 * palette.horizontal_padding));
 }
 
@@ -171,8 +171,7 @@ TEST_CASE("group box content starts below a title taller than the theme "
     auto palette = light_theme();
     auto value = view.content_item()->add<group_box>();
     value->title = "Box";
-    auto content =
-        item::tracking_from(value->content_item().get())->add<item>();
+    auto content = value->content_item()->add<item>();
     content->implicit_height = 30;
     const auto one_line = *value->implicit_height;
     REQUIRE(*value->content_item()->y ==

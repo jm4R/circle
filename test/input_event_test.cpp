@@ -878,6 +878,36 @@ TEST_CASE("Text input sessions carry effective input method hints",
     REQUIRE(view.starts == 5);
 }
 
+TEST_CASE("An open context menu is destroyed with its text field",
+          "[input][menu][ptr-lifetime]")
+{
+    runtime host_runtime;
+    input_service_scene view{300, 200};
+    auto field = make_ptr<text_field>();
+    view.content_item()->add(field);
+    field->width = 200;
+    pointer_event press;
+    press.type = pointer_event_type::press;
+    press.position = {20, *field->height / 2};
+    press.button = mouse_button::right;
+    press.buttons = mouse_buttons::right;
+    view.send_pointer_event(press);
+
+    item_ptr context;
+    for (const auto& child : view.overlay()->children())
+    {
+        if (auto* candidate = dynamic_cast<menu*>(child.get());
+            candidate && candidate->opened)
+        {
+            context = child;
+            break;
+        }
+    }
+    REQUIRE(context);
+    field.reset();
+    CHECK_FALSE(context);
+}
+
 TEST_CASE("Text field context menu copies, pastes and keeps the selection",
           "[input][menu]")
 {

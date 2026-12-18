@@ -52,34 +52,34 @@ void check(bool condition, const char* failure)
 void check_loader_geometry()
 {
     property<unit> natural_width{160}, content_width{190};
-    loader value;
-    value.set_component<rectangle>([&](rectangle& child) {
+    trackable<loader> value;
+    value->set_component<rectangle>([&](rectangle& child) {
         child.implicit_width = BIND_EQ(natural_width);
         child.implicit_height = 70;
         child.width = BIND_EQ(content_width);
         child.height = 90;
     });
-    check(*value.width == 190 && *value.implicit_width == 190,
+    check(*value->width == 190 && *value->implicit_width == 190,
           "an unsized Loader lost the child's explicit width");
     natural_width = 210;
-    check(*value.width == 190 && *value.implicit_width == 190,
+    check(*value->width == 190 && *value->implicit_width == 190,
           "child implicit width replaced its explicit width");
     content_width = 230;
-    check(*value.width == 230 && *(*value.item)->width == 230,
+    check(*value->width == 230 && *(*value->item)->width == 230,
           "Loader removed the child's width binding");
-    value.width = 230;
-    value.ensure_polished();
-    check(*value.implicit_width == 210,
+    value->width = 230;
+    value->ensure_polished();
+    check(*value->implicit_width == 210,
           "same-value Loader width was not treated as explicit");
     content_width = 240;
-    check(*value.width == 230 && *(*value.item)->width == 240,
+    check(*value->width == 230 && *(*value->item)->width == 240,
           "same-value Loader width prematurely removed the child binding");
-    value.height = 120;
-    check(*(*value.item)->width == 230 && *(*value.item)->height == 120 &&
-              *value.implicit_width == 210 && *value.implicit_height == 70,
+    value->height = 120;
+    check(*(*value->item)->width == 230 && *(*value->item)->height == 120 &&
+              *value->implicit_width == 210 && *value->implicit_height == 70,
           "explicit Loader axes did not control child geometry independently");
     content_width = 250;
-    check(*(*value.item)->width == 230,
+    check(*(*value->item)->width == 230,
           "Loader geometry failed to replace the child's width binding");
 }
 
@@ -227,7 +227,7 @@ void check_repeater_model_callbacks()
     };
     for (int mode = 0; mode < 4; ++mode)
     {
-        vector_model<int> model{{10, 20, 30}};
+        trackable<vector_model<int>> model{{10, 20, 30}};
         auto target = make_ptr<row>();
         target->spacing = 8;
         auto head = target->add<rectangle>();
@@ -252,19 +252,19 @@ void check_repeater_model_callbacks()
                     fired = true;
                     if (mode == 0)
                     {
-                        model.append(99);
+                        model->append(99);
                     }
                     else if (mode == 1)
                     {
-                        model.insert(0, 99);
+                        model->insert(0, 99);
                     }
                     else if (mode == 2)
                     {
-                        model.remove(1);
+                        model->remove(1);
                     }
                     else
                     {
-                        model.reset({70, 80});
+                        model->reset({70, 80});
                     }
                 }
             });
@@ -282,7 +282,7 @@ void check_repeater_model_callbacks()
               "Repeater created obsolete delegates during a model callback");
         for (int i = 0; i < static_cast<int>(expected.size()); ++i)
         {
-            auto* child = static_cast<tile*>(rep->item_at(i));
+            auto child = static_pointer_cast<tile>(rep->item_at(i));
             check(child && *child->index == i && *child->value == expected[i] &&
                       *child->x == 72 + 78 * i,
                   "Repeater model mutation broke index, data or sibling order");
@@ -290,7 +290,7 @@ void check_repeater_model_callbacks()
         check(*target->implicit_width == 136 + 78 * expected.size(),
               "Repeater callback left incorrect row geometry");
     }
-    vector_model<bool> bits{{true, false}};
+    trackable<vector_model<bool>> bits{{true, false}};
     auto target = make_ptr<item>();
     auto rep = target->add<repeater<bool>>();
     rep->set_target(target);
@@ -303,10 +303,10 @@ void check_repeater_model_callbacks()
         [](item& child, property<int>&, property<bool>& data) {
             child.width = BIND((data, value), value ? 20.f : 10.f);
         });
-    check(*rep->count == bits.size() && rep->item_at(0),
+    check(*rep->count == bits->size() && rep->item_at(0),
           "Repeater did not populate the model after delegate setup");
-    bits.set(0, false);
-    bits.append(true);
+    bits->set(0, false);
+    bits->append(true);
     check(*rep->count == 3 && *rep->item_at(0)->width == 10 &&
               *rep->item_at(2)->width == 20,
           "Repeater failed to snapshot boolean model values");
@@ -320,7 +320,7 @@ void check_repeater_live_roles()
     };
     for (int mode = 0; mode < 4; ++mode)
     {
-        vector_model<int> model{{10, 20, 30}};
+        trackable<vector_model<int>> model{{10, 20, 30}};
         auto target = make_ptr<item>();
         auto rep = target->add<repeater<int>>();
         rep->set_target(target);
@@ -339,20 +339,21 @@ void check_repeater_live_roles()
                 fired = true;
                 if (mode < 2)
                 {
-                    model.set(0, 77);
+                    model->set(0, 77);
                 }
                 else if (mode == 2)
                 {
-                    model.insert(0, 99);
-                    model.set(1, 77);
+                    model->insert(0, 99);
+                    model->set(1, 77);
                 }
                 else
                 {
-                    model.remove(0);
-                    model.set(1, 77);
+                    model->remove(0);
+                    model->set(1, 77);
                 }
-                auto* selected =
-                    mode == 1 ? static_cast<tile*>(rep->item_at(0)) : &child;
+                auto selected = mode == 1
+                                    ? static_pointer_cast<tile>(rep->item_at(0))
+                                    : item::tracking_from(&child);
                 value = *selected->value;
                 index = *selected->index;
                 binding = *selected->doubled;
@@ -362,19 +363,20 @@ void check_repeater_live_roles()
         });
         rep->set_model(model);
         check(value == 77 && index == (mode >= 2 ? 1 : 0) && binding == 154 &&
-                  count == model.size() &&
+                  count == model->size() &&
                   created_during == (mode == 0   ? 1
                                      : mode == 3 ? 3
                                                  : 2),
               "Repeater returned stale role, index, binding or count during "
               "setup");
-        check(*rep->count == model.size() && created == (mode == 2 ? 4 : 3),
+        check(*rep->count == model->size() && created == (mode == 2 ? 4 : 3),
               "Repeater reentrant edits changed delegate creation counts");
-        for (int i = 0; i < model.size(); ++i)
+        for (int i = 0; i < model->size(); ++i)
         {
-            auto* child = static_cast<tile*>(rep->item_at(i));
-            check(child && *child->index == i && *child->value == model.at(i) &&
-                      *child->doubled == model.at(i) * 2,
+            auto child = static_pointer_cast<tile>(rep->item_at(i));
+            check(child && *child->index == i &&
+                      *child->value == model->at(i) &&
+                      *child->doubled == model->at(i) * 2,
                   "Repeater live edits left incorrect final role bindings");
         }
     }
@@ -388,7 +390,7 @@ void check_repeater_nested_notifications()
     };
     for (int mode = 0; mode < 4; ++mode)
     {
-        vector_model<int> model{{10, 20, 30}};
+        trackable<vector_model<int>> model{{10, 20, 30}};
         auto target = make_ptr<item>();
         auto rep = target->add<repeater<int>>();
         rep->set_target(target);
@@ -405,20 +407,20 @@ void check_repeater_nested_notifications()
             int selected = 1;
             if (mode < 2)
             {
-                model.set(1, 77);
+                model->set(1, 77);
             }
             else if (mode == 2)
             {
-                model.insert(0, 99);
-                model.set(3, 77);
+                model->insert(0, 99);
+                model->set(3, 77);
                 selected = 3;
             }
             else
             {
-                model.remove(0);
-                model.set(1, 77);
+                model->remove(0);
+                model->set(1, 77);
             }
-            auto* child = static_cast<tile*>(rep->item_at(selected));
+            auto child = static_pointer_cast<tile>(rep->item_at(selected));
             value = child ? *child->value : -1;
             index = child ? *child->index : -1;
             binding = child ? *child->doubled : -1;
@@ -448,19 +450,20 @@ void check_repeater_nested_notifications()
             });
         rep->set_model(model);
         armed = true;
-        model.set(mode == 3 ? 1 : 0, 33);
+        model->set(mode == 3 ? 1 : 0, 33);
         check(value == 77 && binding == 154 && index == (mode == 2 ? 3 : 1) &&
-                  count == model.size() && born == (mode == 2 ? 4 : 3) &&
+                  count == model->size() && born == (mode == 2 ? 4 : 3) &&
                   caller_index == (mode == 2 ? 1 : 0),
               "Repeater returned stale values from a nested binding "
               "notification");
-        check(*rep->count == model.size(),
+        check(*rep->count == model->size(),
               "nested notification changed the Repeater row count");
-        for (int i = 0; i < model.size(); ++i)
+        for (int i = 0; i < model->size(); ++i)
         {
-            auto* child = static_cast<tile*>(rep->item_at(i));
-            check(child && *child->index == i && *child->value == model.at(i) &&
-                      *child->doubled == model.at(i) * 2,
+            auto child = static_pointer_cast<tile>(rep->item_at(i));
+            check(child && *child->index == i &&
+                      *child->value == model->at(i) &&
+                      *child->doubled == model->at(i) * 2,
                   "nested notification left stale final role bindings");
         }
     }
@@ -478,7 +481,7 @@ void check_repeater_nested_notifications()
     };
     for (int mode = 0; mode < 3; ++mode)
     {
-        range_model model;
+        trackable<range_model> model;
         auto target = make_ptr<item>();
         auto rep = target->add<repeater<int>>();
         rep->set_target(target);
@@ -498,28 +501,29 @@ void check_repeater_nested_notifications()
                 if (*weak->index == 0 && value == 33 && !fired)
                 {
                     fired = true;
-                    model.set(1, mode == 1 ? 20 : 77);
-                    observed = *static_cast<tile*>(rep->item_at(1))->value;
+                    model->set(1, mode == 1 ? 20 : 77);
+                    observed =
+                        *static_pointer_cast<tile>(rep->item_at(1))->value;
                 }
                 if (mode == 2 && *weak->index == 1 && value == 77 && !chained)
                 {
                     chained = true;
-                    model.set(2, 88);
-                    chain = *static_cast<tile*>(rep->item_at(2))->value;
+                    model->set(2, 88);
+                    chain = *static_pointer_cast<tile>(rep->item_at(2))->value;
                 }
             };
         });
         rep->set_model(model);
         armed = true;
-        model.update_all();
+        model->update_all();
         check(observed == (mode == 1 ? 20 : 77) &&
                   chain == (mode == 2 ? 88 : -1),
               "range notification did not expose a newer nested write");
         for (int i = 0; i < 3; ++i)
         {
-            auto* child = static_cast<tile*>(rep->item_at(i));
-            check(child && *child->value == model.at(i) &&
-                      *child->doubled == model.at(i) * 2,
+            auto child = static_pointer_cast<tile>(rep->item_at(i));
+            check(child && *child->value == model->at(i) &&
+                      *child->doubled == model->at(i) * 2,
                   "older range overwrote a newer nested role assignment");
         }
     }

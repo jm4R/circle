@@ -44,9 +44,9 @@ TEST_CASE("glow preserves source and follows arbitrary source alpha")
     disc->radius = 10;
     disc->color = red;
 
-    item root;
-    root.width = root.height = 100;
-    auto effect = root.add<glow>();
+    trackable<item> root;
+    root->width = root->height = 100;
+    auto effect = root->add<glow>();
     effect->x = effect->y = 30;
     effect->width = effect->height = 40;
     effect->source = source;
@@ -54,7 +54,7 @@ TEST_CASE("glow preserves source and follows arbitrary source alpha")
     effect->spread = .5f;
     effect->color = green;
 
-    auto result = render(root);
+    auto result = render(*root);
     REQUIRE(pixel(result, 50, 50) == SK_ColorRED);
     const auto outside = pixel(result, 50, 35);
     REQUIRE(SkColorGetA(outside) > 0);
@@ -62,11 +62,11 @@ TEST_CASE("glow preserves source and follows arbitrary source alpha")
     REQUIRE(SkColorGetA(pixel(result, 31, 31)) == 0);
 
     effect->spread = 1;
-    result = render(root);
+    result = render(*root);
     REQUIRE(SkColorGetA(pixel(result, 50, 35)) >= SkColorGetA(outside));
 
     disc->visible = false;
-    REQUIRE(SkColorGetA(pixel(render(root), 50, 50)) == 0);
+    REQUIRE(SkColorGetA(pixel(render(*root), 50, 50)) == 0);
 }
 
 TEST_CASE("glow supports source lifetime cycles and transparent border")
@@ -74,33 +74,33 @@ TEST_CASE("glow supports source lifetime cycles and transparent border")
     auto source = make_ptr<rectangle>();
     source->width = source->height = 20;
     source->color = white;
-    glow effect;
-    effect.width = effect.height = 20;
-    effect.source = source;
-    effect.transparent_border = false;
-    REQUIRE(SkColorGetA(pixel(render(effect), 10, 10)) == 255);
-    REQUIRE(SkColorGetA(pixel(render(effect), 25, 10)) == 0);
+    trackable<glow> effect;
+    effect->width = effect->height = 20;
+    effect->source = source;
+    effect->transparent_border = false;
+    REQUIRE(SkColorGetA(pixel(render(*effect), 10, 10)) == 255);
+    REQUIRE(SkColorGetA(pixel(render(*effect), 25, 10)) == 0);
 
     source = nullptr;
-    REQUIRE(SkColorGetA(pixel(render(effect), 10, 10)) == 0);
-    effect.source = item::tracking_from(&effect);
-    REQUIRE(SkColorGetA(pixel(render(effect), 10, 10)) == 0);
+    REQUIRE(SkColorGetA(pixel(render(*effect), 10, 10)) == 0);
+    effect->source = effect;
+    REQUIRE(SkColorGetA(pixel(render(*effect), 10, 10)) == 0);
 }
 
 TEST_CASE("rectangular glow mirrors Qt defaults and corner binding")
 {
-    rectangular_glow effect;
-    REQUIRE(effect.color == white);
-    REQUIRE(effect.glow_radius == 0);
-    REQUIRE(effect.spread == 0);
-    REQUIRE(effect.corner_radius == 0);
-    REQUIRE(effect.cached == false);
+    trackable<rectangular_glow> effect;
+    REQUIRE(effect->color == white);
+    REQUIRE(effect->glow_radius == 0);
+    REQUIRE(effect->spread == 0);
+    REQUIRE(effect->corner_radius == 0);
+    REQUIRE(effect->cached == false);
 
-    effect.glow_radius = 12;
-    REQUIRE(effect.corner_radius == 12);
-    effect.corner_radius = 4;
-    effect.glow_radius = 20;
-    REQUIRE(effect.corner_radius == 4);
+    effect->glow_radius = 12;
+    REQUIRE(effect->corner_radius == 12);
+    effect->corner_radius = 4;
+    effect->glow_radius = 20;
+    REQUIRE(effect->corner_radius == 4);
 }
 
 TEST_CASE("rectangular glow renders outside its item without changing geometry")

@@ -40,114 +40,114 @@ public:
 
 TEST_CASE("combo box selects the first item and publishes current text")
 {
-    combo_box combo;
-    REQUIRE(combo.current_index == -1);
-    REQUIRE(combo.current_text->empty());
+    trackable<combo_box> combo;
+    REQUIRE(combo->current_index == -1);
+    REQUIRE(combo->current_text->empty());
 
-    combo.model = std::vector<std::string>{"One", "Two", "Three"};
-    REQUIRE(combo.count == 3);
-    REQUIRE(combo.text_at(1) == "Two");
-    REQUIRE(combo.text_at(-1).empty());
-    REQUIRE(combo.text_at(3).empty());
-    REQUIRE(combo.current_index == 0);
-    REQUIRE(combo.current_text == "One");
+    combo->model = std::vector<std::string>{"One", "Two", "Three"};
+    REQUIRE(combo->count == 3);
+    REQUIRE(combo->text_at(1) == "Two");
+    REQUIRE(combo->text_at(-1).empty());
+    REQUIRE(combo->text_at(3).empty());
+    REQUIRE(combo->current_index == 0);
+    REQUIRE(combo->current_text == "One");
 
-    combo.current_index = 2;
-    REQUIRE(combo.current_text == "Three");
+    combo->current_index = 2;
+    REQUIRE(combo->current_text == "Three");
 }
 
 TEST_CASE("combo box repairs its index when the model shrinks")
 {
-    combo_box combo;
-    property<int> count = BIND_EQ(combo.count);
-    combo.model = std::vector<std::string>{"One", "Two", "Three"};
-    combo.current_index = 2;
-    combo.model = std::vector<std::string>{"Only"};
+    trackable<combo_box> combo;
+    property<int> count = BIND_EQ(combo->count);
+    combo->model = std::vector<std::string>{"One", "Two", "Three"};
+    combo->current_index = 2;
+    combo->model = std::vector<std::string>{"Only"};
 
     REQUIRE(*count == 1);
-    REQUIRE(combo.current_index == 0);
-    REQUIRE(combo.current_text == "Only");
+    REQUIRE(combo->current_index == 0);
+    REQUIRE(combo->current_text == "Only");
 
-    combo.model = std::vector<std::string>{};
+    combo->model = std::vector<std::string>{};
     REQUIRE(*count == 0);
-    REQUIRE(combo.current_index == -1);
-    REQUIRE(combo.current_text->empty());
-    REQUIRE_FALSE(combo.popup_open);
+    REQUIRE(combo->current_index == -1);
+    REQUIRE(combo->current_text->empty());
+    REQUIRE_FALSE(combo->popup_open);
 }
 
 TEST_CASE("combo box selects the first item when the string model is replaced")
 {
-    combo_box combo;
+    trackable<combo_box> combo;
     property<int> selected{2};
-    combo.model = std::vector<std::string>{"One", "Two", "Three"};
-    combo.current_index = BIND_EQ(selected);
+    combo->model = std::vector<std::string>{"One", "Two", "Three"};
+    combo->current_index = BIND_EQ(selected);
     int activations = 0;
-    combo.activated += [&] { ++activations; };
+    combo->activated += [&] { ++activations; };
 
-    combo.model = std::vector<std::string>{"One", "Two", "Three"};
-    REQUIRE(combo.current_index == 2);
+    combo->model = std::vector<std::string>{"One", "Two", "Three"};
+    REQUIRE(combo->current_index == 2);
 
-    combo.model = std::vector<std::string>{"First", "Second", "Third"};
-    REQUIRE(combo.current_index == 0);
-    REQUIRE(combo.current_text == "First");
+    combo->model = std::vector<std::string>{"First", "Second", "Third"};
+    REQUIRE(combo->current_index == 0);
+    REQUIRE(combo->current_text == "First");
     selected = 1;
-    REQUIRE(combo.current_index == 1);
-    REQUIRE(combo.current_text == "Second");
+    REQUIRE(combo->current_index == 1);
+    REQUIRE(combo->current_text == "Second");
 
-    combo.model = std::vector<std::string>{"First", "Second"};
-    REQUIRE(combo.current_index == 0);
-    REQUIRE(combo.current_text == "First");
+    combo->model = std::vector<std::string>{"First", "Second"};
+    REQUIRE(combo->current_index == 0);
+    REQUIRE(combo->current_text == "First");
     REQUIRE(activations == 0);
 }
 
 TEST_CASE("combo box keeps an assigned index without a current item")
 {
-    combo_box combo;
-    combo.model = std::vector<std::string>{"One", "Two", "Three"};
-    combo.current_index = -1;
-    REQUIRE(combo.current_index == -1);
-    REQUIRE(combo.current_text->empty());
+    trackable<combo_box> combo;
+    combo->model = std::vector<std::string>{"One", "Two", "Three"};
+    combo->current_index = -1;
+    REQUIRE(combo->current_index == -1);
+    REQUIRE(combo->current_text->empty());
 
-    combo.current_index = 5;
-    REQUIRE(combo.current_index == 5);
-    REQUIRE(combo.current_text->empty());
+    combo->current_index = 5;
+    REQUIRE(combo->current_index == 5);
+    REQUIRE(combo->current_text->empty());
 
-    combo.current_index = 1;
-    REQUIRE(combo.current_text == "Two");
-    combo.current_index = -1;
-    combo.model = std::vector<std::string>{"Alpha", "Beta"};
-    REQUIRE(combo.current_index == 0);
-    REQUIRE(combo.current_text == "Alpha");
+    combo->current_index = 1;
+    REQUIRE(combo->current_text == "Two");
+    combo->current_index = -1;
+    combo->model = std::vector<std::string>{"Alpha", "Beta"};
+    REQUIRE(combo->current_index == 0);
+    REQUIRE(combo->current_text == "Alpha");
 }
 
 TEST_CASE("combo box opens by mouse and exposes popup hit target")
 {
-    driven_combo_box combo;
-    combo.width = 160;
-    combo.height = 36;
-    combo.model = std::vector<std::string>{"One", "Two"};
+    trackable<driven_combo_box> combo;
+    combo->width = 160;
+    combo->height = 36;
+    combo->model = std::vector<std::string>{"One", "Two"};
 
-    combo.click(10, 10);
-    REQUIRE(combo.popup_open);
-    REQUIRE(combo.find_mouse_target(10, 44) != nullptr);
-    REQUIRE(combo.find_mouse_target(10, 44) != &combo);
+    combo->click(10, 10);
+    REQUIRE(combo->popup_open);
+    REQUIRE(combo->find_mouse_target(10, 44) != nullptr);
+    REQUIRE(combo->find_mouse_target(10, 44) != combo.get());
 
-    combo.click(10, 10);
-    REQUIRE_FALSE(combo.popup_open);
+    combo->click(10, 10);
+    REQUIRE_FALSE(combo->popup_open);
 }
 
 TEST_CASE("combo box tracks popup dismissal")
 {
-    driven_combo_box combo;
-    combo.model = std::vector<std::string>{"One", "Two"};
-    combo.click(10, 10);
-    REQUIRE(combo.popup_open);
+    trackable<driven_combo_box> combo;
+    combo->model = std::vector<std::string>{"One", "Two"};
+    combo->click(10, 10);
+    REQUIRE(combo->popup_open);
 
-    auto* popup = dynamic_cast<circle::popup*>(combo.children().front().get());
+    auto* popup = dynamic_cast<circle::popup*>(combo->children().front().get());
     REQUIRE(popup);
     popup->close();
 
-    REQUIRE_FALSE(combo.popup_open);
+    REQUIRE_FALSE(combo->popup_open);
 }
 
 TEST_CASE("combo box keyboard navigation activates selections")

@@ -321,6 +321,16 @@ item::item() : anchors{tracking_from(this)}, layer{*this}
 
 item::~item()
 {
+    // If a derived constructor threw, the owner never sent before_destroyed.
+    // Child teardown must not notify a partially destroyed parent.
+    invalidate_tracking();
+    for (auto& child : children_)
+    {
+        if (child && !child->parent_)
+        {
+            child->parent_connections_.reset();
+        }
+    }
     children_.clear();
     paint_order_dirty_ = true;
     owning_items_.clear();
@@ -369,6 +379,7 @@ void item::insert(item_ptr child, std::size_t index)
         child->yield_active_focus();
     }
     child->release_scoped_focus();
+    child->parent_connections_.reset();
     // Moving a source between trees must invalidate both cached ancestors.
     if (auto* old = child->parent().get())
     {
@@ -379,7 +390,8 @@ void item::insert(item_ptr child, std::size_t index)
         auto owned = std::find_if(
             old->owning_items_.begin(), old->owning_items_.end(),
             [&](const auto& entry) { return entry.get() == child.get(); });
-        if (owned != old->owning_items_.end())
+        if (owned != old->owning_items_.end() &&
+            child->ownership_ == child_ownership::ordinary)
         {
             owning_items_.push_back(std::move(*owned));
             old->owning_items_.erase(owned);
@@ -391,7 +403,8 @@ void item::insert(item_ptr child, std::size_t index)
     child->notify_theme_changed();
     child->adopt_requested_focus();
     auto* child_ptr = child.get();
-    child.before_destroyed().connect(
+    auto& links = child->parent_connections_.emplace();
+    links.destroyed = child.before_destroyed().connect(
         [self = tracking_from(this), child_ptr]() mutable {
             if (!self || child_ptr->parent() != self)
             {
@@ -413,11 +426,11 @@ void item::insert(item_ptr child, std::size_t index)
         self->recalculate_children_rect();
         self->child_geometry_changed.emit();
     };
-    child->x.value_changed().connect(geom_changed);
-    child->y.value_changed().connect(geom_changed);
-    child->width.value_changed().connect(geom_changed);
-    child->height.value_changed().connect(geom_changed);
-    child->visible.value_changed().connect(
+    links.x = child->x.value_changed().connect(geom_changed);
+    links.y = child->y.value_changed().connect(geom_changed);
+    links.width = child->width.value_changed().connect(geom_changed);
+    links.height = child->height.value_changed().connect(geom_changed);
+    links.visible = child->visible.value_changed().connect(
         [self = tracking_from(this), child]() mutable {
             if (!self || !child || child->parent() != self)
             {
@@ -925,6 +938,27 @@ bool item::overrides_shortcut(const key_event&) const
     return false;
 }
 
+ptr<item> item::take_retained_item(const item_ptr& child)
+{
+    if (!child || child->ownership_ != child_ownership::retained)
+    {
+        return {};
+    }
+
+    const auto owned = std::find_if(
+        owning_items_.begin(), owning_items_.end(),
+        [&](const auto& entry) { return entry.get() == child.get(); });
+    if (owned == owning_items_.end())
+    {
+        return {};
+    }
+
+    auto result = std::move(*owned);
+    owning_items_.erase(owned);
+    result->ownership_ = child_ownership::ordinary;
+    return result;
+}
+
 bool item::detach_child(item_ptr child)
 {
     if (!child || child->parent() != this)
@@ -932,10 +966,10 @@ bool item::detach_child(item_ptr child)
         return false;
     }
 
-    const auto owned = std::find_if(
-        owning_items_.begin(), owning_items_.end(),
-        [&](const auto& entry) { return entry.get() == child.get(); });
-    if (owned != owning_items_.end())
+    if (child->ownership_ != child_ownership::retained &&
+        std::any_of(
+            owning_items_.begin(), owning_items_.end(),
+            [&](const auto& entry) { return entry.get() == child.get(); }))
     {
         return false;
     }
@@ -953,6 +987,7 @@ bool item::detach_child(item_ptr child)
         owner->detach_subtree(*child);
     }
     child->release_scoped_focus();
+    child->parent_connections_.reset();
     children_.erase(position);
     paint_order_dirty_ = true;
     child->parent_ = item_ptr{};

@@ -50,7 +50,7 @@ stack_view::~stack_view()
 
 void stack_view::run_transition(const tracking_ptr<transition>& spec,
                                 item_ptr page, bool exiting, bool removed,
-                                ptr<circle::item> owned)
+                                bool replaced)
 {
     if (!page)
     {
@@ -62,8 +62,7 @@ void stack_view::run_transition(const tracking_ptr<transition>& spec,
     {
         if (exiting)
         {
-            running_.push_back(
-                {nullptr, page, identity, removed, std::move(owned)});
+            running_.push_back({nullptr, page, identity, removed, replaced});
             transition_finished(identity);
         }
         return;
@@ -72,8 +71,7 @@ void stack_view::run_transition(const tracking_ptr<transition>& spec,
     {
         page->visible = true;
     }
-    running_.push_back(
-        {nullptr, page, identity, removed && exiting, std::move(owned)});
+    running_.push_back({nullptr, page, identity, removed && exiting, replaced});
     busy.set(true);
     auto playback = spec->run(*page, [self = item::tracking_from(this),
                                       identity]() mutable {
@@ -104,6 +102,7 @@ void stack_view::transition_finished(const circle::item* page)
     }
     auto entry = std::move(*found);
     running_.erase(found);
+    auto owned = entry.replaced ? take_retained_item(entry.page) : ptr<item>{};
     if (entry.page)
     {
         const bool current = entry.page.get() == current_item->get();
@@ -145,13 +144,13 @@ item_ptr stack_view::push(ptr<circle::item> page)
 
     finish_transitions();
     mutation_guard guard{changing_};
-    item_ptr result{page};
     item_ptr outgoing = *current_item;
     const bool take_focus = outgoing && outgoing->focus;
     const auto exit = *push_exit;
     const bool keep_outgoing_visible = exit && *exit->enabled && scene();
 
-    pages_.push_back(std::move(page));
+    auto result = retain_item(std::move(page));
+    pages_.push_back(result);
     attach_page(result);
     activate_top(take_focus, keep_outgoing_visible ? outgoing : item_ptr{});
     publish_state();
@@ -172,20 +171,19 @@ ptr<circle::item> stack_view::pop()
 
     finish_transitions();
     mutation_guard guard{changing_};
-    item_ptr outgoing{pages_.back()};
+    auto outgoing = pages_.back();
     const bool take_focus = outgoing->focus;
     outgoing->focus = false;
     stop_following_size(outgoing);
 
-    auto result = std::move(pages_.back());
     pages_.pop_back();
 
     activate_top(take_focus);
     publish_state();
     run_transition(*pop_exit, outgoing, true, true);
     run_transition(*pop_enter, *current_item, false, false);
-    result->visible = true;
-    return result;
+    outgoing->visible = true;
+    return take_retained_item(outgoing);
 }
 
 item_ptr stack_view::replace(ptr<circle::item> page)
@@ -198,26 +196,24 @@ item_ptr stack_view::replace(ptr<circle::item> page)
     finish_transitions();
     mutation_guard guard{changing_};
     bool take_focus = false;
-    ptr<circle::item> replaced;
+    item_ptr replaced;
     if (!pages_.empty())
     {
         take_focus = pages_.back()->focus;
         pages_.back()->focus = false;
-        stop_following_size(item_ptr{pages_.back()});
+        stop_following_size(pages_.back());
         replaced = std::move(pages_.back());
         pages_.pop_back();
     }
 
-    item_ptr result{page};
-    pages_.push_back(std::move(page));
+    auto result = retain_item(std::move(page));
+    pages_.push_back(result);
     attach_page(result);
     activate_top(take_focus);
     publish_state();
     if (replaced)
     {
-        item_ptr outgoing{replaced};
-        run_transition(*replace_exit, outgoing, true, true,
-                       std::move(replaced));
+        run_transition(*replace_exit, replaced, true, true, true);
         run_transition(*replace_enter, result, false, false);
     }
     return result;
@@ -233,11 +229,14 @@ void stack_view::clear()
     finish_transitions();
     mutation_guard guard{changing_};
     current_item.set(item_ptr{});
-    for (auto& page : pages_)
+    for (const auto& page : pages_)
     {
-        item_ptr child{page};
-        child->focus = false;
-        release_page(child);
+        page->focus = false;
+        release_page(page);
+    }
+    for (const auto& page : pages_)
+    {
+        take_retained_item(page).reset();
     }
     pages_.clear();
     publish_state();
@@ -249,7 +248,7 @@ item_ptr stack_view::get(int index) const
     {
         return {};
     }
-    return item_ptr{pages_[static_cast<std::size_t>(index)]};
+    return pages_[static_cast<std::size_t>(index)];
 }
 
 void stack_view::attach_page(item_ptr page)
@@ -277,7 +276,7 @@ void stack_view::publish_state()
 {
     depth.set(static_cast<int>(pages_.size()));
     empty.set(pages_.empty());
-    current_item.set(pages_.empty() ? item_ptr{} : item_ptr{pages_.back()});
+    current_item.set(pages_.empty() ? item_ptr{} : pages_.back());
 }
 
 void stack_view::update_implicit_size()
@@ -310,10 +309,9 @@ void stack_view::on_event(event& ev)
 
 void stack_view::activate_top(bool take_focus, const item_ptr& outgoing)
 {
-    auto current = pages_.empty() ? item_ptr{} : item_ptr{pages_.back()};
-    for (auto& page : pages_)
+    auto current = pages_.empty() ? item_ptr{} : pages_.back();
+    for (const auto& child : pages_)
     {
-        item_ptr child{page};
         const bool active = child == current;
         if (!active)
         {

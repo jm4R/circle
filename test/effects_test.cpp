@@ -85,21 +85,21 @@ TEST_CASE("image publishes natural size before hidden source capture",
     auto source = make_ptr<circle::image>();
     source->source = path.string();
     source->visible = false;
-    multi_effect effect;
-    effect.source = source;
-    effect.anchors.fill(source);
-    REQUIRE(pixel(render(effect), 3, 3) == SK_ColorRED);
+    trackable<multi_effect> effect;
+    effect->source = source;
+    effect->anchors.fill(source);
+    REQUIRE(pixel(render(*effect), 3, 3) == SK_ColorRED);
     REQUIRE(*source->width == 8.f);
     REQUIRE(*source->height == 6.f);
-    REQUIRE_FALSE(*effect.has_proxy_source);
+    REQUIRE_FALSE(*effect->has_proxy_source);
     const auto first = source->texture({});
-    render(effect);
+    render(*effect);
     REQUIRE(source->texture({}).shares_storage_with(first));
     source->layer.enabled = true;
-    REQUIRE(pixel(render(effect), 3, 3) == SK_ColorRED);
-    REQUIRE_FALSE(*effect.has_proxy_source);
+    REQUIRE(pixel(render(*effect), 3, 3) == SK_ColorRED);
+    REQUIRE_FALSE(*effect->has_proxy_source);
     source->source = std::string{};
-    REQUIRE(SkColorGetA(pixel(render(effect), 3, 3)) == 0);
+    REQUIRE(SkColorGetA(pixel(render(*effect), 3, 3)) == 0);
     REQUIRE(*source->width == 0.f);
 }
 
@@ -115,13 +115,13 @@ TEST_CASE("inner shadow is clipped to arbitrary source alpha", "[effects]")
     shape->radius = 20.f;
     shape->color = red;
 
-    inner_shadow effect;
-    effect.source = source;
-    effect.width = effect.height = 60.f;
-    effect.radius = 12.f;
-    effect.horizontal_offset = 5.f;
-    effect.vertical_offset = 5.f;
-    auto result = render(effect, 60, 60);
+    trackable<inner_shadow> effect;
+    effect->source = source;
+    effect->width = effect->height = 60.f;
+    effect->radius = 12.f;
+    effect->horizontal_offset = 5.f;
+    effect->vertical_offset = 5.f;
+    auto result = render(*effect, 60, 60);
 
     REQUIRE(SkColorGetA(pixel(result, 5, 30)) == 0);
     REQUIRE(SkColorGetA(pixel(result, 10, 10)) == 0);
@@ -131,13 +131,13 @@ TEST_CASE("inner shadow is clipped to arbitrary source alpha", "[effects]")
     REQUIRE(SkColorGetA(pixel(result, 13, 30)) == 255);
 
     const auto snapshot = source->texture({});
-    effect.spread = 1.f;
-    result = render(effect, 60, 60);
+    effect->spread = 1.f;
+    result = render(*effect, 60, 60);
     REQUIRE(SkColorGetR(pixel(result, 18, 30)) < 255);
     REQUIRE(source->texture({}).shares_storage_with(snapshot));
 
     shape->visible = false;
-    REQUIRE(SkColorGetA(pixel(render(effect, 60, 60), 30, 30)) == 0);
+    REQUIRE(SkColorGetA(pixel(render(*effect, 60, 60), 30, 30)) == 0);
 }
 
 TEST_CASE("inner shadow handles source destruction and dependency cycles",
@@ -146,14 +146,14 @@ TEST_CASE("inner shadow handles source destruction and dependency cycles",
     auto source = make_ptr<rectangle>();
     source->width = source->height = 20.f;
     source->color = white;
-    inner_shadow effect;
-    effect.source = source;
-    effect.width = effect.height = 20.f;
-    REQUIRE(SkColorGetA(pixel(render(effect), 10, 10)) == 255);
+    trackable<inner_shadow> effect;
+    effect->source = source;
+    effect->width = effect->height = 20.f;
+    REQUIRE(SkColorGetA(pixel(render(*effect), 10, 10)) == 255);
     source = nullptr;
-    REQUIRE(SkColorGetA(pixel(render(effect), 10, 10)) == 0);
-    effect.source = item::tracking_from(&effect);
-    REQUIRE(SkColorGetA(pixel(render(effect), 10, 10)) == 0);
+    REQUIRE(SkColorGetA(pixel(render(*effect), 10, 10)) == 0);
+    effect->source = effect;
+    REQUIRE(SkColorGetA(pixel(render(*effect), 10, 10)) == 0);
 }
 
 TEST_CASE("multi effect captures source alpha rather than its rectangle",
@@ -165,18 +165,18 @@ TEST_CASE("multi effect captures source alpha rather than its rectangle",
     auto shape = source->add<rectangle>();
     shape->width = shape->height = 10.f;
     shape->color = red;
-    multi_effect effect;
-    effect.source = source;
-    effect.width = effect.height = 30.f;
-    effect.shadow_enabled = true;
-    effect.shadow_blur = 0.f;
-    effect.shadow_horizontal_offset = 12.f;
-    effect.shadow_vertical_offset = 12.f;
-    const auto result = render(effect);
+    trackable<multi_effect> effect;
+    effect->source = source;
+    effect->width = effect->height = 30.f;
+    effect->shadow_enabled = true;
+    effect->shadow_blur = 0.f;
+    effect->shadow_horizontal_offset = 12.f;
+    effect->shadow_vertical_offset = 12.f;
+    const auto result = render(*effect);
     REQUIRE(pixel(result, 5, 5) == SK_ColorRED);
     REQUIRE(pixel(result, 15, 15) == SK_ColorBLACK);
     REQUIRE(SkColorGetA(pixel(result, 27, 27)) == 0);
-    REQUIRE(*effect.has_proxy_source);
+    REQUIRE(*effect->has_proxy_source);
 }
 
 TEST_CASE("multi effect reuses the item's layer", "[effects]")
@@ -185,19 +185,19 @@ TEST_CASE("multi effect reuses the item's layer", "[effects]")
     source->width = source->height = 30.f;
     source->color = red;
     source->layer.enabled = true;
-    multi_effect effect;
-    effect.source = source;
-    effect.width = effect.height = 30.f;
-    REQUIRE(pixel(render(effect), 5, 5) == SK_ColorRED);
-    REQUIRE_FALSE(*effect.has_proxy_source);
+    trackable<multi_effect> effect;
+    effect->source = source;
+    effect->width = effect->height = 30.f;
+    REQUIRE(pixel(render(*effect), 5, 5) == SK_ColorRED);
+    REQUIRE_FALSE(*effect->has_proxy_source);
     const auto first = source->texture({});
-    render(effect);
+    render(*effect);
     REQUIRE(source->texture({}).shares_storage_with(first));
     source->color = blue;
-    REQUIRE(pixel(render(effect), 5, 5) == SK_ColorBLUE);
+    REQUIRE(pixel(render(*effect), 5, 5) == SK_ColorBLUE);
     source->layer.enabled = false;
-    render(effect);
-    REQUIRE(*effect.has_proxy_source);
+    render(*effect);
+    REQUIRE(*effect->has_proxy_source);
 }
 
 TEST_CASE("multi effect uses shader effect source's frozen texture",
@@ -210,15 +210,15 @@ TEST_CASE("multi effect uses shader effect source's frozen texture",
     capture->source_item = source;
     capture->width = capture->height = 20.f;
     capture->live = false;
-    multi_effect effect;
-    effect.source = capture;
-    effect.width = effect.height = 20.f;
-    REQUIRE(pixel(render(effect), 5, 5) == SK_ColorRED);
-    REQUIRE_FALSE(*effect.has_proxy_source);
+    trackable<multi_effect> effect;
+    effect->source = capture;
+    effect->width = effect->height = 20.f;
+    REQUIRE(pixel(render(*effect), 5, 5) == SK_ColorRED);
+    REQUIRE_FALSE(*effect->has_proxy_source);
     source->color = blue;
-    REQUIRE(pixel(render(effect), 5, 5) == SK_ColorRED);
+    REQUIRE(pixel(render(*effect), 5, 5) == SK_ColorRED);
     capture->schedule_update();
-    REQUIRE(pixel(render(effect), 5, 5) == SK_ColorBLUE);
+    REQUIRE(pixel(render(*effect), 5, 5) == SK_ColorBLUE);
 }
 
 TEST_CASE("multi effect blur pads visual bounds without changing layout",
@@ -227,20 +227,20 @@ TEST_CASE("multi effect blur pads visual bounds without changing layout",
     auto source = make_ptr<rectangle>();
     source->width = source->height = 20.f;
     source->color = red;
-    multi_effect effect;
-    effect.source = source;
-    effect.x = effect.y = 30.f;
-    effect.width = effect.height = 20.f;
-    effect.blur_enabled = true;
-    effect.blur_max = 12;
-    effect.blur = 1.f;
-    REQUIRE(*effect.item_rect == rect{-12, -12, 44, 44});
-    REQUIRE(SkColorGetA(pixel(render(effect), 28, 40)) > 0);
-    REQUIRE(*effect.width == 20.f);
-    effect.auto_padding_enabled = false;
-    REQUIRE(SkColorGetA(pixel(render(effect), 28, 40)) == 0);
-    effect.padding_rect = rect{6, 8, 10, 12};
-    REQUIRE(*effect.item_rect == rect{-6, -8, 36, 40});
+    trackable<multi_effect> effect;
+    effect->source = source;
+    effect->x = effect->y = 30.f;
+    effect->width = effect->height = 20.f;
+    effect->blur_enabled = true;
+    effect->blur_max = 12;
+    effect->blur = 1.f;
+    REQUIRE(*effect->item_rect == rect{-12, -12, 44, 44});
+    REQUIRE(SkColorGetA(pixel(render(*effect), 28, 40)) > 0);
+    REQUIRE(*effect->width == 20.f);
+    effect->auto_padding_enabled = false;
+    REQUIRE(SkColorGetA(pixel(render(*effect), 28, 40)) == 0);
+    effect->padding_rect = rect{6, 8, 10, 12};
+    REQUIRE(*effect->item_rect == rect{-6, -8, 36, 40});
 }
 
 TEST_CASE("multi effect color adjustments follow Qt ranges", "[effects]")
@@ -248,26 +248,26 @@ TEST_CASE("multi effect color adjustments follow Qt ranges", "[effects]")
     auto source = make_ptr<rectangle>();
     source->width = source->height = 20.f;
     source->color = red;
-    multi_effect effect;
-    effect.source = source;
-    effect.width = effect.height = 20.f;
-    effect.saturation = -1.f;
-    auto gray = pixel(render(effect), 5, 5);
+    trackable<multi_effect> effect;
+    effect->source = source;
+    effect->width = effect->height = 20.f;
+    effect->saturation = -1.f;
+    auto gray = pixel(render(*effect), 5, 5);
     REQUIRE(SkColorGetR(gray) == SkColorGetG(gray));
     REQUIRE(SkColorGetG(gray) == SkColorGetB(gray));
     REQUIRE(SkColorGetR(gray) == Approx(76).margin(1));
-    effect.saturation = 0.f;
-    effect.colorization = 1.f;
-    effect.colorization_color = blue;
-    auto tinted = pixel(render(effect), 5, 5);
+    effect->saturation = 0.f;
+    effect->colorization = 1.f;
+    effect->colorization_color = blue;
+    auto tinted = pixel(render(*effect), 5, 5);
     REQUIRE(SkColorGetR(tinted) == 0);
     REQUIRE(SkColorGetB(tinted) == Approx(76).margin(1));
-    effect.colorization = 0.f;
-    effect.brightness = -1.f;
-    REQUIRE(pixel(render(effect), 5, 5) == SK_ColorBLACK);
-    effect.brightness = 0.f;
-    effect.contrast = -1.f;
-    gray = pixel(render(effect), 5, 5);
+    effect->colorization = 0.f;
+    effect->brightness = -1.f;
+    REQUIRE(pixel(render(*effect), 5, 5) == SK_ColorBLACK);
+    effect->brightness = 0.f;
+    effect->contrast = -1.f;
+    gray = pixel(render(*effect), 5, 5);
     REQUIRE(SkColorGetR(gray) == Approx(128).margin(1));
 }
 
@@ -282,27 +282,27 @@ TEST_CASE("multi effect mask uses alpha with thresholds and inversion",
     auto half = mask->add<rectangle>();
     half->width = 5.f;
     half->height = 10.f;
-    multi_effect effect;
-    effect.source = source;
-    effect.width = effect.height = 20.f;
-    effect.mask_source = mask;
-    effect.mask_enabled = true;
-    auto result = render(effect);
+    trackable<multi_effect> effect;
+    effect->source = source;
+    effect->width = effect->height = 20.f;
+    effect->mask_source = mask;
+    effect->mask_enabled = true;
+    auto result = render(*effect);
     REQUIRE(pixel(result, 3, 5) == SK_ColorRED);
     REQUIRE(SkColorGetA(pixel(result, 17, 5)) == 0);
-    effect.mask_inverted = true;
-    result = render(effect);
+    effect->mask_inverted = true;
+    result = render(*effect);
     REQUIRE(SkColorGetA(pixel(result, 3, 5)) == 0);
     REQUIRE(pixel(result, 17, 5) == SK_ColorRED);
-    effect.mask_inverted = false;
-    effect.mask_threshold_max = .5f;
-    REQUIRE(SkColorGetA(pixel(render(effect), 3, 5)) == 0);
+    effect->mask_inverted = false;
+    effect->mask_threshold_max = .5f;
+    REQUIRE(SkColorGetA(pixel(render(*effect), 3, 5)) == 0);
     half->color = color{0, 255, 0, 64};
-    REQUIRE(pixel(render(effect), 3, 5) == SK_ColorRED);
+    REQUIRE(pixel(render(*effect), 3, 5) == SK_ColorRED);
     half->color = color{0, 255, 0, 96};
-    effect.mask_spread_at_min = .5f;
-    effect.mask_threshold_min = .5f;
-    const auto a = SkColorGetA(pixel(render(effect), 3, 5));
+    effect->mask_spread_at_min = .5f;
+    effect->mask_threshold_min = .5f;
+    const auto a = SkColorGetA(pixel(render(*effect), 3, 5));
     REQUIRE(a > 0);
     REQUIRE(a < 255);
 }
@@ -361,18 +361,18 @@ TEST_CASE("layers refresh after reparenting and former parent destruction",
     child->width = child->height = 20.f;
     child->color = red;
     REQUIRE(pixel(old->texture({}), 5, 5) == SK_ColorRED);
-    item next;
-    next.width = next.height = 30.f;
-    next.layer.enabled = true;
-    next.add(child);
+    trackable<item> next;
+    next->width = next->height = 30.f;
+    next->layer.enabled = true;
+    next->add(child);
     REQUIRE(SkColorGetA(pixel(old->texture({}), 5, 5)) == 0);
     old = nullptr;
     REQUIRE(child);
     child->width = 25.f;
     child->visible = false;
-    REQUIRE(SkColorGetA(pixel(next.texture({}), 5, 5)) == 0);
+    REQUIRE(SkColorGetA(pixel(next->texture({}), 5, 5)) == 0);
     child->visible = true;
-    REQUIRE(pixel(next.texture({}), 5, 5) == SK_ColorRED);
+    REQUIRE(pixel(next->texture({}), 5, 5) == SK_ColorRED);
 }
 
 TEST_CASE("recursive frozen source samples the previous snapshot", "[effects]")
@@ -402,19 +402,19 @@ TEST_CASE("capture resolution tracks DPR and explicit texture size",
 {
     auto source = make_ptr<rectangle>();
     source->width = source->height = 20.f;
-    shader_effect_source capture;
-    capture.source_item = source;
+    trackable<shader_effect_source> capture;
+    capture->source_item = source;
     gfx::context ctx;
-    auto first = capture.texture(ctx);
+    auto first = capture->texture(ctx);
     REQUIRE(first.width() == 20);
     ctx.device_pixel_ratio = 2.f;
-    auto doubled = capture.texture(ctx);
+    auto doubled = capture->texture(ctx);
     REQUIRE(doubled.width() == 40);
     REQUIRE(!doubled.shares_storage_with(first));
-    capture.texture_size = size{10, 10};
-    REQUIRE(capture.texture(ctx).width() == 10);
+    capture->texture_size = size{10, 10};
+    REQUIRE(capture->texture(ctx).width() == 10);
     ctx.device_pixel_ratio = 0.f;
-    REQUIRE_FALSE(capture.texture(ctx));
+    REQUIRE_FALSE(capture->texture(ctx));
 }
 
 TEST_CASE("layer live false freezes descendants and nested opacity composes",
@@ -458,21 +458,21 @@ TEST_CASE("effect changes reuse capture and two effects share a layer",
     auto source = make_ptr<counted_rectangle>();
     source->width = source->height = 30.f;
     source->layer.enabled = true;
-    multi_effect first;
-    first.width = first.height = 30.f;
-    first.source = source;
-    multi_effect second;
-    second.width = second.height = 30.f;
-    second.source = source;
-    render(first);
-    render(second);
+    trackable<multi_effect> first;
+    first->width = first->height = 30.f;
+    first->source = source;
+    trackable<multi_effect> second;
+    second->width = second->height = 30.f;
+    second->source = source;
+    render(*first);
+    render(*second);
     REQUIRE(source->draws == 1);
-    first.brightness = .4f;
-    first.x = 12.f;
-    render(first);
+    first->brightness = .4f;
+    first->x = 12.f;
+    render(*first);
     REQUIRE(source->draws == 1);
     source->color = blue;
-    render(second);
+    render(*second);
     REQUIRE(source->draws == 2);
     source->x = 8.f;
     source->opacity = .5f;
@@ -492,19 +492,19 @@ TEST_CASE("effect changes reuse capture and two effects share a layer",
 
 TEST_CASE("layer applies opacity once to overlapping children", "[effects]")
 {
-    item root;
-    root.width = root.height = 50.f;
-    root.opacity = .5f;
-    auto a = root.add<rectangle>();
+    trackable<item> root;
+    root->width = root->height = 50.f;
+    root->opacity = .5f;
+    auto a = root->add<rectangle>();
     a->width = a->height = 30.f;
     a->color = red;
-    auto b = root.add<rectangle>();
+    auto b = root->add<rectangle>();
     b->x = 10.f;
     b->width = b->height = 30.f;
     b->color = blue;
-    REQUIRE(SkColorGetA(pixel(render(root), 15, 15)) > 180);
-    root.layer.enabled = true;
-    REQUIRE(SkColorGetA(pixel(render(root), 15, 15)) == 128);
+    REQUIRE(SkColorGetA(pixel(render(*root), 15, 15)) > 180);
+    root->layer.enabled = true;
+    REQUIRE(SkColorGetA(pixel(render(*root), 15, 15)) == 128);
 }
 
 TEST_CASE("source captures hidden root in local coordinates", "[effects]")
@@ -520,37 +520,37 @@ TEST_CASE("source captures hidden root in local coordinates", "[effects]")
     child->width = child->height = 10.f;
     child->opacity = .5f;
     child->color = blue;
-    shader_effect_source capture;
-    capture.source_item = source;
-    auto texture = capture.texture({});
+    trackable<shader_effect_source> capture;
+    capture->source_item = source;
+    auto texture = capture->texture({});
     REQUIRE(pixel(texture, 20, 20) == SK_ColorRED);
     REQUIRE(SkColorGetR(pixel(texture, 5, 5)) > 100);
     child->visible = false;
-    REQUIRE(pixel(capture.texture({}), 5, 5) == SK_ColorRED);
+    REQUIRE(pixel(capture->texture({}), 5, 5) == SK_ColorRED);
 }
 
 TEST_CASE("layer shares unchanged pixels and invalidates for descendants",
           "[effects]")
 {
-    item root;
-    root.width = root.height = 30.f;
-    root.layer.enabled = true;
-    auto child = root.add<rectangle>();
+    trackable<item> root;
+    root->width = root->height = 30.f;
+    root->layer.enabled = true;
+    auto child = root->add<rectangle>();
     child->width = child->height = 30.f;
     child->color = red;
-    auto first = root.texture({});
-    REQUIRE(root.texture({}).shares_storage_with(first));
+    auto first = root->texture({});
+    REQUIRE(root->texture({}).shares_storage_with(first));
     child->color = blue;
-    auto second = root.texture({});
+    auto second = root->texture({});
     REQUIRE(!second.shares_storage_with(first));
     REQUIRE(pixel(second, 5, 5) == SK_ColorBLUE);
     auto extra = make_ptr<rectangle>();
     extra->width = extra->height = 30.f;
     extra->color = green;
-    root.add(extra);
-    REQUIRE(pixel(root.texture({}), 5, 5) == SK_ColorGREEN);
+    root->add(extra);
+    REQUIRE(pixel(root->texture({}), 5, 5) == SK_ColorGREEN);
     extra = nullptr;
-    REQUIRE(pixel(root.texture({}), 5, 5) == SK_ColorBLUE);
+    REQUIRE(pixel(root->texture({}), 5, 5) == SK_ColorBLUE);
 }
 
 TEST_CASE("source live false freezes pixels until scheduled", "[effects]")
@@ -558,18 +558,18 @@ TEST_CASE("source live false freezes pixels until scheduled", "[effects]")
     auto source = make_ptr<rectangle>();
     source->width = source->height = 20.f;
     source->color = red;
-    shader_effect_source capture;
-    capture.source_item = source;
-    capture.live = false;
-    auto first = capture.texture({});
+    trackable<shader_effect_source> capture;
+    capture->source_item = source;
+    capture->live = false;
+    auto first = capture->texture({});
     source->color = blue;
-    REQUIRE(capture.texture({}).shares_storage_with(first));
+    REQUIRE(capture->texture({}).shares_storage_with(first));
     int completed = 0;
-    capture.scheduled_update_completed += [&] { ++completed; };
-    capture.schedule_update();
-    REQUIRE(pixel(capture.texture({}), 5, 5) == SK_ColorBLUE);
+    capture->scheduled_update_completed += [&] { ++completed; };
+    capture->schedule_update();
+    REQUIRE(pixel(capture->texture({}), 5, 5) == SK_ColorBLUE);
     REQUIRE(completed == 1);
-    capture.texture({});
+    capture->texture({});
     REQUIRE(completed == 1);
 }
 
@@ -578,16 +578,16 @@ TEST_CASE("source rect and texture size crop and resample", "[effects]")
     auto source = make_ptr<rectangle>();
     source->width = source->height = 20.f;
     source->color = red;
-    shader_effect_source capture;
-    capture.source_item = source;
-    capture.source_rect = rect{-10, 0, 20, 20};
-    capture.texture_size = size{40, 40};
-    auto image = capture.texture({});
+    trackable<shader_effect_source> capture;
+    capture->source_item = source;
+    capture->source_rect = rect{-10, 0, 20, 20};
+    capture->texture_size = size{40, 40};
+    auto image = capture->texture({});
     REQUIRE(image.width() == 40);
     REQUIRE(SkColorGetA(pixel(image, 5, 5)) == 0);
     REQUIRE(pixel(image, 30, 5) == SK_ColorRED);
-    capture.texture_size = size{1e20f, 1e20f};
-    REQUIRE_FALSE(capture.texture({}));
+    capture->texture_size = size{1e20f, 1e20f};
+    REQUIRE_FALSE(capture->texture({}));
 }
 
 TEST_CASE("hide source is reference counted and preserves input", "[effects]")
@@ -614,18 +614,18 @@ TEST_CASE("destroying or replacing a captured source releases dependencies",
 {
     auto source = make_ptr<rectangle>();
     source->width = source->height = 20.f;
-    shader_effect_source capture;
-    capture.source_item = source;
-    capture.hide_source = true;
-    REQUIRE(capture.texture({}));
+    trackable<shader_effect_source> capture;
+    capture->source_item = source;
+    capture->hide_source = true;
+    REQUIRE(capture->texture({}));
     source = nullptr;
-    REQUIRE_FALSE(capture.texture({}));
+    REQUIRE_FALSE(capture->texture({}));
     auto replacement = make_ptr<rectangle>();
     replacement->width = replacement->height = 20.f;
-    capture.source_item = replacement;
-    REQUIRE(capture.texture({}));
-    capture.source_item = item_ptr{};
-    REQUIRE_FALSE(capture.texture({}));
+    capture->source_item = replacement;
+    REQUIRE(capture->texture({}));
+    capture->source_item = item_ptr{};
+    REQUIRE_FALSE(capture->texture({}));
     replacement->color = red;
 }
 
@@ -640,10 +640,10 @@ TEST_CASE("captured flickable preserves scroll offset and clipping",
     child->x = 40.f;
     child->width = child->height = 20.f;
     child->color = red;
-    shader_effect_source capture;
-    capture.source_item = source;
-    capture.source_rect = rect{0, 0, 40, 40};
-    auto result = capture.texture({});
+    trackable<shader_effect_source> capture;
+    capture->source_item = source;
+    capture->source_rect = rect{0, 0, 40, 40};
+    auto result = capture->texture({});
     REQUIRE(pixel(result, 5, 5) == SK_ColorRED);
     REQUIRE(SkColorGetA(pixel(result, 25, 5)) == 0);
 }
@@ -669,30 +669,30 @@ TEST_CASE("Frozen shader source keeps configuration until scheduled",
     right->x = 20;
     right->width = right->height = 20;
     right->color = blue;
-    shader_effect_source capture;
-    capture.source_item = source;
+    trackable<shader_effect_source> capture;
+    capture->source_item = source;
     int completed = 0;
-    capture.scheduled_update_completed += [&] { ++completed; };
-    auto first = capture.texture({});
+    capture->scheduled_update_completed += [&] { ++completed; };
+    auto first = capture->texture({});
     REQUIRE(completed == 1);
-    capture.live = false;
-    REQUIRE(capture.texture({}).shares_storage_with(first));
+    capture->live = false;
+    REQUIRE(capture->texture({}).shares_storage_with(first));
     REQUIRE(completed == 1);
-    capture.source_rect = rect{20, 0, 20, 20};
-    capture.texture_size = size{10, 10};
-    REQUIRE(capture.texture({}).shares_storage_with(first));
+    capture->source_rect = rect{20, 0, 20, 20};
+    capture->texture_size = size{10, 10};
+    REQUIRE(capture->texture({}).shares_storage_with(first));
     REQUIRE(completed == 1);
-    capture.schedule_update();
-    auto next = capture.texture({});
+    capture->schedule_update();
+    auto next = capture->texture({});
     REQUIRE(next.width() == 10);
     REQUIRE(next.bounds == rect{20, 0, 20, 20});
     REQUIRE(pixel(next, 5, 5) == SK_ColorBLUE);
     REQUIRE(completed == 2);
-    capture.source_rect = rect{-20, 0, 80, 20};
-    capture.texture_size = size{80, 20};
-    REQUIRE(capture.texture({}).shares_storage_with(next));
-    capture.live = true;
-    auto resumed = capture.texture({});
+    capture->source_rect = rect{-20, 0, 80, 20};
+    capture->texture_size = size{80, 20};
+    REQUIRE(capture->texture({}).shares_storage_with(next));
+    capture->live = true;
+    auto resumed = capture->texture({});
     REQUIRE(resumed.width() == 80);
     REQUIRE(SkColorGetA(pixel(resumed, 5, 5)) == 0);
     REQUIRE(pixel(resumed, 25, 5) == SK_ColorRED);
@@ -705,14 +705,14 @@ TEST_CASE("Frozen shader source delays invalid configuration until refresh",
     auto source = make_ptr<rectangle>();
     source->width = source->height = 20;
     source->color = red;
-    shader_effect_source capture;
-    capture.source_item = source;
-    capture.live = false;
-    auto first = capture.texture({});
-    capture.texture_size = size{1e20f, 1e20f};
-    REQUIRE(capture.texture({}).shares_storage_with(first));
-    capture.schedule_update();
-    REQUIRE_FALSE(capture.texture({}));
-    capture.texture_size = size{10, 10};
-    REQUIRE(capture.texture({}).width() == 10);
+    trackable<shader_effect_source> capture;
+    capture->source_item = source;
+    capture->live = false;
+    auto first = capture->texture({});
+    capture->texture_size = size{1e20f, 1e20f};
+    REQUIRE(capture->texture({}).shares_storage_with(first));
+    capture->schedule_update();
+    REQUIRE_FALSE(capture->texture({}));
+    capture->texture_size = size{10, 10};
+    REQUIRE(capture->texture({}).width() == 10);
 }

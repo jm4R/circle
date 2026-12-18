@@ -18,7 +18,7 @@ public:
 };
 void read_during_setup(int mode)
 {
-    vector_model<int> model, detached;
+    trackable<vector_model<int>> model, detached;
     auto target = make_ptr<row>();
     target->spacing = 8;
     auto head = target->add<rectangle>();
@@ -44,21 +44,21 @@ void read_during_setup(int mode)
             fired = true;
             if (mode == 0 || mode == 1)
             {
-                model.set(0, 77);
+                model->set(0, 77);
             }
             else if (mode == 2)
             {
-                model.insert(0, 99);
-                model.set(1, 77);
+                model->insert(0, 99);
+                model->set(1, 77);
             }
             else
             {
-                model.remove(0);
-                model.set(mode == 3 ? 1 : 0, 77);
+                model->remove(0);
+                model->set(mode == 3 ? 1 : 0, 77);
             }
-            auto* selected = mode == 1
-                                 ? static_cast<live_role_tile*>(rep->item_at(0))
-                                 : &chip;
+            auto selected =
+                mode == 1 ? static_pointer_cast<live_role_tile>(rep->item_at(0))
+                          : item::tracking_from(&chip);
             observed_value = *selected->value;
             observed_index = *selected->index;
             observed_binding = *selected->doubled;
@@ -75,7 +75,7 @@ void read_during_setup(int mode)
     {
         armed = false;
         rep->set_model(detached);
-        model.reset({10, 20, 30});
+        model->reset({10, 20, 30});
         created = 0;
         fired = false;
         armed = true;
@@ -92,7 +92,7 @@ void read_during_setup(int mode)
         CHECK(target->implicit_width == Approx(136 + 78 * expected.size()));
         for (int i = 0; i < static_cast<int>(expected.size()); ++i)
         {
-            auto* chip = static_cast<live_role_tile*>(rep->item_at(i));
+            auto chip = static_pointer_cast<live_role_tile>(rep->item_at(i));
             REQUIRE(chip);
             CHECK(*chip->index == i);
             CHECK(*chip->value == expected[i]);
@@ -133,7 +133,7 @@ TEST_CASE(
 TEST_CASE("Repeater recovers when outer setup throws after inserting a row",
           "[repeater][live-model-roles]")
 {
-    vector_model<int> model{{10, 20}};
+    trackable<vector_model<int>> model{{10, 20}};
     auto target = make_ptr<item>();
     auto rep = target->add<repeater<int>>();
     rep->set_target(target);
@@ -145,7 +145,7 @@ TEST_CASE("Repeater recovers when outer setup throws after inserting a row",
             if (!inserted)
             {
                 inserted = true;
-                model.insert(0, 99);
+                model->insert(0, 99);
                 throw std::runtime_error("outer setup");
             }
             child.width = static_cast<unit>(*data);
@@ -160,14 +160,14 @@ TEST_CASE("Repeater recovers when outer setup throws after inserting a row",
     for (int i = 0; i < 3; ++i)
     {
         REQUIRE(rep->item_at(i));
-        CHECK(rep->item_at(i)->width == Approx(model.at(i)));
+        CHECK(rep->item_at(i)->width == Approx(model->at(i)));
     }
 }
 
 TEST_CASE("Repeater recovers when inserted delegate setup throws reentrantly",
           "[repeater][live-model-roles]")
 {
-    vector_model<int> model{{10, 20}};
+    trackable<vector_model<int>> model{{10, 20}};
     auto target = make_ptr<item>();
     auto rep = target->add<repeater<int>>();
     rep->set_target(target);
@@ -183,7 +183,7 @@ TEST_CASE("Repeater recovers when inserted delegate setup throws reentrantly",
             if (!inserted)
             {
                 inserted = true;
-                model.append(99);
+                model->append(99);
             }
             child.width = static_cast<unit>(*data);
         });
@@ -197,6 +197,6 @@ TEST_CASE("Repeater recovers when inserted delegate setup throws reentrantly",
     for (int i = 0; i < 3; ++i)
     {
         REQUIRE(rep->item_at(i));
-        CHECK(rep->item_at(i)->width == Approx(model.at(i)));
+        CHECK(rep->item_at(i)->width == Approx(model->at(i)));
     }
 }

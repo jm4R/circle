@@ -26,8 +26,9 @@ sekcjach dokumentują stan wyjściowy oraz rozważane warianty.
 | 7 | `stack_layout` z `count`, `current_index`, wyborem strony i obliczaniem rozmiaru z podpowiedzi wszystkich stron. | Właściwości dołączone StackLayout i wyłączenie wypełnienia osi przez `Layout.fillWidth/Height`. |
 | 8 | `combo_box::highlighted_index`, `highlighted(int)` i `text_at(int)`. | Role modelu, `find()`, `display_text`. |
 | 9 | `slider::live` oraz `snap_mode`. Aby zachować przyciąganie podczas przeciągania, ustaw `slider::snap_always`. | — |
+| 10 | Zaimplementowano. ListView i Repeater przyjmują `tracking_ptr` i odłączają się po zniszczeniu modelu. | — |
 
-Punkty 6, 10 i 11 pozostają otwarte.
+Punkty 6 i 11 pozostają otwarte.
 
 ## Proponowana kolejność prac
 
@@ -386,9 +387,14 @@ Zobacz [Qt Quick Slider](https://doc.qt.io/qt-6/qml-qtquick-controls-slider.html
 
 ## 10. Czas życia modeli
 
+Wdrożone rozwiązanie, odtworzone błędy i rozważane rozwiązania opisuje
+[analiza czasu życia obiektów w Circle i reactive-cpp](tracking-lifetime.md).
+
+### Stan wyjściowy
+
 [ListView](../include/circle/list_view.hpp) i [Repeater](../include/circle/repeater.hpp)
-przechowują surowy wskaźnik `list_model<T>* model_`. Przekazanie modelu
-lokalnego może zostawić widok z wiszącym wskaźnikiem.
+przechowywały surowy wskaźnik `list_model<T>* model_`. Przekazanie modelu
+lokalnego mogło zostawić widok z wiszącym wskaźnikiem.
 
 ```cpp
 void configure(list_view<std::string>& view)
@@ -398,11 +404,10 @@ void configure(list_view<std::string>& view)
 }
 ```
 
-[Obecny kontrakt](architecture.md#models-and-delegate-lifecycle) wymaga,
-aby model pozostał przy życiu. Rozważyłbym automatyczne odpinanie widoku
-po zniszczeniu modelu, wykorzystując mechanizmy śledzenia czasu życia
-znane z `tracking_ptr` i `before_destroyed`. Należy też określić zachowanie
-`count`, zaznaczenia oraz istniejących delegatów po odłączeniu modelu.
+Oba widoki obserwują teraz model przez `tracking_ptr<list_model<T>>`.
+Zniszczenie modelu zeruje `count` i usuwa delegatów. ListView dodatkowo
+czyści `current_item` i ustawia `current_index` na `-1`. Zobacz
+[zasady czasu życia modeli](user-guide.md#model-lifetime).
 
 ## 11. Obserwacja właściwości i sygnały
 

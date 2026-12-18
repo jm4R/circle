@@ -148,13 +148,13 @@ TEST_CASE("Popup, dialog focus and text layout checks")
     require(outside && outside != previous.get() && outside != value.get(),
             "Modal popup did not block input outside its bounds");
 
-    text_input editor;
-    editor.vertical_alignment = text_input::align_vcenter;
-    editor.font.pixel_size = 16;
-    editor.color = black;
-    editor.text = "Circle";
-    const auto compact_bounds = rendered_text_bounds(editor, 40);
-    const auto tall_bounds = rendered_text_bounds(editor, 80);
+    trackable<text_input> editor;
+    editor->vertical_alignment = text_input::align_vcenter;
+    editor->font.pixel_size = 16;
+    editor->color = black;
+    editor->text = "Circle";
+    const auto compact_bounds = rendered_text_bounds(*editor, 40);
+    const auto tall_bounds = rendered_text_bounds(*editor, 80);
     const int top_shift = tall_bounds.first - compact_bounds.first;
     const int bottom_shift = tall_bounds.second - compact_bounds.second;
     require(top_shift >= 19 && top_shift <= 21,

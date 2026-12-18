@@ -118,31 +118,31 @@ TEST_CASE("Port compatibility effects render on Ganesh", "[gpu][port-effects]")
     auto source = make_ptr<rectangle>();
     source->width = source->height = 20;
     source->color = white;
-    drop_shadow shadow;
-    shadow.width = shadow.height = 20;
-    shadow.source = source;
-    shadow.radius = 0;
-    shadow.horizontal_offset = 25;
-    shadow.color = red;
-    auto result = render(shadow, window.ctx);
+    trackable<drop_shadow> shadow;
+    shadow->width = shadow->height = 20;
+    shadow->source = source;
+    shadow->radius = 0;
+    shadow->horizontal_offset = 25;
+    shadow->color = red;
+    auto result = render(*shadow, window.ctx);
     REQUIRE(result.gpu_backed());
     REQUIRE(pixel(result, 10, 10) == SK_ColorWHITE);
     REQUIRE(pixel(result, 35, 10) == SK_ColorRED);
-    opacity_mask mask;
-    mask.width = mask.height = 20;
-    mask.source = source;
+    trackable<opacity_mask> mask;
+    mask->width = mask->height = 20;
+    mask->source = source;
     auto mask_source = make_ptr<rectangle>();
     mask_source->width = mask_source->height = 20;
     mask_source->color = argb(0x80000000);
-    mask.mask_source = mask_source;
-    REQUIRE(SkColorGetA(pixel(render(mask, window.ctx), 10, 10)) >= 127);
-    REQUIRE(SkColorGetA(pixel(render(mask, window.ctx), 10, 10)) <= 128);
-    conical_gradient gradient;
-    gradient.width = gradient.height = 80;
-    gradient.gradient =
+    mask->mask_source = mask_source;
+    REQUIRE(SkColorGetA(pixel(render(*mask, window.ctx), 10, 10)) >= 127);
+    REQUIRE(SkColorGetA(pixel(render(*mask, window.ctx), 10, 10)) <= 128);
+    trackable<conical_gradient> gradient;
+    gradient->width = gradient->height = 80;
+    gradient->gradient =
         circle::gradient{circle::gradient::vertical,
                          {gradient_stop{0, red}, gradient_stop{1, blue}}};
-    result = render(gradient, window.ctx);
+    result = render(*gradient, window.ctx);
     REQUIRE(result.gpu_backed());
     REQUIRE(SkColorGetR(pixel(result, 65, 40)) >
             SkColorGetR(pixel(result, 15, 40)));
@@ -156,20 +156,20 @@ TEST_CASE("ShaderEffect evaluates SkSL samplers and uniforms on Ganesh",
     auto source = make_ptr<rectangle>();
     source->width = source->height = 20;
     source->color = red;
-    shader_effect effect;
-    effect.width = effect.height = 40;
-    effect.fragment_shader = (std::filesystem::path(__FILE__).parent_path() /
-                              "data/shaders/source.sksl")
-                                 .string();
+    trackable<shader_effect> effect;
+    effect->width = effect->height = 40;
+    effect->fragment_shader = (std::filesystem::path(__FILE__).parent_path() /
+                               "data/shaders/source.sksl")
+                                  .string();
     property<unit> factor{.5};
-    effect.bind_uniform("factor", factor);
-    effect.set_sampler("source", source);
-    const auto initial = render(effect, window.ctx);
+    effect->bind_uniform("factor", factor);
+    effect->set_sampler("source", source);
+    const auto initial = render(*effect, window.ctx);
     REQUIRE(initial.gpu_backed());
     REQUIRE(SkColorGetA(pixel(initial, 20, 20)) >= 127);
     REQUIRE(SkColorGetA(pixel(initial, 20, 20)) <= 128);
     factor = 1;
-    REQUIRE(pixel(render(effect, window.ctx), 20, 20) == SK_ColorRED);
+    REQUIRE(pixel(render(*effect, window.ctx), 20, 20) == SK_ColorRED);
 }
 
 TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
@@ -187,15 +187,15 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
     }
 
     const auto border_file = write_border_png();
-    border_image border;
-    border.source = border_file.path.string();
-    border.smooth = false;
-    border.border_left = 1;
-    border.border_right = 1;
-    border.horizontal_tile_mode = border_image::tile_mode_t::repeat;
-    border.width = 8;
-    border.height = 4;
-    const auto border_result = render(border, first.ctx, 8, 4);
+    trackable<border_image> border;
+    border->source = border_file.path.string();
+    border->smooth = false;
+    border->border_left = 1;
+    border->border_right = 1;
+    border->horizontal_tile_mode = border_image::tile_mode_t::repeat;
+    border->width = 8;
+    border->height = 4;
+    const auto border_result = render(*border, first.ctx, 8, 4);
     REQUIRE(border_result.gpu_backed());
     REQUIRE(pixel(border_result, 0, 2) == SK_ColorBLUE);
     REQUIRE(pixel(border_result, 1, 2) == SK_ColorRED);
@@ -212,69 +212,69 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
     REQUIRE(pixel(frozen, 5, 5) == SK_ColorRED);
     REQUIRE(source->texture(second.ctx).shares_storage_with(frozen));
 
-    multi_effect effect;
-    effect.source = source;
-    effect.x = effect.y = 20.f;
-    effect.width = effect.height = 40.f;
-    effect.shadow_enabled = true;
-    effect.shadow_blur = 0.f;
-    effect.shadow_horizontal_offset = 15.f;
-    effect.shadow_vertical_offset = 15.f;
-    auto result = render(effect, first.ctx);
+    trackable<multi_effect> effect;
+    effect->source = source;
+    effect->x = effect->y = 20.f;
+    effect->width = effect->height = 40.f;
+    effect->shadow_enabled = true;
+    effect->shadow_blur = 0.f;
+    effect->shadow_horizontal_offset = 15.f;
+    effect->shadow_vertical_offset = 15.f;
+    auto result = render(*effect, first.ctx);
     REQUIRE(result.gpu_backed());
     REQUIRE(pixel(result, 30, 30) == SK_ColorRED);
     REQUIRE(pixel(result, 70, 70) == SK_ColorBLACK);
-    REQUIRE_FALSE(*effect.has_proxy_source);
-    effect.blur_enabled = true;
-    effect.blur = .6f;
-    result = render(effect, first.ctx);
+    REQUIRE_FALSE(*effect->has_proxy_source);
+    effect->blur_enabled = true;
+    effect->blur = .6f;
+    result = render(*effect, first.ctx);
     REQUIRE(SkColorGetA(pixel(result, 17, 40)) > 0);
-    effect.blur_enabled = false;
-    effect.shadow_enabled = false;
-    effect.saturation = -1.f;
-    const auto gray = pixel(render(effect, first.ctx), 30, 30);
+    effect->blur_enabled = false;
+    effect->shadow_enabled = false;
+    effect->saturation = -1.f;
+    const auto gray = pixel(render(*effect, first.ctx), 30, 30);
     REQUIRE(SkColorGetR(gray) == Approx(SkColorGetG(gray)).margin(1));
 
     auto mask = make_ptr<rectangle>();
     mask->width = mask->height = 40.f;
     mask->radius = 20.f;
-    effect.mask_source = mask;
-    effect.mask_enabled = true;
-    result = render(effect, first.ctx);
+    effect->mask_source = mask;
+    effect->mask_enabled = true;
+    result = render(*effect, first.ctx);
     REQUIRE(SkColorGetA(pixel(result, 21, 21)) == 0);
     REQUIRE(SkColorGetA(pixel(result, 40, 40)) == 255);
-    effect.mask_inverted = true;
-    REQUIRE(SkColorGetA(pixel(render(effect, first.ctx), 40, 40)) == 0);
-    effect.mask_enabled = false;
+    effect->mask_inverted = true;
+    REQUIRE(SkColorGetA(pixel(render(*effect, first.ctx), 40, 40)) == 0);
+    effect->mask_enabled = false;
 
-    inner_shadow inset;
-    inset.source = source;
-    inset.width = inset.height = 40.f;
-    inset.radius = 10.f;
-    inset.horizontal_offset = 4.f;
-    auto inset_result = render(inset, first.ctx);
+    trackable<inner_shadow> inset;
+    inset->source = source;
+    inset->width = inset->height = 40.f;
+    inset->radius = 10.f;
+    inset->horizontal_offset = 4.f;
+    auto inset_result = render(*inset, first.ctx);
     REQUIRE(inset_result.gpu_backed());
     REQUIRE(SkColorGetA(pixel(inset_result, 20, 20)) == 255);
     REQUIRE(SkColorGetR(pixel(inset_result, 2, 20)) <
             SkColorGetR(pixel(inset_result, 20, 20)));
 
-    glow halo;
-    halo.source = source;
-    halo.x = halo.y = 30.f;
-    halo.width = halo.height = 40.f;
-    halo.radius = 10.f;
-    halo.color = green;
-    auto halo_result = render(halo, first.ctx);
+    trackable<glow> halo;
+    halo->source = source;
+    halo->x = halo->y = 30.f;
+    halo->width = halo->height = 40.f;
+    halo->radius = 10.f;
+    halo->color = green;
+    auto halo_result = render(*halo, first.ctx);
     REQUIRE(halo_result.gpu_backed());
     REQUIRE(SkColorGetG(pixel(halo_result, 25, 50)) > 0);
 
-    rectangular_glow rectangular_halo;
-    rectangular_halo.x = rectangular_halo.y = 30.f;
-    rectangular_halo.width = 40.f;
-    rectangular_halo.height = 30.f;
-    rectangular_halo.glow_radius = 10.f;
-    rectangular_halo.color = blue;
-    const auto rectangular_result = render(rectangular_halo, first.ctx);
+    trackable<rectangular_glow> rectangular_halo;
+    rectangular_halo->x = rectangular_halo->y = 30.f;
+    rectangular_halo->width = 40.f;
+    rectangular_halo->height = 30.f;
+    rectangular_halo->glow_radius = 10.f;
+    rectangular_halo->color = blue;
+    const auto rectangular_result = render(*rectangular_halo, first.ctx);
     REQUIRE(rectangular_result.gpu_backed());
     REQUIRE(SkColorGetB(pixel(rectangular_result, 50, 27)) > 0);
 
@@ -283,7 +283,7 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
         REQUIRE(gfx::begin_frame(*ctx));
         gfx::set_color(*ctx, 255, 255, 255, 255);
         gfx::clear(*ctx);
-        effect.render(*ctx);
+        effect->render(*ctx);
         SkColor background{};
         REQUIRE(ctx->surface->readPixels(sk_color_pixel_info(), &background,
                                          sizeof(background), 2, 2));
@@ -293,7 +293,7 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
     }
     const auto allocations = first.ctx.device->allocations();
     REQUIRE(gfx::begin_frame(first.ctx));
-    effect.render(first.ctx);
+    effect->render(first.ctx);
     gfx::flush(first.ctx);
     REQUIRE(first.ctx.device->allocations() == allocations);
 
@@ -344,13 +344,13 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
     REQUIRE(gfx::begin_frame(second.ctx));
     REQUIRE(second.ctx.device == first.ctx.device);
     REQUIRE(source->texture(first.ctx).gpu_backed());
-    REQUIRE(pixel(render(effect, first.ctx), 40, 40) != SK_ColorTRANSPARENT);
+    REQUIRE(pixel(render(*effect, first.ctx), 40, 40) != SK_ColorTRANSPARENT);
 
     auto survivor = source->texture(first.ctx);
     gfx::window_destroy(first.ctx);
     REQUIRE(pixel(survivor, 10, 10) == SK_ColorRED);
     REQUIRE(gfx::begin_frame(second.ctx));
-    effect.render(second.ctx);
+    effect->render(second.ctx);
     gfx::flush(second.ctx);
 
     {
@@ -395,18 +395,18 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
     // batch.
     source->layer.live = true;
     source->width = source->height = 400.f;
-    effect.width = effect.height = 400.f;
-    effect.blur_enabled = effect.shadow_enabled = true;
-    effect.shadow_blur = 1.f;
-    effect.saturation = 0.f;
+    effect->width = effect->height = 400.f;
+    effect->blur_enabled = effect->shadow_enabled = true;
+    effect->shadow_blur = 1.f;
+    effect->saturation = 0.f;
     auto benchmark = [&](gfx::context ctx) {
         auto surface = gfx::make_surface(ctx, 512, 512);
         ctx.canvas = surface->getCanvas();
         ctx.surface = surface.get();
         for (int i = 0; i < 10; ++i)
         {
-            effect.blur = .2f + i * .01f;
-            effect.render(ctx);
+            effect->blur = .2f + i * .01f;
+            effect->render(ctx);
         }
         if (ctx.device)
         {
@@ -416,8 +416,8 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
         for (int i = 0; i < 120; ++i)
         {
             ctx.canvas->clear(SK_ColorTRANSPARENT);
-            effect.blur = .2f + (i % 60) * .01f;
-            effect.render(ctx);
+            effect->blur = .2f + (i % 60) * .01f;
+            effect->render(ctx);
         }
         if (ctx.device)
         {

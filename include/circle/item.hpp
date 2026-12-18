@@ -98,7 +98,14 @@ public:
     };
 
 private:
+    struct parent_connections
+    {
+        scoped_connection destroyed;
+        scoped_connection x, y, width, height, visible;
+    };
+
     item_ptr parent_;
+    std::optional<parent_connections> parent_connections_;
 
 public: /*properties*/
     property<unit> x;
@@ -231,10 +238,7 @@ public:
     {
         if constexpr (std::is_base_of_v<item, T>)
         {
-            auto ptr = make_ptr<T>();
-            add(ptr);
-            owning_items_.emplace_back(std::move(ptr));
-            return static_pointer_cast<T>(tracking_ptr{owning_items_.back()});
+            return add_owned_item(make_ptr<T>());
         }
         else
         {
@@ -369,13 +373,45 @@ protected:
     }
 
 protected:
-    // Detaches a non-owned child while leaving its external ptr alive.
+    // A component part keeps its original owner even if reparented visually.
+    template <typename T, typename... Args>
+        requires std::is_base_of_v<item, T>
+    tracking_ptr<T> add_internal(Args&&... args)
+    {
+        auto child = make_ptr<T>(std::forward<Args>(args)...);
+        static_cast<item&>(*child).ownership_ = child_ownership::internal;
+        return add_owned_item(std::move(child));
+    }
+
+    // Keep ownership independent of the visual tree, with teardown in ~item().
+    template <typename T>
+        requires std::is_base_of_v<item, T>
+    tracking_ptr<T> retain_item(ptr<T> child)
+    {
+        tracking_ptr<T> result = child;
+        static_cast<item&>(*child).ownership_ = child_ownership::retained;
+        owning_items_.emplace_back(std::move(child));
+        return result;
+    }
+
+    ptr<item> take_retained_item(const item_ptr& child);
+
+    // Detaches a visually attached child with independent ownership.
     bool detach_child(item_ptr child);
     void cleanup_children();
     // Children in stacking order: stable by z, otherwise declaration order.
     const std::vector<item*>& paint_order();
 
 private:
+    template <typename T>
+    tracking_ptr<T> add_owned_item(ptr<T> child)
+    {
+        tracking_ptr<T> result = child;
+        owning_items_.emplace_back(std::move(child));
+        add(result);
+        return result;
+    }
+
     void set_active_focus_state(bool active) { active_focus.set(active); }
 
     friend class anchors;
@@ -393,6 +429,13 @@ private:
     unsigned hidden_source_refs_{};
     item_ptr positioner_cull_parent_;
     bool notifying_visual_{};
+    enum class child_ownership : unsigned char
+    {
+        ordinary,
+        internal,
+        retained
+    };
+    child_ownership ownership_{child_ownership::ordinary};
     mutable std::unique_ptr<circle::layout_attached> layout_;
     std::vector<ptr<item>> owning_items_;
     std::vector<item_ptr> children_;
