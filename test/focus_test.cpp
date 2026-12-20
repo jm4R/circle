@@ -468,3 +468,19 @@ TEST_CASE("Dialogs, menus and editors work without a pointer")
     REQUIRE(press(key_code::escape));
     REQUIRE(*field->active_focus);
 }
+
+TEST_CASE("Destroying an ancestor returns focus to the enclosing scope")
+{
+    runtime host_runtime;
+    scene view{200, 100};
+    auto scope = view.content_item()->add<focus_scope>();
+    auto branch = make_ptr<item>();
+    auto leaf = make_ptr<item>();
+    scope->add(branch);
+    branch->add(leaf);
+    leaf->force_active_focus();
+    REQUIRE(view.active_focus_item() == leaf);
+    branch.reset();
+    CHECK(view.active_focus_item() == scope);
+    CHECK_FALSE(*leaf->active_focus);
+}

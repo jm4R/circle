@@ -44,14 +44,15 @@ void container::insert_entry(int index, item_ptr content, bool owned)
     entry added;
     added.content = content;
     added.owned = owned;
-    added.destroyed =
-        content.before_destroyed().connect([this, raw = content.get()] {
-            const int position = index_of(raw);
-            if (position >= 0)
-            {
-                erase_entry(static_cast<std::size_t>(position));
-            }
+    added.destroyed = content.before_destroyed().connect([this, content] {
+        auto found = std::ranges::find_if(items_, [&](const entry& candidate) {
+            return candidate.content.owner_equal(content);
         });
+        if (found != items_.end())
+        {
+            erase_entry(static_cast<std::size_t>(found - items_.begin()));
+        }
+    });
     const int previous_current = *current_index;
     items_.insert(items_.begin() + index, std::move(added));
     item::add(content);

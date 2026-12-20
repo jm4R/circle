@@ -264,3 +264,18 @@ TEST_CASE("Removing the checked button from a group unchecks it")
     group.remove_button(*first);
     REQUIRE(*second->checked);
 }
+
+TEST_CASE("Destroying a checked group member updates the aggregate state once")
+{
+    trackable<button_group> group;
+    auto button = make_ptr<radio_button>();
+    group->add_button(*button);
+    button->checked = true;
+    REQUIRE(*group->check_state == check_state::checked);
+    int changes = 0;
+    group->buttons_changed.connect([&] { ++changes; });
+    button.reset();
+    CHECK(changes == 1);
+    CHECK(*group->check_state == check_state::unchecked);
+    CHECK(group->buttons().empty());
+}

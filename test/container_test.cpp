@@ -152,3 +152,22 @@ TEST_CASE("Removing the current item selects the previous one like QML")
     bar->remove_item(tabs[2]);
     REQUIRE(*bar->current_index == -1);
 }
+
+TEST_CASE("Container distinguishes expired entries during nested destruction")
+{
+    trackable<container> box;
+    auto outer = make_ptr<item>();
+    auto middle = make_ptr<item>();
+    auto inner = make_ptr<item>();
+    outer.before_destroyed().connect([&] {
+        inner.reset();
+        CHECK(*box->count == 2);
+        CHECK(box->item_at(1) == middle);
+    });
+    box->add_item(outer);
+    box->add_item(middle);
+    box->add_item(inner);
+    outer.reset();
+    CHECK(*box->count == 1);
+    CHECK(box->item_at(0) == middle);
+}

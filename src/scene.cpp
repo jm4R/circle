@@ -1089,9 +1089,27 @@ void scene::on_mouse_wheel(event& ev)
     }
 }
 
-void scene::detach_subtree(item& subtree, bool destroying)
+void scene::detach_subtree(item& subtree, const item_ptr* destroying)
 {
-    if (belongs_to_subtree(focused_item_.get(), subtree))
+    const auto belongs = [&](const item_ptr& candidate) {
+        if (!destroying)
+        {
+            return belongs_to_subtree(candidate.get(), subtree);
+        }
+
+        // The link to a dying ancestor has expired but still identifies it.
+        auto* current = &candidate;
+        while (!current->owner_equal(*destroying))
+        {
+            if (!*current)
+            {
+                return false;
+            }
+            current = &(*current)->parent();
+        }
+        return true;
+    };
+    if (belongs(focused_item_))
     {
         item* fallback = nullptr;
         for (auto* current = subtree.parent().get(); current;
@@ -1118,7 +1136,7 @@ void scene::detach_subtree(item& subtree, bool destroying)
             {
                 continue;
             }
-            if (belongs_to_subtree(handler->parent_.get(), subtree))
+            if (belongs(handler->parent_))
             {
                 handler->cancel_grab();
                 if (pointer_generation_ != generation)
@@ -1130,14 +1148,13 @@ void scene::detach_subtree(item& subtree, bool destroying)
             survivors.push_back(handler);
         }
         route.handlers = std::move(survivors);
-        if (route.exclusive &&
-            belongs_to_subtree(route.exclusive->parent_.get(), subtree))
+        if (route.exclusive && belongs(route.exclusive->parent_))
         {
             route.exclusive = {};
         }
-        if (belongs_to_subtree(route.item_grab.get(), subtree))
+        if (belongs(route.item_grab))
         {
-            if (!destroying || route.item_grab.get() != &subtree)
+            if (route.item_grab)
             {
                 route.item_grab->cancel_pointer_state();
                 if (pointer_generation_ != generation)
@@ -1150,20 +1167,20 @@ void scene::detach_subtree(item& subtree, bool destroying)
     }
 
     std::vector<item_ptr> departed;
-    hovered_items_.erase(
-        std::remove_if(hovered_items_.begin(), hovered_items_.end(),
-                       [&](const auto& value) {
-                           if (belongs_to_subtree(value.get(), subtree))
-                           {
-                               departed.push_back(value);
-                               return true;
-                           }
-                           return !value;
-                       }),
-        hovered_items_.end());
+    hovered_items_.erase(std::remove_if(hovered_items_.begin(),
+                                        hovered_items_.end(),
+                                        [&](const auto& value) {
+                                            if (belongs(value))
+                                            {
+                                                departed.push_back(value);
+                                                return true;
+                                            }
+                                            return !value;
+                                        }),
+                         hovered_items_.end());
     for (auto& value : departed)
     {
-        if (value && (!destroying || value.get() != &subtree))
+        if (value)
         {
             value->on_hover(false);
         }
@@ -1199,7 +1216,8 @@ void scene::drain_polish_queue()
 
 void scene::set_active_focus(item* target, circle::focus_reason reason)
 {
-    if (focused_item_.get() == target)
+    if (focused_item_.get() == target &&
+        (target || focused_item_.owner_equal(item_ptr{})))
     {
         if (target && reason != circle::focus_reason::other)
         {

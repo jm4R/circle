@@ -405,14 +405,14 @@ void item::insert(item_ptr child, std::size_t index)
     auto* child_ptr = child.get();
     auto& links = child->parent_connections_.emplace();
     links.destroyed = child.before_destroyed().connect(
-        [self = tracking_from(this), child_ptr]() mutable {
+        [self = tracking_from(this), child_ptr, child] {
             if (!self || child_ptr->parent() != self)
             {
                 return;
             }
             if (auto* owner = child_ptr->scene())
             {
-                owner->detach_subtree(*child_ptr, true);
+                owner->detach_subtree(*child_ptr, &child);
             }
             self->children_dirty_ = true;
             self->recalculate_children_rect();

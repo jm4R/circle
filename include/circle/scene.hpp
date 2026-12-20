@@ -236,7 +236,7 @@ private:
     bool request_exclusive(pointer_route& route, pointer_handler& candidate);
     void restore_update_after_failed_render(bool was_pending);
     void abort_frame(render_target& target, gfx::context& ctx) noexcept;
-    void detach_subtree(item& subtree, bool destroying = false);
+    void detach_subtree(item& subtree, const item_ptr* destroying = nullptr);
     void set_active_focus(item* target, circle::focus_reason reason);
     void enqueue_polish(item& value);
     void flush_accessibility();
