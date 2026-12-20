@@ -872,3 +872,36 @@ TEST_CASE("linear layouts with a negative size keep their children in place")
     CHECK(*right->height == Approx(10));
     CHECK(*row->implicit_width == Approx(85));
 }
+
+TEMPLATE_TEST_CASE("A layout observes each child hint once after reparenting",
+                   "[layout][ownership]", row_layout, column_layout)
+{
+    int changes = 0;
+    auto first = make_ptr<TestType>();
+    auto second = make_ptr<TestType>();
+    auto child = make_ptr<item>();
+    child->width = child->height = 50;
+    first->add(child);
+    first->polish_tree();
+    first->visual_changed.connect([&] { ++changes; });
+
+    for (int visit = 1; visit <= 3; ++visit)
+    {
+        second->add(child);
+        first->polish_tree();
+        second->polish_tree();
+        first->add(child);
+        second->polish_tree();
+        first->polish_tree();
+
+        changes = 0;
+        child->implicit_width = visit;
+        CHECK(changes == 1);
+        changes = 0;
+        child->implicit_height = visit;
+        CHECK(changes == 1);
+        changes = 0;
+        child->layout().preferred_width = visit;
+        CHECK(changes == 1);
+    }
+}
