@@ -1,7 +1,7 @@
 # Shared tracking state experiment
 
 Use Circle and reactive-cpp on `codex/shared-tracking-state` together.
-The local reactive-cpp commit is `4f7e6be`. The default CPM revision predates
+The local reactive-cpp commit is `abea166`. The default CPM revision predates
 `owner_equal()`. With the two repositories checked out next to each other,
 configure a separate build directory from Circle's root.
 
@@ -32,17 +32,27 @@ Two expired handles compare equal to null. Use `owner_equal()` when the
 identity of the expired object matters. Container and ButtonGroup use it
 to remove the correct entry even during nested destruction. The scene
 uses it to find a removed subtree through an expired parent link, including
-when a surviving descendant has focus. Ordinary pointer equality still
-applies to property values. Expiration alone does not emit a property
-change signal.
+when a surviving descendant has focus.
+
+A property holding a tracking pointer checks the address and lifetime on
+assignment. Expiration alone emits no change signal. Container and ButtonGroup
+explicitly clear their selection when the last selected item disappears.
+Replacing the expired handle with an empty one publishes one change so
+bindings on `current_item` and `checked_button` can recompute.
+
+A binding that takes a tracked object directly stops evaluating as soon as
+the handle expires, including during another binding's invalidation callback.
+Creating a binding on a dying owner produces an expired provider. Assigning
+it leaves the destination unbound and preserves the last value.
 
 ## Measurements
 
 Linux x86-64, GCC 13.3, Release. Measurements include the same local ListView
 and Repeater changes in all three builds. The starting point was Circle
 `bc6cfa5` with reactive-cpp `5e5908d`. The second build used Circle
-`daf80ea` with reactive-cpp `69605af`. The third includes the experimental
-changes in both repositories. Each cell gives the median of three runs of
+`daf80ea` with reactive-cpp `69605af`. The third used Circle `0398c9f` and
+reactive-cpp `4f7e6be` before the binding and notification fixes.
+Each cell gives the median of three runs of
 the [Circle harness](../benchmarks/README.md) in milliseconds per operation,
 with the median and p95 reported separately. Runs rotated through the three
 builds on the same logical CPU.

@@ -279,3 +279,22 @@ TEST_CASE("Destroying a checked group member updates the aggregate state once")
     CHECK(*group->check_state == check_state::unchecked);
     CHECK(group->buttons().empty());
 }
+
+TEST_CASE("ButtonGroup publishes the loss of its checked button once")
+{
+    trackable<button_group> group;
+    auto button = make_ptr<radio_button>();
+    group->add_button(*button);
+    button->checked = true;
+    int changes = 0;
+    group->checked_button.value_changed().connect([&] { ++changes; });
+    property<bool> selected =
+        make_binding([](const auto& current) { return bool(current); },
+                     group->checked_button);
+    REQUIRE(*selected);
+
+    button.reset();
+    CHECK_FALSE(*group->checked_button);
+    CHECK(changes == 1);
+    CHECK_FALSE(*selected);
+}

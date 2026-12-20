@@ -171,3 +171,21 @@ TEST_CASE("Container distinguishes expired entries during nested destruction")
     CHECK(*box->count == 1);
     CHECK(box->item_at(0) == middle);
 }
+
+TEST_CASE("Container publishes the loss of its last current item once")
+{
+    trackable<container> box;
+    auto child = make_ptr<item>();
+    box->add_item(child);
+    int changes = 0;
+    box->current_item.value_changed().connect([&] { ++changes; });
+    property<bool> selected =
+        make_binding([](const item_ptr& current) { return bool(current); },
+                     box->current_item);
+    REQUIRE(*selected);
+
+    child.reset();
+    CHECK_FALSE(*box->current_item);
+    CHECK(changes == 1);
+    CHECK_FALSE(*selected);
+}
