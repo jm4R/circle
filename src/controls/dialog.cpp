@@ -63,9 +63,9 @@ void dialog::observe_parts()
         part_size_connections_.emplace_back(
             part->visible.value_changed().connect(update));
     };
-    auto top = *header;
-    auto bottom = *footer;
-    auto content = *content_item;
+    const auto& top = *header;
+    const auto& bottom = *footer;
+    const auto& content = *content_item;
     observe(top.get());
     observe(bottom.get());
     observe(content.get());
@@ -74,7 +74,7 @@ void dialog::observe_parts()
     const auto& children = default_content_->children();
     if (content == default_content_ && children.size() == 1)
     {
-        auto single_child = children.front();
+        const auto& single_child = children.front();
         observe(single_child.get());
     }
     update_implicit_size();
@@ -118,7 +118,7 @@ void dialog::connect_button_boxes()
 
 tracking_ptr<button> dialog::standard_button(standard_button_t value) const
 {
-    const auto part = *footer;
+    const auto& part = *footer;
     const auto* box = dynamic_cast<const dialog_button_box*>(part.get());
     return box ? box->standard_button(value) : tracking_ptr<button>{};
 }
@@ -157,7 +157,7 @@ void dialog::done(int value)
 
 unit dialog::header_height() const
 {
-    auto top = *header;
+    const auto& top = *header;
     return top && top->visible ? std::max(resolved_theme().control_height,
                                           *top->implicit_height)
                                : 0;
@@ -165,7 +165,7 @@ unit dialog::header_height() const
 
 unit dialog::footer_height() const
 {
-    auto bottom = *footer;
+    const auto& bottom = *footer;
     return bottom && bottom->visible ? *bottom->implicit_height : 0;
 }
 
@@ -178,9 +178,9 @@ void dialog::update_implicit_size()
     }
     const auto palette = resolved_theme();
     const unit padding = palette.horizontal_padding;
-    auto top = *header;
-    auto bottom = *footer;
-    auto content = *content_item;
+    const auto& top = *header;
+    const auto& bottom = *footer;
+    const auto& content = *content_item;
     unit content_width{};
     unit content_height{};
     if (content)
