@@ -1,7 +1,7 @@
 # Shared tracking state experiment
 
 Use Circle and reactive-cpp on `codex/shared-tracking-state` together.
-The local reactive-cpp commit is `abea166`. The default CPM revision predates
+The local reactive-cpp commit is `fe13b72`. The default CPM revision predates
 `owner_equal()`. With the two repositories checked out next to each other,
 configure a separate build directory from Circle's root.
 
@@ -22,6 +22,13 @@ handle keeps its adjusted address and shares the state. The state does not
 own the object. Copies and moves no longer subscribe to a signal. Creating
 the first handle from a `ptr` can throw on allocation failure, so this
 conversion has lost its previous `noexcept` guarantee.
+
+`ptr<T>`, `trackable<T>` and `tracking_ptr<T>` expose
+`const signal<>& before_destroyed() const noexcept`. Subscribe through a
+live handle with `connect()` or `+=`. Manual emission no longer compiles.
+Use the returned connection to disconnect your own callback. Avoid
+`disconnect_all()` and `signal_blocker` on this signal. Both still compile
+and can interfere with binding cleanup or tree notifications.
 
 All handles expire and dependent bindings detach before the first public
 `before_destroyed()` callback. This prevents a callback that changes another
