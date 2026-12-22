@@ -1,16 +1,14 @@
 # Shared tracking state experiment
 
-Use Circle and reactive-cpp on `codex/shared-tracking-state` together.
-The local reactive-cpp commit is `fe13b72`. The default CPM revision predates
-`owner_equal()`. With the two repositories checked out next to each other,
-configure a separate build directory from Circle's root.
+Circle fetches the reactive-cpp revision pinned in `CMakeLists.txt` through
+CPM. Use a fresh build directory to avoid any cached local source override.
 
 ```sh
-cmake --preset debug -B build/shared-debug -DCPM_reactive-cpp_SOURCE:PATH="$PWD/../reactive-cpp"
+cmake --preset debug -B build/shared-debug
 cmake --build build/shared-debug
 CIRCLE_RENDERER=raster SDL_VIDEO_DRIVER=dummy ctest --test-dir build/shared-debug --output-on-failure
 
-cmake --preset perf -B build/shared-perf -DCPM_reactive-cpp_SOURCE:PATH="$PWD/../reactive-cpp"
+cmake --preset perf -B build/shared-perf
 cmake --build build/shared-perf --target circle-performance
 python3 scripts/run_benchmarks.py build/shared-perf/benchmarks/circle-performance --output build/shared-perf/results.json
 ```
