@@ -145,11 +145,14 @@ do not silently expand every ordinary property to optimize a rare feature.
 ## Object ownership and tree lifecycle
 
 Ptr is unique ownership plus destruction notification, not shared ownership.
-Same-type ptr move assignment must reset the old owner before moving the
-replacement, so tracking invalidation and scene detachment happen before object
-destruction; self-move assignments are preserved. The reactive-cpp revision
-pinned in CMakeLists.txt provides this, and ptr_lifetime_test.cpp covers scalar
-observers and visual-tree cleanup.
+Move assignment empties the source before notifying the destination's
+observers. During `before_destroyed()`, the destination still points to the
+old object, whose tracking handles have expired. This lets the scene detach
+the old object before its destructor runs. The destination receives the
+replacement after notification and before destruction. Self-move has no effect.
+During notification, repeated `reset()` and assignment of `nullptr` have no
+effect. Moving, replacing or destroying the notifying owner calls
+`std::terminate()`. See `ptr_lifetime_test.cpp` for scalar and visual-tree cases.
 Tracking_ptr connects to the owner's invalidation channel. Create objects
 with `make_ptr<T>()` or store them inline in `trackable<T>`.
 
