@@ -3,6 +3,7 @@
 #include <circle/export.hpp>
 
 #include <circle/anchors.hpp>
+#include <circle/detail/axis_bounds.hpp>
 #include <circle/item_layer.hpp>
 #include <circle/layout.hpp>
 #include <circle/object.hpp>
@@ -102,6 +103,8 @@ private:
     {
         scoped_connection destroyed;
         scoped_connection x, y, width, height, visible;
+        // What the parent currently counts in its children bounds.
+        std::optional<detail::child_span> horizontal, vertical;
     };
 
     item_ptr parent_;
@@ -442,6 +445,8 @@ private:
     std::vector<item*> paint_order_;
     std::vector<tracking_ptr<pointer_handler>> pointer_handlers_;
     std::vector<ptr<object>> owning_objects_;
+    detail::axis_bounds horizontal_bounds_;
+    detail::axis_bounds vertical_bounds_;
     bool children_dirty_{false};
     bool paint_order_dirty_{true};
     bool polish_needed_{false};
@@ -465,7 +470,14 @@ private:
     void collect_pointer_handlers(
         float parent_x, float parent_y,
         std::vector<tracking_ptr<pointer_handler>>& handlers);
-    void recalculate_children_rect();
+    using span_slot = std::optional<detail::child_span> parent_connections::*;
+    void update_horizontal_bounds(item& child);
+    void update_vertical_bounds(item& child);
+    void forget_child_bounds(item& child);
+    void replace_child_span(detail::axis_bounds& bounds, item& child,
+                            span_slot slot,
+                            std::optional<detail::child_span> next);
+    void publish_children_rect();
     void notify_theme_changed();
     void notify_effective_enabled_changed();
     void on_focus_requested(bool requested);
