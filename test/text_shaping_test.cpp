@@ -91,6 +91,26 @@ TEST_CASE("Right-to-left runs place carets from the right")
     REQUIRE(mixed_line.carets[3] > mixed_line.carets[6]);
 }
 
+TEST_CASE("Labels are shaped once per text and font")
+{
+    runtime host_runtime;
+    const auto font = test_font();
+    auto larger = font;
+    larger.setSize(font.getSize() * 2);
+
+    const auto label = shape_label("Label", font);
+    REQUIRE(label->blob);
+    REQUIRE(label->width == Approx(shape_line("Label", font, false).width));
+    REQUIRE(shape_label("Label", font) == label);
+    REQUIRE(shape_label("Label", larger)->width > label->width);
+    REQUIRE(shape_label("Longer label", font)->width > label->width);
+    REQUIRE_FALSE(shape_label("", font)->blob);
+
+    const std::string hebrew = "שלום";
+    REQUIRE(shape_label(hebrew, font)->carets ==
+            shape_line(hebrew, font, true).carets);
+}
+
 TEST_CASE("Segmentation finds graphemes and line break opportunities")
 {
     runtime host_runtime;

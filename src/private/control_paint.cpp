@@ -38,13 +38,6 @@ std::size_t code_points_before(const std::string& value, std::size_t offset)
         }));
 }
 
-// Control labels are shaped like Text, so fallback fonts and bidirectional
-// runs render instead of missing-glyph boxes.
-shaped_line shape_label(const std::string& value, const SkFont& font)
-{
-    return shape_line(value, font, is_right_to_left(value));
-}
-
 // Lines of a label: like a Qt Quick Text in a control, "\n" breaks lines.
 std::vector<std::pair<std::size_t, std::size_t>>
     label_lines(const std::string& value)
@@ -99,7 +92,8 @@ void draw_text(gfx::context ctx, const std::string& value, color ink,
     {
         const auto [begin, end] = lines[index];
         const std::string line = value.substr(begin, end - begin);
-        const auto shaped = shape_label(line, font);
+        const auto label = shape_label(line, font);
+        const auto& shaped = *label;
         const float spare = width - shaped.width;
         const float left =
             x + (keep_start ? std::max(0.0f, spare) : spare) * alignment;
@@ -225,7 +219,7 @@ unit measure_text_width(const std::string& text, int pixel_size)
                 widest = std::max(
                     widest,
                     unit{shape_label(text.substr(begin, end - begin), font)
-                             .width});
+                             ->width});
             }
             return widest;
         }
