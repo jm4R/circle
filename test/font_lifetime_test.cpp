@@ -49,3 +49,17 @@ TEST_CASE("Moving a font database retains its cache lifetime registration",
     REQUIRE(third.get(descriptor).typeface == original.typeface);
     REQUIRE(host.fonts().get(descriptor).typeface == original.typeface);
 }
+
+TEST_CASE("An emergency family without registered fonts is skipped",
+          "[runtime][fonts]")
+{
+    runtime host;
+    font_database fonts;
+    font descriptor;
+    const auto expected = fonts.get(descriptor).typeface;
+    REQUIRE(expected);
+
+    font_database with_emergency;
+    with_emergency.set_emergency_familly("Roboto");
+    REQUIRE(with_emergency.get(descriptor).typeface == expected);
+}
