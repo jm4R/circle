@@ -172,6 +172,28 @@ TEST_CASE("ShaderEffect evaluates SkSL samplers and uniforms on Ganesh",
     REQUIRE(pixel(render(*effect, window.ctx), 20, 20) == SK_ColorRED);
 }
 
+TEST_CASE("Each window keeps its own swap interval", "[gpu]")
+{
+    application app;
+    test_window first;
+    test_window second;
+    const auto interval_of = [](test_window& window) {
+        REQUIRE(gfx::begin_frame(window.ctx));
+        int interval{-1};
+        REQUIRE(SDL_GL_GetSwapInterval(&interval));
+        return interval;
+    };
+    gfx::set_vsync(first.ctx, true);
+    for (int frame = 0; frame < 3; ++frame)
+    {
+        REQUIRE(interval_of(first) == 1);
+        REQUIRE(interval_of(first) == 1);
+        REQUIRE(interval_of(second) == 0);
+    }
+    gfx::set_vsync(first.ctx, false);
+    REQUIRE(interval_of(first) == 0);
+}
+
 TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
 {
     application app;

@@ -20,6 +20,7 @@
 #    include <include/gpu/ganesh/gl/GrGLMakeWebGLInterface.h>
 #endif
 #include <thread>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -62,6 +63,8 @@ struct render_device::impl
     std::string name;
     bool hardware{};
     std::uint64_t allocations{};
+    // Swap interval of the current window; empty when it is not known.
+    std::optional<bool> vsync;
 
     ~impl()
     {
@@ -425,6 +428,7 @@ bool render_device::activate(SDL_Window* window)
         // Submit default-framebuffer work to its original drawable.
         impl_->context->flushAndSubmit();
     }
+    impl_->vsync.reset();
     if (!SDL_GL_MakeCurrent(window ? window : impl_->anchor, impl_->gl))
     {
         impl_->context->abandonContext();
@@ -493,7 +497,11 @@ void render_device::set_vsync([[maybe_unused]] bool enabled)
     // On Emscripten a swap interval selects the main loop's scheduler, which
     // application::exec() keeps on requestAnimationFrame.
 #ifndef __EMSCRIPTEN__
-    SDL_GL_SetSwapInterval(enabled ? 1 : 0);
+    // Setting the interval waits for the X server, too slow for every frame.
+    if (impl_->vsync != enabled && SDL_GL_SetSwapInterval(enabled ? 1 : 0))
+    {
+        impl_->vsync = enabled;
+    }
 #endif
 }
 GrDirectContext* render_device::ganesh() const
