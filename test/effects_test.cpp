@@ -7,6 +7,7 @@
 #include <circle/multi_effect.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/shader_effect_source.hpp>
+#include <cmath>
 #include <filesystem>
 #include <include/core/SkCanvas.h>
 #include <include/core/SkData.h>
@@ -551,6 +552,74 @@ TEST_CASE("layer shares unchanged pixels and invalidates for descendants",
     REQUIRE(pixel(root->texture({}), 5, 5) == SK_ColorGREEN);
     extra = nullptr;
     REQUIRE(pixel(root->texture({}), 5, 5) == SK_ColorBLUE);
+}
+
+TEST_CASE("layer of a fractional size is presented pixel for pixel",
+          "[effects]")
+{
+    trackable<item> root;
+    root->width = 155.33f;
+    root->height = 10.4f;
+    root->layer.enabled = true;
+    for (int i = 0; i < 52; ++i)
+    {
+        auto stripe = root->add<rectangle>();
+        stripe->x = i * 3;
+        stripe->width = 1;
+        stripe->height = i % 2 ? 11 : 5;
+        stripe->color = black;
+    }
+    const float ratio = GENERATE(1.f, 1.5f, 2.f);
+    root->layer.smooth = GENERATE(false, true);
+
+    auto surface = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(320, 32));
+    REQUIRE(surface);
+    surface->getCanvas()->clear(SK_ColorTRANSPARENT);
+    surface->getCanvas()->scale(ratio, ratio);
+    gfx::context ctx;
+    ctx.canvas = surface->getCanvas();
+    ctx.surface = surface.get();
+    ctx.device_pixel_ratio = ratio;
+    root->render(ctx);
+
+    const auto captured = root->texture(ctx);
+    REQUIRE(captured.width() == std::ceil(155.33f * ratio));
+    REQUIRE(captured.height() == std::ceil(10.4f * ratio));
+    int different = 0;
+    for (std::uint32_t y = 0; y < captured.height(); y += 3)
+    {
+        for (std::uint32_t x = 0; x < captured.width(); ++x)
+        {
+            different += pixel(surface, x, y) != pixel(captured, x, y);
+        }
+    }
+    REQUIRE(different == 0);
+}
+
+TEST_CASE("fractional position keeps every pixel column of a layer",
+          "[effects]")
+{
+    trackable<item> root;
+    root->width = 155.33f;
+    root->height = 10;
+    root->x = GENERATE(0.33f, 0.5f, 10.67f);
+    root->layer.enabled = true;
+    for (int i = 0; i < 52; ++i)
+    {
+        auto stripe = root->add<rectangle>();
+        stripe->x = i * 3;
+        stripe->width = 1;
+        stripe->height = 10;
+        stripe->antialiasing = false;
+        stripe->color = black;
+    }
+    const auto result = render(*root, 180, 10);
+    int columns = 0;
+    for (int x = 0; x < 180; ++x)
+    {
+        columns += pixel(result, x, 5) == SK_ColorBLACK;
+    }
+    REQUIRE(columns == 52);
 }
 
 TEST_CASE("source live false freezes pixels until scheduled", "[effects]")

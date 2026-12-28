@@ -74,7 +74,18 @@ void item_layer::render(gfx::context ctx)
     else
     {
         const auto image = texture(ctx);
-        detail::draw_texture(ctx, image, image.bounds, *smooth);
+        // The capture is rounded up to whole pixels. Like Qt, present it at
+        // that size: squeezing it into fractional bounds drops pixels.
+        rect destination = image.bounds;
+        if (texture_size->width <= 0)
+        {
+            destination.width = image.width() / ctx.device_pixel_ratio;
+        }
+        if (texture_size->height <= 0)
+        {
+            destination.height = image.height() / ctx.device_pixel_ratio;
+        }
+        detail::draw_texture(ctx, image, destination, *smooth);
     }
 }
 } // namespace circle
