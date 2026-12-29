@@ -143,6 +143,7 @@ function circle::light_theme
 function circle::make_timer_driver
 function circle::make_vsync_driver
 function circle::operator==
+function circle::report_binding_loop
 function circle::report_diagnostic
 function circle::sdl_input_window_id
 function circle::send_sdl_input_event

@@ -4,6 +4,7 @@
 
 #include <circle/anchors.hpp>
 #include <circle/detail/axis_bounds.hpp>
+#include <circle/diagnostics.hpp>
 #include <circle/item_layer.hpp>
 #include <circle/layout.hpp>
 #include <circle/object.hpp>

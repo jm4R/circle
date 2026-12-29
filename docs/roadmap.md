@@ -155,10 +155,11 @@ Before completing dependent public APIs, resolve:
 4. **ButtonGroup and Container — resolved.** ButtonGroup and `auto_exclusive`
    replaced the string radio groups; `container` is TabBar's base, not
    owned-LIFO StackView's.
-5. **Diagnostics — resolved for anchors and timers.** Invalid anchors are
-   rejected and reported through `report_diagnostic()`; Timer.running is the
-   control as in QML. Binding cycles are documented but not detected: the
-   reactive dependency recurses synchronously, so only converging cycles end.
+5. **Diagnostics — resolved for anchors, timers and binding cycles.** Invalid
+   anchors are rejected and reported through `report_diagnostic()`;
+   Timer.running is the control as in QML. Binding cycles that do not settle
+   are stopped and reported with the location of the binding, by default only
+   in builds without `NDEBUG`.
 6. **Property shape inconsistencies.** Image source dimensions and derived
    control states now use restricted views. Font is not `property<font>`.
 7. **Scheduling and scale.** Optional native vsync pacing is first-window
@@ -258,8 +259,8 @@ not a repository asset.
    the QML-compatible `text` property; `value` remains a compatibility reference.
 5. **Implemented:** Timer `running` controls scheduling (start/stop/restart,
    interval/repeat restarts), anchor contract violations are rejected with
-   deterministic diagnostics, and binding-cycle behavior is documented.
-   Cycle detection itself would require support in the reactive dependency.
+   deterministic diagnostics, and binding cycles that do not settle are
+   reported in debug builds.
 
 Exit criterion: public derived state cannot be assigned accidentally, focus is
 observable and deterministic across every scene mode, and later controls no

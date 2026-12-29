@@ -152,9 +152,21 @@ circle::scoped_connection observation =
 Keep callback captures valid for the entire subscription lifetime. Property
 notification is synchronous; avoid circular bindings. When a handler changes a
 property, it can immediately trigger other handlers. A cycle only terminates if
-its values stop changing (two `BIND_EQ` mirrors do); a cycle that keeps
-computing new values, such as `a = b + 1` with `b = a + 1`, recurses until the
-stack overflows. Circle does not detect binding loops.
+its values stop changing (two `BIND_EQ` mirrors do). A binding that keeps
+updating itself, as in `a = b + 1` with `b = a + 1`, would recurse until the
+stack overflows.
+
+In builds without `NDEBUG`, Circle stops such a binding after ten nested
+updates and reports a binding loop with the file and line of the binding
+through the [diagnostics handler](#anchors). Both bindings stay installed and
+the properties keep the last computed values. QML reports a loop on the first
+nested update, even when it would settle. Loops made only of handlers, without
+a binding, are not detected.
+
+Release builds skip the check. Configure Circle with
+`-DREACTIVE_CPP_BINDING_LOOP_CHECK=ON` to keep it there, or with `OFF` to
+disable it everywhere. Applications that link `circle::core` get the same
+setting, also from an installed package.
 
 ### Read-only observable state
 

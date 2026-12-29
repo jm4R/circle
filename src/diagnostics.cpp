@@ -2,6 +2,7 @@
 
 #include <cstdio>
 #include <mutex>
+#include <string>
 #include <utility>
 
 namespace circle {
@@ -41,6 +42,20 @@ void report_diagnostic(const diagnostic& value)
         return;
     }
     std::fprintf(stderr, "circle: %s\n", value.message.c_str());
+}
+
+void report_binding_loop(const binding_location& location)
+{
+    std::string message = "Binding loop detected";
+    if (location)
+    {
+        message += " for the binding created at ";
+        message += location.file;
+        message += ':';
+        message += std::to_string(location.line);
+    }
+    message += '.';
+    report_diagnostic({diagnostic_category::bindings, std::move(message)});
 }
 
 } // namespace circle

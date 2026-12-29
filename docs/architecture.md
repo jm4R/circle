@@ -104,10 +104,18 @@ cancellable pre-write notification.
 Ordinary value assignment removes a provider even when the visible value does
 not change. Copying a property copies only its current value. The optional
 CIRCLE_PROPERTY_NONCOPYABLE switch disables property copying; this is not the
-default. There is no general binding introspection or cycle detector:
-propagation is synchronous recursion, so a cycle whose values stop changing
-(for example two `BIND_EQ` mirrors) settles, while a cycle that keeps producing
-new values recurses until the stack overflows. Break such cycles explicitly.
+default. Propagation is synchronous recursion, so a cycle whose values stop
+changing (for example two `BIND_EQ` mirrors) settles. In builds
+without `NDEBUG`, a property counts the nested updates of its binding through
+stack-only publication guards, which cost it no memory. After ten of them it
+leaves the value alone until the outermost update returns and calls the
+reactive-cpp loop handler with the location that BIND recorded. Properties are
+templates, so every module has its own handler; diagnostics.hpp routes it to
+`report_diagnostic()` wherever it is included. With `NDEBUG` the check is
+compiled out and a diverging cycle overflows the stack. The
+`REACTIVE_CPP_BINDING_LOOP_CHECK` CMake option (`AUTO`, `ON`, `OFF`) overrides
+the default. An explicit value is exported with the installed package, because
+applications instantiate the same templates; object layouts do not depend on it.
 
 Font is an aggregate of reactive members with a manually forwarded aggregate
 signal, not `property<font>`. Bind individual members. Do not assume property
