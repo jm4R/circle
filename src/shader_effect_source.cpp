@@ -2,6 +2,7 @@
 #include <circle/scene.hpp>
 #include <circle/shader_effect_source.hpp>
 #include <circle/timer.hpp>
+#include <cmath>
 
 namespace circle {
 struct shader_effect_source_impl
@@ -142,7 +143,12 @@ gfx::texture shader_effect_source::capture_texture(gfx::context ctx)
 
 void shader_effect_source::draw(gfx::context ctx)
 {
-    detail::draw_texture(ctx, capture_texture(ctx), {0, 0, *width, *height},
-                         *smooth);
+    const auto image = capture_texture(ctx);
+    // The capture is rounded up to whole pixels, so like Qt round up the target
+    // as well: squeezing it into fractional bounds drops pixels.
+    const float ratio = ctx.device_pixel_ratio;
+    const rect destination{0, 0, std::ceil(*width * ratio) / ratio,
+                           std::ceil(*height * ratio) / ratio};
+    detail::draw_texture(ctx, image, destination, *smooth);
 }
 } // namespace circle

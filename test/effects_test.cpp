@@ -622,6 +622,105 @@ TEST_CASE("fractional position keeps every pixel column of a layer",
     REQUIRE(columns == 52);
 }
 
+TEST_CASE("effect source of a fractional size is presented pixel for pixel",
+          "[effects]")
+{
+    auto source = make_ptr<item>();
+    source->width = 155.33f;
+    source->height = 10.4f;
+    for (int i = 0; i < 52; ++i)
+    {
+        auto stripe = source->add<rectangle>();
+        stripe->x = i * 3;
+        stripe->width = 1;
+        stripe->height = i % 2 ? 11 : 5;
+        stripe->color = black;
+    }
+    trackable<shader_effect_source> capture;
+    capture->source_item = source;
+    capture->width = *source->width;
+    capture->height = *source->height;
+    const float ratio = GENERATE(1.f, 1.5f, 2.f);
+    capture->smooth = GENERATE(false, true);
+
+    auto surface = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(320, 32));
+    REQUIRE(surface);
+    surface->getCanvas()->clear(SK_ColorTRANSPARENT);
+    surface->getCanvas()->scale(ratio, ratio);
+    gfx::context ctx;
+    ctx.canvas = surface->getCanvas();
+    ctx.surface = surface.get();
+    ctx.device_pixel_ratio = ratio;
+    capture->render(ctx);
+
+    const auto captured = capture->texture(ctx);
+    REQUIRE(captured.width() == std::ceil(155.33f * ratio));
+    REQUIRE(captured.height() == std::ceil(10.4f * ratio));
+    int different = 0;
+    for (std::uint32_t y = 0; y < captured.height(); y += 3)
+    {
+        for (std::uint32_t x = 0; x < captured.width(); ++x)
+        {
+            different += pixel(surface, x, y) != pixel(captured, x, y);
+        }
+    }
+    REQUIRE(different == 0);
+}
+
+TEST_CASE("fractional position keeps every pixel column of an effect source",
+          "[effects]")
+{
+    auto source = make_ptr<item>();
+    source->width = 155.33f;
+    source->height = 10;
+    for (int i = 0; i < 52; ++i)
+    {
+        auto stripe = source->add<rectangle>();
+        stripe->x = i * 3;
+        stripe->width = 1;
+        stripe->height = 10;
+        stripe->antialiasing = false;
+        stripe->color = black;
+    }
+    trackable<shader_effect_source> capture;
+    capture->source_item = source;
+    capture->width = *source->width;
+    capture->height = *source->height;
+    capture->x = GENERATE(0.33f, 0.5f, 10.67f);
+    capture->smooth = false;
+    const auto result = render(*capture, 180, 10);
+    int columns = 0;
+    for (int x = 0; x < 180; ++x)
+    {
+        columns += pixel(result, x, 5) == SK_ColorBLACK;
+    }
+    REQUIRE(columns == 52);
+}
+
+TEST_CASE("effect source fills its own size regardless of the texture size",
+          "[effects]")
+{
+    auto source = make_ptr<rectangle>();
+    source->width = source->height = 10;
+    source->color = red;
+    trackable<shader_effect_source> capture;
+    capture->source_item = source;
+    capture->smooth = false;
+    capture->width = 40.5f;
+    capture->height = 20;
+    if (GENERATE(false, true))
+    {
+        capture->texture_size = size{4, 4};
+    }
+    const auto result = render(*capture);
+    REQUIRE(pixel(result, 0, 0) == SK_ColorRED);
+    REQUIRE(pixel(result, 40, 19) == SK_ColorRED);
+    REQUIRE(SkColorGetA(pixel(result, 41, 19)) == 0);
+    REQUIRE(SkColorGetA(pixel(result, 40, 20)) == 0);
+    capture->width = 0;
+    REQUIRE(SkColorGetA(pixel(render(*capture), 0, 0)) == 0);
+}
+
 TEST_CASE("source live false freezes pixels until scheduled", "[effects]")
 {
     auto source = make_ptr<rectangle>();
