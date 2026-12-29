@@ -91,6 +91,12 @@ gfx::texture source_layer::get(item& source, gfx::context ctx, rect area,
     if (area == rect{})
     {
         area = {0, 0, *source.width, *source.height};
+        if (resolution.width <= 0 && resolution.height <= 0)
+        {
+            // Qt stretches the item over the rounded up texture instead, which
+            // moves glyphs and blurs edges.
+            area = pixel_aligned(area, ctx.device_pixel_ratio);
+        }
     }
     const float dpr = ctx.device_pixel_ratio;
     if (!std::isfinite(dpr) || dpr <= 0)

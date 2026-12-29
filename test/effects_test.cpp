@@ -10,6 +10,7 @@
 #include <circle/opacity_mask.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/shader_effect_source.hpp>
+#include <circle/text.hpp>
 #include <cmath>
 #include <filesystem>
 #include <include/core/SkCanvas.h>
@@ -930,6 +931,56 @@ TEST_CASE("a scaled effect keeps its fractional position", "[effects]")
     const auto fractional = at_position(0.5f);
     REQUIRE(fractional != at_position(0));
     REQUIRE(fractional != at_position(1));
+}
+
+TEST_CASE("a layer does not move or blur the content it captures", "[effects]")
+{
+    auto content = make_ptr<item>();
+    content->width = 127.344f;
+    content->height = 18.6f;
+    for (int i = 0; i < 12; ++i)
+    {
+        auto label = content->add<text_item>();
+        label->text = "Ag";
+        label->x = i * 10.3f;
+        label->font.pixel_size = 11;
+        auto line = content->add<rectangle>();
+        line->x = i * 10.3f;
+        line->y = 15.4f;
+        line->width = 5.7f;
+        line->height = 1.5f;
+        line->color = black;
+    }
+    const float ratio = GENERATE(1.f, 1.5f, 2.f);
+    CAPTURE(ratio);
+    const auto plain = render_at(*content, ratio);
+
+    auto surface = plain;
+    SECTION("item layer")
+    {
+        content->layer.enabled = true;
+        content->layer.smooth = GENERATE(false, true);
+        surface = render_at(*content, ratio);
+    }
+    SECTION("shader effect source")
+    {
+        trackable<shader_effect_source> capture;
+        capture->source_item = content;
+        capture->width = *content->width;
+        capture->height = *content->height;
+        surface = render_at(*capture, ratio);
+    }
+    int different = 0;
+    for (int y = 0; y < plain->height(); ++y)
+    {
+        for (int x = 0; x < plain->width(); ++x)
+        {
+            const int expected = SkColorGetR(pixel(plain, x, y));
+            const int actual = SkColorGetR(pixel(surface, x, y));
+            different += std::abs(expected - actual) > 2;
+        }
+    }
+    REQUIRE(different == 0);
 }
 
 TEST_CASE("an effect source without a size still provides a mask", "[effects]")
