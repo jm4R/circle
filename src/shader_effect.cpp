@@ -1,5 +1,6 @@
 #include "private/effect_source_proxy.hpp"
 #include "private/gfx.hpp"
+#include "private/source_layer.hpp"
 #include "private/texture_backend.hpp"
 #include <circle/shader_effect.hpp>
 
@@ -195,9 +196,12 @@ void shader_effect::draw(gfx::context ctx)
                 cycle ? gfx::texture{} : found->second.proxy.get(ctx);
             if (texture)
             {
+                const item& source = *found->second.source;
+                const rect area =
+                    detail::stretched(texture, source, {0, 0, *width, *height});
                 auto matrix = SkMatrix::RectToRect(
                     SkRect::MakeWH(texture.width(), texture.height()),
-                    SkRect::MakeWH(*width, *height));
+                    SkRect::MakeXYWH(area.x, area.y, area.width, area.height));
                 input = gfx::texture_access::image(texture)->makeShader(
                     SkTileMode::kDecal, SkTileMode::kDecal,
                     SkSamplingOptions(SkFilterMode::kLinear), matrix);

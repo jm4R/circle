@@ -5,6 +5,27 @@
 
 namespace circle::detail {
 
+// Whole pixels covering a logical length.
+int pixel_count(float length, float device_pixel_ratio);
+
+// The area grown to whole pixels. Effect passes work on such areas, so that a
+// pass at the source's own scale copies pixels instead of resampling them.
+rect pixel_aligned(rect area, float device_pixel_ratio);
+
+// A texture of an entire item, given the bounds it covers pixel for pixel. A
+// texture of another resolution is stretched over the item instead.
+gfx::texture cover_item(gfx::texture texture, size item_size,
+                        float device_pixel_ratio);
+
+// Where a texture of an entire item lands when the item fills the target. An
+// item without a size may still provide a texture, which then fills the target.
+rect stretched(const gfx::texture& texture, const item& source, rect target);
+
+inline rect scaled(rect area, float sx, float sy)
+{
+    return {area.x * sx, area.y * sy, area.width * sx, area.height * sy};
+}
+
 class source_layer
 {
 public:

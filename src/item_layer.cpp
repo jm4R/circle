@@ -66,8 +66,13 @@ void item_layer::render(gfx::context ctx)
     const size target{*impl_->owner.width, *impl_->owner.height};
     if (impl_->effect)
     {
-        source_rect = impl_->effect->effect_rect(target);
-        const auto image = texture(ctx);
+        const rect area = impl_->effect->effect_rect(target);
+        const bool padded = !(area == rect{0, 0, target.width, target.height});
+        const float ratio = ctx.device_pixel_ratio;
+        source_rect = padded ? detail::pixel_aligned(area, ratio) : rect{};
+        const auto image =
+            padded ? texture(ctx)
+                   : detail::cover_item(texture(ctx), target, ratio);
         impl_->effect->set_has_proxy_source(false);
         impl_->effect->render_effect(ctx, image, target, target);
     }

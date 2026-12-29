@@ -1,10 +1,13 @@
 #include "sk_color_pixel.hpp"
 #include <catch2/catch.hpp>
 #include <chrono>
+#include <circle/drop_shadow.hpp>
 #include <circle/flickable.hpp>
+#include <circle/glow.hpp>
 #include <circle/image.hpp>
 #include <circle/inner_shadow.hpp>
 #include <circle/multi_effect.hpp>
+#include <circle/opacity_mask.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/shader_effect_source.hpp>
 #include <cmath>
@@ -719,6 +722,162 @@ TEST_CASE("effect source fills its own size regardless of the texture size",
     REQUIRE(SkColorGetA(pixel(result, 40, 20)) == 0);
     capture->width = 0;
     REQUIRE(SkColorGetA(pixel(render(*capture), 0, 0)) == 0);
+}
+
+namespace {
+ptr<item> make_stripes(float width)
+{
+    auto source = make_ptr<item>();
+    source->width = width;
+    source->height = 20;
+    for (int i = 0; i < 52; ++i)
+    {
+        auto stripe = source->add<rectangle>();
+        stripe->x = i * 3;
+        stripe->width = 1;
+        stripe->height = 20;
+        stripe->antialiasing = false;
+        stripe->color = black;
+    }
+    return source;
+}
+
+sk_sp<SkSurface> render_at(item& effect, float ratio)
+{
+    auto surface = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(400, 40));
+    REQUIRE(surface);
+    surface->getCanvas()->clear(SK_ColorWHITE);
+    surface->getCanvas()->scale(ratio, ratio);
+    gfx::context ctx;
+    ctx.canvas = surface->getCanvas();
+    ctx.surface = surface.get();
+    ctx.device_pixel_ratio = ratio;
+    effect.polish_tree();
+    effect.render(ctx);
+    return surface;
+}
+
+int blurred_columns(item& effect, float ratio)
+{
+    const auto surface = render_at(effect, ratio);
+    int blurred = 0;
+    for (int i = 0; i < 52; ++i)
+    {
+        // Every second stripe starts on a whole pixel at 1.5 as well.
+        if (ratio == 1.5f && i % 2)
+        {
+            continue;
+        }
+        const auto column = static_cast<int>(i * 3 * ratio);
+        blurred += pixel(surface, column, 10) != SK_ColorBLACK;
+    }
+    return blurred;
+}
+
+template <typename T>
+ptr<T> make_effect_for(const ptr<item>& source)
+{
+    auto effect = make_ptr<T>();
+    effect->source = source;
+    effect->width = *source->width;
+    effect->height = *source->height;
+    return effect;
+}
+} // namespace
+
+TEST_CASE("effects keep content sharp at the source's own scale", "[effects]")
+{
+    const auto source = make_stripes(GENERATE(155.33f, 156.f));
+    const float ratio = GENERATE(1.f, 1.5f, 2.f);
+    CAPTURE(*source->width, ratio);
+
+    SECTION("multi effect")
+    {
+        auto effect = make_effect_for<multi_effect>(source);
+        REQUIRE(blurred_columns(*effect, ratio) == 0);
+        effect->shadow_enabled = true;
+        effect->shadow_horizontal_offset = 2.5f;
+        REQUIRE(blurred_columns(*effect, ratio) == 0);
+        effect->padding_rect = rect{1.3f, 1.3f, 2.6f, 2.6f};
+        REQUIRE(blurred_columns(*effect, ratio) == 0);
+    }
+    SECTION("masked multi effect")
+    {
+        auto mask = make_ptr<rectangle>();
+        mask->width = *source->width;
+        mask->height = *source->height;
+        auto effect = make_effect_for<multi_effect>(source);
+        effect->mask_source = mask;
+        effect->mask_enabled = true;
+        REQUIRE(blurred_columns(*effect, ratio) == 0);
+    }
+    SECTION("multi effect on a layer")
+    {
+        source->layer.enabled = true;
+        const auto plain = render_at(*source, ratio);
+        auto effect = make_ptr<multi_effect>();
+        source->layer.effect = effect;
+        const auto with_effect = render_at(*source, ratio);
+        int different = 0;
+        for (int x = 0; x < plain->width(); ++x)
+        {
+            different += pixel(plain, x, 10) != pixel(with_effect, x, 10);
+        }
+        REQUIRE(different == 0);
+        effect->shadow_enabled = true;
+        effect->blur_max = 5;
+        effect->blur_multiplier = .3f;
+        REQUIRE(blurred_columns(*source, ratio) == 0);
+    }
+    SECTION("drop shadow")
+    {
+        auto effect = make_effect_for<drop_shadow>(source);
+        effect->radius = 8;
+        effect->horizontal_offset = GENERATE(0.f, 3.f, 2.5f);
+        REQUIRE(blurred_columns(*effect, ratio) == 0);
+        effect->transparent_border = false;
+        REQUIRE(blurred_columns(*effect, ratio) == 0);
+    }
+    SECTION("glow")
+    {
+        auto effect = make_effect_for<glow>(source);
+        effect->radius = 8;
+        REQUIRE(blurred_columns(*effect, ratio) == 0);
+    }
+    SECTION("inner shadow")
+    {
+        auto effect = make_effect_for<inner_shadow>(source);
+        effect->horizontal_offset = 2.5f;
+        REQUIRE(blurred_columns(*effect, ratio) == 0);
+    }
+    SECTION("opacity mask")
+    {
+        auto mask = make_ptr<rectangle>();
+        mask->width = *source->width;
+        mask->height = *source->height;
+        auto effect = make_effect_for<opacity_mask>(source);
+        effect->mask_source = mask;
+        REQUIRE(blurred_columns(*effect, ratio) == 0);
+    }
+}
+
+TEST_CASE("an effect source without a size still provides a mask", "[effects]")
+{
+    auto source = make_ptr<item>();
+    source->width = source->height = 20;
+    auto fill = source->add<rectangle>();
+    fill->width = fill->height = 20;
+    fill->color = red;
+    auto mask = make_ptr<shader_effect_source>();
+    mask->source_item = source;
+    auto masked = make_effect_for<opacity_mask>(source);
+    REQUIRE(SkColorGetA(pixel(render(*masked), 10, 10)) == 0);
+    masked->mask_source = mask;
+    REQUIRE(pixel(render(*masked), 10, 10) == SK_ColorRED);
+    auto effect = make_effect_for<multi_effect>(source);
+    effect->mask_source = mask;
+    effect->mask_enabled = true;
+    REQUIRE(pixel(render(*effect), 10, 10) == SK_ColorRED);
 }
 
 TEST_CASE("source live false freezes pixels until scheduled", "[effects]")
