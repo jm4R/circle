@@ -11,7 +11,10 @@ kompiluje, może doprowadzić do niespójnego stanu, odczytu zniszczonego obiekt
 albo przepełnienia stosu. Najprostszym usprawnieniem codziennej pracy będzie
 ujednolicenie właściwości `count`.
 
-## Stan wdrożenia na gałęzi improve-api
+## Stan wdrożenia
+
+Zmiany powstały na gałęzi `improve-api` i są już w `develop`, ale jeszcze nie
+w `master`. Tabelę porównano z kodem 29 grudnia 2026 r.
 
 Poniższa tabela aktualizuje pierwotną analizę. Opisy i przykłady w dalszych
 sekcjach dokumentują stan wyjściowy oraz rozważane warianty.
@@ -22,7 +25,7 @@ sekcjach dokumentują stan wyjściowy oraz rozważane warianty.
 | 2 | `parent()` i `children()` zwracają stałe referencje. Rodzica zmienia się przez `add()`, `insert()` lub `insert_after()`. Uchwyty do zawartości sceny, nakładki, GroupBox i ToolBar są chronione przed podmianą. | Binding do właściwości rodzica trzeba ponownie zainstalować po zmianie rodzica. |
 | 3 | `item::children_rect` obejmuje wszystkie bezpośrednie dzieci, również ukryte. Dotychczasowe wymiary dotyczą widocznych dzieci. | — |
 | 4A | `make_binding` przyjmuje lambdy z capture, również przenoszalne bez kopiowania. `BIND` nadal generuje lambdę bez capture. | Warianty 4B i 4C pozostają eksperymentami. |
-| 5 | `property::has_provider()` informuje o podłączonym źródle wartości. | Diagnostyka cykli i utraty bindingów. |
+| 5 | `property::has_provider()` informuje o podłączonym źródle wartości. Cykle kotwic są wykrywane i zgłaszane. | Diagnostyka cykli i utraty bindingów. |
 | 7 | `stack_layout` z `count`, `current_index`, wyborem strony i obliczaniem rozmiaru z podpowiedzi wszystkich stron. | Właściwości dołączone StackLayout i wyłączenie wypełnienia osi przez `Layout.fillWidth/Height`. |
 | 8 | `combo_box::highlighted_index`, `highlighted(int)` i `text_at(int)`. | Role modelu, `find()`, `display_text`. |
 | 9 | `slider::live` oraz `snap_mode`. Aby zachować przyciąganie podczas przeciągania, ustaw `slider::snap_always`. | — |
@@ -32,20 +35,23 @@ Punkty 6 i 11 pozostają otwarte.
 
 ## Proponowana kolejność prac
 
-| Priorytet | Zadanie | Koszt |
-|---|---|---|
-| P0 | [Zabezpieczenie parent i children()](#2-drzewo-elementów) | Średni/duży |
-| P0 | [Bezpieczny czas życia modeli](#10-czas-życia-modeli) | Średni |
-| P0 | [Diagnostyka cykli bindingów](#5-diagnostyka-bindingów) | Duży |
-| P1 | [Ujednolicenie count i właściwości pochodnych](#1-spójność-właściwości) | Mały |
-| P1 | [children_rect i z typu unit](#3-geometria-dzieci) | Średni |
-| P1 | [make_binding z capture](#4-ergonomia-bindingów) | Mały |
-| P1 | [Slider.live i snap_mode](#9-slider) | Średni |
-| P1 | [StackLayout](#7-stacklayout) | Średni |
-| P2 | [Rozbudowa ComboBox](#8-combobox) | Średni/duży |
-| P2 | [Ergonomia anchors](#6-anchors) | Średni |
-| P2 | [Ujednolicenie obserwacji właściwości](#11-obserwacja-właściwości-i-sygnały) | Mały |
-| Eksperyment | [Automatyczne wykrywanie zależności](#4-ergonomia-bindingów) | Duży |
+Kolejność i koszty pochodzą z pierwotnej analizy. Kolumna „Stan” podsumowuje
+[tabelę wdrożenia](#stan-wdrożenia).
+
+| Priorytet | Zadanie | Koszt | Stan |
+|---|---|---|---|
+| P0 | [Zabezpieczenie parent i children()](#2-drzewo-elementów) | Średni/duży | Gotowe |
+| P0 | [Bezpieczny czas życia modeli](#10-czas-życia-modeli) | Średni | Gotowe |
+| P0 | [Diagnostyka cykli bindingów](#5-diagnostyka-bindingów) | Duży | Otwarte |
+| P1 | [Ujednolicenie count i właściwości pochodnych](#1-spójność-właściwości) | Mały | Gotowe |
+| P1 | [children_rect i z typu unit](#3-geometria-dzieci) | Średni | Gotowe |
+| P1 | [make_binding z capture](#4-ergonomia-bindingów) | Mały | Gotowe |
+| P1 | [Slider.live i snap_mode](#9-slider) | Średni | Gotowe |
+| P1 | [StackLayout](#7-stacklayout) | Średni | Częściowo |
+| P2 | [Rozbudowa ComboBox](#8-combobox) | Średni/duży | Częściowo |
+| P2 | [Ergonomia anchors](#6-anchors) | Średni | Otwarte |
+| P2 | [Ujednolicenie obserwacji właściwości](#11-obserwacja-właściwości-i-sygnały) | Mały | Otwarte |
+| Eksperyment | [Automatyczne wykrywanie zależności](#4-ergonomia-bindingów) | Duży | Otwarte |
 
 ## 1. Spójność właściwości
 
