@@ -3,6 +3,8 @@
 #include <circle/item.hpp>
 #include <circle/texture.hpp>
 
+class SkCanvas;
+
 namespace circle::detail {
 
 // Whole pixels covering a logical length.
@@ -48,5 +50,13 @@ private:
 
 void draw_texture(gfx::context ctx, const gfx::texture& texture,
                   rect destination, bool smooth);
+
+// Moves the canvas origin to the nearest whole pixel, unless the canvas is
+// rotated or scaled and the content has to be resampled anyway.
+void snap_origin_to_pixel(SkCanvas& canvas, float device_pixel_ratio);
+
+// Draws the output of an effect pass. Unlike Qt, a fractional position does not
+// blur it.
+void draw_effect(gfx::context ctx, const gfx::texture& output, rect area);
 
 } // namespace circle::detail

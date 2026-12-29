@@ -102,6 +102,8 @@ void opacity_mask::draw(gfx::context ctx)
     paint.setAlphaf(gfx::clamp_opacity(ctx.opacity));
     const rect area =
         detail::pixel_aligned({0, 0, *width, *height}, ctx.device_pixel_ratio);
+    SkAutoCanvasRestore restore(ctx.canvas, true);
+    detail::snap_origin_to_pixel(*ctx.canvas, ctx.device_pixel_ratio);
     ctx.canvas->drawRect(SkRect::MakeWH(area.width, area.height), paint);
 }
 } // namespace circle

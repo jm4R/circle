@@ -861,6 +861,77 @@ TEST_CASE("effects keep content sharp at the source's own scale", "[effects]")
     }
 }
 
+TEST_CASE("effects at a fractional position are drawn from a whole pixel",
+          "[effects]")
+{
+    const auto source = make_stripes(155.33f);
+    const float ratio = GENERATE(1.f, 1.5f, 2.f);
+    const float position = GENERATE(0.33f, 0.5f, 10.67f);
+    CAPTURE(ratio, position);
+    const auto require_snapped = [&](item& presented) {
+        presented.x = position;
+        presented.y = position;
+        const auto fractional = render_at(presented, ratio);
+        const float whole = std::round(position * ratio) / ratio;
+        presented.x = whole;
+        presented.y = whole;
+        const auto expected = render_at(presented, ratio);
+        int different = 0;
+        for (int x = 0; x < expected->width(); ++x)
+        {
+            different += pixel(fractional, x, 20) != pixel(expected, x, 20);
+        }
+        REQUIRE(different == 0);
+    };
+
+    SECTION("multi effect")
+    {
+        auto effect = make_effect_for<multi_effect>(source);
+        effect->shadow_enabled = GENERATE(false, true);
+        require_snapped(*effect);
+    }
+    SECTION("multi effect on a layer")
+    {
+        auto effect = make_ptr<multi_effect>();
+        source->layer.enabled = true;
+        source->layer.effect = effect;
+        require_snapped(*source);
+    }
+    SECTION("drop shadow")
+    {
+        require_snapped(*make_effect_for<drop_shadow>(source));
+    }
+    SECTION("glow")
+    {
+        require_snapped(*make_effect_for<glow>(source));
+    }
+    SECTION("inner shadow")
+    {
+        require_snapped(*make_effect_for<inner_shadow>(source));
+    }
+    SECTION("opacity mask")
+    {
+        auto effect = make_effect_for<opacity_mask>(source);
+        effect->mask_source = source;
+        require_snapped(*effect);
+    }
+}
+
+TEST_CASE("a scaled effect keeps its fractional position", "[effects]")
+{
+    const auto source = make_stripes(156);
+    auto effect = make_effect_for<multi_effect>(source);
+    effect->transform_origin = item::top_left;
+    effect->scale = 2;
+    const auto at_position = [&](float x) {
+        effect->x = x;
+        return pixel(render_at(*effect, 1), 12, 10);
+    };
+    const auto fractional = at_position(0.5f);
+    REQUIRE(fractional != at_position(0));
+    REQUIRE(fractional != at_position(1));
+}
+
 TEST_CASE("an effect source without a size still provides a mask", "[effects]")
 {
     auto source = make_ptr<item>();

@@ -213,7 +213,7 @@ void glow::draw(gfx::context ctx)
         impl_->pixel_ratio = ctx.device_pixel_ratio;
         impl_->rendered_parameters = impl_->parameters;
     }
-    detail::draw_texture(ctx, impl_->output, area, true);
+    detail::draw_effect(ctx, impl_->output, area);
 }
 
 } // namespace circle

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <include/core/SkCanvas.h>
+#include <include/core/SkMatrix.h>
 #include <include/core/SkPaint.h>
 #include <include/core/SkSurface.h>
 #include <vector>
@@ -182,5 +183,32 @@ void draw_texture(gfx::context ctx, const gfx::texture& texture,
         SkSamplingOptions(smooth ? SkFilterMode::kLinear
                                  : SkFilterMode::kNearest),
         &paint);
+}
+
+void snap_origin_to_pixel(SkCanvas& canvas, float device_pixel_ratio)
+{
+    SkMatrix matrix = canvas.getTotalMatrix();
+    const auto unscaled = [&](float scale) {
+        return std::abs(scale - device_pixel_ratio) < 1e-4f;
+    };
+    if (!matrix.isScaleTranslate() || !unscaled(matrix.getScaleX()) ||
+        !unscaled(matrix.getScaleY()))
+    {
+        return;
+    }
+    matrix.setTranslateX(std::round(matrix.getTranslateX()));
+    matrix.setTranslateY(std::round(matrix.getTranslateY()));
+    canvas.setMatrix(matrix);
+}
+
+void draw_effect(gfx::context ctx, const gfx::texture& output, rect area)
+{
+    if (!ctx.canvas)
+    {
+        return;
+    }
+    SkAutoCanvasRestore restore(ctx.canvas, true);
+    snap_origin_to_pixel(*ctx.canvas, ctx.device_pixel_ratio);
+    draw_texture(ctx, output, area, true);
 }
 } // namespace circle::detail

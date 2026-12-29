@@ -225,7 +225,7 @@ void inner_shadow::draw(gfx::context ctx)
         impl_->pixel_ratio = dpr;
         impl_->rendered_parameters = impl_->parameters;
     }
-    detail::draw_texture(ctx, impl_->output, output_area, true);
+    detail::draw_effect(ctx, impl_->output, output_area);
 }
 
 } // namespace circle
