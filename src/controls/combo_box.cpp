@@ -1,8 +1,10 @@
 #include <circle/accessibility.hpp>
 #include <circle/controls/combo_box.hpp>
 #include <circle/controls/popup.hpp>
+#include <circle/scene.hpp>
 
 #include "private/control_paint.hpp"
+#include "private/popup_panel.hpp"
 #include "private/text_shaping.hpp"
 
 #include <include/core/SkCanvas.h>
@@ -14,18 +16,80 @@
 
 namespace circle {
 
+// The rows of an open list, scrolled by its popup.
+class combo_popup_rows : public item
+{
+public:
+    explicit combo_popup_rows(combo_box& owner) : owner_{owner} {}
+    using item::redraw;
+
+    bool is_mouse_target() const override
+    {
+        return owner_.effectively_enabled();
+    }
+
+protected:
+    void draw(gfx::context ctx) override { owner_.draw_popup_rows(ctx); }
+
+    void on_event(event& ev) override
+    {
+        if (ev.type != event_type::pointer)
+        {
+            return;
+        }
+        auto& pointer = ev.pointer;
+        if (pointer.type == pointer_event_type::press)
+        {
+            pointer.accepted = true;
+        }
+        else if (pointer.type == pointer_event_type::move)
+        {
+            owner_.set_highlight(
+                owner_.popup_index_at(pointer.position.x, pointer.position.y),
+                true);
+        }
+        else if (pointer.type == pointer_event_type::release &&
+                 pointer.button == mouse_button::left)
+        {
+            owner_.select_item(
+                owner_.popup_index_at(pointer.position.x, pointer.position.y));
+        }
+    }
+
+private:
+    combo_box& owner_;
+};
+
 class combo_popup_target : public popup
 {
 public:
     explicit combo_popup_target(combo_box& owner) : owner_{owner}
     {
-        take_focus = false;
+        rows_ = retain_part(make_ptr<combo_popup_rows>(owner));
+        view_ = detail::make_scrolled_content(*this);
+        padding = 0;
+        top_margin = 6;
+        bottom_margin = 6;
         close_policy = close_on_escape | close_on_press_outside_parent;
+        view_->add(rows_);
+        rows_->width = BIND_EQ(view_->width);
+        view_->content_height = BIND_EQ(rows_->height);
     }
 
-    bool is_mouse_target() const override
+    combo_popup_rows& rows() { return *rows_; }
+    void update_rows()
     {
-        return visible && owner_.effectively_enabled();
+        update_implicit_size();
+        reposition();
+        rows_->redraw();
+    }
+
+    void show_row(int index, unit row_height)
+    {
+        if (index >= 0)
+        {
+            detail::scroll_into_view(*view_, index * row_height, row_height);
+        }
     }
 
     void watch_owner_visibility()
@@ -55,31 +119,49 @@ public:
     }
 
 protected:
-    void draw(gfx::context ctx) override { owner_.draw_popup(ctx); }
-
-    void on_event(event& ev) override
+    bool accepts_pointer() const override
     {
-        popup::on_event(ev);
-        if (ev.type != event_type::pointer || !visible)
-        {
-            return;
-        }
-        if (ev.pointer.type == pointer_event_type::move)
-        {
-            owner_.set_highlight(owner_.popup_index_at(ev.pointer.position.x,
-                                                       ev.pointer.position.y),
-                                 true);
-        }
-        else if (ev.pointer.type == pointer_event_type::release &&
-                 ev.pointer.button == mouse_button::left)
-        {
-            owner_.select_item(owner_.popup_index_at(ev.pointer.position.x,
-                                                     ev.pointer.position.y));
-        }
+        return visible && owner_.effectively_enabled();
+    }
+
+    void update_implicit_size() override
+    {
+        implicit_width = *owner_.width;
+        implicit_height = rows_ ? *rows_->height : unit{0};
+        arrange();
+    }
+
+    // Below the control, or above it when only that side has enough room.
+    void place(circle::scene& scene) override
+    {
+        constexpr unit gap = 2;
+        const unit low = top_margin->value_or(0);
+        const unit high = *scene.height - bottom_margin->value_or(0);
+        limit_height(std::max(unit{0}, high - low));
+        const auto [left, top] = owner_.map_to_scene(0, 0);
+        const auto [below_x, below] =
+            owner_.map_to_scene(0, *owner_.height + gap);
+        const unit above = top - gap - *height;
+        const unit wanted =
+            below + *height > high && above >= low ? above : unit{below};
+        set_scene_position(
+            {left, std::clamp(wanted, low, std::max(low, high - *height))});
+    }
+
+    void draw(gfx::context ctx) override
+    {
+        const auto palette = resolved_theme();
+        detail::fill_rounded_rect(ctx, 0, 0, *width, *height,
+                                  palette.corner_radius, palette.surface);
+        detail::stroke_rounded_rect(ctx, 0, 0, *width, *height,
+                                    palette.corner_radius, palette.border_width,
+                                    palette.border);
     }
 
 private:
     combo_box& owner_;
+    tracking_ptr<flickable> view_;
+    tracking_ptr<combo_popup_rows> rows_;
     std::vector<scoped_connection> visibility_connections_;
 };
 
@@ -88,8 +170,9 @@ combo_box::~combo_box() = default;
 combo_box::combo_box()
 {
     focus_policy = circle::focus_policy::strong_focus;
-    popup_target_ = add_internal<combo_popup_target>(*this);
+    popup_target_ = make_ptr<combo_popup_target>(*this);
     popup_target_->z = 1000;
+    popup_target_->set_parent(tracking_from(this));
 
     count.set(BIND(model, static_cast<int>(model.size())));
     model.value_changed() += [this] {
@@ -135,8 +218,8 @@ combo_box::combo_box()
         auto self = tracking_from(this);
         if (popup_target_)
         {
-            auto target =
-                static_pointer_cast<combo_popup_target>(popup_target_);
+            auto target = static_pointer_cast<combo_popup_target>(
+                tracking_ptr<popup>{popup_target_});
             target->watch_owner_visibility();
             if (!self || !target)
             {
@@ -144,7 +227,7 @@ combo_box::combo_box()
             }
             if (popup_open && !model->empty())
             {
-                target->open_below(*this);
+                target->open();
             }
             else
             {
@@ -158,14 +241,12 @@ combo_box::combo_box()
         }
     };
     popup_opened_changed_ =
-        static_pointer_cast<combo_popup_target>(popup_target_)
-            ->opened.value_changed()
-            .connect([this](bool open) {
-                if (!open && popup_open)
-                {
-                    popup_open.set_current_value(false);
-                }
-            });
+        popup_target_->opened.value_changed().connect([this](bool open) {
+            if (!open && popup_open)
+            {
+                popup_open.set_current_value(false);
+            }
+        });
     width.value_changed() += [this] { layout_popup(); };
     height.value_changed() += [this] { layout_popup(); };
     key_pressed.connect_own([this](key_event& ev) {
@@ -265,6 +346,9 @@ void combo_box::set_highlight(int index, bool interactive)
     if (highlighted_index.set(index) && self && *highlighted_index == index)
     {
         redraw();
+        auto& target = static_cast<combo_popup_target&>(*popup_target_);
+        target.rows().redraw();
+        target.show_row(index, resolved_theme().popup_item_height);
         if (interactive && index >= 0)
         {
             highlighted(index);
@@ -279,13 +363,10 @@ void combo_box::layout_popup()
         return;
     }
     const auto palette = resolved_theme();
-    popup_target_->width = *width;
-    popup_target_->height = *count * palette.popup_item_height;
-    if (popup_open)
-    {
-        auto target = static_pointer_cast<combo_popup_target>(popup_target_);
-        target->open_below(*this);
-    }
+    auto& target = static_cast<combo_popup_target&>(*popup_target_);
+    target.width = *width;
+    target.rows().height = *count * palette.popup_item_height;
+    target.update_rows();
 }
 
 void combo_box::toggle_popup()
@@ -352,16 +433,14 @@ void combo_box::select_item(int index)
     }
 }
 
-int combo_box::popup_index_at(float device_x, float device_y) const
+int combo_box::popup_index_at(float scene_x, float scene_y) const
 {
-    if (!popup_target_)
-    {
-        return -1;
-    }
-    const auto local = popup_target_->map_to_local(device_x, device_y);
+    const auto local = static_cast<combo_popup_target&>(*popup_target_)
+                           .rows()
+                           .map_to_local(scene_x, scene_y);
     const float row_height = resolved_theme().popup_item_height;
     if (local.first < 0 || local.first >= *popup_target_->width ||
-        local.second < 0 || local.second >= *popup_target_->height ||
+        local.second < 0 || local.second >= *count * row_height ||
         row_height <= 0)
     {
         return -1;
@@ -390,7 +469,8 @@ void combo_box::on_theme_changed()
     layout_popup();
     if (popup_open && popup_target_)
     {
-        static_pointer_cast<combo_popup_target>(popup_target_)
+        static_pointer_cast<combo_popup_target>(
+            tracking_ptr<popup>{popup_target_})
             ->watch_owner_visibility();
     }
 }
@@ -481,13 +561,10 @@ void combo_box::draw(gfx::context ctx)
     }
 }
 
-void combo_box::draw_popup(gfx::context ctx)
+void combo_box::draw_popup_rows(gfx::context ctx)
 {
     const auto palette = resolved_theme();
     const float row_height = palette.popup_item_height;
-    detail::fill_rounded_rect(ctx, 0, 0, *popup_target_->width,
-                              *popup_target_->height, palette.corner_radius,
-                              palette.surface);
     for (int i = 0; i < *count; ++i)
     {
         const float y = i * row_height;
@@ -520,9 +597,6 @@ void combo_box::draw_popup(gfx::context ctx)
             ctx.canvas->restore();
         }
     }
-    detail::stroke_rounded_rect(ctx, 0, 0, *popup_target_->width,
-                                *popup_target_->height, palette.corner_radius,
-                                palette.border_width, palette.border);
 }
 
 void combo_box::describe_accessibility(

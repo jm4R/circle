@@ -528,12 +528,14 @@ TEST_CASE("Scenes own independent themes, overlays and focus", "[scene]")
     auto menu = make_ptr<popup>();
     menu->width = 150;
     menu->height = 60;
-    first.content_item()->add(menu);
+    menu->margins = 0;
+    menu->focus = true;
+    menu->set_parent(first.content_item());
     menu->open_at(120, 80);
-    REQUIRE(menu->parent() == first.overlay().get());
+    REQUIRE(menu->parent() == first.content_item());
     REQUIRE(*menu->x == 50.0f);
     REQUIRE(*menu->y == 40.0f);
-    REQUIRE(first.active_focus_item() == menu.get());
+    REQUIRE(detail::popup_of(first.active_focus_item().get()) == menu.get());
     REQUIRE_FALSE(second.active_focus_item());
     menu->close();
     REQUIRE_FALSE(first.active_focus_item());

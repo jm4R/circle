@@ -132,11 +132,11 @@ TEST_CASE("Dialog detaches and can restore each default part")
     property = item::tracking_from(custom.get());
     REQUIRE(original);
     CHECK_FALSE(original->parent());
-    CHECK(custom->parent() == value.get());
+    CHECK(detail::popup_of(custom->parent().get()) == value.get());
 
     property = original;
     CHECK_FALSE(custom->parent());
-    CHECK(original->parent() == value.get());
+    CHECK(detail::popup_of(original->parent().get()) == value.get());
     property = item::tracking_from(custom.get());
     value.reset();
     CHECK_FALSE(original);

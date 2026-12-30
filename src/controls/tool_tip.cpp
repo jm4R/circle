@@ -5,6 +5,7 @@
 #include <circle/timer.hpp>
 
 #include "private/control_paint.hpp"
+#include "private/popup_panel.hpp"
 
 #include <algorithm>
 
@@ -99,7 +100,8 @@ void tool_tip_attached::show(std::string value, int duration)
     shared_tool_tip* shared = nullptr;
     for (const auto& child : owner_scene->overlay()->children())
     {
-        if ((shared = dynamic_cast<shared_tool_tip*>(child.get())))
+        if ((shared = dynamic_cast<shared_tool_tip*>(
+                 detail::popup_in_overlay(child.get()))))
         {
             break;
         }
@@ -175,12 +177,16 @@ void tool_tip_attached::update()
 
 tool_tip::tool_tip()
 {
-    take_focus = false;
     close_policy = popup::no_auto_close;
-    cursor = "default";
+    margins = 6;
+    label_ = retain_part(make_ptr<text_item>());
+    label_->wrap_mode = text_item::wrap;
+    label_->vertical_alignment = text_item::align_vcenter;
+    content_item = item_ptr{label_};
     text.value_changed().connect([this] {
+        // The label wraps at its width, so the size comes first.
         update_implicit_size();
-        redraw();
+        label_->text = *text;
     });
     timeout.value_changed().connect([this] {
         if (hide_timer_)
@@ -292,13 +298,8 @@ void tool_tip::reposition_below(const item& anchor, unit gap)
     pending_y_ = point.second;
     if (visible)
     {
-        auto* owner = scene();
-        x = owner ? std::clamp(pending_x_, 0.f,
-                               std::max(0.f, *owner->width - *width))
-                  : pending_x_;
-        y = owner ? std::clamp(pending_y_, 0.f,
-                               std::max(0.f, *owner->height - *height))
-                  : pending_y_;
+        x = pending_x_;
+        y = pending_y_;
     }
 }
 
@@ -376,22 +377,36 @@ void tool_tip::show_pending()
 
 void tool_tip::update_implicit_size()
 {
+    if (!label_)
+    {
+        return;
+    }
     const auto palette = resolved_theme();
     implicit_width = std::max(
         unit{32}, detail::measure_text_width(*text, palette.control_font_size) +
-                      palette.horizontal_padding * 2);
-    implicit_height = detail::label_control_height(
-        *text, palette.control_font_size, palette.small_control_height + 4);
+                      padding_of(left_padding) + padding_of(right_padding));
+    const unit line =
+        detail::measure_text_height({}, palette.control_font_size);
+    implicit_height = palette.small_control_height + 4 +
+                      std::max(unit{0}, *label_->implicit_height - line);
+    arrange();
 }
 
-void tool_tip::draw(gfx::context ctx)
+void tool_tip::arrange()
 {
-    popup::draw(ctx);
+    popup::arrange();
+    // Text is centered in the whole height, so only its sides are padded.
+    label_->y = 0;
+    label_->height = *height;
+}
+
+void tool_tip::on_theme_changed()
+{
+    popup::on_theme_changed();
+    update_implicit_size();
     const auto palette = resolved_theme();
-    detail::draw_label_text(ctx, *text, palette.foreground,
-                            palette.control_font_size,
-                            palette.horizontal_padding,
-                            *width - palette.horizontal_padding, 0, *height);
+    label_->font.pixel_size = palette.control_font_size;
+    label_->color = palette.foreground;
 }
 
 void tool_tip::describe_accessibility(accessible_description& description) const

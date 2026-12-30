@@ -231,6 +231,7 @@ TEST_CASE("Tab traversal stays inside an open popup")
     REQUIRE(press_tab(view));
     REQUIRE(view.active_focus_item() == outside.get());
 
+    dialog->focus = true;
     dialog->open();
     inside_first->force_active_focus();
     REQUIRE(press_tab(view));
@@ -462,7 +463,8 @@ TEST_CASE("Dialogs, menus and editors work without a pointer")
     field->text = "editable";
     field->force_active_focus(focus_reason::tab);
     REQUIRE(press(key_code::f10, key_modifiers::left_shift));
-    auto* overlay_menu = dynamic_cast<menu*>(view.active_focus_item().get());
+    auto* overlay_menu =
+        dynamic_cast<menu*>(detail::popup_of(view.active_focus_item().get()));
     REQUIRE(overlay_menu);
     REQUIRE(*overlay_menu->opened);
     REQUIRE(press(key_code::escape));

@@ -83,6 +83,7 @@ type circle::password_field
 type circle::pause_animation
 type circle::pointer_handler
 type circle::popup
+type circle::popup_anchors
 type circle::positioner
 type circle::progress_bar
 type circle::radial_gradient
@@ -138,6 +139,7 @@ type circle::validator
 type circle::window
 function circle::dark_theme
 function circle::describe
+function circle::detail::popup_of
 function circle::key_name
 function circle::light_theme
 function circle::make_timer_driver

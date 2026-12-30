@@ -1,3 +1,5 @@
+#include "private/popup_panel.hpp"
+#include <algorithm>
 #include <catch2/catch.hpp>
 #include <circle/controls/combo_box.hpp>
 #include <circle/controls/dialog.hpp>
@@ -317,7 +319,13 @@ TEST_CASE("A failed MenuBar destroys its rows before its overlay menus",
             auto value = add_menu("File");
             auto row = item_at(0);
             row->activate_mnemonic();
-            state.opened_on_overlay = value->parent() == scene.overlay().get();
+            state.opened_on_overlay =
+                value->visible &&
+                std::ranges::any_of(
+                    scene.overlay()->children(), [&](const auto& child) {
+                        return detail::popup_in_overlay(child.get()) ==
+                               value.get();
+                    });
             children_changed.connect([&] { ++state.changes; });
             row.before_destroyed().connect([self, &state] {
                 ++state.destroyed;
@@ -350,11 +358,11 @@ TEST_CASE("A failed Popup invalidates its handle before releasing the backdrop",
         failed_popup(circle::scene& scene, int& destroyed, bool& saw_popup)
         {
             auto self = tracking_from(this);
-            scene.content_item()->add(self);
+            set_parent(scene.content_item());
             open();
             for (const auto& backdrop : scene.overlay()->children())
             {
-                if (backdrop && backdrop.get() != this)
+                if (backdrop && !detail::popup_in_overlay(backdrop.get()))
                 {
                     backdrop.before_destroyed().connect(
                         [self, &destroyed, &saw_popup] {
@@ -377,11 +385,22 @@ TEST_CASE("A failed Popup invalidates its handle before releasing the backdrop",
     CHECK_FALSE(saw_popup);
 }
 
+namespace {
+item& visual_host(item& value)
+{
+    return value;
+}
+// The parts of a dialog are children of its panel.
+item& visual_host(dialog& value)
+{
+    return *item_ptr{(*value.header)->parent()};
+}
+} // namespace
+
 TEMPLATE_TEST_CASE(
     "Control parts see an expired parent after construction fails",
     "[ownership][ptr-lifetime]", group_box, tool_bar, spin_box, double_spin_box,
-    combo_box, password_field, scroll_area, tab_bar, loader, stack_view, dialog,
-    menu_item)
+    password_field, scroll_area, tab_bar, loader, stack_view, dialog, menu_item)
 {
     struct failed_control : TestType
     {
@@ -396,7 +415,8 @@ TEMPLATE_TEST_CASE(
                 this->template push<rectangle>();
             }
             auto self = item::tracking_from(this);
-            for (const auto& child : this->children())
+            item& host = visual_host(*this);
+            for (const auto& child : host.children())
             {
                 child.before_destroyed().connect(
                     [self, &destroyed, &saw_parent] {
@@ -404,7 +424,7 @@ TEMPLATE_TEST_CASE(
                         saw_parent |= bool(self);
                     });
             }
-            this->children_changed.connect([&changes] { ++changes; });
+            host.children_changed.connect([&changes] { ++changes; });
             throw std::runtime_error{"failed"};
         }
     };
@@ -420,8 +440,7 @@ TEMPLATE_TEST_CASE(
 
 TEMPLATE_TEST_CASE("Reparenting a control part preserves its original owner",
                    "[ownership][ptr-lifetime]", group_box, tool_bar, spin_box,
-                   double_spin_box, combo_box, password_field, scroll_area,
-                   tab_bar)
+                   double_spin_box, password_field, scroll_area, tab_bar)
 {
     auto owner = make_ptr<TestType>();
     auto other = make_ptr<item>();

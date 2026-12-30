@@ -295,7 +295,7 @@ TEST_CASE("Reopening a popup raises it above older popups at the same z")
     preview->open_at(60, 40);
     settings->open();
 
-    item* expected = settings.get();
+    popup* expected = settings.get();
     SECTION("same z") {}
     SECTION("theme change")
     {
@@ -315,8 +315,8 @@ TEST_CASE("Reopening a popup raises it above older popups at the same z")
     event.button = mouse_button::left;
     event.buttons = mouse_buttons::left;
     view.send_pointer_event(event);
-    REQUIRE(settings->pressed == (expected == settings.get()));
-    REQUIRE(preview->pressed == (expected == preview.get()));
+    REQUIRE(detail::popup_of(view.overlay()->find_mouse_target(100, 60)) ==
+            expected);
     REQUIRE(settings->opened);
     REQUIRE(preview->opened);
 }
@@ -439,6 +439,8 @@ TEST_CASE("Closing a popup that lost focus to another popup keeps that focus")
     auto first = view.content_item()->add<popup>();
     auto first_entry = first->add<item>();
     auto second = view.content_item()->add<popup>();
+    first->focus = true;
+    second->focus = true;
 
     first->open();
     first_entry->force_active_focus();
@@ -446,9 +448,9 @@ TEST_CASE("Closing a popup that lost focus to another popup keeps that focus")
 
     // A dialog opened from a menu item, after which the menu closes.
     second->open();
-    REQUIRE(view.active_focus_item().get() == second.get());
+    REQUIRE(detail::popup_of(view.active_focus_item().get()) == second.get());
     first->close();
-    REQUIRE(view.active_focus_item().get() == second.get());
+    REQUIRE(detail::popup_of(view.active_focus_item().get()) == second.get());
 
     second->close();
     REQUIRE(view.active_focus_item().get() == origin.get());
@@ -479,6 +481,7 @@ TEST_CASE("Popup methods and Escape preserve its visibility binding",
     property<bool> requested{false};
     scene view{400, 200};
     auto value = view.content_item()->add<popup>();
+    value->focus = true;
     value->visible = BIND_EQ(requested);
     requested = true;
     REQUIRE(value->opened);
@@ -666,11 +669,14 @@ TEST_CASE("A centered popup keeps its exact half size")
 TEST_CASE("A popup takes its implicit size from its single child")
 {
     // Measured with Qt Quick Controls 6.10: the content size is the implicit
-    // size of the only child of the content item (Fusion adds padding 6, a
-    // Circle popup has none); with several children it is zero.
+    // size of the only child of the content item plus padding; with several
+    // children it is zero.
     runtime host_runtime;
     scene view{800, 600};
     auto value = view.content_item()->add<popup>();
+    REQUIRE(*value->padding == light_theme().horizontal_padding);
+    REQUIRE(*value->implicit_width == *value->padding * 2);
+    value->padding = 0;
     REQUIRE(*value->implicit_width == 0);
     REQUIRE(*value->implicit_height == 0);
 

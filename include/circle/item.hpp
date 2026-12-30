@@ -56,6 +56,10 @@ ptr<T> make_child_object(item& parent)
     }
 }
 
+// Tells an object that is not an item, such as a popup, where it belongs.
+template <typename T>
+void set_object_parent(const tracking_ptr<T>& child, item& parent);
+
 // Key signal with QML Keys semantics (BeforeItem priority): connected
 // handlers run first, and the item's own handling (connect_own) runs only for
 // events they leave unaccepted.
@@ -248,8 +252,11 @@ public:
         {
             static_assert(std::is_base_of_v<object, T>,
                           "Only objects can be children");
-            owning_objects_.emplace_back(detail::make_child_object<T>(*this));
-            return static_pointer_cast<T>(tracking_ptr{owning_objects_.back()});
+            auto created = detail::make_child_object<T>(*this);
+            tracking_ptr<T> result = created;
+            owning_objects_.emplace_back(std::move(created));
+            detail::set_object_parent(result, *this);
+            return result;
         }
     }
 
@@ -417,6 +424,7 @@ private:
     }
 
     void set_active_focus_state(bool active) { active_focus.set(active); }
+    void notify_scene_left();
 
     friend class anchors;
     friend class positioner;
@@ -446,6 +454,8 @@ private:
     std::vector<item*> paint_order_;
     std::vector<tracking_ptr<pointer_handler>> pointer_handlers_;
     std::vector<ptr<object>> owning_objects_;
+    // This item entered or left a scene, or the scene's theme changed.
+    signal<> scene_updated_;
     detail::axis_bounds horizontal_bounds_;
     detail::axis_bounds vertical_bounds_;
     bool children_dirty_{false};
@@ -491,5 +501,14 @@ private:
     void polish_subtree();
     bool has_pending_polish() const;
 };
+
+template <typename T>
+void detail::set_object_parent(const tracking_ptr<T>& child, item& parent)
+{
+    if constexpr (requires { child->set_parent(item::tracking_from(&parent)); })
+    {
+        child->set_parent(item::tracking_from(&parent));
+    }
+}
 
 } // namespace circle

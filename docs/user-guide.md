@@ -296,8 +296,7 @@ Use the protected `add_internal<T>(args...)` for a permanent visual part
 of your component. Store the returned `tracking_ptr<T>` if you need to
 access it later. The part appears in `children()` just like an ordinary
 child. Its lifetime stays tied to the component even when another item
-becomes its visual parent. For example, an editor still owns its context
-menu while the scene overlay displays it.
+becomes its visual parent.
 
 Use `add<T>()` for ordinary children whose ownership should follow their
 visual parent. Both methods store the owner in the `item` base.
@@ -995,7 +994,7 @@ search->force_active_focus(circle::focus_reason::shortcut); // from anywhere
 
 Use `force_active_focus()` when the target sits inside scopes that may not have
 focus; it requests focus in every enclosing scope. Popups are focus scopes:
-opening one with `take_focus` moves active focus into it, and closing restores
+opening one whose `focus` is true moves active focus into it, and closing restores
 the item that had active focus before it opened. Hiding or disabling an item or
 an ancestor, or removing it from the scene, drops active focus while keeping
 the `focus` request. `scene::active_focus_item()` returns the receiving item.
@@ -1187,23 +1186,58 @@ Picking an item with the pointer or keys and opening or closing the list keep
 bindings on `current_index` and `popup_open`; replacing the model selects the
 first item, also without removing a binding on `current_index`.
 
-Popup moves into the scene overlay, avoiding clipped content ancestors. Modal
-popups block background input; a press that closes a non-modal popup (a Menu or
-the ComboBox list) still reaches the item below, as in Qt. Only a modal popup
-blocks hover of the content below. `close_policy` chooses Escape and
-press/release outside/outside-parent dismissal; release policies only act on
-modal popups. `dim` initially follows modal. `open_at()`/`open_below()`
-place within scene bounds. Focus is restored on close; enter/exit hold tracking
-references to native transitions. `opened` becomes false when closing starts;
-`closed()` follows the exit transition. A `visible` binding survives internal
-opening, closing and dismissal; it can request another cycle after the source
-changes again. `visible` stays true through exit and becomes false at its end.
-Without an explicit size a popup takes the implicit size of its single child,
-as a QML Popup takes it from the only child of its content item; with no or
-several children it is zero. Unlike Qt, a popup has no padding: children sit
-at its origin.
+As in QML, a Popup is not an item. It belongs to the item that created it with
+`add<T>()` and shows a panel in the scene overlay, above clipped content. It is
+missing from the parent's `children()`, takes no place in layouts and disappears
+with its parent. Hiding the parent does not close it. A popup you create with
+`make_ptr` needs a parent before it can be shown: call `set_parent(item)`.
 
-Drawer slides in from a scene edge. Put its children directly inside it.
+```cpp
+auto options = button->add<circle::popup>();
+options->y = BIND_EQ(button->height); // relative to the parent
+options->margins = 0;                 // keep it inside the window
+options->add<circle::check_box>()->text = "Show hidden files";
+button->clicked += [options]() mutable { options->open(); };
+```
+
+`x` and `y` are relative to the parent, and an open popup follows it. Assigning
+them requests a position; reading returns the effective one. The request and its
+binding survive, so the popup returns to it when the window grows.
+`anchors.center_in()` accepts the parent or the scene's overlay; popups have no
+other anchors. `open_at()` takes scene coordinates, and `open_below(item)` opens
+below an item or above it when there is no room.
+
+`margins` defaults to -1, which leaves the popup where you put it, even partly
+outside the window. A value of at least 0 keeps that distance from the window
+edges. `left_margin`, `top_margin`, `right_margin` and `bottom_margin` override
+single edges. The same edges limit an implicit size; an explicit `width` or
+`height` is never reduced. A Dialog, and any popup centered in the overlay,
+always shrinks to fit. Defaults follow Qt: 0 for a Menu, 6 for a ToolTip and 6
+above and below a ComboBox list. A Menu or list that does not fit scrolls.
+
+Children go into `content_item`, inset by `padding` (the theme's
+`horizontal_padding`) or by `left_padding`, `top_padding`, `right_padding` and
+`bottom_padding`. `available_width` and `available_height` report the space
+inside. Without an explicit size a popup takes the implicit size of its single
+child plus the padding; with no or several children the content size is zero. In
+a `CHILD` block of a popup, `parent` is the content item. Replacing
+`content_item` observes the new item, as with Dialog parts.
+
+Modal popups block background input; a press that closes a non-modal popup (a
+Menu or the ComboBox list) still reaches the item below, as in Qt. Only a modal
+popup blocks hover of the content below. `close_policy` chooses Escape and
+press/release outside/outside-parent dismissal; release policies only act on
+modal popups. `dim` initially follows modal. Escape reaches only a popup with
+active focus: set `focus = true` to give it focus when it opens. Dialog, Menu
+and Drawer do that by default. Focus is restored on close.
+
+Enter/exit hold tracking references to native transitions. `opened` becomes
+false when closing starts; `closed()` follows the exit transition. A `visible`
+binding survives internal opening, closing and dismissal; it can request another
+cycle after the source changes again. `visible` stays true through exit and
+becomes false at its end.
+
+Drawer slides in from a scene edge. Its `x` and `y` are scene coordinates.
 Without an explicit size it takes the implicit size of its single child plus
 the one-pixel edge line on its inner side, as in Qt; as there, the size along
 the edge (the height of a left or right drawer) does not follow the window, so
@@ -1232,7 +1266,9 @@ query standard_button(), and observe accepted/rejected or integer result codes.
 Its default footer is a DialogButtonBox; role signals include acceptance,
 rejection, apply, discard, help and reset. Default header/footer/content are
 dialog-owned, but custom replacements are only observed: keep an external ptr.
-Its implicit size fits the header, footer and content, as in Qt. A single child
+Its implicit size fits the header, footer and content, as in Qt. In a smaller
+window the dialog shrinks and the content gives way to the header and footer.
+A single child
 of the default `content_item` provides the content size; a replacement content
 item provides its own implicit size.
 DialogButtonBox is a `container`: standard buttons are owned entries ordered
@@ -1244,7 +1280,8 @@ the box's implicit height.
 
 Menu owns keyboard-navigable MenuItems; each item's triggered() activates it.
 Items keep their implicit heights (at least `popup_item_height`; a multi-line
-item is taller) and the menu's implicit height is their sum.
+item is taller) and the menu's implicit height is their sum. A menu taller than
+the window scrolls, also to the item selected with the keyboard.
 As in Qt Quick, an opened menu has no current item: Down selects the first
 enabled item, and Up/Down skip disabled items without wrapping.
 Keyboard and hover navigation keep a binding on `current_index`.
@@ -1287,7 +1324,7 @@ inherited `open()`, and `close()` cancels a pending delayed show.
 Changing an open tooltip's timeout restarts the deadline, or
 cancels it for a nonpositive value. Its timeout starts after the enter transition.
 As in Qt, an attached tooltip is centered above its owner, flips below when
-there is no room and stays 6 px inside the window.
+there is no room and stays 6 px inside the window. Longer text wraps.
 Attached ScrollIndicator references bind to Flickable
 size/position/activity; keep indicator owners alive. Offset changes activate
 attached indicators for 200 ms. Once activated, they remain active while the

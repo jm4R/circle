@@ -4,6 +4,7 @@
 #include <circle/scene.hpp>
 
 #include "private/control_paint.hpp"
+#include "private/popup_panel.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -135,8 +136,21 @@ private:
 drawer::drawer()
 {
     modal = true;
+    focus = true;
     close_policy = close_on_escape | close_on_release_outside;
-    drawer::update_implicit_size();
+    // The edge line is the padding of a Qt Quick Controls Drawer.
+    padding = 0;
+    const auto line_opposite = [this](auto& target, edge_t side) {
+        target = make_binding(
+            [side](edge_t current) -> std::optional<unit> {
+                return current == side ? unit{1} : unit{0};
+            },
+            edge);
+    };
+    line_opposite(right_padding, left_edge);
+    line_opposite(left_padding, right_edge);
+    line_opposite(bottom_padding, top_edge);
+    line_opposite(top_padding, bottom_edge);
     position_writer_ =
         position.intercept([this](change_request<unit>& request) {
             request.defer();
@@ -148,7 +162,7 @@ drawer::drawer()
         });
     position.value_changed() += [this] {
         auto self = tracking_from(this);
-        constrain_to_window();
+        reposition();
         if (self)
         {
             redraw_backdrop();
@@ -156,13 +170,9 @@ drawer::drawer()
     };
     animated_position_.value_changed() +=
         [this] { position_writer_.publish(*animated_position_); };
-    auto place = [this] { constrain_to_window(); };
-    width.value_changed() += place;
-    height.value_changed() += place;
     edge.value_changed() += [this] {
         auto self = tracking_from(this);
-        update_implicit_size();
-        constrain_to_window();
+        reposition();
         if (self)
         {
             redraw();
@@ -181,37 +191,22 @@ void drawer::on_theme_changed()
         owner && (!swipe_ || swipe_->parent() != owner->overlay()))
     {
         swipe_ = make_ptr<swipe_handler>(*owner->overlay(), *this);
-        scene_width_changed_ = owner->width.value_changed().connect(
-            [this] { constrain_to_window(); });
-        scene_height_changed_ = owner->height.value_changed().connect(
-            [this] { constrain_to_window(); });
     }
     popup::on_theme_changed();
-    constrain_to_window();
 }
 
-void drawer::constrain_to_window()
+void drawer::place(circle::scene& owner)
 {
-    auto* owner = scene();
-    if (!owner)
-    {
-        return;
-    }
+    // Like the overlay parent of a QML Drawer, x and y are scene coordinates.
     const auto side = *edge;
     const bool along_x = horizontal(side);
-    const auto scene_extent = along_x ? *owner->width : *owner->height;
+    const auto scene_extent = along_x ? *owner.width : *owner.height;
     const auto size = extent();
     const auto coordinate = from_start(side) ? (*position - 1) * size
                                              : scene_extent - *position * size;
-    auto self = tracking_from(this);
-    if (std::exchange(last_horizontal_, along_x) != along_x)
-    {
-        (along_x ? y : x) = 0;
-    }
-    if (self)
-    {
-        (along_x ? x : y) = coordinate;
-    }
+    const auto cross = requested_position();
+    set_overlay_position(along_x ? point{coordinate, cross.y}
+                                 : point{cross.x, coordinate});
 }
 
 void drawer::configure_backdrop(item& backdrop, circle::scene& owner)
@@ -251,18 +246,6 @@ void drawer::draw(gfx::context ctx)
         side == top_edge ? std::max(unit{0}, h - 1) : 0,
         along_x ? std::min(w, unit{1}) : w, along_x ? h : std::min(h, unit{1}),
         0, palette.border);
-}
-
-void drawer::update_implicit_size()
-{
-    // The content plus the edge line on the inner side, which is the padding
-    // of a Qt Quick Controls Drawer.
-    auto* content = single_content_child();
-    const unit content_width = content ? *content->implicit_width : unit{0};
-    const unit content_height = content ? *content->implicit_height : unit{0};
-    const bool along_x = horizontal(*edge);
-    implicit_width = content_width + (along_x ? 1 : 0);
-    implicit_height = content_height + (along_x ? 0 : 1);
 }
 
 void drawer::dismiss()
@@ -345,8 +328,7 @@ bool drawer::can_start_swipe(point scene_position) const
     }
     for (const auto& item : owner->overlay()->children())
     {
-        const auto* other =
-            item ? dynamic_cast<const popup*>(item.get()) : nullptr;
+        const auto* other = detail::popup_in_overlay(item.get());
         if (other && other != this && *other->visible &&
             (*other->modal ||
              other->contains_point(scene_position.x, scene_position.y)))

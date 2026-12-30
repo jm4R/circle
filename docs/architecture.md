@@ -221,8 +221,10 @@ its old instance. StackView uses it to return a popped page and to destroy a
 replaced page after its exit transition. Dialog and MenuItem retain their
 default parts so they can be detached and restored.
 
-Popup retains its backdrop while the overlay provides its visual parent.
-The backdrop tracks its Popup when drawing or handling input. MenuBar keeps
+Popup is an object, not an item. It owns its panel, backdrop and default parts,
+whose visual parent is the overlay, and its creator owns the popup. `~popup()`
+invalidates its handles before it releases them; `retain_part()` keeps the parts
+of a derived popup until then. MenuBar keeps
 its typed menu owners in attached storage. Its Container base owns the rows
 in `owning_items_`, so `~item()` unlinks and destroys the rows before it
 releases the attached storage. `take_menu()` can still return a `ptr<menu>`.
@@ -944,19 +946,28 @@ actual transition state. ToolTip overrides the hook to delay all opening paths
 and cancel pending shows on close; its timer enters through the base hook after
 the delay has elapsed.
 
-Overlay is last in render order and first in hit-testing. Popup moves there,
-constrains/flips placement, manages modal backdrop and saves/restores focus.
+Overlay is last in render order and first in hit-testing. A popup's backdrop and
+frame join it as soon as the parent has a scene, and stay there while it is
+closed. The frame holds the panel, whose `x`, `y`, size, opacity, scale and
+visibility are the popup's own properties. `place()` computes the scene position
+following QQuickPopupPositioner, publishes `x` and `y` relative to the parent and
+moves the frame by the rest. While a transition runs only the frame moves, so an
+animated `x` is not overwritten. The default size bindings are limited through
+`width_limit_` and `height_limit_`; assigning a size replaces the binding and
+with it the limit. `reposition()` runs after changes of the popup, its parent,
+the scene size and, through `visual_changed`, any ancestor or scroll offset.
+`item::scene_updated_` tells a popup that its parent entered or left a scene.
+`detail::popup_of()` finds the popup of an item inside a panel.
 Dim and dismissal are independent; release-outside policies require modal input
 capture. Nested/concurrent overlay focus and replacement ownership need explicit
 contracts, not assumptions that tracking_ptr owns arbitrary subcontrols.
 
 Menu owns the rows it generates for submenus and observes the submenu objects.
-The logical parent menu remains separate from the visual parent in the overlay.
-That relationship determines submenu placement, focus navigation and hierarchy
+As in Qt, a submenu's parent is its row. The parent menu relationship determines submenu placement, focus navigation and hierarchy
 dismissal. Outside-parent dismissal for a cascading menu treats visible ancestor
 menus as inside.
 
-Drawer customizes Popup placement and limits the backdrop to the strip along
+Drawer overrides `place()` and limits the backdrop to the strip along
 its edge. The default slide publishes samples to `position` without replacing
 its binding. A public pointer handler on the overlay watches edge presses
 passively. It starts the slide only after winning the exclusive grab, then

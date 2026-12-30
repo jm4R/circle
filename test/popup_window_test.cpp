@@ -76,13 +76,14 @@ TEST_CASE("Popup, dialog focus and text layout checks")
     auto popup_content = default_popup->add<rectangle>();
     popup_content->implicit_width = 160;
     popup_content->implicit_height = 80;
-    win.content_item()->add(default_popup);
+    default_popup->padding = 0;
+    default_popup->set_parent(win.content_item());
     require(*default_popup->width == 160.0f && *default_popup->height == 80.0f,
             "Popup lost its implicit size after theme propagation");
 
     auto sized_dialog = make_ptr<dialog>();
     sized_dialog->standard_buttons = dialog::ok | dialog::cancel;
-    win.content_item()->add(sized_dialog);
+    sized_dialog->set_parent(win.content_item());
     require(*sized_dialog->width == *sized_dialog->implicit_width &&
                 *sized_dialog->height == *sized_dialog->implicit_height &&
                 *sized_dialog->width >=
@@ -107,8 +108,8 @@ TEST_CASE("Popup, dialog focus and text layout checks")
                 *sized_dialog->y == (480 - dialog_height) / 2,
             "Dialog was not centered in the overlay before opening");
     sized_dialog->open();
-    require(sized_dialog->parent() == win.overlay().get(),
-            "Centered dialog was not moved to the overlay");
+    require(sized_dialog->parent() == win.content_item(),
+            "Opening a dialog changed its parent");
     require(*sized_dialog->x == (640 - dialog_width) / 2 &&
                 *sized_dialog->y == (480 - dialog_height) / 2,
             "Dialog moved when attached to the overlay");
@@ -128,14 +129,14 @@ TEST_CASE("Popup, dialog focus and text layout checks")
     auto value = make_ptr<popup>();
     value->width = 120;
     value->height = 60;
-    win.content_item()->add(value);
+    value->focus = true;
+    value->set_parent(win.content_item());
     value->open_at(20, 30);
 
-    require(value->parent() == win.overlay().get(),
-            "Popup was not moved to the window overlay");
-    require(win.overlay()->find_mouse_target(25, 35) == value.get(),
+    require(detail::popup_of(win.overlay()->find_mouse_target(25, 35)) ==
+                value.get(),
             "Popup did not win hit testing above window content");
-    require(win.active_focus_item().get() == value.get(),
+    require(detail::popup_of(win.active_focus_item().get()) == value.get(),
             "Popup did not take focus");
 
     value->close();
@@ -145,7 +146,7 @@ TEST_CASE("Popup, dialog focus and text layout checks")
     value->modal = true;
     value->open_at(20, 30);
     auto* outside = win.overlay()->find_mouse_target(2, 2);
-    require(outside && outside != previous.get() && outside != value.get(),
+    require(outside && outside != previous.get() && !detail::popup_of(outside),
             "Modal popup did not block input outside its bounds");
 
     trackable<text_input> editor;

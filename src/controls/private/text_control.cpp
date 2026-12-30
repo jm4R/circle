@@ -306,7 +306,8 @@ void text_control<Editor>::show_context_menu(point scene_position)
 template <typename Editor>
 void text_control<Editor>::create_context_menu()
 {
-    context_menu_ = this->template add_internal<menu>();
+    context_menu_ = make_ptr<menu>();
+    context_menu_->set_parent(item::tracking_from(this));
     context_menu_->closed.connect(
         [this] { this->selection_held_by_popup_ = false; });
 

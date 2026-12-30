@@ -205,7 +205,9 @@ TEST_CASE("MenuBar switches menus by pressing or hovering another item")
     REQUIRE(f.edit->visible);
     REQUIRE(f.item_at(1)->highlighted);
     REQUIRE_FALSE(f.item_at(0)->highlighted);
-    REQUIRE(f.edit->x == f.item_at(1)->x);
+    REQUIRE(f.edit->parent() == f.item_at(1));
+    REQUIRE(f.edit->map_to_scene(0, 0).first ==
+            f.item_at(1)->map_to_scene(0, 0).first);
 
     f.pointer(pointer_event_type::move, *f.item_at(2));
     REQUIRE_FALSE(f.edit->visible);

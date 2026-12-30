@@ -1015,6 +1015,7 @@ bool item::detach_child(item_ptr child)
     children_.erase(position);
     paint_order_dirty_ = true;
     child->parent_ = item_ptr{};
+    child->notify_scene_left();
     publish_children_rect();
     children_changed.emit();
     if (child && !child->parent())
@@ -1170,6 +1171,25 @@ void item::notify_theme_changed()
         }
     }
     redraw();
+    scene_updated_();
+}
+
+void item::notify_scene_left()
+{
+    auto self = tracking_from(this);
+    scene_updated_();
+    if (!self)
+    {
+        return;
+    }
+    const auto snapshot = children_;
+    for (const auto& child : snapshot)
+    {
+        if (child)
+        {
+            child->notify_scene_left();
+        }
+    }
 }
 
 void item::invalidate()

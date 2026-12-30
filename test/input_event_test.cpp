@@ -1,3 +1,4 @@
+#include "private/popup_panel.hpp"
 #include <circle/controls/button.hpp>
 #include <circle/controls/menu.hpp>
 #include <circle/controls/text_field.hpp>
@@ -893,13 +894,14 @@ TEST_CASE("An open context menu is destroyed with its text field",
     press.buttons = mouse_buttons::right;
     view.send_pointer_event(press);
 
-    item_ptr context;
+    tracking_ptr<menu> context;
     for (const auto& child : view.overlay()->children())
     {
-        if (auto* candidate = dynamic_cast<menu*>(child.get());
+        if (auto* candidate =
+                dynamic_cast<menu*>(detail::popup_in_overlay(child.get()));
             candidate && candidate->opened)
         {
-            context = child;
+            context = item::tracking_from(candidate);
             break;
         }
     }
@@ -933,7 +935,8 @@ TEST_CASE("Text field context menu copies, pastes and keeps the selection",
     menu* context = nullptr;
     for (auto& child : view.overlay()->children())
     {
-        if (auto* candidate = dynamic_cast<menu*>(child.get()))
+        if (auto* candidate =
+                dynamic_cast<menu*>(detail::popup_in_overlay(child.get())))
         {
             context = candidate;
         }
@@ -986,7 +989,8 @@ TEST_CASE("Text field context menu pastes an asynchronously read clipboard",
     menu* context = nullptr;
     for (auto& child : view.overlay()->children())
     {
-        if (auto* candidate = dynamic_cast<menu*>(child.get()))
+        if (auto* candidate =
+                dynamic_cast<menu*>(detail::popup_in_overlay(child.get())))
         {
             context = candidate;
         }
@@ -1038,7 +1042,8 @@ TEST_CASE("Pasting starts a password-echo-on-edit session like typing",
     menu* context = nullptr;
     for (auto& child : view.overlay()->children())
     {
-        if (auto* candidate = dynamic_cast<menu*>(child.get()))
+        if (auto* candidate =
+                dynamic_cast<menu*>(detail::popup_in_overlay(child.get())))
         {
             context = candidate;
         }
@@ -1077,7 +1082,8 @@ TEST_CASE("Holding a finger on a text field opens its context menu",
     auto context_menu = [&]() -> menu* {
         for (auto& child : view.overlay()->children())
         {
-            if (auto* candidate = dynamic_cast<menu*>(child.get()))
+            if (auto* candidate =
+                    dynamic_cast<menu*>(detail::popup_in_overlay(child.get())))
             {
                 return candidate;
             }

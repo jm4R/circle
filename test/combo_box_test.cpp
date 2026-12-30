@@ -122,15 +122,17 @@ TEST_CASE("combo box keeps an assigned index without a current item")
 
 TEST_CASE("combo box opens by mouse and exposes popup hit target")
 {
-    trackable<driven_combo_box> combo;
+    runtime host_runtime;
+    scene host{400, 300};
+    auto combo = make_ptr<driven_combo_box>();
+    host.content_item()->add(combo);
     combo->width = 160;
     combo->height = 36;
     combo->model = std::vector<std::string>{"One", "Two"};
 
     combo->click(10, 10);
     REQUIRE(combo->popup_open);
-    REQUIRE(combo->find_mouse_target(10, 44) != nullptr);
-    REQUIRE(combo->find_mouse_target(10, 44) != combo.get());
+    REQUIRE(detail::popup_of(host.overlay()->find_mouse_target(10, 44)));
 
     combo->click(10, 10);
     REQUIRE_FALSE(combo->popup_open);
@@ -138,12 +140,16 @@ TEST_CASE("combo box opens by mouse and exposes popup hit target")
 
 TEST_CASE("combo box tracks popup dismissal")
 {
-    trackable<driven_combo_box> combo;
+    runtime host_runtime;
+    scene host{400, 300};
+    auto combo = make_ptr<driven_combo_box>();
+    host.content_item()->add(combo);
     combo->model = std::vector<std::string>{"One", "Two"};
     combo->click(10, 10);
     REQUIRE(combo->popup_open);
 
-    auto* popup = dynamic_cast<circle::popup*>(combo->children().front().get());
+    auto* popup = detail::popup_of(
+        host.overlay()->find_mouse_target(5, *combo->height + 5));
     REQUIRE(popup);
     popup->close();
 

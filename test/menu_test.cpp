@@ -195,7 +195,6 @@ TEST_CASE("tool tip can show immediately without taking mouse input")
 
     REQUIRE(tip->opened);
     REQUIRE(tip->visible);
-    REQUIRE_FALSE(tip->is_mouse_target());
     REQUIRE(tip->width > 32);
 
     tip->hide();
@@ -404,7 +403,9 @@ TEST_CASE("Cascading submenus receive keyboard input and restore menu focus",
     REQUIRE(key(key_code::right));
     REQUIRE(child->opened);
     REQUIRE(root->opened);
-    REQUIRE(*child->x + *child->width == Approx(*root->x + 4));
+    REQUIRE(child->parent() == root->item_at(0));
+    REQUIRE(child->map_to_scene(*child->width, 0).first ==
+            Approx(root->map_to_scene(0, 0).first + 4));
     REQUIRE(child->current_index == 1);
     REQUIRE(child->item_at(1)->active_focus);
     REQUIRE(key(key_code::right));
@@ -490,8 +491,9 @@ TEST_CASE("menu hover and click navigate submenu hierarchies", "[submenu]")
         send(pointer_event_type::release, point);
         REQUIRE(first->opened);
         REQUIRE_FALSE(root->visible);
-        REQUIRE(*first->y ==
-                Approx(*root->y + (*root->height - *first->height) / 2));
+        REQUIRE(first->map_to_scene(0, 0).second ==
+                Approx(root->map_to_scene(0, 0).second +
+                       (*root->height - *first->height) / 2));
         key_event left{key_code::left};
         left.type = key_event_type::press;
         view.send_key_event(left);

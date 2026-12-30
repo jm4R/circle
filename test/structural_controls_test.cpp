@@ -36,6 +36,7 @@ TEST_CASE("group box exposes a laid out content item")
     value->content_item()->add(child);
     REQUIRE(child->parent() == value->content_item().get());
 }
+#include "private/popup_panel.hpp"
 #include <circle/controls/tool_tip.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
@@ -55,7 +56,8 @@ TEST_CASE("Attached ToolTip shares one popup per scene and observes timing")
     circle::tool_tip* shared = nullptr;
     for (auto child : view.overlay()->children())
     {
-        if (auto found = dynamic_cast<circle::tool_tip*>(child.get()))
+        if (auto found = dynamic_cast<circle::tool_tip*>(
+                circle::detail::popup_in_overlay(child.get())))
         {
             shared = found;
         }
@@ -88,7 +90,8 @@ TEST_CASE("Attached ToolTip is centered above its owner and flips below")
         owner.attached<circle::tool_tip_attached>().show("Save (Ctrl+S)");
         for (auto child : view.overlay()->children())
         {
-            if (auto found = dynamic_cast<circle::tool_tip*>(child.get()))
+            if (auto found = dynamic_cast<circle::tool_tip*>(
+                    circle::detail::popup_in_overlay(child.get())))
             {
                 return *found;
             }
@@ -200,7 +203,8 @@ tool_tip* shared_tip(scene& view)
 {
     for (auto child : view.overlay()->children())
     {
-        if (auto found = dynamic_cast<tool_tip*>(child.get()))
+        if (auto found = dynamic_cast<tool_tip*>(
+                circle::detail::popup_in_overlay(child.get())))
         {
             return found;
         }

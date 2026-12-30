@@ -6,6 +6,7 @@
 #include <circle/scene.hpp>
 
 #include "private/key_names.hpp"
+#include "private/popup_panel.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -237,7 +238,7 @@ bool blocked_by_popup(const circle::scene& owner)
     }
     const auto& children = owner.overlay()->children();
     return std::any_of(children.begin(), children.end(), [](const auto& child) {
-        const auto* candidate = dynamic_cast<const popup*>(child.get());
+        const auto* candidate = detail::popup_in_overlay(child.get());
         return candidate && *candidate->visible &&
                !dynamic_cast<const tool_tip*>(candidate) &&
                (*candidate->modal ||

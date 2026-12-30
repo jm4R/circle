@@ -646,6 +646,8 @@ private:
         popup_ = page.add<popup>();
         popup_->width = 330;
         popup_->height = 160;
+        popup_->padding = 18;
+        popup_->focus = true;
         popup_->modal = BIND_EQ(modal->checked);
         popup_->dim = BIND_EQ(dim->checked);
         popup_->opacity = BIND_EQ(opacity->value);
@@ -668,11 +670,11 @@ private:
         exit_->enabled = BIND_EQ(enabled->checked);
         popup_->enter = enter_;
         popup_->exit = exit_;
-        caption(*popup_,
+        caption(popup_->child_host(),
                 "Change the slider, close and reopen.\nThe binding remains "
                 "attached.",
-                18, 18);
-        auto close = action(*popup_, "Close twice", 18, 90);
+                0, 0);
+        auto close = action(popup_->child_host(), "Close twice", 0, 72);
         close->clicked += [this] {
             popup_->close();
             popup_->close();

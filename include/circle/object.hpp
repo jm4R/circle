@@ -36,6 +36,7 @@ protected:
 
 private:
     friend class item;
+    friend class popup;
     using enable_tracking_from_this<object>::invalidate_tracking;
 
     std::vector<std::unique_ptr<behavior>> behaviors_;
