@@ -23,9 +23,11 @@ private:
     void commit_editor() override;
     void refresh_children() override;
     void set_value(double candidate, bool user_initiated);
+    double constrained(double candidate) const;
     void normalize_value();
     void update_text();
 
+    double last_value_{};
     bool updating_{};
 };
 

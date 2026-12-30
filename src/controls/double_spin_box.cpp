@@ -41,8 +41,22 @@ void double_spin_box::step(bool increase, bool user_initiated)
               user_initiated);
 }
 
+double double_spin_box::constrained(double candidate) const
+{
+    candidate =
+        std::clamp(candidate, std::min(*from, *to), std::max(*from, *to));
+    const double factor = std::pow(10.0, std::clamp(*decimals, 0, 12));
+    // Values too large to scale have no fraction to round.
+    const double scaled = candidate * factor;
+    return std::isfinite(scaled) ? std::round(scaled) / factor : candidate;
+}
+
 void double_spin_box::set_value(double candidate, bool user_initiated)
 {
+    if (std::isnan(candidate))
+    {
+        return;
+    }
     const double lower = std::min(*from, *to);
     const double upper = std::max(*from, *to);
     if (wrap)
@@ -56,14 +70,12 @@ void double_spin_box::set_value(double candidate, bool user_initiated)
             candidate = upper;
         }
     }
-    candidate = std::clamp(candidate, lower, upper);
-    const int precision = std::clamp(*decimals, 0, 12);
-    const double factor = std::pow(10.0, precision);
-    candidate = std::round(candidate * factor) / factor;
+    candidate = constrained(candidate);
     if (candidate == *value)
     {
         return;
     }
+    last_value_ = candidate;
     updating_ = true;
     value.set_current_value(candidate);
     updating_ = false;
@@ -79,16 +91,11 @@ void double_spin_box::normalize_value()
     {
         return;
     }
-    const double lower = std::min(*from, *to);
-    const double upper = std::max(*from, *to);
-    const int precision = std::clamp(*decimals, 0, 12);
-    const double factor = std::pow(10.0, precision);
-    const double normalized =
-        std::round(std::clamp(*value, lower, upper) * factor) / factor;
-    if (normalized != *value)
+    last_value_ = constrained(std::isnan(*value) ? last_value_ : *value);
+    if (last_value_ != *value)
     {
         updating_ = true;
-        value.set_current_value(normalized);
+        value.set_current_value(last_value_);
         updating_ = false;
     }
 }

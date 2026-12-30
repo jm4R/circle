@@ -1,6 +1,9 @@
 #include <circle/controls/double_spin_box.hpp>
+#include <circle/reactive/bind.hpp>
 
 #include <catch2/catch.hpp>
+
+#include <limits>
 
 using namespace circle;
 
@@ -135,4 +138,42 @@ TEST_CASE(
     value->value = 0.0;
     value->increase();
     REQUIRE(value->value == Approx(0.25));
+}
+
+TEST_CASE("double spin box keeps huge values finite and in range")
+{
+    auto value = make_ptr<double_spin_box>();
+    value->from = -1e300;
+    value->to = 1e300;
+    value->decimals = 12;
+    value->value = 1e299;
+    REQUIRE(value->value == 1e299);
+    value->step_size = 1e300;
+    value->increase();
+    REQUIRE(value->value == 1e300);
+
+    value->to = std::numeric_limits<double>::max();
+    value->decimals = 2;
+    value->value = std::numeric_limits<double>::max();
+    REQUIRE(value->value == std::numeric_limits<double>::max());
+}
+
+TEST_CASE("double spin box ignores NaN")
+{
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    auto value = make_ptr<double_spin_box>();
+    value->value = 1.5;
+    value->value = nan;
+    REQUIRE(value->value == 1.5);
+
+    property<double> source{2.5};
+    value->value = BIND_EQ(source);
+    source = nan;
+    REQUIRE(value->value == 2.5);
+    source = 3.5;
+    REQUIRE(value->value == 3.5);
+
+    value->step_size = nan;
+    value->increase();
+    REQUIRE(value->value == 3.5);
 }
