@@ -1,10 +1,14 @@
 #include <catch2/catch.hpp>
+#include <circle/column_layout.hpp>
 #include <circle/declarative.hpp>
 #include <circle/drag_handler.hpp>
+#include <circle/image.hpp>
 #include <circle/list_view.hpp>
 #include <circle/runtime.hpp>
 #include <circle/tap_handler.hpp>
 #include <circle/text.hpp>
+#include <circle/text_edit.hpp>
+#include <circle/text_input.hpp>
 #include <circle/timer.hpp>
 
 using namespace circle;
@@ -280,4 +284,42 @@ TEST_CASE("CHILDREN deduces the row type from an inline model",
     CHECK(*child->width == 7);
     panel->rows->set(0, 12);
     CHECK(*child->width == 12);
+}
+
+namespace {
+template <typename T>
+concept layout_compatible_alignment =
+    std::uint32_t{T::align_left} == circle::align_left &&
+    std::uint32_t{T::align_right} == circle::align_right &&
+    std::uint32_t{T::align_hcenter} == circle::align_hcenter &&
+    std::uint32_t{T::align_top} == circle::align_top &&
+    std::uint32_t{T::align_bottom} == circle::align_bottom &&
+    std::uint32_t{T::align_vcenter} == circle::align_vcenter;
+
+static_assert(layout_compatible_alignment<circle::text>);
+static_assert(layout_compatible_alignment<image>);
+static_assert(layout_compatible_alignment<text_input>);
+static_assert(layout_compatible_alignment<text_edit>);
+} // namespace
+
+COMPONENT(circle::text, aligned_caption)
+{
+    BODY(aligned_caption)
+    {
+        obj.text = "caption";
+        obj.layout().alignment = align_right | align_bottom;
+    }
+};
+
+TEST_CASE("Layout alignment flags work unqualified inside text components")
+{
+    auto row = make_ptr<column_layout>();
+    row->width = 300;
+    row->height = 100;
+    auto caption = row->add<aligned_caption>();
+    row->polish_tree();
+    REQUIRE(*caption->layout().alignment ==
+            (circle::align_right | circle::align_bottom));
+    REQUIRE(*caption->x + *caption->width == Approx(300).margin(1));
+    REQUIRE(*caption->y + *caption->height == Approx(100).margin(1));
 }

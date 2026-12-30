@@ -96,6 +96,9 @@ See [external integration](external-framework-integration.md) for the full contr
   for a live value. Repeater count and Item child extents are also read-only.
   Item `z` now uses `unit`, including in explicitly typed callbacks.
 
+- The `align_*` values of Text, Image and the text editors now equal the layout
+  `alignment_flag` values. Code that uses the names only needs a rebuild; replace
+  hard-coded or stored numbers.
 - Replace Popup dismissal booleans with close_policy.
 - `tab_bar::count()` is now the read-only `count` property inherited from
   `container`; `add_tab()` still returns an owned `tab_button`.
