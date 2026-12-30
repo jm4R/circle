@@ -11,3 +11,6 @@
 # Visual Studio:
 /.vs
 /out
+
+# Local notes and drafts:
+/.scratch

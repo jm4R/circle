@@ -185,7 +185,14 @@ Each child stores six scoped connections for its current parent. Detaching,
 reparenting or destroying the parent disconnects them. Checking only the
 parent pointer would let old callbacks fire again on a round trip from A
 to B and back to A. These connections cannot invalidate independent observers.
-See [tracking lifetime](tracking-lifetime.md) for the failure cases.
+`ptr_lifetime_test.cpp` covers the failure cases.
+
+Tracking handles expire before public `before_destroyed()` callbacks run, and
+all expired handles compare equal to null. Use `owner_equal()` to find the
+entry of a dying object, as Container, ButtonGroup and Scene do. Expiration
+alone does not notify a property that holds the handle. Container and
+ButtonGroup clear their selection explicitly so that bindings on
+`current_item` and `checked_button` recompute.
 
 Item keeps non-owning visual children and separate owning storage.
 The private `parent_` tracking pointer is exposed through `parent()`.
