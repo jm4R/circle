@@ -822,6 +822,9 @@ delegate's lifetime.
 ListView recycles fixed-cell delegates in either orientation. It is not a
 variable-height or sectioned view.
 
+Like Flickable, ListView does not clip: rows at the edges can reach outside it.
+Set `clip = true` when something next to the view would be covered.
+
 ListView keeps a `current_index` (0 once a model has rows; insertions and
 removals keep the same row current) and publishes `current_item` while that row
 is instantiated. A model reset or a new model scrolls back to the beginning and

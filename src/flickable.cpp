@@ -16,7 +16,6 @@ namespace circle {
 
 flickable::flickable()
 {
-    clip = true;
 
     // A size change moves only its own axis back into bounds, and an internal
     // move keeps a binding on content_x/content_y.
@@ -204,23 +203,24 @@ void flickable::render_content(gfx::context item_ctx)
 {
     ensure_polished();
 
-    if (has_negative_z_children())
+    item_ctx.canvas->save();
+    if (clip)
     {
+        item_ctx.canvas->clipRect(SkRect::MakeWH(*width, *height));
+    }
+    const auto draw_content = [&](bool negative_z) {
         item_ctx.canvas->save();
-        item_ctx.canvas->clipRect(SkRect::MakeXYWH(0, 0, width, height));
         item_ctx.canvas->translate(-static_cast<float>(*content_x),
                                    -static_cast<float>(*content_y));
-        render_children(item_ctx, true);
+        render_children(item_ctx, negative_z);
         item_ctx.canvas->restore();
+    };
+    if (has_negative_z_children())
+    {
+        draw_content(true);
     }
-
     draw(item_ctx);
-
-    item_ctx.canvas->save();
-    item_ctx.canvas->clipRect(SkRect::MakeXYWH(0, 0, width, height));
-    item_ctx.canvas->translate(-static_cast<float>(*content_x),
-                               -static_cast<float>(*content_y));
-    render_children(item_ctx, false);
+    draw_content(false);
     item_ctx.canvas->restore();
 }
 

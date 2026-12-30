@@ -571,7 +571,7 @@ Expose events must force render or re-arm a clean scene.
 Item::render() applies root transform and opacity and chooses ordinary content
 or a layer. Override draw() for a leaf; override render_content() for custom
 subtree composition. Do not duplicate render() in a control or bypass source/
-opacity behavior. Flickable clips and offsets children in render_content().
+opacity behavior. Flickable offsets children in render_content() and clips when `clip` is set.
 
 Render_source() draws local content without root presentation or its own layer,
 preventing self-capture. Redraw() increments content revision and propagates

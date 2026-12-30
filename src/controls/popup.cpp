@@ -159,6 +159,7 @@ popup* detail::popup_in_overlay(const item* overlay_child)
 tracking_ptr<flickable> detail::make_scrolled_content(popup& owner)
 {
     auto view = owner.retain_part(make_ptr<flickable>());
+    view->clip = true;
     view->interactive = BIND((view->content_height, content),
                              (view->height, visible), content > visible);
     view->content_width = BIND_EQ(view->width);

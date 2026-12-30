@@ -1,5 +1,8 @@
+#include <circle/controls/scroll_area.hpp>
 #include <circle/flickable.hpp>
 #include <circle/mouse_area.hpp>
+#include <circle/rectangle.hpp>
+#include <circle/render_target.hpp>
 
 #include <circle/event.hpp>
 #include <circle/runtime.hpp>
@@ -9,6 +12,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 
 using namespace circle;
 
@@ -444,4 +448,49 @@ TEST_CASE("Flickable respects bounds that change during a flick")
     REQUIRE_FALSE(*area->flicking);
     REQUIRE_FALSE(*area->moving);
     REQUIRE(ended == 1);
+}
+
+TEST_CASE("Flickable clips only on request while ScrollArea always does")
+{
+    // Defaults measured with Qt Quick 6.10.3.
+    runtime host_runtime;
+    scene view{100, 60};
+    item_ptr content_host;
+    bool clipped = false;
+    SECTION("flickable")
+    {
+        auto value = view.content_item()->add<flickable>();
+        REQUIRE_FALSE(value->clip);
+        value->width = value->height = 40;
+        content_host = value;
+        SECTION("by default") {}
+        SECTION("with clip")
+        {
+            value->clip = true;
+            clipped = true;
+        }
+    }
+    SECTION("scroll area")
+    {
+        auto value = view.content_item()->add<scroll_area>();
+        REQUIRE_FALSE(value->clip);
+        REQUIRE(value->flickable_item()->clip);
+        value->width = value->height = 40;
+        content_host = value->flickable_item();
+        clipped = true;
+    }
+    auto wide = content_host->add<rectangle>();
+    wide->width = 80;
+    wide->height = 20;
+    wide->color = color{0x000000};
+
+    raster_target target{100, 60, 1};
+    REQUIRE(view.render(target, {render_background::transparent}) ==
+            render_result::rendered);
+    const auto alpha = [&](int x, int y) {
+        return static_cast<const std::uint8_t*>(
+            target.pixels())[y * target.row_bytes() + x * 4 + 3];
+    };
+    REQUIRE(alpha(20, 5) == 255);
+    REQUIRE(alpha(60, 5) == (clipped ? 0 : 255));
 }

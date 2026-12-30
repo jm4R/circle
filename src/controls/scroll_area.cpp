@@ -7,9 +7,9 @@ namespace circle {
 
 scroll_area::scroll_area()
 {
-    clip = true;
-
+    // As in ScrollView, the inner Flickable clips, not the control itself.
     flickable_ = item::add_internal<flickable>();
+    flickable_->clip = true;
     v_bar_ = item::add_internal<scroll_bar>();
     h_bar_ = item::add_internal<scroll_bar>();
 

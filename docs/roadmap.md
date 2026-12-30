@@ -99,6 +99,8 @@ See [external integration](external-framework-integration.md) for the full contr
 - The `align_*` values of Text, Image and the text editors now equal the layout
   `alignment_flag` values. Code that uses the names only needs a rebuild; replace
   hard-coded or stored numbers.
+- `flickable` and `list_view` no longer clip by default. Set `clip = true` where
+  content must stay inside; `scroll_area` still clips its content.
 - Popup, Dialog, Menu, Drawer and ToolTip are no longer items:
   - They stay with their parent, so `x` and `y` are relative to it. Use
     `open_at()` for scene coordinates.

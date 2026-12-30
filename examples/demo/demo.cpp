@@ -317,6 +317,7 @@ int main(int argc, char** argv)
     auto playlist = list_bg->add<list_view<std::string>>();
     playlist->anchors.fill(list_bg);
     playlist->cell_size = 38;
+    playlist->clip = true;
     static constexpr color transparent{0, 0, 0, 0};
     playlist->set_delegate<rectangle>([&current_track](
                                           rectangle& r, property<int>&,
