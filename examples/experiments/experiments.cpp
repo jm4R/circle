@@ -63,7 +63,8 @@ COMPONENT(rectangle, panel)
     }
 };
 
-vector_model<std::string> g_items({"One", "Two", "Three", "Four", "Five"});
+trackable<vector_model<std::string>> g_items{
+    {"One", "Two", "Three", "Four", "Five"}};
 
 COMPONENT(rectangle, list_panel)
 {
@@ -336,8 +337,8 @@ void populate_shapes(item& root)
 
     shape_path heart_path{120, 55};
     heart_path.fill_color = 0xe64b72;
-    heart_path.fill_gradient = gradient{
-        gradient::vertical, {{0, 0xff8cab}, {1, 0xb51f4d}}};
+    heart_path.fill_gradient =
+        gradient{gradient::vertical, {{0, 0xff8cab}, {1, 0xb51f4d}}};
     heart_path.stroke_color = 0xffd8e2;
     heart_path.stroke_width = 4;
     heart_path.cap_style = shape_path::round_cap;

@@ -87,8 +87,9 @@ struct CIRCLE_PRIVATE_IMPL embedded_view::impl
     embedded_platform_services services;
     runtime owner;
     embedded_scene view;
-    std::unique_ptr<render_target> target;
+    // The target uses the session until it is destroyed.
     std::unique_ptr<detail::current_opengl_session> opengl;
+    std::unique_ptr<render_target> target;
     float device_pixel_ratio{1};
     std::mutex posted_mutex;
     std::deque<event> posted_events;

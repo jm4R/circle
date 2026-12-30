@@ -1,6 +1,7 @@
 #pragma once
 
 #include <circle/item.hpp>
+#include <circle/repeater.hpp>
 
 #include <type_traits>
 
@@ -37,7 +38,7 @@ struct no_anchors
 template <typename T>
 decltype(auto) anchors_of(T& value)
 {
-    if constexpr (std::is_base_of_v<::circle::item, T>)
+    if constexpr (requires { value.anchors; })
     {
         return (value.anchors);
     }
@@ -47,11 +48,26 @@ decltype(auto) anchors_of(T& value)
     }
 }
 
+// The item that receives children declared inside a value: a popup keeps them
+// in its content item.
+template <typename T>
+decltype(auto) child_host_of(T& value)
+{
+    if constexpr (requires { value.child_host(); })
+    {
+        return value.child_host();
+    }
+    else
+    {
+        return (value);
+    }
+}
+
 template <typename Tag, typename ComponentT, typename RootT, typename ParentT>
 auto c_get_declared_or_add(RootT& root, ParentT& parent)
 {
     // Through item&, so a child named like item::add cannot hide it.
-    ::circle::item& host = parent;
+    ::circle::item& host = child_host_of(parent);
     if constexpr (circle::detail::fwd_declared<Tag>::value)
     {
         auto& declared = Tag::slot(root);
@@ -61,8 +77,9 @@ auto c_get_declared_or_add(RootT& root, ParentT& parent)
         }
         else if (!declared)
         {
-            declared = ::circle::detail::make_child_object<ComponentT>(parent);
+            declared = ::circle::detail::make_child_object<ComponentT>(host);
         }
+        set_object_parent(::circle::tracking_ptr{declared}, host);
         return ::circle::tracking_ptr{declared};
     }
     else
@@ -102,7 +119,7 @@ public:                                                                        \
     }                                                                          \
                                                                                \
     static void c_body(::circle::tracking_ptr<name> root, name& obj,           \
-                       ::circle::anchors& anchors)
+                       auto& anchors)
 
 #define CHILD(type, name)                                                      \
     static_assert(std::is_base_of_v<::circle::object, type>,                   \
@@ -110,15 +127,18 @@ public:                                                                        \
     ::circle::tracking_ptr<type> name =                                        \
         ::circle::detail::c_get_declared_or_add<struct c_##name##_tag, type>(  \
             *root, obj);                                                       \
-    if (auto parent = tracking_from(&obj); true)                               \
+    if (auto parent = ::circle::item::tracking_from(                           \
+            &::circle::detail::child_host_of(obj));                            \
+        true)                                                                  \
         if (type& obj = *name; true)                                           \
             if (auto&& anchors = ::circle::detail::anchors_of(obj); true)
 
 #define CHILDREN(model_ref, type)                                              \
-    ::circle::detail::make_repeat_builder<type>(obj, model_ref) +              \
+    ::circle::detail::make_repeat_builder<type>(                               \
+        ::circle::detail::child_host_of(obj), model_ref) +                     \
         [root](type & obj, ::circle::property<int> & index,                    \
                ::circle::property<typename std::remove_reference_t<            \
-                       decltype(model_ref)>::value_type> &                     \
+                       decltype(*model_ref)>::value_type> &                    \
                    model) mutable
 
 #define SLOT [root]() mutable

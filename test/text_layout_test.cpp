@@ -36,13 +36,13 @@ TEST_CASE("Font capitalization preserves source text and handles Unicode")
     REQUIRE(detail::capitalize_text("'hello' ‘world’", font::capitalize) ==
             "'Hello' ‘World’");
     runtime host_runtime;
-    circle::text label;
-    label.text = "a";
-    circle::text comparison;
-    comparison.text = "A";
-    label.font.capitalization = font::all_uppercase;
-    REQUIRE(label.text == "a");
-    REQUIRE(*label.implicit_width == Approx(*comparison.implicit_width));
+    trackable<circle::text> label;
+    label->text = "a";
+    trackable<circle::text> comparison;
+    comparison->text = "A";
+    label->font.capitalization = font::all_uppercase;
+    REQUIRE(label->text == "a");
+    REQUIRE(*label->implicit_width == Approx(*comparison->implicit_width));
 }
 
 namespace {
@@ -170,69 +170,69 @@ TEST_CASE("text layout expands tabs to tab stops and finds nearest bytes")
 TEST_CASE("text supports the QML wrap modes")
 {
     runtime host_runtime;
-    text label;
-    label.font.pixel_size = 16;
-    label.value = "aaaaaaa";
-    const auto single_line = *label.implicit_height;
+    trackable<text> label;
+    label->font.pixel_size = 16;
+    label->value = "aaaaaaa";
+    const auto single_line = *label->implicit_height;
 
-    label.wrap_mode = text::word_wrap;
-    label.width = *label.implicit_width / 2;
-    REQUIRE(label.implicit_height == single_line);
+    label->wrap_mode = text::word_wrap;
+    label->width = *label->implicit_width / 2;
+    REQUIRE(label->implicit_height == single_line);
 
-    label.wrap_mode = text::wrap_anywhere;
-    REQUIRE(label.implicit_height > single_line);
+    label->wrap_mode = text::wrap_anywhere;
+    REQUIRE(label->implicit_height > single_line);
 
-    label.wrap_mode = text::wrap;
-    REQUIRE(label.implicit_height > single_line);
+    label->wrap_mode = text::wrap;
+    REQUIRE(label->implicit_height > single_line);
 }
 
 TEST_CASE("Text exposes text through its public type alias")
 {
     runtime host_runtime;
-    circle::text label;
-    label.text = "Circle";
-    REQUIRE(label.implicit_width > 0);
-    REQUIRE(&label.text == &label.value);
-    label.value = "Qt";
-    REQUIRE(label.text == "Qt");
+    trackable<circle::text> label;
+    label->text = "Circle";
+    REQUIRE(label->implicit_width > 0);
+    REQUIRE(&label->text == &label->value);
+    label->value = "Qt";
+    REQUIRE(label->text == "Qt");
 }
 
 TEST_CASE("Text fits its font without changing the requested font")
 {
     runtime host_runtime;
-    circle::text label;
-    label.font.pixel_size = 72;
-    label.text = "Circle";
-    const auto natural_width = *label.implicit_width;
-    label.width = natural_width / 2;
-    label.height = 100;
-    label.minimum_pixel_size = 10;
-    label.font_size_mode = text::fit;
-    REQUIRE(*label.implicit_width <= *label.width + .01f);
-    REQUIRE(label.font.pixel_size == 72);
-    label.font_size_mode = text::fixed_size;
-    REQUIRE(*label.implicit_width == Approx(natural_width));
-    label.width = natural_width + 1;
-    label.font_size_mode = text::fit;
-    REQUIRE(*label.implicit_width == natural_width);
+    trackable<circle::text> label;
+    label->font.pixel_size = 72;
+    label->text = "Circle";
+    const auto natural_width = *label->implicit_width;
+    label->width = natural_width / 2;
+    label->height = 100;
+    label->minimum_pixel_size = 10;
+    label->font_size_mode = text::fit;
+    REQUIRE(*label->implicit_width <= *label->width + .01f);
+    REQUIRE(label->font.pixel_size == 72);
+    label->font_size_mode = text::fixed_size;
+    REQUIRE(*label->implicit_width == Approx(natural_width));
+    label->width = natural_width + 1;
+    label->font_size_mode = text::fit;
+    REQUIRE(*label->implicit_width == natural_width);
 }
 
 TEST_CASE("Text alignment and raised style affect rendered pixels")
 {
     runtime host_runtime;
-    circle::text label;
-    label.font.pixel_size = 20;
-    label.text = "Circle";
-    label.color = white;
-    label.width = 160;
-    label.height = 80;
+    trackable<circle::text> label;
+    label->font.pixel_size = 20;
+    label->text = "Circle";
+    label->color = white;
+    label->width = 160;
+    label->height = 80;
     const auto bounds = [&] {
         auto surface = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(160, 80));
         surface->getCanvas()->clear(SK_ColorTRANSPARENT);
         gfx::context ctx;
         ctx.canvas = surface->getCanvas();
         ctx.runtime_service = &host_runtime;
-        label.render(ctx);
+        label->render(ctx);
         std::vector<SkColor> pixels(160 * 80);
         REQUIRE(surface->readPixels(surface->imageInfo(), pixels.data(),
                                     160 * 4, 0, 0));
@@ -254,13 +254,13 @@ TEST_CASE("Text alignment and raised style affect rendered pixels")
         return std::array<int, 3>{left, top, bottom};
     };
     const auto initial = bounds();
-    label.horizontal_alignment = text::align_right;
-    label.vertical_alignment = text::align_bottom;
+    label->horizontal_alignment = text::align_right;
+    label->vertical_alignment = text::align_bottom;
     const auto aligned = bounds();
     REQUIRE(aligned[0] > initial[0] + 50);
     REQUIRE(aligned[1] > initial[1] + 30);
-    label.style = text::raised;
-    label.style_color = red;
+    label->style = text::raised;
+    label->style_color = red;
     REQUIRE(bounds()[2] == aligned[2] + 1);
 }
 

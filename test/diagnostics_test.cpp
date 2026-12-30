@@ -135,6 +135,41 @@ TEST_CASE("Equality-guarded binding cycles settle on the assigned value")
     REQUIRE(*second == 10);
 }
 
+#if CIRCLE_BINDING_LOOP_CHECK
+TEST_CASE("Diverging binding loops are reported and stopped")
+{
+    diagnostic_capture capture;
+    auto root = make_ptr<item>();
+    root->width = BIND((root->height, height), height + 1);
+    root->height = BIND((root->width, width), width + 1);
+    REQUIRE(capture.messages.size() == 1);
+    REQUIRE(capture.messages[0].category == diagnostic_category::bindings);
+    REQUIRE(capture.messages[0].message.find("diagnostics_test.cpp:") !=
+            std::string::npos);
+    REQUIRE(root->width.has_provider());
+
+    root->width = 50;
+    REQUIRE(*root->height == 51);
+    REQUIRE(capture.messages.size() == 1);
+}
+
+TEST_CASE("A parent sized by its children reports a loop with a child sized by "
+          "its parent")
+{
+    diagnostic_capture capture;
+    auto root = make_ptr<item>();
+    auto child = root->add<item>();
+    root->width = BIND((root->children_width, width), width + 10);
+    child->width = BIND_EQ(root->width);
+    REQUIRE_FALSE(capture.messages.empty());
+    for (const auto& message : capture.messages)
+    {
+        REQUIRE(message.category == diagnostic_category::bindings);
+    }
+}
+
+#endif
+
 TEST_CASE("Anchors refresh immediately when their owner is reparented")
 {
     diagnostic_capture capture;

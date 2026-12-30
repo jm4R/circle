@@ -556,7 +556,7 @@ bool contains_right_to_left(std::string_view text)
 
 namespace {
 
-struct paragraph_key
+struct shaping_key
 {
     SkTypefaceID typeface{};
     float size{};
@@ -565,7 +565,7 @@ struct paragraph_key
     std::uint32_t flags{};
     std::string text;
 
-    bool operator==(const paragraph_key& other) const
+    bool operator==(const shaping_key& other) const
     {
         return typeface == other.typeface && size == other.size &&
                scale_x == other.scale_x && skew_x == other.skew_x &&
@@ -573,9 +573,9 @@ struct paragraph_key
     }
 };
 
-struct paragraph_key_hash
+struct shaping_key_hash
 {
-    std::size_t operator()(const paragraph_key& key) const
+    std::size_t operator()(const shaping_key& key) const
     {
         auto value = std::hash<std::string>{}(key.text);
         const auto mix = [&value](std::size_t part) {
@@ -590,9 +590,9 @@ struct paragraph_key_hash
     }
 };
 
-paragraph_key make_key(std::string_view text, const SkFont& font)
+shaping_key make_key(std::string_view text, const SkFont& font)
 {
-    paragraph_key key;
+    shaping_key key;
     key.typeface = font.getTypeface() ? font.getTypeface()->uniqueID() : 0;
     key.size = font.getSize();
     key.scale_x = font.getScaleX();
@@ -609,13 +609,15 @@ paragraph_key make_key(std::string_view text, const SkFont& font)
     return key;
 }
 
-class paragraph_cache
+// Keeps the most recently used results of shaping a text with a font.
+template <typename Value>
+class shaping_cache
 {
 public:
     static constexpr std::size_t capacity = 1024;
     static constexpr std::size_t longest_text = 4096;
 
-    std::shared_ptr<const shaped_paragraph> find(const paragraph_key& key)
+    std::shared_ptr<const Value> find(const shaping_key& key)
     {
         const auto found = entries_.find(key);
         if (found == entries_.end())
@@ -626,8 +628,7 @@ public:
         return found->second.value;
     }
 
-    void insert(paragraph_key key,
-                std::shared_ptr<const shaped_paragraph> value)
+    void insert(shaping_key key, std::shared_ptr<const Value> value)
     {
         if (key.text.size() > longest_text)
         {
@@ -650,12 +651,12 @@ public:
 private:
     struct entry
     {
-        std::shared_ptr<const shaped_paragraph> value;
-        std::list<const paragraph_key*>::iterator position;
+        std::shared_ptr<const Value> value;
+        std::list<const shaping_key*>::iterator position;
     };
 
-    std::unordered_map<paragraph_key, entry, paragraph_key_hash> entries_;
-    std::list<const paragraph_key*> order_;
+    std::unordered_map<shaping_key, entry, shaping_key_hash> entries_;
+    std::list<const shaping_key*> order_;
 };
 
 } // namespace
@@ -667,7 +668,7 @@ std::shared_ptr<const shaped_paragraph> shape_paragraph(std::string_view text,
 #ifdef CIRCLE_TEXT_SHAPING
     if (!text.empty() && text_shaping_available())
     {
-        thread_local paragraph_cache cache;
+        thread_local shaping_cache<shaped_paragraph> cache;
         auto key = make_key(text, font);
         if (auto cached = cache.find(key))
         {
@@ -685,6 +686,21 @@ std::shared_ptr<const shaped_paragraph> shape_paragraph(std::string_view text,
     static_cast<void>(text);
     static_cast<void>(font);
 #endif
+    return result;
+}
+
+std::shared_ptr<const shaped_line> shape_label(std::string_view text,
+                                               const SkFont& font)
+{
+    thread_local shaping_cache<shaped_line> cache;
+    auto key = make_key(text, font);
+    if (auto cached = cache.find(key))
+    {
+        return cached;
+    }
+    auto result = std::make_shared<const shaped_line>(
+        shape_line(text, font, is_right_to_left(text)));
+    cache.insert(std::move(key), result);
     return result;
 }
 

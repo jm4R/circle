@@ -321,6 +321,23 @@ item::item() : anchors{tracking_from(this)}, layer{*this}
 
 item::~item()
 {
+    // If a derived constructor threw, the owner never sent before_destroyed.
+    // Child teardown must not notify a partially destroyed parent.
+    invalidate_tracking();
+    // Usually done already by the parent's destroyed handler, which does not
+    // run for an incomplete item.
+    if (parent_ && parent_connections_)
+    {
+        parent_->forget_child_bounds(*this);
+        parent_->children_dirty_ = true;
+    }
+    for (auto& child : children_)
+    {
+        if (child && !child->parent_)
+        {
+            child->parent_connections_.reset();
+        }
+    }
     children_.clear();
     paint_order_dirty_ = true;
     owning_items_.clear();
@@ -369,6 +386,11 @@ void item::insert(item_ptr child, std::size_t index)
         child->yield_active_focus();
     }
     child->release_scoped_focus();
+    if (auto* old = child->parent().get())
+    {
+        old->forget_child_bounds(*child);
+    }
+    child->parent_connections_.reset();
     // Moving a source between trees must invalidate both cached ancestors.
     if (auto* old = child->parent().get())
     {
@@ -379,51 +401,63 @@ void item::insert(item_ptr child, std::size_t index)
         auto owned = std::find_if(
             old->owning_items_.begin(), old->owning_items_.end(),
             [&](const auto& entry) { return entry.get() == child.get(); });
-        if (owned != old->owning_items_.end())
+        if (owned != old->owning_items_.end() &&
+            child->ownership_ == child_ownership::ordinary)
         {
             owning_items_.push_back(std::move(*owned));
             old->owning_items_.erase(owned);
         }
-        old->recalculate_children_rect();
+        old->publish_children_rect();
         old->children_changed();
     }
     child->parent_ = tracking_from(this);
     child->notify_theme_changed();
     child->adopt_requested_focus();
     auto* child_ptr = child.get();
-    child.before_destroyed().connect(
-        [self = tracking_from(this), child_ptr]() mutable {
+    auto& links = child->parent_connections_.emplace();
+    links.destroyed = child.before_destroyed().connect(
+        [self = tracking_from(this), child_ptr, child] {
             if (!self || child_ptr->parent() != self)
             {
                 return;
             }
             if (auto* owner = child_ptr->scene())
             {
-                owner->detach_subtree(*child_ptr, true);
+                owner->detach_subtree(*child_ptr, &child);
             }
             self->children_dirty_ = true;
-            self->recalculate_children_rect();
+            self->forget_child_bounds(*child_ptr);
+            self->publish_children_rect();
             self->children_changed.emit();
         });
-    auto geom_changed = [self = tracking_from(this), child]() mutable {
-        if (!self || !child || child->parent() != self)
-        {
-            return;
-        }
-        self->recalculate_children_rect();
-        self->child_geometry_changed.emit();
+    auto geom_changed = [self = tracking_from(this),
+                         child](void (item::*update_bounds)(item&)) {
+        return [self, child, update_bounds]() mutable {
+            if (!self || !child || child->parent() != self)
+            {
+                return;
+            }
+            (self.get()->*update_bounds)(*child);
+            self->publish_children_rect();
+            self->child_geometry_changed.emit();
+        };
     };
-    child->x.value_changed().connect(geom_changed);
-    child->y.value_changed().connect(geom_changed);
-    child->width.value_changed().connect(geom_changed);
-    child->height.value_changed().connect(geom_changed);
-    child->visible.value_changed().connect(
+    const auto horizontal_changed =
+        geom_changed(&item::update_horizontal_bounds);
+    const auto vertical_changed = geom_changed(&item::update_vertical_bounds);
+    links.x = child->x.value_changed().connect(horizontal_changed);
+    links.y = child->y.value_changed().connect(vertical_changed);
+    links.width = child->width.value_changed().connect(horizontal_changed);
+    links.height = child->height.value_changed().connect(vertical_changed);
+    links.visible = child->visible.value_changed().connect(
         [self = tracking_from(this), child]() mutable {
             if (!self || !child || child->parent() != self)
             {
                 return;
             }
-            self->recalculate_children_rect();
+            self->update_horizontal_bounds(*child);
+            self->update_vertical_bounds(*child);
+            self->publish_children_rect();
             self->child_visibility_changed.emit();
         });
     // Like QQuickItem::childItems, indexes count only live children.
@@ -435,8 +469,10 @@ void item::insert(item_ptr child, std::size_t index)
     auto attached = child;
     children_.insert(children_.begin() + static_cast<std::ptrdiff_t>(index),
                      std::move(child));
-    children_dirty_ = true;
-    recalculate_children_rect();
+    paint_order_dirty_ = true;
+    update_horizontal_bounds(*attached);
+    update_vertical_bounds(*attached);
+    publish_children_rect();
     children_changed.emit();
     // Parent changes affect this child's anchors and items anchored to it,
     // even when its local geometry does not change.
@@ -925,6 +961,27 @@ bool item::overrides_shortcut(const key_event&) const
     return false;
 }
 
+ptr<item> item::take_retained_item(const item_ptr& child)
+{
+    if (!child || child->ownership_ != child_ownership::retained)
+    {
+        return {};
+    }
+
+    const auto owned = std::find_if(
+        owning_items_.begin(), owning_items_.end(),
+        [&](const auto& entry) { return entry.get() == child.get(); });
+    if (owned == owning_items_.end())
+    {
+        return {};
+    }
+
+    auto result = std::move(*owned);
+    owning_items_.erase(owned);
+    result->ownership_ = child_ownership::ordinary;
+    return result;
+}
+
 bool item::detach_child(item_ptr child)
 {
     if (!child || child->parent() != this)
@@ -932,10 +989,10 @@ bool item::detach_child(item_ptr child)
         return false;
     }
 
-    const auto owned = std::find_if(
-        owning_items_.begin(), owning_items_.end(),
-        [&](const auto& entry) { return entry.get() == child.get(); });
-    if (owned != owning_items_.end())
+    if (child->ownership_ != child_ownership::retained &&
+        std::any_of(
+            owning_items_.begin(), owning_items_.end(),
+            [&](const auto& entry) { return entry.get() == child.get(); }))
     {
         return false;
     }
@@ -953,10 +1010,13 @@ bool item::detach_child(item_ptr child)
         owner->detach_subtree(*child);
     }
     child->release_scoped_focus();
+    forget_child_bounds(*child);
+    child->parent_connections_.reset();
     children_.erase(position);
     paint_order_dirty_ = true;
     child->parent_ = item_ptr{};
-    recalculate_children_rect();
+    child->notify_scene_left();
+    publish_children_rect();
     children_changed.emit();
     if (child && !child->parent())
     {
@@ -1016,35 +1076,73 @@ void item::draw(gfx::context ctx)
     // item doesn't have visual representation
 }
 
-void item::recalculate_children_rect()
+void item::update_horizontal_bounds(item& child)
 {
-    unit max_w{}, max_h{};
-    unit left{}, top{}, right{}, bottom{};
-    bool first = true;
-    for (auto& child : children_)
+    replace_child_span(
+        horizontal_bounds_, child, &parent_connections::horizontal,
+        detail::child_span{*child.x, *child.x + *child.width, *child.visible});
+}
+
+void item::update_vertical_bounds(item& child)
+{
+    replace_child_span(
+        vertical_bounds_, child, &parent_connections::vertical,
+        detail::child_span{*child.y, *child.y + *child.height, *child.visible});
+}
+
+void item::forget_child_bounds(item& child)
+{
+    replace_child_span(horizontal_bounds_, child,
+                       &parent_connections::horizontal, std::nullopt);
+    replace_child_span(vertical_bounds_, child, &parent_connections::vertical,
+                       std::nullopt);
+}
+
+void item::replace_child_span(detail::axis_bounds& bounds, item& child,
+                              span_slot slot,
+                              std::optional<detail::child_span> next)
+{
+    if (!child.parent_connections_)
     {
-        if (!child || child.before_destroyed().pending_emission())
+        return;
+    }
+    const auto previous =
+        std::exchange((*child.parent_connections_).*slot, next);
+    if (previous == next)
+    {
+        return;
+    }
+    // Adding first lets a growing child move the edge without a rebuild.
+    if (next)
+    {
+        bounds.add(*next);
+    }
+    if (!previous || bounds.remove(*previous))
+    {
+        return;
+    }
+    bounds = {};
+    for (const auto& sibling : children_)
+    {
+        // Counted spans, not live geometry: a sibling whose change is still
+        // being delivered must be removed later with the value added here.
+        if (sibling && sibling->parent_connections_)
         {
-            continue;
-        }
-        const unit x = *child->x;
-        const unit y = *child->y;
-        const unit end_x = x + *child->width;
-        const unit end_y = y + *child->height;
-        left = first ? x : std::min(left, x);
-        top = first ? y : std::min(top, y);
-        right = first ? end_x : std::max(right, end_x);
-        bottom = first ? end_y : std::max(bottom, end_y);
-        first = false;
-        if (child->visible)
-        {
-            max_w = std::max(max_w, end_x);
-            max_h = std::max(max_h, end_y);
+            if (const auto& span = (*sibling->parent_connections_).*slot)
+            {
+                bounds.add(*span);
+            }
         }
     }
-    children_width.set(max_w);
-    children_height.set(max_h);
-    children_rect.set(rect{left, top, right - left, bottom - top});
+}
+
+void item::publish_children_rect()
+{
+    children_width.set(horizontal_bounds_.visible_end());
+    children_height.set(vertical_bounds_.visible_end());
+    children_rect.set(rect{horizontal_bounds_.start(), vertical_bounds_.start(),
+                           horizontal_bounds_.length(),
+                           vertical_bounds_.length()});
 }
 
 void item::notify_effective_enabled_changed()
@@ -1073,6 +1171,25 @@ void item::notify_theme_changed()
         }
     }
     redraw();
+    scene_updated_();
+}
+
+void item::notify_scene_left()
+{
+    auto self = tracking_from(this);
+    scene_updated_();
+    if (!self)
+    {
+        return;
+    }
+    const auto snapshot = children_;
+    for (const auto& child : snapshot)
+    {
+        if (child)
+        {
+            child->notify_scene_left();
+        }
+    }
 }
 
 void item::invalidate()

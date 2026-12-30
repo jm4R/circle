@@ -3,6 +3,7 @@
 #include <circle/export.hpp>
 
 #include <circle/controls/popup.hpp>
+#include <circle/text.hpp>
 
 #include <utility>
 
@@ -29,11 +30,11 @@ public:
     void show_below(std::string value, const item& anchor, unit gap = 6);
     void hide();
 
-    bool is_mouse_target() const override { return false; }
-
 protected:
-    void draw(gfx::context ctx) override;
+    bool accepts_pointer() const override { return false; }
+    void on_theme_changed() override;
     void update_implicit_size() override;
+    void arrange() override;
     void set_visible(bool value) override;
 
 private:
@@ -46,6 +47,7 @@ private:
     void schedule_show();
     void show_pending();
 
+    tracking_ptr<text_item> label_;
     ptr<timer> show_timer_;
     ptr<timer> hide_timer_;
     float pending_x_{};

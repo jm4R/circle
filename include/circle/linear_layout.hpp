@@ -45,7 +45,14 @@ private:
     axis axis_;
     bool arranging_{};
     bool hints_changed_while_arranging_{};
-    std::vector<item_ptr> observed_children_;
+    struct observation
+    {
+        item_ptr child;
+        scoped_connection width_changed;
+        scoped_connection height_changed;
+        scoped_connection hints_changed;
+    };
+    std::vector<observation> observed_children_;
 };
 
 } // namespace circle

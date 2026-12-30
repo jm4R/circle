@@ -1,19 +1,5 @@
 set(circle_include_dir ${circle_SOURCE_DIR}/include/circle)
 
-# reactive-cpp is header-only and is part of Circle's public headers. Keep a
-# Circle-owned interface target so the installed package can ship the exact
-# headers it was built against without requiring a second CMake package.
-add_library(circle-reactive-headers INTERFACE)
-
-target_include_directories(circle-reactive-headers INTERFACE
-    $<BUILD_INTERFACE:${reactive-cpp_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
-)
-target_compile_features(circle-reactive-headers INTERFACE cxx_std_20)
-set_target_properties(circle-reactive-headers PROPERTIES
-    EXPORT_NAME reactive_headers
-)
-
 # WebAssembly does not have a native shared-library deployment model matching
 # DLLs, dylibs and ELF DSOs. Keep the regular Emscripten build static until
 # Circle gains a deliberate SIDE_MODULE/MAIN_MODULE packaging mode.
@@ -282,6 +268,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/screen.hpp
     ${circle_include_dir}/text.hpp
     ${circle_include_dir}/controls/label.hpp
+    ${circle_include_dir}/detail/axis_bounds.hpp
     ${circle_include_dir}/detail/text_editor.hpp
     ${circle_include_dir}/detail/velocity_tracker.hpp
     ${circle_include_dir}/text_edit.hpp
@@ -333,7 +320,7 @@ if (TARGET skia::svg AND circle_skia_text)
 endif()
 
 target_link_libraries(circle-core-objects PRIVATE
-    circle-reactive-headers SDL3::SDL3-static skia::skia ${circle_skia_svg}
+    circle::reactive SDL3::SDL3-static skia::skia ${circle_skia_svg}
     ${circle_skia_text}
 )
 if (circle_skia_text)
@@ -365,7 +352,7 @@ if (CIRCLE_TEST OR CIRCLE_BENCHMARKS)
     target_include_directories(circle-test-core PUBLIC ${circle_SOURCE_DIR}/include)
     target_compile_definitions(circle-test-core INTERFACE CIRCLE_STATIC)
     target_link_libraries(circle-test-core PUBLIC
-        circle-reactive-headers SDL3::SDL3-static skia::skia
+        circle::reactive SDL3::SDL3-static skia::skia
         ${circle_skia_svg} ${circle_skia_text}
     )
 endif()
@@ -385,7 +372,7 @@ target_compile_features(circle-core PUBLIC
 
 target_link_libraries(circle-core
     PUBLIC
-        circle-reactive-headers
+        circle::reactive
 )
 
 if (EMSCRIPTEN)
@@ -468,10 +455,12 @@ if (WIN32 AND TARGET skia::icu)
     install(FILES "${circle_icu_data}" DESTINATION "${CMAKE_INSTALL_BINDIR}")
 endif()
 
+# reactive-cpp is part of Circle's public headers, so the package ships the exact
+# headers it was built against together with their target.
 install(
     TARGETS
         circle-core
-        circle-reactive-headers
+        circle-reactive
     EXPORT circleTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"

@@ -312,7 +312,7 @@ int main(int argc, char** argv)
     list_bg->radius = 10;
     list_bg->color = 0x121722;
 
-    vector_model<std::string> playlist_model{all_tracks};
+    trackable<vector_model<std::string>> playlist_model{all_tracks};
 
     auto playlist = list_bg->add<list_view<std::string>>();
     playlist->anchors.fill(list_bg);
@@ -345,7 +345,7 @@ int main(int argc, char** argv)
         const auto needle = to_lower(*search_edit->text);
         if (needle.empty())
         {
-            playlist_model.reset(all_tracks);
+            playlist_model->reset(all_tracks);
             return;
         }
         std::vector<std::string> filtered;
@@ -356,7 +356,7 @@ int main(int argc, char** argv)
                 filtered.push_back(track);
             }
         }
-        playlist_model.reset(filtered);
+        playlist_model->reset(filtered);
     });
 
     auto showcase = add_api_showcase(*window.content_item(), window);

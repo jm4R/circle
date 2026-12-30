@@ -232,21 +232,21 @@ TEST_CASE("Rectangle border preserves interior gradient colors", "[scene]")
 
 TEST_CASE("Children bounds include offsets and hidden items", "[scene]")
 {
-    item parent;
-    property<rect> bounds = BIND_EQ(parent.children_rect);
+    trackable<item> parent;
+    property<rect> bounds = BIND_EQ(parent->children_rect);
     REQUIRE(*bounds == rect{});
-    auto child = parent.add<item>();
+    auto child = parent->add<item>();
     child->x = -20;
     child->y = 5;
     child->width = 100;
     child->height = 30;
     REQUIRE(*bounds == rect{-20, 5, 100, 30});
-    REQUIRE(parent.children_width == 80);
+    REQUIRE(parent->children_width == 80);
     child->visible = false;
-    REQUIRE(parent.children_width == 0);
+    REQUIRE(parent->children_width == 0);
     REQUIRE(*bounds == rect{-20, 5, 100, 30});
     auto other = make_ptr<item>();
-    parent.add(other);
+    parent->add(other);
     other->x = 90;
     REQUIRE(*bounds == rect{-20, 0, 110, 35});
     other.reset();
@@ -528,12 +528,14 @@ TEST_CASE("Scenes own independent themes, overlays and focus", "[scene]")
     auto menu = make_ptr<popup>();
     menu->width = 150;
     menu->height = 60;
-    first.content_item()->add(menu);
+    menu->margins = 0;
+    menu->focus = true;
+    menu->set_parent(first.content_item());
     menu->open_at(120, 80);
-    REQUIRE(menu->parent() == first.overlay().get());
+    REQUIRE(menu->parent() == first.content_item());
     REQUIRE(*menu->x == 50.0f);
     REQUIRE(*menu->y == 40.0f);
-    REQUIRE(first.active_focus_item() == menu.get());
+    REQUIRE(detail::popup_of(first.active_focus_item().get()) == menu.get());
     REQUIRE_FALSE(second.active_focus_item());
     menu->close();
     REQUIRE_FALSE(first.active_focus_item());

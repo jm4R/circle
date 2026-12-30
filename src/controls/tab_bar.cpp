@@ -47,7 +47,7 @@ protected:
 
 tab_bar::tab_bar()
 {
-    indicator_ = add<tab_indicator>();
+    indicator_ = add_internal<tab_indicator>();
     indicator_->height = 3;
     indicator_->visible = false;
     indicator_->z = 1;

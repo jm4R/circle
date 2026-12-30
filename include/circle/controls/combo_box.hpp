@@ -3,6 +3,7 @@
 #include <circle/export.hpp>
 
 #include <circle/controls/control.hpp>
+#include <circle/controls/popup.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
 
@@ -44,6 +45,7 @@ protected:
 
 private:
     friend class combo_popup_target;
+    friend class combo_popup_rows;
 
     void update_current_text();
     void layout_popup();
@@ -52,11 +54,11 @@ private:
     void move_to(int index);
     void set_highlight(int index, bool interactive);
     int next_item_starting_with(key_code key) const;
-    void draw_popup(gfx::context ctx);
-    int popup_index_at(float device_x, float device_y) const;
+    void draw_popup_rows(gfx::context ctx);
+    int popup_index_at(float scene_x, float scene_y) const;
 
-    ptr<combo_popup_target> popup_owner_;
-    tracking_ptr<item> popup_target_;
+    scoped_connection popup_opened_changed_;
+    ptr<popup> popup_target_;
 };
 
 } // namespace circle

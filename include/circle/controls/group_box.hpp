@@ -12,11 +12,11 @@ public: /*properties*/
     property<std::string> title;
 
 private:
-    ptr<item> content_item_;
+    item_ptr content_item_;
 
 public:
     group_box();
-    const ptr<item>& content_item() const noexcept { return content_item_; }
+    const item_ptr& content_item() const noexcept { return content_item_; }
     void describe_accessibility(
         accessible_description& description) const override;
 
@@ -33,6 +33,7 @@ private:
     unit title_height() const;
     unit content_top() const;
 
+    scoped_connection content_children_changed_;
     scoped_connection content_width_changed_;
     scoped_connection content_height_changed_;
 };

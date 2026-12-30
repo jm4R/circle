@@ -31,10 +31,10 @@ second implementation log.
 | Category | Still missing or incomplete |
 | --- | --- |
 | Existing visual APIs | Anchor `horizontalCenterOffset`/`verticalCenterOffset` and baseline anchors; `Item.baselineOffset` and layout baseline alignment (`align_baseline` exists, but layouts treat it as vertical centering, while Qt aligns the first-line baselines of a row's `Qt.AlignBaseline` items and grows the row to fit them); MouseEvent flags and full MouseArea filtering/propagation; image network sources/sourceSize/mipmap; shaped/rich text; editor overwrite mode and cursor delegates. |
-| Existing control APIs | Switch dragging/positions; ComboBox editing/roles/`find()`; ScrollBar `active` while the attached content moves (Circle's Flickable also does not report `moving` during wheel scrolling, which activates Qt's bars); TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; DialogButtonBox alignment/position/platform layout; Popup `margins` and Qt repositioning (popups are clamped into the window but never shrunk to fit it, so a Menu taller than the window extends past it instead of becoming a scrollable list of the window height); ScrollView-like `scroll_area` content size derived from the implicit size of its single content child (Circle measures the children rectangle of the content). |
+| Existing control APIs | Switch dragging/positions; ComboBox editing/roles/`find()`; ScrollBar `active` while the attached content moves (Circle's Flickable also does not report `moving` during wheel scrolling, which activates Qt's bars); TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; DialogButtonBox alignment/position/platform layout; ScrollView-like `scroll_area` content size derived from the implicit size of its single content child (Circle measures the children rectangle of the content). |
 | Existing view/window APIs | ListView sections, headers/footers, variable cells and broader transitions; StackView targeted navigation/attached state and pages that keep an explicit size (Circle always resizes pages to the view); positioner alignment and LayoutMirroring; fuller Window visibility/state/screen/flags. |
 | Missing components | Pane and Frame (empty padded/framed panels whose single child provides the content size); a richer input-method abstraction, AnchorAnimation and further value interpolators (vector/rotation). Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
-| Declarative DSL | CHILD always attaches through `item::add`, so it cannot fill a default content slot (`scroll_area::add_content`, a dialog's `content_item`, `menu_bar`/`menu` entries) the way a QML default property does. CHILDREN needs its list model to exist when BODY runs and exposes no repeater handle (`count`, `item_at`). A `shortcut` needs its scene at construction instead of resolving it once attached. There are no property aliases, and BIND expressions cannot capture. User-writable values (`text`, `checked`) need `value_changed` glue to stay in sync with a model. |
+| Declarative DSL | CHILD always attaches through `item::add`, so it cannot fill a default content slot (`scroll_area::add_content`, `menu_bar`/`menu` entries; popups and dialogs do fill their `content_item`) the way a QML default property does. CHILDREN needs its list model to exist when BODY runs and exposes no repeater handle (`count`, `item_at`). A `shortcut` needs its scene at construction instead of resolving it once attached. There are no property aliases, and BIND expressions cannot capture. User-writable values (`text`, `checked`) need `value_changed` glue to stay in sync with a model. |
 | Missing mechanisms | Desktop accessibility adapters, KeyNavigation/attached Keys priority, localization catalogs, ICU word boundaries, bidi alignment/mirroring, multi-point gesture handlers, binding-loop detection and broader host/platform services. |
 | Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |
 
@@ -96,6 +96,21 @@ See [external integration](external-framework-integration.md) for the full contr
   for a live value. Repeater count and Item child extents are also read-only.
   Item `z` now uses `unit`, including in explicitly typed callbacks.
 
+- The `align_*` values of Text, Image and the text editors now equal the layout
+  `alignment_flag` values. Code that uses the names only needs a rebuild; replace
+  hard-coded or stored numbers.
+- Popup, Dialog, Menu, Drawer and ToolTip are no longer items:
+  - They stay with their parent, so `x` and `y` are relative to it. Use
+    `open_at()` for scene coordinates.
+  - They are not in `children()` and do not convert to `item_ptr`. Use
+    `set_parent()` instead of `parent->add(popup)`, and `child_host()` where a
+    function takes the parent item.
+  - Children belong to `content_item`, inset by `padding`. Set `padding = 0` to
+    keep the old positions.
+  - `anchors` only has `center_in()`.
+  - A plain Popup stays inside the window only with `margins = 0`.
+  - `focus` replaces `take_focus` and is false for a plain Popup, which then
+    ignores Escape.
 - Replace Popup dismissal booleans with close_policy.
 - `tab_bar::count()` is now the read-only `count` property inherited from
   `container`; `add_tab()` still returns an owned `tab_button`.
@@ -146,8 +161,8 @@ Before completing dependent public APIs, resolve:
    provides a common read-only handle. Signals and bindings preserve publication order.
 2. **Requested versus active focus — resolved.** `focus` is a scoped request,
    `active_focus` a read-only view; `focus_scope` and Popup are scopes and
-   adoption/restoration follow Qt rules. Popup keeps `take_focus` as its
-   native opt-out until a focus policy exists.
+   adoption/restoration follow Qt rules. As in Qt, a plain Popup takes focus
+   only when its `focus` is true.
 3. **Ownership of replaceable subcontrols — resolved as a rule.** Created parts
    are owned, supplied parts are observed (Dialog parts, Container entries).
    New replaceable parts such as backgrounds must follow the same rule;
@@ -155,10 +170,11 @@ Before completing dependent public APIs, resolve:
 4. **ButtonGroup and Container — resolved.** ButtonGroup and `auto_exclusive`
    replaced the string radio groups; `container` is TabBar's base, not
    owned-LIFO StackView's.
-5. **Diagnostics — resolved for anchors and timers.** Invalid anchors are
-   rejected and reported through `report_diagnostic()`; Timer.running is the
-   control as in QML. Binding cycles are documented but not detected: the
-   reactive dependency recurses synchronously, so only converging cycles end.
+5. **Diagnostics — resolved for anchors, timers and binding cycles.** Invalid
+   anchors are rejected and reported through `report_diagnostic()`;
+   Timer.running is the control as in QML. Binding cycles that do not settle
+   are stopped and reported with the location of the binding, by default only
+   in builds without `NDEBUG`.
 6. **Property shape inconsistencies.** Image source dimensions and derived
    control states now use restricted views. Font is not `property<font>`.
 7. **Scheduling and scale.** Optional native vsync pacing is first-window
@@ -258,8 +274,8 @@ not a repository asset.
    the QML-compatible `text` property; `value` remains a compatibility reference.
 5. **Implemented:** Timer `running` controls scheduling (start/stop/restart,
    interval/repeat restarts), anchor contract violations are rejected with
-   deterministic diagnostics, and binding-cycle behavior is documented.
-   Cycle detection itself would require support in the reactive dependency.
+   deterministic diagnostics, and binding cycles that do not settle are
+   reported in debug builds.
 
 Exit criterion: public derived state cannot be assigned accidentally, focus is
 observable and deterministic across every scene mode, and later controls no

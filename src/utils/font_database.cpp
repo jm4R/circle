@@ -244,14 +244,15 @@ struct font_database_impl
     std::unordered_map<typeface_key, sk_sp<SkTypeface>, typeface_key_hash>
         typeface_cache;
 
-    SkFontMgr& custom()
+    // Null without registered fonts.
+    SkFontMgr* custom()
     {
         if (!custom_mgr && !registered_data.empty())
         {
             custom_mgr = SkFontMgr_New_Custom_Data(
                 SkSpan(registered_data.data(), registered_data.size()));
         }
-        return *custom_mgr;
+        return custom_mgr.get();
     }
 
     sk_sp<SkTypeface> try_mgr(SkFontMgr* mgr, const char* family,
@@ -269,18 +270,15 @@ struct font_database_impl
         const char* fam = family.empty() ? nullptr : family.c_str();
 
         // 1. Bundled custom fonts
-        if (!registered_data.empty())
+        if (auto tf = try_mgr(custom(), fam, style))
         {
-            if (auto tf = try_mgr(&custom(), fam, style))
-            {
-                return tf;
-            }
+            return tf;
         }
 
         // 2. Emergency family in custom fonts
         if (!emergency_family.empty())
         {
-            if (auto tf = try_mgr(&custom(), emergency_family.c_str(), style))
+            if (auto tf = try_mgr(custom(), emergency_family.c_str(), style))
             {
                 return tf;
             }
@@ -293,14 +291,14 @@ struct font_database_impl
         }
 
         // 4. Any bundled font as last resort
-        if (!registered_data.empty())
+        if (auto* manager = custom())
         {
-            const int count = custom().countFamilies();
+            const int count = manager->countFamilies();
             for (int i = 0; i < count; ++i)
             {
                 SkString name;
-                custom().getFamilyName(i, &name);
-                if (auto tf = try_mgr(&custom(), name.c_str(), style))
+                manager->getFamilyName(i, &name);
+                if (auto tf = try_mgr(manager, name.c_str(), style))
                 {
                     return tf;
                 }

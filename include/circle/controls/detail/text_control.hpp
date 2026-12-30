@@ -63,7 +63,7 @@ private:
     void create_context_menu();
     void handle_press_and_hold(const pointer_event& pointer);
 
-    tracking_ptr<menu> context_menu_;
+    ptr<menu> context_menu_;
     tracking_ptr<menu_item> cut_item_;
     tracking_ptr<menu_item> copy_item_;
     tracking_ptr<menu_item> paste_item_;

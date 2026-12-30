@@ -36,9 +36,8 @@ sk_sp<SkSurface> surface_for(rect area, const gfx::context& ctx)
     {
         return nullptr;
     }
-    auto surface =
-        gfx::make_surface(ctx, static_cast<int>(std::ceil(area.width * dpr)),
-                          static_cast<int>(std::ceil(area.height * dpr)));
+    auto surface = gfx::make_surface(ctx, detail::pixel_count(area.width, dpr),
+                                     detail::pixel_count(area.height, dpr));
     if (surface)
     {
         surface->getCanvas()->clear(SK_ColorTRANSPARENT);
@@ -223,12 +222,12 @@ void multi_effect::draw(gfx::context ctx)
     {
         return;
     }
-    const auto area = effect_rect({*width, *height});
-    const float sx = *input->width / *width;
-    const float sy = *input->height / *height;
-    const rect capture_area{area.x * sx, area.y * sy, area.width * sx,
-                            area.height * sy};
-    const auto image = impl_->source.get(ctx, capture_area);
+    const auto bounds = effect_rect({*width, *height});
+    const bool padded = !(bounds == rect{0, 0, *width, *height});
+    const auto area = detail::pixel_aligned(bounds, ctx.device_pixel_ratio);
+    const auto capture_area =
+        detail::scaled(area, *input->width / *width, *input->height / *height);
+    const auto image = impl_->source.get(ctx, padded ? capture_area : rect{});
     has_proxy_source.set(impl_->source.active());
     render_effect(ctx, image, {*input->width, *input->height},
                   {*width, *height});
@@ -249,8 +248,9 @@ void multi_effect::render_effect(gfx::context ctx, const gfx::texture& input,
         ~guard() { flag = false; }
     } rendering(impl_->rendering);
 
-    const auto area = effect_rect(target);
-    item_rect.set(area);
+    const auto bounds = effect_rect(target);
+    item_rect.set(bounds);
+    const auto area = detail::pixel_aligned(bounds, ctx.device_pixel_ratio);
     const auto mask = mask_enabled ? impl_->mask.get(ctx) : gfx::texture{};
     if (mask_enabled && !mask)
     {
@@ -271,9 +271,7 @@ void multi_effect::render_effect(gfx::context ctx, const gfx::texture& input,
         }
         const float sx = target.width / source_size.width;
         const float sy = target.height / source_size.height;
-        const rect destination{input.bounds.x * sx, input.bounds.y * sy,
-                               input.bounds.width * sx,
-                               input.bounds.height * sy};
+        const rect destination = detail::scaled(input.bounds, sx, sy);
         const float max_radius =
             std::max(0, *blur_max) *
             (1.f + std::max(0.f, finite(*blur_multiplier)));
@@ -315,7 +313,10 @@ void multi_effect::render_effect(gfx::context ctx, const gfx::texture& input,
         SkRuntimeShaderBuilder builder(program);
         builder.child("foreground") = shader_for(foreground, foreground_rect);
         builder.child("shadow") = shadow_shader;
-        builder.child("maskImage") = shader_for(mask, area);
+        builder.child("maskImage") =
+            mask ? shader_for(mask,
+                              detail::stretched(mask, **mask_source, bounds))
+                 : nullptr;
         builder.uniform("contrast") = std::clamp(finite(*contrast), -1.f, 1.f);
         builder.uniform("brightness") =
             std::clamp(finite(*brightness), -1.f, 1.f);
@@ -353,6 +354,6 @@ void multi_effect::render_effect(gfx::context ctx, const gfx::texture& input,
         impl_->pixel_ratio = ctx.device_pixel_ratio;
         impl_->rendered_parameters = impl_->parameters;
     }
-    detail::draw_texture(ctx, impl_->output, area, true);
+    detail::draw_effect(ctx, impl_->output, area);
 }
 } // namespace circle

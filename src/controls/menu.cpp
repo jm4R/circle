@@ -3,6 +3,7 @@
 #include <circle/scene.hpp>
 
 #include "private/mnemonic.hpp"
+#include "private/popup_panel.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -15,8 +16,10 @@ constexpr unsigned sub_menu_hover_delay = 225;
 
 menu::menu()
 {
-    implicit_width = 160;
-    implicit_height = 0;
+    focus = true;
+    padding = 0;
+    margins = 0;
+    view_ = detail::make_scrolled_content(*this);
 
     cascade = BIND_EQ(default_cascade_);
     close_policy = BIND(
@@ -150,10 +153,6 @@ void menu::insert_menu(int index, tracking_ptr<menu> value)
         });
     value->parent_menu_ = self;
     value->default_cascade_ = BIND_EQ(cascade);
-    if (self && value && !value->parent())
-    {
-        add(value);
-    }
     if (self && value)
     {
         insert_entry(index, std::move(added));
@@ -167,7 +166,12 @@ tracking_ptr<menu_item> menu::insert_entry(int index, entry value)
     auto self = tracking_from(this);
     const auto current = item_at(*current_index);
     items_.insert(items_.begin() + index, std::move(value));
-    add(row);
+    child_host().add(row);
+    if (row && *row->sub_menu)
+    {
+        // As in Qt Quick, a submenu belongs to its item.
+        (*row->sub_menu)->set_parent(row);
+    }
     if (!self || !row)
     {
         return {};
@@ -273,16 +277,15 @@ void menu::erase_sub_menu(int index, bool destroying)
     items_.erase(items_.begin() + index);
     removed.sub_menu_destroyed.disconnect();
     auto value = *removed.row->sub_menu;
-    detach_child(removed.row);
     if (value && !destroying)
     {
         value->parent_menu_ = {};
         value->default_cascade_ = true;
         value->cascading_sub_menu_ = false;
         value->close();
-        if (self && value->parent() == this)
+        if (value && value->parent().get() == removed.row.get())
         {
-            detach_child(value);
+            value->set_parent({});
         }
     }
     if (self)
@@ -361,41 +364,40 @@ void menu::prepare_sub_menu(menu& owner)
         return;
     }
     owner.open_sub_menu_ = self;
-    if (!this->parent() || scene() != owner.scene())
+    if (!cascading_sub_menu_)
     {
-        owner.add(self);
-        if (!self || !parent || !row)
-        {
-            return;
-        }
-    }
-
-    auto [menu_x, menu_y] = owner.map_to_scene(0, 0);
-    if (cascading_sub_menu_)
-    {
-        menu_y = row->map_to_scene(0, 0).second;
-        const auto left = menu_x - *width + *overlap;
-        menu_x += *owner.width - *overlap;
-        if (auto* host = owner.scene(); host && menu_x + *width > *host->width)
-        {
-            menu_x = left;
-        }
-    }
-    else
-    {
-        menu_x += (*owner.width - *width) / 2;
-        menu_y += (*owner.height - *height) / 2;
         owner.popup::set_visible(false);
     }
+}
 
-    if (self)
+void menu::place(circle::scene& owner)
+{
+    if (!parent_menu_ || !parent())
     {
-        x = menu_x;
-        if (self)
+        popup::place(owner);
+        return;
+    }
+    limit_height(*owner.height);
+    // Beside the parent menu, or on its other side when there is no room; a
+    // menu that does not cascade takes the parent menu's place.
+    const auto& above = *parent_menu_;
+    const auto [left, top] = above.map_to_scene(0, 0);
+    point position{left + (*above.width - *width) / 2,
+                   top + (*above.height - *height) / 2};
+    if (cascading_sub_menu_)
+    {
+        position.y = parent()->map_to_scene(0, 0).second;
+        position.x = left + *above.width - *overlap;
+        if (position.x + *width > *owner.width)
         {
-            y = menu_y;
+            position.x = left - *width + *overlap;
         }
     }
+    position.x = std::clamp(position.x, unit{0},
+                            std::max(unit{0}, *owner.width - *width));
+    position.y = std::clamp(position.y, unit{0},
+                            std::max(unit{0}, *owner.height - *height));
+    set_scene_position(position);
 }
 
 void menu::dismiss()
@@ -462,8 +464,17 @@ void menu::relayout()
         row.height = *row.implicit_height;
         next_y += *row.height;
     }
+    view_->content_height = next_y;
     implicit_width = widest;
     implicit_height = next_y;
+}
+
+void menu::show_current_item()
+{
+    if (const auto row = item_at(*current_index))
+    {
+        detail::scroll_into_view(*view_, *row->y, *row->height);
+    }
 }
 
 void menu::focus_next(int direction)
@@ -518,6 +529,7 @@ void menu::update_current_item()
     }
     if (self && current)
     {
+        show_current_item();
         current->highlighted = true;
         if (self && current && current == item_at(*current_index))
         {

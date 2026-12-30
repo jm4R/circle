@@ -52,102 +52,102 @@ private:
 
 TEST_CASE("progress bar clamps and normalizes its value")
 {
-    progress_bar bar;
-    bar.from = 10;
-    bar.to = 20;
-    bar.value = 15;
-    REQUIRE(*bar.position == Approx(0.5f));
-    REQUIRE(*bar.visual_position == Approx(0.5f));
-    REQUIRE_FALSE(*bar.indeterminate);
+    trackable<progress_bar> bar;
+    bar->from = 10;
+    bar->to = 20;
+    bar->value = 15;
+    REQUIRE(*bar->position == Approx(0.5f));
+    REQUIRE(*bar->visual_position == Approx(0.5f));
+    REQUIRE_FALSE(*bar->indeterminate);
 
-    bar.value = 30;
-    REQUIRE(bar.value == 20.0f);
-    REQUIRE(*bar.position == Approx(1.0f));
+    bar->value = 30;
+    REQUIRE(bar->value == 20.0f);
+    REQUIRE(*bar->position == Approx(1.0f));
 }
 
 TEST_CASE("progress bar supports reversed and degenerate ranges")
 {
-    progress_bar bar;
-    bar.from = 100;
-    bar.to = 0;
-    bar.value = 25;
-    REQUIRE(*bar.position == Approx(0.75f));
+    trackable<progress_bar> bar;
+    bar->from = 100;
+    bar->to = 0;
+    bar->value = 25;
+    REQUIRE(*bar->position == Approx(0.75f));
 
-    bar.to = 100;
-    REQUIRE(*bar.position == Approx(0.0f));
+    bar->to = 100;
+    REQUIRE(*bar->position == Approx(0.0f));
 
     int position_changes = 0;
-    bar.position.value_changed().connect([&] { ++position_changes; });
-    bar.from = 0;
-    REQUIRE(*bar.position == Approx(1.0f));
+    bar->position.value_changed().connect([&] { ++position_changes; });
+    bar->from = 0;
+    REQUIRE(*bar->position == Approx(1.0f));
     REQUIRE(position_changes == 1);
 
-    bar.indeterminate = true;
-    REQUIRE(*bar.indeterminate);
+    bar->indeterminate = true;
+    REQUIRE(*bar->indeterminate);
 }
 
 TEST_CASE("slider click and drag update a stepped value")
 {
-    driven_slider slider;
-    slider.width = 118;
-    slider.height = 18;
-    slider.from = 0;
-    slider.to = 100;
-    slider.step_size = 10;
-    slider.snap_mode = slider::snap_always;
+    trackable<driven_slider> slider;
+    slider->width = 118;
+    slider->height = 18;
+    slider->from = 0;
+    slider->to = 100;
+    slider->step_size = 10;
+    slider->snap_mode = slider::snap_always;
     int moves = 0;
-    slider.moved += [&] { ++moves; };
+    slider->moved += [&] { ++moves; };
 
-    slider.press(59, 9);
-    REQUIRE(slider.value == 50.0f);
-    slider.move(109, 9);
-    REQUIRE(slider.value == 100.0f);
-    slider.release(109, 9);
+    slider->press(59, 9);
+    REQUIRE(slider->value == 50.0f);
+    slider->move(109, 9);
+    REQUIRE(slider->value == 100.0f);
+    slider->release(109, 9);
     REQUIRE(moves == 2);
 }
 
 TEST_CASE("Slider separates snapping, handle motion and value publication")
 {
-    driven_slider control;
-    control.width = 118;
-    control.height = 18;
-    control.to = 100;
-    control.step_size = 10;
-    REQUIRE(control.live);
-    REQUIRE(control.snap_mode == slider::no_snap);
-    control.press(52, 9);
-    REQUIRE(*control.value == Approx(43));
-    control.release(52, 9);
-    control.snap_mode = slider::snap_on_release;
-    control.live = false;
-    control.press(52, 9);
-    control.move(66, 9);
-    REQUIRE(*control.position == Approx(0.57));
-    REQUIRE(*control.value == Approx(43));
-    control.release(66, 9);
-    REQUIRE(*control.position == Approx(0.6));
-    REQUIRE(*control.value == Approx(60));
-    control.snap_mode = slider::snap_always;
-    control.press(52, 9);
-    REQUIRE(*control.position == Approx(0.4));
-    REQUIRE(*control.value == Approx(60));
-    control.release(52, 9);
-    REQUIRE(*control.value == Approx(40));
+    trackable<driven_slider> control;
+    control->width = 118;
+    control->height = 18;
+    control->to = 100;
+    control->step_size = 10;
+    REQUIRE(control->live);
+    REQUIRE(control->snap_mode == slider::no_snap);
+    control->press(52, 9);
+    REQUIRE(*control->value == Approx(43));
+    control->release(52, 9);
+    control->snap_mode = slider::snap_on_release;
+    control->live = false;
+    control->press(52, 9);
+    control->move(66, 9);
+    REQUIRE(*control->position == Approx(0.57));
+    REQUIRE(*control->value == Approx(43));
+    control->release(66, 9);
+    REQUIRE(*control->position == Approx(0.6));
+    REQUIRE(*control->value == Approx(60));
+    control->snap_mode = slider::snap_always;
+    control->press(52, 9);
+    REQUIRE(*control->position == Approx(0.4));
+    REQUIRE(*control->value == Approx(60));
+    control->release(52, 9);
+    REQUIRE(*control->value == Approx(40));
 }
 
 TEST_CASE("vertical slider increases toward the top")
 {
-    driven_slider slider;
-    slider.orientation = slider::vertical;
-    slider.width = 18;
-    slider.height = 118;
-    slider.from = 0;
-    slider.to = 1;
+    trackable<driven_slider> slider;
+    slider->orientation = slider::vertical;
+    slider->width = 18;
+    slider->height = 118;
+    slider->from = 0;
+    slider->to = 1;
 
-    slider.press(9, 9);
-    REQUIRE(slider.value == Approx(1.0f));
-    slider.move(9, 109);
-    REQUIRE(slider.value == Approx(0.0f));
+    slider->press(9, 9);
+    REQUIRE(slider->value == Approx(1.0f));
+    slider->move(9, 109);
+    REQUIRE(slider->value == Approx(0.0f));
 }
 
 TEST_CASE("Slider defers a touch press and tracks motion along its own axis")
@@ -306,33 +306,33 @@ TEST_CASE("slider keyboard presses and pointer drags track separate state")
 
 TEST_CASE("slider orientation changes its implicit dimensions")
 {
-    slider control;
-    REQUIRE(control.implicit_width == 160.0f);
-    REQUIRE(control.implicit_height == light_theme().slider_thumb_size);
+    trackable<slider> control;
+    REQUIRE(control->implicit_width == 160.0f);
+    REQUIRE(control->implicit_height == light_theme().slider_thumb_size);
 
-    control.orientation = slider::vertical;
-    REQUIRE(control.implicit_width == light_theme().slider_thumb_size);
-    REQUIRE(control.implicit_height == 160.0f);
+    control->orientation = slider::vertical;
+    REQUIRE(control->implicit_width == light_theme().slider_thumb_size);
+    REQUIRE(control->implicit_height == 160.0f);
 }
 
 TEST_CASE("slider exposes bindable position and visual position")
 {
-    slider value;
-    value.from = 0;
-    value.to = 200;
+    trackable<slider> value;
+    value->from = 0;
+    value->to = 200;
     property<unit> mirrored;
-    mirrored = BIND((value.position, p), p * 10);
-    value.value = 50;
-    REQUIRE(*value.position == Approx(0.25f));
-    REQUIRE(*value.visual_position == Approx(0.25f));
+    mirrored = BIND((value->position, p), p * 10);
+    value->value = 50;
+    REQUIRE(*value->position == Approx(0.25f));
+    REQUIRE(*value->visual_position == Approx(0.25f));
     REQUIRE(*mirrored == Approx(2.5f));
 
-    value.orientation = slider::vertical;
-    REQUIRE(*value.visual_position == Approx(0.75f));
+    value->orientation = slider::vertical;
+    REQUIRE(*value->visual_position == Approx(0.75f));
 
-    value.from = 5;
-    value.to = 5;
-    REQUIRE(*value.position == 0);
+    value->from = 5;
+    value->to = 5;
+    REQUIRE(*value->position == 0);
 }
 
 TEST_CASE("slider ignores the wheel unless wheel_enabled like Qt")
@@ -450,14 +450,14 @@ TEST_CASE("slider keeps a value binding when it clamps or moves the value")
 TEST_CASE("progress bar keeps a value binding when it clamps the value")
 {
     property<unit> source{2};
-    progress_bar bar;
-    bar.value = BIND_EQ(source);
-    REQUIRE(bar.value == 1.0f);
+    trackable<progress_bar> bar;
+    bar->value = BIND_EQ(source);
+    REQUIRE(bar->value == 1.0f);
     source = 0.25f;
-    REQUIRE(bar.value == 0.25f);
-    bar.to = 0.1f;
-    REQUIRE(bar.value == Approx(0.1f));
-    bar.to = 1;
+    REQUIRE(bar->value == 0.25f);
+    bar->to = 0.1f;
+    REQUIRE(bar->value == Approx(0.1f));
+    bar->to = 1;
     source = 0.5f;
-    REQUIRE(bar.value == 0.5f);
+    REQUIRE(bar->value == 0.5f);
 }

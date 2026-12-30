@@ -115,7 +115,7 @@ TEST_CASE(
     "Popup close is idempotent after synchronous and asynchronous transitions")
 {
     runtime host_runtime;
-    popup value;
+    trackable<popup> value;
     auto transition = make_ptr<circle::transition>();
     transition->animate(&item::opacity, 0, 1, 10);
     SECTION("animated") {}
@@ -127,34 +127,34 @@ TEST_CASE(
     {
         transition = make_ptr<circle::transition>();
     }
-    value.enter = transition;
-    value.exit = transition;
+    value->enter = transition;
+    value->exit = transition;
     int closes = 0, hides = 0;
-    value.closed += [&] { ++closes; };
-    value.about_to_hide += [&] { ++hides; };
-    value.open();
+    value->closed += [&] { ++closes; };
+    value->about_to_hide += [&] { ++hides; };
+    value->open();
     host_runtime.advance(std::chrono::milliseconds{10});
-    value.close();
+    value->close();
     host_runtime.advance(std::chrono::milliseconds{10});
-    value.close();
+    value->close();
     host_runtime.advance(std::chrono::milliseconds{10});
-    REQUIRE_FALSE(value.visible);
+    REQUIRE_FALSE(value->visible);
     REQUIRE(closes == 1);
     REQUIRE(hides == 1);
 }
 
 TEST_CASE("A synchronously closed Popup can reopen in its closed callback")
 {
-    popup value;
+    trackable<popup> value;
     auto transition = make_ptr<circle::transition>();
     transition->enabled = false;
-    value.enter = transition;
-    value.exit = transition;
-    value.closed += [&] { value.open(); };
-    value.open();
-    value.close();
-    REQUIRE(value.opened);
-    REQUIRE(value.visible);
+    value->enter = transition;
+    value->exit = transition;
+    value->closed += [&] { value->open(); };
+    value->open();
+    value->close();
+    REQUIRE(value->opened);
+    REQUIRE(value->visible);
 }
 
 TEST_CASE("Popup release-outside policy observes gestures grabbed by children")
@@ -185,28 +185,28 @@ TEST_CASE("Popup release-outside policy observes gestures grabbed by children")
 TEST_CASE("Popup transitions delay opened and closed and restore presentation")
 {
     runtime host_runtime;
-    popup value;
+    trackable<popup> value;
     auto enter = make_ptr<transition>();
     enter->animate(&item::opacity, 0, 1, 100);
     auto exit = make_ptr<transition>();
     exit->animate(&item::opacity, {}, 0, 100);
-    value.enter = enter;
-    value.exit = exit;
+    value->enter = enter;
+    value->exit = exit;
     int closes = 0;
-    value.closed += [&] { ++closes; };
-    value.open();
-    REQUIRE(value.visible);
-    REQUIRE_FALSE(value.opened);
+    value->closed += [&] { ++closes; };
+    value->open();
+    REQUIRE(value->visible);
+    REQUIRE_FALSE(value->opened);
     host_runtime.advance(std::chrono::milliseconds{100});
-    REQUIRE(value.opened);
-    value.close();
-    REQUIRE_FALSE(value.opened);
-    REQUIRE(value.visible);
+    REQUIRE(value->opened);
+    value->close();
+    REQUIRE_FALSE(value->opened);
+    REQUIRE(value->visible);
     REQUIRE(closes == 0);
     host_runtime.advance(std::chrono::milliseconds{100});
-    REQUIRE_FALSE(value.visible);
+    REQUIRE_FALSE(value->visible);
     REQUIRE(closes == 1);
-    REQUIRE(*value.opacity == 1);
+    REQUIRE(*value->opacity == 1);
 }
 
 TEST_CASE("Popup outside-parent policy tests its original visual parent")
@@ -295,7 +295,7 @@ TEST_CASE("Reopening a popup raises it above older popups at the same z")
     preview->open_at(60, 40);
     settings->open();
 
-    item* expected = settings.get();
+    popup* expected = settings.get();
     SECTION("same z") {}
     SECTION("theme change")
     {
@@ -315,8 +315,8 @@ TEST_CASE("Reopening a popup raises it above older popups at the same z")
     event.button = mouse_button::left;
     event.buttons = mouse_buttons::left;
     view.send_pointer_event(event);
-    REQUIRE(settings->pressed == (expected == settings.get()));
-    REQUIRE(preview->pressed == (expected == preview.get()));
+    REQUIRE(detail::popup_of(view.overlay()->find_mouse_target(100, 60)) ==
+            expected);
     REQUIRE(settings->opened);
     REQUIRE(preview->opened);
 }
@@ -357,58 +357,58 @@ TEST_CASE("Pressing another combo box closes the open popup and opens its own")
 
 TEST_CASE("popup open and close keep visibility and signals in sync")
 {
-    popup value;
-    REQUIRE_FALSE(value.opened);
-    REQUIRE_FALSE(value.visible);
+    trackable<popup> value;
+    REQUIRE_FALSE(value->opened);
+    REQUIRE_FALSE(value->visible);
 
     int opened = 0;
     int closed = 0;
-    value.opened.value_changed() += [&](bool now_opened) {
+    value->opened.value_changed() += [&](bool now_opened) {
         if (now_opened)
         {
             ++opened;
         }
     };
-    value.closed += [&] { ++closed; };
+    value->closed += [&] { ++closed; };
 
-    value.open_at(12, 34);
-    REQUIRE(value.opened);
-    REQUIRE(value.visible);
-    REQUIRE(value.x == 12.0f);
-    REQUIRE(value.y == 34.0f);
+    value->open_at(12, 34);
+    REQUIRE(value->opened);
+    REQUIRE(value->visible);
+    REQUIRE(value->x == 12.0f);
+    REQUIRE(value->y == 34.0f);
     REQUIRE(opened == 1);
 
-    value.close();
-    REQUIRE_FALSE(value.opened);
-    REQUIRE_FALSE(value.visible);
+    value->close();
+    REQUIRE_FALSE(value->opened);
+    REQUIRE_FALSE(value->visible);
     REQUIRE(closed == 1);
 }
 
 TEST_CASE("popup closes on escape when enabled")
 {
-    popup value;
-    value.open();
+    trackable<popup> value;
+    value->open();
 
     key_event ev{key_code::escape, SDL_SCANCODE_ESCAPE, key_modifiers::none,
                  false, false};
-    value.key_pressed(ev);
+    value->key_pressed(ev);
 
     REQUIRE(ev.accepted);
-    REQUIRE_FALSE(value.opened);
+    REQUIRE_FALSE(value->opened);
 }
 
 TEST_CASE("popup can ignore escape")
 {
-    popup value;
-    value.close_policy = popup::no_auto_close;
-    value.open();
+    trackable<popup> value;
+    value->close_policy = popup::no_auto_close;
+    value->open();
 
     key_event ev{key_code::escape, SDL_SCANCODE_ESCAPE, key_modifiers::none,
                  false, false};
-    value.key_pressed(ev);
+    value->key_pressed(ev);
 
     REQUIRE_FALSE(ev.accepted);
-    REQUIRE(value.opened);
+    REQUIRE(value->opened);
 }
 
 TEST_CASE("popup can be positioned below an anchor")
@@ -422,12 +422,12 @@ TEST_CASE("popup can be positioned below an anchor")
     anchor->height = 10;
     root->add(anchor);
 
-    popup value;
-    value.open_below(*anchor, 2);
+    trackable<popup> value;
+    value->open_below(*anchor, 2);
 
-    REQUIRE(value.x == 25.0f);
-    REQUIRE(value.y == 49.0f);
-    REQUIRE(value.opened);
+    REQUIRE(value->x == 25.0f);
+    REQUIRE(value->y == 49.0f);
+    REQUIRE(value->opened);
 }
 
 TEST_CASE("Closing a popup that lost focus to another popup keeps that focus")
@@ -439,6 +439,8 @@ TEST_CASE("Closing a popup that lost focus to another popup keeps that focus")
     auto first = view.content_item()->add<popup>();
     auto first_entry = first->add<item>();
     auto second = view.content_item()->add<popup>();
+    first->focus = true;
+    second->focus = true;
 
     first->open();
     first_entry->force_active_focus();
@@ -446,9 +448,9 @@ TEST_CASE("Closing a popup that lost focus to another popup keeps that focus")
 
     // A dialog opened from a menu item, after which the menu closes.
     second->open();
-    REQUIRE(view.active_focus_item().get() == second.get());
+    REQUIRE(detail::popup_of(view.active_focus_item().get()) == second.get());
     first->close();
-    REQUIRE(view.active_focus_item().get() == second.get());
+    REQUIRE(detail::popup_of(view.active_focus_item().get()) == second.get());
 
     second->close();
     REQUIRE(view.active_focus_item().get() == origin.get());
@@ -479,6 +481,7 @@ TEST_CASE("Popup methods and Escape preserve its visibility binding",
     property<bool> requested{false};
     scene view{400, 200};
     auto value = view.content_item()->add<popup>();
+    value->focus = true;
     value->visible = BIND_EQ(requested);
     requested = true;
     REQUIRE(value->opened);
@@ -666,11 +669,14 @@ TEST_CASE("A centered popup keeps its exact half size")
 TEST_CASE("A popup takes its implicit size from its single child")
 {
     // Measured with Qt Quick Controls 6.10: the content size is the implicit
-    // size of the only child of the content item (Fusion adds padding 6, a
-    // Circle popup has none); with several children it is zero.
+    // size of the only child of the content item plus padding; with several
+    // children it is zero.
     runtime host_runtime;
     scene view{800, 600};
     auto value = view.content_item()->add<popup>();
+    REQUIRE(*value->padding == light_theme().horizontal_padding);
+    REQUIRE(*value->implicit_width == *value->padding * 2);
+    value->padding = 0;
     REQUIRE(*value->implicit_width == 0);
     REQUIRE(*value->implicit_height == 0);
 

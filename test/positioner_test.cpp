@@ -285,7 +285,7 @@ TEST_CASE("repeater keeps model order among the target's other children")
         it.height = 5;
     });
 
-    vector_model<unit> model{{20, 30}};
+    trackable<vector_model<unit>> model{{20, 30}};
     rep->set_model(model);
 
     auto tail = make_box(7, 5);
@@ -300,7 +300,7 @@ TEST_CASE("repeater keeps model order among the target's other children")
 
     SECTION("inserting in the middle of the model keeps visual order")
     {
-        model.insert(1, unit{40});
+        model->insert(1, unit{40});
         r->ensure_polished();
         REQUIRE(rep->count == 3);
         REQUIRE(rep->item_at(0)->x == 15);
@@ -311,7 +311,7 @@ TEST_CASE("repeater keeps model order among the target's other children")
 
     SECTION("removing from the model closes the gap")
     {
-        model.remove(0);
+        model->remove(0);
         r->ensure_polished();
         REQUIRE(rep->count == 1);
         REQUIRE(rep->item_at(0)->x == 15);

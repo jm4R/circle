@@ -14,7 +14,6 @@ class CIRCLE_API menu_item : public abstract_button
 private:
     class sub_menu_arrow;
     void attach_arrow();
-    ptr<item> default_arrow_;
     item_ptr attached_arrow_;
     scoped_connection arrow_width_changed_;
     scoped_connection arrow_destroyed_;

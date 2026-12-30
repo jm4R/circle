@@ -31,9 +31,8 @@ sk_sp<SkSurface> surface_for(rect area, const gfx::context& ctx)
     {
         return nullptr;
     }
-    auto surface =
-        gfx::make_surface(ctx, static_cast<int>(std::ceil(area.width * dpr)),
-                          static_cast<int>(std::ceil(area.height * dpr)));
+    auto surface = gfx::make_surface(ctx, detail::pixel_count(area.width, dpr),
+                                     detail::pixel_count(area.height, dpr));
     if (surface)
     {
         surface->getCanvas()->clear(SK_ColorTRANSPARENT);
@@ -150,13 +149,14 @@ void glow::draw(gfx::context ctx)
 
     const float blur_radius = std::clamp(finite(*radius), 0.f, 16384.f);
     const float padding = transparent_border ? blur_radius : 0.f;
-    const rect area{-padding, -padding, target.width + padding * 2,
-                    target.height + padding * 2};
+    const rect bounds{-padding, -padding, target.width + padding * 2,
+                      target.height + padding * 2};
+    const bool padded = !(bounds == rect{0, 0, target.width, target.height});
+    const rect area = detail::pixel_aligned(bounds, ctx.device_pixel_ratio);
     const float sx = source_size.width / target.width;
     const float sy = source_size.height / target.height;
-    const rect capture_area{area.x * sx, area.y * sy, area.width * sx,
-                            area.height * sy};
-    const auto input = impl_->source.get(ctx, capture_area);
+    const auto input =
+        impl_->source.get(ctx, padded ? detail::scaled(area, sx, sy) : rect{});
     if (!input)
     {
         return;
@@ -213,7 +213,7 @@ void glow::draw(gfx::context ctx)
         impl_->pixel_ratio = ctx.device_pixel_ratio;
         impl_->rendered_parameters = impl_->parameters;
     }
-    detail::draw_texture(ctx, impl_->output, area, true);
+    detail::draw_effect(ctx, impl_->output, area);
 }
 
 } // namespace circle

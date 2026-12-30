@@ -31,26 +31,26 @@ TEST_CASE("GridLayout disconnects observations when a child leaves")
 
 TEST_CASE("GridLayout automatically accommodates a spanning child")
 {
-    grid_layout grid;
-    auto child = grid.add<item>();
+    trackable<grid_layout> grid;
+    auto child = grid->add<item>();
     child->implicit_width = 40;
     child->implicit_height = 20;
     child->layout().column_span = 3;
-    grid.polish_tree();
-    REQUIRE(*grid.implicit_width == Approx(40));
-    REQUIRE(*grid.implicit_height == Approx(20));
+    grid->polish_tree();
+    REQUIRE(*grid->implicit_width == Approx(40));
+    REQUIRE(*grid->implicit_height == Approx(20));
     REQUIRE(*child->width == Approx(40));
 }
 
 TEST_CASE("GridLayout sizes fills spans and skips invisible children")
 {
-    grid_layout grid;
-    grid.columns = 2;
-    grid.width = 205;
-    grid.height = 65;
-    auto first = grid.add<item>();
-    auto second = grid.add<item>();
-    auto span = grid.add<item>();
+    trackable<grid_layout> grid;
+    grid->columns = 2;
+    grid->width = 205;
+    grid->height = 65;
+    auto first = grid->add<item>();
+    auto second = grid->add<item>();
+    auto span = grid->add<item>();
     for (auto child : {first, second, span})
     {
         child->implicit_width = 40;
@@ -59,36 +59,36 @@ TEST_CASE("GridLayout sizes fills spans and skips invisible children")
         child->layout().fill_height = true;
     }
     span->layout().column_span = 2;
-    first->anchors.fill(item::tracking_from(&grid));
-    grid.polish_tree();
+    first->anchors.fill(grid);
+    grid->polish_tree();
     REQUIRE(*first->width == Approx(100));
     REQUIRE(*second->x == Approx(105));
     REQUIRE(*span->y == Approx(35));
     REQUIRE(*span->width == Approx(205));
     second->visible = false;
-    grid.polish_tree();
+    grid->polish_tree();
     REQUIRE(*span->y == Approx(35));
-    grid.layout_direction = linear_layout::right_to_left;
-    grid.polish_tree();
-    REQUIRE(*first->x == Approx(*grid.width - *first->width));
+    grid->layout_direction = linear_layout::right_to_left;
+    grid->polish_tree();
+    REQUIRE(*first->x == Approx(*grid->width - *first->width));
 }
 
 TEST_CASE("GridLayout reacts to attached size hints and explicit cells")
 {
-    grid_layout grid;
-    grid.columns = 2;
-    auto child = grid.add<item>();
+    trackable<grid_layout> grid;
+    grid->columns = 2;
+    auto child = grid->add<item>();
     child->layout().row = 1;
     child->layout().column = 1;
     child->implicit_width = 20;
     child->implicit_height = 10;
-    grid.polish_tree();
-    REQUIRE(*grid.implicit_width == Approx(20));
-    REQUIRE(*grid.implicit_height == Approx(10));
+    grid->polish_tree();
+    REQUIRE(*grid->implicit_width == Approx(20));
+    REQUIRE(*grid->implicit_height == Approx(10));
     child->layout().preferred_width = 50;
     child->layout().margins = 3;
-    grid.polish_tree();
-    REQUIRE(*grid.implicit_width == Approx(56));
+    grid->polish_tree();
+    REQUIRE(*grid->implicit_width == Approx(56));
     REQUIRE(*child->width == Approx(50));
 }
 
@@ -239,26 +239,26 @@ TEST_CASE("GridLayout places automatic cells after the previous cell")
 
 TEST_CASE("GridLayout with a negative size keeps its children in place")
 {
-    grid_layout grid;
-    grid.columns = 2;
-    grid.width = 100;
-    grid.height = 40;
-    auto first = grid.add<item>();
-    auto second = grid.add<item>();
+    trackable<grid_layout> grid;
+    grid->columns = 2;
+    grid->width = 100;
+    grid->height = 40;
+    auto first = grid->add<item>();
+    auto second = grid->add<item>();
     for (auto* child : {first.get(), second.get()})
     {
         child->implicit_width = 20;
         child->implicit_height = 10;
         child->layout().fill_width = true;
     }
-    grid.polish_tree();
+    grid->polish_tree();
     REQUIRE(*first->width == Approx(47.5).margin(1));
     const unit second_x = *second->x;
 
-    grid.width = -10;
+    grid->width = -10;
     second->implicit_width = 30;
-    grid.polish_tree();
-    CHECK(*grid.implicit_width == Approx(55));
+    grid->polish_tree();
+    CHECK(*grid->implicit_width == Approx(55));
     CHECK(*first->width == Approx(47.5).margin(1));
     CHECK(*second->x == Approx(second_x));
 }

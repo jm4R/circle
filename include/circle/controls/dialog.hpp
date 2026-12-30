@@ -20,7 +20,6 @@ public:
     property<unsigned> standard_buttons{no_button};
     property<item_ptr> header;
     property<item_ptr> footer;
-    property<item_ptr> content_item;
     signal<> accepted, rejected, applied, discarded, help_requested, reset;
 
     dialog();
@@ -33,21 +32,17 @@ public:
 
 protected:
     void update_implicit_size() override;
-    void on_theme_changed() override;
+    void arrange() override;
     // Escape or an outside click rejects the dialog, as in Qt.
     void dismiss() override;
 
 private:
-    void relayout();
     void replace_part(item_ptr& previous, item_ptr next);
     void connect_button_boxes();
     void observe_parts();
     unit header_height() const;
     unit footer_height() const;
-    ptr<label> header_owner_;
-    ptr<item> content_owner_;
-    ptr<dialog_button_box> footer_owner_;
-    item_ptr previous_header_, previous_footer_, previous_content_;
+    item_ptr previous_header_, previous_footer_;
     std::vector<scoped_connection> button_connections_;
     std::vector<scoped_connection> part_size_connections_;
 };

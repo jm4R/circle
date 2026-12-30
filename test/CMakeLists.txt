@@ -20,6 +20,7 @@ add_executable(circle-test
     double_spin_box_test.cpp
     drag_test.cpp
     button_group_test.cpp
+    children_bounds_test.cpp
     combo_box_test.cpp
     container_test.cpp
     embedded_view_test.cpp
@@ -73,6 +74,7 @@ add_executable(circle-test
     drag_callback_lifetime_test.cpp
     drag_property_lifetime_test.cpp
     tap_callback_lifetime_test.cpp
+    popup_placement_test.cpp
     popup_test.cpp
     drawer_test.cpp
     popup_window_test.cpp

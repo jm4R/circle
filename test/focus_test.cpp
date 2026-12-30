@@ -231,6 +231,7 @@ TEST_CASE("Tab traversal stays inside an open popup")
     REQUIRE(press_tab(view));
     REQUIRE(view.active_focus_item() == outside.get());
 
+    dialog->focus = true;
     dialog->open();
     inside_first->force_active_focus();
     REQUIRE(press_tab(view));
@@ -462,9 +463,26 @@ TEST_CASE("Dialogs, menus and editors work without a pointer")
     field->text = "editable";
     field->force_active_focus(focus_reason::tab);
     REQUIRE(press(key_code::f10, key_modifiers::left_shift));
-    auto* overlay_menu = dynamic_cast<menu*>(view.active_focus_item().get());
+    auto* overlay_menu =
+        dynamic_cast<menu*>(detail::popup_of(view.active_focus_item().get()));
     REQUIRE(overlay_menu);
     REQUIRE(*overlay_menu->opened);
     REQUIRE(press(key_code::escape));
     REQUIRE(*field->active_focus);
+}
+
+TEST_CASE("Destroying an ancestor returns focus to the enclosing scope")
+{
+    runtime host_runtime;
+    scene view{200, 100};
+    auto scope = view.content_item()->add<focus_scope>();
+    auto branch = make_ptr<item>();
+    auto leaf = make_ptr<item>();
+    scope->add(branch);
+    branch->add(leaf);
+    leaf->force_active_focus();
+    REQUIRE(view.active_focus_item() == leaf);
+    branch.reset();
+    CHECK(view.active_focus_item() == scope);
+    CHECK_FALSE(*leaf->active_focus);
 }

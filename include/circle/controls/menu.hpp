@@ -4,6 +4,7 @@
 
 #include <circle/controls/menu_item.hpp>
 #include <circle/controls/popup.hpp>
+#include <circle/flickable.hpp>
 #include <circle/timer.hpp>
 
 #include <string>
@@ -47,6 +48,7 @@ protected:
     void on_theme_changed() override;
     void dismiss_on_escape() override;
     bool outside_parent(point position) const override;
+    void place(circle::scene& owner) override;
 
 private:
     struct entry
@@ -70,6 +72,9 @@ private:
     void return_to_parent();
     menu& root_menu();
 
+    void show_current_item();
+
+    tracking_ptr<flickable> view_;
     std::vector<entry> items_;
     tracking_ptr<menu> parent_menu_;
     tracking_ptr<menu> open_sub_menu_;

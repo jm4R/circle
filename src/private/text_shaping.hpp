@@ -49,6 +49,12 @@ bool is_right_to_left(std::string_view text);
 shaped_line shape_line(std::string_view text, const SkFont& font,
                        bool right_to_left);
 
+// Shapes one line of a control's label in its own direction. Controls measure
+// and paint the same label repeatedly, so results are kept in a bounded
+// per-thread cache keyed by font and text.
+std::shared_ptr<const shaped_line> shape_label(std::string_view text,
+                                               const SkFont& font);
+
 // Logical advance of each code point; a glyph cluster's advance belongs to
 // its first code point and the rest of the cluster gets zero.
 std::vector<float> code_point_advances(std::string_view text,

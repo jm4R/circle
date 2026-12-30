@@ -19,7 +19,7 @@ constexpr unit content_vertical_padding = 4;
 class menu_item::sub_menu_arrow : public item
 {
 public:
-    explicit sub_menu_arrow(menu_item& owner) : owner_{owner}
+    explicit sub_menu_arrow(menu_item& owner) : owner_{tracking_from(&owner)}
     {
         width = 8;
         height = 10;
@@ -33,12 +33,19 @@ public:
 private:
     void on_theme_changed() override
     {
-        right_margin_ = owner_.resolved_theme().horizontal_padding;
+        if (owner_)
+        {
+            right_margin_ = owner_->resolved_theme().horizontal_padding;
+        }
     }
 
     void draw(gfx::context ctx) override
     {
-        const auto ink = owner_.default_icon_color();
+        if (!owner_)
+        {
+            return;
+        }
+        const auto ink = owner_->default_icon_color();
         SkPathBuilder path;
         path.moveTo(2, 1);
         path.lineTo(6, 5);
@@ -52,7 +59,7 @@ private:
         ctx.canvas->drawPath(path.detach(), paint);
     }
 
-    menu_item& owner_;
+    tracking_ptr<menu_item> owner_;
     property<unit> right_margin_{light_theme().horizontal_padding};
 };
 
@@ -69,8 +76,7 @@ menu_item::menu_item()
     redraw_on(highlighted);
     sub_menu.value_changed() += [this] { update_implicit_size(); };
     arrow.value_changed() += [this] { attach_arrow(); };
-    default_arrow_ = ptr<item>{make_ptr<sub_menu_arrow>(*this)};
-    arrow = tracking_from(default_arrow_.get());
+    arrow = retain_item(make_ptr<sub_menu_arrow>(*this));
     update_implicit_size();
 }
 

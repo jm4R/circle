@@ -21,11 +21,11 @@ public: /*properties*/
     property<position_t> position{header};
 
 private:
-    ptr<item> content_item_;
+    item_ptr content_item_;
 
 public:
     tool_bar();
-    const ptr<item>& content_item() const noexcept { return content_item_; }
+    const item_ptr& content_item() const noexcept { return content_item_; }
     void describe_accessibility(
         accessible_description& description) const override;
 
@@ -36,6 +36,7 @@ protected:
 private:
     void observe_content();
 
+    scoped_connection content_children_changed_;
     scoped_connection content_width_changed_;
     scoped_connection content_height_changed_;
 };

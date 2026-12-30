@@ -91,6 +91,26 @@ TEST_CASE("Right-to-left runs place carets from the right")
     REQUIRE(mixed_line.carets[3] > mixed_line.carets[6]);
 }
 
+TEST_CASE("Labels are shaped once per text and font")
+{
+    runtime host_runtime;
+    const auto font = test_font();
+    auto larger = font;
+    larger.setSize(font.getSize() * 2);
+
+    const auto label = shape_label("Label", font);
+    REQUIRE(label->blob);
+    REQUIRE(label->width == Approx(shape_line("Label", font, false).width));
+    REQUIRE(shape_label("Label", font) == label);
+    REQUIRE(shape_label("Label", larger)->width > label->width);
+    REQUIRE(shape_label("Longer label", font)->width > label->width);
+    REQUIRE_FALSE(shape_label("", font)->blob);
+
+    const std::string hebrew = "שלום";
+    REQUIRE(shape_label(hebrew, font)->carets ==
+            shape_line(hebrew, font, true).carets);
+}
+
 TEST_CASE("Segmentation finds graphemes and line break opportunities")
 {
     runtime host_runtime;
@@ -216,17 +236,17 @@ TEST_CASE("Hit testing and password masks use grapheme clusters")
 TEST_CASE("Right-to-left text aligns right unless alignment is assigned")
 {
     runtime host_runtime;
-    text label;
-    label.width = 300;
-    label.text = "שלום";
-    REQUIRE(*label.effective_horizontal_alignment == text::align_right);
-    label.text = "hello";
-    REQUIRE(*label.effective_horizontal_alignment == text::align_left);
-    label.text = "שלום";
-    label.horizontal_alignment = text::align_hcenter;
-    REQUIRE(*label.effective_horizontal_alignment == text::align_hcenter);
-    label.reset_horizontal_alignment();
-    REQUIRE(*label.effective_horizontal_alignment == text::align_right);
+    trackable<text> label;
+    label->width = 300;
+    label->text = "שלום";
+    REQUIRE(*label->effective_horizontal_alignment == text::align_right);
+    label->text = "hello";
+    REQUIRE(*label->effective_horizontal_alignment == text::align_left);
+    label->text = "שלום";
+    label->horizontal_alignment = text::align_hcenter;
+    REQUIRE(*label->effective_horizontal_alignment == text::align_hcenter);
+    label->reset_horizontal_alignment();
+    REQUIRE(*label->effective_horizontal_alignment == text::align_right);
 
     scene view{400, 200};
     auto editor = view.content_item()->add<text_edit>();
@@ -257,8 +277,8 @@ TEST_CASE("Text direction skips the byte order mark and honours bidi marks")
     // Like QTextEngine's first strong character: U+FEFF and the ornate
     // parentheses are neutral, U+200E and U+200F are strong marks.
     runtime host_runtime;
-    text label;
-    label.width = 300;
+    trackable<text> label;
+    label->width = 300;
     const std::pair<const char*, text::horizontal_alignment_t> cases[] = {
         {"\xef\xbb\xbf"
          "1",
@@ -280,9 +300,9 @@ TEST_CASE("Text direction skips the byte order mark and honours bidi marks")
     };
     for (const auto& [value, alignment] : cases)
     {
-        label.text = value;
+        label->text = value;
         CAPTURE(value);
-        REQUIRE(*label.effective_horizontal_alignment == alignment);
+        REQUIRE(*label->effective_horizontal_alignment == alignment);
     }
 
     scene view{400, 200};

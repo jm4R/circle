@@ -66,15 +66,31 @@ void item_layer::render(gfx::context ctx)
     const size target{*impl_->owner.width, *impl_->owner.height};
     if (impl_->effect)
     {
-        source_rect = impl_->effect->effect_rect(target);
-        const auto image = texture(ctx);
+        const rect area = impl_->effect->effect_rect(target);
+        const bool padded = !(area == rect{0, 0, target.width, target.height});
+        const float ratio = ctx.device_pixel_ratio;
+        source_rect = padded ? detail::pixel_aligned(area, ratio) : rect{};
+        const auto image =
+            padded ? texture(ctx)
+                   : detail::cover_item(texture(ctx), target, ratio);
         impl_->effect->set_has_proxy_source(false);
         impl_->effect->render_effect(ctx, image, target, target);
     }
     else
     {
         const auto image = texture(ctx);
-        detail::draw_texture(ctx, image, image.bounds, *smooth);
+        // The capture is rounded up to whole pixels. Like Qt, present it at
+        // that size: squeezing it into fractional bounds drops pixels.
+        rect destination = image.bounds;
+        if (texture_size->width <= 0)
+        {
+            destination.width = image.width() / ctx.device_pixel_ratio;
+        }
+        if (texture_size->height <= 0)
+        {
+            destination.height = image.height() / ctx.device_pixel_ratio;
+        }
+        detail::draw_texture(ctx, image, destination, *smooth);
     }
 }
 } // namespace circle

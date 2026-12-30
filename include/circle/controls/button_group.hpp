@@ -49,7 +49,7 @@ private:
 
     void update_checked(abstract_button& button, bool checked);
     void update_check_state();
-    void erase_member(const abstract_button* button);
+    void erase_member(const tracking_ptr<abstract_button>& button);
 
     std::vector<member> members_;
     bool updating_{};

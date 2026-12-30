@@ -1,10 +1,12 @@
 #include "source_layer.hpp"
+#include "layout_allocation.hpp"
 #include "render_device.hpp"
 #include "texture_backend.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <include/core/SkCanvas.h>
+#include <include/core/SkMatrix.h>
 #include <include/core/SkPaint.h>
 #include <include/core/SkSurface.h>
 #include <vector>
@@ -12,6 +14,53 @@
 namespace circle::detail {
 namespace {
 thread_local std::vector<const item*> captures;
+}
+
+int pixel_count(float length, float device_pixel_ratio)
+{
+    return static_cast<int>(ceil_to_pixel(length * device_pixel_ratio));
+}
+
+rect pixel_aligned(rect area, float device_pixel_ratio)
+{
+    if (!std::isfinite(device_pixel_ratio) || device_pixel_ratio <= 0)
+    {
+        return area;
+    }
+    const float ratio = device_pixel_ratio;
+    const float left = -ceil_to_pixel(-area.x * ratio);
+    const float top = -ceil_to_pixel(-area.y * ratio);
+    const float right = ceil_to_pixel((area.x + area.width) * ratio);
+    const float bottom = ceil_to_pixel((area.y + area.height) * ratio);
+    return {left / ratio, top / ratio, (right - left) / ratio,
+            (bottom - top) / ratio};
+}
+
+gfx::texture cover_item(gfx::texture texture, size item_size,
+                        float device_pixel_ratio)
+{
+    const rect covered = pixel_aligned(
+        {0, 0, item_size.width, item_size.height}, device_pixel_ratio);
+    const bool pixel_exact =
+        texture &&
+        texture.width() == std::round(covered.width * device_pixel_ratio) &&
+        texture.height() == std::round(covered.height * device_pixel_ratio);
+    texture.bounds =
+        pixel_exact ? covered : rect{0, 0, item_size.width, item_size.height};
+    return texture;
+}
+
+rect stretched(const gfx::texture& texture, const item& source, rect target)
+{
+    if (*source.width <= 0 || *source.height <= 0)
+    {
+        return target;
+    }
+    rect result = scaled(texture.bounds, target.width / *source.width,
+                         target.height / *source.height);
+    result.x += target.x;
+    result.y += target.y;
+    return result;
 }
 
 void source_layer::clear()
@@ -42,6 +91,12 @@ gfx::texture source_layer::get(item& source, gfx::context ctx, rect area,
     if (area == rect{})
     {
         area = {0, 0, *source.width, *source.height};
+        if (resolution.width <= 0 && resolution.height <= 0)
+        {
+            // Qt stretches the item over the rounded up texture instead, which
+            // moves glyphs and blurs edges.
+            area = pixel_aligned(area, ctx.device_pixel_ratio);
+        }
     }
     const float dpr = ctx.device_pixel_ratio;
     if (!std::isfinite(dpr) || dpr <= 0)
@@ -74,8 +129,8 @@ gfx::texture source_layer::get(item& source, gfx::context ctx, rect area,
         return texture_;
     }
 
-    auto surface = gfx::make_surface(ctx, static_cast<int>(std::ceil(pw)),
-                                     static_cast<int>(std::ceil(ph)));
+    auto surface = gfx::make_surface(ctx, std::max(1, pixel_count(pw, 1)),
+                                     std::max(1, pixel_count(ph, 1)));
     if (!surface)
     {
         return {};
@@ -134,5 +189,32 @@ void draw_texture(gfx::context ctx, const gfx::texture& texture,
         SkSamplingOptions(smooth ? SkFilterMode::kLinear
                                  : SkFilterMode::kNearest),
         &paint);
+}
+
+void snap_origin_to_pixel(SkCanvas& canvas, float device_pixel_ratio)
+{
+    SkMatrix matrix = canvas.getTotalMatrix();
+    const auto unscaled = [&](float scale) {
+        return std::abs(scale - device_pixel_ratio) < 1e-4f;
+    };
+    if (!matrix.isScaleTranslate() || !unscaled(matrix.getScaleX()) ||
+        !unscaled(matrix.getScaleY()))
+    {
+        return;
+    }
+    matrix.setTranslateX(std::round(matrix.getTranslateX()));
+    matrix.setTranslateY(std::round(matrix.getTranslateY()));
+    canvas.setMatrix(matrix);
+}
+
+void draw_effect(gfx::context ctx, const gfx::texture& output, rect area)
+{
+    if (!ctx.canvas)
+    {
+        return;
+    }
+    SkAutoCanvasRestore restore(ctx.canvas, true);
+    snap_origin_to_pixel(*ctx.canvas, ctx.device_pixel_ratio);
+    draw_texture(ctx, output, area, true);
 }
 } // namespace circle::detail

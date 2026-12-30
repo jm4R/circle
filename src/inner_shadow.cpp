@@ -130,7 +130,9 @@ void inner_shadow::draw(gfx::context ctx)
     {
         return;
     }
-    const rect output_area{0, 0, target.width, target.height};
+    const auto dpr = ctx.device_pixel_ratio;
+    const rect output_area =
+        detail::pixel_aligned({0, 0, target.width, target.height}, dpr);
     const float sx = target.width / source_size.width;
     const float sy = target.height / source_size.height;
     const rect destination{input.bounds.x * sx, input.bounds.y * sy,
@@ -150,15 +152,16 @@ void inner_shadow::draw(gfx::context ctx)
             std::clamp(finite(*vertical_offset), -16384.f, 16384.f);
         const float padding =
             blur_radius + std::max(std::abs(offset_x), std::abs(offset_y)) + 2;
-        const rect mask_area{-padding, -padding, target.width + padding * 2,
-                             target.height + padding * 2};
-        const auto dpr = ctx.device_pixel_ratio;
-        auto inverse_surface = gfx::make_surface(
-            ctx, static_cast<int>(std::ceil(mask_area.width * dpr)),
-            static_cast<int>(std::ceil(mask_area.height * dpr)));
-        auto output_surface = gfx::make_surface(
-            ctx, static_cast<int>(std::ceil(target.width * dpr)),
-            static_cast<int>(std::ceil(target.height * dpr)));
+        const rect mask_area = detail::pixel_aligned(
+            {-padding, -padding, target.width + padding * 2,
+             target.height + padding * 2},
+            dpr);
+        auto inverse_surface =
+            gfx::make_surface(ctx, detail::pixel_count(mask_area.width, dpr),
+                              detail::pixel_count(mask_area.height, dpr));
+        auto output_surface =
+            gfx::make_surface(ctx, detail::pixel_count(output_area.width, dpr),
+                              detail::pixel_count(output_area.height, dpr));
         if (!inverse_surface || !output_surface)
         {
             return;
@@ -222,7 +225,7 @@ void inner_shadow::draw(gfx::context ctx)
         impl_->pixel_ratio = dpr;
         impl_->rendered_parameters = impl_->parameters;
     }
-    detail::draw_texture(ctx, impl_->output, output_area, true);
+    detail::draw_effect(ctx, impl_->output, output_area);
 }
 
 } // namespace circle

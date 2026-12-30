@@ -1,5 +1,6 @@
 #include "private/effect_source_proxy.hpp"
 #include "private/gfx.hpp"
+#include "private/source_layer.hpp"
 #include "private/texture_backend.hpp"
 #include <circle/opacity_mask.hpp>
 
@@ -11,15 +12,18 @@
 
 namespace circle {
 namespace {
-sk_sp<SkShader> input_shader(const gfx::texture& texture, size target)
+sk_sp<SkShader> input_shader(const gfx::texture& texture,
+                             const item_ptr& source, size target)
 {
     if (!texture)
     {
         return SkShaders::Color(SK_ColorTRANSPARENT);
     }
-    auto matrix =
-        SkMatrix::RectToRect(SkRect::MakeWH(texture.width(), texture.height()),
-                             SkRect::MakeWH(target.width, target.height));
+    const rect area = detail::stretched(texture, *source,
+                                        {0, 0, target.width, target.height});
+    auto matrix = SkMatrix::RectToRect(
+        SkRect::MakeWH(texture.width(), texture.height()),
+        SkRect::MakeXYWH(area.x, area.y, area.width, area.height));
     return gfx::texture_access::image(texture)->makeShader(
         SkTileMode::kDecal, SkTileMode::kDecal,
         SkSamplingOptions(SkFilterMode::kLinear), matrix);
@@ -90,12 +94,16 @@ void opacity_mask::draw(gfx::context ctx)
     }
     SkRuntimeShaderBuilder builder(effect.effect);
     const size target{*width, *height};
-    builder.child("source") = input_shader(input, target);
-    builder.child("mask") = input_shader(mask, target);
+    builder.child("source") = input_shader(input, *source, target);
+    builder.child("mask") = input_shader(mask, *mask_source, target);
     builder.uniform("invert") = *invert ? 1.f : 0.f;
     SkPaint paint;
     paint.setShader(builder.makeShader());
     paint.setAlphaf(gfx::clamp_opacity(ctx.opacity));
-    ctx.canvas->drawRect(SkRect::MakeWH(*width, *height), paint);
+    const rect area =
+        detail::pixel_aligned({0, 0, *width, *height}, ctx.device_pixel_ratio);
+    SkAutoCanvasRestore restore(ctx.canvas, true);
+    detail::snap_origin_to_pixel(*ctx.canvas, ctx.device_pixel_ratio);
+    ctx.canvas->drawRect(SkRect::MakeWH(area.width, area.height), paint);
 }
 } // namespace circle

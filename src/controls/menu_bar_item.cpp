@@ -54,7 +54,7 @@ void menu_bar_item::adopt_menu()
         highlighted = false;
         return;
     }
-    add(item::tracking_from(value.get()));
+    value->set_parent(tracking_from(this));
     // A press on this item toggles the menu instead of dismissing it, while a
     // press on another item of the bar closes it before that item opens its
     // own.

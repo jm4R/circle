@@ -388,16 +388,14 @@ void grid_layout::polish()
                                    }),
                     observed_.end());
     std::vector<cell> cells;
-    for (auto child : children())
+    for (const auto& child : children())
     {
         if (!child)
         {
             continue;
         }
-        if (std::find_if(observed_.begin(), observed_.end(),
-                         [child](const auto& value) {
-                             return value.child == child;
-                         }) == observed_.end())
+        if (std::ranges::find(observed_, child, &observation::child) ==
+            observed_.end())
         {
             observed_.push_back({child, {}});
             auto self = item::tracking_from(this);

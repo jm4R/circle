@@ -64,12 +64,12 @@ private:
     struct entry
     {
         item_ptr content;
-        ptr<item> owned;
+        bool owned{};
         scoped_connection destroyed;
     };
 
-    void insert_entry(int index, item_ptr content, ptr<item> owned);
-    void erase_entry(std::size_t position);
+    void insert_entry(int index, item_ptr content, bool owned);
+    ptr<item> erase_entry(std::size_t position);
     void repair_current_index(int preferred);
     void publish_state();
 

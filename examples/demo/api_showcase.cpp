@@ -328,7 +328,7 @@ public:
             return false;
         }
         custom_parts_->checked = false;
-        rows_.insert(0, 99);
+        rows_->insert(0, 99);
         host_->runtime_service().advance(std::chrono::milliseconds{300});
         list_->cell_size = 56;
         list_->content_y = 700;
@@ -646,6 +646,8 @@ private:
         popup_ = page.add<popup>();
         popup_->width = 330;
         popup_->height = 160;
+        popup_->padding = 18;
+        popup_->focus = true;
         popup_->modal = BIND_EQ(modal->checked);
         popup_->dim = BIND_EQ(dim->checked);
         popup_->opacity = BIND_EQ(opacity->value);
@@ -668,11 +670,11 @@ private:
         exit_->enabled = BIND_EQ(enabled->checked);
         popup_->enter = enter_;
         popup_->exit = exit_;
-        caption(*popup_,
+        caption(popup_->child_host(),
                 "Change the slider, close and reopen.\nThe binding remains "
                 "attached.",
-                18, 18);
-        auto close = action(*popup_, "Close twice", 18, 90);
+                0, 0);
+        auto close = action(popup_->child_host(), "Close twice", 0, 72);
         close->clicked += [this] {
             popup_->close();
             popup_->close();
@@ -782,7 +784,7 @@ private:
         });
         for (int index = 0; index < 80; ++index)
         {
-            rows_.append(index);
+            rows_->append(index);
         }
         list_->set_model(rows_);
         add_ = make_ptr<transition>();
@@ -793,13 +795,13 @@ private:
         list_->add_transition = add_;
         list_->displaced = displaced_;
         insert->clicked += [this] {
-            rows_.insert(0, next_row_++);
+            rows_->insert(0, next_row_++);
             list_->content_y = 0;
         };
         remove->clicked += [this] {
-            if (rows_.size())
+            if (rows_->size())
             {
-                rows_.remove(0);
+                rows_->remove(0);
             }
         };
         auto indicator = list_->add<scroll_indicator>();
@@ -933,7 +935,7 @@ private:
     ptr<dialog_button_box> custom_footer_;
     tracking_ptr<list_view<int>> list_;
     tracking_ptr<loader> loader_;
-    vector_model<int> rows_;
+    trackable<vector_model<int>> rows_;
     ptr<transition> enter_, exit_, add_, displaced_;
     ptr<sequential_animation> sequence_;
     ptr<number_animation> zero_;

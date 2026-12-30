@@ -78,18 +78,18 @@ struct editing_fixture
 
 TEST_CASE("text edit uses the QML TextEdit defaults")
 {
-    text_edit edit;
-    REQUIRE(edit.wrap_mode == text_edit::no_wrap);
-    REQUIRE(edit.tab_stop_distance == 80);
-    REQUIRE(edit.select_by_keyboard);
-    REQUIRE(edit.select_by_mouse);
-    REQUIRE(edit.line_count == 1);
-    REQUIRE(edit.vertical_alignment == text_edit::align_top);
+    trackable<text_edit> edit;
+    REQUIRE(edit->wrap_mode == text_edit::no_wrap);
+    REQUIRE(edit->tab_stop_distance == 80);
+    REQUIRE(edit->select_by_keyboard);
+    REQUIRE(edit->select_by_mouse);
+    REQUIRE(edit->line_count == 1);
+    REQUIRE(edit->vertical_alignment == text_edit::align_top);
 
-    edit.text = "one\r\ntwo\rthree";
-    REQUIRE(edit.text == "one\ntwo\nthree");
-    REQUIRE(edit.line_count == 3);
-    REQUIRE(edit.cursor_position == 0);
+    edit->text = "one\r\ntwo\rthree";
+    REQUIRE(edit->text == "one\ntwo\nthree");
+    REQUIRE(edit->line_count == 3);
+    REQUIRE(edit->cursor_position == 0);
 }
 
 TEST_CASE("text edit measures lines and wraps within its width")

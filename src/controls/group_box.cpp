@@ -7,10 +7,9 @@
 
 namespace circle {
 
-group_box::group_box() : content_item_{make_ptr<item>()}
+group_box::group_box() : content_item_{add_internal<item>()}
 {
     cursor = "default";
-    add(item::tracking_from(content_item_.get()));
     title.value_changed().connect([this] {
         update_implicit_size();
         relayout();
@@ -18,7 +17,8 @@ group_box::group_box() : content_item_{make_ptr<item>()}
     });
     width.value_changed().connect([this] { relayout(); });
     height.value_changed().connect([this] { relayout(); });
-    content_item_->children_changed.connect([this] { observe_content(); });
+    content_children_changed_ =
+        content_item_->children_changed.connect([this] { observe_content(); });
     update_implicit_size();
     relayout();
 }

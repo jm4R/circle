@@ -9,17 +9,17 @@ using namespace circle;
 
 TEST_CASE("tab bar selects its first tab and synchronizes checks")
 {
-    tab_bar bar;
-    auto first = bar.add_tab("General");
-    auto second = bar.add_tab("Advanced");
+    trackable<tab_bar> bar;
+    auto first = bar->add_tab("General");
+    auto second = bar->add_tab("Advanced");
 
-    REQUIRE(*bar.count == 2);
-    REQUIRE(bar.current_index == 0);
+    REQUIRE(*bar->count == 2);
+    REQUIRE(bar->current_index == 0);
     REQUIRE(first->checked);
     REQUIRE_FALSE(second->checked);
     REQUIRE(second->x >= first->width);
 
-    bar.current_index = 1;
+    bar->current_index = 1;
     REQUIRE_FALSE(first->checked);
     REQUIRE(second->checked);
 }
@@ -27,33 +27,33 @@ TEST_CASE("tab bar selects its first tab and synchronizes checks")
 TEST_CASE("checking a tab selects it and keeps its binding")
 {
     property<bool> selected{false};
-    tab_bar bar;
-    auto first = bar.add_tab("First");
-    auto second = bar.add_tab("Second");
+    trackable<tab_bar> bar;
+    auto first = bar->add_tab("First");
+    auto second = bar->add_tab("Second");
     int activations{};
-    bar.activated += [&](int) { ++activations; };
+    bar->activated += [&](int) { ++activations; };
     second->checked = BIND_EQ(selected);
     selected = true;
-    REQUIRE(*bar.current_index == 1);
-    REQUIRE(*bar.current_item == second);
+    REQUIRE(*bar->current_index == 1);
+    REQUIRE(*bar->current_item == second);
     REQUIRE_FALSE(first->checked);
 
-    bar.move_item(1, 0);
+    bar->move_item(1, 0);
     first->checked = true;
-    REQUIRE(*bar.current_index == 1);
+    REQUIRE(*bar->current_index == 1);
     REQUIRE_FALSE(second->checked);
     selected = false;
     selected = true;
-    REQUIRE(*bar.current_index == 0);
-    REQUIRE(*bar.current_item == second);
+    REQUIRE(*bar->current_index == 0);
+    REQUIRE(*bar->current_item == second);
     REQUIRE(activations == 0);
 
     selected = false;
-    REQUIRE(*bar.current_item == second);
-    auto owner = bar.take_item(0);
+    REQUIRE(*bar->current_item == second);
+    auto owner = bar->take_item(0);
     selected = true;
     REQUIRE(second->checked);
-    REQUIRE(*bar.current_item == first);
+    REQUIRE(*bar->current_item == first);
 }
 
 TEST_CASE("standalone tab buttons respect auto exclusivity")
@@ -74,104 +74,104 @@ TEST_CASE("standalone tab buttons respect auto exclusivity")
 
 TEST_CASE("tab activation publishes selected index")
 {
-    tab_bar bar;
-    bar.add_tab("One");
-    auto second = bar.add_tab("Two");
+    trackable<tab_bar> bar;
+    bar->add_tab("One");
+    auto second = bar->add_tab("Two");
     int activated = -1;
-    bar.activated += [&](int index) { activated = index; };
+    bar->activated += [&](int index) { activated = index; };
 
     second->clicked();
-    REQUIRE(bar.current_index == 1);
+    REQUIRE(bar->current_index == 1);
     REQUIRE(activated == 1);
 }
 
 TEST_CASE("tab keyboard navigation wraps and skips disabled tabs")
 {
-    tab_bar bar;
-    auto first = bar.add_tab("One");
-    auto disabled = bar.add_tab("Two");
-    auto third = bar.add_tab("Three");
+    trackable<tab_bar> bar;
+    auto first = bar->add_tab("One");
+    auto disabled = bar->add_tab("Two");
+    auto third = bar->add_tab("Three");
     disabled->enabled = false;
     first->focus = true;
 
     key_event right{key_code::right, SDL_SCANCODE_RIGHT, key_modifiers::none,
                     false, false};
-    bar.key_pressed(right);
-    REQUIRE(bar.current_index == 2);
+    bar->key_pressed(right);
+    REQUIRE(bar->current_index == 2);
     REQUIRE(third->focus);
 
-    bar.key_pressed(right);
-    REQUIRE(bar.current_index == 0);
+    bar->key_pressed(right);
+    REQUIRE(bar->current_index == 0);
     REQUIRE(first->focus);
 }
 
 TEST_CASE("tab bar repairs invalid indices")
 {
-    tab_bar bar;
-    bar.add_tab("One");
-    bar.add_tab("Two");
-    bar.current_index = 99;
-    REQUIRE(bar.current_index == 1);
-    bar.current_index = -4;
-    REQUIRE(bar.current_index == 0);
+    trackable<tab_bar> bar;
+    bar->add_tab("One");
+    bar->add_tab("Two");
+    bar->current_index = 99;
+    REQUIRE(bar->current_index == 1);
+    bar->current_index = -4;
+    REQUIRE(bar->current_index == 0);
 }
 
 TEST_CASE("tab navigation and reordering preserve the current index binding")
 {
     property<int> dispatched_slot{1};
-    tab_bar bar;
-    auto first = bar.add_tab("One");
-    auto second = bar.add_tab("Two");
-    auto third = bar.add_tab("Three");
-    bar.current_index = BIND_EQ(dispatched_slot);
-    REQUIRE(bar.current_item->get() == second.get());
+    trackable<tab_bar> bar;
+    auto first = bar->add_tab("One");
+    auto second = bar->add_tab("Two");
+    auto third = bar->add_tab("Three");
+    bar->current_index = BIND_EQ(dispatched_slot);
+    REQUIRE(bar->current_item->get() == second.get());
 
     SECTION("activating a tab")
     {
         third->clicked();
-        REQUIRE(bar.current_item->get() == third.get());
+        REQUIRE(bar->current_item->get() == third.get());
     }
     SECTION("using arrow keys")
     {
         key_event right{key_code::right, SDL_SCANCODE_RIGHT,
                         key_modifiers::none, false, false};
-        bar.key_pressed(right);
-        REQUIRE(bar.current_item->get() == third.get());
+        bar->key_pressed(right);
+        REQUIRE(bar->current_item->get() == third.get());
     }
     SECTION("moving the current tab")
     {
-        bar.move_item(1, 0);
-        REQUIRE(bar.current_index == 0);
-        REQUIRE(bar.current_item->get() == second.get());
+        bar->move_item(1, 0);
+        REQUIRE(bar->current_index == 0);
+        REQUIRE(bar->current_item->get() == second.get());
     }
     SECTION("incrementing the current index")
     {
-        bar.increment_current_index();
-        REQUIRE(bar.current_item->get() == third.get());
+        bar->increment_current_index();
+        REQUIRE(bar->current_item->get() == third.get());
     }
     SECTION("decrementing the current index")
     {
-        bar.decrement_current_index();
-        REQUIRE(bar.current_item->get() == first.get());
+        bar->decrement_current_index();
+        REQUIRE(bar->current_item->get() == first.get());
     }
 
-    dispatched_slot = bar.current_index == 2 ? 0 : 2;
-    REQUIRE(bar.current_index == *dispatched_slot);
-    REQUIRE(bar.current_item->get() == bar.item_at(*dispatched_slot).get());
+    dispatched_slot = bar->current_index == 2 ? 0 : 2;
+    REQUIRE(bar->current_index == *dispatched_slot);
+    REQUIRE(bar->current_item->get() == bar->item_at(*dispatched_slot).get());
 }
 
 TEST_CASE("tab bar shares its width equally and keeps explicit tab widths")
 {
-    tab_bar bar;
-    bar.spacing = 0;
-    auto first = bar.add_tab("A");
-    auto second = bar.add_tab("A much longer tab");
-    auto third = bar.add_tab("C");
-    REQUIRE(*bar.implicit_width ==
+    trackable<tab_bar> bar;
+    bar->spacing = 0;
+    auto first = bar->add_tab("A");
+    auto second = bar->add_tab("A much longer tab");
+    auto third = bar->add_tab("C");
+    REQUIRE(*bar->implicit_width ==
             Approx(*first->implicit_width + *second->implicit_width +
                    *third->implicit_width));
 
-    bar.width = 300;
+    bar->width = 300;
     REQUIRE(*first->width == Approx(100));
     REQUIRE(*second->width == Approx(100));
     REQUIRE(*third->x == Approx(200));
@@ -181,7 +181,7 @@ TEST_CASE("tab bar shares its width equally and keeps explicit tab widths")
     REQUIRE(*second->width == Approx(120));
     REQUIRE(*third->x == Approx(180));
 
-    bar.add_tab("D");
+    bar->add_tab("D");
     REQUIRE(*first->width == Approx(60));
     REQUIRE(*second->width == Approx(80));
 }
@@ -261,22 +261,22 @@ TEST_CASE("tab bar activates reinserted tabs exactly once")
 
 TEST_CASE("tab bar takes its height from the tallest tab")
 {
-    tab_bar bar;
-    REQUIRE(*bar.implicit_height == 0.0f);
-    auto first = bar.add_tab("One line");
-    auto second = bar.add_tab("Two\nlines");
+    trackable<tab_bar> bar;
+    REQUIRE(*bar->implicit_height == 0.0f);
+    auto first = bar->add_tab("One line");
+    auto second = bar->add_tab("Two\nlines");
     const unit tallest = *second->implicit_height;
     REQUIRE(tallest > *first->implicit_height);
-    REQUIRE(*bar.implicit_height == tallest);
+    REQUIRE(*bar->implicit_height == tallest);
     REQUIRE(*first->height == tallest);
     REQUIRE(*second->height == tallest);
 
-    bar.height = 20;
+    bar->height = 20;
     REQUIRE(*first->height == tallest);
 
     first->text = "Three\nlines\nnow";
     const unit taller = *first->implicit_height;
     REQUIRE(taller > tallest);
-    REQUIRE(*bar.implicit_height == taller);
+    REQUIRE(*bar->implicit_height == taller);
     REQUIRE(*second->height == taller);
 }

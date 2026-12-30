@@ -104,10 +104,18 @@ cancellable pre-write notification.
 Ordinary value assignment removes a provider even when the visible value does
 not change. Copying a property copies only its current value. The optional
 CIRCLE_PROPERTY_NONCOPYABLE switch disables property copying; this is not the
-default. There is no general binding introspection or cycle detector:
-propagation is synchronous recursion, so a cycle whose values stop changing
-(for example two `BIND_EQ` mirrors) settles, while a cycle that keeps producing
-new values recurses until the stack overflows. Break such cycles explicitly.
+default. Propagation is synchronous recursion, so a cycle whose values stop
+changing (for example two `BIND_EQ` mirrors) settles. In builds
+without `NDEBUG`, a property counts the nested updates of its binding through
+stack-only publication guards, which cost it no memory. After ten of them it
+leaves the value alone until the outermost update returns and calls the
+reactive-cpp loop handler with the location that BIND recorded. Properties are
+templates, so every module has its own handler; diagnostics.hpp routes it to
+`report_diagnostic()` wherever it is included. With `NDEBUG` the check is
+compiled out and a diverging cycle overflows the stack. The
+`REACTIVE_CPP_BINDING_LOOP_CHECK` CMake option (`AUTO`, `ON`, `OFF`) overrides
+the default. An explicit value is exported with the installed package, because
+applications instantiate the same templates; object layouts do not depend on it.
 
 Font is an aggregate of reactive members with a manually forwarded aggregate
 signal, not `property<font>`. Bind individual members. Do not assume property
@@ -145,28 +153,81 @@ do not silently expand every ordinary property to optimize a rare feature.
 ## Object ownership and tree lifecycle
 
 Ptr is unique ownership plus destruction notification, not shared ownership.
-Same-type ptr move assignment must reset the old owner before moving the
-replacement, so tracking invalidation and scene detachment happen before object
-destruction; self-move assignments are preserved. The reactive-cpp revision
-pinned in CMakeLists.txt provides this, and ptr_lifetime_test.cpp covers scalar
-observers and visual-tree cleanup.
-Tracking_ptr connects to the owning pointer's invalidation channel. Create
-tracked objects with make_ptr; obtaining a tracking pointer from an unowned
-stack object is not a general supported lifetime mechanism.
+Move assignment empties the source before notifying the destination's
+observers. During `before_destroyed()`, the destination still points to the
+old object, whose tracking handles have expired. This lets the scene detach
+the old object before its destructor runs. The destination receives the
+replacement after notification and before destruction. Self-move has no effect.
+During notification, repeated `reset()` and assignment of `nullptr` have no
+effect. Moving, replacing or destroying the notifying owner calls
+`std::terminate()`. See `ptr_lifetime_test.cpp` for scalar and visual-tree cases.
+Tracking_ptr connects to the owner's invalidation channel. Create objects
+with `make_ptr<T>()` or store them inline in `trackable<T>`.
+
+When a derived constructor throws, the owner cannot emit `before_destroyed`
+on a complete object. At the start of `item::~item()`, `invalidate_tracking()`
+clears outstanding parent and anchor handles and detaches bindings before
+owned children are released. Otherwise their destruction could notify an
+already destroyed derived class via `children_changed`. This cannot protect
+callbacks that run earlier, while the derived members themselves unwind.
+`object` hides the inherited name and grants access to `item`. Subclasses
+do not need to repeat the call for children owned by `item`.
+
+For permanent visual children, follow the [custom item ownership pattern](user-guide.md#owning-children-in-a-custom-item).
+When reviewing a separately owned child, test a derived constructor that
+throws after attaching it. Check both `children_changed` and an independent
+child destruction callback holding a tracking pointer to the parent.
+Disconnecting tree callbacks alone can silence the signal while leaving
+that pointer live. A guard in the throwing class's destructor cannot help
+if its non-delegating constructor never completes.
+
+Each child stores six scoped connections for its current parent. Detaching,
+reparenting or destroying the parent disconnects them. Checking only the
+parent pointer would let old callbacks fire again on a round trip from A
+to B and back to A. These connections cannot invalidate independent observers.
+`ptr_lifetime_test.cpp` covers the failure cases.
+
+Tracking handles expire before public `before_destroyed()` callbacks run, and
+all expired handles compare equal to null. Use `owner_equal()` to find the
+entry of a dying object, as Container, ButtonGroup and Scene do. Expiration
+alone does not notify a property that holds the handle. Container and
+ButtonGroup clear their selection explicitly so that bindings on
+`current_item` and `checked_button` recompute.
 
 Item keeps non-owning visual children and separate owning storage.
 The private `parent_` tracking pointer is exposed through `parent()`.
 Only tree operations update the link and the child list. Public `children()`
-allows traversal through a const reference. Scene roots, ToolBar and GroupBox
-content use private owning handles exposed by const reference. Constness
-protects the handle while retaining mutable access to the pointed-to item.
+allows traversal through a const reference. Scene roots expose owning handles
+by const reference. ToolBar and GroupBox expose a const reference to a tracking
+handle for their content. Constness protects the handle while retaining
+mutable access to the pointed-to item.
 `add<T>()` owns created items in owning_items_; add(existing reference) attaches
 without taking ownership. Non-item `add<T>()` uses owning_objects_, constructing
 T(item&) when possible or T() otherwise. They do not appear in children().
 
-Reparenting a tree-owned item transfers its owning slot and invalidates both
-ancestor chains. Protected detach_child() is for children separately owned by
-a subclass; it refuses children stored in the base `add<T>()` owning storage.
+Reparenting invalidates both ancestor chains. For an ordinary `add<T>()` child,
+the owning slot moves to the new parent. Protected `add_internal<T>(args...)`
+also stores the part in `owning_items_` and marks it as internal.
+The slot stays with the original component across visual parent changes,
+including moves to the scene overlay. This keeps private controls and their
+callbacks from outliving the component. `detach_child()` refuses ordinary
+and internal children owned by their current visual parent.
+
+For replaceable parts, `retain_item()` stores an existing owner in
+`owning_items_` without attaching it. Visual attachment, detachment and
+reparenting leave the owner in place. `take_retained_item()` takes the owner
+out of storage without changing the visual tree. Loader uses it to discard
+its old instance. StackView uses it to return a popped page and to destroy a
+replaced page after its exit transition. Dialog and MenuItem retain their
+default parts so they can be detached and restored.
+
+Popup is an object, not an item. It owns its panel, backdrop and default parts,
+whose visual parent is the overlay, and its creator owns the popup. `~popup()`
+invalidates its handles before it releases them; `retain_part()` keeps the parts
+of a derived popup until then. MenuBar keeps
+its typed menu owners in attached storage. Its Container base owns the rows
+in `owning_items_`, so `~item()` unlinks and destroys the rows before it
+releases the attached storage. `take_menu()` can still return a `ptr<menu>`.
 Children() can temporarily contain null slots until compaction.
 
 Permanent item destruction silently removes that item's own pointer grab and hover entries;
@@ -361,6 +422,13 @@ to fix by secretly shrinking or stretching every child.
 
 ### Models and delegate lifecycle
 
+ListView and Repeater borrow a model through `tracking_ptr<list_model<T>>`.
+An inline `trackable` or heap-backed `ptr` emits `before_destroyed` before
+the concrete model destructor starts. Both views use the same path as an
+explicit `set_model(nullptr)`. Repeater supersedes queued changes with an
+empty reset. ListView defers resets requested inside delegate updates until
+iteration finishes, then retires the old entries for the next polish.
+
 Repeater is invisible and owns generated delegates attached to its target
 (the enclosing item), not under itself. Row index/data slots exist before their
 visual instances. Model notifications snapshot their affected data. Direct
@@ -375,8 +443,12 @@ applied. Removing a pending row never constructs its obsolete delegate. Reset
 supersedes older work.
 Active slots and the delegate callable remain alive while setup runs, even if setup
 replaces the model/delegate or destroys the repeater. Model subscriptions are
-scoped and replaced on set_model. A model passed by reference must remain alive
-while it is used. A target is required. It uses
+scoped and replaced on set_model. Repeater keeps its row collection in attached
+storage on the repeater. This lets each shared row own its delegate and roles
+together until the last active operation releases it. If construction fails,
+the item base invalidates the repeater handle before releasing the collection.
+The live visual target still receives a removal notification for each delegate.
+A target is required. It uses
 insert_after(nearest earlier instantiated delegate or repeater) to preserve
 sibling/model order even when a later row is constructed first, without calculating
 list indices or flushing the target's pending state.
@@ -388,6 +460,13 @@ add_transition name intentionally leaves inherited item::`add<T>()` available,
 including DECLARE/CHILD construction. Geometry changes retarget active
 transitions from currently displayed delegate positions. Do not retain a visual
 delegate as permanent model-row identity across recycling.
+
+ListView keeps the delegate and highlight owners in the item base through
+`retain_item()`. Each delegate stores its own index and data properties in
+attached storage. They remain available to its destructor even when the view's
+entry has already gone away. Retiring a delegate sets its index to -1. Polish
+releases the retired batch through `take_retained_item()`. If the view dies
+first, the item base releases the batch after invalidating the view handle.
 
 Current-row, highlight, keyboard and positioning logic lives in non-template
 list_view_base; list_view<T> only reports instantiated delegates
@@ -867,19 +946,28 @@ actual transition state. ToolTip overrides the hook to delay all opening paths
 and cancel pending shows on close; its timer enters through the base hook after
 the delay has elapsed.
 
-Overlay is last in render order and first in hit-testing. Popup moves there,
-constrains/flips placement, manages modal backdrop and saves/restores focus.
+Overlay is last in render order and first in hit-testing. A popup's backdrop and
+frame join it as soon as the parent has a scene, and stay there while it is
+closed. The frame holds the panel, whose `x`, `y`, size, opacity, scale and
+visibility are the popup's own properties. `place()` computes the scene position
+following QQuickPopupPositioner, publishes `x` and `y` relative to the parent and
+moves the frame by the rest. While a transition runs only the frame moves, so an
+animated `x` is not overwritten. The default size bindings are limited through
+`width_limit_` and `height_limit_`; assigning a size replaces the binding and
+with it the limit. `reposition()` runs after changes of the popup, its parent,
+the scene size and, through `visual_changed`, any ancestor or scroll offset.
+`item::scene_updated_` tells a popup that its parent entered or left a scene.
+`detail::popup_of()` finds the popup of an item inside a panel.
 Dim and dismissal are independent; release-outside policies require modal input
 capture. Nested/concurrent overlay focus and replacement ownership need explicit
 contracts, not assumptions that tracking_ptr owns arbitrary subcontrols.
 
 Menu owns the rows it generates for submenus and observes the submenu objects.
-The logical parent menu remains separate from the visual parent in the overlay.
-That relationship determines submenu placement, focus navigation and hierarchy
+As in Qt, a submenu's parent is its row. The parent menu relationship determines submenu placement, focus navigation and hierarchy
 dismissal. Outside-parent dismissal for a cascading menu treats visible ancestor
 menus as inside.
 
-Drawer customizes Popup placement and limits the backdrop to the strip along
+Drawer overrides `place()` and limits the backdrop to the strip along
 its edge. The default slide publishes samples to `position` without replacing
 its binding. A public pointer handler on the overlay watches edge presses
 passively. It starts the slide only after winning the exclusive grab, then

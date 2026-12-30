@@ -5,89 +5,54 @@
 namespace circle {
 
 dialog::dialog()
-    : header_owner_{make_ptr<label>()},
-      content_owner_{make_ptr<item>()},
-      footer_owner_{make_ptr<dialog_button_box>()}
 {
-    header_owner_->text = BIND_EQ(title);
-    footer_owner_->standard_buttons = BIND_EQ(standard_buttons);
-    header = item::tracking_from(header_owner_.get());
-    footer = item::tracking_from(footer_owner_.get());
-    content_item = item::tracking_from(content_owner_.get());
-    replace_part(previous_header_, *header);
-    replace_part(previous_footer_, *footer);
-    replace_part(previous_content_, *content_item);
+    auto default_header = retain_part(make_ptr<label>());
+    auto default_footer = retain_part(make_ptr<dialog_button_box>());
+    focus = true;
+    set_always_fits(true);
+    default_header->text = BIND_EQ(title);
+    default_footer->standard_buttons = BIND_EQ(standard_buttons);
     header.value_changed() += [this] {
         replace_part(previous_header_, *header);
         connect_button_boxes();
         observe_parts();
-        relayout();
     };
     footer.value_changed() += [this] {
         replace_part(previous_footer_, *footer);
         connect_button_boxes();
         observe_parts();
-        relayout();
     };
-    content_item.value_changed() += [this] {
-        replace_part(previous_content_, *content_item);
-        observe_parts();
-        relayout();
-    };
-    content_owner_->children_changed.connect([this] { observe_parts(); });
-    width.value_changed() += [this] { relayout(); };
-    height.value_changed() += [this] { relayout(); };
-    standard_buttons.value_changed() += [this] { relayout(); };
-    footer_owner_->implicit_height.value_changed() += [this] { relayout(); };
-    connect_button_boxes();
-    observe_parts();
-    relayout();
+    header = default_header;
+    footer = default_footer;
 }
 
 void dialog::observe_parts()
 {
     part_size_connections_.clear();
-    auto observe = [this](item* part) {
-        if (!part)
-        {
-            return;
-        }
-        auto update = [this] { update_implicit_size(); };
-        part_size_connections_.emplace_back(
-            part->implicit_width.value_changed().connect(update));
-        part_size_connections_.emplace_back(
-            part->implicit_height.value_changed().connect(update));
-        part_size_connections_.emplace_back(
-            part->visible.value_changed().connect(update));
-    };
-    auto top = *header;
-    auto bottom = *footer;
-    auto content = *content_item;
-    observe(top.get());
-    observe(bottom.get());
-    observe(content.get());
-    // Like a QML Popup, a single child of the default content item provides
-    // the content size.
-    const auto& children = content_owner_->children();
-    if (content.get() == content_owner_.get() && children.size() == 1)
+    auto update = [this] { update_implicit_size(); };
+    for (const auto& part : {*header, *footer})
     {
-        auto single_child = children.front();
-        observe(single_child.get());
+        if (part)
+        {
+            part_size_connections_.emplace_back(
+                part->implicit_width.value_changed().connect(update));
+            part_size_connections_.emplace_back(
+                part->implicit_height.value_changed().connect(update));
+            part_size_connections_.emplace_back(
+                part->visible.value_changed().connect(update));
+        }
     }
     update_implicit_size();
 }
 
 void dialog::replace_part(item_ptr& previous, item_ptr next)
 {
-    if (previous && previous != next && previous->parent().get() == this)
+    if (previous && previous != next)
     {
-        detach_child(previous);
+        detach_part(previous);
     }
     previous = next;
-    if (next)
-    {
-        add(next);
-    }
+    attach_part(next);
 }
 
 void dialog::connect_button_boxes()
@@ -115,7 +80,7 @@ void dialog::connect_button_boxes()
 
 tracking_ptr<button> dialog::standard_button(standard_button_t value) const
 {
-    const auto part = *footer;
+    const auto& part = *footer;
     const auto* box = dynamic_cast<const dialog_button_box*>(part.get());
     return box ? box->standard_button(value) : tracking_ptr<button>{};
 }
@@ -154,7 +119,7 @@ void dialog::done(int value)
 
 unit dialog::header_height() const
 {
-    auto top = *header;
+    const auto& top = *header;
     return top && top->visible ? std::max(resolved_theme().control_height,
                                           *top->implicit_height)
                                : 0;
@@ -162,35 +127,16 @@ unit dialog::header_height() const
 
 unit dialog::footer_height() const
 {
-    auto bottom = *footer;
+    const auto& bottom = *footer;
     return bottom && bottom->visible ? *bottom->implicit_height : 0;
 }
 
 void dialog::update_implicit_size()
 {
-    // The constructor of the popup base calls this before the parts exist.
-    if (!content_owner_)
-    {
-        return;
-    }
     const auto palette = resolved_theme();
-    const unit padding = palette.horizontal_padding;
-    auto top = *header;
-    auto bottom = *footer;
-    auto content = *content_item;
-    unit content_width{};
-    unit content_height{};
-    if (content)
-    {
-        content_width = *content->implicit_width;
-        content_height = *content->implicit_height;
-        const auto& children = content_owner_->children();
-        if (content.get() == content_owner_.get() && children.size() == 1)
-        {
-            content_width = *children.front()->implicit_width;
-            content_height = *children.front()->implicit_height;
-        }
-    }
+    const auto& top = *header;
+    const auto& bottom = *footer;
+    const auto [content_width, content_height] = content_size();
     const unit top_height = header_height();
     const unit bottom_height = footer_height();
     unit widest = content_width;
@@ -202,54 +148,49 @@ void dialog::update_implicit_size()
     {
         widest = std::max(widest, *bottom->implicit_width);
     }
-    implicit_width = widest + padding * 2;
-    implicit_height =
-        padding * 2 + top_height + (top_height > 0 ? palette.item_spacing : 0) +
-        content_height + (bottom_height > 0 ? palette.item_spacing : 0) +
-        bottom_height;
+    implicit_width =
+        widest + padding_of(left_padding) + padding_of(right_padding);
+    implicit_height = padding_of(top_padding) + top_height +
+                      (top_height > 0 ? palette.item_spacing : 0) +
+                      content_height +
+                      (bottom_height > 0 ? palette.item_spacing : 0) +
+                      bottom_height + padding_of(bottom_padding);
+    arrange();
 }
 
-void dialog::on_theme_changed()
+void dialog::arrange()
 {
-    popup::on_theme_changed();
-    update_implicit_size();
-    relayout();
-}
-
-void dialog::relayout()
-{
+    popup::arrange();
     const auto palette = resolved_theme();
-    const unit padding = palette.horizontal_padding;
-    auto top = *header;
-    auto bottom = *footer;
-    auto content = *content_item;
-    const unit header_height = this->header_height();
-    const unit footer_height = this->footer_height();
-    if (top)
+    const unit left = padding_of(left_padding);
+    const unit top_edge = padding_of(top_padding);
+    const unit bottom_edge = padding_of(bottom_padding);
+    const unit top_height = header_height();
+    const unit bottom_height = footer_height();
+    if (const auto top = *header)
     {
-        top->x = padding;
-        top->y = padding;
-        top->width = std::max(0.f, *width - padding * 2);
-        top->height = header_height;
+        top->x = left;
+        top->y = top_edge;
+        top->width = *available_width;
+        top->height = top_height;
     }
-    if (bottom)
+    if (const auto bottom = *footer)
     {
-        bottom->x = padding;
-        bottom->y = std::max(0.f, *height - padding - footer_height);
-        bottom->width = std::max(0.f, *width - padding * 2);
-        bottom->height = footer_height;
+        bottom->x = left;
+        bottom->y = std::max(unit{0}, *height - bottom_edge - bottom_height);
+        bottom->width = *available_width;
+        bottom->height = bottom_height;
     }
-    if (content)
+    if (const auto content = *content_item)
     {
-        content->x = padding;
-        content->y = padding + header_height +
-                     (header_height > 0 ? palette.item_spacing : 0);
-        content->width = std::max(0.f, *width - padding * 2);
-        content->height =
-            std::max(0.f, *height - *content->y - padding - footer_height -
-                              (footer_height > 0 ? palette.item_spacing : 0));
+        content->y =
+            top_edge + top_height + (top_height > 0 ? palette.item_spacing : 0);
+        content->height = std::max(
+            unit{0}, *height - *content->y - bottom_edge - bottom_height -
+                         (bottom_height > 0 ? palette.item_spacing : 0));
     }
 }
+
 void dialog::describe_accessibility(accessible_description& description) const
 {
     popup::describe_accessibility(description);

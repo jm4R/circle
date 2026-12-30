@@ -61,7 +61,7 @@ void button_group::add_button(abstract_button& button)
     entry.clicked =
         button.clicked.connect([this, &button] { clicked(button); });
     entry.destroyed = tracked.before_destroyed().connect(
-        [this, raw = &button] { erase_member(raw); });
+        [this, tracked] { erase_member(tracked); });
     members_.push_back(std::move(entry));
     if (button.checked)
     {
@@ -84,21 +84,21 @@ void button_group::remove_button(abstract_button& button)
         checked_button.set_current_value(tracking_ptr<abstract_button>{});
     }
     button.group_ = {};
-    erase_member(&button);
+    erase_member(item::tracking_from(&button));
 }
 
-void button_group::erase_member(const abstract_button* button)
+void button_group::erase_member(const tracking_ptr<abstract_button>& button)
 {
-    const auto found =
-        std::find_if(members_.begin(), members_.end(), [button](auto& entry) {
-            return entry.button.get() == button;
-        });
+    const auto found = std::find_if(members_.begin(), members_.end(),
+                                    [&button](const auto& entry) {
+                                        return entry.button.owner_equal(button);
+                                    });
     if (found == members_.end())
     {
         return;
     }
     members_.erase(found);
-    if (checked_button->get() == button)
+    if (checked_button->owner_equal(button))
     {
         updating_ = true;
         checked_button.set_current_value(tracking_ptr<abstract_button>{});

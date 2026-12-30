@@ -3,6 +3,8 @@
 #include <circle/export.hpp>
 
 #include <circle/anchors.hpp>
+#include <circle/detail/axis_bounds.hpp>
+#include <circle/diagnostics.hpp>
 #include <circle/item_layer.hpp>
 #include <circle/layout.hpp>
 #include <circle/object.hpp>
@@ -54,6 +56,10 @@ ptr<T> make_child_object(item& parent)
     }
 }
 
+// Tells an object that is not an item, such as a popup, where it belongs.
+template <typename T>
+void set_object_parent(const tracking_ptr<T>& child, item& parent);
+
 // Key signal with QML Keys semantics (BeforeItem priority): connected
 // handlers run first, and the item's own handling (connect_own) runs only for
 // events they leave unaccepted.
@@ -98,7 +104,16 @@ public:
     };
 
 private:
+    struct parent_connections
+    {
+        scoped_connection destroyed;
+        scoped_connection x, y, width, height, visible;
+        // What the parent currently counts in its children bounds.
+        std::optional<detail::child_span> horizontal, vertical;
+    };
+
     item_ptr parent_;
+    std::optional<parent_connections> parent_connections_;
 
 public: /*properties*/
     property<unit> x;
@@ -231,17 +246,17 @@ public:
     {
         if constexpr (std::is_base_of_v<item, T>)
         {
-            auto ptr = make_ptr<T>();
-            add(ptr);
-            owning_items_.emplace_back(std::move(ptr));
-            return static_pointer_cast<T>(tracking_ptr{owning_items_.back()});
+            return add_owned_item(make_ptr<T>());
         }
         else
         {
             static_assert(std::is_base_of_v<object, T>,
                           "Only objects can be children");
-            owning_objects_.emplace_back(detail::make_child_object<T>(*this));
-            return static_pointer_cast<T>(tracking_ptr{owning_objects_.back()});
+            auto created = detail::make_child_object<T>(*this);
+            tracking_ptr<T> result = created;
+            owning_objects_.emplace_back(std::move(created));
+            detail::set_object_parent(result, *this);
+            return result;
         }
     }
 
@@ -369,14 +384,47 @@ protected:
     }
 
 protected:
-    // Detaches a non-owned child while leaving its external ptr alive.
+    // A component part keeps its original owner even if reparented visually.
+    template <typename T, typename... Args>
+        requires std::is_base_of_v<item, T>
+    tracking_ptr<T> add_internal(Args&&... args)
+    {
+        auto child = make_ptr<T>(std::forward<Args>(args)...);
+        static_cast<item&>(*child).ownership_ = child_ownership::internal;
+        return add_owned_item(std::move(child));
+    }
+
+    // Keep ownership independent of the visual tree, with teardown in ~item().
+    template <typename T>
+        requires std::is_base_of_v<item, T>
+    tracking_ptr<T> retain_item(ptr<T> child)
+    {
+        tracking_ptr<T> result = child;
+        static_cast<item&>(*child).ownership_ = child_ownership::retained;
+        owning_items_.emplace_back(std::move(child));
+        return result;
+    }
+
+    ptr<item> take_retained_item(const item_ptr& child);
+
+    // Detaches a visually attached child with independent ownership.
     bool detach_child(item_ptr child);
     void cleanup_children();
     // Children in stacking order: stable by z, otherwise declaration order.
     const std::vector<item*>& paint_order();
 
 private:
+    template <typename T>
+    tracking_ptr<T> add_owned_item(ptr<T> child)
+    {
+        tracking_ptr<T> result = child;
+        owning_items_.emplace_back(std::move(child));
+        add(result);
+        return result;
+    }
+
     void set_active_focus_state(bool active) { active_focus.set(active); }
+    void notify_scene_left();
 
     friend class anchors;
     friend class positioner;
@@ -393,12 +441,23 @@ private:
     unsigned hidden_source_refs_{};
     item_ptr positioner_cull_parent_;
     bool notifying_visual_{};
+    enum class child_ownership : unsigned char
+    {
+        ordinary,
+        internal,
+        retained
+    };
+    child_ownership ownership_{child_ownership::ordinary};
     mutable std::unique_ptr<circle::layout_attached> layout_;
     std::vector<ptr<item>> owning_items_;
     std::vector<item_ptr> children_;
     std::vector<item*> paint_order_;
     std::vector<tracking_ptr<pointer_handler>> pointer_handlers_;
     std::vector<ptr<object>> owning_objects_;
+    // This item entered or left a scene, or the scene's theme changed.
+    signal<> scene_updated_;
+    detail::axis_bounds horizontal_bounds_;
+    detail::axis_bounds vertical_bounds_;
     bool children_dirty_{false};
     bool paint_order_dirty_{true};
     bool polish_needed_{false};
@@ -422,7 +481,14 @@ private:
     void collect_pointer_handlers(
         float parent_x, float parent_y,
         std::vector<tracking_ptr<pointer_handler>>& handlers);
-    void recalculate_children_rect();
+    using span_slot = std::optional<detail::child_span> parent_connections::*;
+    void update_horizontal_bounds(item& child);
+    void update_vertical_bounds(item& child);
+    void forget_child_bounds(item& child);
+    void replace_child_span(detail::axis_bounds& bounds, item& child,
+                            span_slot slot,
+                            std::optional<detail::child_span> next);
+    void publish_children_rect();
     void notify_theme_changed();
     void notify_effective_enabled_changed();
     void on_focus_requested(bool requested);
@@ -435,5 +501,14 @@ private:
     void polish_subtree();
     bool has_pending_polish() const;
 };
+
+template <typename T>
+void detail::set_object_parent(const tracking_ptr<T>& child, item& parent)
+{
+    if constexpr (requires { child->set_parent(item::tracking_from(&parent)); })
+    {
+        child->set_parent(item::tracking_from(&parent));
+    }
+}
 
 } // namespace circle

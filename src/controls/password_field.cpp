@@ -6,7 +6,7 @@ namespace circle {
 
 password_field::password_field() : text_field(220)
 {
-    reveal_button_ = add<button>();
+    reveal_button_ = add_internal<button>();
     reveal_button_->checkable = true;
     reveal_button_->clicked.connect(
         [this] { password_visible = !*password_visible; });

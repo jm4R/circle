@@ -30,29 +30,29 @@ void container::insert_item(int index, item_ptr content)
         move_item(existing, index);
         return;
     }
-    insert_entry(index, std::move(content), {});
+    insert_entry(index, std::move(content), false);
 }
 
 void container::insert_owned(int index, ptr<item> owned)
 {
-    auto content = item::tracking_from(owned.get());
-    insert_entry(index, std::move(content), std::move(owned));
+    insert_entry(index, retain_item(std::move(owned)), true);
 }
 
-void container::insert_entry(int index, item_ptr content, ptr<item> owned)
+void container::insert_entry(int index, item_ptr content, bool owned)
 {
     index = std::clamp(index, 0, static_cast<int>(items_.size()));
     entry added;
     added.content = content;
-    added.owned = std::move(owned);
-    added.destroyed =
-        content.before_destroyed().connect([this, raw = content.get()] {
-            const int position = index_of(raw);
-            if (position >= 0)
-            {
-                erase_entry(static_cast<std::size_t>(position));
-            }
+    added.owned = owned;
+    added.destroyed = content.before_destroyed().connect([this, content] {
+        auto found = std::ranges::find_if(items_, [&](const entry& candidate) {
+            return candidate.content.owner_equal(content);
         });
+        if (found != items_.end())
+        {
+            erase_entry(static_cast<std::size_t>(found - items_.begin()));
+        }
+    });
     const int previous_current = *current_index;
     items_.insert(items_.begin() + index, std::move(added));
     item::add(content);
@@ -109,18 +109,18 @@ ptr<item> container::take_item(int index)
     {
         return {};
     }
-    auto owned = std::move(items_[static_cast<std::size_t>(index)].owned);
-    erase_entry(static_cast<std::size_t>(index));
-    return owned;
+    return erase_entry(static_cast<std::size_t>(index));
 }
 
-void container::erase_entry(std::size_t position)
+ptr<item> container::erase_entry(std::size_t position)
 {
     const int removed_index = static_cast<int>(position);
     const int previous_current = *current_index;
     auto removed = std::move(items_[position]);
     items_.erase(items_.begin() + removed_index);
     removed.destroyed.disconnect();
+    auto owned =
+        removed.owned ? take_retained_item(removed.content) : ptr<item>{};
     if (removed.content && removed.content->parent() == this)
     {
         detach_child(removed.content);
@@ -136,6 +136,7 @@ void container::erase_entry(std::size_t position)
     }
     publish_state();
     content_changed();
+    return owned;
 }
 
 item_ptr container::item_at(int index) const

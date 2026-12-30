@@ -93,90 +93,90 @@ TEST_CASE("text input focused before entering a scene receives text input")
 
 TEST_CASE("text input positions count UTF-16 code units like QML")
 {
-    text_input input;
-    input.text = "aą🙂b";
+    trackable<text_input> input;
+    input->text = "aą🙂b";
 
-    REQUIRE(input.length == 5);
-    REQUIRE(input.cursor_position == 5);
+    REQUIRE(input->length == 5);
+    REQUIRE(input->cursor_position == 5);
 
-    input.cursor_position = 2;
-    REQUIRE(input.cursor_position == 2);
-    input.cursor_position = 3;
-    REQUIRE(input.cursor_position == 2);
+    input->cursor_position = 2;
+    REQUIRE(input->cursor_position == 2);
+    input->cursor_position = 3;
+    REQUIRE(input->cursor_position == 2);
 
-    input.select(1, 4);
-    REQUIRE(input.selection_start == 1);
-    REQUIRE(input.selection_end == 4);
-    REQUIRE(input.selected_text == "ą🙂");
-    REQUIRE(input.cursor_position == 4);
-    REQUIRE(input.get_text(4, 1) == "ą🙂");
+    input->select(1, 4);
+    REQUIRE(input->selection_start == 1);
+    REQUIRE(input->selection_end == 4);
+    REQUIRE(input->selected_text == "ą🙂");
+    REQUIRE(input->cursor_position == 4);
+    REQUIRE(input->get_text(4, 1) == "ą🙂");
 }
 
 TEST_CASE("text input maps UTF-16 positions across long text")
 {
-    text_input input;
+    trackable<text_input> input;
     std::string text;
     while (text.size() < 20000)
     {
         text += "ab🙂cą";
     }
-    input.text = text;
-    REQUIRE(input.length == circle::utf8::utf16_length(text));
+    input->text = text;
+    REQUIRE(input->length == circle::utf8::utf16_length(text));
 
-    for (int position = 0; position <= *input.length; position += 37)
+    for (int position = 0; position <= *input->length; position += 37)
     {
-        input.cursor_position = position;
+        input->cursor_position = position;
         const auto expected = circle::utf8::utf16_length(
             text, circle::utf8::byte_offset_for_utf16(text, position));
-        REQUIRE(input.cursor_position == expected);
-        input.select(position, *input.length);
+        REQUIRE(input->cursor_position == expected);
+        input->select(position, *input->length);
         REQUIRE(
-            input.selected_text ==
+            input->selected_text ==
             text.substr(circle::utf8::byte_offset_for_utf16(text, position)));
     }
 }
 
 TEST_CASE("text input programmatic text moves the cursor to the end")
 {
-    text_input input;
-    input.text = "hello";
-    input.cursor_position = 1;
-    input.text = "world!";
-    REQUIRE(input.cursor_position == 6);
-    REQUIRE(input.selected_text->empty());
-    REQUIRE_FALSE(input.can_undo);
+    trackable<text_input> input;
+    input->text = "hello";
+    input->cursor_position = 1;
+    input->text = "world!";
+    REQUIRE(input->cursor_position == 6);
+    REQUIRE(input->selected_text->empty());
+    REQUIRE_FALSE(input->can_undo);
 }
 
 TEST_CASE("text input editing methods keep the cursor and selection")
 {
-    text_input input;
-    input.text = "hello world";
-    input.select(6, 11);
+    trackable<text_input> input;
+    input->text = "hello world";
+    input->select(6, 11);
 
-    input.insert(0, ">> ");
-    REQUIRE(input.text == ">> hello world");
-    REQUIRE(input.selected_text == "world");
+    input->insert(0, ">> ");
+    REQUIRE(input->text == ">> hello world");
+    REQUIRE(input->selected_text == "world");
 
-    input.remove(0, 3);
-    REQUIRE(input.text == "hello world");
-    REQUIRE(input.selected_text == "world");
-    REQUIRE(input.can_undo);
+    input->remove(0, 3);
+    REQUIRE(input->text == "hello world");
+    REQUIRE(input->selected_text == "world");
+    REQUIRE(input->can_undo);
 
-    input.deselect();
-    REQUIRE(input.selection_start == input.selection_end);
-    input.cursor_position = 2;
-    input.select_word();
-    REQUIRE(input.selected_text == "hello");
+    input->deselect();
+    REQUIRE(input->selection_start == input->selection_end);
+    input->cursor_position = 2;
+    input->select_word();
+    REQUIRE(input->selected_text == "hello");
 
-    input.move_cursor_selection(8, text_input::select_words);
-    REQUIRE(input.selected_text == "hello world");
+    input->move_cursor_selection(8, text_input::select_words);
+    REQUIRE(input->selected_text == "hello world");
 
-    input.clear();
-    REQUIRE(input.text->empty());
-    input.undo();
-    REQUIRE(input.text == "hello world");
-    input.redo();
-    REQUIRE(input.text->empty());
+    input->clear();
+    REQUIRE(input->text->empty());
+    input->undo();
+    REQUIRE(input->text == "hello world");
+    input->redo();
+    REQUIRE(input->text->empty());
 }
 
 TEMPLATE_TEST_CASE("Programmatic insertion shifts both selection endpoints",

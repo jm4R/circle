@@ -497,17 +497,15 @@ COMPONENT(column_layout, navigation_page)
                 {
                     obj.width = 260;
                     obj.height = 96;
+                    obj.padding = 16;
                     CHILD(label, popup_label)
                     {
                         obj.value = "A plain Popup in Overlay";
-                        obj.x = 16;
-                        obj.y = 16;
                     }
                     CHILD(button, close_popup)
                     {
                         obj.text = "Close";
-                        obj.x = 16;
-                        obj.y = 48;
+                        obj.y = 32;
                         obj.clicked +=
                             [sample_popup]() mutable { sample_popup->close(); };
                     }

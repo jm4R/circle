@@ -55,22 +55,22 @@ int opaque_pixels(item& value, int left, int top, int right, int bottom)
 
 TEST_CASE("text area is a text edit with themed padding")
 {
-    text_area area;
-    text_edit& edit = area;
+    trackable<text_area> area;
+    text_edit& edit = *area;
     edit.text = "Circle";
-    REQUIRE(area.length == 6);
-    REQUIRE(area.wrap_mode == text_edit::no_wrap);
-    REQUIRE(area.vertical_alignment == text_edit::align_top);
-    REQUIRE(area.left_padding == light_theme().horizontal_padding);
-    REQUIRE(area.right_padding == light_theme().horizontal_padding);
-    REQUIRE(area.top_padding == light_theme().item_spacing);
-    REQUIRE(area.bottom_padding == light_theme().item_spacing);
-    REQUIRE(area.implicit_width >= 200);
-    REQUIRE(area.implicit_height >= light_theme().control_height);
-    REQUIRE(area.color == light_theme().foreground);
-    REQUIRE(area.placeholder_text_color == light_theme().foreground_muted);
-    REQUIRE_FALSE(area.hovered);
-    REQUIRE(area.hover_enabled);
+    REQUIRE(area->length == 6);
+    REQUIRE(area->wrap_mode == text_edit::no_wrap);
+    REQUIRE(area->vertical_alignment == text_edit::align_top);
+    REQUIRE(area->left_padding == light_theme().horizontal_padding);
+    REQUIRE(area->right_padding == light_theme().horizontal_padding);
+    REQUIRE(area->top_padding == light_theme().item_spacing);
+    REQUIRE(area->bottom_padding == light_theme().item_spacing);
+    REQUIRE(area->implicit_width >= 200);
+    REQUIRE(area->implicit_height >= light_theme().control_height);
+    REQUIRE(area->color == light_theme().foreground);
+    REQUIRE(area->placeholder_text_color == light_theme().foreground_muted);
+    REQUIRE_FALSE(area->hovered);
+    REQUIRE(area->hover_enabled);
 }
 
 TEST_CASE("text area grows with its lines and follows the window theme")

@@ -109,42 +109,29 @@ void linear_layout::child_hints_changed()
 
 void linear_layout::observe_children()
 {
-    observed_children_.erase(
-        std::remove_if(observed_children_.begin(), observed_children_.end(),
-                       [this](const auto& child) {
-                           return !child || child->parent() != this;
-                       }),
-        observed_children_.end());
+    std::erase_if(observed_children_, [this](const observation& value) {
+        return !value.child || value.child->parent() != this;
+    });
 
-    for (auto& child : children())
+    for (const auto& child : children())
     {
         if (!child ||
-            std::find(observed_children_.begin(), observed_children_.end(),
-                      child) != observed_children_.end())
+            std::ranges::find(observed_children_, child, &observation::child) !=
+                observed_children_.end())
         {
             continue;
         }
 
-        observed_children_.push_back(child);
-        auto self = item::tracking_from(this);
-        child->implicit_width.value_changed().connect([self, child]() mutable {
+        auto changed = [self = item::tracking_from(this), child] {
             if (self && child && child->parent() == self)
             {
                 self->child_hints_changed();
             }
-        });
-        child->implicit_height.value_changed().connect([self, child]() mutable {
-            if (self && child && child->parent() == self)
-            {
-                self->child_hints_changed();
-            }
-        });
-        child->layout().changed().connect([self, child]() mutable {
-            if (self && child && child->parent() == self)
-            {
-                self->child_hints_changed();
-            }
-        });
+        };
+        observed_children_.push_back(
+            {child, child->implicit_width.value_changed().connect(changed),
+             child->implicit_height.value_changed().connect(changed),
+             child->layout().changed().connect(changed)});
     }
 }
 

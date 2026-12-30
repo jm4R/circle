@@ -25,18 +25,31 @@ public:
         tile_horizontally,
         pad
     };
-    enum horizontal_alignment_t
+    // The names hide circle::alignment_flag in derived components, so the
+    // values match it, as in Qt, and also work as layout hints.
+    enum horizontal_alignment_t : std::uint32_t
     {
-        align_left,
-        align_right,
-        align_hcenter
+        align_left = circle::align_left,
+        align_right = circle::align_right,
+        align_hcenter = circle::align_hcenter
     };
-    enum vertical_alignment_t
+    enum vertical_alignment_t : std::uint32_t
     {
-        align_top,
-        align_bottom,
-        align_vcenter
+        align_top = circle::align_top,
+        align_bottom = circle::align_bottom,
+        align_vcenter = circle::align_vcenter
     };
+    friend constexpr std::uint32_t operator|(horizontal_alignment_t lhs,
+                                             vertical_alignment_t rhs)
+    {
+        return static_cast<std::uint32_t>(lhs) |
+               static_cast<std::uint32_t>(rhs);
+    }
+    friend constexpr std::uint32_t operator|(vertical_alignment_t lhs,
+                                             horizontal_alignment_t rhs)
+    {
+        return rhs | lhs;
+    }
     enum status_t
     {
         null,

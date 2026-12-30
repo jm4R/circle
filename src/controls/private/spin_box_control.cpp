@@ -97,58 +97,60 @@ unit indicator_gap(const theme& palette)
 } // namespace
 
 spin_box_control::spin_box_control()
-    : editor_owner_{make_ptr<spin_editor>()},
-      increase_owner_{make_ptr<spin_button>(spin_button::plus)},
-      decrease_owner_{make_ptr<spin_button>(spin_button::minus)}
 {
     set_focus_scope(true);
     focus_policy = circle::focus_policy::strong_focus;
     cursor = "default";
-    editor_ = editor_owner_;
-    increase_button_ = increase_owner_;
-    decrease_button_ = decrease_owner_;
+    editor_ = add_internal<spin_editor>();
+    increase_button_ = add_internal<spin_button>(spin_button::plus);
+    decrease_button_ = add_internal<spin_button>(spin_button::minus);
     editor_->active_focus_on_tab = false;
     increase_button_->focus_policy = circle::focus_policy::no_focus;
     decrease_button_->focus_policy = circle::focus_policy::no_focus;
-    add(item::tracking_from(editor_.get()));
-    add(item::tracking_from(increase_button_.get()));
-    add(item::tracking_from(decrease_button_.get()));
     editor_->focus = true;
 
     // Like QQuickSpinBox, a held indicator repeats after a delay and the
     // release steps only when no repeat has started.
+    part_connections_.reserve(8);
     for (const bool increase : {true, false})
     {
         auto& indicator = increase ? increase_button_ : decrease_button_;
-        indicator->pressed.value_changed().connect([this, increase](bool down) {
-            if (down)
-            {
-                start_press_repeat(increase);
-            }
-            else
-            {
-                press_repeat_ = nullptr;
-            }
-        });
-        indicator->clicked.connect([this, increase] {
-            if (!press_repeated_)
-            {
-                step(increase, true);
-            }
-        });
+        part_connections_.emplace_back(
+            indicator->pressed.value_changed().connect(
+                [this, increase](bool down) {
+                    if (down)
+                    {
+                        start_press_repeat(increase);
+                    }
+                    else
+                    {
+                        press_repeat_ = nullptr;
+                    }
+                }));
+        part_connections_.emplace_back(
+            indicator->clicked.connect([this, increase] {
+                if (!press_repeated_)
+                {
+                    step(increase, true);
+                }
+            }));
     }
-    editor_->editing_finished.connect([this] { commit_editor(); });
-    editor_->content_width.value_changed().connect(
-        [this] { update_implicit_size(); });
-    editor_->implicit_height.value_changed().connect(
-        [this] { update_implicit_size(); });
+    part_connections_.emplace_back(
+        editor_->editing_finished.connect([this] { commit_editor(); }));
+    part_connections_.emplace_back(
+        editor_->content_width.value_changed().connect(
+            [this] { update_implicit_size(); }));
+    part_connections_.emplace_back(
+        editor_->implicit_height.value_changed().connect(
+            [this] { update_implicit_size(); }));
     // Like QQuickSpinBox, losing focus commits even intermediate text.
-    editor_->active_focus.value_changed().connect([this](bool focused) {
-        if (!focused && *editable)
-        {
-            commit_editor();
-        }
-    });
+    part_connections_.emplace_back(
+        editor_->active_focus.value_changed().connect([this](bool focused) {
+            if (!focused && *editable)
+            {
+                commit_editor();
+            }
+        }));
     editable.value_changed().connect([this] { refresh_children(); });
     wrap.value_changed().connect([this] { refresh_children(); });
     enabled.value_changed().connect([this] { refresh_children(); });
