@@ -79,6 +79,7 @@ The display-dependent GPU integration test (`circle-gpu-test`) is opt-in: config
   "Foundations and unresolved decisions" in docs/roadmap.md before filling a known gap casually.
 - Commit messages in this repo are short, imperative, unprefixed subject lines (`git log
   --oneline` for examples) — not Conventional Commits style.
+  Name types by their C++ identifiers, e.g. `list_view`.
 
 ## Repo hygiene
 
