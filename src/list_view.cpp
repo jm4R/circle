@@ -45,11 +45,9 @@ list_view_base::list_view_base()
         {
             return;
         }
+        current_index_assigned_ = true;
         refresh_current();
-        if (*current_index >= 0)
-        {
-            position_view_at_index(*current_index, contain);
-        }
+        position_view_at_index(*current_index, contain);
     });
 
     key_pressed.connect_own([this](key_event& ev) {
@@ -104,7 +102,7 @@ void list_view_base::decrement_current_index()
     }
     if (*current_index > 0)
     {
-        current_index.set_current_value(*current_index - 1);
+        current_index.set_current_value(std::min(*current_index, size) - 1);
     }
     else if (key_navigation_wraps)
     {
@@ -206,6 +204,16 @@ void list_view_base::shift_current_index(int first, int count_changed,
                                          bool inserted)
 {
     int index = *current_index;
+    if (inserted && *count == count_changed)
+    {
+        // The first rows of an empty model: the first one becomes current
+        // unless an index has been assigned.
+        if (index < 0 && !current_index_assigned_)
+        {
+            move_current_index(0);
+        }
+        return;
+    }
     if (index < 0)
     {
         return;
@@ -223,36 +231,50 @@ void list_view_base::shift_current_index(int first, int count_changed,
     }
     else if (first <= index)
     {
-        index = first;
+        index = std::min(first, *count - 1);
     }
+    if (index < 0)
+    {
+        current_index_assigned_ = false;
+    }
+    move_current_index(index);
+}
+
+void list_view_base::move_current_index(int index)
+{
     repairing_current_ = true;
     current_index.set_current_value(index);
     repairing_current_ = false;
 }
 
+bool list_view_base::has_current_row() const
+{
+    return *current_index >= 0 && *current_index < *count;
+}
+
+void list_view_base::select_first_row()
+{
+    const bool keep = !had_model_ && current_index_assigned_;
+    had_model_ = true;
+    if (!keep)
+    {
+        current_index_assigned_ = false;
+        move_current_index(*count > 0 ? 0 : -1);
+    }
+}
+
+void list_view_base::clamp_current_index()
+{
+    if (*current_index >= *count)
+    {
+        move_current_index(*count - 1);
+    }
+}
+
 void list_view_base::refresh_current()
 {
-    const int size = *count;
-    int repaired = *current_index;
-    if (size == 0)
-    {
-        repaired = -1;
-    }
-    else if (repaired < 0)
-    {
-        repaired = 0;
-    }
-    else if (repaired >= size)
-    {
-        repaired = size - 1;
-    }
-    if (repaired != *current_index)
-    {
-        repairing_current_ = true;
-        current_index.set_current_value(repaired);
-        repairing_current_ = false;
-    }
-    current_item.set(repaired >= 0 ? instance_at(repaired) : item_ptr{});
+    current_item.set(has_current_row() ? instance_at(*current_index)
+                                       : item_ptr{});
     place_highlight(true);
 }
 
@@ -266,10 +288,7 @@ void list_view_base::reset_position()
     {
         content_x.set_current_value(0);
     }
-    if (*current_index >= 0)
-    {
-        position_view_at_index(*current_index, contain);
-    }
+    position_view_at_index(*current_index, contain);
 }
 
 void list_view_base::install_highlight(ptr<item> highlight)
@@ -305,8 +324,8 @@ void list_view_base::place_highlight(bool animate)
     {
         return;
     }
-    highlight->visible = *current_index >= 0;
-    if (*current_index < 0 || !highlight_follows_current_item)
+    highlight->visible = has_current_row();
+    if (!has_current_row() || !highlight_follows_current_item)
     {
         return;
     }

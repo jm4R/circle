@@ -825,9 +825,14 @@ variable-height or sectioned view.
 Like Flickable, ListView does not clip: rows at the edges can reach outside it.
 Set `clip = true` when something next to the view would be covered.
 
-ListView keeps a `current_index` (0 once a model has rows; insertions and
-removals keep the same row current) and publishes `current_item` while that row
-is instantiated. A model reset or a new model scrolls back to the beginning and
+ListView keeps a `current_index` and publishes `current_item` while that row is
+instantiated. As in QML, assigning a model selects its first row, and insertions
+and removals keep the same row current. Assign -1 after `set_model()` for no
+current row: it stays that way until you assign another index or model, or the
+user presses an arrow key. An index without a row is kept too, with an empty
+`current_item`. `model->reset()` does not change the index, even when the model
+was empty before. An index assigned before the first `set_model()` is kept.
+A model reset or a new model scrolls back to the beginning and
 then brings the current row into view. Up/Down (Left/Right when horizontal) move the current row while
 the view has active focus; `key_navigation_wraps` wraps at the ends. Changing the
 current row scrolls it into view. `set_highlight<T>()` creates a view-owned

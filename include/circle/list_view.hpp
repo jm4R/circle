@@ -47,8 +47,9 @@ public: /*properties*/
     property<tracking_ptr<transition>> add_transition;
     property<tracking_ptr<transition>> displaced;
 
-    // Like QML, a non-empty model starts at index 0; insertions and removals
-    // keep the same row current where possible.
+    // Like QML, assigning a model selects its first row, and insertions and
+    // removals keep the same row current. An assigned -1, or an index without
+    // a row, stays as it is and has no current item.
     property<int> current_index{-1};
     // The current row's delegate while it is instantiated (visible); the view
     // recycles delegates, so an off-screen current row has none.
@@ -97,9 +98,13 @@ protected:
     virtual item_ptr instance_at(int index) const = 0;
     // Keeps the same row current across insertions and removals.
     void shift_current_index(int first, int count, bool inserted);
-    // Repairs the index for the current count, then republishes the current
-    // item and moves the highlight.
+    // Republishes the current item and moves the highlight.
     void refresh_current();
+    // A new model starts at its first row, except that the first model keeps
+    // an index assigned before it.
+    void select_first_row();
+    // Keeps the index within a model that changed in an unknown way.
+    void clamp_current_index();
     // Like QML after a model reset, returns to the beginning of the content
     // and then brings the current row into view.
     void reset_position();
@@ -114,10 +119,14 @@ protected:
 private:
     void install_highlight(ptr<item> highlight);
     void place_highlight(bool animate);
+    void move_current_index(int index);
+    bool has_current_row() const;
     rect cell_rectangle(int index) const;
 
     ptr<number_animation> highlight_motion_;
     bool repairing_current_{};
+    bool current_index_assigned_{};
+    bool had_model_{};
 };
 
 template <typename T>
@@ -128,6 +137,7 @@ public:
     {
         model_connections_.clear();
         model_ = std::move(model);
+        model_replaced_ = true;
         if (!model_)
         {
             request_reset();
@@ -419,6 +429,7 @@ private:
         if (updating_model_)
         {
             reset_pending_ = true;
+            nested_change_ = true;
             return;
         }
         struct update_guard
@@ -433,6 +444,15 @@ private:
             reset_pending_ = false;
             retire_items();
             set_count(model_ ? model_->size() : 0);
+            if (std::exchange(model_replaced_, false))
+            {
+                select_first_row();
+            }
+            else if (nested_change_)
+            {
+                clamp_current_index();
+            }
+            nested_change_ = false;
             refresh_current();
             reset_position();
             layout_delegates();
@@ -519,6 +539,8 @@ private:
     std::set<int> added_indices_;
     bool updating_model_{};
     bool reset_pending_{};
+    bool model_replaced_{};
+    bool nested_change_{};
 };
 
 } // namespace circle

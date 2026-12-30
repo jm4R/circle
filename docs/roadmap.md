@@ -101,6 +101,9 @@ See [external integration](external-framework-integration.md) for the full contr
   hard-coded or stored numbers.
 - `flickable` and `list_view` no longer clip by default. Set `clip = true` where
   content must stay inside; `scroll_area` still clips its content.
+- `list_view` no longer replaces a `current_index` of -1 or past the end, and
+  `model->reset()` keeps the index. A model filled with `reset()` instead of
+  insertions starts without a current row, so assign `current_index = 0`.
 - Popup, Dialog, Menu, Drawer and ToolTip are no longer items:
   - They stay with their parent, so `x` and `y` are relative to it. Use
     `open_at()` for scene coordinates.
