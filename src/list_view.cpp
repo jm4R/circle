@@ -275,8 +275,7 @@ void list_view_base::reset_position()
 void list_view_base::install_highlight(ptr<item> highlight)
 {
     clear_highlight();
-    highlight_owner_ = std::move(highlight);
-    auto tracked = item::tracking_from(highlight_owner_.get());
+    auto tracked = retain_item(std::move(highlight));
     insert(tracked, 0);
     highlight_item.set(tracked);
     place_highlight(false);
@@ -289,17 +288,19 @@ void list_view_base::clear_highlight()
         highlight_motion_->stop();
         highlight_motion_ = {};
     }
-    if (highlight_owner_)
+    if (auto previous = take_retained_item(*highlight_item))
     {
-        detach_child(item::tracking_from(highlight_owner_.get()));
+        detach_child(*highlight_item);
+        if (highlight_item->get() == previous.get())
+        {
+            highlight_item.set(item_ptr{});
+        }
     }
-    highlight_item.set(item_ptr{});
-    highlight_owner_ = {};
 }
 
 void list_view_base::place_highlight(bool animate)
 {
-    auto* highlight = highlight_owner_.get();
+    auto* highlight = highlight_item->get();
     if (!highlight)
     {
         return;

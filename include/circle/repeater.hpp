@@ -417,7 +417,13 @@ private:
     item_ptr target_{};
     tracking_ptr<list_model<T>> model_;
     std::shared_ptr<delegate_factory> factory_;
-    std::vector<std::shared_ptr<entry>> entries_;
+    // Rows must outlive tracking invalidation even if a derived constructor
+    // throws. Keep each delegate with its roles through nested model changes.
+    struct rows : attached_object
+    {
+        std::vector<std::shared_ptr<entry>> entries;
+    };
+    std::vector<std::shared_ptr<entry>>& entries_ = attached<rows>().entries;
     std::deque<change> pending_;
     std::size_t revision_{};
     std::size_t factory_depth_{};

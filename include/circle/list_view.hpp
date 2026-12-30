@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <utility>
 #include <vector>
 
 namespace circle {
@@ -115,7 +116,6 @@ private:
     void place_highlight(bool animate);
     rect cell_rectangle(int index) const;
 
-    ptr<item> highlight_owner_;
     ptr<number_animation> highlight_motion_;
     bool repairing_current_{};
 };
@@ -236,6 +236,10 @@ private:
                     return;
                 }
                 auto e = take_or_create(i);
+                if (!e)
+                {
+                    return;
+                }
                 if (reset_pending_)
                 {
                     retire(std::move(e));
@@ -311,7 +315,7 @@ protected:
         {
             return {};
         }
-        return item::tracking_from(found->second->instance.get());
+        return found->second->instance;
     }
 
     void reset_items() override
@@ -322,17 +326,29 @@ protected:
     void polish() override
     {
         list_view_base::polish();
-        retired_.clear();
+        auto retired = std::exchange(retired_, {});
+        for (const auto& child : retired)
+        {
+            take_retained_item(child).reset();
+        }
         cleanup_children();
     }
 
 private:
-    struct entry
+    // Delegate callbacks can still read their roles during destruction,
+    // after the view's active and recycled entries have gone away.
+    struct roles : attached_object
     {
         property<int> index{-1};
         property<T> data{};
-        ptr<item> instance;
-        bool initialized{false};
+    };
+
+    struct entry
+    {
+        explicit entry(roles& row) : row{row} {}
+
+        roles& row;
+        item_ptr instance;
         bool added{}, displaced{}, transition_finished{};
         unit destination{}, cross_size{};
         tracking_ptr<transition> active_transition;
@@ -345,23 +361,27 @@ private:
         {
             auto e = std::move(pool_.back());
             pool_.pop_back();
-            e->index = index;
+            e->row.index = index;
             if (!reset_pending_)
             {
-                e->data = model_->at(index);
+                e->row.data = model_->at(index);
             }
             return e;
         }
-        // Create new entry: delegate called once, bindings set up
-        auto e = std::make_unique<entry>();
-        // Like a QML delegate, a new instance starts from its row's data,
-        // so its initial state does not animate once it joins the scene.
-        e->index = index;
-        e->data = model_->at(index);
-        e->instance = factory_();
-        setup_(*e->instance, e->index, e->data);
-        e->initialized = true;
-        item::add(e->instance);
+        auto child = factory_();
+        if (reset_pending_)
+        {
+            return {};
+        }
+        // Initialize the roles before setup so the initial values do not
+        // animate.
+        auto& row = child->template attached<roles>();
+        row.index = index;
+        row.data = model_->at(index);
+        setup_(*child, row.index, row.data);
+        auto e = std::make_unique<entry>(row);
+        item::add(child);
+        e->instance = retain_item(std::move(child));
         return e;
     }
 
@@ -423,8 +443,8 @@ private:
     {
         value->instance->visible = false;
         reset_presentation(*value);
-        value->index = -1;
-        retired_.push_back(std::move(value));
+        value->row.index = -1;
+        retired_.push_back(std::move(value->instance));
     }
 
     void reset_presentation(entry& value)
@@ -452,7 +472,7 @@ private:
             const int destination =
                 index >= first ? index + (inserted ? count : -count) : index;
             value->displaced = destination != index;
-            value->index = destination;
+            value->row.index = destination;
             next[destination] = std::move(value);
         }
         active_ = std::move(next);
@@ -483,7 +503,7 @@ private:
             }
             if (idx >= first && idx <= last)
             {
-                e->data = model_->at(idx);
+                e->row.data = model_->at(idx);
             }
         }
     }
@@ -494,7 +514,7 @@ private:
 
     std::vector<std::unique_ptr<entry>> pool_;
     std::map<int, std::unique_ptr<entry>> active_;
-    std::vector<std::unique_ptr<entry>> retired_;
+    std::vector<item_ptr> retired_;
     std::vector<scoped_connection> model_connections_;
     std::set<int> added_indices_;
     bool updating_model_{};

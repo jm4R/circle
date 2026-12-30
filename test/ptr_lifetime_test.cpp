@@ -12,13 +12,16 @@
 #include <circle/controls/tab_bar.hpp>
 #include <circle/controls/tool_bar.hpp>
 #include <circle/item.hpp>
+#include <circle/list_view.hpp>
 #include <circle/loader.hpp>
 #include <circle/pointer_handler.hpp>
 #include <circle/reactive/bind.hpp>
 #include <circle/rectangle.hpp>
+#include <circle/repeater.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <concepts>
+#include <functional>
 #include <stdexcept>
 #include <utility>
 
@@ -446,4 +449,225 @@ TEMPLATE_TEST_CASE("Reparenting a control part preserves its original owner",
             CHECK_FALSE(part);
         }
     }
+}
+
+namespace {
+struct delegate_teardown
+{
+    int destroyed{};
+    int changes{};
+    bool saw_owner{};
+    int index{-1};
+    int data{-1};
+};
+
+struct observed_delegate : item
+{
+    property<int>* index{};
+    property<int>* data{};
+    delegate_teardown* state{};
+
+    ~observed_delegate() override
+    {
+        if (state)
+        {
+            state->index = **index;
+            state->data = **data;
+        }
+    }
+};
+
+template <typename View>
+void observe_delegate(View& view, delegate_teardown& state)
+{
+    view.template set_delegate<observed_delegate>(
+        [self = item::tracking_from(&view), &state](observed_delegate& child,
+                                                    property<int>& index,
+                                                    property<int>& data) {
+            child.index = &index;
+            child.data = &data;
+            child.state = &state;
+            item::tracking_from(&child).before_destroyed().connect(
+                [self, &state] {
+                    ++state.destroyed;
+                    state.saw_owner |= bool(self);
+                });
+        });
+}
+} // namespace
+
+TEST_CASE(
+    "ListView invalidates its handle before releasing delegates and highlight",
+    "[ptr-lifetime][list-view]")
+{
+    struct panel : list_view<int>
+    {
+        panel(trackable<vector_model<int>>& rows, delegate_teardown& state,
+              bool fail)
+        {
+            width = height = 100;
+            observe_delegate(*this, state);
+            set_model(rows);
+            auto highlight = set_highlight<item>();
+            highlight.before_destroyed().connect(
+                [self = tracking_from(this), &state] {
+                    ++state.destroyed;
+                    state.saw_owner |= bool(self);
+                });
+            children_changed.connect([&state] { ++state.changes; });
+            if (fail)
+            {
+                throw std::runtime_error{"failed"};
+            }
+        }
+    };
+    trackable<vector_model<int>> rows{{42}};
+    delegate_teardown state;
+    SECTION("failed construction")
+    {
+        REQUIRE_THROWS_AS((trackable<panel>{rows, state, true}),
+                          std::runtime_error);
+    }
+    SECTION("normal destruction")
+    {
+        trackable<panel> view{rows, state, false};
+    }
+    CHECK(state.destroyed == 2);
+    CHECK_FALSE(state.saw_owner);
+    CHECK(state.changes == 0);
+    CHECK(state.index == 0);
+    CHECK(state.data == 42);
+}
+
+TEST_CASE("Repeater invalidates its handle before removing delegates from a "
+          "live target",
+          "[ptr-lifetime][repeater]")
+{
+    struct panel : repeater<int>
+    {
+        panel(item_ptr target, trackable<vector_model<int>>& rows,
+              delegate_teardown& state, bool fail)
+        {
+            set_target(target);
+            observe_delegate(*this, state);
+            set_model(rows);
+            target->children_changed.connect([&state] { ++state.changes; });
+            if (fail)
+            {
+                throw std::runtime_error{"failed"};
+            }
+        }
+    };
+    delegate_teardown state;
+    auto target = make_ptr<item>();
+    trackable<vector_model<int>> rows{{42}};
+    SECTION("failed construction")
+    {
+        REQUIRE_THROWS_AS((trackable<panel>{target, rows, state, true}),
+                          std::runtime_error);
+    }
+    SECTION("normal destruction")
+    {
+        trackable<panel> view{target, rows, state, false};
+    }
+    CHECK(state.destroyed == 1);
+    CHECK_FALSE(state.saw_owner);
+    CHECK(state.changes == 1);
+    CHECK(state.index == 0);
+    CHECK(state.data == 42);
+    target->polish_tree();
+    CHECK(target->children().empty());
+}
+
+TEST_CASE("A retired ListView delegate keeps its roles until destruction",
+          "[ptr-lifetime][list-view]")
+{
+    trackable<vector_model<int>> rows{{42}};
+    delegate_teardown state;
+    auto view = make_ptr<list_view<int>>();
+    view->width = view->height = 100;
+    observe_delegate(*view, state);
+    view->set_model(rows);
+    item_ptr child = *view->current_item;
+    REQUIRE(child);
+    view->set_model(nullptr);
+    REQUIRE(child);
+    REQUIRE(state.destroyed == 0);
+    SECTION("polish releases the delegate while the view is alive")
+    {
+        view->polish_tree();
+        CHECK(state.saw_owner);
+    }
+    SECTION("the view is destroyed before polish")
+    {
+        view.reset();
+        CHECK_FALSE(state.saw_owner);
+    }
+    CHECK_FALSE(child);
+    CHECK(state.destroyed == 1);
+    CHECK(state.index == -1);
+    CHECK(state.data == 42);
+}
+
+TEST_CASE("A ListView delegate can reset the model from its destructor",
+          "[ptr-lifetime][list-view]")
+{
+    struct resetting_delegate : item
+    {
+        std::function<void()> on_destroyed;
+
+        ~resetting_delegate() override
+        {
+            if (on_destroyed)
+            {
+                on_destroyed();
+            }
+        }
+    };
+
+    trackable<vector_model<int>> rows{{1, 2, 3}};
+    int resets = 0;
+    auto view = make_ptr<list_view<int>>();
+    view->width = view->height = 100;
+    view->set_delegate<resetting_delegate>(
+        [&](resetting_delegate& child, property<int>&, property<int>&) {
+            child.on_destroyed = [&] {
+                if (resets < 2)
+                {
+                    ++resets;
+                    rows->clear();
+                    rows->append(5);
+                    rows->append(6);
+                }
+            };
+        });
+    view->set_model(rows);
+    rows->clear();
+    for (int frame = 0; frame < 4; ++frame)
+    {
+        view->polish_tree();
+    }
+    CHECK(resets == 2);
+    CHECK(*view->count == 2);
+    CHECK(*view->current_item);
+    view.reset();
+}
+
+TEST_CASE("A ListView highlight can be replaced while the old one is destroyed",
+          "[ptr-lifetime][list-view]")
+{
+    auto view = make_ptr<list_view<int>>();
+    const item_ptr first = view->set_highlight<item>();
+    int notifications = 0;
+    first.before_destroyed().connect([&] {
+        ++notifications;
+        view->set_highlight<item>();
+    });
+    const item_ptr second = view->set_highlight<item>();
+    CHECK(notifications == 1);
+    CHECK_FALSE(first);
+    REQUIRE(second);
+    CHECK(*view->highlight_item == second);
+    view->clear_highlight();
+    CHECK_FALSE(second);
 }

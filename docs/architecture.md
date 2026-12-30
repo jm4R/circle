@@ -441,7 +441,12 @@ applied. Removing a pending row never constructs its obsolete delegate. Reset
 supersedes older work.
 Active slots and the delegate callable remain alive while setup runs, even if setup
 replaces the model/delegate or destroys the repeater. Model subscriptions are
-scoped and replaced on set_model. A target is required. It uses
+scoped and replaced on set_model. Repeater keeps its row collection in attached
+storage on the repeater. This lets each shared row own its delegate and roles
+together until the last active operation releases it. If construction fails,
+the item base invalidates the repeater handle before releasing the collection.
+The live visual target still receives a removal notification for each delegate.
+A target is required. It uses
 insert_after(nearest earlier instantiated delegate or repeater) to preserve
 sibling/model order even when a later row is constructed first, without calculating
 list indices or flushing the target's pending state.
@@ -453,6 +458,13 @@ add_transition name intentionally leaves inherited item::`add<T>()` available,
 including DECLARE/CHILD construction. Geometry changes retarget active
 transitions from currently displayed delegate positions. Do not retain a visual
 delegate as permanent model-row identity across recycling.
+
+ListView keeps the delegate and highlight owners in the item base through
+`retain_item()`. Each delegate stores its own index and data properties in
+attached storage. They remain available to its destructor even when the view's
+entry has already gone away. Retiring a delegate sets its index to -1. Polish
+releases the retired batch through `take_retained_item()`. If the view dies
+first, the item base releases the batch after invalidating the view handle.
 
 Current-row, highlight, keyboard and positioning logic lives in non-template
 list_view_base; list_view<T> only reports instantiated delegates

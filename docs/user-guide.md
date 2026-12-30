@@ -813,6 +813,11 @@ ListView clears `current_item`, sets `current_index` to -1 and retires
 the old delegates until the next polish. A delegate callback already
 in progress can finish before ListView applies the reset.
 
+The `index` and data properties passed to delegate setup remain readable in
+the delegate's destructor. A retired ListView delegate has index -1 and keeps
+its last data value. Avoid saving references to these properties beyond the
+delegate's lifetime.
+
 #### ListView
 
 ListView recycles fixed-cell delegates in either orientation. It is not a
