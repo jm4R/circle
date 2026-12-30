@@ -183,6 +183,14 @@ TEST_CASE("Each window keeps its own swap interval", "[gpu]")
         REQUIRE(SDL_GL_GetSwapInterval(&interval));
         return interval;
     };
+    const int initial = interval_of(first);
+    // Software drivers may not support swap intervals.
+    if (!SDL_GL_SetSwapInterval(1) || interval_of(first) != 1)
+    {
+        WARN("Skipped: the driver does not support swap intervals");
+        return;
+    }
+    REQUIRE(SDL_GL_SetSwapInterval(initial));
     gfx::set_vsync(first.ctx, true);
     for (int frame = 0; frame < 3; ++frame)
     {
