@@ -92,7 +92,6 @@ protected:
     void on_event(event& ev) override;
     void cancel_pointer_state() override;
     void on_theme_changed() override;
-    void on_effective_enabled_changed() override;
 
     // The Basic style's IconLabel content: the icon, fitted within
     // icon.width x icon.height, and the label text arranged by display and

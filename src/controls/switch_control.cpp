@@ -54,7 +54,7 @@ void switch_control::update_implicit_size()
 void switch_control::draw(gfx::context ctx)
 {
     const auto palette = resolved_theme();
-    const bool active = effectively_enabled();
+    const bool active = *enabled;
     const float track_h = std::min<float>(*height, palette.indicator_size);
     const float track_w = track_h * 1.75f;
     const float y = (*height - track_h) * 0.5f;

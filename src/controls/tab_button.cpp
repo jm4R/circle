@@ -40,14 +40,13 @@ void tab_button::update_implicit_size()
 color tab_button::default_icon_color() const
 {
     const auto palette = resolved_theme();
-    return effectively_enabled() ? palette.foreground
-                                 : palette.foreground_disabled;
+    return *enabled ? palette.foreground : palette.foreground_disabled;
 }
 
 void tab_button::draw(gfx::context ctx)
 {
     const auto palette = resolved_theme();
-    const bool active = effectively_enabled();
+    const bool active = *enabled;
     if (pressed)
     {
         detail::fill_rounded_rect(ctx, 1, 1, *width - 2, *height - 2,

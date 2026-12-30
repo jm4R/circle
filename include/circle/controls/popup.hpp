@@ -179,7 +179,6 @@ protected:
                                    std::function<void()> finished);
 
     circle::theme resolved_theme() const;
-    bool effectively_enabled() const;
     void redraw();
     void redraw_backdrop();
     void reposition();

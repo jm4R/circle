@@ -34,8 +34,8 @@ protected:
         }
 
         const auto palette = resolved_theme();
-        const auto ink = effectively_enabled() ? palette.foreground
-                                               : palette.foreground_disabled;
+        const auto ink =
+            *enabled ? palette.foreground : palette.foreground_disabled;
         const float center_x = static_cast<float>(*width) * 0.5f;
         const float center_y = static_cast<float>(*height) * 0.5f;
         const float extent =
@@ -153,11 +153,10 @@ spin_box_control::spin_box_control()
         }));
     editable.value_changed().connect([this] { refresh_children(); });
     wrap.value_changed().connect([this] { refresh_children(); });
-    enabled.value_changed().connect([this] { refresh_children(); });
     width.value_changed().connect([this] { relayout(); });
     height.value_changed().connect([this] { relayout(); });
     key_pressed.connect_own([this](key_event& ev) {
-        if (!effectively_enabled())
+        if (!*enabled)
         {
             return;
         }
@@ -222,11 +221,9 @@ void spin_box_control::decrease()
 void spin_box_control::update_step_controls(bool can_decrease,
                                             bool can_increase)
 {
-    const bool active = *enabled;
-    editor_->enabled = active;
     editor_->read_only = !*editable;
-    increase_button_->enabled = active && (*wrap || can_increase);
-    decrease_button_->enabled = active && (*wrap || can_decrease);
+    increase_button_->enabled = *wrap || can_increase;
+    decrease_button_->enabled = *wrap || can_decrease;
 }
 
 void spin_box_control::relayout()
@@ -255,8 +252,7 @@ void spin_box_control::relayout()
 void spin_box_control::on_event(event& ev)
 {
     control::on_event(ev);
-    if (!effectively_enabled() || ev.type != event_type::wheel ||
-        !wheel_enabled)
+    if (!*enabled || ev.type != event_type::wheel || !wheel_enabled)
     {
         return;
     }

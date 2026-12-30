@@ -100,7 +100,7 @@ void check_box::update_implicit_size()
 void check_box::draw(gfx::context ctx)
 {
     const auto palette = resolved_theme();
-    const bool active = effectively_enabled();
+    const bool active = *enabled;
     const float size = std::min<float>(*height, palette.indicator_size);
     const float y = (*height - size) * 0.5f;
     const bool partial = check_state == circle::check_state::partially_checked;

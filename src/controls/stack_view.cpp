@@ -288,7 +288,7 @@ void stack_view::update_implicit_size()
 
 bool stack_view::is_mouse_target() const
 {
-    return busy && effectively_enabled();
+    return busy && *enabled;
 }
 
 void stack_view::on_event(event& ev)

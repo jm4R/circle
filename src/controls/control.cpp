@@ -24,21 +24,9 @@ control::control()
     update_implicit_size();
 }
 
-bool control::effectively_enabled() const
-{
-    for (const item* current = this; current; current = current->parent().get())
-    {
-        if (!current->enabled)
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
 bool control::is_mouse_target() const
 {
-    return effectively_enabled();
+    return *enabled;
 }
 
 circle::theme control::resolved_theme() const
@@ -63,7 +51,7 @@ void control::on_theme_changed()
 
 void control::on_hover(bool inside)
 {
-    set_hovered(inside && effectively_enabled());
+    set_hovered(inside && *enabled);
 }
 
 void control::cancel_pointer_state()
@@ -79,7 +67,7 @@ void control::on_event(event& ev)
         return;
     }
 
-    if (!effectively_enabled())
+    if (!*enabled)
     {
         set_hovered(false);
         pressed_ = false;

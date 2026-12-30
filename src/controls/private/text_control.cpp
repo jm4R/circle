@@ -43,6 +43,13 @@ text_control<Editor>::text_control(unit implicit_background_width,
         };
     }
     this->active_focus.value_changed() += [this] { this->redraw(); };
+    this->enabled.value_changed() += [this](bool value) {
+        if (!value)
+        {
+            cancel_pointer_state();
+        }
+        apply_theme();
+    };
     hover_enabled.value_changed() += [this](bool enabled_hover) {
         this->redraw();
         if (!enabled_hover)
@@ -65,20 +72,7 @@ void text_control<Editor>::describe_accessibility(
 template <typename Editor>
 bool text_control<Editor>::is_mouse_target() const
 {
-    return effectively_enabled();
-}
-
-template <typename Editor>
-bool text_control<Editor>::effectively_enabled() const
-{
-    for (const item* current = this; current; current = current->parent().get())
-    {
-        if (!current->enabled)
-        {
-            return false;
-        }
-    }
-    return true;
+    return *this->enabled;
 }
 
 template <typename Editor>
@@ -125,7 +119,7 @@ template <typename Editor>
 void text_control<Editor>::apply_theme()
 {
     const auto palette = resolved_theme();
-    const bool active = effectively_enabled();
+    const bool active = *this->enabled;
     const unit vertical = vertical_padding_ ? palette.item_spacing : 0;
     themed_color_.apply(active ? palette.foreground
                                : palette.foreground_disabled);
@@ -148,25 +142,15 @@ void text_control<Editor>::on_theme_changed()
 }
 
 template <typename Editor>
-void text_control<Editor>::on_effective_enabled_changed()
-{
-    if (!effectively_enabled())
-    {
-        cancel_pointer_state();
-    }
-    apply_theme();
-}
-
-template <typename Editor>
 bool text_control<Editor>::is_hover_target() const
 {
-    return hover_enabled && effectively_enabled();
+    return hover_enabled && *this->enabled;
 }
 
 template <typename Editor>
 void text_control<Editor>::on_hover(bool inside)
 {
-    hovered.set(inside && hover_enabled && effectively_enabled());
+    hovered.set(inside && hover_enabled && *this->enabled);
 }
 
 template <typename Editor>
@@ -184,7 +168,7 @@ void text_control<Editor>::on_event(event& ev)
 {
     if (ev.type == event_type::pointer)
     {
-        if (!effectively_enabled())
+        if (!*this->enabled)
         {
             cancel_pointer_state();
             return;
@@ -352,7 +336,7 @@ template <typename Editor>
 void text_control<Editor>::draw(gfx::context ctx)
 {
     const auto palette = resolved_theme();
-    const bool active = effectively_enabled();
+    const bool active = *this->enabled;
     const bool editing = this->active_focus && active;
     const auto area = background_rectangle();
     fill_rounded_rect(ctx, area.x, area.y, area.width, area.height,

@@ -68,10 +68,11 @@ abstract_button::abstract_button()
         {
             cancel_pointer_state();
         }
+        update_icon_color();
         redraw();
     };
     key_pressed.connect_own([this](key_event& ev) {
-        if (!active_focus || !effectively_enabled() || ev.auto_repeat)
+        if (!active_focus || !*enabled || ev.auto_repeat)
         {
             return;
         }
@@ -111,12 +112,6 @@ abstract_button::~abstract_button() = default;
 void abstract_button::on_theme_changed()
 {
     control::on_theme_changed();
-    update_icon_color();
-}
-
-void abstract_button::on_effective_enabled_changed()
-{
-    control::on_effective_enabled_changed();
     update_icon_color();
 }
 
@@ -253,7 +248,7 @@ void abstract_button::start_hold_timer()
         hold_timer_->interval =
             static_cast<unsigned>(std::max(1, *auto_repeat_delay));
         hold_timer_->triggered += [this, repeating = false]() mutable {
-            if (!pressed || !effectively_enabled())
+            if (!pressed || !*enabled)
             {
                 return;
             }
@@ -278,7 +273,7 @@ void abstract_button::start_hold_timer()
     }
     hold_timer_->interval = 800;
     hold_timer_->triggered += [this] {
-        if (pressed && effectively_enabled())
+        if (pressed && *enabled)
         {
             held_ = true;
             press_and_hold();
@@ -356,7 +351,7 @@ void abstract_button::on_event(event& ev)
     {
         pointer_down_ = false;
         stop_hold_timer();
-        if (hovered && effectively_enabled())
+        if (hovered && *enabled)
         {
             auto self = item::tracking_from(this);
             released();
@@ -449,7 +444,7 @@ void abstract_button::uncheck_auto_exclusive_siblings()
 
 void abstract_button::activate()
 {
-    if (!effectively_enabled())
+    if (!*enabled)
     {
         return;
     }

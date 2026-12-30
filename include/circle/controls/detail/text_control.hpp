@@ -43,7 +43,6 @@ protected:
     void draw(gfx::context ctx) override;
     void on_event(event& ev) override;
     void on_theme_changed() override;
-    void on_effective_enabled_changed() override;
     bool is_hover_target() const override;
     void on_hover(bool inside) override;
     void cancel_pointer_state() override;
@@ -54,7 +53,6 @@ protected:
     virtual rect background_rectangle() const;
 
     circle::theme resolved_theme() const;
-    bool effectively_enabled() const;
 
 private:
     void apply_theme();

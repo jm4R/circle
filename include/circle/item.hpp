@@ -128,6 +128,8 @@ public: /*properties*/
     property<transform_origin_t> transform_origin{center};
     property<unit> z{0};
     property<bool> visible{true};
+    // Reads false while an ancestor is disabled. The value assigned meanwhile
+    // applies once they are enabled again.
     property<bool> enabled{true};
     property<bool> clip{false};
     // Requested focus inside the enclosing focus scope; active_focus reports
@@ -331,10 +333,6 @@ protected:
     // Propagated after entering a scene and when its theme changes.
     virtual void on_theme_changed() {}
 
-    // Called when this item's or an ancestor's enabled changes, so items that
-    // style themselves by effective enabled state can update.
-    virtual void on_effective_enabled_changed() {}
-
     // Scene-space cursor rectangle for the host IME while this item edits
     // text with focus.
     virtual std::optional<rect> input_method_area() const { return {}; }
@@ -490,7 +488,16 @@ private:
                             std::optional<detail::child_span> next);
     void publish_children_rect();
     void notify_theme_changed();
-    void notify_effective_enabled_changed();
+    void pass_enabled_to_children();
+    void resume_active_focus();
+    void inherit_enabled(bool parent_enabled);
+    // Exists only while an ancestor is disabled.
+    struct inherited_disabled
+    {
+        bool assigned;
+        interceptor_handle<bool> writes;
+    };
+    std::unique_ptr<inherited_disabled> inherited_disabled_;
     void on_focus_requested(bool requested);
     item* enclosing_focus_scope();
     item* deepest_scoped_focus();

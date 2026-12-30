@@ -307,7 +307,14 @@ item::item() : anchors{tracking_from(this)}, layer{*this}
     };
     visible.value_changed() += reset_when_unavailable;
     enabled.value_changed() += reset_when_unavailable;
-    enabled.value_changed() += [this] { notify_effective_enabled_changed(); };
+    enabled.value_changed() += [this](bool value) {
+        auto self = tracking_from(this);
+        pass_enabled_to_children();
+        if (self && value)
+        {
+            resume_active_focus();
+        }
+    };
     z.value_changed().connect([this] {
         if (parent_)
         {
@@ -331,16 +338,28 @@ item::~item()
         parent_->forget_child_bounds(*this);
         parent_->children_dirty_ = true;
     }
+    std::vector<item_ptr> disabled_orphans;
     for (auto& child : children_)
     {
         if (child && !child->parent_)
         {
             child->parent_connections_.reset();
+            if (child->inherited_disabled_)
+            {
+                disabled_orphans.push_back(child);
+            }
         }
     }
     children_.clear();
     paint_order_dirty_ = true;
     owning_items_.clear();
+    for (auto& orphan : disabled_orphans)
+    {
+        if (orphan && !orphan->parent())
+        {
+            orphan->inherit_enabled(true);
+        }
+    }
 }
 
 void item::add(item_ptr child)
@@ -411,6 +430,11 @@ void item::insert(item_ptr child, std::size_t index)
         old->children_changed();
     }
     child->parent_ = tracking_from(this);
+    child->inherit_enabled(*enabled);
+    if (!child || child->parent() != this)
+    {
+        return;
+    }
     child->notify_theme_changed();
     child->adopt_requested_focus();
     auto* child_ptr = child.get();
@@ -1020,6 +1044,10 @@ bool item::detach_child(item_ptr child)
     children_changed.emit();
     if (child && !child->parent())
     {
+        child->inherit_enabled(true);
+    }
+    if (child && !child->parent())
+    {
         child->anchors.recalculate_horizontal();
     }
     if (child && !child->parent())
@@ -1145,18 +1173,84 @@ void item::publish_children_rect()
                            vertical_bounds_.length()});
 }
 
-void item::notify_effective_enabled_changed()
+void item::pass_enabled_to_children()
 {
-    on_effective_enabled_changed();
-    cleanup_children();
-    for (auto& child : children_)
+    auto self = tracking_from(this);
+    const bool value = *enabled;
+    const auto snapshot = children_;
+    for (const auto& child : snapshot)
     {
-        // A child disabled on its own keeps its effective state.
-        if (child && child->enabled)
+        // A handler can change this item or the tree.
+        if (!self || *enabled != value)
         {
-            child->notify_effective_enabled_changed();
+            return;
+        }
+        if (child && child->parent() == self)
+        {
+            child->inherit_enabled(value);
         }
     }
+}
+
+// As in Qt Quick, an item enabled again gets back the active focus it still
+// requests, unless its scope has given it to another item.
+void item::resume_active_focus()
+{
+    auto* owner = scene();
+    auto* scope = enclosing_focus_scope();
+    if (!focus || !enabled || !owner || !scope ||
+        scope->scoped_focus_.get() != this ||
+        !scope->focus_scope_receives_input())
+    {
+        return;
+    }
+    for (const auto* current = this; current; current = current->parent().get())
+    {
+        if (!current->visible)
+        {
+            return;
+        }
+    }
+    owner->set_active_focus(deepest_scoped_focus(),
+                            circle::focus_reason::other);
+}
+
+void item::inherit_enabled(bool parent_enabled)
+{
+    if (parent_enabled == !inherited_disabled_)
+    {
+        return;
+    }
+    if (parent_enabled)
+    {
+        const auto state = std::move(inherited_disabled_);
+        state->writes.reset();
+        enabled.set_current_value(state->assigned);
+        return;
+    }
+    auto state = std::make_unique<inherited_disabled>();
+    state->assigned = *enabled;
+    try
+    {
+        state->writes =
+            enabled.intercept([this](change_request<bool>& request) {
+                if (inherited_disabled_)
+                {
+                    inherited_disabled_->assigned = request.value();
+                    request.defer();
+                }
+            });
+    }
+    catch (const std::logic_error&)
+    {
+        report_diagnostic({diagnostic_category::other,
+                           "An intercepted item::enabled cannot "
+                           "follow a disabled ancestor."});
+        return;
+    }
+    inherited_disabled_ = std::move(state);
+    const auto writes = inherited_disabled_->writes;
+    writes.publish(false);
 }
 
 void item::notify_theme_changed()

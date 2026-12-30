@@ -270,7 +270,8 @@ input; giving a scope active focus forwards it to the deepest recorded request.
 `force_active_focus()` requests focus in the item and every enclosing scope.
 Clearing the active request, hiding/disabling an ancestor, or detaching or
 destroying the subtree moves active focus to the nearest active enclosing focus
-scope (or clears it) while preserving requested `focus` flags.
+scope (or clears it) while preserving requested `focus` flags. Enabling an item
+again resumes a request its scope still records; showing it does not.
 
 Inserting a subtree applies Qt's adoption rule: its top-level request (the item
 itself, or the request recorded by its former top item) becomes the new scope's
@@ -696,6 +697,10 @@ hover_enabled for this path. An item grab restricts hover to the grabber's branc
 Previously hovered descendants keep their state without new motion delivery until
 the parent's grab ends; siblings cannot acquire hover. The grabber remains tracked when hover is disabled, so release can clear its
 state. MouseArea.enabled rejects new presses but preserves an accepted sequence.
+`item::enabled` holds the effective value. Only below a disabled ancestor does an
+item keep an `inherited_disabled` state with the assigned value and an interceptor
+that redirects writes to it. Children change before outside handlers of the
+ancestor run, so code needs no walk over the ancestors.
 Item visibility/enabled changes reset input and focus for the unavailable subtree;
 cancellation callbacks may reset the scene's route list, so route references are
 not reused across a changed pointer generation. Handler grabs are registered in
@@ -769,7 +774,7 @@ outgoing native drag sessions are a separate missing platform mechanism.
 
 The semantic tree is computed on demand from the item tree; nothing is cached
 per item. `describe()` combines the virtual `item::describe_accessibility()`
-(controls extend their base) with the derived disabled state and the optional
+(controls extend their base) with the disabled state and the optional
 attached `accessible` overrides, looked up with `find_attached()` so querying
 never creates attached objects. Bounds are axis-aligned boxes of the four
 mapped corners, so rotation and scrolling are reflected.

@@ -99,6 +99,11 @@ See [external integration](external-framework-integration.md) for the full contr
 - The `align_*` values of Text, Image and the text editors now equal the layout
   `alignment_flag` values. Code that uses the names only needs a rebuild; replace
   hard-coded or stored numbers.
+- `item::enabled` reads false below a disabled ancestor. Keep the value elsewhere
+  if you need the one assigned to the item. Dimming both a group and its child by
+  `enabled` now applies twice. Custom controls use `enabled` instead of
+  `effectively_enabled()` and `enabled.value_changed()` instead of
+  `on_effective_enabled_changed()`.
 - `flickable` and `list_view` no longer clip by default. Set `clip = true` where
   content must stay inside; `scroll_area` still clips its content.
 - `list_view` no longer replaces a `current_index` of -1 or past the end, and

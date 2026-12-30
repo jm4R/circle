@@ -36,7 +36,7 @@ pointer_handler::~pointer_handler()
 
 bool pointer_handler::effectively_enabled() const
 {
-    if (!enabled || !parent_)
+    if (!enabled || !parent_ || !parent_->enabled)
     {
         return false;
     }
@@ -44,7 +44,7 @@ bool pointer_handler::effectively_enabled() const
     for (const item* current = parent_.get(); current;
          current = current->parent().get())
     {
-        if (!current->enabled || !current->visible)
+        if (!current->visible)
         {
             return false;
         }

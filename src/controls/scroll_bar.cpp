@@ -102,7 +102,7 @@ void scroll_bar::on_event(event& ev)
 
     const bool touch = ev.pointer.device == pointer_device_type::touch;
     const auto can_interact = [this] {
-        return effectively_enabled() && interactive && policy != always_off;
+        return *enabled && interactive && policy != always_off;
     };
     const auto local_position = [this, &ev] {
         const auto [x, y] =

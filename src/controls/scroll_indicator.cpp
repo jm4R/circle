@@ -214,8 +214,8 @@ void scroll_indicator::draw(gfx::context ctx)
     }
 
     const auto palette = resolved_theme();
-    color ink = effectively_enabled() ? palette.foreground_muted
-                                      : palette.foreground_disabled;
+    color ink =
+        *enabled ? palette.foreground_muted : palette.foreground_disabled;
     ink.a = *active ? 0xe0 : 0x80;
 
     const float offset = *visual_position;

@@ -38,7 +38,7 @@ slider::slider()
         redraw();
     };
     key_pressed.connect_own([this](key_event& ev) {
-        if (!active_focus || !effectively_enabled())
+        if (!active_focus || !*enabled)
         {
             return;
         }
@@ -170,7 +170,7 @@ void slider::adjust(int steps)
 void slider::on_event(event& ev)
 {
     control::on_event(ev);
-    if (ev.type == event_type::wheel && wheel_enabled && effectively_enabled())
+    if (ev.type == event_type::wheel && wheel_enabled && *enabled)
     {
         // Like QQuickSlider, use the dominant axis of a diagonal gesture.
         const auto [x, y] = ev.wheel.angle_delta;
@@ -185,7 +185,7 @@ void slider::on_event(event& ev)
         ev.wheel.accepted = true;
         return;
     }
-    if (ev.type != event_type::pointer || !effectively_enabled())
+    if (ev.type != event_type::pointer || !*enabled)
     {
         return;
     }
@@ -276,7 +276,7 @@ void slider::draw(gfx::context ctx)
     const float thumb = palette.slider_thumb_size;
     const float track = palette.slider_track_thickness;
     const float ratio = *position;
-    const bool active = effectively_enabled();
+    const bool active = *enabled;
     const color accent = active ? palette.accent : palette.foreground_disabled;
 
     if (orientation == horizontal)

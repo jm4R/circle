@@ -346,6 +346,15 @@ the final result without rendering.
 
 Scale, rotation and opacity are presentation-only: they do not resize layout
 cells. Opacity zero does not disable input; invisible items do not receive it.
+
+`enabled` includes the ancestors: disabling a group makes `enabled` false in its
+whole subtree, with notifications, so a binding in a child reacts to it.
+A value you assign to a child meanwhile, directly or through a binding, takes
+effect when the group is enabled again. A popup does not follow its parent. An
+item whose `enabled` you intercept yourself keeps its own value, which is
+reported through the diagnostics handler. `visible` has no such rule: it reads
+the item's own value even inside a hidden parent.
+
 `map_to_scene()` and `map_to_local()` account for ancestor transforms and
 scroll offsets. `map_to_window()` is an alias for scene mapping.
 
@@ -1005,7 +1014,8 @@ focus; it requests focus in every enclosing scope. Popups are focus scopes:
 opening one whose `focus` is true moves active focus into it, and closing restores
 the item that had active focus before it opened. Hiding or disabling an item or
 an ancestor, or removing it from the scene, drops active focus while keeping
-the `focus` request. `scene::active_focus_item()` returns the receiving item.
+the `focus` request. Enabling it again returns active focus, unless another item
+has taken it. `scene::active_focus_item()` returns the receiving item.
 
 Tab and Shift+Tab (also with Ctrl) move active focus when no item in the focus
 chain accepts the key. Candidates are visible, enabled items with

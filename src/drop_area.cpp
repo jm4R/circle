@@ -77,15 +77,7 @@ void drop_area::track(const drag_event& event)
 
 bool drop_area::handle_drag_enter(drag_event& event)
 {
-    for (const item* ancestor = this; ancestor;
-         ancestor = ancestor->parent().get())
-    {
-        if (!ancestor->enabled)
-        {
-            return false;
-        }
-    }
-    if (!accepts_keys(event.keys))
+    if (!enabled || !accepts_keys(event.keys))
     {
         return false;
     }

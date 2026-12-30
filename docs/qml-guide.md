@@ -187,7 +187,7 @@ strings remain English until a library localization mechanism exists.
 
 | QML type | Circle equivalent | Status and important gap |
 |---|---|---|
-| Item | `item` | **partial**: core tree, geometry, anchors, requested `focus`/read-only `active_focus`, `active_focus_on_tab`, `next_item_in_focus_chain()`, transforms and layer exist; many attached and read-only Qt properties do not. |
+| Item | `item` | **partial**: core tree, geometry, anchors, requested `focus`/read-only `active_focus`, `active_focus_on_tab`, `next_item_in_focus_chain()`, transforms and layer exist. `enabled` includes the ancestors as in Qt, while `visible` reads the own value only; many attached and read-only Qt properties do not. |
 | FocusScope | `focus_scope` | **complete** for scoped requests, active-focus forwarding, adoption and restoration. Unlike Qt Quick Controls, a plain `control` is not itself a focus scope; Popup is. |
 | Rectangle | `rectangle` | **ready** for the used visual primitive subset. |
 | Image | `image` | **partial**: all seven fill modes, alignment, smooth sampling, read-only painted sizes, `asynchronous`, `cache`, `status` and `progress` exist; network URLs, `sourceSize`, mipmap and `autoTransform` do not. |

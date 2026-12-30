@@ -58,7 +58,7 @@ void radio_button::update_implicit_size()
 void radio_button::draw(gfx::context ctx)
 {
     const auto palette = resolved_theme();
-    const bool active = effectively_enabled();
+    const bool active = *enabled;
     const float size = std::min<float>(*height, palette.indicator_size);
     const float y = (*height - size) * 0.5f;
     const color fill = pressed   ? palette.surface_pressed

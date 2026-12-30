@@ -1056,11 +1056,6 @@ circle::theme popup::resolved_theme() const
     return light_theme();
 }
 
-bool popup::effectively_enabled() const
-{
-    return static_cast<const popup_panel&>(*panel_).effectively_enabled();
-}
-
 void popup::draw(gfx::context ctx)
 {
     const auto palette = resolved_theme();

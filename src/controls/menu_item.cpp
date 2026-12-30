@@ -123,14 +123,13 @@ void menu_item::update_implicit_size()
 color menu_item::default_icon_color() const
 {
     const auto palette = resolved_theme();
-    return effectively_enabled() ? palette.foreground
-                                 : palette.foreground_disabled;
+    return *enabled ? palette.foreground : palette.foreground_disabled;
 }
 
 void menu_item::draw(gfx::context ctx)
 {
     const auto palette = resolved_theme();
-    const bool active = effectively_enabled();
+    const bool active = *enabled;
     if (pressed)
     {
         detail::fill_rounded_rect(ctx, 2, 1, *width - 4, *height - 2,

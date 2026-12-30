@@ -23,10 +23,7 @@ public:
     explicit combo_popup_rows(combo_box& owner) : owner_{owner} {}
     using item::redraw;
 
-    bool is_mouse_target() const override
-    {
-        return owner_.effectively_enabled();
-    }
+    bool is_mouse_target() const override { return *owner_.enabled; }
 
 protected:
     void draw(gfx::context ctx) override { owner_.draw_popup_rows(ctx); }
@@ -119,10 +116,7 @@ public:
     }
 
 protected:
-    bool accepts_pointer() const override
-    {
-        return visible && owner_.effectively_enabled();
-    }
+    bool accepts_pointer() const override { return visible && *owner_.enabled; }
 
     void update_implicit_size() override
     {
@@ -250,7 +244,7 @@ combo_box::combo_box()
     width.value_changed() += [this] { layout_popup(); };
     height.value_changed() += [this] { layout_popup(); };
     key_pressed.connect_own([this](key_event& ev) {
-        if (!active_focus || !effectively_enabled())
+        if (!active_focus || !*enabled)
         {
             return;
         }
@@ -490,7 +484,7 @@ void combo_box::on_event(event& ev)
 void combo_box::draw(gfx::context ctx)
 {
     const auto palette = resolved_theme();
-    const bool active = effectively_enabled();
+    const bool active = *enabled;
     const color fill = pressed   ? palette.surface_pressed
                        : hovered ? palette.surface_hovered
                                  : palette.surface;

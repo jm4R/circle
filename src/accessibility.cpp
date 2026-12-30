@@ -30,19 +30,6 @@ rect scene_bounds(const item& value)
     return {left, top, right - left, bottom - top};
 }
 
-bool effectively_enabled(const item& value)
-{
-    for (const item* current = &value; current;
-         current = current->parent().get())
-    {
-        if (!current->enabled)
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
 void collect(const item& value, std::vector<accessible_node>& siblings)
 {
     if (!value.visible)
@@ -87,7 +74,7 @@ accessible_description describe(const item& value)
 {
     accessible_description result;
     value.describe_accessibility(result);
-    if (!effectively_enabled(value))
+    if (!value.enabled)
     {
         result.states |= accessible_state::disabled;
     }
@@ -146,8 +133,7 @@ accessible_node scene::accessibility_tree() const
 bool scene::perform_accessibility_action(item& target, accessible_action action)
 {
     runtime_->require_owner_thread();
-    if (target.scene() != this || !target.visible ||
-        !effectively_enabled(target))
+    if (target.scene() != this || !target.visible || !target.enabled)
     {
         return false;
     }

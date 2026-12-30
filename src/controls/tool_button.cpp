@@ -37,7 +37,7 @@ void tool_button::update_implicit_size()
 color tool_button::default_icon_color() const
 {
     const auto palette = resolved_theme();
-    if (!effectively_enabled())
+    if (!*enabled)
     {
         return palette.foreground_disabled;
     }

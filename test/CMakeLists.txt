@@ -18,6 +18,7 @@ add_executable(circle-test
     declarative_test.cpp
     dialog_test.cpp
     double_spin_box_test.cpp
+    enabled_test.cpp
     drag_test.cpp
     button_group_test.cpp
     children_bounds_test.cpp
