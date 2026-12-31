@@ -235,9 +235,7 @@ TEST_CASE("text field aligns a right-to-left placeholder by its own direction")
     CHECK(latin_first <= int(*latin->left_padding) + 3);
     CHECK(latin_last < 150);
 
-    // An explicit alignment wins over the direction.
-    hebrew->horizontal_alignment = text_input::align_hcenter;
-    hebrew->horizontal_alignment = text_input::align_left;
+    hebrew->align_by_text_direction = false;
     REQUIRE(view.render(target) == render_result::rendered);
     CHECK(ink(0).first <= int(*hebrew->left_padding) + 3);
 }

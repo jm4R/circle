@@ -99,6 +99,9 @@ See [external integration](external-framework-integration.md) for the full contr
 - The `align_*` values of Text, Image and the text editors now equal the layout
   `alignment_flag` values. Code that uses the names only needs a rebuild; replace
   hard-coded or stored numbers.
+- `reset_horizontal_alignment()` of Text and the text editors is gone, and an
+  assigned `align_left` no longer keeps right-to-left text at the left. Set
+  `align_by_text_direction = false` for that.
 - `item::enabled` reads false below a disabled ancestor. Keep the value elsewhere
   if you need the one assigned to the item. Dimming both a group and its child by
   `enabled` now applies twice. Custom controls use `enabled` instead of
@@ -328,7 +331,7 @@ native accessibility stack.
    ICU word boundaries.
 3. **Implemented:** Unicode line breaking, script/font fallback runs and
    bidirectional reordering for rendering and carets; right-to-left text aligns
-   right unless alignment is assigned (`effective_horizontal_alignment` on
+   right by default (`align_by_text_direction`, `effective_horizontal_alignment` on
    Text/TextInput/TextEdit, one alignment for all TextEdit paragraphs like Qt
    Quick); Row/Grid/Flow gained
    `layout_direction` (layouts already had it). LayoutMirroring (anchors and

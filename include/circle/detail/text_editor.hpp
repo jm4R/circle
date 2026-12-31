@@ -67,8 +67,10 @@ public: /*properties*/
     property<int> cursor_position{0};
     property<bool> cursor_visible{false};
     property<bool> read_only{false};
-    // Right-to-left text aligns right while this has not been assigned.
     property<h_alignment_t> horizontal_alignment{align_left};
+    // Turns align_left into align_right for right-to-left text;
+    // effective_horizontal_alignment reports the result.
+    property<bool> align_by_text_direction{true};
     property<v_alignment_t> vertical_alignment{align_top};
     property<bool> select_by_mouse{true};
     property<selection_mode_t> mouse_selection_mode{select_characters};
@@ -120,8 +122,6 @@ public:
     void remove(int start, int end);
     void move_cursor_selection(int position,
                                selection_mode_t mode = select_characters);
-    // Forgets an assigned alignment so the text direction decides again.
-    void reset_horizontal_alignment();
     int position_at(float x, float y) const;
     rect position_to_rectangle(int position) const;
 
@@ -278,7 +278,6 @@ private:
     mutable bool utf16_index_valid_{false};
 
     std::unique_ptr<timer> caret_timer_;
-    bool explicit_horizontal_alignment_{false};
     void update_effective_alignment();
 };
 

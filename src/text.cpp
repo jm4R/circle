@@ -74,10 +74,10 @@ text_item::text_item()
             recalculate_size();
         }
     });
-    horizontal_alignment.value_changed().connect([this] {
-        explicit_horizontal_alignment_ = true;
-        update_effective_alignment();
-    });
+    horizontal_alignment.value_changed().connect(
+        [this] { update_effective_alignment(); });
+    align_by_text_direction.value_changed().connect(
+        [this] { update_effective_alignment(); });
     redraw_on(effective_horizontal_alignment, vertical_alignment, style,
               style_color);
     color.value_changed().connect([this] { redraw(); });
@@ -298,18 +298,12 @@ void text_item::recalculate_size()
     redraw();
 }
 
-void text_item::reset_horizontal_alignment()
-{
-    explicit_horizontal_alignment_ = false;
-    update_effective_alignment();
-}
-
 void text_item::update_effective_alignment()
 {
-    effective_horizontal_alignment.set(!explicit_horizontal_alignment_ &&
-                                               right_to_left_
-                                           ? align_right
-                                           : *horizontal_alignment);
+    const bool mirrored = align_by_text_direction && right_to_left_ &&
+                          horizontal_alignment == align_left;
+    effective_horizontal_alignment.set(mirrored ? align_right
+                                                : *horizontal_alignment);
 }
 
 void text_item::describe_accessibility(

@@ -95,20 +95,18 @@ text_editor::text_editor()
     left_padding.value_changed() += relayout_all;
     right_padding.value_changed() += relayout_all;
     bottom_padding.value_changed() += relayout_all;
-    horizontal_alignment.value_changed() += relayout_all;
     vertical_alignment.value_changed() += relayout_all;
     width.value_changed() += relayout_all;
     height.value_changed() += relayout_all;
 
-    text.value_changed() += [this] {
-        on_text_changed();
+    text.value_changed() += [this] { on_text_changed(); };
+    auto realign = [this] {
         update_effective_alignment();
-    };
-    horizontal_alignment.value_changed() += [this] {
-        explicit_horizontal_alignment_ = true;
-        update_effective_alignment();
+        invalidate_layout();
         refresh();
     };
+    horizontal_alignment.value_changed() += realign;
+    align_by_text_direction.value_changed() += realign;
     cursor_position.value_changed() += [this](int position) {
         if (syncing_state_)
         {
@@ -184,6 +182,7 @@ void text_editor::on_text_changed()
         redo_stack_.clear();
         cursor_ = anchor_ = cursor_after_assignment();
     }
+    update_effective_alignment();
     invalidate_layout();
     refresh();
 }
@@ -707,18 +706,11 @@ void text_editor::paste_text(const std::string& value)
     edit_bytes(selection_low(), selection_high(), pasted);
 }
 
-void text_editor::reset_horizontal_alignment()
-{
-    explicit_horizontal_alignment_ = false;
-    update_effective_alignment();
-    refresh();
-}
-
 text_editor::h_alignment_t text_editor::alignment_for(bool right_to_left) const
 {
-    return !explicit_horizontal_alignment_ && right_to_left
-               ? align_right
-               : *horizontal_alignment;
+    const bool mirrored = align_by_text_direction && right_to_left &&
+                          horizontal_alignment == align_left;
+    return mirrored ? align_right : *horizontal_alignment;
 }
 
 void text_editor::update_effective_alignment()

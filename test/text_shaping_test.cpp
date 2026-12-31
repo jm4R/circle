@@ -233,7 +233,7 @@ TEST_CASE("Hit testing and password masks use grapheme clusters")
     REQUIRE(secret->position_at(end.x + 1, 5) == *secret->length);
 }
 
-TEST_CASE("Right-to-left text aligns right unless alignment is assigned")
+TEST_CASE("Left alignment follows the text direction unless disabled")
 {
     runtime host_runtime;
     trackable<text> label;
@@ -245,8 +245,19 @@ TEST_CASE("Right-to-left text aligns right unless alignment is assigned")
     label->text = "שלום";
     label->horizontal_alignment = text::align_hcenter;
     REQUIRE(*label->effective_horizontal_alignment == text::align_hcenter);
-    label->reset_horizontal_alignment();
+    label->horizontal_alignment = text::align_right;
     REQUIRE(*label->effective_horizontal_alignment == text::align_right);
+    label->horizontal_alignment = text::align_left;
+    REQUIRE(*label->effective_horizontal_alignment == text::align_right);
+    label->align_by_text_direction = false;
+    REQUIRE(*label->effective_horizontal_alignment == text::align_left);
+    label->align_by_text_direction = true;
+    REQUIRE(*label->effective_horizontal_alignment == text::align_right);
+
+    trackable<text> fixed;
+    fixed->align_by_text_direction = false;
+    fixed->text = "שלום";
+    REQUIRE(*fixed->effective_horizontal_alignment == text::align_left);
 
     scene view{400, 200};
     auto editor = view.content_item()->add<text_edit>();
@@ -270,6 +281,14 @@ TEST_CASE("Right-to-left text aligns right unless alignment is assigned")
     field->width = 300;
     field->text = "مرحبا";
     REQUIRE(*field->effective_horizontal_alignment == text_input::align_right);
+    REQUIRE(field->cursor_rectangle->x ==
+            field->position_to_rectangle(*field->cursor_position).x);
+    REQUIRE(field->position_to_rectangle(0).x > 250);
+    field->align_by_text_direction = false;
+    REQUIRE(*field->effective_horizontal_alignment == text_input::align_left);
+    REQUIRE(field->position_to_rectangle(0).x < 100);
+    REQUIRE(field->cursor_rectangle->x ==
+            field->position_to_rectangle(*field->cursor_position).x);
 }
 
 TEST_CASE("Text direction skips the byte order mark and honours bidi marks")

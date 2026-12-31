@@ -681,10 +681,26 @@ CJK, Hebrew…), right-to-left runs are reordered, and wrapping uses Unicode lin
 break opportunities (including between CJK ideographs). WebAssembly builds use
 the simpler glyph-advance layout without fallback or bidi reordering.
 
-Right-to-left text (by its first strong character) aligns right while
-`horizontal_alignment` has not been assigned; `effective_horizontal_alignment`
-reports the result and `reset_horizontal_alignment()` restores the automatic
-choice. As in Qt Quick, every TextEdit paragraph follows that one alignment,
+`align_by_text_direction` (on Text, TextInput, TextEdit and the controls built
+on them) decides whether `align_left` follows the reading direction of the
+content, which is that of its first strong character. It is `true` by default:
+
+| `horizontal_alignment` | Left-to-right text | Right-to-left text |
+|---|---|---|
+| `align_left` (default) | left | right |
+| `align_hcenter` | center | center |
+| `align_right` | right | right |
+
+`effective_horizontal_alignment` reports the side actually used. Set the flag
+to `false` to use `horizontal_alignment` exactly as given:
+
+```cpp
+label->align_by_text_direction = false;
+label->text = "שלום"; // stays at the left edge
+```
+
+The flag only moves the text; Hebrew and Arabic are read from right to left
+either way. As in Qt Quick, every TextEdit paragraph follows that one alignment,
 while each paragraph keeps its own reading order. Control labels follow the
 same rule as the unaligned Text items of the Qt Quick styles: a right-to-left
 CheckBox, RadioButton or Switch label, GroupBox title or ComboBox text ends at
@@ -768,9 +784,11 @@ the caret nor are accepted, so a read-only TextArea leaves them to its parent.
 TextField and TextArea add themed backgrounds and placeholders; their colors,
 font size and padding (and a Label's color and font size) follow the scene
 theme until explicitly assigned, and an assigned value stays even when a later
-theme passes through it. Without an explicit `horizontal_alignment`, the
-placeholder aligns by its own direction, so a Hebrew or Arabic placeholder
-starts at the right even though the empty text aligns left.
+theme passes through it. Assigning exactly the value the current theme already
+gives is not a change, so such a property keeps following the theme.
+With `align_by_text_direction`, the placeholder aligns by its own direction, so
+a Hebrew or Arabic placeholder starts at the right even though the empty text
+aligns left.
 PasswordField adds a reveal button. Editors offer a built-in right-click/touch-hold
 context menu. Add a TextArea through `scroll_area::add_content()` for viewport
 width, cursor following, viewport-fixed background and page navigation; merely

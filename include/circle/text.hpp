@@ -74,9 +74,10 @@ public: /*properties*/
     property<std::string> text;
     property<std::string>& value{text};
     property<wrap_mode_t> wrap_mode{no_wrap};
-    // Right-to-left text aligns right while this has not been assigned, as
-    // in Qt; effective_horizontal_alignment reports the result.
     property<horizontal_alignment_t> horizontal_alignment{align_left};
+    // Turns align_left into align_right for right-to-left text;
+    // effective_horizontal_alignment reports the result.
+    property<bool> align_by_text_direction{true};
     property<vertical_alignment_t> vertical_alignment{align_top};
     property<font_size_mode_t> font_size_mode{fixed_size};
     property<int> minimum_pixel_size{12};
@@ -94,9 +95,6 @@ public:
     explicit text_item();
     ~text_item() override;
 
-    // Forgets an assigned alignment so the text direction decides again.
-    void reset_horizontal_alignment();
-
     void describe_accessibility(
         accessible_description& description) const override;
 
@@ -109,7 +107,6 @@ private:
 private:
     void update_effective_alignment();
 
-    bool explicit_horizontal_alignment_{false};
     bool right_to_left_{false};
     std::size_t visible_line_count_{};
     unit text_width_{};

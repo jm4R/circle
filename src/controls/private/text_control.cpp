@@ -362,8 +362,8 @@ void text_control<Editor>::draw(gfx::context ctx)
         const float spare =
             available -
             measure_text_width(*placeholder_text, *this->font.pixel_size);
-        // Like QQuickPlaceholderText, an implicit alignment follows the
-        // placeholder's own direction, not the empty text's.
+        // Like QQuickPlaceholderText, the direction is the placeholder's own,
+        // not the empty text's.
         const auto alignment =
             this->alignment_for(detail::is_right_to_left(*placeholder_text));
         const float offset = spare <= 0                           ? 0
