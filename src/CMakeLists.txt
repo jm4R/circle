@@ -481,12 +481,6 @@ install(
     DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/circle"
 )
 
-install(
-    FILES "${reactive-cpp_SOURCE_DIR}/LICENSE.txt"
-    DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/licenses/circle"
-    RENAME reactive-cpp-LICENSE
-)
-
 if (EMSCRIPTEN)
     install(
         FILES "$<TARGET_FILE:skia::skia>"

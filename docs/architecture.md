@@ -1070,6 +1070,17 @@ as it is built, so a failing Circle build does not discard it. GPU integration
 on Windows and macOS and physical-driver recovery still require separate
 validation.
 
+### Third-party licenses
+
+`install_licenses()` in `scripts/skia/common.sh` asks GN which third-party
+directories the platform's Skia archives contain and copies their licenses into the
+Skia package. A dependency without a known license fails the Skia install.
+`cmake/ThirdPartyNotices.cmake` joins them with those of SDL, reactive-cpp and the
+built-in fonts into `THIRD-PARTY-NOTICES.txt`. When you compile another library or
+font into Circle, add its license there and to the `circle-third-party-notices` test.
+A Skia installed before this needs `SKIA_INSTALL_ONLY=1 ./scripts/build_skia.sh`;
+Circle's configuration warns about it.
+
 ### Lifetime stress coverage
 
 `test/lifetime_stress_test.cpp` exercises 64 generations of owned subtree

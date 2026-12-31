@@ -249,6 +249,15 @@ Applications do not discover a separate Skia package. The header-only
 `reactive-cpp` dependency is installed with Circle because its headers are
 part of Circle's public API.
 
+### Licenses
+
+Circle is distributed under the terms of [LICENSE.txt](LICENSE.txt). Its library
+contains Skia, FreeType, HarfBuzz, ICU, SDL and other software with its own
+licenses. The installed package collects them in
+`share/licenses/circle/THIRD-PARTY-NOTICES.txt`. Include that file with every
+application you distribute. WebAssembly applications also contain SDL3 and the
+runtime libraries of Emscripten, whose licenses come with the Emscripten SDK.
+
 ### Requirements
 
 - C++20 compiler

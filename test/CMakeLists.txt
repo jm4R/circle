@@ -163,6 +163,22 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(circle-multi-plugin-host PRIVATE GL ${CMAKE_DL_LIBS})
 endif()
 
+set(circle_noticed_components
+    reactive-cpp "Roboto fonts" SDL "HIDAPI (part of SDL)"
+    "yuv2rgb (part of SDL)" Skia)
+foreach(component IN ITEMS
+        expat freetype harfbuzz libjpeg-turbo libpng libwebp wuffs zlib)
+    list(APPEND circle_noticed_components "${component} (part of Skia)")
+endforeach()
+if (TARGET skia::icu)
+    list(APPEND circle_noticed_components "icu (part of Skia)")
+endif()
+list(JOIN circle_noticed_components "," circle_noticed_components)
+add_test(NAME circle-third-party-notices COMMAND "${CMAKE_COMMAND}"
+    "-DNOTICES=${circle_BINARY_DIR}/THIRD-PARTY-NOTICES.txt"
+    "-DCOMPONENTS=${circle_noticed_components}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/third_party_notices.cmake")
+
 option(CIRCLE_GPU_TEST "Register display-dependent GPU tests with CTest" OFF)
 if (CIRCLE_GPU_TEST)
     add_test(NAME circle-gpu COMMAND circle-gpu-test)

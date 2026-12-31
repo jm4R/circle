@@ -157,23 +157,12 @@ install(
     DESTINATION "${circle_cmake_install_dir}"
 )
 
+include(cmake/ThirdPartyNotices.cmake)
+set(circle_third_party_notices
+    "${CMAKE_CURRENT_BINARY_DIR}/THIRD-PARTY-NOTICES.txt")
+circle_write_third_party_notices("${circle_third_party_notices}")
+
 install(
-    FILES LICENSE.txt
+    FILES LICENSE.txt "${circle_third_party_notices}"
     DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/licenses/circle"
 )
-
-if (NOT EMSCRIPTEN)
-    install(
-        FILES "${SDL3_SOURCE_DIR}/LICENSE.txt"
-        DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/licenses/circle"
-        RENAME SDL3-LICENSE
-    )
-endif()
-
-if (EXISTS "${circle_SOURCE_DIR}/third_party/skia/source/LICENSE")
-    install(
-        FILES "${circle_SOURCE_DIR}/third_party/skia/source/LICENSE"
-        DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/licenses/circle"
-        RENAME Skia-LICENSE
-    )
-endif()
