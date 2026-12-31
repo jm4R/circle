@@ -319,7 +319,7 @@ strings remain English until a library localization mechanism exists.
 | RadioButton | radio_button (`auto_exclusive` by default) | Complete for sibling exclusivity and ButtonGroup membership. |
 | Switch | switch_control | No thumb dragging or full read-only position API. |
 | Slider | slider | Supports live updates, all three snap modes, position and visual_position. |
-| ComboBox | combo_box | String-vector model, highlighted_index, highlighted(index) and text_at(index). The list scrolls and opens above the control when there is no room below. Editing and roles remain open. |
+| ComboBox | combo_box | A string vector or `set_model(rows, &row::name)` in place of textRole; read other roles from your model with current_index, there is no currentValue. highlighted_index, highlighted(index), text_at(index) and find(text) exist. The list scrolls and opens above the control when there is no room below. Editing remains open. |
 | TextField / TextArea | text_field / text_area | No pressed/released/hold payload signals or replaceable backgrounds. |
 | GroupBox | group_box | Partial label metrics/replacement API: the content starts below the title's height (at least `small_control_height`), as Qt's topPadding follows the label, but the label is not replaceable. |
 | MenuSeparator | `menu_separator` | **ready** with the Basic metrics in the theme border colour. |

@@ -1344,7 +1344,21 @@ SpinBox is integer; DoubleSpinBox is a native floating-point extension. Both
 are at least as tall as their editor, so a larger theme font raises them.
 Like Slider, both keep a binding on `value` when they clamp it to the range or
 step it (keys, buttons, wheel, increase()/decrease(), a committed edit).
-ComboBox uses a string-vector model. `text_at(index)` returns an empty string
+Give ComboBox its rows as a vector of strings in `model`, or connect a
+`list_model<T>` with `set_model()` and say which text to show. The box then follows
+the changes of that model:
+
+```cpp
+struct country { std::string name; int code; };
+circle::trackable<circle::vector_model<country>> countries{load_countries()};
+
+combo->set_model(countries, &country::name); // or a function returning the text
+combo->activated += [&](int index) { select(countries->at(index).code); };
+```
+
+As in QML, inserting or removing rows does not move `current_index`, so another row
+can become current; clearing the model sets it to -1. `find(text)` returns the index
+of a text. `text_at(index)` returns an empty string
 outside the model. `highlighted_index` tracks the open popup's highlighted row
 and returns to -1 on close. User navigation emits `highlighted(index)` and
 committing a selection emits `activated(index)`.

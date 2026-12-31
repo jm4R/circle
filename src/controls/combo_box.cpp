@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <iterator>
 
 namespace circle {
 
@@ -165,34 +166,12 @@ combo_box::combo_box()
     popup_target_->set_parent(tracking_from(this));
 
     height.value_changed() += [this] { update_baseline(); };
-    count.set(BIND(model, static_cast<int>(model.size())));
     model.value_changed() += [this] {
-        auto self = tracking_from(this);
-        // Replacing a string model selects its first item without activation.
-        const int index = model->empty() ? -1 : 0;
-        if (index != *current_index)
+        if (!installing_model_)
         {
-            current_index.set_current_value(index);
-        }
-        if (!self)
-        {
-            return;
-        }
-        update_current_text();
-        if (!self)
-        {
-            return;
-        }
-        update_implicit_size();
-        if (model->empty())
-        {
-            popup_open.set_current_value(false);
-        }
-        if (self)
-        {
-            layout_popup();
-            redraw();
-            set_highlight(*current_index, false);
+            model_connections_.clear();
+            texts_ = *model;
+            select_first_row();
         }
     };
     // Like QQuickComboBox, an assigned index is kept as is: -1 or an index
@@ -216,7 +195,7 @@ combo_box::combo_box()
             {
                 return;
             }
-            if (popup_open && !model->empty())
+            if (popup_open && !texts_.empty())
             {
                 target->open();
             }
@@ -266,7 +245,7 @@ combo_box::combo_box()
         }
         else if (ev.key == key_code::down || ev.key == key_code::up)
         {
-            if (model->empty())
+            if (texts_.empty())
             {
                 return;
             }
@@ -294,7 +273,7 @@ combo_box::combo_box()
         }
         else if (ev.key == key_code::home || ev.key == key_code::end)
         {
-            if (model->empty())
+            if (texts_.empty())
             {
                 return;
             }
@@ -315,10 +294,97 @@ combo_box::combo_box()
     layout_popup();
 }
 
+void combo_box::set_model(std::nullptr_t)
+{
+    install_model({}, {});
+}
+
+void combo_box::install_model(std::vector<scoped_connection> connections,
+                              std::vector<std::string> texts)
+{
+    auto self = tracking_from(this);
+    installing_model_ = true;
+    model = std::vector<std::string>{};
+    if (!self)
+    {
+        return;
+    }
+    installing_model_ = false;
+    model_connections_ = std::move(connections);
+    texts_ = std::move(texts);
+    select_first_row();
+}
+
+void combo_box::replace_rows(int first, int removed,
+                             std::vector<std::string> added)
+{
+    const auto begin =
+        texts_.erase(texts_.begin() + first, texts_.begin() + first + removed);
+    texts_.insert(begin, std::make_move_iterator(added.begin()),
+                  std::make_move_iterator(added.end()));
+    auto self = tracking_from(this);
+    if (texts_.empty() && *current_index >= 0)
+    {
+        current_index.set_current_value(-1);
+    }
+    if (self)
+    {
+        refresh_rows();
+    }
+}
+
+void combo_box::select_first_row()
+{
+    auto self = tracking_from(this);
+    // A new model selects its first item without activation.
+    const int index = texts_.empty() ? -1 : 0;
+    if (index != *current_index)
+    {
+        current_index.set_current_value(index);
+    }
+    if (self)
+    {
+        refresh_rows();
+    }
+}
+
+void combo_box::refresh_rows()
+{
+    auto self = tracking_from(this);
+    count.set(static_cast<int>(texts_.size()));
+    if (!self)
+    {
+        return;
+    }
+    update_current_text();
+    if (!self)
+    {
+        return;
+    }
+    update_implicit_size();
+    if (texts_.empty())
+    {
+        popup_open.set_current_value(false);
+    }
+    if (self)
+    {
+        layout_popup();
+        redraw();
+        set_highlight(*current_index, false);
+    }
+}
+
+int combo_box::find(const std::string& text) const
+{
+    const auto found = std::ranges::find(texts_, text);
+    return found == texts_.end() ? -1
+                                 : static_cast<int>(found - texts_.begin());
+}
+
 std::string combo_box::text_at(int index) const
 {
-    return index >= 0 && index < *count
-               ? (*model)[static_cast<std::size_t>(index)]
+    return index >= 0 && index < static_cast<int>(texts_.size())
+               ? texts_[static_cast<std::size_t>(index)]
                : std::string{};
 }
 
@@ -362,7 +428,7 @@ void combo_box::layout_popup()
 
 void combo_box::toggle_popup()
 {
-    if (model->empty())
+    if (texts_.empty())
     {
         return;
     }
@@ -395,7 +461,7 @@ int combo_box::next_item_starting_with(key_code key) const
     for (int step = 1; step <= *count; ++step)
     {
         const int index = ((start + step) % *count + *count) % *count;
-        const auto& value = (*model)[static_cast<std::size_t>(index)];
+        const auto& value = texts_[static_cast<std::size_t>(index)];
         if (!value.empty() &&
             static_cast<std::uint32_t>(std::tolower(
                 static_cast<unsigned char>(value.front()))) == letter)
@@ -444,7 +510,7 @@ void combo_box::update_implicit_size()
 {
     const auto palette = resolved_theme();
     unit widest = 0;
-    for (const auto& entry : *model)
+    for (const auto& entry : texts_)
     {
         widest = std::max(widest, detail::measure_text_width(
                                       entry, palette.control_font_size));
@@ -588,7 +654,7 @@ void combo_box::draw_popup_rows(gfx::context ctx)
                                  y + row_height));
         }
         detail::draw_elided_text(
-            ctx, (*model)[static_cast<std::size_t>(i)], palette.foreground,
+            ctx, texts_[static_cast<std::size_t>(i)], palette.foreground,
             palette.control_font_size, palette.horizontal_padding, y,
             *popup_target_->width - palette.horizontal_padding * 2, row_height,
             0);
