@@ -75,6 +75,7 @@ add_library(circle-core-objects OBJECT
     opacity_mask.cpp
     private/effect_source_proxy.cpp
     private/control_paint.cpp
+    private/row_extents.cpp
     private/text_layout.cpp
     private/text_shaping.cpp
     private/background_tasks.hpp

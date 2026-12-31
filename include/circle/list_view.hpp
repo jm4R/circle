@@ -10,6 +10,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <utility>
 #include <vector>
@@ -17,6 +18,10 @@
 namespace circle {
 
 class number_animation;
+
+namespace detail {
+class row_extents;
+} // namespace detail
 
 class CIRCLE_API list_view_base : public flickable
 {
@@ -40,9 +45,12 @@ public:
 
 public: /*properties*/
     property<orientation_t> orientation{vertical};
-    // Size of one cell along the scrolling axis: height when vertical, width
-    // when horizontal. The other axis is stretched to the viewport.
-    property<unit> cell_size{40};
+    // Each row takes the size of its delegate along the scrolling axis: height
+    // when vertical, width when horizontal. The other axis is stretched to the
+    // viewport. Rows not shown yet count with the average of the others. A
+    // cell_size above 0 gives all rows that size without measuring them.
+    property<unit> cell_size{0};
+    property<unit> spacing{0};
     readonly_property<int, list_view_base> count{0};
     property<tracking_ptr<transition>> add_transition;
     property<tracking_ptr<transition>> displaced;
@@ -89,7 +97,6 @@ public:
 
 protected:
     list_view_base();
-    void set_count(int value) { count.set(value); }
     void describe_accessibility(
         accessible_description& description) const override;
 
@@ -111,6 +118,26 @@ protected:
 
     virtual void update_visible() = 0;
 
+    // Row bookkeeping for the delegates.
+    bool measures_rows() const;
+    unit row_offset(int index) const;
+    // First row reaching into the viewport.
+    int first_visible_row() const;
+    bool starts_in_view(int index) const;
+    // Lays the delegate out now, so its size is known.
+    static void polish_delegate(item& delegate);
+    void measure_row(int index, unit size);
+    void reset_rows(int size);
+    // Like QML, rows inserted or removed before the first visible one leave
+    // the visible rows where they are. Return the change of content position.
+    unit insert_rows(int first, int added);
+    unit remove_rows(int first, int removed);
+    // Keeps `anchor`, which started at `offset` before rows were measured, in
+    // place. Returns the change of content position.
+    unit settle_rows(int anchor, unit offset);
+    // Brings the current row into view once more after rows were measured.
+    bool correct_position();
+
     // Destroys all delegate instances so they are built from scratch. The
     // view writes only one axis per orientation, so recycled items would
     // keep stale coordinates on the axis it no longer controls.
@@ -122,6 +149,17 @@ private:
     void move_current_index(int index);
     bool has_current_row() const;
     rect cell_rectangle(int index) const;
+    // Replaces the modes that depend on the current position with the edge
+    // the row has to reach, or with nothing when it is in view.
+    std::optional<position_mode_t> target_edge(int index,
+                                               position_mode_t mode) const;
+    unit position_for(int index, position_mode_t edge) const;
+    void update_content_extent();
+    unit move_content(unit delta);
+
+    std::unique_ptr<detail::row_extents> rows_;
+    property<unit> content_extent_{0};
+    std::optional<position_mode_t> reset_edge_;
 
     ptr<number_animation> highlight_motion_;
     bool repairing_current_{};
@@ -195,69 +233,38 @@ private:
         }
 
         const bool vert = is_vertical();
-        const int total = *count;
-        const unit cs = *cell_size;
-        const unit viewport = vert ? *height : *width;
-        const unit scroll = vert ? *content_y : *content_x;
-
-        int first = 0;
-        int last = 0;
-
-        if (total > 0 && cs > unit{0})
+        laying_out_ = true;
+        struct layout_guard
         {
-            first = static_cast<int>(static_cast<float>(scroll) /
-                                     static_cast<float>(cs));
-            last = static_cast<int>((static_cast<float>(scroll + viewport) /
-                                     static_cast<float>(cs)) +
-                                    1);
-            if (first < 0)
-            {
-                first = 0;
-            }
-            if (last > total)
-            {
-                last = total;
-            }
-        }
+            bool& laying_out;
+            ~layout_guard() { laying_out = false; }
+        } guard{laying_out_};
 
-        // Return active entries outside visible range to pool
-        for (auto it = active_.begin(); it != active_.end();)
+        // Measuring a row before the visible ones moves the content, which
+        // can bring other rows into view.
+        constexpr int maximum_passes = 10;
+        for (int pass = 0; pass < maximum_passes; ++pass)
         {
-            if (it->first < first || it->first >= last)
+            const int first = first_visible_row();
+            const int anchor = first_kept_row(first);
+            const unit anchor_offset = row_offset(anchor);
+            recycle_rows([&](int index) {
+                return index < first || !starts_in_view(index);
+            });
+            int last = first;
+            for (; last >= 0 && last < *count &&
+                   (last == first || starts_in_view(last));
+                 ++last)
             {
-                it->second->instance->visible = false;
-                reset_presentation(*it->second);
-                pool_.push_back(std::move(it->second));
-                it = active_.erase(it);
-            }
-            else
-            {
-                ++it;
-            }
-        }
-
-        // Activate entries for visible indices
-        for (int i = first; i < last; ++i)
-        {
-            if (active_.count(i) == 0)
-            {
-                if (reset_pending_)
+                if (!activate(last))
                 {
                     return;
                 }
-                auto e = take_or_create(i);
-                if (!e)
-                {
-                    return;
-                }
-                if (reset_pending_)
-                {
-                    retire(std::move(e));
-                    return;
-                }
-                e->instance->visible = true;
-                e->added = added_indices_.count(i) != 0;
-                active_[i] = std::move(e);
+            }
+            recycle_rows([&](int index) { return index >= last; });
+            if (!shift_rows(settle_rows(anchor, anchor_offset)))
+            {
+                break;
             }
         }
 
@@ -267,7 +274,7 @@ private:
         {
             const rect previous{*e->instance->x, *e->instance->y,
                                 *e->instance->width, *e->instance->height};
-            const unit destination = idx * cs;
+            const unit destination = row_offset(idx);
             if (e->transition_finished)
             {
                 e->playback.reset();
@@ -315,6 +322,14 @@ private:
             }
         }
         refresh_current();
+        for (const auto& [index, value] : active_)
+        {
+            if (measures_rows() && value->measured != extent_of(*value))
+            {
+                sizes_changed_ = true;
+                set_polish_needed();
+            }
+        }
     }
 
 protected:
@@ -342,9 +357,101 @@ protected:
             take_retained_item(child).reset();
         }
         cleanup_children();
+        if (std::exchange(sizes_changed_, false))
+        {
+            update_visible();
+        }
     }
 
 private:
+    // The first row that was already shown and stays in view, or `first`. A
+    // row inserted at the start of the view takes the place of the others.
+    int first_kept_row(int first) const
+    {
+        const auto kept = active_.lower_bound(first);
+        return kept != active_.end() && added_indices_.count(first) == 0 &&
+                       starts_in_view(kept->first)
+                   ? kept->first
+                   : first;
+    }
+
+    template <typename Predicate>
+    void recycle_rows(Predicate is_outside)
+    {
+        for (auto it = active_.begin(); it != active_.end();)
+        {
+            if (is_outside(it->first))
+            {
+                it->second->instance->visible = false;
+                reset_presentation(*it->second);
+                pool_.push_back(std::move(it->second));
+                it = active_.erase(it);
+            }
+            else
+            {
+                ++it;
+            }
+        }
+    }
+
+    // Returns false when a callback of the delegate replaced the model.
+    bool activate(int index)
+    {
+        if (reset_pending_)
+        {
+            return false;
+        }
+        auto found = active_.find(index);
+        if (found == active_.end())
+        {
+            auto created = take_or_create(index);
+            if (!created)
+            {
+                return false;
+            }
+            if (reset_pending_)
+            {
+                retire(std::move(created));
+                return false;
+            }
+            created->instance->visible = true;
+            created->added = added_indices_.count(index) != 0;
+            found = active_.emplace(index, std::move(created)).first;
+        }
+        if (measures_rows())
+        {
+            auto& value = *found->second;
+            if (is_vertical())
+            {
+                value.instance->width = *width;
+            }
+            else
+            {
+                value.instance->height = *height;
+            }
+            polish_delegate(*value.instance);
+            value.measured = extent_of(value);
+            measure_row(index, value.measured);
+        }
+        return !reset_pending_;
+    }
+
+    // The rows keep their place in the viewport while the content moves.
+    bool shift_rows(unit delta)
+    {
+        if (delta == 0)
+        {
+            return false;
+        }
+        for (auto& [index, value] : active_)
+        {
+            auto& position =
+                is_vertical() ? value->instance->y : value->instance->x;
+            position = *position + delta;
+        }
+        return true;
+    }
+
     // Delegate callbacks can still read their roles during destruction,
     // after the view's active and recycled entries have gone away.
     struct roles : attached_object
@@ -360,10 +467,16 @@ private:
         roles& row;
         item_ptr instance;
         bool added{}, displaced{}, transition_finished{};
-        unit destination{}, cross_size{};
+        unit destination{}, cross_size{}, measured{};
+        scoped_connection size_changed;
         tracking_ptr<transition> active_transition;
         std::shared_ptr<transition_playback> playback;
     };
+
+    unit extent_of(const entry& value) const
+    {
+        return is_vertical() ? *value.instance->height : *value.instance->width;
+    }
 
     std::unique_ptr<entry> take_or_create(int index)
     {
@@ -392,6 +505,14 @@ private:
         auto e = std::make_unique<entry>(row);
         item::add(child);
         e->instance = retain_item(std::move(child));
+        auto& extent = is_vertical() ? e->instance->height : e->instance->width;
+        e->size_changed = extent.value_changed().connect([this] {
+            if (!laying_out_ && measures_rows())
+            {
+                sizes_changed_ = true;
+                set_polish_needed();
+            }
+        });
         return e;
     }
 
@@ -443,7 +564,7 @@ private:
         {
             reset_pending_ = false;
             retire_items();
-            set_count(model_ ? model_->size() : 0);
+            reset_rows(model_ ? model_->size() : 0);
             if (std::exchange(model_replaced_, false))
             {
                 select_first_row();
@@ -456,6 +577,13 @@ private:
             refresh_current();
             reset_position();
             layout_delegates();
+            constexpr int maximum_corrections = 10;
+            for (int pass = 0; pass < maximum_corrections && !reset_pending_ &&
+                               correct_position();
+                 ++pass)
+            {
+                layout_delegates();
+            }
         }
     }
 
@@ -507,7 +635,15 @@ private:
                 added_indices_.insert(index);
             }
         }
-        this->set_count(model_->size());
+        const unit shift =
+            inserted ? insert_rows(first, count) : remove_rows(first, count);
+        if (shift_rows(shift))
+        {
+            for (auto& [index, value] : active_)
+            {
+                value->displaced = false;
+            }
+        }
         shift_current_index(first, count, inserted);
         layout_delegates();
         added_indices_.clear();
@@ -538,6 +674,8 @@ private:
     std::vector<scoped_connection> model_connections_;
     std::set<int> added_indices_;
     bool updating_model_{};
+    bool laying_out_{};
+    bool sizes_changed_{};
     bool reset_pending_{};
     bool model_replaced_{};
     bool nested_change_{};

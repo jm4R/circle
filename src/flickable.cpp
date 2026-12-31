@@ -96,13 +96,15 @@ void flickable::flick(unit x_velocity, unit y_velocity)
     {
         return;
     }
+    flick_shift_ = {};
     // Constant deceleration from v over T = v / a covers v * T / 2 and follows
     // an out-quad curve; a bound shortens the distance and stops the flick
     // there.
     const auto start_axis = [&](ptr<number_animation>& animation,
                                 property<unit>& position, unit velocity,
                                 const property<unit>& extent,
-                                const property<unit>& viewport) {
+                                const property<unit>& viewport,
+                                const float& shift) {
         if (velocity == 0)
         {
             return;
@@ -127,8 +129,10 @@ void flickable::flick(unit x_velocity, unit y_velocity)
         // A content or viewport resize can invalidate the end during playback.
         animation->set_output([self = tracking_from(this),
                                playback = tracking_from(animation.get()),
-                               &position, &extent, &viewport,
-                               target](unit sample) mutable {
+                               &position, &extent, &viewport, &shift,
+                               original_target = target](unit sample) mutable {
+            sample += shift;
+            const unit target = original_target + shift;
             const unit end = std::max(unit{0}, *extent - *viewport);
             position.set_current_value(std::clamp(sample, unit{0}, end));
             if (self && playback && *playback->running &&
@@ -142,8 +146,10 @@ void flickable::flick(unit x_velocity, unit y_velocity)
         ++flick_axes_;
     };
     // Content moves opposite to the finger, so its velocity is negated.
-    start_axis(flick_x_, content_x, -x_velocity, content_width, width);
-    start_axis(flick_y_, content_y, -y_velocity, content_height, height);
+    start_axis(flick_x_, content_x, -x_velocity, content_width, width,
+               flick_shift_.x);
+    start_axis(flick_y_, content_y, -y_velocity, content_height, height,
+               flick_shift_.y);
     if (flick_axes_ == 0)
     {
         return;
@@ -161,6 +167,14 @@ void flickable::flick(unit x_velocity, unit y_velocity)
     {
         flick_y_->start();
     }
+}
+
+void flickable::shift_content_position(unit dx, unit dy)
+{
+    flick_shift_.x += dx;
+    flick_shift_.y += dy;
+    content_x.set_current_value(*content_x + dx);
+    content_y.set_current_value(*content_y + dy);
 }
 
 void flickable::finish_flick_axis()

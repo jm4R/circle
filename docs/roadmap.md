@@ -32,7 +32,7 @@ second implementation log.
 | --- | --- |
 | Existing visual APIs | MouseEvent flags and full MouseArea filtering/propagation; image network sources/sourceSize/mipmap; shaped/rich text; editor overwrite mode and cursor delegates. |
 | Existing control APIs | Switch dragging/positions; ComboBox editing/roles/`find()`; ScrollBar `active` while the attached content moves (Circle's Flickable also does not report `moving` during wheel scrolling, which activates Qt's bars); TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; DialogButtonBox alignment/position/platform layout; ScrollView-like `scroll_area` content size derived from the implicit size of its single content child (Circle measures the children rectangle of the content). |
-| Existing view/window APIs | ListView sections, headers/footers, variable cells and broader transitions; StackView targeted navigation/attached state and pages that keep an explicit size (Circle always resizes pages to the view); positioner alignment and LayoutMirroring; fuller Window visibility/state/screen/flags. |
+| Existing view/window APIs | ListView sections, headers/footers, model moves and broader transitions; StackView targeted navigation/attached state and pages that keep an explicit size (Circle always resizes pages to the view); positioner alignment and LayoutMirroring; fuller Window visibility/state/screen/flags. |
 | Missing components | GridView, TableView and TreeView; BusyIndicator and Dial; Pane and Frame (empty padded/framed panels whose single child provides the content size); a richer input-method abstraction, AnchorAnimation and a RotationAnimation with a direction. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
 | Declarative DSL | CHILDREN needs its list model to exist when BODY runs and exposes no repeater handle (`count`, `item_at`). There are no property aliases, and BIND expressions cannot capture. User-writable values (`text`, `checked`) need `value_changed` glue to stay in sync with a model. |
 | Missing mechanisms | Desktop accessibility adapters, KeyNavigation/attached Keys priority, localization catalogs, ICU word boundaries, LayoutMirroring, multi-point gesture handlers and broader host/platform services. |
@@ -131,6 +131,9 @@ See [external integration](external-framework-integration.md) for the full contr
   windows too.
 - Keys of the numeric keypad arrive as digits, operators or navigation keys instead
   of unnamed codes, except for `key_code::keypad_enter`.
+- `list_view` rows take the size of their delegates. `cell_size` is 0 by default instead
+  of 40; set it to give all rows one size. Inserting or removing rows before the
+  visible ones no longer moves these.
 - `menu::item_at()` returns any row as an `item_ptr`. Use `menu_item_at()` where you
   need the `menu_item`.
 - Children added to `scroll_area`, `group_box`, `tool_bar`, a `container` such as

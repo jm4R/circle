@@ -946,8 +946,23 @@ delegate's lifetime.
 
 #### ListView
 
-ListView recycles fixed-cell delegates in either orientation. It is not a
-variable-height or sectioned view.
+ListView recycles its delegates in either orientation. It has no sections, headers or
+footers.
+
+A vertical view gives each delegate its own width and each row takes the height of its
+delegate, also when that changes later; a horizontal view swaps the axes. So a
+delegate needs a height, explicit or implicit, such as that of a wrapped text or a
+column. Without one, every row is 0 high and the view creates them all. Rows that
+were never shown count in `content_height` with the average of the others, so it
+changes a little while you scroll. Rows changing before the first visible one leave
+the visible rows where they are. `spacing` separates the rows.
+
+Set `cell_size` above 0 to give every row that size without measuring it. That makes
+`content_height` exact from the start:
+
+```cpp
+view->cell_size = 40;
+```
 
 Like Flickable, ListView does not clip: rows at the edges can reach outside it.
 Set `clip = true` when something next to the view would be covered.

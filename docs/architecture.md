@@ -459,7 +459,11 @@ list indices or flushing the target's pending state.
 Repeated linear sibling lookup can be quadratic for large insertion batches;
 deferred layout coalescing does not eliminate that separate cost.
 
-ListView uses typed models and a recycled fixed-cell delegate pool. Its native
+ListView uses typed models and a recycled delegate pool. `detail::row_extents` maps
+rows to positions with a Fenwick tree of the measured sizes; rows not measured yet
+count with an estimate. Measuring a row before the visible ones, or inserting and
+removing rows there, moves `content_x`/`content_y` by the difference, together with a
+flick in progress, while Qt moves the origin of the content instead. Its native
 add_transition name intentionally leaves inherited item::`add<T>()` available,
 including DECLARE/CHILD construction. Geometry changes retarget active
 transitions from currently displayed delegate positions. Do not retain a visual

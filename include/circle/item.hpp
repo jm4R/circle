@@ -447,6 +447,7 @@ private:
     friend class pointer_handler;
     friend class popup;
     friend class scene;
+    friend class list_view_base;
     friend class mouse_area;
     friend class detail::drag_session;
     friend class accessible;

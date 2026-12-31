@@ -66,6 +66,7 @@ add_executable(circle-test
     stretch_layout_test.cpp
     effects_test.cpp
     list_view_test.cpp
+    list_view_sizes_test.cpp
     loader_test.cpp
     loader_callback_lifetime_test.cpp
     component_lifetime_test.cpp
@@ -86,6 +87,7 @@ add_executable(circle-test
     positioner_test.cpp
     positioner_edges_test.cpp
     repeater_reentrant_test.cpp
+    row_extents_test.cpp
     repeater_live_roles_test.cpp
     repeater_notification_test.cpp
     rectangular_shadow_test.cpp
