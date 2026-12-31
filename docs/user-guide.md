@@ -677,7 +677,7 @@ partial compatibility.
 | Data transfer | attached `drag`, `drop_area`, `drag_event` |
 | Positioning | `row`, `column`, `grid`, `flow`, `anchors` |
 | Layouts | `row_layout`, `column_layout`, `grid_layout`, `stack_layout`, `layout_attached` |
-| Models and views | `list_model<T>`, `vector_model<T>`, `repeater<T>`, `list_view<T>`, `grid_view<T>`, `table_model<T>`, `vector_table_model<T>`, `list_table_model<Row, T>`, `table_view<T>`, `horizontal_header_view`, `vertical_header_view` |
+| Models and views | `list_model<T>`, `vector_model<T>`, `repeater<T>`, `list_view<T>`, `grid_view<T>`, `table_model<T>`, `vector_table_model<T>`, `list_table_model<Row, T>`, `table_view<T>`, `horizontal_header_view`, `vertical_header_view`, `tree_model<T>`, `vector_tree_model<T>`, `tree_view<T>`, `tree_view_delegate` |
 | Dynamic content | `component`, `loader`, `stack_view` |
 | Scrolling | `flickable`, `scroll_area`, `scroll_bar`, `scroll_indicator` |
 | Buttons | `abstract_button`, `button`, `tool_button`, `check_box`, `radio_button`, `switch_control`, `button_group` |
@@ -1105,6 +1105,43 @@ functions. `resizable_columns` lets the user drag the borders, which is on in a
 Arrow keys, Home, End, Page Up, Page Down and clicks move `current_row` and
 `current_column`. `sync_view` makes any table follow the sizes and position of another
 one, in the directions given by `sync_direction`.
+
+#### TreeView
+
+`tree_view<T>` is a table whose first column expands and collapses. `vector_tree_model<T>`
+stores a tree; `append()` returns the node to add children to:
+
+```cpp
+circle::trackable<circle::vector_tree_model<std::string>> files{2};
+const auto source = files->append(circle::root_node, {"src", ""});
+files->append(source, {"main.cpp", "4 kB"});
+
+auto tree = view.content_item()->add<circle::tree_view<std::string>>();
+tree->clip = true;
+tree->set_model(files);
+tree->expand_recursively();
+```
+
+Rows are the nodes that are not below a collapsed one; `node_at()` and `row_of()` convert
+between them. `expand()`, `collapse()`, `toggle_expanded()` and `expand_to(node)` change
+what is shown, and `expanded` and `collapsed` report it. A collapsed row remembers what was
+expanded below it. The user clicks the arrow, double-clicks the row, or presses Left and
+Right. When the current row disappears below a collapsed one, that one becomes current.
+
+Trees of texts have a delegate. Other types need one, which gets the value together with
+its place in the tree:
+
+```cpp
+tree->set_delegate<circle::label>(
+    [](circle::label& cell, circle::property<int>&, circle::property<int>&,
+       circle::property<circle::tree_item<file>>& data) {
+        cell.text = BIND((data, item),
+                         std::string(item.depth * 4, ' ') + item.value.name);
+    });
+```
+
+Derive from `tree_model<T>` to show a tree you already have. Everything described for
+TableView, such as column widths and header views, works here too.
 
 Loader is optional: a `component` factory returns an owned `ptr<item>`, and
 `loader` retains the created item. `set_component<T>(setup)` owns its factory;

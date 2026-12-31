@@ -97,4 +97,5 @@
 #include <circle/utils/gfx.hpp>
 #include <circle/utils/utf8.hpp>
 #include <circle/validator.hpp>
+#include <circle/tree_view.hpp>
 #include <circle/window.hpp>

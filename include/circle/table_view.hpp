@@ -132,6 +132,16 @@ protected:
         }
     };
     virtual item_ptr instance_at(table_cell cell) const = 0;
+    // Handles a key that moves the current cell; returns whether it did.
+    virtual bool navigate(key_code key);
+    // Called for a click at a point of a cell. Returning true keeps it from
+    // the current cell and from cell_clicked.
+    virtual bool handle_click(table_cell /*cell*/, point /*inside*/,
+                              bool /*double_click*/)
+    {
+        return false;
+    }
+    void move_current(int row, int column);
     // Creates, recycles and places the delegates.
     virtual void update_cells() = 0;
 
@@ -179,9 +189,7 @@ private:
     void sizes_changed();
     void update_content_size();
     void follow_sync_view();
-    void move_current(int row, int column);
     void show_current();
-    bool navigate(key_code key);
     void refresh();
 
     // The column or row whose border is at this place, or -1.
@@ -198,6 +206,7 @@ private:
 
     point press_;
     bool pressed_{};
+    bool double_click_{};
     int resized_column_{-1};
     int resized_row_{-1};
     unit resize_start_{};

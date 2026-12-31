@@ -152,6 +152,7 @@ type circle::tool_tip
 type circle::tool_tip_attached
 type circle::transition
 type circle::transition_playback
+type circle::tree_view_delegate
 type circle::validator
 type circle::vertical_header_view
 type circle::window

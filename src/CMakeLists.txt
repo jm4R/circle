@@ -97,6 +97,7 @@ add_library(circle-core-objects OBJECT
     item_view.cpp
     list_view.cpp
     table_view.cpp
+    tree_view.cpp
     loader.cpp
     mouse_area.cpp
     controls/menu.cpp
@@ -251,6 +252,8 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/list_view.hpp
     ${circle_include_dir}/table_model.hpp
     ${circle_include_dir}/table_view.hpp
+    ${circle_include_dir}/tree_model.hpp
+    ${circle_include_dir}/tree_view.hpp
     ${circle_include_dir}/component.hpp
     ${circle_include_dir}/loader.hpp
     ${circle_include_dir}/mouse_area.hpp

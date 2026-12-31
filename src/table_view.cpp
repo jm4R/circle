@@ -776,6 +776,7 @@ void table_view_base::on_event(event& ev)
         }
         press_ = {x, y};
         pressed_ = true;
+        double_click_ = ev.pointer.click_count == 2;
         resized_column_ =
             resizable_columns ? border_at(column_axis(), content.x) : -1;
         resized_row_ = resizable_rows && resized_column_ < 0
@@ -832,6 +833,13 @@ void table_view_base::on_event(event& ev)
     }
     const auto cell = cell_at_position(content.x, content.y);
     if (!cell.is_valid())
+    {
+        return;
+    }
+    const auto place = cell_rectangle(cell);
+    if (handle_click(cell, {content.x - place.x, content.y - place.y},
+                     double_click_) ||
+        !self)
     {
         return;
     }
