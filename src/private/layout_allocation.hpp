@@ -1,10 +1,40 @@
 #pragma once
 
+#include <circle/layout.hpp>
+
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 namespace circle::detail {
+
+inline bool aligns_baseline(std::uint32_t alignment)
+{
+    return (alignment & align_baseline) &&
+           !(alignment & (align_top | align_vcenter | align_bottom));
+}
+
+// What the baseline-aligned items of one row need above and below the baseline.
+struct baseline_extent
+{
+    unit above{};
+    unit below{};
+    bool used{};
+
+    void add(unit baseline, unit height)
+    {
+        above = used ? std::max(above, baseline) : baseline;
+        below = used ? std::max(below, height - baseline) : height - baseline;
+        used = true;
+    }
+    unit size() const { return above + below; }
+    // The baseline when both parts are centered in a row of this height.
+    unit position_within(unit height) const
+    {
+        return (height - size()) / 2 + above;
+    }
+};
 
 struct layout_axis_cell
 {

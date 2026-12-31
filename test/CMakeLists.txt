@@ -8,6 +8,7 @@ link_libraries(circle-backend-headers)
 add_executable(circle-test
     accessibility_test.cpp
     anchors_test.cpp
+    baseline_test.cpp
     animation_memory_test.cpp
     animation_group_test.cpp
     property_action_test.cpp

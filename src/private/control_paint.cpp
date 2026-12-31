@@ -263,6 +263,25 @@ unit measure_text_height(const std::string& text, int pixel_size)
     return lines * static_cast<unit>(pixel_size) * 1.2f;
 }
 
+unit centered_text_baseline(const std::string& text, int pixel_size, unit y,
+                            unit height)
+{
+    unit ascent = static_cast<unit>(pixel_size) * 0.93f;
+    if (auto* services = runtime::current())
+    {
+        circle::font descriptor;
+        descriptor.pixel_size = pixel_size;
+        const auto font_context = services->fonts().get(descriptor);
+        if (font_context.typeface)
+        {
+            SkFontMetrics metrics{};
+            make_sk_font(font_context).getMetrics(&metrics);
+            ascent = -metrics.fAscent;
+        }
+    }
+    return y + (height - measure_text_height(text, pixel_size)) / 2 + ascent;
+}
+
 unit extra_label_lines_height(const std::string& text, int pixel_size)
 {
     if (text.find('\n') == std::string::npos)

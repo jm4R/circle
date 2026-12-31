@@ -123,12 +123,15 @@ private:
 
 private:
     void update_effective_alignment();
+    void update_baseline();
+    float vertical_offset() const;
 
     bool right_to_left_{false};
     std::size_t visible_line_count_{};
     bool text_left_out_{false};
     unit text_height_{};
     float render_font_size_{};
+    float ascent_{};
     std::string display_text_;
     std::unique_ptr<detail::text_layout> layout_;
     // Replaces the last visible line.

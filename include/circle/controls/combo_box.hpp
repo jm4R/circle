@@ -3,6 +3,7 @@
 #include <circle/export.hpp>
 
 #include <circle/controls/control.hpp>
+#include <circle/controls/detail/theme_follower.hpp>
 #include <circle/controls/popup.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
@@ -48,6 +49,7 @@ private:
     friend class combo_popup_rows;
 
     void update_current_text();
+    void update_baseline();
     void layout_popup();
     void toggle_popup();
     void select_item(int index);
@@ -59,6 +61,7 @@ private:
 
     scoped_connection popup_opened_changed_;
     ptr<popup> popup_target_;
+    detail::theme_follower<unit> style_baseline_{baseline_offset};
 };
 
 } // namespace circle

@@ -155,6 +155,9 @@ spin_box_control::spin_box_control()
     wrap.value_changed().connect([this] { refresh_children(); });
     width.value_changed().connect([this] { relayout(); });
     height.value_changed().connect([this] { relayout(); });
+    editor_->baseline_offset.value_changed().connect(
+        [this](unit value) { style_baseline_.apply(value); });
+    style_baseline_.apply(*editor_->baseline_offset);
     key_pressed.connect_own([this](key_event& ev) {
         if (!*enabled)
         {

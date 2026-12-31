@@ -5,6 +5,7 @@
 
 #include <circle/controls/button.hpp>
 #include <circle/controls/control.hpp>
+#include <circle/controls/detail/theme_follower.hpp>
 #include <circle/controls/text_field.hpp>
 #include <circle/timer.hpp>
 
@@ -49,6 +50,7 @@ private:
     tracking_ptr<button> increase_button_;
     tracking_ptr<button> decrease_button_;
     ptr<timer> press_repeat_;
+    theme_follower<unit> style_baseline_{baseline_offset};
     bool press_repeated_{};
     std::vector<scoped_connection> part_connections_;
 };

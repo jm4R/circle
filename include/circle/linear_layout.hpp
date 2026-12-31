@@ -51,6 +51,7 @@ private:
         scoped_connection width_changed;
         scoped_connection height_changed;
         scoped_connection hints_changed;
+        scoped_connection baseline_changed;
     };
     std::vector<observation> observed_children_;
 };

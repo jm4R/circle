@@ -30,7 +30,7 @@ second implementation log.
 
 | Category | Still missing or incomplete |
 | --- | --- |
-| Existing visual APIs | Anchor `horizontalCenterOffset`/`verticalCenterOffset` and baseline anchors; `Item.baselineOffset` and layout baseline alignment (`align_baseline` exists, but layouts treat it as vertical centering, while Qt aligns the first-line baselines of a row's `Qt.AlignBaseline` items and grows the row to fit them); MouseEvent flags and full MouseArea filtering/propagation; image network sources/sourceSize/mipmap; shaped/rich text; editor overwrite mode and cursor delegates. |
+| Existing visual APIs | MouseEvent flags and full MouseArea filtering/propagation; image network sources/sourceSize/mipmap; shaped/rich text; editor overwrite mode and cursor delegates. |
 | Existing control APIs | Switch dragging/positions; ComboBox editing/roles/`find()`; ScrollBar `active` while the attached content moves (Circle's Flickable also does not report `moving` during wheel scrolling, which activates Qt's bars); TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; DialogButtonBox alignment/position/platform layout; ScrollView-like `scroll_area` content size derived from the implicit size of its single content child (Circle measures the children rectangle of the content). |
 | Existing view/window APIs | ListView sections, headers/footers, variable cells and broader transitions; StackView targeted navigation/attached state and pages that keep an explicit size (Circle always resizes pages to the view); positioner alignment and LayoutMirroring; fuller Window visibility/state/screen/flags. |
 | Missing components | GridView, TableView and TreeView; BusyIndicator and Dial; Pane and Frame (empty padded/framed panels whose single child provides the content size); a richer input-method abstraction, AnchorAnimation and a RotationAnimation with a direction. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
@@ -124,6 +124,8 @@ See [external integration](external-framework-integration.md) for the full contr
   instead of `map_to_window()`, `window_flags::frameless_window_hint` instead of the
   `bool` of the Window constructor and `borderless()`, and
   `runtime::request_continuous_frames()` instead of the `application` pair.
+- `align_baseline` now lines up the text baselines of a row instead of centering the
+  items. `item::baseline_offset` and baseline anchors are new.
 - `menu::item_at()` returns any row as an `item_ptr`. Use `menu_item_at()` where you
   need the `menu_item`.
 - Children added to `scroll_area`, `group_box`, `tool_bar`, a `container` such as

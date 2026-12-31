@@ -65,6 +65,8 @@ struct linear_layout::entry
     int stretch{-1};
     bool fill_main{};
     bool fill_cross{};
+    // Placed by its baseline within the row.
+    bool on_baseline{};
     std::uint32_t alignment{};
 };
 
@@ -131,7 +133,8 @@ void linear_layout::observe_children()
         observed_children_.push_back(
             {child, child->implicit_width.value_changed().connect(changed),
              child->implicit_height.value_changed().connect(changed),
-             child->layout().changed().connect(changed)});
+             child->layout().changed().connect(changed),
+             child->baseline_offset.value_changed().connect(changed)});
     }
 }
 
@@ -203,6 +206,8 @@ void linear_layout::update_layout()
         value.stretch = horizontal ? *hints.horizontal_stretch_factor
                                    : *hints.vertical_stretch_factor;
         value.alignment = *hints.alignment;
+        value.on_baseline =
+            horizontal && detail::aligns_baseline(value.alignment);
         value.main_size = value.main_preferred;
         entries.push_back(std::move(value));
     }
@@ -262,6 +267,24 @@ void linear_layout::update_layout()
         uniform_minimum = std::max(uniform_minimum, value.main_cell_min);
         uniform_maximum = std::min(uniform_maximum, value.main_cell_max);
     }
+    // As in Qt Quick Layouts, items on the baseline make the row as high as the
+    // part above it and the part below it need together.
+    detail::baseline_extent baseline_minimum;
+    detail::baseline_extent baseline_preferred;
+    for (const auto& value : entries)
+    {
+        if (value.on_baseline)
+        {
+            baseline_minimum.add(*value.child->baseline_offset,
+                                 value.cross_cell_min);
+            baseline_preferred.add(*value.child->baseline_offset,
+                                   value.cross_cell_preferred);
+        }
+    }
+    minimum_cross = std::max(minimum_cross, baseline_minimum.size());
+    implicit_cross =
+        std::max({implicit_cross, minimum_cross, baseline_preferred.size()});
+    maximum_cross = std::max(maximum_cross, minimum_cross);
     if (*uniform_cell_sizes && !entries.empty())
     {
         uniform_maximum = std::max(uniform_minimum, uniform_maximum);
@@ -367,6 +390,15 @@ void linear_layout::update_layout()
     }
 
     auto place_cross = [&](entry& value, unit size) {
+        if (value.on_baseline)
+        {
+            value.child->y = baseline_minimum.position_within(available_cross) -
+                             *value.child->baseline_offset + value.cross_before;
+            value.child->height =
+                value.fill_cross ? value.cross_min : value.cross_preferred;
+            value.child->width = size;
+            return;
+        }
         const unit extent = std::max(
             unit{0}, available_cross - value.cross_before - value.cross_after);
         const unit child_size =

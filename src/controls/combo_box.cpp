@@ -164,6 +164,7 @@ combo_box::combo_box()
     popup_target_->z = 1000;
     popup_target_->set_parent(tracking_from(this));
 
+    height.value_changed() += [this] { update_baseline(); };
     count.set(BIND(model, static_cast<int>(model.size())));
     model.value_changed() += [this] {
         auto self = tracking_from(this);
@@ -453,9 +454,16 @@ void combo_box::update_implicit_size()
     implicit_height = palette.control_height;
 }
 
+void combo_box::update_baseline()
+{
+    style_baseline_.apply(detail::centered_text_baseline(
+        *current_text, resolved_theme().control_font_size, 0, *height));
+}
+
 void combo_box::on_theme_changed()
 {
     control::on_theme_changed();
+    update_baseline();
     layout_popup();
     if (popup_open && popup_target_)
     {

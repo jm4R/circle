@@ -73,6 +73,7 @@ private:
     float line_left(std::size_t line) const;
     float line_top(std::size_t line) const;
     float line_height() const;
+    void update_baseline();
     void move_vertically(int lines, bool extend_selection);
 
     std::unique_ptr<layout_state> layout_;

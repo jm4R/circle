@@ -74,6 +74,11 @@ text_input::text_input()
             }
             update_acceptable_input();
         };
+    const auto follow_baseline = [this] { update_baseline(); };
+    height.value_changed() += follow_baseline;
+    top_padding.value_changed() += follow_baseline;
+    bottom_padding.value_changed() += follow_baseline;
+    vertical_alignment.value_changed() += follow_baseline;
     refresh();
 }
 
@@ -741,6 +746,11 @@ float text_input::text_left() const
     return static_cast<float>(*left_padding) + offset;
 }
 
+void text_input::update_baseline()
+{
+    baseline_offset = text_top() + ascent_;
+}
+
 float text_input::text_top() const
 {
     const float available =
@@ -762,10 +772,17 @@ void text_input::relayout()
 {
     display_text.set(display_with_preedit());
     reshape();
+    SkFontMetrics metrics{};
+    if (const auto sk_font = detail::make_sk_font(font))
+    {
+        sk_font->getMetrics(&metrics);
+    }
+    ascent_ = -metrics.fAscent;
     set_content_width(static_cast<unit>(composed_->line.width));
     set_content_height(static_cast<unit>(line_height()));
     publish_implicit_size(*content_width + *left_padding + *right_padding,
                           *content_height + *top_padding + *bottom_padding);
+    update_baseline();
     update_scroll();
 }
 

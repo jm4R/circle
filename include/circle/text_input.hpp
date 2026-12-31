@@ -104,6 +104,7 @@ private:
     float text_area_width() const;
     float text_left() const;
     float text_top() const;
+    void update_baseline();
     void update_scroll();
     validator::state_t validation_state(std::string& candidate,
                                         int& position) const;
@@ -121,6 +122,7 @@ private:
     mutable std::vector<std::size_t> graphemes_;
     const std::vector<std::size_t>& source_graphemes() const;
     float scroll_{0};
+    float ascent_{};
     bool password_echo_editing_{false};
 };
 

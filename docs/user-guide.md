@@ -396,7 +396,20 @@ next->anchors.set_left(panel, circle::anchors::right);
 next->anchors.left_margin = 8;
 ```
 
-Available points are left/horizontal_center/right and top/vertical_center/bottom.
+Available points are left/horizontal_center/right and
+top/vertical_center/bottom/baseline. `horizontal_center_offset` and
+`vertical_center_offset` shift a centered item.
+
+`item::baseline_offset` is the distance from the top of an item to the baseline of
+the first line of its text. Text, editors and controls with a label maintain it;
+assign it on your own items. A baseline anchor lines up texts of different sizes and
+cannot be combined with another vertical anchor:
+
+```cpp
+unit->anchors.set_left(number, circle::anchors::right);
+unit->anchors.set_baseline(number, circle::anchors::baseline);
+```
+
 Center lines sit at a whole-pixel offset: half of the width or height is
 rounded, so a centered item lands on whole pixels even in an odd-sized parent.
 Set `anchors.align_when_centered = false` on an item to keep its exact half
@@ -451,6 +464,10 @@ the current implicit size.
 
 `item::layout()` lazily provides minimum/preferred/maximum sizes, fill flags,
 alignment, common/per-side margins, stretch factors, row/column and spans.
+In `row_layout` and in the rows of `grid_layout`, `align_baseline` puts the text of
+such items on one line and makes the row high enough for them. An item spanning
+several rows is centered instead. As in Qt, `fill_height` leaves such an item at its
+minimum height.
 Linear layouts and GridLayout tracks shrink from preferred sizes toward minima
 independently of stretch factors. Growth transitions from preferred-size proportions toward positive
 stretch ratios, respecting maxima. Zero factors use the default proportions

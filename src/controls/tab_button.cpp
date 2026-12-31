@@ -37,6 +37,11 @@ void tab_button::update_implicit_size()
                                content.height + content_vertical_padding * 2);
 }
 
+unit tab_button::label_baseline() const
+{
+    return icon_label_baseline(0, *height - 2);
+}
+
 color tab_button::default_icon_color() const
 {
     const auto palette = resolved_theme();

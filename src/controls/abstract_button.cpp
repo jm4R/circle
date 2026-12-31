@@ -27,10 +27,12 @@ abstract_button::abstract_button()
         mnemonic_end_ = marked ? parsed.underline_end : 0;
         mnemonic_key_ = parsed.key;
         update_implicit_size();
+        update_baseline();
         redraw();
     };
     const auto relayout_icon_label = [this] {
         update_implicit_size();
+        update_baseline();
         redraw();
     };
     icon.name.value_changed() += relayout_icon_label;
@@ -39,6 +41,7 @@ abstract_button::abstract_button()
     icon.height.value_changed() += relayout_icon_label;
     icon.cache.value_changed() += relayout_icon_label;
     display.value_changed() += relayout_icon_label;
+    height.value_changed() += [this] { update_baseline(); };
     icon.color.value_changed() += [this] {
         if (!applying_icon_color_)
         {
@@ -113,6 +116,30 @@ void abstract_button::on_theme_changed()
 {
     control::on_theme_changed();
     update_icon_color();
+    update_baseline();
+}
+
+unit abstract_button::label_baseline() const
+{
+    return icon_label_baseline(0, *height);
+}
+
+unit abstract_button::icon_label_baseline(unit y, unit height) const
+{
+    if (display == text_under_icon)
+    {
+        const auto parts = icon_label_layout();
+        const unit above_text = parts.icon_extent.height + parts.spacing;
+        y += (height - above_text - parts.text_extent.height) / 2 + above_text;
+        height = parts.text_extent.height;
+    }
+    return detail::centered_text_baseline(
+        label_text_, resolved_theme().control_font_size, y, height);
+}
+
+void abstract_button::update_baseline()
+{
+    style_baseline_.apply(label_baseline());
 }
 
 color abstract_button::default_icon_color() const

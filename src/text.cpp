@@ -71,6 +71,7 @@ text_item::text_item()
         }
     });
     height.value_changed().connect([this] {
+        update_baseline();
         if (font_size_mode == vertical_fit || font_size_mode == fit ||
             elide == elide_right)
         {
@@ -83,6 +84,7 @@ text_item::text_item()
         [this] { update_effective_alignment(); });
     redraw_on(effective_horizontal_alignment, vertical_alignment, style,
               style_color);
+    vertical_alignment.value_changed().connect([this] { update_baseline(); });
     color.value_changed().connect([this] { redraw(); });
     recalculate_size();
 }
@@ -116,11 +118,7 @@ void text_item::draw(gfx::context ctx)
         SkColorSetARGB(gfx::apply_opacity(c.a, ctx.opacity), c.r, c.g, c.b));
     paint.setAntiAlias(true);
 
-    const float vertical_offset =
-        vertical_alignment == align_bottom    ? *height - text_height_
-        : vertical_alignment == align_vcenter ? (*height - text_height_) / 2
-                                              : 0;
-    float y = baseline + vertical_offset;
+    float y = baseline + vertical_offset();
     for (std::size_t index = 0; index < visible_line_count_; ++index)
     {
         const bool elided = elided_line_ && index + 1 == visible_line_count_;
@@ -231,6 +229,7 @@ void text_item::recalculate_size()
     truncated.set(text_left_out_);
 
     recalculating_ = false;
+    update_baseline();
     redraw();
 }
 
@@ -290,6 +289,7 @@ bool text_item::update_layout(gfx::font_context f)
     }
     SkFontMetrics metrics;
     skFont.getMetrics(&metrics);
+    ascent_ = -metrics.fAscent;
     const float line_height = detail::line_height_of(metrics);
 
     layout_ = std::make_unique<detail::text_layout>();
@@ -395,6 +395,28 @@ void text_item::elide_last_line(const SkFont& skFont, float available_width)
                                             mode, tab_stop_distance)
                              .text,
                          skFont, detail::text_wrap::none, 0, tab_stop_distance);
+}
+
+float text_item::vertical_offset() const
+{
+    switch (*vertical_alignment)
+    {
+    case align_bottom:
+        return *height - text_height_;
+    case align_vcenter:
+        return (*height - text_height_) / 2;
+    case align_top:
+        break;
+    }
+    return 0;
+}
+
+void text_item::update_baseline()
+{
+    if (!recalculating_)
+    {
+        baseline_offset = vertical_offset() + ascent_;
+    }
 }
 
 void text_item::update_effective_alignment()

@@ -134,6 +134,9 @@ public: /*properties*/
     property<unit> height;
     property<unit> implicit_width{0};
     property<unit> implicit_height{0};
+    // Distance from the top to the baseline of the item's text, used by
+    // baseline anchors and align_baseline.
+    property<unit> baseline_offset{0};
     property<float> scale{1.0f};
     property<float> rotation{0.0f};
     property<float> opacity{1.0f};

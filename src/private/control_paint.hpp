@@ -53,6 +53,10 @@ void draw_right_text(gfx::context ctx, const std::string& text, color ink,
                      int pixel_size, float right, float y, float height);
 // Width of text in the control font; estimated without a runtime.
 unit measure_text_width(const std::string& text, int pixel_size);
+// Baseline of the first line of a label centered in the given height;
+// estimated without a runtime.
+unit centered_text_baseline(const std::string& text, int pixel_size, unit y,
+                            unit height);
 // Height of all of a label's lines.
 unit measure_text_height(const std::string& text, int pixel_size);
 // Height a label's lines after the first add, as in Qt where "\n" breaks
