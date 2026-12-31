@@ -19,7 +19,7 @@ using detail::text_wrap;
 TEST_CASE("Font uses the QML default weight")
 {
     circle::font value;
-    REQUIRE(*value.weight == font::normal);
+    REQUIRE(*value.weight == font_weight::normal);
 }
 
 TEST_CASE("Font capitalization preserves source text and handles Unicode")
@@ -324,4 +324,20 @@ TEST_CASE("text layout updates only changed paragraphs consistently")
                     Approx(fresh.natural_width()));
         }
     }
+}
+
+// The values of QFont::Weight.
+TEST_CASE("font weights select the typeface weight")
+{
+    CHECK(static_cast<int>(font_weight::light) == 300);
+    CHECK(static_cast<int>(font_weight::black) == 900);
+    runtime host_runtime;
+    circle::font value;
+    value.weight = font_weight::extra_bold;
+    const auto extra_bold = host_runtime.fonts().get(value).typeface;
+    value.weight = font_weight::normal;
+    const auto normal = host_runtime.fonts().get(value).typeface;
+    CHECK(extra_bold != normal);
+    value.bold = true;
+    CHECK(host_runtime.fonts().get(value).typeface != normal);
 }

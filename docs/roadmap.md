@@ -113,6 +113,8 @@ See [external integration](external-framework-integration.md) for the full contr
 - `behavior` is now `behavior<T>`: write `behavior<unit>` where you name the type.
   Calls of `behavior_on()` do not change, but need `circle/behavior.hpp`.
   `color_animation` is an alias of `property_animation<color>`.
+- Font weights moved to `font_weight` and have the values of Qt: `light` is 300,
+  `black` is 900, `bold_` became `font_weight::bold`. `book` and `fat` are gone.
 - `menu::item_at()` returns any row as an `item_ptr`. Use `menu_item_at()` where you
   need the `menu_item`.
 - Children added to `scroll_area`, `group_box`, `tool_bar`, a `container` such as

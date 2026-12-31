@@ -670,7 +670,7 @@ partial compatibility.
 `color` has 8-bit RGBA channels: `color{80, 120, 200, 128}`.
 A hexadecimal integer is RGB with full alpha; `argb(0xAARRGGBB)` supplies alpha.
 `gradient` contains ordered `gradient_stop` values and horizontal/vertical
-orientation. `font` has reactive family, point/pixel size, weight, bold, italic,
+orientation. `font` has reactive family, point/pixel size, weight (`font_weight::light`…), bold, italic,
 underline, strikeout and capitalization members. `easing` supplies numeric
 easing functions. The Quad/Cubic/Quart/Quint/Expo/Circ/Back/Elastic/Bounce
 In/Out/InOut/OutIn families match Qt's default QEasingCurve parameters for

@@ -372,9 +372,9 @@ gfx::font_context font_database::get(const font& f)
 
     const bool is_italic = *f.italic;
     int weight = static_cast<int>(*f.weight);
-    if (*f.bold && weight < static_cast<int>(font::bold_))
+    if (*f.bold && weight < static_cast<int>(font_weight::bold))
     {
-        weight = static_cast<int>(font::bold_);
+        weight = static_cast<int>(font_weight::bold);
     }
 
     const typeface_key key{family, weight, is_italic};
