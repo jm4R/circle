@@ -48,9 +48,11 @@ jobs:
       - name: Raster suite
         run: ctest --test-dir build/${{ matrix.preset }} -LE gpu --output-on-failure --parallel 2 --no-tests=error
       - name: GPU and plugin integration under Mesa
-        if: matrix.preset == 'ci-clang'
+        if: matrix.preset == 'ci-clang' || matrix.preset == 'ci-asan'
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
+          # Mesa leaks on its own; the raster suite covers leaks in Circle.
+          ASAN_OPTIONS: detect_leaks=0:halt_on_error=1
         run: xvfb-run -a ctest --test-dir build/${{ matrix.preset }} -L gpu --output-on-failure --no-tests=error
       - uses: actions/upload-artifact@v4
         if: failure()

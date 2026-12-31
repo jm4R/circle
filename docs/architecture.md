@@ -1033,8 +1033,9 @@ coverage: report which platform paths were actually exercised.
 
 [Build and test](../.github/workflows/build.yml) runs on pushes, pull requests
 and manual dispatch. Native Ubuntu jobs use `ci-gcc`, `ci-clang`, `ci-asan` and
-`ci-ubsan` presets. Each runs the raster suite; Clang additionally runs the GPU
-and dynamic-plugin tests under Xvfb with Mesa software GL. This verifies GL
+`ci-ubsan` presets. Each runs the raster suite; `ci-clang` and `ci-asan` also run the
+GPU and dynamic-plugin tests under Xvfb with Mesa software GL, without leak detection
+because Mesa leaks on its own. This verifies GL
 integration, not hardware acceleration. Sanitizer presets instrument Circle and C++ test dependencies; SDL C sources
 and the cached release Skia archive are not instrumented.
 Skia-facing implementation and backend-test translation units disable the UBSan

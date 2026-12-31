@@ -71,7 +71,10 @@ symbols are hidden; include public headers and link `circle::core`.
 See [export architecture](architecture.md#shared-library-exports) for the ABI audit.
 Destroy a plugin
 view before unloading its module, and call `abandon_context()` when a context
-is lost before it can be made current again.
+is lost before it can be made current again. Also call it before you destroy the
+context and create another for the same view: a driver can give the new context
+the address of the old one, and Circle could not tell them apart. Textures you
+kept from a replaced or abandoned context are safe to destroy but read as empty.
 
 ## Advanced explicit integration
 
