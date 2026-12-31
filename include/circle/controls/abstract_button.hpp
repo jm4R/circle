@@ -113,6 +113,9 @@ protected:
     // Baseline of draw_icon_label() in an area of this vertical extent.
     unit icon_label_baseline(unit y, unit height) const;
     virtual bool next_check_state() const;
+    // Whether a button pressed with the pointer stays pressed, and clicks, when
+    // the pointer leaves it.
+    virtual bool keeps_pressed_outside() const { return false; }
     // Applies one interactive check-state step; returns whether toggled is
     // emitted.
     virtual bool advance_check_state();
@@ -125,6 +128,9 @@ private:
     friend class button_group;
     friend class button_group_attached;
     void update_baseline();
+    // Returns false when a handler destroyed the button.
+    bool step_check_state();
+    void finish_click(bool clicks);
     void start_hold_timer();
     void stop_hold_timer();
     bool keeps_checked_on_click() const;

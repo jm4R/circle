@@ -99,12 +99,7 @@ abstract_button::abstract_button()
         {
             stop_hold_timer();
             pressed_ = false;
-            auto self = item::tracking_from(this);
-            released();
-            if (self && !self->held_)
-            {
-                self->activate();
-            }
+            finish_click(!held_);
             ev.accepted = true;
         }
     });
@@ -366,13 +361,13 @@ void abstract_button::on_event(event& ev)
         if (pointer_down_)
         {
             const bool was_inside = *pressed;
-            pressed_ = *hovered;
+            pressed_ = *hovered || keeps_pressed_outside();
             if (*pressed && !was_inside && auto_repeat)
             {
                 start_hold_timer();
             }
         }
-        if (!hovered)
+        if (!pressed)
         {
             stop_hold_timer();
         }
@@ -383,14 +378,9 @@ void abstract_button::on_event(event& ev)
     {
         pointer_down_ = false;
         stop_hold_timer();
-        if (hovered && *enabled)
+        if ((hovered || keeps_pressed_outside()) && *enabled)
         {
-            auto self = item::tracking_from(this);
-            released();
-            if (self && !self->held_ && !self->double_click_)
-            {
-                self->activate();
-            }
+            finish_click(!held_ && !double_click_);
         }
         else
         {
@@ -474,25 +464,37 @@ void abstract_button::uncheck_auto_exclusive_siblings()
     }
 }
 
-void abstract_button::activate()
+bool abstract_button::step_check_state()
 {
-    if (!*enabled)
+    auto self = item::tracking_from(this);
+    if (*enabled && checkable && advance_check_state() && self)
+    {
+        toggled();
+    }
+    return static_cast<bool>(self);
+}
+
+// Like Qt, the state changes before released() and clicked() report the click.
+void abstract_button::finish_click(bool clicks)
+{
+    auto self = item::tracking_from(this);
+    if (clicks && !step_check_state())
     {
         return;
     }
-    if (checkable)
+    released();
+    if (self && clicks && *enabled)
     {
-        auto self = item::tracking_from(this);
-        if (advance_check_state() && self)
-        {
-            toggled();
-        }
-        if (!self)
-        {
-            return;
-        }
+        clicked();
     }
-    clicked();
+}
+
+void abstract_button::activate()
+{
+    if (*enabled && step_check_state())
+    {
+        clicked();
+    }
 }
 
 void abstract_button::describe_accessibility(

@@ -113,6 +113,7 @@ add_executable(circle-test
     spin_box_test.cpp
     stack_view_test.cpp
     structural_controls_test.cpp
+    switch_drag_test.cpp
     tab_bar_test.cpp
     tap_handler_window_test.cpp
     theme_test.cpp
