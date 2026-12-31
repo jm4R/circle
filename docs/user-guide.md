@@ -977,7 +977,7 @@ delegate's lifetime.
 
 #### ListView
 
-ListView recycles its delegates in either orientation. It has no sections.
+ListView recycles its delegates in either orientation.
 
 A vertical view gives each delegate its own width and each row takes the height of its
 delegate, also when that changes later; a horizontal view swaps the axes. So a
@@ -997,6 +997,20 @@ title->text = "Tracks";
 
 `position_view_at_beginning()` and `position_view_at_end()` show them, while
 `position_view_at_index()` counts rows only.
+
+`set_section<T>()` puts a label above the first row of each group of rows with an equal
+text. Sort the model by that text. `current_section` names the group at the start of the
+view, and `current_label_at_start` keeps its label there until the next one pushes it out:
+
+```cpp
+view->set_section<circle::label>(
+    &track::album, [](circle::label& label, circle::property<std::string>& album) {
+        label.text = BIND_EQ(album);
+    });
+view->current_label_at_start = true;
+```
+
+A label that stays at the start needs a background of its own, because rows pass under it.
 
 Set `cell_size` above 0 to give every row that size without measuring it. That makes
 `content_height` exact from the start:

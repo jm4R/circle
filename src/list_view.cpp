@@ -36,11 +36,11 @@ list_view_base::list_view_base()
     content_y.value_changed().connect(on_change);
     width.value_changed().connect(on_change);
     height.value_changed().connect(on_change);
-    cell_size.value_changed().connect([this, on_change](unit size) {
-        rows_->set_fixed_size(size);
-        update_content_extent();
+    cell_size.value_changed().connect([this, on_change] {
+        update_row_mode();
         on_change();
     });
+    current_label_at_start.value_changed().connect(on_change);
     spacing.value_changed().connect([this, on_change](unit value) {
         const int first = first_visible_row();
         const unit before = row_offset(first);
@@ -129,8 +129,9 @@ void list_view_base::decrement_current_index()
 
 rect list_view_base::cell_rectangle(int index) const
 {
-    const unit offset = row_offset(index);
-    const unit extent = static_cast<unit>(rows_->size(index));
+    const unit label = label_size_at(index);
+    const unit offset = row_offset(index) + label;
+    const unit extent = static_cast<unit>(rows_->size(index)) - label;
     if (is_vertical())
     {
         return {0, offset, *width, extent};
@@ -176,8 +177,9 @@ std::optional<list_view_base::position_mode_t>
     }
     const unit viewport = is_vertical() ? *height : *width;
     const unit scroll = is_vertical() ? *content_y : *content_x;
-    const unit start = row_offset(index);
-    const unit extent = static_cast<unit>(rows_->size(index));
+    const unit start = row_offset(index) - covered_at_start(index);
+    const unit extent =
+        static_cast<unit>(rows_->size(index)) + covered_at_start(index);
     const unit finish = start + extent;
     if (mode == ensure_visible && finish > scroll && start < scroll + viewport)
     {
@@ -196,6 +198,10 @@ unit list_view_base::position_for(int index, position_mode_t edge) const
     const unit viewport = is_vertical() ? *height : *width;
     const unit extent = static_cast<unit>(rows_->size(index));
     unit target = row_offset(index);
+    if (edge == beginning)
+    {
+        target -= covered_at_start(index);
+    }
     if (edge == center)
     {
         target -= (viewport - extent) / 2;
@@ -206,6 +212,12 @@ unit list_view_base::position_for(int index, position_mode_t edge) const
     }
     const unit total = is_vertical() ? *content_height : *content_width;
     return std::clamp(target, unit{0}, std::max(unit{0}, total - viewport));
+}
+
+void list_view_base::update_row_mode()
+{
+    rows_->set_fixed_size(has_sections() ? unit{0} : *cell_size);
+    update_content_extent();
 }
 
 bool list_view_base::measures_rows() const
@@ -468,7 +480,7 @@ int list_view_base::index_at(unit x, unit y) const
         return -1;
     }
     const int index = rows_->row_at(along - header_.extent);
-    return index >= 0 && along >= header_.extent &&
+    return index >= 0 && along >= row_offset(index) + label_size_at(index) &&
                    along < row_offset(index) + rows_->size(index)
                ? index
                : -1;

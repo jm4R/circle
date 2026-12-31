@@ -12,6 +12,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -67,6 +68,11 @@ public: /*properties*/
     readonly_property<item_ptr, list_view_base> highlight_item;
     readonly_property<item_ptr, list_view_base> header_item;
     readonly_property<item_ptr, list_view_base> footer_item;
+    // Section of the first visible row; see list_view::set_section().
+    readonly_property<std::string, list_view_base> current_section;
+    // Keeps the label of the current section at the start of the view, like
+    // ViewSection.CurrentLabelAtStart.
+    property<bool> current_label_at_start{false};
     property<bool> highlight_follows_current_item{true};
     // Milliseconds; -1 derives the duration from highlight_move_velocity.
     property<int> highlight_move_duration{-1};
@@ -128,6 +134,17 @@ protected:
     bool is_vertical() const { return *orientation == vertical; }
 
     virtual item_ptr instance_at(int index) const = 0;
+    virtual bool has_sections() const { return false; }
+    // Size of the section label that belongs to a visible row.
+    virtual unit label_size_at(int /*index*/) const { return 0; }
+    // How much of a row at the start of the view the current label covers.
+    virtual unit covered_at_start(int /*index*/) const { return 0; }
+    // Rows with labels differ in size even with a cell_size.
+    void update_row_mode();
+    void publish_section(std::string value)
+    {
+        current_section.set(std::move(value));
+    }
     // Keeps the same row current across insertions and removals.
     void shift_current_index(int first, int count, bool inserted);
     void follow_current_row(int from, int to, int moved);
@@ -260,6 +277,39 @@ public:
         }
     }
 
+    // Splits the rows into sections: rows in a row with equal texts belong
+    // together, and the first of them gets a label above it. `criterion` is a
+    // function or a member of the row; `setup` gets the label and the text of
+    // its section.
+    template <typename LabelType, typename Criterion>
+    void set_section(
+        Criterion criterion,
+        std::function<void(LabelType&, property<std::string>&)> setup)
+    {
+        clear_section();
+        section_of_ = [criterion](const T& value) -> std::string {
+            return std::invoke(criterion, value);
+        };
+        make_label_ = [setup] {
+            auto created = make_ptr<LabelType>();
+            auto& text = created->template attached<label_role>().section;
+            setup(*created, text);
+            return ptr<item>{std::move(created)};
+        };
+        update_row_mode();
+        update_visible();
+    }
+    void clear_section()
+    {
+        reset_items();
+        section_of_ = {};
+        make_label_ = {};
+        retire_label(pinned_label_);
+        publish_section({});
+        update_row_mode();
+        update_visible();
+    }
+
 protected:
     void update_visible() override
     {
@@ -319,7 +369,8 @@ private:
         {
             const rect previous{*e->instance->x, *e->instance->y,
                                 *e->instance->width, *e->instance->height};
-            const unit destination = row_offset(idx);
+            const unit label_size = place_label(idx, *e);
+            const unit destination = row_offset(idx) + label_size;
             if (e->transition_finished)
             {
                 e->playback.reset();
@@ -367,6 +418,7 @@ private:
                 e->transition_finished = false;
             }
         }
+        place_current_label();
         refresh_current();
         for (const auto& [index, value] : active_)
         {
@@ -387,6 +439,23 @@ protected:
             return {};
         }
         return found->second->instance;
+    }
+
+    bool has_sections() const override { return bool(section_of_); }
+
+    unit label_size_at(int index) const override
+    {
+        const auto found = active_.find(index);
+        return found == active_.end() ? unit{0} : found->second->label_size;
+    }
+
+    unit covered_at_start(int index) const override
+    {
+        return current_label_at_start && pinned_label_ && has_sections() &&
+                       model_ && index < model_->size() &&
+                       !starts_section(index)
+                   ? along(*pinned_label_)
+                   : unit{0};
     }
 
     void reset_items() override
@@ -430,6 +499,7 @@ private:
             if (is_outside(it->first))
             {
                 it->second->instance->visible = false;
+                release_label(it->second->label);
                 reset_presentation(*it->second);
                 pool_.push_back(std::move(it->second));
                 it = active_.erase(it);
@@ -477,6 +547,7 @@ private:
                 value.instance->height = *height;
             }
             polish_delegate(*value.instance);
+            update_label(index, value);
             value.measured = extent_of(value);
             measure_row(index, value.measured);
         }
@@ -507,6 +578,11 @@ private:
         property<T> data{};
     };
 
+    struct label_role : attached_object
+    {
+        property<std::string> section;
+    };
+
     struct entry
     {
         explicit entry(roles& row) : row{row} {}
@@ -516,13 +592,146 @@ private:
         bool added{}, moved{}, displaced{}, transition_finished{};
         unit destination{}, cross_size{}, measured{};
         scoped_connection size_changed;
+        item_ptr label;
+        unit label_size{};
         tracking_ptr<transition> active_transition;
         std::shared_ptr<transition_playback> playback;
     };
 
+    unit along(const item& value) const
+    {
+        return is_vertical() ? *value.height : *value.width;
+    }
+
+    std::string section_at(int index) const
+    {
+        return section_of_(model_->at(index));
+    }
+
+    bool starts_section(int index) const
+    {
+        return index == 0 || section_at(index) != section_at(index - 1);
+    }
+
+    item_ptr take_label()
+    {
+        if (!label_pool_.empty())
+        {
+            auto result = std::move(label_pool_.back());
+            label_pool_.pop_back();
+            result->visible = true;
+            return result;
+        }
+        auto created = make_label_();
+        item::add(created);
+        auto result = retain_item(std::move(created));
+        for (auto* size : {&result->width, &result->height})
+        {
+            size->value_changed().connect([this] {
+                if (!laying_out_)
+                {
+                    sizes_changed_ = true;
+                    set_polish_needed();
+                }
+            });
+        }
+        return result;
+    }
+
+    void release_label(item_ptr& label)
+    {
+        if (label)
+        {
+            label->visible = false;
+            label_pool_.push_back(std::exchange(label, {}));
+        }
+    }
+
+    void retire_label(item_ptr& label)
+    {
+        if (label)
+        {
+            label->visible = false;
+            retired_.push_back(std::exchange(label, {}));
+            set_polish_needed();
+        }
+    }
+
+    void show_section(const item_ptr& label, std::string section)
+    {
+        label->template attached<label_role>().section = std::move(section);
+        (is_vertical() ? label->width : label->height) =
+            is_vertical() ? *width : *height;
+        polish_delegate(*label);
+    }
+
+    void update_label(int index, entry& value)
+    {
+        if (!has_sections() || !starts_section(index))
+        {
+            release_label(value.label);
+            return;
+        }
+        if (!value.label)
+        {
+            value.label = take_label();
+        }
+        show_section(value.label, section_at(index));
+    }
+
+    unit place_label(int index, entry& value)
+    {
+        value.label_size = value.label ? along(*value.label) : unit{0};
+        if (value.label)
+        {
+            (is_vertical() ? value.label->y : value.label->x) =
+                row_offset(index);
+        }
+        return value.label_size;
+    }
+
+    // The next label pushes the current one out of the view.
+    void place_current_label()
+    {
+        const int first = has_sections() ? first_visible_row() : -1;
+        if (first < 0)
+        {
+            release_label(pinned_label_);
+            publish_section({});
+            return;
+        }
+        const auto section = section_at(first);
+        const unit start = is_vertical() ? *content_y : *content_x;
+        if (!current_label_at_start || start <= row_offset(0))
+        {
+            release_label(pinned_label_);
+        }
+        else
+        {
+            if (!pinned_label_)
+            {
+                pinned_label_ = take_label();
+            }
+            show_section(pinned_label_, section);
+            pinned_label_->z = 1;
+            unit place = start;
+            for (const auto& [index, value] : active_)
+            {
+                const unit offset = row_offset(index);
+                if (value->label && index > first)
+                {
+                    place = std::min(place, offset - along(*pinned_label_));
+                }
+            }
+            (is_vertical() ? pinned_label_->y : pinned_label_->x) = place;
+        }
+        publish_section(section);
+    }
+
     unit extent_of(const entry& value) const
     {
-        return is_vertical() ? *value.instance->height : *value.instance->width;
+        const unit row = *cell_size > 0 ? *cell_size : along(*value.instance);
+        return row + (value.label ? along(*value.label) : unit{0});
     }
 
     std::unique_ptr<entry> take_or_create(int index)
@@ -578,6 +787,11 @@ private:
         }
         active_.clear();
         pool_.clear();
+        for (auto& label : label_pool_)
+        {
+            retire_label(label);
+        }
+        label_pool_.clear();
         if (!retired_.empty())
         {
             set_polish_needed();
@@ -639,6 +853,7 @@ private:
         value->instance->visible = false;
         reset_presentation(*value);
         value->row.index = -1;
+        retire_label(value->label);
         retired_.push_back(std::move(value->instance));
     }
 
@@ -661,6 +876,7 @@ private:
             if (!inserted && index >= first && index < first + count)
             {
                 value->instance->visible = false;
+                release_label(value->label);
                 reset_presentation(*value);
                 pool_.push_back(std::move(value));
                 continue;
@@ -718,7 +934,8 @@ private:
         {
             const auto& position =
                 is_vertical() ? value->instance->y : value->instance->x;
-            const bool changes_place = *position != row_offset(index);
+            const bool changes_place =
+                *position != row_offset(index) + value->label_size;
             value->displaced = changes_place && !value->moved;
             value->moved = changes_place && value->moved;
         }
@@ -739,6 +956,10 @@ private:
                 e->row.data = model_->at(idx);
             }
         }
+        if (has_sections())
+        {
+            layout_delegates();
+        }
     }
 
     tracking_ptr<list_model<T>> model_;
@@ -748,6 +969,10 @@ private:
     std::vector<std::unique_ptr<entry>> pool_;
     std::map<int, std::unique_ptr<entry>> active_;
     std::vector<item_ptr> retired_;
+    std::function<std::string(const T&)> section_of_;
+    std::function<ptr<item>()> make_label_;
+    std::vector<item_ptr> label_pool_;
+    item_ptr pinned_label_;
     std::vector<scoped_connection> model_connections_;
     std::set<int> added_indices_;
     bool updating_model_{};
