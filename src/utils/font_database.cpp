@@ -89,6 +89,27 @@ sk_sp<SkFontMgr> make_system_font_mgr()
 #endif
 }
 
+sk_sp<SkTypeface> match_default_family(SkFontMgr& manager,
+                                       const SkFontStyle& style)
+{
+    sk_sp<SkTypeface> typeface{manager.matchFamilyStyle(nullptr, style)};
+#ifdef __APPLE__
+    // Without a family, CoreText returns the default font in its regular
+    // style, whatever style was asked for.
+    if (typeface && typeface->fontStyle() != style)
+    {
+        SkString name;
+        typeface->getFamilyName(&name);
+        if (sk_sp<SkTypeface> styled{
+                manager.matchFamilyStyle(name.c_str(), style)})
+        {
+            return styled;
+        }
+    }
+#endif
+    return typeface;
+}
+
 class shared_font_repository
 {
 public:
@@ -174,13 +195,14 @@ public:
         }
         if (!typeface && manager_)
         {
-            const char* name = family.empty() ? nullptr : family.c_str();
-            typeface =
-                sk_sp<SkTypeface>(manager_->matchFamilyStyle(name, style));
-            if (!typeface)
+            if (!family.empty())
             {
                 typeface = sk_sp<SkTypeface>(
-                    manager_->matchFamilyStyle(nullptr, style));
+                    manager_->matchFamilyStyle(family.c_str(), style));
+            }
+            if (!typeface)
+            {
+                typeface = match_default_family(*manager_, style);
             }
         }
         if (!typeface && custom_manager_)
