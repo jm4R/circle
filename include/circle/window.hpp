@@ -55,6 +55,12 @@ enum class window_visibility : std::uint8_t
     full_screen,
 };
 
+// QQuickCloseEvent: rejecting it keeps the window open.
+struct close_event
+{
+    bool accepted{true};
+};
+
 // A scene presented in a native SDL window and driven by application::exec().
 class CIRCLE_API window : public scene
 {
@@ -65,6 +71,10 @@ public: /*properties*/
     property<window_visibility> visibility{window_visibility::hidden};
     property<int> minimum_width{0};
     property<int> minimum_height{0};
+
+public: /*signals*/
+    // The user or close() asks to close the window.
+    signal<close_event&> closing;
 
 public:
     explicit window(unsigned w = 600, unsigned h = 800,
@@ -81,6 +91,9 @@ public:
                           render_options options = {});
     void show();
     void hide();
+    // Emits closing and hides the window unless it was rejected. Returns
+    // whether the window is closed.
+    bool close();
     void show_minimized();
     void show_maximized();
     void show_normal();
@@ -125,6 +138,9 @@ private:
     point last_drop_position_;
     std::function<bool(point)> system_move_hit_test_;
     bool resized_{};
+    // Not shown yet or closed; hide() alone does not close a window.
+    bool closed_{true};
+    bool in_close_{};
     circle::application* application_{};
 
     friend class ::circle::application;

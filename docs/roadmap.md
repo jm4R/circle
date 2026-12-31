@@ -126,6 +126,9 @@ See [external integration](external-framework-integration.md) for the full contr
   `runtime::request_continuous_frames()` instead of the `application` pair.
 - `align_baseline` now lines up the text baselines of a row instead of centering the
   items. `item::baseline_offset` and baseline anchors are new.
+- Closing one of several windows now closes it, and the application quits after the
+  last one. `window::closing` can reject that. `application::quit()` asks the open
+  windows too.
 - `menu::item_at()` returns any row as an `item_ptr`. Use `menu_item_at()` where you
   need the `menu_item`.
 - Children added to `scroll_area`, `group_box`, `tool_bar`, a `container` such as

@@ -99,6 +99,7 @@ add_executable(circle-test
     shader_effect_test.cpp
     shortcut_window_test.cpp
     shortcut_parent_test.cpp
+    window_close_test.cpp
     spin_box_test.cpp
     stack_view_test.cpp
     structural_controls_test.cpp

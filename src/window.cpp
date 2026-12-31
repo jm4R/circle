@@ -185,6 +185,10 @@ window::~window()
                                              application_->windows_.end(),
                                              this),
                                  application_->windows_.end());
+    if (*visibility != window_visibility::hidden)
+    {
+        application_->window_closed();
+    }
 #ifdef __EMSCRIPTEN__
     detail::stop_web_text_input();
 #endif
@@ -263,10 +267,41 @@ void window::show_full_screen()
     visibility = window_visibility::full_screen;
 }
 
+bool window::close()
+{
+    runtime_service().require_owner_thread();
+    if (closed_ || in_close_)
+    {
+        return true;
+    }
+    in_close_ = true;
+    auto* owner = application_;
+    close_event request;
+    closing(request);
+    if (!owner->has_window(this))
+    {
+        return true;
+    }
+    in_close_ = false;
+    if (!request.accepted)
+    {
+        return false;
+    }
+    const bool was_visible = *visibility != window_visibility::hidden;
+    closed_ = true;
+    if (was_visible)
+    {
+        hide();
+        owner->window_closed();
+    }
+    return true;
+}
+
 void window::apply_visibility(window_visibility mode)
 {
     runtime_service().require_owner_thread();
     auto* native = ctx_.window;
+    closed_ = closed_ && mode == window_visibility::hidden;
     if (mode == window_visibility::hidden)
     {
         gfx::window_show(ctx_, false);
@@ -592,6 +627,12 @@ void window::handle_sdl_event(const gfx::event& ev)
         if (ctx_.id == ev.window.windowID)
         {
             on_resized(ev.window.data1, ev.window.data2);
+        }
+        break;
+    case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+        if (ctx_.id == ev.window.windowID)
+        {
+            close();
         }
         break;
     case SDL_EVENT_WINDOW_FOCUS_LOST:

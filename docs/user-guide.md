@@ -1884,6 +1884,20 @@ view.show();
 The property reports the state SDL has applied, including changes made
 through system controls. Some backends apply requests asynchronously.
 
+The close button of a window and `window::close()` emit `closing`, then hide the
+window. Reject the event to keep it open, for example until the user saves:
+
+```cpp
+view.closing += [&](circle::close_event& request) {
+    request.accepted = !*document->modified;
+};
+```
+
+Closing or destroying the last visible window ends `application::exec()`; set
+`application::quit_on_last_window_closed` to `false` to keep running, and connect to
+`last_window_closed` to be told. `application::quit()` first closes the windows that
+are still open, so a rejected `closing` cancels it.
+
 `window::flags` is a writable mask. Combine
 `window_flags::frameless_window_hint`,
 `window_flags::window_stays_on_top_hint`, and

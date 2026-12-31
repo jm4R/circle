@@ -44,6 +44,11 @@ void init_engine(bool initialize_sdl)
         throw std::runtime_error(std::string{"Could not init SDL: "} +
                                  SDL_GetError());
     }
+    if (initialize_sdl)
+    {
+        // application decides itself, because a window may reject closing.
+        SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0");
+    }
 }
 
 void destroy_engine(bool quit_sdl) noexcept
