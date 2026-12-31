@@ -14,6 +14,8 @@ type circle::border_image
 type circle::button
 type circle::button_group
 type circle::button_group_attached
+type circle::canvas
+type circle::canvas_gradient
 type circle::check_box
 type circle::column
 type circle::column_layout
@@ -21,6 +23,7 @@ type circle::combo_box
 type circle::component
 type circle::conical_gradient
 type circle::container
+type circle::context_2d
 type circle::continuous_render_token
 type circle::control
 type circle::detail::key_signal

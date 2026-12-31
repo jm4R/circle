@@ -9,6 +9,7 @@
 #include <circle/background_task.hpp>
 #include <circle/behavior.hpp>
 #include <circle/border_image.hpp>
+#include <circle/canvas.hpp>
 #include <circle/color.hpp>
 #include <circle/color_animation.hpp>
 #include <circle/column.hpp>

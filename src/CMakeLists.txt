@@ -112,6 +112,7 @@ add_library(circle-core-objects OBJECT
     rectangular_glow.cpp
     rectangular_shadow.cpp
     rectangle.cpp
+    canvas.cpp
     shape.cpp
     shape_path.cpp
     controls/slider.cpp
@@ -260,6 +261,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/rectangle.hpp
     ${circle_include_dir}/path_angle_arc.hpp
     ${circle_include_dir}/path_line.hpp
+    ${circle_include_dir}/canvas.hpp
     ${circle_include_dir}/shape.hpp
     ${circle_include_dir}/shape_path.hpp
     ${circle_include_dir}/controls/slider.hpp

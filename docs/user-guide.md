@@ -668,7 +668,7 @@ partial compatibility.
 | Area | Public types |
 | --- | --- |
 | Visual tree and control base | `object`, `item`, `focus_scope`, `control` |
-| Drawing | `rectangle`, `shape`, `shape_path`, `path_line`, `path_angle_arc` |
+| Drawing | `rectangle`, `canvas`, `context_2d`, `shape`, `shape_path`, `path_line`, `path_angle_arc` |
 | Display text | `text` (alias of `text_item`), `label`, `font` |
 | Editors | `text_input`, `text_edit`, `text_field`, `text_area`, `password_field` |
 | Input validation | `validator`, `int_validator`, `double_validator`, `regular_expression_validator` |
@@ -724,6 +724,35 @@ true and selects linear sampling; false selects nearest-neighbor sampling.
 BorderImage is nine-slice with independent stretch/repeat/round axes. It always
 loads synchronously. A failed source clears the image and natural size and reports
 a resource diagnostic once per load attempt.
+
+#### Drawing with your own code
+
+`canvas` calls your function with a `context_2d` that has the commands of QML
+Context2D: paths, curves, transforms, clipping, gradients, dashes and text.
+
+```cpp
+auto chart = view.content_item()->add<circle::canvas>();
+chart->width = 200;
+chart->height = 100;
+chart->paint += [&values](circle::context_2d& ctx) {
+    ctx.begin_path();
+    for (std::size_t i = 0; i < values.size(); ++i)
+    {
+        ctx.line_to(i * 10.f, 100 - values[i]);
+    }
+    ctx.stroke_style = circle::color{0x28, 0x78, 0xd0};
+    ctx.line_width = 2;
+    ctx.stroke();
+};
+values_changed += [chart]() mutable { chart->request_paint(); };
+```
+
+`paint` runs before the first frame, after a change of size and after
+`request_paint()`. Every paint starts from an empty canvas, while QML keeps the old
+picture. The commands are recorded, so the drawing stays sharp at any scale and costs
+no repainting while other things on the screen change. Styles are members, so
+`ctx.fill_style = circle::red` replaces a setter, and `save()`/`restore()` keep them.
+Images, shadows, patterns and composite modes are missing.
 
 ### Text and editing
 
