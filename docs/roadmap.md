@@ -42,7 +42,7 @@ second implementation log.
 
 Do not re-add these as missing: Grid/Flow, size-negotiating linear/GridLayout,
 native Component/Loader factories, StackView core lifecycle, attached ToolTip
-and ScrollIndicator, numeric Behavior, sequential/parallel groups and typed
+and ScrollIndicator, Behavior of any type, sequential/parallel groups and typed
 PropertyAction, Popup/ListView numeric transitions, Dialog standard buttons,
 native SkSL ShaderEffect, ToolButton/ToolBar/ToolSeparator, MenuBar/MenuBarItem,
 Drawer, ConicalGradient/DropShadow/OpacityMask, window title/visibility/flags
@@ -56,7 +56,8 @@ claims of complete Qt coverage.
   destruction. Typed PropertyAction assigns immediately. Numeric from = 0 is
   explicit; NaN means unset/reset. Multi-level COMPONENT/BODY/DECLARE inheritance
   uses free-template child lookup and explicit BODY types, without virtual
-  inheritance. Behavior still owns a NumberAnimation, not arbitrary groups.
+  inheritance. Behavior owns a NumberAnimation or a typed
+  PropertyAnimation, not arbitrary groups.
 - **Visual and control APIs:** Text has the text property (value remains an alias),
   alignment, fitting/minimum sizes, styles and font capitalization. Image has
   fill modes/alignment; buttons have release/cancel/hold signals, focus reasons
@@ -109,6 +110,9 @@ See [external integration](external-framework-integration.md) for the full contr
 - Single-line labels of controls, GroupBox and Dialog titles and placeholders end
   with an ellipsis when too long instead of running past the control. `text`
   itself only does so with `elide` set.
+- `behavior` is now `behavior<T>`: write `behavior<unit>` where you name the type.
+  Calls of `behavior_on()` do not change, but need `circle/behavior.hpp`.
+  `color_animation` is an alias of `property_animation<color>`.
 - `item::visible` reads false below a hidden ancestor, also for the content of a
   closed popup. A child's `value_changed()` then reports the ancestor's changes
   too. `child_visibility_changed` still reports only children hidden or shown
@@ -411,7 +415,7 @@ helpers or provisional public APIs.
    and natural completion are implemented. Extend direction/pause/current-time
    semantics only when needed, without replacing the ownership contract.
 2. **Implemented:** sequential/parallel groups, typed immediate PropertyAction,
-   `pause_animation` steps and `color_animation`. Scale/opacity deliberately use
+   `pause_animation` steps, `property_animation<T>` and `color_animation`. Scale/opacity deliberately use
    number_animation, not separate render-thread Animator types.
 3. Current state-dependent UI values deliberately use explicit bindings, not
    a State/PropertyChanges interpreter. Automatic change restoration, anchor

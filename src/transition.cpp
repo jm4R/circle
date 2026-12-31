@@ -98,7 +98,7 @@ std::shared_ptr<transition_playback>
                 value->requested = true;
             }
         };
-        value->publication = behavior::suspend(property, requested,
+        value->publication = behavior<unit>::suspend(property, requested,
                                                value->resume, value->original);
         if (!value->publication.valid())
         {

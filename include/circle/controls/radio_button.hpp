@@ -22,7 +22,7 @@ protected:
 
 private:
     void update_motion();
-    behavior* indicator_behavior_{};
+    behavior<unit>* indicator_behavior_{};
 };
 
 } // namespace circle

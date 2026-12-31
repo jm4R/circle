@@ -38,6 +38,7 @@
 #include <circle/image.hpp>
 #include <circle/image_cache.hpp>
 #include <circle/inner_shadow.hpp>
+#include <circle/interpolator.hpp>
 #include <circle/item.hpp>
 #include <circle/item_layer.hpp>
 #include <circle/layout.hpp>
@@ -57,6 +58,7 @@
 #include <circle/pointer_handler.hpp>
 #include <circle/positioner.hpp>
 #include <circle/property_action.hpp>
+#include <circle/property_animation.hpp>
 #include <circle/radial_gradient.hpp>
 #include <circle/reactive/bind.hpp>
 #include <circle/reactive/property.hpp>

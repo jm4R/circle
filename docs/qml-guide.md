@@ -164,7 +164,7 @@ panel->opacity = BIND((pressed, p), (hovered, h),
 ```
 
 The source properties must outlive their bindings. Configure an
-[Behavior](user-guide.md#behavior) on a numeric target if its binding changes
+[Behavior](user-guide.md#behavior) on a target if its binding changes
 should animate, or use [explicit animation groups](user-guide.md#numeric-and-grouped-playback) for an
 ordered operation. Popup/ListView native transitions remain available for their
 specific entry/exit and delegate use cases.
@@ -234,7 +234,8 @@ strings remain English until a library localization mechanism exists.
 | Font | `font` | **ready** as a value object for the supported text stack. |
 | Easing | `easing_curve`, `easing` | **ready** for current number animation curves: the supplied polynomial, Expo, Circ, Back, Elastic and Bounce variants match default QEasingCurve samples on [0, 1]; custom easing parameters are not exposed. |
 | Animation, NumberAnimation | `animation`, `number_animation` | **partial**: common playback/ownership interface and numeric animation exist; paused/direction/current-time and general property lookup are not supplied. |
-| Behavior | `object::behavior_on()` / `behavior` | **ready** for numeric `property<unit>` changes and bindings with an owned `number_animation`; arbitrary property types/animation groups are not supported. |
+| Behavior | `object::behavior_on()` / `behavior<T>` | **ready** for changes and bindings of any type with an owned `number_animation` (`property<unit>`) or `property_animation<T>`, including your own structures with `+` and `* float` or a `circle::interpolator<T>`. A type Qt cannot interpolate jumps at the end of the animation; in Circle it does not compile. Animation groups are not supported. |
+| PropertyAnimation | `property_animation<T>` | **ready** for one target property; `properties`/`targets` lists do not exist. |
 | ColorAnimation, PauseAnimation | `color_animation`, `pause_animation` | **ready**: sRGB channel interpolation with easing and an optional `from`, and timed pauses; both compose in groups. |
 | SequentialAnimation, ParallelAnimation | `sequential_animation`, `parallel_animation` | **ready** for native owned/nested groups, loops (including QML's idle running state for zero loops), cancellation and time propagation; see the [animation guide](user-guide.md#numeric-and-grouped-playback) for the implemented subset. |
 | PropertyAction | `property_action<T>` | **ready** for immediate typed assignments in groups or standalone. |

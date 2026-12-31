@@ -628,7 +628,7 @@ partial compatibility.
 | Containers | `container`, `group_box`, `tab_bar`, `tab_button`, `tool_bar`, `tool_separator`, `menu_bar`, `menu_bar_item`, `separator` |
 | Overlays | `popup`, `drawer`, `menu`, `menu_item`, `tool_tip`, `dialog`, `dialog_button_box` |
 | Effects | `multi_effect`, `shader_effect`, `shader_effect_source`, `rectangular_shadow`, `glow`, `rectangular_glow`, `inner_shadow`, `drop_shadow`, `opacity_mask`, `radial_gradient`, `conical_gradient` |
-| Animation | `animation`, `number_animation`, `sequential_animation`, `parallel_animation`, `property_action<T>`, `behavior`, `transition` |
+| Animation | `animation`, `number_animation`, `sequential_animation`, `parallel_animation`, `property_animation<T>`, `color_animation`, `property_action<T>`, `behavior<T>`, `transition` |
 | Host and timing | `runtime`, `application`, `scene`, `window`, `screen`, `timer`, `embedded_view` |
 
 ### Drawing, colors and images
@@ -1532,8 +1532,46 @@ Intermediate values are observable on the owner thread.
 
 ### ColorAnimation and PauseAnimation
 
-`color_animation` interpolates a `property<color>` channel by channel (sRGB,
-alpha included) through `easing`; an unset `from` starts at the current value.
+`property_animation<T>` animates a `property<T>` through `easing`; an unset `from`
+starts at the current value. Your own type only needs `a + b` and `a * float`:
+
+```cpp
+#include <circle/property_animation.hpp>
+
+struct camera
+{
+    float x{}, y{}, zoom{1};
+    friend camera operator+(camera a, camera b)
+    {
+        return {a.x + b.x, a.y + b.y, a.zoom + b.zoom};
+    }
+    friend camera operator*(camera a, float b)
+    {
+        return {a.x * b, a.y * b, a.zoom * b};
+    }
+};
+```
+
+Integers (rounded), `double`, `color`, `point`, `size` and `rect` work too.
+`color_animation` is `property_animation<color>` and blends channel by channel
+(sRGB, alpha included). Use `number_animation` for `property<unit>`.
+
+Where such operators make no sense or the type is not yours, specialize
+`circle::interpolator` instead:
+
+```cpp
+template <>
+struct circle::interpolator<library::pose>
+{
+    library::pose operator()(const library::pose& from, const library::pose& to,
+                             float progress) const
+    {
+        return library::slerp(from, to, progress);
+    }
+};
+```
+
+A type that cannot be blended is a compile error at the place that animates it.
 `pause_animation` only waits `duration` milliseconds, which is useful inside a
 sequential group:
 
@@ -1569,7 +1607,7 @@ Target moves are tracked; destruction or interruption cancels completion.
 
 ### Behavior
 
-Behavior automatically animates numeric assignments and binding updates while
+Behavior automatically animates assignments and binding updates of a property while
 keeping the binding installed:
 
 ```cpp
@@ -1584,10 +1622,23 @@ panel->width = 300;
 motion.enabled = false; // settle at the latest requested value
 ```
 
-The receiving object owns Behavior, which owns the exact supplied NumberAnimation.
-Only `property<unit>` and NumberAnimation are supported, not groups or arbitrary
-interpolators. The animator must be non-null, stopped and untargeted at attachment;
-one controller can intercept a property.
+It works for any type `property_animation<T>` supports, also your own structures:
+
+```cpp
+auto fade = circle::make_ptr<circle::color_animation>();
+fade->duration = 150;
+button_background->behavior_on(button_background->color, std::move(fade));
+
+auto glide = circle::make_ptr<circle::property_animation<camera>>();
+map->behavior_on(map->view, std::move(glide)); // property<camera> view
+```
+
+The receiving object owns the `behavior<T>`, which owns the exact supplied
+animation: a `number_animation` for `property<unit>` and a `property_animation<T>`
+otherwise, not a group. The animation must be non-null, stopped and untargeted at
+attachment; one controller can intercept a property. A themed property, such as the
+color of a Label, keeps following the theme and animates the change.
+A type without `operator==` restarts the animation on every assignment.
 
 Configure duration/easing/loops through animation(); do not manually target,
 start, stop, bind running or edit from/to on the attached animator.

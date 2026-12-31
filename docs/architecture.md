@@ -907,7 +907,7 @@ child completes internally so its group can advance. Natural completion alone
 emits finished. Typed actions assign immediately and are not interpolation with
 duration zero.
 
-Behavior owns the supplied NumberAnimation without copying its configuration or
+Behavior owns the supplied NumberAnimation or `property_animation<T>` without copying its configuration or
 identity. It defers goals and publishes through a revocable property channel,
 preserving source bindings. Retargeting uses current published state; old
 generations cannot overwrite callback-driven new goals or emit stale completion.

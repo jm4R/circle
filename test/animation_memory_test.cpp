@@ -112,7 +112,7 @@ TEST_CASE("Animation allocation and constructor rollback checks")
         fail_after = index;
         try
         {
-            auto b = std::make_unique<behavior>(target, std::move(animation));
+            auto b = std::make_unique<behavior<unit>>(target, std::move(animation));
             fail_after = -1;
             completed = true;
         }
