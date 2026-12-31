@@ -30,6 +30,7 @@ public: /*properties*/
     property<float> position{0.0f};
     property<float> size{0.0f};
     property<float> minimum_size{0.05f};
+    // While hovered, pressed or while the content of its scroll_area moves.
     property<bool> active{false};
     property<bool> interactive{true};
     property<unit> thickness{6};
@@ -53,7 +54,11 @@ private:
     float visual_size() const;
     float visual_position() const;
     void update_position_from_thumb(float local, float track);
+    void update_active();
+    // Set by the owning scroll_area while its content moves.
+    void set_content_moving(bool value);
     float drag_offset_{0.0f};
+    bool content_moving_{};
 
     friend class scroll_area;
 };

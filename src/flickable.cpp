@@ -4,6 +4,7 @@
 #include <circle/number_animation.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
+#include <circle/timer.hpp>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkRect.h>
@@ -167,6 +168,27 @@ void flickable::flick(unit x_velocity, unit y_velocity)
     {
         flick_y_->start();
     }
+}
+
+void flickable::move_by_wheel()
+{
+    auto* owner = scene();
+    if (!owner)
+    {
+        return;
+    }
+    if (!wheel_timer_)
+    {
+        // The wheel has no end event; Qt reports a movement for about as long
+        // after a single step.
+        constexpr unsigned movement_time = 250;
+        wheel_timer_ = std::make_unique<timer>(owner->runtime_service());
+        wheel_timer_->interval = movement_time;
+        wheel_timer_->triggered +=
+            [this] { set_moving(*dragging || *flicking); };
+    }
+    wheel_timer_->restart();
+    set_moving(true);
 }
 
 void flickable::shift_content_position(unit dx, unit dy)
@@ -372,6 +394,10 @@ void flickable::on_event(event& ev)
     content_y.set_current_value(old_y - dy);
     clamp_content_position();
     ev.wheel.accepted = *content_x != old_x || *content_y != old_y;
+    if (ev.wheel.accepted)
+    {
+        move_by_wheel();
+    }
 }
 
 void flickable::draw(gfx::context ctx)

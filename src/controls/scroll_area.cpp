@@ -100,6 +100,10 @@ scroll_area::scroll_area()
     height.value_changed().connect(sync);
     flickable_->content_width.value_changed().connect(sync);
     flickable_->content_height.value_changed().connect(sync);
+    flickable_->moving.value_changed().connect([this](bool moving) {
+        v_bar_->set_content_moving(moving);
+        h_bar_->set_content_moving(moving);
+    });
 }
 
 void scroll_area::adopt_content(item& content)

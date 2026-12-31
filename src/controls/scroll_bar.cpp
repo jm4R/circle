@@ -21,11 +21,8 @@ scroll_bar::scroll_bar()
     redraw_on(orientation, policy, position, size, minimum_size, active,
               interactive, thickness, padding);
 
-    auto update_active = [this] {
-        active.set_current_value(*interactive && (*pressed || *hovered));
-    };
-    hovered.value_changed() += update_active;
-    pressed.value_changed() += update_active;
+    hovered.value_changed() += [this] { update_active(); };
+    pressed.value_changed() += [this] { update_active(); };
 
     // QQuickScrollBar::setSize: the size stays within [0, 1] and a larger
     // thumb pulls the position back so that it still ends at 1.
@@ -45,6 +42,18 @@ scroll_bar::scroll_bar()
             position.set_current_value(1.0f - *size);
         }
     };
+}
+
+void scroll_bar::update_active()
+{
+    active.set_current_value(content_moving_ ||
+                             (*interactive && (*pressed || *hovered)));
+}
+
+void scroll_bar::set_content_moving(bool value)
+{
+    content_moving_ = value;
+    update_active();
 }
 
 void scroll_bar::update_implicit_size()
