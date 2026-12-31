@@ -1042,6 +1042,11 @@ void popup::redraw()
     static_cast<item&>(*panel_).redraw();
 }
 
+void popup::order_content(const std::vector<item_ptr>& order)
+{
+    child_host().order_children(order);
+}
+
 void popup::set_cursor(cursor_shape value)
 {
     panel_->cursor_shape = value;

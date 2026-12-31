@@ -19,6 +19,7 @@ public:
     void reset(int count);
     void insert(int first, int count);
     void erase(int first, int count);
+    void move(int from, int to, int count);
     void measure(int index, double size);
     // Makes the estimate the average of the measured rows, which moves the
     // rows that follow unmeasured ones.

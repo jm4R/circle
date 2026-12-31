@@ -9,6 +9,7 @@
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <functional>
 #include <string>
@@ -84,6 +85,12 @@ public:
             [this, texts](int first, int last) mutable {
                 const int count = last - first + 1;
                 replace_rows(first, count, texts(first, count));
+            }));
+        connections.push_back(rows->rows_moved.connect(
+            [this, texts](int from, int to, int count) mutable {
+                const int first = std::min(from, to);
+                const int changed = std::max(from, to) - first + count;
+                replace_rows(first, changed, texts(first, changed));
             }));
         connections.push_back(
             rows->model_reset.connect([this, rows, texts]() mutable {

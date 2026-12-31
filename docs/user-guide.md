@@ -926,7 +926,9 @@ placing it under Flickable does not establish that attachment.
 
 `list_model<T>` exposes typed rows and insert/remove/change/reset notifications;
 `vector_model<T>` supplies vector-backed storage. Change a row with `set(index, value)`
-or, in place, with `update(index, [](T& row) { … })`; both tell the views. Repeater's `count` stays
+or, in place, with `update(index, [](T& row) { … })`; both tell the views.
+`move(from, to, count)` moves rows: the views keep the delegates of these rows, and
+`current_index` of a `list_view` follows its row. Repeater's `count` stays
 zero until a delegate is configured, then follows the model's row count.
 `item_at(index)` returns an `item_ptr` that becomes null when its delegate
 is destroyed. An invalid index or a row without a delegate returns an empty

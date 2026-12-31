@@ -70,6 +70,24 @@ void row_extents::erase(int first, int count)
     rebuild();
 }
 
+void row_extents::move(int from, int to, int count)
+{
+    if (is_fixed())
+    {
+        return;
+    }
+    const auto begin = sizes_.begin();
+    if (from < to)
+    {
+        std::rotate(begin + from, begin + from + count, begin + to + count);
+    }
+    else
+    {
+        std::rotate(begin + to, begin + from, begin + from + count);
+    }
+    rebuild();
+}
+
 void row_extents::rebuild()
 {
     tree_.assign(sizes_.size() + 1, {});

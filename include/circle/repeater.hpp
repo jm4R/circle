@@ -77,6 +77,15 @@ public:
                 }
             }));
         model_connections_.emplace_back(
+            model_->rows_moved.connect([this](int from, int to, int size) {
+                if (factory_)
+                {
+                    change moved{change_kind::move, from, size, {}};
+                    moved.destination = to;
+                    enqueue(std::move(moved));
+                }
+            }));
+        model_connections_.emplace_back(
             model_->data_changed.connect([this](int first, int last) {
                 if (factory_)
                 {
@@ -131,6 +140,7 @@ private:
         reset,
         insert,
         remove,
+        move,
         update
     };
     struct change
@@ -141,6 +151,7 @@ private:
         std::vector<T> values;
         std::vector<std::shared_ptr<entry>> targets{};
         std::uint64_t sequence{};
+        int destination{};
     };
     using delegate_factory =
         std::function<ptr<item>(property<int>&, property<T>&)>;
@@ -231,6 +242,10 @@ private:
             dirty_index_ =
                 std::min(dirty_index_, static_cast<std::size_t>(value.first));
         }
+        if (value.kind == change_kind::move)
+        {
+            move_entries(value);
+        }
         if (value.kind == change_kind::reset)
         {
             removed = std::move(entries_);
@@ -280,12 +295,44 @@ private:
                 }
             }
         }
+        if (value.kind == change_kind::move)
+        {
+            for (int index = value.destination;
+                 index < value.destination + value.size; ++index)
+            {
+                if (const item_ptr moved = entries_[index]->instance)
+                {
+                    insert_into_target(moved, index);
+                }
+                if (!self || revision != revision_)
+                {
+                    return;
+                }
+            }
+        }
         update_indices();
         if (!self || revision != revision_)
         {
             return;
         }
         count.set(static_cast<int>(entries_.size()));
+    }
+
+    void move_entries(const change& value)
+    {
+        const auto begin = entries_.begin();
+        const int from = value.first;
+        const int to = value.destination;
+        dirty_index_ = std::min(dirty_index_, static_cast<std::size_t>(to));
+        if (from < to)
+        {
+            std::rotate(begin + from, begin + from + value.size,
+                        begin + to + value.size);
+        }
+        else
+        {
+            std::rotate(begin + to, begin + from, begin + from + value.size);
+        }
     }
 
     void create_entry(std::shared_ptr<entry> current)

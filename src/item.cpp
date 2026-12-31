@@ -528,6 +528,27 @@ void item::insert(item_ptr child, std::size_t index)
 void item::insert_after(const item_ptr& sibling, item_ptr child)
 {
     cleanup_children();
+    if (child && child != sibling && child->parent() == this)
+    {
+        const auto from = std::ranges::find(children_, child);
+        const auto after = std::ranges::find(children_, sibling);
+        if (after == children_.end())
+        {
+            std::rotate(from, from + 1, children_.end());
+        }
+        else if (from < after)
+        {
+            std::rotate(from, from + 1, after + 1);
+        }
+        else
+        {
+            std::rotate(after + 1, from, from + 1);
+        }
+        paint_order_dirty_ = true;
+        redraw();
+        children_changed();
+        return;
+    }
     std::size_t index = children_.size();
     for (std::size_t i = 0; i < children_.size(); ++i)
     {

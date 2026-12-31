@@ -53,6 +53,8 @@ public: /*properties*/
     property<unit> spacing{0};
     readonly_property<int, list_view_base> count{0};
     property<tracking_ptr<transition>> add_transition;
+    // For rows moved by the model; the others that make room use displaced.
+    property<tracking_ptr<transition>> move_transition;
     property<tracking_ptr<transition>> displaced;
 
     // Like QML, assigning a model selects its first row, and insertions and
@@ -105,6 +107,7 @@ protected:
     virtual item_ptr instance_at(int index) const = 0;
     // Keeps the same row current across insertions and removals.
     void shift_current_index(int first, int count, bool inserted);
+    void follow_current_row(int from, int to, int moved);
     // Republishes the current item and moves the highlight.
     void refresh_current();
     // A new model starts at its first row, except that the first model keeps
@@ -132,6 +135,7 @@ protected:
     // the visible rows where they are. Return the change of content position.
     unit insert_rows(int first, int added);
     unit remove_rows(int first, int removed);
+    unit move_rows(int from, int to, int moved);
     // Keeps `anchor`, which started at `offset` before rows were measured, in
     // place. Returns the change of content position.
     unit settle_rows(int anchor, unit offset);
@@ -190,6 +194,10 @@ public:
         model_connections_.emplace_back(
             model_->rows_removed.connect([this](int first, int count) {
                 update_model([&] { on_rows_changed(first, count, false); });
+            }));
+        model_connections_.emplace_back(
+            model_->rows_moved.connect([this](int from, int to, int count) {
+                update_model([&] { on_rows_moved(from, to, count); });
             }));
         model_connections_.emplace_back(
             model_->data_changed.connect([this](int first, int last) {
@@ -281,7 +289,7 @@ private:
                 e->transition_finished = false;
             }
             const unit cross_size = vert ? *width : *height;
-            if (!e->added && !e->displaced && e->playback &&
+            if (!e->added && !e->moved && !e->displaced && e->playback &&
                 e->destination == destination && e->cross_size == cross_size)
             {
                 continue;
@@ -297,6 +305,7 @@ private:
                 e->instance->height = *height;
             }
             auto animation = e->added       ? *add_transition
+                             : e->moved     ? *move_transition
                              : e->displaced ? *displaced
                              : e->playback  ? e->active_transition
                                             : tracking_ptr<transition>{};
@@ -314,7 +323,7 @@ private:
                     *e->instance,
                     [value] { value->transition_finished = true; }, previous);
             }
-            e->added = e->displaced = false;
+            e->added = e->moved = e->displaced = false;
             if (e->transition_finished)
             {
                 e->playback.reset();
@@ -466,7 +475,7 @@ private:
 
         roles& row;
         item_ptr instance;
-        bool added{}, displaced{}, transition_finished{};
+        bool added{}, moved{}, displaced{}, transition_finished{};
         unit destination{}, cross_size{}, measured{};
         scoped_connection size_changed;
         tracking_ptr<transition> active_transition;
@@ -602,7 +611,8 @@ private:
             value.playback->stop();
         }
         value.playback.reset();
-        value.added = value.displaced = value.transition_finished = false;
+        value.added = value.moved = value.displaced = false;
+        value.transition_finished = false;
     }
 
     void on_rows_changed(int first, int count, bool inserted)
@@ -647,6 +657,35 @@ private:
         shift_current_index(first, count, inserted);
         layout_delegates();
         added_indices_.clear();
+    }
+
+    void on_rows_moved(int from, int to, int count)
+    {
+        std::map<int, std::unique_ptr<entry>> next;
+        for (auto& [index, value] : active_)
+        {
+            const int destination =
+                detail::moved_row_index(index, from, to, count);
+            value->moved = index >= from && index < from + count;
+            value->row.index = destination;
+            next[destination] = std::move(value);
+        }
+        active_ = std::move(next);
+        if (reset_pending_)
+        {
+            return;
+        }
+        shift_rows(move_rows(from, to, count));
+        for (auto& [index, value] : active_)
+        {
+            const auto& position =
+                is_vertical() ? value->instance->y : value->instance->x;
+            const bool changes_place = *position != row_offset(index);
+            value->displaced = changes_place && !value->moved;
+            value->moved = changes_place && value->moved;
+        }
+        follow_current_row(from, to, count);
+        layout_delegates();
     }
 
     void on_data_changed(int first, int last)

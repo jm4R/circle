@@ -59,7 +59,9 @@ public:
     // Adds an existing row or submenu, which keeps its owner.
     void add(item_ptr row) { insert_row(row_count(), std::move(row), {}); }
     void add(tracking_ptr<menu> value) { add_menu(std::move(value)); }
+    // After a child of the menu; a row of the menu moves there.
     void insert_after(const item_ptr& sibling, item_ptr row);
+    void move_item(int from, int to);
 
     tracking_ptr<menu_item> add_item(std::string text);
     item_ptr item_at(int index) const;

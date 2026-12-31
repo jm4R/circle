@@ -41,7 +41,7 @@ TEST_CASE("measured rows match a plain sum after random changes")
     for (int step = 0; step < 2000; ++step)
     {
         const int size = static_cast<int>(sizes.size());
-        switch (pick(5))
+        switch (pick(6))
         {
         case 0:
         {
@@ -73,6 +73,19 @@ TEST_CASE("measured rows match a plain sum after random changes")
             estimate = known > 0 ? sum / known : estimate;
             break;
         }
+        case 3:
+            if (size > 1)
+            {
+                const int count = 1 + pick(size - 2);
+                const int from = pick(size - count);
+                const int to = pick(size - count);
+                rows.move(from, to, count);
+                std::vector<double> part(sizes.begin() + from,
+                                         sizes.begin() + from + count);
+                sizes.erase(sizes.begin() + from, sizes.begin() + from + count);
+                sizes.insert(sizes.begin() + to, part.begin(), part.end());
+            }
+            break;
         default:
             if (size > 0)
             {

@@ -282,6 +282,23 @@ unit list_view_base::remove_rows(int first, int removed)
     return move_content(row_offset(std::max(first, anchor - removed)) - before);
 }
 
+unit list_view_base::move_rows(int from, int to, int moved)
+{
+    int anchor = first_visible_row();
+    const unit before = row_offset(anchor);
+    rows_->move(from, to, moved);
+    // The same rules as for removing the rows and inserting them elsewhere.
+    if (from < anchor)
+    {
+        anchor = std::max(from, anchor - moved);
+    }
+    if (to < anchor)
+    {
+        anchor += moved;
+    }
+    return move_content(row_offset(anchor) - before);
+}
+
 unit list_view_base::settle_rows(int anchor, unit offset)
 {
     if (measures_rows() && rows_->all_measured_before(std::max(anchor, 0)))
@@ -402,6 +419,15 @@ void list_view_base::shift_current_index(int first, int count_changed,
         current_index_assigned_ = false;
     }
     move_current_index(index);
+}
+
+void list_view_base::follow_current_row(int from, int to, int moved)
+{
+    if (has_current_row())
+    {
+        move_current_index(
+            detail::moved_row_index(*current_index, from, to, moved));
+    }
 }
 
 void list_view_base::move_current_index(int index)

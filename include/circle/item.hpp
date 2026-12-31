@@ -193,7 +193,8 @@ public:
     const item_ptr& parent() const noexcept { return parent_; }
     void add(item_ptr child);
     void insert(item_ptr child, std::size_t index);
-    // Inserts after sibling, or at the end if sibling is not a child.
+    // Inserts after sibling, or at the end if sibling is not a child. A child
+    // of this item moves there.
     void insert_after(const item_ptr& sibling, item_ptr child);
     virtual circle::scene* scene();
     virtual const circle::scene* scene() const;

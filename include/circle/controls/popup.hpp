@@ -201,6 +201,8 @@ protected:
     // The assigned x and y, before margins and centering.
     point requested_position() const { return requested_position_; }
     void set_cursor(cursor_shape value);
+    // item::order_children() for the children of child_host().
+    void order_content(const std::vector<item_ptr>& order);
     // Owns a part until the popup's handles have expired.
     template <typename T>
     tracking_ptr<T> retain_part(ptr<T> part)

@@ -132,6 +132,15 @@ void menu::insert_after(const item_ptr& sibling, item_ptr row)
     const int index = detail::content_index_after(
         child_host(), sibling.get(),
         [this](const item& child) { return index_of(&child) >= 0; });
+    if (const int existing = index_of(row.get()); existing >= 0)
+    {
+        if (row != sibling)
+        {
+            move_item(existing, existing < index ? index - 1 : index);
+            child_host().insert_after(sibling, row);
+        }
+        return;
+    }
     insert_row(index, std::move(row), sibling);
 }
 
@@ -151,6 +160,34 @@ void menu::insert_row(int index, item_ptr row, const item_ptr& after)
             }
         });
     insert_entry(index, std::move(added), after);
+}
+
+void menu::move_item(int from, int to)
+{
+    if (from < 0 || from >= row_count())
+    {
+        return;
+    }
+    to = std::clamp(to, 0, row_count() - 1);
+    if (from == to)
+    {
+        return;
+    }
+    const auto current = item_at(*current_index);
+    auto moved = std::move(items_[static_cast<std::size_t>(from)]);
+    items_.erase(items_.begin() + from);
+    items_.insert(items_.begin() + to, std::move(moved));
+    std::vector<item_ptr> order;
+    for (const auto& value : items_)
+    {
+        order.push_back(value.row);
+    }
+    order_content(order);
+    if (current)
+    {
+        current_index.set_current_value(index_of(current.get()));
+    }
+    relayout();
 }
 
 void menu::forget_row(const item_ptr& row)

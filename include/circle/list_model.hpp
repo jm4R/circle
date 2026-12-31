@@ -2,10 +2,24 @@
 
 #include <circle/reactive/signal.hpp>
 
+#include <algorithm>
 #include <type_traits>
 #include <vector>
 
 namespace circle {
+
+namespace detail {
+// Index of a row after rows_moved(from, to, count).
+constexpr int moved_row_index(int index, int from, int to, int count)
+{
+    if (index >= from && index < from + count)
+    {
+        return index - from + to;
+    }
+    const int without = index < from ? index : index - count;
+    return without < to ? without : without + count;
+}
+} // namespace detail
 
 template <typename T>
 class list_model
@@ -20,7 +34,10 @@ public:
 
     signal<int, int> rows_inserted; // (first, count)
     signal<int, int> rows_removed;  // (first, count)
-    signal<int, int> data_changed;  // (first, last)
+    // (first, destination, count): the rows starting at first are now the ones
+    // starting at destination.
+    signal<int, int, int> rows_moved;
+    signal<int, int> data_changed; // (first, last)
     signal<> model_reset;
 };
 
@@ -104,6 +121,26 @@ public:
     {
         data_.erase(data_.begin() + index, data_.begin() + index + count);
         this->rows_removed(index, count);
+    }
+
+    // Moves rows, so that the first of them ends up at `to`. Views keep their
+    // delegates.
+    void move(int from, int to, int count = 1)
+    {
+        if (from == to || count <= 0)
+        {
+            return;
+        }
+        const auto begin = data_.begin();
+        if (from < to)
+        {
+            std::rotate(begin + from, begin + from + count, begin + to + count);
+        }
+        else
+        {
+            std::rotate(begin + to, begin + from, begin + from + count);
+        }
+        this->rows_moved(from, to, count);
     }
 
     void set(int index, T value)
