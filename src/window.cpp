@@ -1,6 +1,8 @@
 #include <circle/window.hpp>
 
 #include <circle/application.hpp>
+#include <circle/diagnostics.hpp>
+#include <circle/file_dialog.hpp>
 #include <circle/sdl_input_adapter.hpp>
 
 #include "private/drag_session.hpp"
@@ -10,6 +12,7 @@
 #include "private/window_services.hpp"
 
 #include <SDL3/SDL_clipboard.h>
+#include <SDL3/SDL_dialog.h>
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_properties.h>
@@ -17,6 +20,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 #include <unordered_map>
 #include <utility>
@@ -569,6 +573,98 @@ void window::set_cursor(cursor_shape shape)
     }
     SDL_ShowCursor();
 }
+
+#ifdef __EMSCRIPTEN__
+// The SDL port of Emscripten has no dialogs.
+bool window::show_file_dialog(file_dialog_request)
+{
+    return false;
+}
+#else
+namespace {
+
+// SDL reads the strings and filters until it calls back.
+struct pending_file_dialog
+{
+    explicit pending_file_dialog(file_dialog_request value)
+        : request{std::move(value)}
+    {
+        patterns.reserve(request.filters.size());
+        for (const auto& filter : request.filters)
+        {
+            std::string pattern;
+            for (const auto& extension : filter.extensions)
+            {
+                pattern += (pattern.empty() ? "" : ";") + extension;
+            }
+            patterns.push_back(pattern.empty() ? "*" : pattern);
+            filters.push_back({filter.name.c_str(), patterns.back().c_str()});
+        }
+    }
+
+    file_dialog_request request;
+    std::vector<std::string> patterns;
+    std::vector<SDL_DialogFileFilter> filters;
+};
+
+void SDLCALL finish_file_dialog(void* data, const char* const* files, int)
+{
+    const std::unique_ptr<pending_file_dialog> pending{
+        static_cast<pending_file_dialog*>(data)};
+    if (!files)
+    {
+        report_diagnostic({diagnostic_category::other,
+                           std::string{"Could not show the file dialog: "} +
+                               SDL_GetError()});
+    }
+    std::vector<std::string> paths;
+    for (; files && *files; ++files)
+    {
+        paths.emplace_back(*files);
+    }
+    pending->request.finish(std::move(paths));
+}
+
+} // namespace
+
+bool window::show_file_dialog(file_dialog_request request)
+{
+    using kind = file_dialog_request::kind_t;
+    const auto type = request.kind == kind::open_folder
+                          ? SDL_FILEDIALOG_OPENFOLDER
+                      : request.kind == kind::save_file
+                          ? SDL_FILEDIALOG_SAVEFILE
+                          : SDL_FILEDIALOG_OPENFILE;
+    auto pending = std::make_unique<pending_file_dialog>(std::move(request));
+    const auto& shown = pending->request;
+    const auto properties = SDL_CreateProperties();
+    const auto set_text = [&](const char* name, const std::string& value) {
+        if (!value.empty())
+        {
+            SDL_SetStringProperty(properties, name, value.c_str());
+        }
+    };
+    set_text(SDL_PROP_FILE_DIALOG_TITLE_STRING, shown.title);
+    set_text(SDL_PROP_FILE_DIALOG_ACCEPT_STRING, shown.accept_label);
+    set_text(SDL_PROP_FILE_DIALOG_CANCEL_STRING, shown.reject_label);
+    set_text(SDL_PROP_FILE_DIALOG_LOCATION_STRING, shown.location);
+    SDL_SetPointerProperty(properties, SDL_PROP_FILE_DIALOG_WINDOW_POINTER,
+                           ctx_.window);
+    SDL_SetBooleanProperty(properties, SDL_PROP_FILE_DIALOG_MANY_BOOLEAN,
+                           shown.kind == kind::open_files);
+    if (!pending->filters.empty())
+    {
+        SDL_SetPointerProperty(properties, SDL_PROP_FILE_DIALOG_FILTERS_POINTER,
+                               pending->filters.data());
+        SDL_SetNumberProperty(properties, SDL_PROP_FILE_DIALOG_NFILTERS_NUMBER,
+                              static_cast<Sint64>(pending->filters.size()));
+    }
+    SDL_ShowFileDialogWithProperties(type, finish_file_dialog,
+                                     pending.release(), properties);
+    SDL_DestroyProperties(properties);
+    return true;
+}
+#endif
 
 std::string window::clipboard_text() const
 {

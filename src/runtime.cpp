@@ -371,10 +371,17 @@ task_handle runtime::run_in_background(
 
 void runtime::post(std::function<void()> task)
 {
-    auto state = std::make_shared<detail::background_task_state>();
-    state->completion = std::move(task);
-    state->posted = true;
-    impl_->completions->push(std::move(state));
+    poster()(std::move(task));
+}
+
+std::function<void(std::function<void()>)> runtime::poster() const
+{
+    return [queue = impl_->completions](std::function<void()> task) {
+        auto state = std::make_shared<detail::background_task_state>();
+        state->completion = std::move(task);
+        state->posted = true;
+        queue->push(std::move(state));
+    };
 }
 
 std::size_t runtime::pending_background_tasks() const

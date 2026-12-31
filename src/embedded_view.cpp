@@ -59,6 +59,16 @@ public:
             services_.set_cursor(shape);
         }
     }
+    bool show_file_dialog(file_dialog_request request) override
+    {
+        if (!services_.show_file_dialog)
+        {
+            return false;
+        }
+        services_.show_file_dialog(std::move(request));
+        return true;
+    }
+
     std::string clipboard_text() const override
     {
         return services_.read_clipboard ? services_.read_clipboard()

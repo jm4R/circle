@@ -27,6 +27,7 @@
 #include <circle/easing.hpp>
 #include <circle/embedded_view.hpp>
 #include <circle/event.hpp>
+#include <circle/file_dialog.hpp>
 #include <circle/flickable.hpp>
 #include <circle/flow.hpp>
 #include <circle/focus_scope.hpp>

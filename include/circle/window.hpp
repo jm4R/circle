@@ -109,6 +109,7 @@ public:
     void request_clipboard_text(
         std::function<void(std::string)> receive) const override;
     bool has_asynchronous_clipboard() const override;
+    bool show_file_dialog(file_dialog_request request) override;
 
 protected:
     void handle_sdl_event(const gfx::event& event);

@@ -687,7 +687,7 @@ partial compatibility.
 | Effects | `multi_effect`, `shader_effect`, `shader_effect_source`, `rectangular_shadow`, `glow`, `rectangular_glow`, `inner_shadow`, `drop_shadow`, `opacity_mask`, `radial_gradient`, `conical_gradient` |
 | Animation | `animation`, `number_animation`, `sequential_animation`, `parallel_animation`, `property_animation<T>`, `color_animation`, `pause_animation`, `property_action<T>`, `behavior<T>`, `transition` |
 | Accessibility | attached `accessible`, `accessible_node`, `accessibility_adapter` |
-| Host and timing | `runtime`, `application`, `scene`, `window`, `screen`, `timer`, `embedded_view` |
+| Host and timing | `runtime`, `application`, `scene`, `window`, `screen`, `timer`, `embedded_view`, `file_dialog`, `folder_dialog` |
 
 ### Drawing, colors and images
 
@@ -1567,6 +1567,25 @@ and content attachment. Hover and press update ScrollBar `active` without
 removing a binding on it. Unlike Qt, a ScrollArea's bars do not become active
 while its content moves.
 
+### File dialogs
+
+`file_dialog` and `folder_dialog` show the dialogs of the operating system. They do not
+block; `accepted` or `rejected` follows:
+
+```cpp
+auto open_image = view.content_item()->add<circle::file_dialog>();
+open_image->name_filters =
+    std::vector<std::string>{"Images (*.png *.jpg)", "All files (*)"};
+open_image->accepted += [open_image] { load(*open_image->selected_file); };
+button->clicked += [open_image] { open_image->open(); };
+```
+
+`file_mode` picks `open_file`, `open_files` (see `selected_files`) or `save_file`; assign
+`selected_file` before `open()` to suggest a name. Paths are UTF-8 strings. On Linux the
+dialog comes from the desktop portal or Zenity. Browsers have none, so the dialog is
+rejected with a diagnostic. An embedding host provides
+`embedded_platform_services::show_file_dialog`.
+
 ## Accessibility
 
 Every scene exposes a backend-neutral semantic tree. `scene::accessibility_tree()`
@@ -1639,7 +1658,9 @@ socket.on_message([&runtime, &status](std::string message) {
 });
 ```
 
-Do not copy `ptr` or `tracking_ptr` values on another thread.
+Do not copy `ptr` or `tracking_ptr` values on another thread. If a thread may outlive
+the runtime, give it the function returned by `runtime::poster()`, which drops the
+tasks once the runtime is gone.
 
 ## Timing and animation
 

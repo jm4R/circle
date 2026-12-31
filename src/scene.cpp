@@ -1,5 +1,7 @@
 #include <circle/scene.hpp>
 
+#include <circle/file_dialog.hpp>
+
 #include "private/mnemonic.hpp"
 
 #include <circle/accessibility.hpp>
@@ -1282,6 +1284,11 @@ void scene::set_active_focus(item* target, circle::focus_reason reason)
     {
         accessibility_adapter_->focus_changed(*this, target);
     }
+}
+
+bool scene::show_file_dialog(file_dialog_request)
+{
+    return false;
 }
 
 } // namespace circle

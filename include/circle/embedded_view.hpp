@@ -4,6 +4,7 @@
 
 #include <circle/drag.hpp>
 #include <circle/event.hpp>
+#include <circle/file_dialog.hpp>
 #include <circle/item.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
@@ -45,6 +46,8 @@ struct embedded_platform_services
     // nothing to let Circle drag internally.
     std::function<std::optional<drop_action>(const platform_drag_request&)>
         start_drag;
+    // Shows a file dialog of the host and later calls request.finish.
+    std::function<void(file_dialog_request)> show_file_dialog;
 };
 
 class CIRCLE_API embedded_view

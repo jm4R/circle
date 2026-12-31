@@ -176,6 +176,8 @@ public:
         receive(clipboard_text());
     }
     virtual bool has_asynchronous_clipboard() const { return false; }
+    // Returns false without showing anything when the host has no dialogs.
+    virtual bool show_file_dialog(file_dialog_request request);
     // Runs an operating-system drag for drag_type automatic and returns its
     // drop action, or nothing when the host cannot (Circle then drags
     // internally). SDL windows cannot start platform drags.

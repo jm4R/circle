@@ -105,6 +105,9 @@ public:
     // Tasks run in the order of the calls. Items and properties, including
     // tracking_ptr copies, still belong to the owner thread.
     void post(std::function<void()> task);
+    // post() for threads that may outlive the runtime: copies of the returned
+    // function drop the task once the runtime is gone.
+    std::function<void(std::function<void()>)> poster() const;
     // Called, possibly from other threads, when a completion or posted task is
     // ready, so a host blocked waiting for events can wake and call advance().
     // application installs one; embedded hosts that sleep should too.
