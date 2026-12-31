@@ -140,6 +140,7 @@ Both programs produce this window:
 - [Interactive API showcase in the demo](examples/demo/README.md)
 - [Architecture: contributor contracts and implementation](docs/architecture.md)
 - [Missing features and roadmap](docs/roadmap.md)
+- [Changelog](CHANGELOG.md) and [versions and compatibility](docs/versioning.md)
 
 ## Quick start
 
