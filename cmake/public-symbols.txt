@@ -23,6 +23,7 @@ type circle::conical_gradient
 type circle::container
 type circle::continuous_render_token
 type circle::control
+type circle::detail::key_signal
 type circle::detail::spin_box_control
 type circle::detail::text_control<circle::text_edit>
 type circle::detail::text_control<circle::text_input>
@@ -113,6 +114,7 @@ type circle::shape_path
 type circle::shortcut
 type circle::slider
 type circle::spin_box
+type circle::stack_layout
 type circle::stack_view
 type circle::switch_control
 type circle::tab_bar

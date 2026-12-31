@@ -3,11 +3,23 @@
 
 import argparse
 from pathlib import Path
+import re
 import subprocess
 import sys
 
 
-def audit(library, allowlist, nm, cxxfilt):
+def undeclared_types(headers, types):
+    """Exported classes of the public headers that the allowlist forgot."""
+    known = {name.split("<")[0].rsplit("::", 1)[-1] for name in types}
+    declared = {
+        name for header in headers.rglob("*.hpp")
+        for name in re.findall(r"^\s*(?:class|struct) CIRCLE_API (\w+)",
+                               header.read_text(encoding="utf-8"), re.MULTILINE)
+    }
+    return sorted(declared - known)
+
+
+def audit(library, allowlist, headers, nm, cxxfilt):
     types = set()
     functions = set()
     for line in allowlist.read_text().splitlines():
@@ -20,6 +32,11 @@ def audit(library, allowlist, nm, cxxfilt):
             functions.add(name)
         else:
             raise ValueError(f"unknown allowlist entry: {line}")
+    forgotten = undeclared_types(headers, types)
+    if forgotten:
+        print("Public types missing from the allowlist:", file=sys.stderr)
+        print("\n".join(forgotten), file=sys.stderr)
+        return 1
     listing = subprocess.run(
         [nm, "--dynamic", "--defined-only", "--format=posix", str(library)],
         check=True, capture_output=True, text=True,
@@ -67,11 +84,13 @@ def main():
     parser.add_argument("library", type=Path)
     parser.add_argument("--allowlist", type=Path,
                         default=Path(__file__).resolve().parents[1] / "cmake/public-symbols.txt")
+    parser.add_argument("--headers", type=Path,
+                        default=Path(__file__).resolve().parents[1] / "include")
     parser.add_argument("--nm", default="nm")
     parser.add_argument("--cxxfilt", default="c++filt")
     args = parser.parse_args()
     try:
-        return audit(args.library, args.allowlist, args.nm, args.cxxfilt)
+        return audit(args.library, args.allowlist, args.headers, args.nm, args.cxxfilt)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f"ABI audit failed: {error}", file=sys.stderr)
         return 1
