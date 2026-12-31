@@ -1546,6 +1546,19 @@ runtime.run_in_background(
     [result, label] { label->text = *result; });
 ```
 
+`runtime::post(task)` calls `task` on the owner thread during a later `advance()`. It is
+the one member that any thread may call, so your own threads and library callbacks
+can hand results to the interface:
+
+```cpp
+circle::property<std::string> status; // outlives the socket
+socket.on_message([&runtime, &status](std::string message) {
+    runtime.post([&status, message = std::move(message)] { status = message; });
+});
+```
+
+Do not copy `ptr` or `tracking_ptr` values on another thread.
+
 ## Timing and animation
 
 Timer runs on its runtime clock, not an SDL timer thread. Configure interval

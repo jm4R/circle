@@ -238,6 +238,11 @@ runtime_step_result runtime::advance(std::chrono::nanoseconds delta)
 
     for (auto& task : impl_->completions->take())
     {
+        if (task->posted)
+        {
+            task->completion();
+            continue;
+        }
         detail::run_deferred_work(*task);
         task->finished.store(true, std::memory_order_release);
         --impl_->pending_tasks;
@@ -362,6 +367,14 @@ task_handle runtime::run_in_background(
         notify_wake();
     }
     return task_handle{std::move(task)};
+}
+
+void runtime::post(std::function<void()> task)
+{
+    auto state = std::make_shared<detail::background_task_state>();
+    state->completion = std::move(task);
+    state->posted = true;
+    impl_->completions->push(std::move(state));
 }
 
 std::size_t runtime::pending_background_tasks() const

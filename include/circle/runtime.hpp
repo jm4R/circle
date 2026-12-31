@@ -38,7 +38,8 @@ public:
     continuous_render_token(const continuous_render_token&) = delete;
     continuous_render_token& operator=(const continuous_render_token&) = delete;
     continuous_render_token(continuous_render_token&& other) noexcept;
-    continuous_render_token& operator=(continuous_render_token&& other) noexcept;
+    continuous_render_token&
+        operator=(continuous_render_token&& other) noexcept;
     ~continuous_render_token();
 
     explicit operator bool() const { return owner_ != nullptr; }
@@ -99,9 +100,14 @@ public:
         run_in_background(std::function<void(const task_cancellation&)> work,
                           std::function<void()> completion);
     std::size_t pending_background_tasks() const;
-    // Called from worker threads when a completion is ready, so a host
-    // blocked waiting for events can wake and call advance(). application
-    // installs one; embedded hosts that sleep should too.
+    // Calls `task` on the owner thread during a later advance(). Unlike the
+    // other members it may be called from any thread while the runtime exists.
+    // Tasks run in the order of the calls. Items and properties, including
+    // tracking_ptr copies, still belong to the owner thread.
+    void post(std::function<void()> task);
+    // Called, possibly from other threads, when a completion or posted task is
+    // ready, so a host blocked waiting for events can wake and call advance().
+    // application installs one; embedded hosts that sleep should too.
     void set_background_wake(std::function<void()> wake);
 
     signal<> wake_requested;

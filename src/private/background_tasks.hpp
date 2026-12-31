@@ -18,6 +18,8 @@ struct background_task_state
     std::function<void(const task_cancellation&)> work;
     std::function<void()> completion;
     std::exception_ptr error;
+    // Only a completion, from runtime::post().
+    bool posted{};
 };
 
 // Completed tasks of one runtime, filled by workers and drained on the
