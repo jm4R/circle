@@ -104,7 +104,7 @@ private:
         const auto& haystack = *document->text;
         if (needle.empty())
         {
-            search_status->value = "";
+            search_status->text = "";
             return;
         }
         const auto from =
@@ -116,12 +116,12 @@ private:
         }
         if (found == std::string::npos)
         {
-            search_status->value = "No match";
+            search_status->text = "No match";
             return;
         }
         document->select(utf8::utf16_length(haystack, found),
                          utf8::utf16_length(haystack, found + needle.size()));
-        search_status->value =
+        search_status->text =
             "Match at position " + std::to_string(*document->selection_start);
     }
 
@@ -256,7 +256,7 @@ public:
                     };
                     obj.text_edited += SLOT
                     {
-                        root->search_status->value = "";
+                        root->search_status->text = "";
                     };
                 }
                 CHILD(button, find_button)
@@ -298,7 +298,7 @@ public:
                  !selected.empty() && !ro);
         root->paste_button->enabled = BIND((document.can_paste, can), can);
         auto update_status = [root]() mutable {
-            root->status->value = status_text(*root->document);
+            root->status->text = status_text(*root->document);
         };
         document.cursor_position.value_changed() += update_status;
         document.selection_start.value_changed() += update_status;
@@ -307,7 +307,7 @@ public:
         document.length.value_changed() += update_status;
         update_status();
         document.text.value_changed() +=
-            [root]() mutable { root->modified_marker->value = "Modified"; };
+            [root]() mutable { root->modified_marker->text = "Modified"; };
         document.focus = true;
     }
 };

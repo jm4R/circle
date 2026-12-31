@@ -172,7 +172,7 @@ TEST_CASE("text supports the QML wrap modes")
     runtime host_runtime;
     trackable<text> label;
     label->font.pixel_size = 16;
-    label->value = "aaaaaaa";
+    label->text = "aaaaaaa";
     const auto single_line = *label->implicit_height;
 
     label->wrap_mode = text::word_wrap;
@@ -192,8 +192,8 @@ TEST_CASE("Text exposes text through its public type alias")
     trackable<circle::text> label;
     label->text = "Circle";
     REQUIRE(label->implicit_width > 0);
-    REQUIRE(&label->text == &label->value);
-    label->value = "Qt";
+    REQUIRE(&label->text == &label->text);
+    label->text = "Qt";
     REQUIRE(label->text == "Qt");
 }
 

@@ -387,7 +387,7 @@ TEST_CASE("insert indexes skip children destroyed by their external owner")
                                              inserted.get(), second.get()});
 }
 
-TEST_CASE("map_to_window and map_to_local are inverse through transforms")
+TEST_CASE("map_to_scene and map_to_local are inverse through transforms")
 {
     auto root = make_ptr<item>();
     root->x = 10;
@@ -405,7 +405,7 @@ TEST_CASE("map_to_window and map_to_local are inverse through transforms")
     child->y = 8;
     parent->add(child);
 
-    const auto window_point = child->map_to_window(1, 2);
+    const auto window_point = child->map_to_scene(1, 2);
     REQUIRE(window_point.first == Approx(31.0f));
     REQUIRE(window_point.second == Approx(46.0f));
 

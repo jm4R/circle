@@ -58,7 +58,7 @@ claims of complete Qt coverage.
   uses free-template child lookup and explicit BODY types, without virtual
   inheritance. Behavior owns a NumberAnimation or a typed
   PropertyAnimation, not arbitrary groups.
-- **Visual and control APIs:** Text has the text property (value remains an alias),
+- **Visual and control APIs:** Text has the text property,
   alignment, fitting/minimum sizes, styles and font capitalization. Image has
   fill modes/alignment; buttons have release/cancel/hold signals, focus reasons
   and the `icon` group with `display` (no icon themes);
@@ -120,6 +120,10 @@ See [external integration](external-framework-integration.md) for the full contr
 - `item::cursor` strings are replaced by `cursor_shape` with the values of
   `Qt::CursorShape`, for example `cursor_shape::pointing_hand_cursor`. Hosts get the
   shape in `scene::set_cursor()` and `embedded_platform_services::set_cursor`.
+- Old aliases are gone: use `text` instead of the `value` of Text, `map_to_scene()`
+  instead of `map_to_window()`, `window_flags::frameless_window_hint` instead of the
+  `bool` of the Window constructor and `borderless()`, and
+  `runtime::request_continuous_frames()` instead of the `application` pair.
 - `menu::item_at()` returns any row as an `item_ptr`. Use `menu_item_at()` where you
   need the `menu_item`.
 - Children added to `scroll_area`, `group_box`, `tool_bar`, a `container` such as
@@ -303,7 +307,7 @@ do not verify:
    `scene::move_focus()`, popup tab fences and Control `focus_policy`. Tests
    cover disabled, hidden, overlay, editor and dynamically inserted items.
 4. **Completed:** `text_item` is exposed through the `text` alias, permitting
-   the QML-compatible `text` property; `value` remains a compatibility reference.
+   the QML-compatible `text` property.
 5. **Implemented:** Timer `running` controls scheduling (start/stop/restart,
    interval/repeat restarts), anchor contract violations are rejected with
    deterministic diagnostics, and binding cycles that do not settle are

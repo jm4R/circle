@@ -76,7 +76,7 @@ int main(int argc, char** argv)
     title->y = 20;
     title->font.pixel_size = 24;
     title->color = 0xf2f5f7;
-    title->value = "Circle \xC2\xB7 Now Playing";
+    title->text = "Circle \xC2\xB7 Now Playing";
 
     auto fps_label = dashboard->add<text>();
     fps_label->anchors.set_right(dashboard, anchors::right);
@@ -84,7 +84,7 @@ int main(int argc, char** argv)
     fps_label->y = 24;
     fps_label->font.pixel_size = 12;
     fps_label->color = 0x5c6675;
-    fps_label->value = "FPS: --";
+    fps_label->text = "FPS: --";
 
     auto frame_count = std::make_shared<int>(0);
     window.frame_rendered.connect([frame_count] { ++*frame_count; });
@@ -92,7 +92,7 @@ int main(int argc, char** argv)
     fps_timer.interval = 1000;
     fps_timer.repeat = true;
     fps_timer.triggered.connect([frame_count, fl = fps_label.get()] {
-        fl->value = "FPS: " + std::to_string(*frame_count);
+        fl->text = "FPS: " + std::to_string(*frame_count);
         *frame_count = 0;
     });
     fps_timer.start();
@@ -149,7 +149,7 @@ int main(int argc, char** argv)
     now_playing->anchors.margins = 14;
     now_playing->font.pixel_size = 15;
     now_playing->color = 0xffffff;
-    now_playing->value = BIND_EQ(current_track);
+    now_playing->text = BIND_EQ(current_track);
 
     auto progress_track = left_panel->add<rectangle>();
     progress_track->anchors.set_left(left_panel, anchors::left);
@@ -228,7 +228,7 @@ int main(int argc, char** argv)
     volume_label->y = 10;
     volume_label->font.pixel_size = 13;
     volume_label->color = 0xaeb7c5;
-    volume_label->value =
+    volume_label->text =
         "Volume: " + std::to_string(*volume) + "% - click, arrows to adjust";
 
     auto volume_track = volume_box->add<rectangle>();
@@ -261,7 +261,7 @@ int main(int argc, char** argv)
         }
         *volume += ev.key == key_code::up ? 5 : -5;
         *volume = std::clamp(*volume, 0, 100);
-        vl->value = "Volume: " + std::to_string(*volume) +
+        vl->text = "Volume: " + std::to_string(*volume) +
                     "% - click, arrows to adjust";
         vf->width = 296.0f * *volume / 100.0f;
         ev.accepted = true;
@@ -300,7 +300,7 @@ int main(int argc, char** argv)
     search_hint->y = 11;
     search_hint->font.pixel_size = 15;
     search_hint->color = 0x5c6675;
-    search_hint->value = "Filter tracks\xE2\x80\xA6";
+    search_hint->text = "Filter tracks\xE2\x80\xA6";
     search_hint->visible = BIND((search_edit->text, v), v.empty());
 
     auto list_bg = right_panel->add<rectangle>();
@@ -333,7 +333,7 @@ int main(int argc, char** argv)
         label->font.pixel_size = 14;
         label->color = BIND((current_track, playing), (data, d),
                             playing == d ? color{0xffffff} : color{0xaeb7c5});
-        label->value = BIND_EQ(data);
+        label->text = BIND_EQ(data);
 
         auto click = r.add<mouse_area>();
         click->anchors.fill(click->parent());

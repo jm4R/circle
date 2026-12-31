@@ -81,7 +81,6 @@ public: /*properties*/
     circle::font font;
     property<circle::color> color{circle::black};
     property<std::string> text;
-    property<std::string>& value{text};
     property<wrap_mode_t> wrap_mode{no_wrap};
     property<horizontal_alignment_t> horizontal_alignment{align_left};
     // Turns align_left into align_right for right-to-left text;

@@ -220,7 +220,7 @@ TEST_CASE("find_mouse_target accounts for flickable content offset")
     REQUIRE(f->find_mouse_target(80, 80) == f.get());
 }
 
-TEST_CASE("map_to_window accounts for flickable content offset")
+TEST_CASE("map_to_scene accounts for flickable content offset")
 {
     auto root = make_ptr<item>();
     auto f = make_ptr<flickable>();
@@ -239,7 +239,7 @@ TEST_CASE("map_to_window accounts for flickable content offset")
     child->y = 90;
     f->add(child);
 
-    const auto window_point = child->map_to_window(2, 3);
+    const auto window_point = child->map_to_scene(2, 3);
     REQUIRE(window_point.first == Approx(62.0f));
     REQUIRE(window_point.second == Approx(63.0f));
     const auto local_point =

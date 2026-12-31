@@ -375,7 +375,7 @@ link->cursor_shape = circle::cursor_shape::pointing_hand_cursor;
 ```
 
 `map_to_scene()` and `map_to_local()` account for ancestor transforms and
-scroll offsets. `map_to_window()` is an alias for scene mapping.
+scroll offsets.
 
 ### Anchors
 
@@ -710,7 +710,6 @@ a resource diagnostic once per load attempt.
 
 ### Text and editing
 
-`text::text` is the content property; `value` refers to that same property.
 Display text supports alignment, wrapping, font fitting/minimum sizes, style
 colors, capitalization and elision. Fit keeps an already-fitting requested font size.
 Each line of `text`, `text_input`, `text_edit` and of control labels (buttons,

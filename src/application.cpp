@@ -68,7 +68,6 @@ application::~application()
 {
     wake_connection_.disconnect();
     continuous_connection_.disconnect();
-    legacy_continuous_tokens_.clear();
 }
 
 application* application::current()
@@ -174,19 +173,6 @@ bool application::post_event(event ev)
 {
     auto sdl_ev = to_sdl_event(ev);
     return SDL_PushEvent(&sdl_ev);
-}
-
-void application::request_continuous_render()
-{
-    legacy_continuous_tokens_.push_back(request_continuous_frames());
-}
-
-void application::release_continuous_render()
-{
-    if (!legacy_continuous_tokens_.empty())
-    {
-        legacy_continuous_tokens_.pop_back();
-    }
 }
 
 void application::set_vsync(bool enabled)

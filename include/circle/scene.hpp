@@ -39,7 +39,6 @@ private:
     circle::scene& scene_;
 };
 
-using window_content_item = scene_content_item;
 
 enum class render_background
 {

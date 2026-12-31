@@ -216,7 +216,7 @@ TEST_CASE("Attached text retains its scene runtime during foreign activation",
 
     {
         runtime_activation activate_second{second};
-        label->value = "owned by the first scene";
+        label->text = "owned by the first scene";
         label->font.pixel_size = 20;
     }
 
@@ -224,7 +224,7 @@ TEST_CASE("Attached text retains its scene runtime during foreign activation",
     REQUIRE(*label->implicit_width > 0);
     const auto width_with_foreign_activation = *label->implicit_width;
     auto* previous = runtime_test_access::set_current(nullptr);
-    label->value = "still owned by the first scene";
+    label->text = "still owned by the first scene";
     const auto had_no_active_runtime = runtime::current() == nullptr;
     const auto width_without_activation = *label->implicit_width;
     runtime_test_access::set_current(previous);

@@ -35,7 +35,7 @@ COMPONENT(rectangle, panel)
             CHILD(text, txt)
             {
                 anchors.center_in(parent);
-                txt->value = BIND_EQ(root->label);
+                txt->text = BIND_EQ(root->label);
                 txt->color = white;
                 txt->font.pixel_size = parent->radius_top_left;
             }
@@ -78,7 +78,7 @@ COMPONENT(rectangle, list_panel)
 
             CHILDREN(g_items, text)
             {
-                obj.value = BIND_EQ(model);
+                obj.text = BIND_EQ(model);
                 obj.color = 0xbbbbbb;
                 obj.font.pixel_size = 32;
                 obj.scale = 0.5f;
@@ -101,7 +101,7 @@ void populate_text_form(item& root)
     for (int row = 0; row < 3; ++row)
     {
         auto caption = grid->add<label>();
-        caption->value = "pole" + std::to_string(row + 1);
+        caption->text = "pole" + std::to_string(row + 1);
         caption->layout().row = row;
         caption->layout().column = 0;
         caption->layout().alignment = align_top;
@@ -138,7 +138,7 @@ void populate_effects(item& root)
     auto title = root.add<text>();
     title->x = 40;
     title->y = 20;
-    title->value = "Circle";
+    title->text = "Circle";
     title->font.pixel_size = 24;
     title->color = 0x242a30;
 
@@ -148,14 +148,14 @@ void populate_effects(item& root)
         label->y = y;
         label->font.pixel_size = 16;
         label->color = 0x4e5960;
-        label->value = value;
+        label->text = value;
     };
     auto text_effect = [&](unit x, const char* value, color ink) {
         auto label = root.add<text>();
         label->x = x;
         label->y = 92;
         label->font.pixel_size = 64;
-        label->value = value;
+        label->text = value;
         label->color = ink;
         label->opacity = 0.f;
         auto effect = root.add<multi_effect>();
@@ -251,7 +251,7 @@ void populate_effects(item& root)
     auto layered = root.add<text>();
     layered->x = 60;
     layered->y = 515;
-    layered->value = "Layer effect";
+    layered->text = "Layer effect";
     layered->font.pixel_size = 38;
     layered->color = 0x278878;
     layered->layer.enabled = true;
@@ -285,7 +285,7 @@ void populate_effects(item& root)
     auto glow_source = root.add<text>();
     glow_source->x = 640;
     glow_source->y = 520;
-    glow_source->value = "Glow";
+    glow_source->text = "Glow";
     glow_source->font.pixel_size = 38;
     glow_source->color = 0x278878;
     glow_source->opacity = 0.f;
@@ -322,7 +322,7 @@ void populate_shapes(item& root)
     auto title = root.add<text>();
     title->x = 40;
     title->y = 24;
-    title->value = "QtQuick.Shapes-style value models";
+    title->text = "QtQuick.Shapes-style value models";
     title->font.pixel_size = 26;
     title->color = 0xf2f5f7;
 
@@ -330,7 +330,7 @@ void populate_shapes(item& root)
         auto label = root.add<text>();
         label->x = x;
         label->y = 390;
-        label->value = value;
+        label->text = value;
         label->font.pixel_size = 16;
         label->color = 0xaeb7c5;
     };
@@ -396,7 +396,7 @@ void populate_shapes(item& root)
         auto label = root.add<text>();
         label->x = x;
         label->y = 600;
-        label->value = value;
+        label->text = value;
         label->font.pixel_size = 16;
         label->color = 0xaeb7c5;
     };
@@ -416,7 +416,7 @@ void populate_shapes(item& root)
     auto masked_source = root.add<text>();
     masked_source->x = 355;
     masked_source->y = 470;
-    masked_source->value = "Radial";
+    masked_source->text = "Radial";
     masked_source->font.pixel_size = 72;
     masked_source->opacity = 0.f;
     auto masked = root.add<radial_gradient>();
@@ -437,7 +437,7 @@ void populate_behaviors(item& root)
     auto title = root.add<text>();
     title->x = 40;
     title->y = 24;
-    title->value = "Behavior: click anywhere to change the target";
+    title->text = "Behavior: click anywhere to change the target";
     title->font.pixel_size = 24;
     title->color = 0xf2f5f7;
 
@@ -471,17 +471,17 @@ void populate_behaviors(item& root)
     auto label = root.add<text>();
     label->x = 60;
     label->y = 100;
-    label->value = "Direct assignment / 700 ms";
+    label->text = "Direct assignment / 700 ms";
     label->color = 0xaeb7c5;
     auto binding_label = root.add<text>();
     binding_label->x = 60;
     binding_label->y = 300;
-    binding_label->value = "Binding preserved / 1200 ms";
+    binding_label->text = "Binding preserved / 1200 ms";
     binding_label->color = 0xaeb7c5;
     auto hint = root.add<text>();
     hint->x = 60;
     hint->y = 480;
-    hint->value =
+    hint->text =
         "Click again during animation to retarget from the current width.";
     hint->color = 0xaeb7c5;
 
@@ -550,7 +550,7 @@ void populate_panels_and_shadows(item& root)
 
         auto label = card->add<text>();
         label->anchors.center_in(card);
-        label->value = value;
+        label->text = value;
         label->color = 0x202020;
         label->font.pixel_size = 14;
     };

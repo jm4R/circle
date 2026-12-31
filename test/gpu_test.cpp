@@ -343,7 +343,7 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
     REQUIRE(high_density.gpu_backed());
 
     auto label = make_ptr<text>();
-    label->value = "GPU";
+    label->text = "GPU";
     label->font.pixel_size = 32;
     label->layer.enabled = true;
     auto attached = make_ptr<multi_effect>();

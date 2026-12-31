@@ -41,8 +41,7 @@ only on interactive changes, SpinBox.value_modified() without payload,
 MenuItem.triggered() rather than a menu-index activation signal, and ToolTip's
 signed delay/timeout with defaults 0/-1.
 
-Text is exposed as the text alias of text_item so it can have a text member.
-The older value member refers to the same property. Flow similarly aliases
+Text is exposed as the text alias of text_item so it can have a text member. Flow similarly aliases
 flow_item to permit its flow property. ListView.add becomes add_transition to
 preserve inherited item::`add<T>()` and declarative child construction.
 Dialog button constants open_button/close_button/reset_button avoid method/signal
@@ -211,7 +210,7 @@ strings remain English until a library localization mechanism exists.
 | Rectangle | `rectangle` | **ready** for the used visual primitive subset. |
 | Image | `image` | **partial**: all seven fill modes, alignment, smooth sampling, read-only painted sizes, `asynchronous`, `cache`, `status` and `progress` exist; network URLs, `sourceSize`, mipmap and `autoTransform` do not. |
 | BorderImage | `border_image` | **partial**: nine-slice source, per-axis `stretch`/`repeat`/`round` tiling and synchronous loading exist; async/cache/mirror/status/progress do not. |
-| Text | `text` (alias of `text_item`) | **partial**: `text`, alignment with `align_by_text_direction` and `effective_horizontal_alignment`, HarfBuzz shaping with font fallback and bidi (native), fitting/minimum sizes, styles, Unicode capitalization, `maximum_line_count`, `elide` and the read-only `line_count` and `truncated` exist; `value` is a compatibility alias. Rich text and LayoutMirroring remain outside this subset. |
+| Text | `text` (alias of `text_item`) | **partial**: `text`, alignment with `align_by_text_direction` and `effective_horizontal_alignment`, HarfBuzz shaping with font fallback and bidi (native), fitting/minimum sizes, styles, Unicode capitalization, `maximum_line_count`, `elide` and the read-only `line_count` and `truncated` exist. Rich text and LayoutMirroring remain outside this subset. |
 | TextInput | `text_input` | **partial**: QML member names and UTF-16 positions, selection, mouse/word selection, clipboard, undo, all echo modes, maximum length, alignment, padding, auto-scroll the `accepted`/`editing_finished`/`text_edited` signals, `validator`/`acceptable_input` and `input_mask` exist (with a mask, `text` keeps literals and blanks, unlike Qt); `wrap_mode`, overwrite mode and cursor delegates do not. |
 | IntValidator, DoubleValidator, RegularExpressionValidator | `int_validator`, `double_validator`, `regular_expression_validator` | **partial**: QValidator states, bounds, decimals and notation in the C locale; the regex validator supports a documented ECMAScript subset with partial matching. Locale-aware parsing is missing. |
 | TextEdit | `text_edit` | **partial**: plain-text multi-line editing shares the TextInput editing model and adds the four wrap modes, tab stops, line navigation, `line_count`, `select_by_keyboard` and `append()`; rich text, `text_margin`, overwrite mode, cursor delegates and `TextEdit.flickable` do not exist. |

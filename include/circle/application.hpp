@@ -66,10 +66,6 @@ public:
 
     signal<> before_frame;
 
-    // Legacy pairing used by the native vsync driver. Foreign hosts should
-    // keep the RAII token returned by runtime::request_continuous_frames().
-    void request_continuous_render();
-    void release_continuous_render();
     void set_vsync(bool enabled);
 
     static application* current();
@@ -79,7 +75,6 @@ private:
     void handle_sdl_event(const gfx::event& event);
 
     std::vector<window*> windows_;
-    std::vector<continuous_render_token> legacy_continuous_tokens_;
     scoped_connection wake_connection_;
     scoped_connection continuous_connection_;
     std::chrono::steady_clock::time_point last_step_;

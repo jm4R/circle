@@ -56,7 +56,7 @@ text_item::text_item()
 {
     auto on_text_change = [this] { recalculate_size(); };
     font.value_changed.connect(on_text_change);
-    value.value_changed().connect(on_text_change);
+    text.value_changed().connect(on_text_change);
     wrap_mode.value_changed().connect(on_text_change);
     font_size_mode.value_changed().connect(on_text_change);
     minimum_pixel_size.value_changed().connect(on_text_change);
@@ -245,7 +245,7 @@ bool text_item::update_layout(gfx::font_context f)
                                  : std::numeric_limits<float>::infinity();
     SkFont skFont(sk_ref_sp(f.typeface), f.size);
     render_font_size_ = f.size;
-    if (font_size_mode != fixed_size && !value->empty())
+    if (font_size_mode != fixed_size && !text->empty())
     {
         const float minimum = std::min(
             f.size, std::max(1.f, *font.pixel_size > 0

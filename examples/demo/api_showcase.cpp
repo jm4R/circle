@@ -209,7 +209,7 @@ public:
         drag->width = 650;
         drag->height = 44;
         drag->pressed_changed += [this](mouse_event&) {
-            if (host_->borderless() && !native_move_)
+            if (borderless() && !native_move_)
             {
                 host_->start_system_move();
             }
@@ -248,7 +248,7 @@ public:
     {
         auto self = item::tracking_from(this);
         native_move_ = host_->set_system_move_hit_test([self](point position) {
-            return self && self->visible && self->host_->borderless() &&
+            return self && self->visible && self->borderless() &&
                    position.y >= 0 && position.y < 52 && position.x >= 0 &&
                    position.x < 670;
         });
@@ -352,10 +352,15 @@ public:
         host_->runtime_service().advance(std::chrono::milliseconds{300});
     }
 
+    bool borderless() const
+    {
+        return (*host_->flags & window_flags::frameless_window_hint) !=
+               window_flags::window;
+    }
     void restore_borders()
     {
         host_->flags = *host_->flags & ~window_flags::frameless_window_hint;
-        borders_->checked = host_->borderless();
+        borders_->checked = borderless();
     }
 
 private:
@@ -901,14 +906,14 @@ private:
                                  "Shader status: " + std::to_string(status) +
                                      (log.empty() ? "" : " / " + log));
         auto borderless =
-            toggle(page, "Borderless window", 0, 390, host_->borderless());
+            toggle(page, "Borderless window", 0, 390, this->borderless());
         borders_ = borderless;
         borderless->toggled += [this, borderless]() mutable {
             constexpr auto flag = window_flags::frameless_window_hint;
             const auto current = *host_->flags;
             host_->flags =
                 *borderless->checked ? current | flag : current & ~flag;
-            borderless->checked = host_->borderless();
+            borderless->checked = this->borderless();
         };
         window_status_ = caption(page, "Native move support", 0, 434);
         caption(page,

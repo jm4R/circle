@@ -113,13 +113,6 @@ private:
     window& owner_;
 };
 
-window::window(unsigned w, unsigned h, bool borderless)
-    : window{w, h,
-             borderless ? window_flags::frameless_window_hint
-                        : window_flags::window}
-{
-}
-
 window::window(unsigned w, unsigned h, window_flags initial_flags)
     : scene{unit(w), unit(h)},
       screen{},
@@ -350,12 +343,6 @@ void window::refresh_visibility()
         mode = window_visibility::maximized;
     }
     visibility_writer_.publish(mode);
-}
-
-bool window::borderless() const
-{
-    runtime_service().require_owner_thread();
-    return (SDL_GetWindowFlags(ctx_.window) & SDL_WINDOW_BORDERLESS) != 0;
 }
 
 bool window::set_system_move_hit_test(std::function<bool(point)> hit_test)

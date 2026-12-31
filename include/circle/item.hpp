@@ -312,10 +312,6 @@ public:
     // of map_to_local(), including transformed and scrolled ancestors. Target
     // pixels are these coordinates times the target's device pixel ratio.
     std::pair<float, float> map_to_scene(float local_x, float local_y) const;
-    std::pair<float, float> map_to_window(float local_x, float local_y) const
-    {
-        return map_to_scene(local_x, local_y);
-    }
 
 protected:
     // Applies x/y and the visual transform around transform_origin. Callers

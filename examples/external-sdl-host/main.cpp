@@ -169,7 +169,7 @@ public:
         title->y = 24;
         title->font.pixel_size = 25;
         title->color = 0xffffffff;
-        title->value = "One embedded_view, host-owned frame loop";
+        title->text = "One embedded_view, host-owned frame loop";
         auto field = panel->add<circle::text_field>();
         field->x = 28;
         field->y = 92;

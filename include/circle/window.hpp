@@ -67,8 +67,8 @@ public: /*properties*/
     property<int> minimum_height{0};
 
 public:
-    window(unsigned w = 600, unsigned h = 800, bool borderless = false);
-    window(unsigned w, unsigned h, window_flags flags);
+    explicit window(unsigned w = 600, unsigned h = 800,
+                    window_flags flags = window_flags::window);
     ~window() override;
 
     window& operator=(const window&) = delete;
@@ -85,7 +85,6 @@ public:
     void show_maximized();
     void show_normal();
     void show_full_screen();
-    bool borderless() const;
     bool set_system_move_hit_test(std::function<bool(point)> hit_test);
     bool start_system_move();
     void start_text_input(input_method_hints hints) override;

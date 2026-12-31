@@ -188,7 +188,6 @@ TEST_CASE("Window flags configure creation and report native changes")
     circle::property<window_flags> requested{initial};
     circle::window view{100, 100, initial};
     REQUIRE(*view.flags == initial);
-    REQUIRE(view.borderless());
 
     view.flags = BIND_EQ(requested);
     requested = initial & ~window_flags::frameless_window_hint;
@@ -228,7 +227,7 @@ TEST_CASE("System move hit test preserves logical coordinates and normal input")
 TEST_CASE("Window registers and removes a native system move hit test")
 {
     circle::application application;
-    circle::window window{100, 100, true};
+    circle::window window{100, 100, circle::window_flags::frameless_window_hint};
     const auto installed = window.set_system_move_hit_test(
         [](circle::point p) { return p.y < 30; });
     const auto* driver = std::getenv("SDL_VIDEODRIVER");
