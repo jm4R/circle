@@ -458,6 +458,7 @@ private:
     friend class popup;
     friend class scene;
     friend class item_view_base;
+    friend class table_view_base;
     friend class mouse_area;
     friend class detail::drag_session;
     friend class accessible;
@@ -547,6 +548,9 @@ private:
     void adopt_requested_focus();
     void yield_active_focus();
     void polish_subtree();
+    // Lays this item out now, without the rest of the scene, so that a view
+    // knows its size.
+    void polish_now();
     bool has_pending_polish() const;
 };
 

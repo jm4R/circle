@@ -27,6 +27,7 @@ type circle::container
 type circle::context_2d
 type circle::continuous_render_token
 type circle::control
+type circle::detail::header_view
 type circle::detail::key_signal
 type circle::detail::platform_dialog
 type circle::detail::spin_box_control
@@ -65,6 +66,7 @@ type circle::grid_layout
 type circle::group_box
 type circle::handler_point
 type circle::icon
+type circle::horizontal_header_view
 type circle::image
 type circle::image_cache
 type circle::inner_shadow
@@ -132,6 +134,7 @@ type circle::stack_view
 type circle::switch_control
 type circle::tab_bar
 type circle::tab_button
+type circle::table_view_base
 type circle::tap_handler
 type circle::task_cancellation
 type circle::task_handle
@@ -150,6 +153,7 @@ type circle::tool_tip_attached
 type circle::transition
 type circle::transition_playback
 type circle::validator
+type circle::vertical_header_view
 type circle::window
 function circle::dark_theme
 function circle::describe

@@ -15,6 +15,7 @@
 #include <circle/controls/drawer.hpp>
 #include <circle/controls/frame.hpp>
 #include <circle/controls/group_box.hpp>
+#include <circle/controls/header_view.hpp>
 #include <circle/controls/label.hpp>
 #include <circle/controls/menu.hpp>
 #include <circle/controls/menu_bar.hpp>

@@ -21,7 +21,10 @@ public:
     void insert(int first, int count);
     void erase(int first, int count);
     void move(int from, int to, int count);
+    // A negative size down to -spacing takes the row out completely.
     void measure(int index, double size);
+    void forget(int index);
+    bool is_measured(int index) const;
     // Makes the estimate the average of the measured rows, which moves the
     // rows that follow unmeasured ones.
     void update_estimate();
@@ -37,7 +40,7 @@ public:
     int row_at(double position) const;
 
 private:
-    static constexpr double unknown = -1;
+    static constexpr double unknown = -1e30;
     struct node
     {
         double size{};

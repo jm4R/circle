@@ -677,7 +677,7 @@ partial compatibility.
 | Data transfer | attached `drag`, `drop_area`, `drag_event` |
 | Positioning | `row`, `column`, `grid`, `flow`, `anchors` |
 | Layouts | `row_layout`, `column_layout`, `grid_layout`, `stack_layout`, `layout_attached` |
-| Models and views | `list_model<T>`, `vector_model<T>`, `repeater<T>`, `list_view<T>`, `grid_view<T>` |
+| Models and views | `list_model<T>`, `vector_model<T>`, `repeater<T>`, `list_view<T>`, `grid_view<T>`, `table_model<T>`, `vector_table_model<T>`, `list_table_model<Row, T>`, `table_view<T>`, `horizontal_header_view`, `vertical_header_view` |
 | Dynamic content | `component`, `loader`, `stack_view` |
 | Scrolling | `flickable`, `scroll_area`, `scroll_bar`, `scroll_indicator` |
 | Buttons | `abstract_button`, `button`, `tool_button`, `check_box`, `radio_button`, `switch_control`, `button_group` |
@@ -1065,6 +1065,46 @@ covers->set_model(albums);
 
 `flow_top_to_bottom` fills columns and scrolls sideways. The arrow keys move by a cell
 or by a line.
+
+#### TableView
+
+`table_view<T>` shows a `table_model<T>` and scrolls in both directions. Only the cells
+in view have delegates. `vector_table_model<T>` stores its cells, and
+`list_table_model<Row, T>` shows an existing list model with a function or member for
+each column:
+
+```cpp
+circle::trackable<circle::list_table_model<person, std::string>> cells{
+    people, std::vector<std::function<std::string(const person&)>>{
+                &person::name,
+                [](const person& value) { return std::to_string(value.age); }}};
+
+auto table = view.content_item()->add<circle::table_view<std::string>>();
+table->clip = true;
+table->set_delegate<circle::label>(
+    [table](circle::label& cell, circle::property<int>& row, circle::property<int>&,
+            circle::property<std::string>& data) {
+        cell.text = BIND_EQ(data);
+        cell.font.bold = BIND((row, r), (table->current_row, current), r == current);
+    });
+table->set_model(cells);
+
+auto titles = view.content_item()->add<circle::horizontal_header_view>();
+titles->labels = std::vector<std::string>{"Name", "Age"};
+titles->sync_view = table;
+titles->cell_clicked += [](circle::table_cell cell) { sort_by(cell.column); };
+```
+
+The table sets the size of its delegates. A column is as wide as the widest implicit width
+among the cells shown first, a row as high as the highest implicit height. The sizes then
+stay until `force_layout()`. `set_column_width()` or a function given to
+`set_column_width_provider()` sets them instead; 0 hides a column. Rows have the same
+functions. `resizable_columns` lets the user drag the borders, which is on in a
+`horizontal_header_view`. `vertical_header_view` numbers or names the rows.
+
+Arrow keys, Home, End, Page Up, Page Down and clicks move `current_row` and
+`current_column`. `sync_view` makes any table follow the sizes and position of another
+one, in the directions given by `sync_direction`.
 
 Loader is optional: a `component` factory returns an owned `ptr<item>`, and
 `loader` retains the created item. `set_component<T>(setup)` owns its factory;

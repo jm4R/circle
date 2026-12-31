@@ -636,6 +636,15 @@ void item::polish_subtree()
     ensure_polished();
 }
 
+void item::polish_now()
+{
+    for (int iteration = 0;
+         has_pending_polish() && iteration < max_polish_iterations; ++iteration)
+    {
+        polish_subtree();
+    }
+}
+
 bool item::has_pending_polish() const
 {
     if (polish_needed_)

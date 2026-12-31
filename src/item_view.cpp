@@ -270,12 +270,7 @@ bool item_view_base::starts_in_view(int index) const
 
 void item_view_base::polish_delegate(item& delegate)
 {
-    constexpr int maximum_passes = 10;
-    for (int pass = 0; pass < maximum_passes && delegate.has_pending_polish();
-         ++pass)
-    {
-        delegate.polish_subtree();
-    }
+    delegate.polish_now();
 }
 
 void item_view_base::measure_row(int index, unit size)

@@ -96,6 +96,7 @@ add_library(circle-core-objects OBJECT
     grid_view.cpp
     item_view.cpp
     list_view.cpp
+    table_view.cpp
     loader.cpp
     mouse_area.cpp
     controls/menu.cpp
@@ -134,6 +135,7 @@ add_library(circle-core-objects OBJECT
     controls/scroll_area.cpp
     controls/separator.cpp
     text.cpp
+    controls/header_view.cpp
     controls/label.cpp
     text_editor.cpp
     text_edit.cpp
@@ -247,6 +249,8 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/grid_view.hpp
     ${circle_include_dir}/item_view.hpp
     ${circle_include_dir}/list_view.hpp
+    ${circle_include_dir}/table_model.hpp
+    ${circle_include_dir}/table_view.hpp
     ${circle_include_dir}/component.hpp
     ${circle_include_dir}/loader.hpp
     ${circle_include_dir}/mouse_area.hpp
@@ -289,6 +293,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/controls/scroll_indicator.hpp
     ${circle_include_dir}/screen.hpp
     ${circle_include_dir}/text.hpp
+    ${circle_include_dir}/controls/header_view.hpp
     ${circle_include_dir}/controls/label.hpp
     ${circle_include_dir}/detail/axis_bounds.hpp
     ${circle_include_dir}/detail/text_editor.hpp

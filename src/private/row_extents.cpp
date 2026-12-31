@@ -113,7 +113,7 @@ void row_extents::measure(int index, double size)
     {
         return;
     }
-    size = std::max(0.0, size);
+    size = std::max(-spacing_, size);
     auto& stored = sizes_[static_cast<std::size_t>(index)];
     if (stored == size)
     {
@@ -128,6 +128,28 @@ void row_extents::measure(int index, double size)
         tree_[at].size += difference;
         tree_[at].measured += measured ? 0 : 1;
     }
+}
+
+void row_extents::forget(int index)
+{
+    if (!is_measured(index) || is_fixed())
+    {
+        return;
+    }
+    auto& stored = sizes_[static_cast<std::size_t>(index)];
+    for (auto at = static_cast<std::size_t>(index) + 1; at < tree_.size();
+         at += at & (~at + 1))
+    {
+        tree_[at].size -= stored;
+        --tree_[at].measured;
+    }
+    stored = unknown;
+}
+
+bool row_extents::is_measured(int index) const
+{
+    return index >= 0 && index < count_ &&
+           (is_fixed() || sizes_[static_cast<std::size_t>(index)] != unknown);
 }
 
 void row_extents::update_estimate()
