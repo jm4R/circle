@@ -92,8 +92,13 @@ sk_sp<SkFontMgr> make_system_font_mgr()
 sk_sp<SkTypeface> match_default_family(SkFontMgr& manager,
                                        const SkFontStyle& style)
 {
+#ifdef _WIN32
+    // DirectWrite finds nothing without a family; this asks for the font of
+    // the system instead.
+    return manager.legacyMakeTypeface(nullptr, style);
+#else
     sk_sp<SkTypeface> typeface{manager.matchFamilyStyle(nullptr, style)};
-#ifdef __APPLE__
+#    ifdef __APPLE__
     // Without a family, CoreText returns the default font in its regular
     // style, whatever style was asked for.
     if (typeface && typeface->fontStyle() != style)
@@ -106,8 +111,9 @@ sk_sp<SkTypeface> match_default_family(SkFontMgr& manager,
             return styled;
         }
     }
-#endif
+#    endif
     return typeface;
+#endif
 }
 
 class shared_font_repository

@@ -14,6 +14,7 @@
 #include <circle/repeater.hpp>
 #include <circle/row.hpp>
 #include <circle/sdl_input_adapter.hpp>
+#include <circle/text.hpp>
 #include <circle/timer.hpp>
 #include <circle/window.hpp>
 
@@ -633,6 +634,25 @@ bool main_loop_uses_animation_frames()
     return mode == EM_TIMING_RAF && value == 1;
 }
 
+// The browser has no system fonts, so these come from the built-in Roboto.
+void check_font_styles()
+{
+    const auto width_of = [](font_weight weight, bool italic) {
+        circle::text value;
+        value.font.pixel_size = 40;
+        value.font.weight = weight;
+        value.font.italic = italic;
+        value.text = "Wide label text";
+        return *value.implicit_width;
+    };
+    const auto normal = width_of(font_weight::normal, false);
+    check(normal > 0, "the default font is missing");
+    check(width_of(font_weight::bold, false) != normal,
+          "bold text uses the regular font");
+    check(width_of(font_weight::normal, true) != normal,
+          "italic text uses the regular font");
+}
+
 } // namespace
 
 int main(int argc, char* argv[])
@@ -642,6 +662,7 @@ int main(int argc, char* argv[])
     setenv("CIRCLE_RENDERER", argv[1], 1);
 
     application app;
+    check_font_styles();
     check_loader_geometry();
     check_loader_callback_lifetime();
     check_component_factory_lifetime();

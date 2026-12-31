@@ -108,9 +108,15 @@ runtime::runtime() : impl_{std::make_unique<impl>()}
     live_runtimes.push_back(this);
     if (!active_runtime)
         active_runtime = this;
-    font_database::add_shared_memory(
-        reinterpret_cast<std::byte*>(Roboto_Regular_ttf),
-        Roboto_Regular_ttf_len);
+    // The default font where the system offers none, such as in a browser.
+    const auto add_font = [](unsigned char* data, unsigned size) {
+        font_database::add_shared_memory(reinterpret_cast<std::byte*>(data),
+                                         size);
+    };
+    add_font(Roboto_Regular_ttf, Roboto_Regular_ttf_len);
+    add_font(Roboto_Bold_ttf, Roboto_Bold_ttf_len);
+    add_font(Roboto_Italic_ttf, Roboto_Italic_ttf_len);
+    add_font(Roboto_BoldItalic_ttf, Roboto_BoldItalic_ttf_len);
     install_animation_driver(std::make_unique<manual_animation_driver>());
 }
 
