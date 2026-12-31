@@ -35,7 +35,6 @@ public:
 protected:
     void set_hovered(bool value) { hovered.set(value); }
     void set_visual_focus(bool value) { visual_focus.set(value); }
-    circle::theme resolved_theme() const;
     virtual void update_implicit_size();
     void on_theme_changed() override;
     void on_hover(bool inside) override;

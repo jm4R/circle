@@ -20,6 +20,7 @@ auto values(const theme& value)
         value.border_width, value.indicator_size,
         value.slider_track_thickness, value.slider_thumb_size,
         value.popup_item_height, value.menu_width, value.control_font_size,
+        value.control_font_family, value.control_font_weight,
         value.animations_enabled, value.short_animation_duration,
         value.medium_animation_duration,
         value.progress_animation_duration);

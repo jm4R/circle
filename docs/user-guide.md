@@ -1225,6 +1225,24 @@ palette.animations_enabled = false;
 view.theme = palette;
 ```
 
+`adjust_theme()` changes the theme for one item and everything inside it. The function
+changes only the values you name, so the others still follow the scene, for example
+when it switches to the dark theme:
+
+```cpp
+delete_button->adjust_theme([](circle::theme& theme) {
+    theme.accent = 0xd03030;
+    theme.control_font_weight = circle::font_weight::bold;
+});
+delete_button->highlighted = true;
+```
+
+Items of your own read their colors from `resolved_theme()` and override
+`on_theme_changed()`. As in Qt Quick Controls, a popup starts from the theme of the
+scene, not of the item that opens it, and has its own `adjust_theme()`; only the list
+of a ComboBox looks like the box. `control_font_family`, `control_font_size` and
+`control_font_weight` set the font of all controls.
+
 Themes contain semantic colors, metrics and motion durations. Separate scenes
 can use separate themes. Controls follow destination themes after reparenting.
 Reduced motion disables style timers and settles animated visual state.

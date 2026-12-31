@@ -42,7 +42,7 @@ void group_box::observe_content()
 unit group_box::title_height() const
 {
     const auto palette = resolved_theme();
-    return detail::label_control_height(*title, palette.control_font_size,
+    return detail::label_control_height(*title, palette,
                                         palette.small_control_height);
 }
 
@@ -67,8 +67,7 @@ void group_box::update_implicit_size()
         content_height = *children.front()->implicit_height;
     }
     implicit_width =
-        std::max(detail::measure_text_width(*title, palette.control_font_size),
-                 content_width) +
+        std::max(detail::measure_text_width(*title, palette), content_width) +
         palette.horizontal_padding * 2;
     implicit_height =
         content_top() + content_height + palette.horizontal_padding;
@@ -96,10 +95,10 @@ void group_box::draw(gfx::context ctx)
                                 palette.border);
     if (!title->empty())
     {
-        detail::draw_label_text(
-            ctx, *title, palette.foreground, palette.control_font_size,
-            palette.horizontal_padding, *width - palette.horizontal_padding, 0,
-            title_height());
+        detail::draw_label_text(ctx, *title, palette.foreground, palette,
+                                palette.horizontal_padding,
+                                *width - palette.horizontal_padding, 0,
+                                title_height());
     }
 }
 

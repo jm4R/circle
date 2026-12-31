@@ -82,16 +82,6 @@ rect text_control<Editor>::background_rectangle() const
 }
 
 template <typename Editor>
-circle::theme text_control<Editor>::resolved_theme() const
-{
-    if (const auto* owner = this->scene())
-    {
-        return *owner->theme;
-    }
-    return light_theme();
-}
-
-template <typename Editor>
 void text_control<Editor>::publish_implicit_size(unit content_width,
                                                  unit content_height)
 {
@@ -100,10 +90,9 @@ void text_control<Editor>::publish_implicit_size(unit content_width,
     {
         if (!placeholder_text->empty())
         {
-            width =
-                std::max(width, measure_text_width(*placeholder_text,
-                                                   *this->font.pixel_size) +
-                                    *this->left_padding + *this->right_padding);
+            width = std::max(width,
+                             measure_text_width(*placeholder_text, this->font) +
+                                 *this->left_padding + *this->right_padding);
         }
     }
     else
@@ -112,13 +101,13 @@ void text_control<Editor>::publish_implicit_size(unit content_width,
                                                : content_width;
     }
     Editor::publish_implicit_size(
-        width, std::max(resolved_theme().control_height, content_height));
+        width, std::max(this->resolved_theme().control_height, content_height));
 }
 
 template <typename Editor>
 void text_control<Editor>::apply_theme()
 {
-    const auto palette = resolved_theme();
+    const auto palette = this->resolved_theme();
     const bool active = *this->enabled;
     const unit vertical = vertical_padding_ ? palette.item_spacing : 0;
     themed_color_.apply(active ? palette.foreground
@@ -128,6 +117,8 @@ void text_control<Editor>::apply_theme()
     themed_placeholder_text_color_.apply(active ? palette.foreground_muted
                                                 : palette.foreground_disabled);
     themed_pixel_size_.apply(palette.control_font_size);
+    themed_font_family_.apply(palette.control_font_family);
+    themed_font_weight_.apply(palette.control_font_weight);
     themed_left_padding_.apply(palette.horizontal_padding);
     themed_right_padding_.apply(palette.horizontal_padding);
     themed_top_padding_.apply(vertical);
@@ -335,7 +326,7 @@ void text_control<Editor>::create_context_menu()
 template <typename Editor>
 void text_control<Editor>::draw(gfx::context ctx)
 {
-    const auto palette = resolved_theme();
+    const auto palette = this->resolved_theme();
     const bool active = *this->enabled;
     const bool editing = this->active_focus && active;
     const auto area = background_rectangle();
@@ -369,7 +360,7 @@ void text_control<Editor>::draw(gfx::context ctx)
         ctx.canvas->clipRect(
             SkRect::MakeXYWH(left, area.y, available, area.height));
         draw_elided_text(ctx, *placeholder_text, *placeholder_text_color,
-                         *this->font.pixel_size, left, first.y, available,
+                         this->font, left, first.y, available,
                          first.height, position);
         ctx.canvas->restore();
     }

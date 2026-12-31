@@ -133,8 +133,8 @@ unit abstract_button::icon_label_baseline(unit y, unit height) const
         y += (height - above_text - parts.text_extent.height) / 2 + above_text;
         height = parts.text_extent.height;
     }
-    return detail::centered_text_baseline(
-        label_text_, resolved_theme().control_font_size, y, height);
+    return detail::centered_text_baseline(label_text_, resolved_theme(), y,
+                                          height);
 }
 
 void abstract_button::update_baseline()
@@ -176,10 +176,8 @@ abstract_button::icon_label_parts abstract_button::icon_label_layout() const
         parts.icon_extent.width > 0 && parts.icon_extent.height > 0;
     if (parts.show_text)
     {
-        parts.text_extent = {
-            detail::measure_text_width(label_text_, palette.control_font_size),
-            detail::measure_text_height(label_text_,
-                                        palette.control_font_size)};
+        parts.text_extent = {detail::measure_text_width(label_text_, palette),
+                             detail::measure_text_height(label_text_, palette)};
     }
     parts.spacing =
         parts.show_icon && parts.show_text ? palette.item_spacing : 0;
@@ -253,15 +251,15 @@ void abstract_button::draw_icon_label(gfx::context ctx, rect area, color ink,
         // Like the label of a left-aligned IconLabel, every line starts at
         // the left edge.
         detail::draw_elided_text(
-            ctx, label_text_, ink, palette.control_font_size, text_bounds.x,
-            text_bounds.y, text_bounds.width, text_bounds.height, 0,
+            ctx, label_text_, ink, palette, text_bounds.x, text_bounds.y,
+            text_bounds.width, text_bounds.height, 0,
             detail::text_underline{mnemonic_start_, mnemonic_end_});
     }
     else if (show_text)
     {
         detail::draw_centered_text(
-            ctx, label_text_, ink, palette.control_font_size, text_bounds.x,
-            text_bounds.y, text_bounds.width, text_bounds.height,
+            ctx, label_text_, ink, palette, text_bounds.x, text_bounds.y,
+            text_bounds.width, text_bounds.height,
             detail::text_underline{mnemonic_start_, mnemonic_end_});
     }
 }

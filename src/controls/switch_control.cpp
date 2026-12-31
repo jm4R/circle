@@ -43,11 +43,10 @@ void switch_control::update_implicit_size()
 {
     const auto palette = resolved_theme();
     const unit track_width = palette.indicator_size * 1.75f;
-    implicit_width =
-        track_width + palette.item_spacing +
-        detail::measure_text_width(label_text(), palette.control_font_size);
+    implicit_width = track_width + palette.item_spacing +
+                     detail::measure_text_width(label_text(), palette);
     implicit_height = detail::label_control_height(
-        label_text(), palette.control_font_size,
+        label_text(), palette,
         std::max(palette.small_control_height, palette.indicator_size));
 }
 
@@ -73,13 +72,12 @@ void switch_control::draw(gfx::context ctx)
         detail::stroke_rounded_rect(ctx, 0, y, track_w, track_h, track_h * 0.5f,
                                     2, palette.focus);
     }
-    detail::draw_label_text(ctx, label_text(),
-                            active ? palette.foreground
-                                   : palette.foreground_disabled,
-                            palette.control_font_size,
-                            track_w + palette.item_spacing, *width, 0, *height,
-                            detail::text_underline{mnemonic_range().first,
-                                                   mnemonic_range().second});
+    detail::draw_label_text(
+        ctx, label_text(),
+        active ? palette.foreground : palette.foreground_disabled, palette,
+        track_w + palette.item_spacing, *width, 0, *height,
+        detail::text_underline{mnemonic_range().first,
+                               mnemonic_range().second});
 }
 
 } // namespace circle

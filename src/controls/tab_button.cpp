@@ -28,9 +28,9 @@ void tab_button::update_implicit_size()
     const auto palette = resolved_theme();
     const auto content = icon_label_implicit_size();
     const unit text_lines_height =
-        *display == icon_only ? unit{0}
-                              : detail::extra_label_lines_height(
-                                    label_text(), palette.control_font_size);
+        *display == icon_only
+            ? unit{0}
+            : detail::extra_label_lines_height(label_text(), palette);
     implicit_width =
         std::max(unit{64}, content.width + palette.horizontal_padding * 2);
     implicit_height = std::max(palette.control_height + text_lines_height,

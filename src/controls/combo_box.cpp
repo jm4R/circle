@@ -72,6 +72,12 @@ public:
         view_->add(rows_);
         rows_->width = BIND_EQ(view_->width);
         view_->content_height = BIND_EQ(rows_->height);
+        follow_owner_theme();
+    }
+
+    void follow_owner_theme()
+    {
+        adjust_theme([this](theme& value) { value = owner_.resolved_theme(); });
     }
 
     combo_popup_rows& rows() { return *rows_; }
@@ -512,8 +518,7 @@ void combo_box::update_implicit_size()
     unit widest = 0;
     for (const auto& entry : texts_)
     {
-        widest = std::max(widest, detail::measure_text_width(
-                                      entry, palette.control_font_size));
+        widest = std::max(widest, detail::measure_text_width(entry, palette));
     }
     implicit_width =
         std::max(unit{120}, widest + palette.horizontal_padding * 2 + 18);
@@ -523,13 +528,17 @@ void combo_box::update_implicit_size()
 void combo_box::update_baseline()
 {
     style_baseline_.apply(detail::centered_text_baseline(
-        *current_text, resolved_theme().control_font_size, 0, *height));
+        *current_text, resolved_theme(), 0, *height));
 }
 
 void combo_box::on_theme_changed()
 {
     control::on_theme_changed();
     update_baseline();
+    if (popup_target_)
+    {
+        static_cast<combo_popup_target&>(*popup_target_).follow_owner_theme();
+    }
     layout_popup();
     if (popup_open && popup_target_)
     {
@@ -579,14 +588,13 @@ void combo_box::draw(gfx::context ctx)
     const color ink = active ? palette.foreground : palette.foreground_disabled;
     if (detail::is_right_to_left(*current_text))
     {
-        detail::draw_right_text(
-            ctx, *current_text, ink, palette.control_font_size,
-            indicator_left - palette.item_spacing, 0, *height);
+        detail::draw_right_text(ctx, *current_text, ink, palette,
+                                indicator_left - palette.item_spacing, 0,
+                                *height);
     }
     else
     {
-        detail::draw_left_text(ctx, *current_text, ink,
-                               palette.control_font_size,
+        detail::draw_left_text(ctx, *current_text, ink, palette,
                                palette.horizontal_padding, 0, *height);
     }
     if (ctx.canvas)
@@ -655,7 +663,7 @@ void combo_box::draw_popup_rows(gfx::context ctx)
         }
         detail::draw_elided_text(
             ctx, texts_[static_cast<std::size_t>(i)], palette.foreground,
-            palette.control_font_size, palette.horizontal_padding, y,
+            palette, palette.horizontal_padding, y,
             *popup_target_->width - palette.horizontal_padding * 2, row_height,
             0);
         if (ctx.canvas)

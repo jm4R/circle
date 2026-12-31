@@ -15,6 +15,7 @@
 #include <circle/utils/gfx.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <type_traits>
@@ -199,6 +200,14 @@ public:
     // The SDL window hosting this item's scene, if any.
     circle::window* window();
     const circle::window* window() const;
+
+    // Changes the theme for this item and the items inside it, but not for the
+    // popups they open. The function gets the theme of the parent, so it can
+    // change single values and the rest still follows the scene. An empty
+    // function removes the change.
+    void adjust_theme(std::function<void(theme&)> adjust);
+    // The theme of the scene with the changes made for this item.
+    theme resolved_theme() const;
 
     circle::layout_attached& layout();
     const circle::layout_attached& layout() const;
@@ -465,6 +474,7 @@ private:
     };
     child_ownership ownership_{child_ownership::ordinary};
     mutable std::unique_ptr<circle::layout_attached> layout_;
+    std::unique_ptr<std::function<void(theme&)>> theme_adjustment_;
     std::vector<ptr<item>> owning_items_;
     std::vector<item_ptr> children_;
     std::vector<item*> paint_order_;

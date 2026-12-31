@@ -134,6 +134,8 @@ See [external integration](external-framework-integration.md) for the full contr
 - `list_view` rows take the size of their delegates. `cell_size` is 0 by default instead
   of 40; set it to give all rows one size. Inserting or removing rows before the
   visible ones no longer moves these.
+- Changing the theme of one item needs no scene of its own: use
+  `item::adjust_theme()`. `resolved_theme()` is public and belongs to `item`.
 - `menu::item_at()` returns any row as an `item_ptr`. Use `menu_item_at()` where you
   need the `menu_item`.
 - Children added to `scroll_area`, `group_box`, `tool_bar`, a `container` such as

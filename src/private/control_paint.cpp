@@ -20,6 +20,31 @@
 
 namespace circle::detail {
 
+label_font::label_font(const theme& palette)
+    : family{palette.control_font_family},
+      pixel_size{palette.control_font_size},
+      weight{palette.control_font_weight}
+{
+}
+
+label_font::label_font(const font& source)
+    : family{*source.family},
+      pixel_size{*source.pixel_size},
+      weight{*source.weight}
+{
+}
+
+namespace {
+gfx::font_context find_font(runtime& services, const label_font& source)
+{
+    font descriptor;
+    descriptor.family = source.family;
+    descriptor.pixel_size = source.pixel_size;
+    descriptor.weight = source.weight;
+    return services.fonts().get(descriptor);
+}
+} // namespace
+
 vertical_text_layout center_text_vertically(float ascent, float descent,
                                             float y, float height)
 {
@@ -58,17 +83,16 @@ std::vector<std::pair<std::size_t, std::size_t>>
 }
 
 void draw_text(gfx::context ctx, const std::string& value, color ink,
-               int pixel_size, float x, float y, float width, float height,
-               float alignment, text_underline underline, bool elide = false)
+               const label_font& text_font, float x, float y, float width,
+               float height, float alignment, text_underline underline,
+               bool elide = false)
 {
     if (!ctx.canvas || !ctx.runtime_service || value.empty())
     {
         return;
     }
 
-    circle::font descriptor;
-    descriptor.pixel_size = pixel_size;
-    auto font_context = ctx.runtime_service->fonts().get(descriptor);
+    auto font_context = find_font(*ctx.runtime_service, text_font);
     if (!font_context.typeface)
     {
         return;
@@ -177,50 +201,50 @@ void stroke_rounded_rect(gfx::context ctx, float x, float y, float width,
 }
 
 void draw_elided_text(gfx::context ctx, const std::string& text, color ink,
-                      int pixel_size, float x, float y, float width,
-                      float height, float alignment, text_underline underline)
+                      const label_font& text_font, float x, float y,
+                      float width, float height, float alignment,
+                      text_underline underline)
 {
-    draw_text(ctx, text, ink, pixel_size, x, y, width, height, alignment,
+    draw_text(ctx, text, ink, text_font, x, y, width, height, alignment,
               underline, true);
 }
 
 void draw_centered_text(gfx::context ctx, const std::string& text, color ink,
-                        int pixel_size, float x, float y, float width,
-                        float height, text_underline underline)
+                        const label_font& text_font, float x, float y,
+                        float width, float height, text_underline underline)
 {
-    draw_elided_text(ctx, text, ink, pixel_size, x, y, width, height, 0.5f,
+    draw_elided_text(ctx, text, ink, text_font, x, y, width, height, 0.5f,
                      underline);
 }
 
 void draw_left_text(gfx::context ctx, const std::string& text, color ink,
-                    int pixel_size, float x, float y, float height,
+                    const label_font& text_font, float x, float y, float height,
                     text_underline underline)
 {
-    draw_text(ctx, text, ink, pixel_size, x, y, 0, height, 0.0f, underline);
+    draw_text(ctx, text, ink, text_font, x, y, 0, height, 0.0f, underline);
 }
 
 void draw_label_text(gfx::context ctx, const std::string& text, color ink,
-                     int pixel_size, float x, float right, float y,
+                     const label_font& text_font, float x, float right, float y,
                      float height, text_underline underline)
 {
-    draw_elided_text(ctx, text, ink, pixel_size, x, y, right - x, height,
+    draw_elided_text(ctx, text, ink, text_font, x, y, right - x, height,
                      is_right_to_left(text) ? 1.0f : 0.0f, underline);
 }
 
 void draw_right_text(gfx::context ctx, const std::string& text, color ink,
-                     int pixel_size, float right, float y, float height)
+                     const label_font& text_font, float right, float y,
+                     float height)
 {
-    draw_text(ctx, text, ink, pixel_size, right, y, 0, height, 1.0f, {});
+    draw_text(ctx, text, ink, text_font, right, y, 0, height, 1.0f, {});
 }
 
-unit measure_text_width(const std::string& text, int pixel_size)
+unit measure_text_width(const std::string& text, const label_font& text_font)
 {
     // The same font draw_text() paints with, so implicit sizes fit the text.
     if (auto* services = runtime::current())
     {
-        circle::font descriptor;
-        descriptor.pixel_size = pixel_size;
-        auto font_context = services->fonts().get(descriptor);
+        auto font_context = find_font(*services, text_font);
         if (font_context.typeface)
         {
             auto font = make_sk_font(font_context);
@@ -240,18 +264,16 @@ unit measure_text_width(const std::string& text, int pixel_size)
     {
         widest = std::max(widest, static_cast<unit>(end - begin));
     }
-    return widest * static_cast<unit>(pixel_size) * 0.58f;
+    return widest * static_cast<unit>(text_font.pixel_size) * 0.58f;
 }
 
-unit measure_text_height(const std::string& text, int pixel_size)
+unit measure_text_height(const std::string& text, const label_font& text_font)
 {
     const auto lines =
         static_cast<unit>(std::count(text.begin(), text.end(), '\n') + 1);
     if (auto* services = runtime::current())
     {
-        circle::font descriptor;
-        descriptor.pixel_size = pixel_size;
-        auto font_context = services->fonts().get(descriptor);
+        auto font_context = find_font(*services, text_font);
         if (font_context.typeface)
         {
             auto font = make_sk_font(font_context);
@@ -260,18 +282,16 @@ unit measure_text_height(const std::string& text, int pixel_size)
             return lines * line_height_of(metrics);
         }
     }
-    return lines * static_cast<unit>(pixel_size) * 1.2f;
+    return lines * static_cast<unit>(text_font.pixel_size) * 1.2f;
 }
 
-unit centered_text_baseline(const std::string& text, int pixel_size, unit y,
-                            unit height)
+unit centered_text_baseline(const std::string& text,
+                            const label_font& text_font, unit y, unit height)
 {
-    unit ascent = static_cast<unit>(pixel_size) * 0.93f;
+    unit ascent = static_cast<unit>(text_font.pixel_size) * 0.93f;
     if (auto* services = runtime::current())
     {
-        circle::font descriptor;
-        descriptor.pixel_size = pixel_size;
-        const auto font_context = services->fonts().get(descriptor);
+        const auto font_context = find_font(*services, text_font);
         if (font_context.typeface)
         {
             SkFontMetrics metrics{};
@@ -279,23 +299,25 @@ unit centered_text_baseline(const std::string& text, int pixel_size, unit y,
             ascent = -metrics.fAscent;
         }
     }
-    return y + (height - measure_text_height(text, pixel_size)) / 2 + ascent;
+    return y + (height - measure_text_height(text, text_font)) / 2 + ascent;
 }
 
-unit extra_label_lines_height(const std::string& text, int pixel_size)
+unit extra_label_lines_height(const std::string& text,
+                              const label_font& text_font)
 {
     if (text.find('\n') == std::string::npos)
     {
         return 0;
     }
-    return measure_text_height(text, pixel_size) -
-           measure_text_height({}, pixel_size);
+    return measure_text_height(text, text_font) -
+           measure_text_height({}, text_font);
 }
 
-unit label_control_height(const std::string& text, int pixel_size, unit minimum)
+unit label_control_height(const std::string& text, const label_font& text_font,
+                          unit minimum)
 {
-    return std::max(minimum + extra_label_lines_height(text, pixel_size),
-                    measure_text_height(text, pixel_size));
+    return std::max(minimum + extra_label_lines_height(text, text_font),
+                    measure_text_height(text, text_font));
 }
 
 } // namespace circle::detail

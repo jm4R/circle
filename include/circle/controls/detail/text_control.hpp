@@ -52,8 +52,6 @@ protected:
     // Local area the background is painted in.
     virtual rect background_rectangle() const;
 
-    circle::theme resolved_theme() const;
-
 private:
     void apply_theme();
     void open_context_menu(point scene_position, bool select_word);
@@ -78,6 +76,8 @@ private:
     theme_follower<circle::color> themed_placeholder_text_color_{
         placeholder_text_color};
     theme_follower<int> themed_pixel_size_{this->font.pixel_size};
+    theme_follower<std::string> themed_font_family_{this->font.family};
+    theme_follower<font_weight> themed_font_weight_{this->font.weight};
     theme_follower<unit> themed_left_padding_{this->left_padding};
     theme_follower<unit> themed_right_padding_{this->right_padding};
     theme_follower<unit> themed_top_padding_{this->top_padding};

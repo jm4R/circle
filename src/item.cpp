@@ -1321,6 +1321,32 @@ void item::inherit(const inherited_flag& flag, bool parent_value)
     writes.publish(false);
 }
 
+void item::adjust_theme(std::function<void(theme&)> adjust)
+{
+    theme_adjustment_ =
+        adjust
+            ? std::make_unique<std::function<void(theme&)>>(std::move(adjust))
+            : nullptr;
+    notify_theme_changed();
+}
+
+theme item::resolved_theme() const
+{
+    auto result = [this] {
+        if (parent_)
+        {
+            return parent_->resolved_theme();
+        }
+        const auto* owner = scene();
+        return owner ? *owner->theme : light_theme();
+    }();
+    if (theme_adjustment_)
+    {
+        (*theme_adjustment_)(result);
+    }
+    return result;
+}
+
 void item::notify_theme_changed()
 {
     on_theme_changed();

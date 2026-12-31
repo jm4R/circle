@@ -383,10 +383,9 @@ void tool_tip::update_implicit_size()
     }
     const auto palette = resolved_theme();
     implicit_width = std::max(
-        unit{32}, detail::measure_text_width(*text, palette.control_font_size) +
+        unit{32}, detail::measure_text_width(*text, palette) +
                       padding_of(left_padding) + padding_of(right_padding));
-    const unit line =
-        detail::measure_text_height({}, palette.control_font_size);
+    const unit line = detail::measure_text_height({}, palette);
     implicit_height = palette.small_control_height + 4 +
                       std::max(unit{0}, *label_->implicit_height - line);
     arrange();
@@ -406,6 +405,8 @@ void tool_tip::on_theme_changed()
     update_implicit_size();
     const auto palette = resolved_theme();
     label_->font.pixel_size = palette.control_font_size;
+    label_->font.family = palette.control_font_family;
+    label_->font.weight = palette.control_font_weight;
     label_->color = palette.foreground;
 }
 

@@ -29,15 +29,6 @@ bool control::is_mouse_target() const
     return *enabled;
 }
 
-circle::theme control::resolved_theme() const
-{
-    if (auto* owner = const_cast<control*>(this)->scene())
-    {
-        return *owner->theme;
-    }
-    return light_theme();
-}
-
 void control::update_implicit_size()
 {
     implicit_height = resolved_theme().control_height;

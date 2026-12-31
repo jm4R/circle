@@ -1047,13 +1047,14 @@ void popup::set_cursor(cursor_shape value)
     panel_->cursor_shape = value;
 }
 
-circle::theme popup::resolved_theme() const
+void popup::adjust_theme(std::function<void(theme&)> adjust)
 {
-    if (const auto* owner = scene())
-    {
-        return *owner->theme;
-    }
-    return light_theme();
+    panel_->adjust_theme(std::move(adjust));
+}
+
+theme popup::resolved_theme() const
+{
+    return panel_->resolved_theme();
 }
 
 void popup::draw(gfx::context ctx)

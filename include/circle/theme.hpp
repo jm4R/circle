@@ -3,7 +3,10 @@
 #include <circle/export.hpp>
 
 #include <circle/color.hpp>
+#include <circle/font.hpp>
 #include <circle/geometry.hpp>
+
+#include <string>
 
 namespace circle {
 
@@ -36,7 +39,11 @@ struct theme
     unit popup_item_height{32};
     // Width of a menu, unless set on the menu itself.
     unit menu_width{200};
+    // Font of the texts in controls and of Label, TextField and TextArea. An
+    // empty family is the default font.
     int control_font_size{14};
+    std::string control_font_family;
+    font_weight control_font_weight{font_weight::normal};
 
     // Motion is part of the visual style, not the logical control state.
     // Set animations_enabled to false for a reduced-motion theme.

@@ -8,6 +8,7 @@
 #include <circle/reactive/signal.hpp>
 #include <circle/transition.hpp>
 
+#include <functional>
 #include <limits>
 #include <optional>
 #include <utility>
@@ -126,6 +127,11 @@ public:
     void set_parent(item_ptr value);
     circle::scene* scene() const;
 
+    // As item::adjust_theme(). A popup starts from the theme of the scene, not
+    // of its parent.
+    void adjust_theme(std::function<void(theme&)> adjust);
+    theme resolved_theme() const;
+
     // Children belong to content_item.
     using child_container = popup;
     template <typename T>
@@ -183,7 +189,6 @@ protected:
         play_visibility_transition(bool entering,
                                    std::function<void()> finished);
 
-    circle::theme resolved_theme() const;
     void redraw();
     void redraw_backdrop();
     void reposition();
