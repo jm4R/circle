@@ -581,7 +581,7 @@ default property of the QML type. `CHILD`, `add<T>()` and `add(child)` follow th
 | `scroll_area` | the scrolled content; `parent` is the viewport |
 | `group_box`, `tool_bar`, `popup`, `dialog`, `drawer` | `content_item` |
 | `tab_bar`, `dialog_button_box` and other `container`s | the content items, as with `add_item()` |
-| `menu` | a row for a `menu_item`, a submenu for a `menu` |
+| `menu` | a row for any item, a submenu for a `menu` |
 | `menu_bar` | a bar item for a `menu` |
 
 ```cpp
@@ -593,11 +593,16 @@ CHILD(menu, context)
         obj.title = "Sort by";
         CHILD(menu_item, name) { obj.text = "Name"; }
     }
+    CHILD(menu_separator, line) {}
+    CHILDREN(root->recent_files, menu_item)
+    {
+        obj.text = BIND_EQ(model);
+    };
 }
 ```
 
-`CHILDREN` works in `scroll_area`, `group_box`, `tool_bar` and popups, but not in
-containers and menus. To place an item over a `scroll_area` instead of inside it, make
+`CHILDREN` puts its items at its own place among the declared ones, and keeps them
+there when the model changes. In a `menu_bar` repeat `menu_bar_item`s. To place an item over a `scroll_area` instead of inside it, make
 it a sibling.
 
 Non-item CHILD objects are constructed with their enclosing item when supported,
@@ -654,7 +659,7 @@ partial compatibility.
 | Buttons | `abstract_button`, `button`, `tool_button`, `check_box`, `radio_button`, `switch_control`, `button_group` |
 | Value controls | `slider`, `progress_bar`, `spin_box`, `double_spin_box`, `combo_box` |
 | Containers | `container`, `group_box`, `tab_bar`, `tab_button`, `tool_bar`, `tool_separator`, `menu_bar`, `menu_bar_item`, `separator` |
-| Overlays | `popup`, `drawer`, `menu`, `menu_item`, `tool_tip`, `dialog`, `dialog_button_box` |
+| Overlays | `popup`, `drawer`, `menu`, `menu_item`, `menu_separator`, `tool_tip`, `dialog`, `dialog_button_box` |
 | Effects | `multi_effect`, `shader_effect`, `shader_effect_source`, `rectangular_shadow`, `glow`, `rectangular_glow`, `inner_shadow`, `drop_shadow`, `opacity_mask`, `radial_gradient`, `conical_gradient` |
 | Animation | `animation`, `number_animation`, `sequential_animation`, `parallel_animation`, `property_animation<T>`, `color_animation`, `pause_animation`, `property_action<T>`, `behavior<T>`, `transition` |
 | Accessibility | attached `accessible`, `accessible_node`, `accessibility_adapter` |
@@ -1385,7 +1390,10 @@ gets the height of the tallest one (at least `control_height`), which is also
 the box's implicit height.
 
 Menu owns keyboard-navigable MenuItems; each item's triggered() activates it.
-Items keep their implicit heights (at least `popup_item_height`; a multi-line
+A `menu_separator` draws a line between them. It and other items you add are rows too:
+`count` and `item_at(index)` include them, but keys and hovering skip them.
+`menu_item_at(index)` returns a MenuItem or null for another row.
+Items keep their heights (by default at least `popup_item_height`; a multi-line
 item is taller) and the menu's implicit height is their sum. A menu taller than
 the window scrolls, also to the item selected with the keyboard.
 A menu is as wide as the theme's `menu_width` (200) unless `width` is set, and

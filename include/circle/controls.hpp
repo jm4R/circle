@@ -17,6 +17,7 @@
 #include <circle/controls/menu_bar.hpp>
 #include <circle/controls/menu_bar_item.hpp>
 #include <circle/controls/menu_item.hpp>
+#include <circle/controls/menu_separator.hpp>
 #include <circle/controls/password_field.hpp>
 #include <circle/controls/popup.hpp>
 #include <circle/controls/progress_bar.hpp>

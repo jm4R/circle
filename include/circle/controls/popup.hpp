@@ -134,6 +134,10 @@ public:
         return child_host().template add<T>();
     }
     void add(item_ptr child) { child_host().add(std::move(child)); }
+    void insert_after(const item_ptr& sibling, item_ptr child)
+    {
+        child_host().insert_after(sibling, std::move(child));
+    }
     item& child_host() const;
 
     template <typename T>

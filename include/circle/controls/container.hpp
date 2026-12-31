@@ -41,7 +41,7 @@ public:
     template <typename T>
     tracking_ptr<T> add()
     {
-        if constexpr (std::is_base_of_v<item, T>)
+        if constexpr (detail::content_item_type<T>)
         {
             return add_item<T>();
         }
@@ -55,10 +55,8 @@ public:
     {
         insert_item(static_cast<int>(index), std::move(content));
     }
-    void insert_after(const item_ptr& sibling, item_ptr content)
-    {
-        insert_item(index_of(sibling.get()) + 1, std::move(content));
-    }
+    // The sibling can also be a repeater, which has no index of its own.
+    void insert_after(const item_ptr& sibling, item_ptr content);
 
     void add_item(item_ptr content);
     void insert_item(int index, item_ptr content);
@@ -92,7 +90,8 @@ private:
         scoped_connection destroyed;
     };
 
-    void insert_entry(int index, item_ptr content, bool owned);
+    void insert_entry(int index, item_ptr content, bool owned,
+                      item_ptr after = {});
     ptr<item> erase_entry(std::size_t position);
     void repair_current_index(int preferred);
     void publish_state();

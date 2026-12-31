@@ -72,6 +72,7 @@ type circle::menu
 type circle::menu_bar
 type circle::menu_bar_item
 type circle::menu_item
+type circle::menu_separator
 type circle::mouse_area
 type circle::mouse_area_drag
 type circle::multi_effect

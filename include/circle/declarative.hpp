@@ -156,7 +156,7 @@ public:                                                                        \
 
 #define CHILDREN(model_ref, type)                                              \
     ::circle::detail::make_repeat_builder<type>(                               \
-        ::circle::detail::child_host_of(obj), model_ref) +                     \
+        obj, ::circle::detail::child_host_of(obj), model_ref) +                \
         [root](type & obj, ::circle::property<int> & index,                    \
                ::circle::property<typename std::remove_reference_t<            \
                        decltype(*model_ref)>::value_type> &                    \

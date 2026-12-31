@@ -540,6 +540,28 @@ void item::insert_after(const item_ptr& sibling, item_ptr child)
     insert(std::move(child), index);
 }
 
+void item::order_children(const std::vector<item_ptr>& order)
+{
+    std::vector<item_ptr*> places;
+    for (auto& child : children_)
+    {
+        if (child && std::ranges::find(order, child) != order.end())
+        {
+            places.push_back(&child);
+        }
+    }
+    auto place = places.begin();
+    for (const auto& child : order)
+    {
+        if (child && child->parent() == this && place != places.end())
+        {
+            **place++ = child;
+        }
+    }
+    paint_order_dirty_ = true;
+    redraw();
+}
+
 void item::set_polish_needed()
 {
     if (!polish_needed_)

@@ -1,5 +1,7 @@
 #include <circle/controls/container.hpp>
 
+#include "private/content_order.hpp"
+
 #include <algorithm>
 
 namespace circle {
@@ -33,12 +35,33 @@ void container::insert_item(int index, item_ptr content)
     insert_entry(index, std::move(content), false);
 }
 
+void container::insert_after(const item_ptr& sibling, item_ptr content)
+{
+    if (!content || content == sibling || content.get() == this)
+    {
+        return;
+    }
+    const auto position = [&] {
+        return detail::content_index_after(
+            *this, sibling.get(),
+            [this](const item& child) { return index_of(&child) >= 0; });
+    };
+    if (const int existing = index_of(content.get()); existing >= 0)
+    {
+        const int index = position();
+        move_item(existing, existing < index ? index - 1 : index);
+        return;
+    }
+    insert_entry(position(), std::move(content), false, sibling);
+}
+
 void container::insert_owned(int index, ptr<item> owned)
 {
     insert_entry(index, retain_item(std::move(owned)), true);
 }
 
-void container::insert_entry(int index, item_ptr content, bool owned)
+void container::insert_entry(int index, item_ptr content, bool owned,
+                             item_ptr after)
 {
     index = std::clamp(index, 0, static_cast<int>(items_.size()));
     entry added;
@@ -54,8 +77,13 @@ void container::insert_entry(int index, item_ptr content, bool owned)
         }
     });
     const int previous_current = *current_index;
+    if (!after && index > 0)
+    {
+        after = item_at(index - 1);
+    }
+    const auto before = item_at(index);
     items_.insert(items_.begin() + index, std::move(added));
-    item::add(content);
+    detail::place_content(*this, content, after, before);
     content_added(*content);
     if (previous_current == -1 && items_.size() == 1)
     {
@@ -89,6 +117,12 @@ void container::move_item(int from, int to)
     auto moved = std::move(items_[static_cast<std::size_t>(from)]);
     items_.erase(items_.begin() + from);
     items_.insert(items_.begin() + to, std::move(moved));
+    std::vector<item_ptr> order;
+    for (const auto& value : items_)
+    {
+        order.push_back(value.content);
+    }
+    order_children(order);
     repair_current_index(index_of(current.get()));
     publish_state();
     content_changed();

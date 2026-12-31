@@ -947,7 +947,7 @@ TEST_CASE("Text field context menu copies, pastes and keeps the selection",
     REQUIRE(context->item_at(0)->enabled);
     REQUIRE_FALSE(context->item_at(2)->enabled);
 
-    context->item_at(1)->clicked();
+    context->menu_item_at(1)->clicked();
     REQUIRE_FALSE(context->opened);
     REQUIRE(view.clipboard == "hello");
     REQUIRE(field->focus);
@@ -961,7 +961,7 @@ TEST_CASE("Text field context menu copies, pastes and keeps the selection",
     view.send_pointer_event(release);
     REQUIRE(context->opened);
     REQUIRE(context->item_at(2)->enabled);
-    context->item_at(2)->clicked();
+    context->menu_item_at(2)->clicked();
     REQUIRE(field->text == "hello worldhello");
 }
 
@@ -998,7 +998,7 @@ TEST_CASE("Text field context menu pastes an asynchronously read clipboard",
     REQUIRE(context);
     REQUIRE(context->item_at(2)->enabled);
 
-    context->item_at(2)->clicked();
+    context->menu_item_at(2)->clicked();
     REQUIRE(view.pending_clipboard_read);
     REQUIRE(field->text == "abc");
 
@@ -1049,7 +1049,7 @@ TEST_CASE("Pasting starts a password-echo-on-edit session like typing",
         }
     }
     REQUIRE(context);
-    context->item_at(2)->clicked();
+    context->menu_item_at(2)->clicked();
     REQUIRE(view.pending_clipboard_read);
     view.pending_clipboard_read("menu");
     REQUIRE(field->text == "menu");

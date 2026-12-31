@@ -63,6 +63,12 @@ ptr<T> make_child_object(item& parent)
 template <typename T>
 void set_object_parent(const tracking_ptr<T>& child, item& parent);
 
+// Items that take a place among the content of a container or menu, unlike a
+// repeater, which only creates such items.
+template <typename T>
+concept content_item_type =
+    std::is_base_of_v<item, T> && !requires { T::creates_siblings; };
+
 // Key signal with QML Keys semantics (BeforeItem priority): connected
 // handlers run first, and the item's own handling (connect_own) runs only for
 // events they leave unaccepted.
@@ -413,6 +419,9 @@ protected:
 
     // Detaches a visually attached child with independent ownership.
     bool detach_child(item_ptr child);
+    // Gives the places the listed children have in children() to them in the
+    // listed order.
+    void order_children(const std::vector<item_ptr>& order);
     void cleanup_children();
     // Children in stacking order: stable by z, otherwise declaration order.
     const std::vector<item*>& paint_order();

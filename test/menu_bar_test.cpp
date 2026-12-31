@@ -245,7 +245,7 @@ TEST_CASE("MenuBar moves between menus with Left and Right, wrapping around")
     REQUIRE(f.help->visible);
 
     REQUIRE(f.key(key_code::down));
-    REQUIRE(f.help->item_at(0)->focus);
+    REQUIRE(f.help->menu_item_at(0)->focus);
     REQUIRE(f.key(key_code::left));
     REQUIRE(f.file->visible);
     REQUIRE_FALSE(f.help->visible);

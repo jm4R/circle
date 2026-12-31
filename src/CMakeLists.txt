@@ -95,6 +95,7 @@ add_library(circle-core-objects OBJECT
     controls/menu_bar.cpp
     controls/menu_bar_item.cpp
     controls/menu_item.cpp
+    controls/menu_separator.cpp
     controls/button_group.cpp
     controls/container.cpp
     object.cpp
@@ -238,6 +239,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/controls/menu_bar.hpp
     ${circle_include_dir}/controls/menu_bar_item.hpp
     ${circle_include_dir}/controls/menu_item.hpp
+    ${circle_include_dir}/controls/menu_separator.hpp
     ${circle_include_dir}/controls/button_group.hpp
     ${circle_include_dir}/controls/container.hpp
     ${circle_include_dir}/repeater.hpp

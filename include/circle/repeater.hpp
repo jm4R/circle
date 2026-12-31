@@ -10,6 +10,8 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace circle {
@@ -18,11 +20,41 @@ template <typename T>
 class repeater : public item
 {
 public:
+    static constexpr bool creates_siblings = true;
     readonly_property<int, repeater> count{0};
 
     repeater() { visible = false; }
 
-    void set_target(item_ptr target) { target_ = std::move(target); }
+    // The delegates become children of the target like declared ones: rows of a
+    // menu, tabs of a tab_bar and so on.
+    template <typename Pointer>
+    void set_target(const Pointer& target)
+    {
+        using target_type = std::remove_cvref_t<decltype(*target)>;
+        insert_ = {};
+        if (!target)
+        {
+            return;
+        }
+        insert_ = [target = tracking_ptr<target_type>{target}](
+                      const item_ptr& sibling, item_ptr child) mutable {
+            if (!target)
+            {
+                return;
+            }
+            if constexpr (requires { typename target_type::child_container; })
+            {
+                static_cast<typename target_type::child_container&>(*target)
+                    .insert_after(sibling, std::move(child));
+            }
+            else
+            {
+                static_cast<item&>(*target).insert_after(sibling,
+                                                         std::move(child));
+            }
+        };
+    }
+    void set_target(std::nullptr_t) { insert_ = {}; }
 
     void set_model(tracking_ptr<list_model<T>> model)
     {
@@ -397,8 +429,8 @@ private:
 
     void insert_into_target(item_ptr child, int model_index)
     {
-        assert(target_ && "repeater has no target; items would not render");
-        if (!target_)
+        assert(insert_ && "repeater has no target; items would not render");
+        if (!insert_)
         {
             return;
         }
@@ -411,10 +443,10 @@ private:
                 break;
             }
         }
-        target_->insert_after(after, std::move(child));
+        insert_(after, std::move(child));
     }
 
-    item_ptr target_{};
+    std::function<void(const item_ptr&, item_ptr)> insert_;
     tracking_ptr<list_model<T>> model_;
     std::shared_ptr<delegate_factory> factory_;
     // Rows must outlive tracking invalidation even if a derived constructor
@@ -450,11 +482,12 @@ struct repeat_builder
     }
 };
 
-template <typename ItemType, typename Model>
-auto make_repeat_builder(item& parent, const Model& model)
+// The host is the item that has the parent's children.
+template <typename ItemType, typename Parent, typename Model>
+auto make_repeat_builder(Parent& parent, item& host, const Model& model)
 {
     using T = typename Model::value_type::value_type;
-    auto rep = parent.template add<repeater<T>>();
+    auto rep = host.template add<repeater<T>>();
     rep->set_target(parent.tracking_from(&parent));
     rep->set_model(model);
     return repeat_builder<ItemType, T>{rep};

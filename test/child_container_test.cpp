@@ -1,13 +1,16 @@
+#include <circle/column.hpp>
 #include <circle/controls/dialog_button_box.hpp>
 #include <circle/controls/group_box.hpp>
 #include <circle/controls/menu.hpp>
 #include <circle/controls/menu_bar.hpp>
+#include <circle/controls/menu_separator.hpp>
 #include <circle/controls/scroll_area.hpp>
 #include <circle/controls/tab_bar.hpp>
 #include <circle/controls/text_area.hpp>
 #include <circle/controls/tool_bar.hpp>
 #include <circle/declarative.hpp>
 #include <circle/rectangle.hpp>
+#include <circle/repeater.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <circle/timer.hpp>
@@ -166,7 +169,7 @@ TEST_CASE("Declared children belong to the content of a container",
 
     REQUIRE(*all->context->count == 3);
     CHECK(all->context->item_at(1).get() == all->copy.get());
-    CHECK(*all->context->item_at(2)->text == "Sort");
+    CHECK(*all->context->menu_item_at(2)->text == "Sort");
     REQUIRE(all->context->menu_at(2));
     CHECK(*all->context->menu_at(2)->count == 1);
 }
@@ -231,7 +234,7 @@ TEST_CASE("A menu observes a row added from outside", "[containers]")
     REQUIRE(*context->count == 2);
     CHECK(*context->current_index == 1);
     CHECK(*context->implicit_height < height);
-    CHECK(*context->item_at(1)->text == "Last");
+    CHECK(*context->menu_item_at(1)->text == "Last");
 }
 
 TEST_CASE("A menu survives rows destroyed after it", "[containers]")
@@ -262,4 +265,246 @@ TEST_CASE("menu_bar owns the menus it creates", "[containers]")
     CHECK(taken.get() == file.get());
     CHECK_FALSE(bar->take_menu(0));
     CHECK(outside);
+}
+
+namespace {
+
+using names = vector_model<std::string>;
+
+COMPONENT(item, repeated)
+{
+    trackable<names> first_rows{std::vector<std::string>{"a", "b", "c"}};
+    trackable<names> second_rows{std::vector<std::string>{"x"}};
+    DECLARE(tab_bar, tabs);
+    DECLARE(dialog_button_box, buttons);
+    DECLARE(menu_bar, menus);
+    DECLARE(menu, context);
+    DECLARE(scroll_area, scroll);
+
+    BODY(repeated)
+    {
+        CHILD(tab_bar, tabs)
+        {
+            CHILD(tab_button, begin)
+            {
+                obj.text = "begin";
+            }
+            CHILDREN(root->first_rows, tab_button)
+            {
+                obj.text = BIND_EQ(model);
+            };
+            CHILDREN(root->second_rows, tab_button)
+            {
+                obj.text = BIND_EQ(model);
+            };
+            CHILD(tab_button, end)
+            {
+                obj.text = "end";
+            }
+        }
+        CHILD(dialog_button_box, buttons)
+        {
+            CHILDREN(root->first_rows, button)
+            {
+                obj.text = BIND_EQ(model);
+            };
+        }
+        CHILD(menu_bar, menus)
+        {
+            CHILDREN(root->first_rows, menu_bar_item)
+            {
+                obj.text = BIND_EQ(model);
+            };
+        }
+        CHILD(menu, context)
+        {
+            CHILD(menu_item, begin)
+            {
+                obj.text = "begin";
+            }
+            CHILDREN(root->first_rows, menu_item)
+            {
+                obj.text = BIND_EQ(model);
+            };
+            CHILD(menu_separator, line)
+            {
+            }
+            CHILDREN(root->second_rows, menu_item)
+            {
+                obj.text = BIND_EQ(model);
+            };
+            CHILD(menu_item, end)
+            {
+                obj.text = "end";
+            }
+        }
+        CHILD(scroll_area, scroll)
+        {
+            CHILD(column, list)
+            {
+                CHILDREN(root->first_rows, rectangle)
+                {
+                    obj.width = 10;
+                    obj.height = 20;
+                };
+            }
+        }
+    }
+};
+
+template <typename Container>
+std::string texts(const Container& container)
+{
+    std::string result;
+    for (int index = 0; index < *container.count; ++index)
+    {
+        const auto* button =
+            dynamic_cast<abstract_button*>(container.item_at(index).get());
+        result += (index ? " " : "") + (button ? *button->text : "-");
+    }
+    return result;
+}
+
+} // namespace
+
+TEST_CASE("CHILDREN keeps its place in containers and menus", "[containers]")
+{
+    runtime host;
+    scene view{600, 400};
+    auto all = view.content_item()->add<repeated>();
+    const auto expect = [&](const std::string& first,
+                            const std::string& second) {
+        const auto rows = first + (second.empty() ? "" : " " + second);
+        CHECK(texts(*all->tabs) ==
+              "begin" + (rows.empty() ? "" : " " + rows) + " end");
+        CHECK(texts(*all->buttons) == first);
+        CHECK(texts(*all->menus) == first);
+        CHECK(texts(*all->context) ==
+              "begin" + (first.empty() ? "" : " " + first) + " -" +
+                  (second.empty() ? "" : " " + second) + " end");
+    };
+    expect("a b c", "x");
+    all->first_rows->insert(1, "n");
+    expect("a n b c", "x");
+    all->first_rows->remove(0);
+    all->first_rows->append("d");
+    expect("n b c d", "x");
+    all->second_rows->clear();
+    expect("n b c d", "");
+    all->second_rows->append("y");
+    all->second_rows->insert(0, "w");
+    expect("n b c d", "w y");
+    all->first_rows->clear();
+    all->first_rows->append("z");
+    expect("z", "w y");
+    all->first_rows->set(0, "q");
+    expect("q", "w y");
+
+    view.content_item()->polish_tree();
+    CHECK(*all->scroll->content_height == 20);
+}
+
+TEST_CASE("Moved and inserted tabs keep repeated tabs in place", "[containers]")
+{
+    runtime host;
+    scene view{600, 400};
+    auto all = view.content_item()->add<repeated>();
+    auto extra = make_ptr<tab_button>();
+    extra->text = "extra";
+    all->tabs->insert_item(0, extra);
+    all->tabs->move_item(1, 0);
+    CHECK(texts(*all->tabs) == "begin extra a b c x end");
+    all->first_rows->insert(0, "n");
+    CHECK(texts(*all->tabs) == "begin extra n a b c x end");
+}
+
+TEST_CASE("repeater fills a menu it gets as its target", "[containers]")
+{
+    runtime host;
+    trackable<menu> context;
+    trackable<names> model{std::vector<std::string>{"a", "b"}};
+    auto rows = context->add<repeater<std::string>>();
+    CHECK(*context->count == 0);
+    rows->set_target(item::tracking_from(context.operator->()));
+    rows->set_delegate<menu_item>(
+        [](menu_item& row, property<int>&, property<std::string>& text) {
+            row.text = BIND_EQ(text);
+        });
+    rows->set_model(model);
+    CHECK(texts(*context) == "a b");
+}
+
+// Measured with Qt 6.10.3.
+TEST_CASE("menu_separator is a row that input skips", "[containers]")
+{
+    runtime host;
+    scene view{400, 400};
+    auto context = view.content_item()->add<menu>();
+    context->add<menu_separator>();
+    auto a = context->add_item("A");
+    auto middle = context->add<menu_separator>();
+    auto b = context->add_item("B");
+    context->add<menu_separator>();
+    CHECK(*context->count == 5);
+    CHECK(context->item_at(2) == middle);
+    CHECK_FALSE(context->menu_item_at(2));
+    CHECK_FALSE(context->menu_at(2));
+    CHECK(*middle->height == 13);
+    CHECK(*middle->width == *context->available_width);
+    CHECK(*middle->y == *a->y + *a->height);
+    CHECK(*b->y == *middle->y + 13);
+    CHECK(*context->height == *a->height + *b->height + 3 * 13);
+
+    context->open();
+    std::string visited;
+    const auto press = [&](key_code key) {
+        key_event event;
+        event.type = key_event_type::press;
+        event.key = key;
+        view.send_key_event(event);
+        visited += std::to_string(*context->current_index);
+    };
+    for (int index = 0; index < 3; ++index)
+    {
+        press(key_code::down);
+    }
+    for (int index = 0; index < 3; ++index)
+    {
+        press(key_code::up);
+    }
+    CHECK(visited == "133111");
+
+    const auto [x, y] = middle->map_to_scene(20, 6);
+    pointer_event pointer;
+    pointer.id = 1;
+    pointer.position = {x, y};
+    view.send_pointer_event(pointer);
+    CHECK(*context->current_index == 1);
+    pointer.type = pointer_event_type::press;
+    pointer.button = mouse_button::left;
+    pointer.buttons = mouse_buttons::left;
+    view.send_pointer_event(pointer);
+    pointer.type = pointer_event_type::release;
+    pointer.buttons = mouse_buttons::none;
+    view.send_pointer_event(pointer);
+    CHECK(context->visible);
+}
+
+TEST_CASE("A menu holds any item", "[containers]")
+{
+    runtime host;
+    scene view{400, 400};
+    auto context = view.content_item()->add<menu>();
+    context->add_item("A");
+    auto box = context->add<rectangle>();
+    box->implicit_width = 300;
+    box->implicit_height = 30;
+    auto fixed = context->add<rectangle>();
+    fixed->width = 50;
+    fixed->height = 10;
+    auto last = context->add_item("B");
+    CHECK(*box->width == 200);
+    CHECK(*fixed->width == 50);
+    CHECK(*last->y == *box->y + 40);
+    CHECK(*context->width == 200);
 }

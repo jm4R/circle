@@ -33,35 +33,38 @@ public:
     void describe_accessibility(
         accessible_description& description) const override;
 
-    // Like the default property of a QML Menu: a menu_item becomes a row and a
+    // Like the default property of a QML Menu: any item becomes a row and a
     // menu a submenu, both owned by this menu.
     using child_container = menu;
     template <typename T>
     tracking_ptr<T> add()
     {
-        if constexpr (std::is_base_of_v<menu_item, T>)
+        if constexpr (detail::content_item_type<T>)
         {
-            return static_pointer_cast<T>(add_owned_item(make_ptr<T>()));
-        }
-        else if constexpr (std::is_base_of_v<menu, T>)
-        {
-            auto created = child_host().template add<T>();
-            add_menu(created);
-            return created;
+            auto created = make_ptr<T>();
+            tracking_ptr<T> result = created;
+            insert_entry(row_count(), make_entry(std::move(created)));
+            return result;
         }
         else
         {
-            static_assert(!std::is_base_of_v<item, T>,
-                          "A menu holds menu_item and menu objects");
-            return child_host().template add<T>();
+            auto created = child_host().template add<T>();
+            if constexpr (std::is_base_of_v<menu, T>)
+            {
+                add_menu(created);
+            }
+            return created;
         }
     }
     // Adds an existing row or submenu, which keeps its owner.
-    void add(tracking_ptr<menu_item> row);
+    void add(item_ptr row) { insert_row(row_count(), std::move(row), {}); }
     void add(tracking_ptr<menu> value) { add_menu(std::move(value)); }
+    void insert_after(const item_ptr& sibling, item_ptr row);
 
     tracking_ptr<menu_item> add_item(std::string text);
-    tracking_ptr<menu_item> item_at(int index) const;
+    item_ptr item_at(int index) const;
+    // Empty for a row of another type, such as a menu_separator.
+    tracking_ptr<menu_item> menu_item_at(int index) const;
     void add_menu(tracking_ptr<menu> value);
     void insert_menu(int index, tracking_ptr<menu> value);
     tracking_ptr<menu> menu_at(int index) const;
@@ -80,19 +83,20 @@ protected:
 private:
     struct entry
     {
-        tracking_ptr<menu_item> row;
-        ptr<menu_item> owner;
+        item_ptr row;
+        ptr<item> owner;
         scoped_connection row_destroyed;
         scoped_connection sub_menu_destroyed;
     };
 
     int row_count() const { return static_cast<int>(items_.size()); }
-    static entry make_entry(ptr<menu_item> row);
-    tracking_ptr<menu_item> add_owned_item(ptr<menu_item> row);
-    tracking_ptr<menu_item> insert_entry(int index, entry value);
-    void forget_row(const tracking_ptr<menu_item>& row);
+    static entry make_entry(ptr<item> row);
+    void insert_row(int index, item_ptr row, const item_ptr& after);
+    void insert_entry(int index, entry value, item_ptr after = {});
+    void connect_menu_item(const tracking_ptr<menu_item>& row);
+    void forget_row(const item_ptr& row);
     void erase_sub_menu(int index, bool destroying);
-    int index_of(const menu_item& row) const;
+    int index_of(const item* row) const;
     void update_count_and_layout();
     void relayout();
     void focus_next(int direction);
