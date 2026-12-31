@@ -114,7 +114,7 @@ private:
         // What the parent currently counts in its children bounds.
         std::optional<detail::child_span> horizontal, vertical;
         // explicitly_visible() as last reported by child_visibility_changed.
-        bool shown{};
+        bool shown;
     };
 
     item_ptr parent_;
