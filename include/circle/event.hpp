@@ -41,6 +41,9 @@ constexpr bool has_focus_policy(focus_policy policy, focus_policy flag) noexcept
             static_cast<std::uint32_t>(flag)) != 0;
 }
 
+// The key without the effect of Shift, like Qt::Key for letters. Keys of the
+// numeric keypad other than keypad_enter arrive as the digit, operator or
+// navigation key they stand for with the current Num Lock state.
 enum class key_code : std::uint32_t
 {
     unknown = 0x00000000u,
@@ -49,6 +52,21 @@ enum class key_code : std::uint32_t
     return_key = 0x0000000du,
     escape = 0x0000001bu,
     space = 0x00000020u,
+    exclam = 0x00000021u,
+    quote_dbl = 0x00000022u,
+    number_sign = 0x00000023u,
+    dollar = 0x00000024u,
+    percent = 0x00000025u,
+    ampersand = 0x00000026u,
+    apostrophe = 0x00000027u,
+    paren_left = 0x00000028u,
+    paren_right = 0x00000029u,
+    asterisk = 0x0000002au,
+    plus = 0x0000002bu,
+    comma = 0x0000002cu,
+    minus = 0x0000002du,
+    period = 0x0000002eu,
+    slash = 0x0000002fu,
     digit_0 = 0x00000030u,
     digit_1 = 0x00000031u,
     digit_2 = 0x00000032u,
@@ -59,6 +77,19 @@ enum class key_code : std::uint32_t
     digit_7 = 0x00000037u,
     digit_8 = 0x00000038u,
     digit_9 = 0x00000039u,
+    colon = 0x0000003au,
+    semicolon = 0x0000003bu,
+    less = 0x0000003cu,
+    equal = 0x0000003du,
+    greater = 0x0000003eu,
+    question = 0x0000003fu,
+    at = 0x00000040u,
+    bracket_left = 0x0000005bu,
+    backslash = 0x0000005cu,
+    bracket_right = 0x0000005du,
+    ascii_circum = 0x0000005eu,
+    underscore = 0x0000005fu,
+    quote_left = 0x00000060u,
     a = 0x00000061u,
     b = 0x00000062u,
     c = 0x00000063u,
@@ -85,6 +116,10 @@ enum class key_code : std::uint32_t
     x = 0x00000078u,
     y = 0x00000079u,
     z = 0x0000007au,
+    brace_left = 0x0000007bu,
+    bar = 0x0000007cu,
+    brace_right = 0x0000007du,
+    ascii_tilde = 0x0000007eu,
     delete_key = 0x0000007fu,
     home = 0x4000004au,
     f1 = 0x4000003au,
@@ -109,6 +144,45 @@ enum class key_code : std::uint32_t
     page_down = 0x4000004eu,
     return2 = 0x4000009eu,
     menu = 0x40000065u,
+    caps_lock = 0x40000039u,
+    print = 0x40000046u,
+    scroll_lock = 0x40000047u,
+    pause = 0x40000048u,
+    insert = 0x40000049u,
+    num_lock = 0x40000053u,
+    f13 = 0x40000068u,
+    f14 = 0x40000069u,
+    f15 = 0x4000006au,
+    f16 = 0x4000006bu,
+    f17 = 0x4000006cu,
+    f18 = 0x4000006du,
+    f19 = 0x4000006eu,
+    f20 = 0x4000006fu,
+    f21 = 0x40000070u,
+    f22 = 0x40000071u,
+    f23 = 0x40000072u,
+    f24 = 0x40000073u,
+    help = 0x40000075u,
+    volume_mute = 0x4000007fu,
+    volume_up = 0x40000080u,
+    volume_down = 0x40000081u,
+    clear = 0x4000009cu,
+    left_control = 0x400000e0u,
+    left_shift = 0x400000e1u,
+    left_alt = 0x400000e2u,
+    left_meta = 0x400000e3u,
+    right_control = 0x400000e4u,
+    right_shift = 0x400000e5u,
+    right_alt = 0x400000e6u,
+    right_meta = 0x400000e7u,
+    media_play = 0x40000106u,
+    media_pause = 0x40000107u,
+    media_next = 0x4000010bu,
+    media_previous = 0x4000010cu,
+    media_stop = 0x4000010du,
+    media_toggle_play_pause = 0x4000010fu,
+    back = 0x4000011au,
+    forward = 0x4000011bu,
 };
 
 enum class key_modifiers : std::uint32_t
@@ -306,6 +380,10 @@ struct key_event
     key_event_type type{};
     // Monotonic nanoseconds in the host clock domain; zero means unknown.
     std::uint64_t timestamp{};
+    // UTF-8 character the key produces with the held Shift, Caps Lock or AltGr;
+    // empty for other keys. Text input also depends on the input method, so
+    // editors use text_input_event instead.
+    std::string text;
 };
 
 // QML MouseEvent: the payload of item-level mouse signals such as

@@ -1118,6 +1118,12 @@ CHILD(circle::shortcut, save_shortcut)
 }
 ```
 
+`key_event::key` names the key without the effect of Shift and `key_event::text` holds the
+character it types with the held modifiers, empty for keys such as arrows. Keys of the
+numeric keypad arrive as digits, operators or, without Num Lock, navigation keys. A
+shortcut such as `"Ctrl++"` or `"Ctrl+?"` also matches the key that types the character
+with Shift.
+
 ### Keyboard focus
 
 `focus` requests keyboard focus inside the enclosing focus scope; `active_focus`

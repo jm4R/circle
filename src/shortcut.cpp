@@ -186,8 +186,24 @@ unsigned normalized_modifiers(key_modifiers modifiers)
 bool sequence_matches(const std::string& value, const key_event& event)
 {
     const auto parsed = parse_sequence(value);
-    return parsed && parsed->key == event.key &&
-           parsed->modifiers == normalized_modifiers(event.modifiers);
+    if (!parsed)
+    {
+        return false;
+    }
+    const auto modifiers = normalized_modifiers(event.modifiers);
+    if (parsed->key == event.key && parsed->modifiers == modifiers)
+    {
+        return true;
+    }
+    // As in Qt, "Ctrl++" also means the key that types a plus with Shift.
+    if ((modifiers & modifier_shift) == 0 || event.text.size() != 1)
+    {
+        return false;
+    }
+    const auto typed = static_cast<unsigned char>(event.text.front());
+    return !std::isalpha(typed) &&
+           parsed->key == static_cast<key_code>(typed) &&
+           (parsed->modifiers | modifier_shift) == modifiers;
 }
 
 // QKeySequence::PortableText: Qt's modifier order and key names, and an
@@ -222,6 +238,8 @@ std::string portable_text_of(std::string_view sequence)
         return text + "Esc";
     case key_code::delete_key:
         return text + "Del";
+    case key_code::insert:
+        return text + "Ins";
     default:
         return text + key_name(parsed->key);
     }

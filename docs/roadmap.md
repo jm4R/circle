@@ -129,6 +129,8 @@ See [external integration](external-framework-integration.md) for the full contr
 - Closing one of several windows now closes it, and the application quits after the
   last one. `window::closing` can reject that. `application::quit()` asks the open
   windows too.
+- Keys of the numeric keypad arrive as digits, operators or navigation keys instead
+  of unnamed codes, except for `key_code::keypad_enter`.
 - `menu::item_at()` returns any row as an `item_ptr`. Use `menu_item_at()` where you
   need the `menu_item`.
 - Children added to `scroll_area`, `group_box`, `tool_bar`, a `container` such as

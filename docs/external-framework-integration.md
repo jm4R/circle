@@ -323,7 +323,8 @@ monotonic nanoseconds in the host clock domain, or zero when unavailable.
 `pointer_event::button` is the changed button and `buttons` is the complete
 post-event state. Set `click_count` on presses from the host's own
 double-click detection (Qt: 2 for `MouseButtonDblClick`) so text selection
-honors the platform's double-click interval; zero means a single press. Map host key values to the named `key_code` members; the
+honors the platform's double-click interval; zero means a single press. Map host key values to the named `key_code` members and
+put the typed character in `key_event::text`; the
 numeric representation is not a cross-framework casting contract. `scancode`
 is an optional host physical-key identifier and Circle does not interpret it.
 
