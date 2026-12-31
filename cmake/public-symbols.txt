@@ -73,6 +73,8 @@ type circle::item_layer
 type circle::label
 type circle::layout_attached
 type circle::linear_layout
+type circle::grid_view_base
+type circle::item_view_base
 type circle::list_view_base
 type circle::loader
 type circle::manual_animation_driver

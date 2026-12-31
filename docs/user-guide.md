@@ -677,7 +677,7 @@ partial compatibility.
 | Data transfer | attached `drag`, `drop_area`, `drag_event` |
 | Positioning | `row`, `column`, `grid`, `flow`, `anchors` |
 | Layouts | `row_layout`, `column_layout`, `grid_layout`, `stack_layout`, `layout_attached` |
-| Models and views | `list_model<T>`, `vector_model<T>`, `repeater<T>`, `list_view<T>` |
+| Models and views | `list_model<T>`, `vector_model<T>`, `repeater<T>`, `list_view<T>`, `grid_view<T>` |
 | Dynamic content | `component`, `loader`, `stack_view` |
 | Scrolling | `flickable`, `scroll_area`, `scroll_bar`, `scroll_indicator` |
 | Buttons | `abstract_button`, `button`, `tool_button`, `check_box`, `radio_button`, `switch_control`, `button_group` |
@@ -1045,6 +1045,26 @@ auto highlight = view->set_highlight<circle::rectangle>();
 highlight->color = 0xdde8ff;
 view->current_index = 3;
 ```
+
+#### GridView
+
+`grid_view<T>` shows rows of a model in cells of `cell_width` by `cell_height`, as many
+beside each other as fit. It shares models, delegates, the current row, highlight,
+transitions, header and footer with ListView. Delegates keep their own size, so set it:
+
+```cpp
+auto covers = view.content_item()->add<circle::grid_view<album>>();
+covers->cell_width = covers->cell_height = 120;
+covers->set_delegate<circle::image>(
+    [](circle::image& cover, circle::property<int>&, circle::property<album>& data) {
+        cover.width = cover.height = 110;
+        cover.source = BIND((data, value), value.cover);
+    });
+covers->set_model(albums);
+```
+
+`flow_top_to_bottom` fills columns and scrolls sideways. The arrow keys move by a cell
+or by a line.
 
 Loader is optional: a `component` factory returns an owned `ptr<item>`, and
 `loader` retains the created item. `set_component<T>(setup)` owns its factory;

@@ -92,6 +92,8 @@ add_library(circle-core-objects OBJECT
     private/texture_backend.hpp
     private/key_names.hpp
     texture.cpp
+    grid_view.cpp
+    item_view.cpp
     list_view.cpp
     loader.cpp
     mouse_area.cpp
@@ -240,6 +242,8 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/geometry.hpp
     ${circle_include_dir}/texture.hpp
     ${circle_include_dir}/list_model.hpp
+    ${circle_include_dir}/grid_view.hpp
+    ${circle_include_dir}/item_view.hpp
     ${circle_include_dir}/list_view.hpp
     ${circle_include_dir}/component.hpp
     ${circle_include_dir}/loader.hpp

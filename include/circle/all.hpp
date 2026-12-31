@@ -47,6 +47,7 @@
 #include <circle/layout.hpp>
 #include <circle/linear_layout.hpp>
 #include <circle/list_model.hpp>
+#include <circle/grid_view.hpp>
 #include <circle/list_view.hpp>
 #include <circle/loader.hpp>
 #include <circle/mouse_area.hpp>

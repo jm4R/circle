@@ -477,7 +477,9 @@ releases the retired batch through `take_retained_item()`. If the view dies
 first, the item base releases the batch after invalidating the view handle.
 
 Current-row, highlight, keyboard and positioning logic lives in non-template
-list_view_base; list_view<T> only reports instantiated delegates
+item_view_base, and the delegates of a model in `detail::item_view<T, Base>`. ListView
+and GridView derive from both; a grid is a list whose lines have several lanes. The
+template only reports instantiated delegates
 (`instance_at`) and row shifts. Because delegates are virtualized,
 `current_item` is null while the current row is off-screen, unlike Qt, which
 keeps the current item instantiated. The highlight is a view-owned first child

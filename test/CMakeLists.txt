@@ -40,6 +40,7 @@ add_executable(circle-test
     radial_gradient_test.cpp
     rectangle_test.cpp
     grid_test.cpp
+    grid_view_test.cpp
     icon_test.cpp
     tool_bar_test.cpp
     menu_bar_test.cpp

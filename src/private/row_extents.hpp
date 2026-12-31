@@ -15,6 +15,7 @@ public:
     // A size above zero applies to every row; otherwise rows are measured.
     void set_fixed_size(double size);
     void set_spacing(double spacing) { spacing_ = spacing; }
+    double spacing() const { return spacing_; }
 
     void reset(int count);
     void insert(int first, int count);
