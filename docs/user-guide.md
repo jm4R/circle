@@ -611,10 +611,11 @@ partial compatibility.
 
 | Area | Public types |
 | --- | --- |
-| Visual tree and control base | `object`, `item`, `control` |
+| Visual tree and control base | `object`, `item`, `focus_scope`, `control` |
 | Drawing | `rectangle`, `shape`, `shape_path`, `path_line`, `path_angle_arc` |
 | Display text | `text` (alias of `text_item`), `label`, `font` |
 | Editors | `text_input`, `text_edit`, `text_field`, `text_area`, `password_field` |
+| Input validation | `validator`, `int_validator`, `double_validator`, `regular_expression_validator` |
 | Images | `image`, `border_image` |
 | Input | `mouse_area`, `pointer_handler`, `tap_handler`, `drag_handler`, `shortcut` |
 | Data transfer | attached `drag`, `drop_area`, `drag_event` |
@@ -628,7 +629,8 @@ partial compatibility.
 | Containers | `container`, `group_box`, `tab_bar`, `tab_button`, `tool_bar`, `tool_separator`, `menu_bar`, `menu_bar_item`, `separator` |
 | Overlays | `popup`, `drawer`, `menu`, `menu_item`, `tool_tip`, `dialog`, `dialog_button_box` |
 | Effects | `multi_effect`, `shader_effect`, `shader_effect_source`, `rectangular_shadow`, `glow`, `rectangular_glow`, `inner_shadow`, `drop_shadow`, `opacity_mask`, `radial_gradient`, `conical_gradient` |
-| Animation | `animation`, `number_animation`, `sequential_animation`, `parallel_animation`, `property_animation<T>`, `color_animation`, `property_action<T>`, `behavior<T>`, `transition` |
+| Animation | `animation`, `number_animation`, `sequential_animation`, `parallel_animation`, `property_animation<T>`, `color_animation`, `pause_animation`, `property_action<T>`, `behavior<T>`, `transition` |
+| Accessibility | attached `accessible`, `accessible_node`, `accessibility_adapter` |
 | Host and timing | `runtime`, `application`, `scene`, `window`, `screen`, `timer`, `embedded_view` |
 
 ### Drawing, colors and images
@@ -663,9 +665,9 @@ placement. As in QML, `preserve_aspect_fit` derives the other implicit dimension
 from the source's aspect ratio when exactly one dimension is explicit. Tiling,
 crop and pad stay within the item rectangle. The smooth property defaults to
 true and selects linear sampling; false selects nearest-neighbor sampling.
-BorderImage is nine-slice with independent stretch/repeat/round axes.
-Loading is synchronous, not background I/O. A failed source clears the image and
-natural size and reports a resource diagnostic once per load attempt.
+BorderImage is nine-slice with independent stretch/repeat/round axes. It always
+loads synchronously. A failed source clears the image and natural size and reports
+a resource diagnostic once per load attempt.
 
 ### Text and editing
 
@@ -1074,8 +1076,8 @@ focus; it requests focus in every enclosing scope. Popups are focus scopes:
 opening one whose `focus` is true moves active focus into it, and closing restores
 the item that had active focus before it opened. Hiding or disabling an item or
 an ancestor, or removing it from the scene, drops active focus while keeping
-the `focus` request. Enabling it again returns active focus, unless another item
-has taken it. `scene::active_focus_item()` returns the receiving item.
+the `focus` request. Showing or enabling it again returns active focus, unless
+another item has taken it. `scene::active_focus_item()` returns the receiving item.
 
 Tab and Shift+Tab (also with Ctrl) move active focus when no item in the focus
 chain accepts the key. Candidates are visible, enabled items with
@@ -1530,7 +1532,7 @@ emit finished; natural completion does. Runtime and driver must outlive playback
 Use NumberAnimation on scale/opacity just as on other numeric properties.
 Intermediate values are observable on the owner thread.
 
-### ColorAnimation and PauseAnimation
+### PropertyAnimation, ColorAnimation and PauseAnimation
 
 `property_animation<T>` animates a `property<T>` through `easing`; an unset `from`
 starts at the current value. Your own type only needs `a + b` and `a * float`:
@@ -1588,8 +1590,8 @@ steps->start();
 ### PropertyAction
 
 `property_action<T>` assigns an arbitrary typed property immediately when its
-step begins; it is not a duration-zero numeric animation (numeric durations
-have a one-millisecond minimum).
+step begins. An animation with `duration = 0` also ends inside `start()`, but as a
+step of a group it takes one millisecond.
 
 ```cpp
 #include <circle/property_action.hpp>

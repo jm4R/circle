@@ -1,6 +1,6 @@
 ---
 name: circle-reactive-core
-description: Reference for Circle's property<T>, readonly_property<T>, ptr<T>/tracking_ptr<T>, signals, BIND/BIND_EQ, numeric and grouped animations, typed PropertyAction, Behavior and timers. Use whenever writing or reviewing reactive properties, bindings, ownership, signals or animation playback in this repository.
+description: Reference for Circle's property<T>, readonly_property<T>, ptr<T>/tracking_ptr<T>, signals, BIND/BIND_EQ, numeric, typed and grouped animations, PropertyAction, Behavior of any type and timers. Use whenever writing or reviewing reactive properties, bindings, ownership, signals or animation playback in this repository.
 ---
 
 # Circle reactive core
@@ -25,5 +25,5 @@ architecture or API descriptions in this skill.
 
 - [Font cache shutdown, sanitizer limitations and headless discovery](../../../docs/architecture.md#font-cache-shutdown-and-sanitizer-coverage).
 
-- [Binding cycles (no detector; only converging cycles settle)](../../../docs/architecture.md#notification-and-binding-protocol)
+- [Binding cycles (converging ones settle; others are reported without `NDEBUG`)](../../../docs/architecture.md#notification-and-binding-protocol)
   and the [Timer running-as-control contract](../../../docs/user-guide.md#timing-and-animation).

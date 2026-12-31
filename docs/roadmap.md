@@ -33,9 +33,9 @@ second implementation log.
 | Existing visual APIs | Anchor `horizontalCenterOffset`/`verticalCenterOffset` and baseline anchors; `Item.baselineOffset` and layout baseline alignment (`align_baseline` exists, but layouts treat it as vertical centering, while Qt aligns the first-line baselines of a row's `Qt.AlignBaseline` items and grows the row to fit them); MouseEvent flags and full MouseArea filtering/propagation; image network sources/sourceSize/mipmap; shaped/rich text; editor overwrite mode and cursor delegates. |
 | Existing control APIs | Switch dragging/positions; ComboBox editing/roles/`find()`; ScrollBar `active` while the attached content moves (Circle's Flickable also does not report `moving` during wheel scrolling, which activates Qt's bars); TextField/TextArea press payloads/background replacement; GroupBox label metrics; TabBar attached metadata; DialogButtonBox alignment/position/platform layout; ScrollView-like `scroll_area` content size derived from the implicit size of its single content child (Circle measures the children rectangle of the content). |
 | Existing view/window APIs | ListView sections, headers/footers, variable cells and broader transitions; StackView targeted navigation/attached state and pages that keep an explicit size (Circle always resizes pages to the view); positioner alignment and LayoutMirroring; fuller Window visibility/state/screen/flags. |
-| Missing components | Pane and Frame (empty padded/framed panels whose single child provides the content size); a richer input-method abstraction, AnchorAnimation and further value interpolators (vector/rotation). Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
+| Missing components | GridView, TableView and TreeView; BusyIndicator and Dial; Pane and Frame (empty padded/framed panels whose single child provides the content size); a richer input-method abstraction, AnchorAnimation and a RotationAnimation with a direction. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
 | Declarative DSL | CHILD always attaches through `item::add`, so it cannot fill a default content slot (`scroll_area::add_content`, `menu_bar`/`menu` entries; popups and dialogs do fill their `content_item`) the way a QML default property does. CHILDREN needs its list model to exist when BODY runs and exposes no repeater handle (`count`, `item_at`). A `shortcut` needs its scene at construction instead of resolving it once attached. There are no property aliases, and BIND expressions cannot capture. User-writable values (`text`, `checked`) need `value_changed` glue to stay in sync with a model. |
-| Missing mechanisms | Desktop accessibility adapters, KeyNavigation/attached Keys priority, localization catalogs, ICU word boundaries, bidi alignment/mirroring, multi-point gesture handlers, binding-loop detection and broader host/platform services. |
+| Missing mechanisms | Desktop accessibility adapters, KeyNavigation/attached Keys priority, localization catalogs, ICU word boundaries, LayoutMirroring, multi-point gesture handlers and broader host/platform services. |
 | Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |
 
 ### Already available — not backlog
@@ -223,8 +223,8 @@ The phases below give dependency order and exit criteria, not promised dates.
 ## Phase 0 — Establish a release-quality baseline
 
 1. **CI configured:** `.github/workflows/build.yml` builds with GCC and Clang,
-   runs the raster headless suite, GPU/plugin integration under Xvfb/Mesa, and
-   both WebAssembly smoke paths on hosted Ubuntu runners.
+   runs the raster headless suite, GPU/plugin integration under Xvfb/Mesa (Clang and
+   AddressSanitizer), and both WebAssembly smoke paths on hosted Ubuntu runners.
    `.github/workflows/platform-builds.yml` builds Circle with its examples and
    runs the raster suite on Windows (MSVC) and macOS in Release, and cross-builds
    Android/arm64. Mesa coverage does not establish physical-GPU coverage, and GPU
@@ -235,7 +235,6 @@ The phases below give dependency order and exit criteria, not promised dates.
    replacement stress tests run in that suite. GPU integration additionally
    repeats plugin unload/reload and synthetic context replacement; physical
    driver resets and OS suspend/resume remain platform-validation work.
-   Local GCC ASan+UBSan raster validation now passes with leak detection enabled.
    Skia-facing translation units exclude vptr checks because release Skia lacks
    RTTI; public-only consumers retain those checks. Allocation hooks, deterministic
    Catch2 headless setup and last-font-service cache cleanup are covered.
@@ -248,9 +247,9 @@ The phases below give dependency order and exit criteria, not promised dates.
    after linking; a public-only consumer and real plugins verify the shared path.
    Windows and macOS CI link the public consumer and plugins against the shared
    library, but no PE/Mach-O export audit equivalent to the ELF allowlist exists.
-4. **Implemented:** optional native `perf` Release preset measures six cases:
-   scene hit-test traversal, layout/polish, 64 KiB text layout, 1 MiB editing,
-   PNG decode and raster layer/effect rendering. JSON reports include median/p95
+4. **Implemented:** optional native `perf` Release preset measures scene hit-test
+   traversal, layout/polish, 64 KiB text layout, 1 MiB editing, PNG decode and
+   raster layer/effect rendering. JSON reports include median/p95
    and investigation budgets; `--check` optionally enforces Release budgets.
    CI collects reports without timing gates on variable hosted runners.
    See [workloads and initial measurements](../benchmarks/README.md).
@@ -264,21 +263,13 @@ and the current performance envelope is measurable.
 
 ### Current foundation verification
 
-Latest local validation of the foundation changes (GCC 14.3.0 on Linux):
+The hosted workflows cover GCC, Clang, ASan and UBSan on Ubuntu, MSVC on Windows,
+Apple Clang on macOS, the Android cross-build and both browser smoke paths. They
+do not verify:
 
-| Configuration | Result |
-| --- | --- |
-| Native raster/dummy | 408 CTest cases passed, including the shared-library consumer. |
-| GCC ASan + UBSan raster/dummy | 408 cases passed with leak detection enabled and no leak suppressions; vptr remains enabled in the public consumer and excluded at the Skia boundary. |
-| Native OpenGL | Eight GPU cases / 208 assertions passed on NVIDIA; repeated dynamic-plugin unload/reload and context replacement also passed. |
-| WebAssembly Debug | Build passed; WebGL/SwiftShader and raster browser smoke tests both passed in temporary Chromium. |
-| Performance Release | All six p95 investigation budgets passed. |
-
-Native Windows/macOS export inspection remains unverified. Local Chromium used a
-temporary no-sandbox wrapper because this container does not provide the browser
-sandbox; the hosted workflow keeps Chromium's sandbox and instead lifts Ubuntu's
-AppArmor restriction on unprivileged user namespaces. The temporary browser is
-not a repository asset.
+- the exported symbols of the Windows and macOS libraries;
+- GPU rendering on Windows and macOS, and on physical GPUs in CI;
+- driver resets, OS suspend/resume and multi-monitor DPR changes.
 
 ## Phase 1 — Stabilize reactive and focus contracts
 
@@ -461,18 +452,3 @@ special cases in controls or host adapters.
 
 These are valuable but should not preempt correctness, accessibility,
 international text, non-blocking resources or stable public contracts.
-
-## Recommended first implementation tranche
-
-Start with Phase 0 and the first three items of Phase 1:
-
-1. CI plus sanitizer configurations run on hosted runners; enable required
-   checks, then extend lifetime stress coverage.
-2. Explicit export annotations and Linux ABI owner auditing are implemented;
-   add PE/Mach-O export audits to the Windows/macOS jobs.
-3. `readonly_property<T, Owner>` and derived-state migrations are implemented.
-4. Requested versus active focus and Tab/Shift+Tab traversal are implemented.
-
-This tranche has the largest leverage: it protects all later work, removes
-several documented API blockers and enables accessibility and control cleanup
-without another compatibility-breaking migration.

@@ -270,8 +270,8 @@ input; giving a scope active focus forwards it to the deepest recorded request.
 `force_active_focus()` requests focus in the item and every enclosing scope.
 Clearing the active request, hiding/disabling an ancestor, or detaching or
 destroying the subtree moves active focus to the nearest active enclosing focus
-scope (or clears it) while preserving requested `focus` flags. Enabling an item
-again resumes a request its scope still records; showing it does not.
+scope (or clears it) while preserving requested `focus` flags. Showing or enabling
+an item again resumes a request its scope still records.
 
 Inserting a subtree applies Qt's adoption rule: its top-level request (the item
 itself, or the request recorded by its former top item) becomes the new scope's
@@ -367,7 +367,8 @@ When adding a positioner:
   `detail::explicitly_visible()`, not `visible`, which is also false below a hidden
   ancestor and would collapse the container.
 - Recompute from current structure rather than assuming old list indices.
-- Position through anchors; do not accidentally own child size.
+- Assign coordinates, not anchors, on the arranged axis; do not accidentally own
+  child size.
 - Do not reschedule inside reposition() or read its not-yet-published implicit size.
 - Reuse spacing/padding conventions; Row is the smallest implementation reference.
 
@@ -751,8 +752,8 @@ handler its exclusive grab. A canceled callback may reset input or destroy the
 candidate without leaving a stale grab. Active means exclusive, not
 merely observed. TapHandler's default drag_threshold is passive; its bound-based
 policies request exclusive access. DragHandler maps translations to target-parent
-coordinates, honors axis constraints and permits a null target. Full multi-point,
-velocity and device filters are not implemented.
+coordinates, honors axis constraints and permits a null target. Multi-point
+gestures and device filters are not implemented.
 
 MouseArea composed gestures honor acceptance: disconnected/rejecting handlers
 do not consume a normal click; accepted double-click/hold suppresses that click.
@@ -772,7 +773,8 @@ Internal attached Drag follows its attachee geometry/hot spot independently of
 pointer recognition. DropArea selection uses topmost eligible keys, excludes the
 dragged subtree and permits rejection to try lower areas. Coordinates are local
 to the receiver. Incoming SDL drops expose strings/files only at drop time;
-outgoing native drag sessions are a separate missing platform mechanism.
+outgoing native drags go through `scene::start_platform_drag()`, which SDL windows
+cannot implement, so they drag internally.
 
 ## Accessibility semantics
 
@@ -876,8 +878,9 @@ points, because std::regex cannot answer "is this a prefix of a match".
 Context-menu touch hold uses a timer and movement threshold. Popup focus keeps
 editor selection; masked text does not expose copy/cut. Clipboard paste availability
 is refreshed on focus and local writes because there is no platform clipboard
-change service. Host input hints and preedit/candidate rectangles are implemented;
-surrounding text and richer IME negotiation remain roadmap work.
+change service. Hosts receive input hints, surrounding text and preedit/candidate
+rectangles; explicit requests to show or hide the on-screen keyboard and the
+WebAssembly surrounding-text bridge remain roadmap work.
 
 ## Animation, Behavior and transitions
 
@@ -914,7 +917,8 @@ generations cannot overwrite callback-driven new goals or emit stale completion.
 Properties may die before base Object storage containing Behavior: destruction
 must cancel without dereferencing or publishing to dead derived fields.
 
-Native Transition is a parallel typed specification used by Popup/ListView,
+Native Transition is a parallel typed specification used by Popup, ListView,
+StackView and positioners,
 not an animation-group/state interpreter. Playback preserves source bindings,
 tracks newer requested values, restores temporary opacity/scale and takes
 temporary precedence over Behavior. A private controller registry coordinates
@@ -1081,13 +1085,6 @@ while another view survives, checks independent clocks and queued-input teardown
 and recreates the native GL context four times. These are synthetic lifecycle
 checks; they do not simulate physical driver resets or OS suspend/resume.
 
-Verified locally with GCC 14: the fresh `ci-gcc` raster suite passed 398 tests,
-including 7,744 assertions in the two lifetime stress cases. The repeated-plugin
-integration passed with `SDL_VIDEODRIVER=offscreen`; that executable does not
-report the actual GL renderer. These local
-runs were not sanitizer-instrumented; hosted Clang/sanitizer and Chromium jobs
-still need runner verification.
-
 ### Shared-library exports
 
 Native `circle-core` uses explicit `CIRCLE_API` declarations from
@@ -1121,19 +1118,11 @@ Windows and macOS CI build and link the shared library, its public consumer and
 plugins with the source annotations, but there is no platform-native export
 audit; the ELF audit does not validate PE/Mach-O.
 
-Export-boundary verification passed locally with GCC 14: 399 headless tests,
-208 assertions in eight GPU integration cases, the dynamic-plugin reload test,
-and an installed `find_package(circle)` public consumer. GPU diagnostics reported
-NVIDIA OpenGL on this host, even with `LIBGL_ALWAYS_SOFTWARE=1`; this run therefore
-does not establish Mesa coverage. The ELF allowlist accepted 1,377 symbols and
-rejected a probe library exporting an unlisted function. Native PE/Mach-O builds
-and sanitizer/browser CI have not been rerun here.
-
 ### Performance baselines
 
 The opt-in native `CIRCLE_BENCHMARKS` target, enabled by the `perf` preset,
 uses the same implementation objects through `circle-test-core` without Catch2.
-It can be built with `CIRCLE_TEST=OFF`. The six cases measure scene hit-test
+It can be built with `CIRCLE_TEST=OFF`. The cases measure scene hit-test
 traversal, layout/polish, full text layout, large-document edits, PNG decoding
 and raster layer/effect rendering. The harness emits JSON lines with batched
 median/p95 timings, compiler and configuration. `scripts/run_benchmarks.py`
@@ -1169,12 +1158,3 @@ raster case actually receives both the SDL3 `SDL_VIDEO_DRIVER=dummy` setting and
 the legacy `SDL_VIDEODRIVER=dummy` fallback. GPU tests clear both instead. Inspect
 `ctest --show-only=json-v1` when changing this configuration; a raster renderer
 alone does not guarantee that SDL avoids X11/Wayland and native driver services.
-Local GCC 14 ASan+UBSan verification passed the full 408-case raster suite with
-leak detection enabled and no leak suppressions. Hosted Clang sanitizer jobs remain to be exercised.
-
-The current local [foundation verification matrix](roadmap.md#current-foundation-verification)
-also covers a rebuilt WebAssembly Debug library and both browser smoke paths.
-Temporary Chromium ran WebGL through SwiftShader and the raster path through
-emrun; its local wrapper used `--no-sandbox` for this restricted container.
-The standard CI browser arguments are unchanged. Platform-native PE/Mach-O
-inspection and hosted runner execution still require their own validation.

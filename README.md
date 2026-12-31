@@ -119,12 +119,13 @@ Both programs produce this window:
 - **Controls**: buttons, check boxes, switches, text fields and areas,
   sliders, spin boxes, combo boxes, menus and menu bars, dialogs, drawers,
   tool bars, tab bars, tooltips and scroll bars, with light and dark themes.
-- **Animation**: number and color animations, sequential and parallel groups,
-  Behavior and popup/list transitions.
+- **Animation**: animations of numbers, colors and your own types, sequential and
+  parallel groups, Behavior and transitions.
 - **Effects**: layers, MultiEffect, shadows, glows, gradients, opacity masks and
   custom SkSL shader effects, rendered by Skia on OpenGL or on the CPU.
 - **International text**: HarfBuzz shaping, ICU segmentation, bidirectional
-  text and font fallback.
+  text and font fallback on native platforms. WebAssembly builds use a simpler
+  layout without them.
 - **Cross-platform**: Linux, Windows, macOS and WebAssembly, plus the Android
   library, all built in CI.
 - **Embeddable**: drive Circle from your own event loop and render into a host's

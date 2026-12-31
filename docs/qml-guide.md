@@ -108,7 +108,7 @@ StackView intentionally has its own owned-page lifecycle, not a Container base.
   even when they overflow a smaller cell.
 - Image tiling, crop and pad stay within item bounds, as in Qt Quick.
   Image smooth sampling matches the QML default; mipmap remains unavailable.
-  Loading is synchronous.
+  Loading is synchronous unless `asynchronous` is set, as in QML.
 - Text, TextInput and TextEdit align right-to-left text right by default, as in
   Qt Quick, but the choice comes from the `align_by_text_direction` property
   instead of from whether `horizontalAlignment` was assigned:
@@ -163,7 +163,7 @@ panel->opacity = BIND((pressed, p), (hovered, h),
                       p ? 0.6f : (h ? 1.0f : 0.8f));
 ```
 
-The source properties must outlive their bindings. Configure an
+The source properties must outlive their bindings. Configure a
 [Behavior](user-guide.md#behavior) on a target if its binding changes
 should animate, or use [explicit animation groups](user-guide.md#numeric-and-grouped-playback) for an
 ordered operation. Popup/ListView native transitions remain available for their
@@ -209,14 +209,14 @@ strings remain English until a library localization mechanism exists.
 | FocusScope | `focus_scope` | **complete** for scoped requests, active-focus forwarding, adoption and restoration. Unlike Qt Quick Controls, a plain `control` is not itself a focus scope; Popup is. |
 | Rectangle | `rectangle` | **ready** for the used visual primitive subset. |
 | Image | `image` | **partial**: all seven fill modes, alignment, smooth sampling, read-only painted sizes, `asynchronous`, `cache`, `status` and `progress` exist; network URLs, `sourceSize`, mipmap and `autoTransform` do not. |
-| BorderImage | `border_image` | **partial**: nine-slice source, per-axis `stretch`/`repeat`/`round` tiling and synchronous loading exist; async/cache/mirror/status/progress do not, matching `image`'s gaps. |
+| BorderImage | `border_image` | **partial**: nine-slice source, per-axis `stretch`/`repeat`/`round` tiling and synchronous loading exist; async/cache/mirror/status/progress do not. |
 | Text | `text` (alias of `text_item`) | **partial**: `text`, alignment with `align_by_text_direction` and `effective_horizontal_alignment`, HarfBuzz shaping with font fallback and bidi (native), fitting/minimum sizes, styles, Unicode capitalization, `maximum_line_count`, `elide` and the read-only `line_count` and `truncated` exist; `value` is a compatibility alias. Rich text and LayoutMirroring remain outside this subset. |
 | TextInput | `text_input` | **partial**: QML member names and UTF-16 positions, selection, mouse/word selection, clipboard, undo, all echo modes, maximum length, alignment, padding, auto-scroll the `accepted`/`editing_finished`/`text_edited` signals, `validator`/`acceptable_input` and `input_mask` exist (with a mask, `text` keeps literals and blanks, unlike Qt); `wrap_mode`, overwrite mode and cursor delegates do not. |
 | IntValidator, DoubleValidator, RegularExpressionValidator | `int_validator`, `double_validator`, `regular_expression_validator` | **partial**: QValidator states, bounds, decimals and notation in the C locale; the regex validator supports a documented ECMAScript subset with partial matching. Locale-aware parsing is missing. |
 | TextEdit | `text_edit` | **partial**: plain-text multi-line editing shares the TextInput editing model and adds the four wrap modes, tab stops, line navigation, `line_count`, `select_by_keyboard` and `append()`; rich text, `text_margin`, overwrite mode, cursor delegates and `TextEdit.flickable` do not exist. |
 | MouseArea | `mouse_area` | **partial**: press/click/release/hold/double-click/motion payloads, wheel, cancellation, the drag group, `accepted_buttons` and `hover_enabled` (false by default, as in Qt) exist. Accepted buttons finish independently; payload handlers see the updated press state before its notifications. Unaccepted presses propagate to the items below; negative-z children are offered a press after their parent. Hover follows sibling stacking and containing ancestors and refreshes after scene changes. Item grabs suppress sibling hover. MouseArea.enabled preserves an accepted sequence; Item availability changes cancel it. An accepted press remains consumed after target removal in its handler; destruction silently removes the dying item from input routing. |
 | Flickable | `flickable` | **partial**: scrolling, clipping, transform-correct drag deltas, `interactive` (which also stops wheel scrolling, so the wheel passes to the parent), timestamp-based velocity, decelerating flicks (`flick()`, `cancel_flick()`, `flick_deceleration`, `maximum_flick_velocity`), `moving`/`dragging`/`flicking` and movement/flick signals exist; overshoot/bounds behavior, drag thresholds and child-event stealing do not. |
-| Row, Column | `row`, `column` | **partial**: basic positioning, Row `layout_direction` and populate/add/move transitions work; zero-sized children still enter the spacing chain, and `effectiveLayoutDirection`/LayoutMirroring are missing. |
+| Row, Column | `row`, `column` | **partial**: basic positioning, Row `layout_direction` and populate/add/move transitions work, and hidden or zero-sized children are skipped as in Qt; `effectiveLayoutDirection`/LayoutMirroring are missing. |
 | Grid | `grid` | **partial**: Qt 6 row/column flow, spacing, geometry behavior, `layout_direction` and populate/add/move transitions exist; alignment remains. |
 | Flow | `flow` | **partial**: Qt 6 flow direction, wrapping, spacing, padding, `layout_direction` and populate/add/move transitions exist. |
 | Repeater | `repeater<T>` / `CHILDREN` | **ready** as a typed native equivalent. |
@@ -242,7 +242,7 @@ strings remain English until a library localization mechanism exists.
 | AnchorAnimation | none | **missing**; outside the current implemented animation subset. |
 | OpacityAnimator, ScaleAnimator | `number_animation` on opacity/scale | **partial** deliberate substitute: intermediate reactive values update on the owner thread, not Qt's render-thread-only Animator semantics. Separate types are not implemented by design. |
 | State, PropertyChanges, AnchorChanges | explicit native bindings/control flow | **partial** native equivalent by choice: value selection is covered; automatic state restoration, transactional changes and anchor rollback are not implemented. |
-| Transition | `transition` | **partial**: typed numeric targets and parallel playback for Popup/ListView exist; no QML state matching or reversible changes. Native animation groups are separate, not children of this transition adapter. |
+| Transition | `transition` | **partial**: typed numeric targets and parallel playback for Popup, ListView, StackView and positioners exist; no QML state matching or reversible changes. Native animation groups are separate, not children of this transition adapter. |
 | ShaderEffect | `shader_effect` | **partial**: native SkSL fragment shaders, reactive uniforms and texture inputs work on raster/Ganesh; no Qt `.qsb` packages or custom vertex shaders. |
 | Shortcut | `shortcut` | **partial**: window/application contexts, text chords, alternatives, auto-repeat and ambiguity work, and an open modal or Escape-closable popup (not a tool tip) blocks window shortcuts; StandardKey, multi-stroke sequences and native text translation are missing. |
 | TapHandler | `tap_handler` | **partial**: passive/exclusive gesture policies, mouse button and modifier filters, point/press/tap state, multi-tap and long press work; device filters, per-frame `time_held` and `exclusive_signals` are missing. |
@@ -302,7 +302,7 @@ strings remain English until a library localization mechanism exists.
 | OpacityMask | `opacity_mask` | **ready** for source, mask_source, invert and cached. |
 | RadialGradient | `radial_gradient` | **ready** for the Qt 5 GraphicalEffects item, including the `source` alpha mask. |
 | ConicalGradient | `conical_gradient` | **ready** for the Qt5Compat gradient item with angle, offsets and optional source-alpha mask; not a ShapePath conical fill. |
-| Shape, ShapePath | `shape`, `shape_path` | **ready**. |
+| Shape, ShapePath | `shape`, `shape_path` | **partial**: solid and linear-gradient fill, stroke and dash patterns with line and angle-arc segments exist; `PathCubic`, `PathQuad`, `PathArc`, `PathSvg` and radial or conical fills do not. |
 | PathAngleArc, PathLine | `path_angle_arc`, `path_line` | **ready**. |
 
 ### Virtual keyboard
@@ -322,7 +322,7 @@ strings remain English until a library localization mechanism exists.
 | ComboBox | combo_box | String-vector model, highlighted_index, highlighted(index) and text_at(index). The list scrolls and opens above the control when there is no room below. Editing and roles remain open. |
 | TextField / TextArea | text_field / text_area | No pressed/released/hold payload signals or replaceable backgrounds. |
 | GroupBox | group_box | Partial label metrics/replacement API: the content starts below the title's height (at least `small_control_height`), as Qt's topPadding follows the label, but the label is not replaceable. |
-| Menu / MenuItem | `menu` / `menu_item` | Submenus support `add_menu`, `insert_menu`, `menu_at`, `remove_menu`, `take_menu`, `dismiss`, `cascade`, `overlap`, `current_index`, and the item properties `menu`, `sub_menu`, `highlighted` and `arrow`. A menu taller than the window scrolls; as in Qt's styles the theme sets its width (`menu_width`, 200) and longer labels are elided, except that shortcuts, which Basic does not show, widen it when a long label needs the room. Circle defaults to cascading menus and observes supplied submenus. Detaching a submenu preserves its external owner. Menu icons, RTL mirroring, native menus and the Action/content replacement model are unavailable. |
+| Menu / MenuItem | `menu` / `menu_item` | Submenus support `add_menu`, `insert_menu`, `menu_at`, `remove_menu`, `take_menu`, `dismiss`, `cascade`, `overlap`, `current_index`, and the item properties `menu`, `sub_menu`, `highlighted` and `arrow`. A menu taller than the window scrolls; as in Qt's styles the theme sets its width (`menu_width`, 200) and longer labels are elided, except that shortcuts, which Basic does not show, widen it when a long label needs the room. Circle defaults to cascading menus and observes supplied submenus. Detaching a submenu preserves its external owner. Items show their `icon`. The icon of a menu itself, RTL mirroring, native menus and the Action/content replacement model are unavailable. |
 | ScrollView / ScrollBar | scroll_area / scroll_bar | Native composition, not a complete Qt ScrollView attached API. As in ScrollView, the implicit size is the content size. The default content size is the children rectangle of the content, not the implicit size of a single content child, so several children or an explicitly sized child still scroll. As with ScrollView `wheelEnabled` (true by default), the area takes every wheel event over it, even at the end of its content, so an enclosing flickable does not take over; with `wheel_enabled` false the wheel passes through without scrolling the area. Like the ScrollView Flickable, the view (`flickable_item()`) is never smaller than zero, and `content_x`/`content_y` stand for its content position: a wheel, a bar drag or a resize moves it without removing a binding on them. As in ScrollBar, `size` stays within [0, 1], a size that would end the thumb past 1 pulls `position` back to 1 − size, and dragging keeps a binding on `position`. |
 | Drag / DropArea | attached drag / drop_area | Internal drags with MIME strings, binary data and in-process payloads; incoming native drops; `dragType: Automatic` hands off to host platform drags where the host implements them (not SDL windows); `dragFinished` exists. Drag images are missing. |
 | Material attached style | per-scene theme | No Material style/attached singleton; native palette and motion tokens instead. |

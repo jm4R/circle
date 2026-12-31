@@ -198,7 +198,10 @@ public:
         : scene{runtime, width, height}, host_{host} {}
 
     void set_cursor(const char* name) override { host_.set_cursor(name); }
-    void start_text_input() override { host_.start_text_input(); }
+    void start_text_input(circle::input_method_hints) override
+    {
+        host_.start_text_input();
+    }
     void stop_text_input() override { host_.stop_text_input(); }
     void set_text_input_area(circle::rect area) override
     {
@@ -321,12 +324,12 @@ honors the platform's double-click interval; zero means a single press. Map host
 numeric representation is not a cross-framework casting contract. `scancode`
 is an optional host physical-key identifier and Circle does not interpret it.
 
-Circle currently routes one active pointer sequence per scene. Keep its ID and
-device stable from press through release/cancel. A simultaneous second press
-is rejected with `accepted == false`; deliver it elsewhere in the host or wait
-until the first sequence ends. If the host can lose the end of a gesture (focus
-loss, a dropped release), call `scene::cancel_pointer_sequence()`; otherwise
-every later press from another pointer ID stays rejected. All mutable send
+Every device and pointer ID has its own press-to-release sequence, so several
+fingers can press different items at once. Keep the ID and device stable from
+press through release/cancel. An item or handler already used by one pointer is
+not offered to another. If the host can lose the end of a gesture (focus loss, a
+dropped release), call `scene::cancel_pointer_sequence()`, which cancels every
+active sequence. All mutable send
 methods copy `accepted` back to the caller. A grabbed pointer handler counts as
 consumption, and wheel routing stops at the first accepting item.
 
@@ -506,7 +509,8 @@ Current deliberate limits:
 - each object graph belongs to one runtime; multiple isolated runtimes may share
   a thread, with runtime_activation selecting constructor context;
 - single-threaded mutation, input, rendering and GPU destruction;
-- one active pointer sequence per scene; simultaneous multi-touch is rejected;
+- pointer handlers follow one point each; there are no multi-point gestures such
+  as pinch;
 - Circle does not create the host frame callback, wake primitive or presentation
   step; the external framework owns all three;
 - native OpenGL/OpenGL ES only for borrowed GPU contexts;
