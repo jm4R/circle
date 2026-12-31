@@ -188,6 +188,22 @@ add_test(NAME circle-third-party-notices COMMAND "${CMAKE_COMMAND}"
     "-DCOMPONENTS=${circle_noticed_components}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/third_party_notices.cmake")
 
+add_test(NAME circle-installed-package COMMAND "${CMAKE_COMMAND}"
+    "-DCIRCLE_BUILD_DIR=${circle_BINARY_DIR}"
+    "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/installed-package"
+    "-DSTANDALONE_APP=${circle_SOURCE_DIR}/examples/standalone-app"
+    "-DCONFIG=$<CONFIG>"
+    "-DGENERATOR=${CMAKE_GENERATOR}"
+    "-DCXX_COMPILER=${CMAKE_CXX_COMPILER}"
+    "-DCXX_FLAGS=${CMAKE_CXX_FLAGS}"
+    "-DEXE_LINKER_FLAGS=${CMAKE_EXE_LINKER_FLAGS}"
+    "-DOSX_ARCHITECTURES=${CMAKE_OSX_ARCHITECTURES}"
+    "-DOSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}"
+    "-DMSVC_RUNTIME_LIBRARY=${CMAKE_MSVC_RUNTIME_LIBRARY}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/installed-package/run.cmake")
+set_tests_properties(circle-installed-package PROPERTIES TIMEOUT 600
+    ENVIRONMENT "CIRCLE_RENDERER=raster;SDL_VIDEO_DRIVER=dummy;SDL_VIDEODRIVER=dummy")
+
 option(CIRCLE_GPU_TEST "Register display-dependent GPU tests with CTest" OFF)
 if (CIRCLE_GPU_TEST)
     add_test(NAME circle-gpu COMMAND circle-gpu-test)
