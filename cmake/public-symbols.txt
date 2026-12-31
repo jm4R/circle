@@ -11,6 +11,7 @@ type circle::application_base
 type circle::attached_object
 type circle::behavior_base
 type circle::border_image
+type circle::busy_indicator
 type circle::button
 type circle::button_group
 type circle::button_group_attached
@@ -54,6 +55,7 @@ type circle::focus_scope
 type circle::folder_dialog
 type circle::font
 type circle::font_database
+type circle::frame
 type circle::gfx::texture
 type circle::glow
 type circle::gradient
@@ -85,6 +87,7 @@ type circle::multi_effect
 type circle::number_animation
 type circle::object
 type circle::opacity_mask
+type circle::pane
 type circle::parallel_animation
 type circle::password_field
 type circle::pause_animation

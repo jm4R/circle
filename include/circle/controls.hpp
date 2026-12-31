@@ -1,6 +1,7 @@
 #pragma once
 
 #include <circle/controls/abstract_button.hpp>
+#include <circle/controls/busy_indicator.hpp>
 #include <circle/controls/button.hpp>
 #include <circle/controls/button_group.hpp>
 #include <circle/controls/check_box.hpp>
@@ -11,6 +12,7 @@
 #include <circle/controls/dialog_button_box.hpp>
 #include <circle/controls/double_spin_box.hpp>
 #include <circle/controls/drawer.hpp>
+#include <circle/controls/frame.hpp>
 #include <circle/controls/group_box.hpp>
 #include <circle/controls/label.hpp>
 #include <circle/controls/menu.hpp>
@@ -18,6 +20,7 @@
 #include <circle/controls/menu_bar_item.hpp>
 #include <circle/controls/menu_item.hpp>
 #include <circle/controls/menu_separator.hpp>
+#include <circle/controls/pane.hpp>
 #include <circle/controls/password_field.hpp>
 #include <circle/controls/popup.hpp>
 #include <circle/controls/progress_bar.hpp>

@@ -278,7 +278,7 @@ to the object without copying the handle or allowing callers to replace it.
 | --- | --- |
 | `item::parent()`, `pointer_handler::parent()` | `const item_ptr&` |
 | `scene::content_item()`, `scene::overlay()` | `const ptr<scene_content_item>&` |
-| `group_box::content_item()`, `tool_bar::content_item()` | `const item_ptr&` |
+| `pane::content_item()`, `tool_bar::content_item()` | `const item_ptr&` |
 
 Keep a reference only while the object exposing it is alive. Copy an
 `item_ptr` to keep tracking the original object independently. A dialog's
@@ -603,7 +603,7 @@ default property of the QML type. `CHILD`, `add<T>()` and `add(child)` follow th
 | Parent | A child goes to |
 | --- | --- |
 | `scroll_area` | the scrolled content; `parent` is the viewport |
-| `group_box`, `tool_bar`, `popup`, `dialog`, `drawer` | `content_item` |
+| `pane`, `frame`, `group_box`, `tool_bar`, `popup`, `dialog`, `drawer` | `content_item` |
 | `tab_bar`, `dialog_button_box` and other `container`s | the content items, as with `add_item()` |
 | `menu` | a row for any item, a submenu for a `menu` |
 | `menu_bar` | a bar item for a `menu` |
@@ -681,8 +681,8 @@ partial compatibility.
 | Dynamic content | `component`, `loader`, `stack_view` |
 | Scrolling | `flickable`, `scroll_area`, `scroll_bar`, `scroll_indicator` |
 | Buttons | `abstract_button`, `button`, `tool_button`, `check_box`, `radio_button`, `switch_control`, `button_group` |
-| Value controls | `slider`, `progress_bar`, `spin_box`, `double_spin_box`, `combo_box` |
-| Containers | `container`, `group_box`, `tab_bar`, `tab_button`, `tool_bar`, `tool_separator`, `menu_bar`, `menu_bar_item`, `separator` |
+| Value controls | `slider`, `progress_bar`, `busy_indicator`, `spin_box`, `double_spin_box`, `combo_box` |
+| Containers | `container`, `pane`, `frame`, `group_box`, `tab_bar`, `tab_button`, `tool_bar`, `tool_separator`, `menu_bar`, `menu_bar_item`, `separator` |
 | Overlays | `popup`, `drawer`, `menu`, `menu_item`, `menu_separator`, `tool_tip`, `dialog`, `dialog_button_box` |
 | Effects | `multi_effect`, `shader_effect`, `shader_effect_source`, `rectangular_shadow`, `glow`, `rectangular_glow`, `inner_shadow`, `drop_shadow`, `opacity_mask`, `radial_gradient`, `conical_gradient` |
 | Animation | `animation`, `number_animation`, `sequential_animation`, `parallel_animation`, `property_animation<T>`, `color_animation`, `pause_animation`, `property_action<T>`, `behavior<T>`, `transition` |
@@ -1393,6 +1393,12 @@ SpinBox is integer; DoubleSpinBox is a native floating-point extension. Both
 are at least as tall as their editor, so a larger theme font raises them.
 Like Slider, both keep a binding on `value` when they clamp it to the range or
 step it (keys, buttons, wheel, increase()/decrease(), a committed edit).
+`pane` puts padding and the window background behind its content, `frame` draws a
+border instead, and `group_box` adds a title. A single child gives them their implicit
+size; with several children set the size yourself. `padding` follows the theme until
+you assign it. A pane keeps clicks from the items below it. `busy_indicator` turns
+while `running` is true and keeps its place otherwise.
+
 Give ComboBox its rows as a vector of strings in `model`, or connect a
 `list_model<T>` with `set_model()` and say which text to show. The box then follows
 the changes of that model:

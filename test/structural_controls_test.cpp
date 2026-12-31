@@ -30,7 +30,7 @@ TEST_CASE("group box exposes a laid out content item")
     REQUIRE(value->content_item()->y > 0);
     REQUIRE(value->content_item()->width < value->width);
     REQUIRE(value->content_item()->height < value->height);
-    REQUIRE_FALSE(value->is_mouse_target());
+    REQUIRE(value->is_mouse_target());
 
     auto child = make_ptr<item>();
     value->content_item()->add(child);

@@ -47,6 +47,8 @@ you are new to Circle.
   `color_animation` is an alias of `property_animation<color>`.
 - Font weights moved to `font_weight` and have the values of Qt: `light` is 300,
   `black` is 900, `bold_` became `font_weight::bold`. `book` and `fat` are gone.
+- `group_box` keeps clicks from the items below it and is a focus scope, like the new
+  `pane` and `frame`. Its title stays inside `left_padding` and `right_padding`.
 - A `list_model` of your own has to emit `rows_moved` when it moves rows.
 - `vector_model` rows can no longer be changed through `operator[]`, which did not tell
   the views. Use `set(index, value)` or `update(index, change)`.

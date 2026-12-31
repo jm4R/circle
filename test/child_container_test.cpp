@@ -1,6 +1,7 @@
 #include <circle/column.hpp>
 #include <circle/controls/dialog_button_box.hpp>
 #include <circle/controls/group_box.hpp>
+#include <circle/controls/pane.hpp>
 #include <circle/controls/menu.hpp>
 #include <circle/controls/menu_bar.hpp>
 #include <circle/controls/menu_separator.hpp>
@@ -175,7 +176,7 @@ TEST_CASE("Declared children belong to the content of a container",
 }
 
 TEMPLATE_TEST_CASE("add puts children into the content", "[containers]",
-                   group_box, tool_bar)
+                   group_box, pane, frame, tool_bar)
 {
     runtime host;
     trackable<TestType> box;

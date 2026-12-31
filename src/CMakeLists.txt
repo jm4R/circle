@@ -49,7 +49,10 @@ add_library(circle-core-objects OBJECT
     accessibility.cpp
     glow.cpp
     drop_shadow.cpp
+    controls/busy_indicator.cpp
+    controls/frame.cpp
     controls/group_box.cpp
+    controls/pane.cpp
     icon.cpp
     image.cpp
     image_cache.cpp
@@ -209,7 +212,10 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/background_task.hpp
     ${circle_include_dir}/glow.hpp
     ${circle_include_dir}/drop_shadow.hpp
+    ${circle_include_dir}/controls/busy_indicator.hpp
+    ${circle_include_dir}/controls/frame.hpp
     ${circle_include_dir}/controls/group_box.hpp
+    ${circle_include_dir}/controls/pane.hpp
     ${circle_include_dir}/icon.hpp
     ${circle_include_dir}/image.hpp
     ${circle_include_dir}/image_cache.hpp

@@ -76,6 +76,7 @@ add_executable(circle-test
     component_lifetime_test.cpp
     ptr_lifetime_test.cpp
     menu_test.cpp
+    pane_test.cpp
     password_field_test.cpp
     pointer_handler_window_test.cpp
     handler_item_takeover_test.cpp
