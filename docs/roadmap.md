@@ -115,6 +115,8 @@ See [external integration](external-framework-integration.md) for the full contr
   `color_animation` is an alias of `property_animation<color>`.
 - Font weights moved to `font_weight` and have the values of Qt: `light` is 300,
   `black` is 900, `bold_` became `font_weight::bold`. `book` and `fat` are gone.
+- `vector_model` rows can no longer be changed through `operator[]`, which did not tell
+  the views. Use `set(index, value)` or `update(index, change)`.
 - `menu::item_at()` returns any row as an `item_ptr`. Use `menu_item_at()` where you
   need the `menu_item`.
 - Children added to `scroll_area`, `group_box`, `tool_bar`, a `container` such as

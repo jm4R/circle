@@ -112,6 +112,14 @@ public:
         this->data_changed(index, index);
     }
 
+    // Changes a row in place with change(row) and tells the views.
+    template <typename Change>
+    void update(int index, Change&& change)
+    {
+        std::forward<Change>(change)(unbox(data_[index]));
+        this->data_changed(index, index);
+    }
+
     void clear()
     {
         data_.clear();
@@ -132,8 +140,12 @@ public:
         return data_;
     }
 
-    T& operator[](int index) { return unbox(data_[index]); }
     const T& operator[](int index) const { return unbox(data_[index]); }
+
+protected:
+    // For a derived model that changes several rows and then emits
+    // data_changed() for all of them.
+    T& row(int index) { return unbox(data_[index]); }
 
 private:
     std::vector<element> data_;

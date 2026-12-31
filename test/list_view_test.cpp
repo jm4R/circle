@@ -514,7 +514,7 @@ TEST_CASE("vector_model of bool returns stable references")
     REQUIRE(first);
     REQUIRE(flags.at(1));
     REQUIRE(&flags.at(2) == &flags.at(2));
-    flags[3] = true;
+    flags.update(3, [](bool& row) { row = true; });
     REQUIRE(flags.at(3));
 }
 

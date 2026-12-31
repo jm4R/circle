@@ -473,9 +473,9 @@ void check_repeater_nested_notifications()
         range_model() : vector_model<int>({10, 20, 30}) {}
         void update_all()
         {
-            (*this)[0] = 33;
-            (*this)[1] = 44;
-            (*this)[2] = 55;
+            this->row(0) = 33;
+            this->row(1) = 44;
+            this->row(2) = 55;
             data_changed(0, 2);
         }
     };
