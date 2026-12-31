@@ -227,29 +227,56 @@ std::string portable_text_of(std::string_view sequence)
     }
 }
 
-// Like QQuickShortcutContext: an open popup that is modal or closes on Escape
-// blocks window shortcuts outside it (these never belong to a popup), while
-// tool tips never block.
-bool blocked_by_popup(const circle::scene& owner)
+bool contains_item(const item& ancestor, const item* value)
+{
+    while (value && value != &ancestor)
+    {
+        value = value->parent().get();
+    }
+    return value != nullptr;
+}
+
+// Like QQuickShortcutContext: the topmost open popup that is modal or closes
+// on Escape blocks window shortcuts outside it, while tool tips never block.
+bool blocked_by_popup(const circle::scene& owner, const item* parent)
 {
     if (!owner.overlay())
     {
         return false;
     }
-    const auto& children = owner.overlay()->children();
-    return std::any_of(children.begin(), children.end(), [](const auto& child) {
+    const item* blocking = nullptr;
+    for (const auto& child : owner.overlay()->children())
+    {
         const auto* candidate = detail::popup_in_overlay(child.get());
-        return candidate && *candidate->visible &&
-               !dynamic_cast<const tool_tip*>(candidate) &&
-               (*candidate->modal ||
-                (*candidate->close_policy & popup::close_on_escape));
-    });
+        if (candidate && *candidate->visible &&
+            !dynamic_cast<const tool_tip*>(candidate) &&
+            (*candidate->modal ||
+             (*candidate->close_policy & popup::close_on_escape)) &&
+            (!blocking || *child->z >= *blocking->z))
+        {
+            blocking = child.get();
+        }
+    }
+    return blocking && !contains_item(*blocking, parent);
 }
 
 } // namespace
 
 shortcut::shortcut(circle::scene& owner)
     : owner_{&owner}, runtime_{&owner.runtime_service()}
+{
+    initialize();
+}
+
+shortcut::shortcut(item& parent)
+    : parent_{item::tracking_from(&parent)},
+      runtime_{parent.scene() ? &parent.scene()->runtime_service()
+                              : &runtime::current_required()}
+{
+    initialize();
+}
+
+void shortcut::initialize()
 {
     runtime_->register_shortcut(tracking_from_this<shortcut>());
     sequence.value_changed().connect([this] { update_text(); });
@@ -264,6 +291,11 @@ shortcut::~shortcut()
     }
 }
 
+const scene* shortcut::owner_scene() const
+{
+    return parent_ ? parent_->scene() : owner_;
+}
+
 bool shortcut::matches(const circle::scene& event_scene,
                        const key_event& event) const
 {
@@ -272,7 +304,8 @@ bool shortcut::matches(const circle::scene& event_scene,
         return false;
     }
     if (*context == shortcut_context::window_shortcut &&
-        (owner_ != &event_scene || blocked_by_popup(event_scene)))
+        (owner_scene() != &event_scene ||
+         blocked_by_popup(event_scene, parent_.get())))
     {
         return false;
     }

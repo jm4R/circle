@@ -1107,6 +1107,16 @@ to a view's `content_x` stays in sync. Key events propagate from
 the focused item; Shortcut supports window/application contexts, chords,
 alternative sequences, repeat and ambiguity (as in Qt, repeated presses of an
 ambiguous sequence notify one shortcut at a time, newest first).
+Declare it in a component like any other object, or create it with
+`make_ptr<shortcut>(scene)`. It works while its item is hidden or disabled:
+
+```cpp
+CHILD(circle::shortcut, save_shortcut)
+{
+    obj.sequence = "Ctrl+S";
+    obj.activated += [root] { root->save(); };
+}
+```
 
 ### Keyboard focus
 
