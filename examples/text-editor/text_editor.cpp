@@ -235,7 +235,7 @@ public:
             {
                 fill_width(obj);
                 obj.layout().fill_height = true;
-                auto document = obj.add_content<text_area>();
+                auto document = obj.add<text_area>();
                 document->placeholder_text = "Start typing…";
                 document->persistent_selection = true;
                 document->text = sample_text;

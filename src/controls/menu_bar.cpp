@@ -40,10 +40,15 @@ tracking_ptr<menu> menu_bar::add_menu(std::string title)
 {
     auto created = make_ptr<menu>();
     created->title = std::move(title);
-    auto result = item::tracking_from(created.get());
-    attached<menu_owners>().values.push_back(std::move(created));
+    return add_owned_menu(std::move(created));
+}
+
+tracking_ptr<menu> menu_bar::add_owned_menu(ptr<menu> value)
+{
+    auto result = static_pointer_cast<menu>(item::tracking_from(value.get()));
+    attached<menu_owners>().values.push_back(std::move(value));
     add_menu(result);
-    return static_pointer_cast<menu>(result);
+    return result;
 }
 
 void menu_bar::add_menu(tracking_ptr<menu> value)

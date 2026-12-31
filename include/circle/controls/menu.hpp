@@ -33,6 +33,33 @@ public:
     void describe_accessibility(
         accessible_description& description) const override;
 
+    // Like the default property of a QML Menu: a menu_item becomes a row and a
+    // menu a submenu, both owned by this menu.
+    using child_container = menu;
+    template <typename T>
+    tracking_ptr<T> add()
+    {
+        if constexpr (std::is_base_of_v<menu_item, T>)
+        {
+            return static_pointer_cast<T>(add_owned_item(make_ptr<T>()));
+        }
+        else if constexpr (std::is_base_of_v<menu, T>)
+        {
+            auto created = child_host().template add<T>();
+            add_menu(created);
+            return created;
+        }
+        else
+        {
+            static_assert(!std::is_base_of_v<item, T>,
+                          "A menu holds menu_item and menu objects");
+            return child_host().template add<T>();
+        }
+    }
+    // Adds an existing row or submenu, which keeps its owner.
+    void add(tracking_ptr<menu_item> row);
+    void add(tracking_ptr<menu> value) { add_menu(std::move(value)); }
+
     tracking_ptr<menu_item> add_item(std::string text);
     tracking_ptr<menu_item> item_at(int index) const;
     void add_menu(tracking_ptr<menu> value);
@@ -53,12 +80,17 @@ protected:
 private:
     struct entry
     {
-        ptr<menu_item> row;
+        tracking_ptr<menu_item> row;
+        ptr<menu_item> owner;
+        scoped_connection row_destroyed;
         scoped_connection sub_menu_destroyed;
     };
 
     int row_count() const { return static_cast<int>(items_.size()); }
+    static entry make_entry(ptr<menu_item> row);
+    tracking_ptr<menu_item> add_owned_item(ptr<menu_item> row);
     tracking_ptr<menu_item> insert_entry(int index, entry value);
+    void forget_row(const tracking_ptr<menu_item>& row);
     void erase_sub_menu(int index, bool destroying);
     int index_of(const menu_item& row) const;
     void update_count_and_layout();

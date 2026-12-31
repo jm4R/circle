@@ -188,7 +188,7 @@ TEST_CASE("scroll_area sizes its bars from automatically measured content")
     auto area = make_ptr<scroll_area>();
     area->width = 200;
     area->height = 100;
-    auto content = area->add_content<item>();
+    auto content = area->add<item>();
     content->width = 150;
     content->height = 400;
 
@@ -205,7 +205,7 @@ TEST_CASE("scroll_area leaves the corner free when both bars show")
     auto area = make_ptr<scroll_area>();
     area->width = 200;
     area->height = 100;
-    auto content = area->add_content<item>();
+    auto content = area->add<item>();
     content->width = 150;
     content->height = 400;
 
@@ -228,7 +228,7 @@ TEST_CASE("scroll_area takes its implicit size from its content size")
     REQUIRE(area->implicit_width == 0);
     REQUIRE(area->implicit_height == 0);
 
-    auto content = area->add_content<column>();
+    auto content = area->add<column>();
     auto line = content->add<rectangle>();
     line->implicit_width = 200;
     line->implicit_height = 30;
@@ -279,7 +279,7 @@ TEST_CASE("scroll_area shares a row by its content size")
     row->spacing = 5;
     auto area = row->add<scroll_area>();
     area->layout().fill_width = true;
-    auto content = area->add_content<column>();
+    auto content = area->add<column>();
     auto line = content->add<rectangle>();
     line->width = 200;
     line->height = 30;
@@ -309,7 +309,7 @@ TEST_CASE("scroll_area keeps the wheel from an enclosing flickable")
     area->y = 50;
     area->width = 200;
     area->height = 100;
-    auto content = area->add_content<item>();
+    auto content = area->add<item>();
     content->width = 200;
     content->height = 200;
 

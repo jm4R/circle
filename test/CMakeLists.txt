@@ -25,6 +25,7 @@ add_executable(circle-test
     children_bounds_test.cpp
     combo_box_test.cpp
     container_test.cpp
+    child_container_test.cpp
     embedded_view_test.cpp
     drag_handler_window_test.cpp
     drag_translation_test.cpp

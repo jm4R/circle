@@ -196,7 +196,7 @@ COMPONENT(column_layout, inputs_page)
                 {
                     fill_layout(obj);
                     obj.layout().minimum_height = 96;
-                    auto area = obj.add_content<text_area>();
+                    auto area = obj.add<text_area>();
                     area->placeholder_text = "TextArea placeholder";
                     area->wrap_mode = text_edit::word_wrap;
                 }
@@ -372,7 +372,7 @@ COMPONENT(column_layout, feedback_page)
                     obj.content_width = 420;
                     obj.content_height = 760;
                     obj.vertical_scroll_bar_policy = scroll_bar::always_on;
-                    auto content = obj.add_content<column>();
+                    auto content = obj.add<column>();
                     content->width = 400;
                     content->padding = 12;
                     content->spacing = 16;

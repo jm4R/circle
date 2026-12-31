@@ -63,28 +63,49 @@ decltype(auto) child_host_of(T& value)
     }
 }
 
+// The class whose add() takes children declared inside a value: its container
+// class, like the default property of a QML type, or item. Naming the class
+// keeps a child called add from hiding the function.
+template <typename T>
+decltype(auto) child_container_of(T& value)
+{
+    if constexpr (requires { typename T::child_container; })
+    {
+        return static_cast<typename T::child_container&>(value);
+    }
+    else
+    {
+        return static_cast<::circle::item&>(value);
+    }
+}
+
 template <typename Tag, typename ComponentT, typename RootT, typename ParentT>
 auto c_get_declared_or_add(RootT& root, ParentT& parent)
 {
-    // Through item&, so a child named like item::add cannot hide it.
-    ::circle::item& host = child_host_of(parent);
+    auto& container = child_container_of(parent);
     if constexpr (circle::detail::fwd_declared<Tag>::value)
     {
         auto& declared = Tag::slot(root);
-        if constexpr (std::is_base_of_v<::circle::item, ComponentT>)
-        {
-            host.add(::circle::tracking_ptr{declared});
-        }
-        else if (!declared)
+        ::circle::item& host = child_host_of(parent);
+        if (!declared)
         {
             declared = ::circle::detail::make_child_object<ComponentT>(host);
         }
-        set_object_parent(::circle::tracking_ptr{declared}, host);
+        if constexpr (requires {
+                          container.add(::circle::tracking_ptr{declared});
+                      })
+        {
+            container.add(::circle::tracking_ptr{declared});
+        }
+        else
+        {
+            set_object_parent(::circle::tracking_ptr{declared}, host);
+        }
         return ::circle::tracking_ptr{declared};
     }
     else
     {
-        return host.template add<ComponentT>();
+        return container.template add<ComponentT>();
     }
 }
 

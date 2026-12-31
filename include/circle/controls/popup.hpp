@@ -127,6 +127,7 @@ public:
     circle::scene* scene() const;
 
     // Children belong to content_item.
+    using child_container = popup;
     template <typename T>
     tracking_ptr<T> add()
     {

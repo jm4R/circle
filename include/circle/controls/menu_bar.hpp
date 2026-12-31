@@ -29,6 +29,24 @@ public:
     void describe_accessibility(
         accessible_description& description) const override;
 
+    // Like the default property of a QML MenuBar: a menu gets an item in the
+    // bar and is owned by it.
+    using child_container = menu_bar;
+    template <typename T>
+    tracking_ptr<T> add()
+    {
+        if constexpr (std::is_base_of_v<menu, T>)
+        {
+            return static_pointer_cast<T>(add_owned_menu(make_ptr<T>()));
+        }
+        else
+        {
+            return container::add<T>();
+        }
+    }
+    void add(tracking_ptr<menu> value) { add_menu(std::move(value)); }
+    void add(item_ptr content) { container::add(std::move(content)); }
+
     tracking_ptr<menu> add_menu(std::string title);
     void add_menu(tracking_ptr<menu> value);
     void insert_menu(int index, tracking_ptr<menu> value);
@@ -43,6 +61,7 @@ protected:
     void content_changed() override;
 
 private:
+    tracking_ptr<menu> add_owned_menu(ptr<menu> value);
     void relayout();
     void update_menus();
     void open_neighbour_of(const menu_bar_item& current, int direction);

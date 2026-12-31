@@ -36,6 +36,30 @@ public:
         return result;
     }
 
+    // Children are content items; other objects are only owned.
+    using child_container = container;
+    template <typename T>
+    tracking_ptr<T> add()
+    {
+        if constexpr (std::is_base_of_v<item, T>)
+        {
+            return add_item<T>();
+        }
+        else
+        {
+            return item::add<T>();
+        }
+    }
+    void add(item_ptr content) { add_item(std::move(content)); }
+    void insert(item_ptr content, std::size_t index)
+    {
+        insert_item(static_cast<int>(index), std::move(content));
+    }
+    void insert_after(const item_ptr& sibling, item_ptr content)
+    {
+        insert_item(index_of(sibling.get()) + 1, std::move(content));
+    }
+
     void add_item(item_ptr content);
     void insert_item(int index, item_ptr content);
     void move_item(int from, int to);

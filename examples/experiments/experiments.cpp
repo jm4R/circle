@@ -114,7 +114,7 @@ void populate_text_form(item& root)
         scroll->layout().minimum_width = 200;
         scroll->layout().minimum_height = 120;
 
-        auto area = scroll->add_content<text_area>();
+        auto area = scroll->add<text_area>();
         area->wrap_mode = text_edit::word_wrap;
         area->text = "Pierwsza linia przykladowego tekstu.\n"
                      "Druga linia zawiera dowolna notatke.\n"

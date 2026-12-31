@@ -102,7 +102,7 @@ TEST_CASE("a wrapped text area scrolls horizontally to an unbreakable word")
     scroll->width = 200;
     scroll->height = 100;
     auto viewport = scroll->flickable_item();
-    auto area = scroll->add_content<text_area>();
+    auto area = scroll->add<text_area>();
     area->wrap_mode = text_edit::word_wrap;
     area->focus = true;
     area->text = std::string(200, 'w');
@@ -127,7 +127,7 @@ TEST_CASE("text area in a scroll area behaves like a QML ScrollView child")
     scroll->width = 200;
     scroll->height = 100;
     auto viewport = scroll->flickable_item();
-    auto area = scroll->add_content<text_area>();
+    auto area = scroll->add<text_area>();
     REQUIRE(area->width == viewport->width);
     REQUIRE(area->height == viewport->height);
 
@@ -204,7 +204,7 @@ TEST_CASE("scroll area takes its implicit size from its text area like Qt "
     auto scroll = view.content_item()->add<scroll_area>();
     scroll->width = 200;
     scroll->height = 100;
-    auto area = scroll->add_content<text_area>();
+    auto area = scroll->add<text_area>();
     REQUIRE(scroll->implicit_width == area->implicit_width);
     REQUIRE(scroll->implicit_height == area->implicit_height);
 

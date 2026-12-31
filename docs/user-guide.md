@@ -573,6 +573,33 @@ can be reused without allocating a duplicate. Always give BODY the current type.
 Qualify types when a property hides their name, for example
 `CHILD(circle::text, caption)` inside a text-derived component.
 
+Some controls keep their children somewhere else than in themselves, like the
+default property of the QML type. `CHILD`, `add<T>()` and `add(child)` follow that:
+
+| Parent | A child goes to |
+| --- | --- |
+| `scroll_area` | the scrolled content; `parent` is the viewport |
+| `group_box`, `tool_bar`, `popup`, `dialog`, `drawer` | `content_item` |
+| `tab_bar`, `dialog_button_box` and other `container`s | the content items, as with `add_item()` |
+| `menu` | a row for a `menu_item`, a submenu for a `menu` |
+| `menu_bar` | a bar item for a `menu` |
+
+```cpp
+CHILD(menu, context)
+{
+    CHILD(menu_item, cut) { obj.text = "Cut"; }
+    CHILD(menu, sort)
+    {
+        obj.title = "Sort by";
+        CHILD(menu_item, name) { obj.text = "Name"; }
+    }
+}
+```
+
+`CHILDREN` works in `scroll_area`, `group_box`, `tool_bar` and popups, but not in
+containers and menus. To place an item over a `scroll_area` instead of inside it, make
+it a sibling.
+
 Non-item CHILD objects are constructed with their enclosing item when supported,
 otherwise by their default constructor. They have no anchors or children.
 A DECLARE object without a default constructor remains null until CHILD creates
@@ -834,7 +861,7 @@ With `align_by_text_direction`, the placeholder aligns by its own direction, so
 a Hebrew or Arabic placeholder starts at the right even though the empty text
 aligns left.
 PasswordField adds a reveal button. Editors offer a built-in right-click/touch-hold
-context menu. Add a TextArea through `scroll_area::add_content()` for viewport
+context menu. Add a TextArea to a `scroll_area` for viewport
 width, cursor following, viewport-fixed background and page navigation; merely
 placing it under Flickable does not establish that attachment.
 
@@ -1217,13 +1244,12 @@ tabs->add_item(custom);                   // observed; keep `custom` alive
 tabs->current_index = 1;
 ```
 
-ToolBar is a Pane-like bar for window headers and footers. Like GroupBox, its
-children go into `content_item()`, which fills the bar; a single child, usually
-a `row_layout`, provides the implicit size. `position` is `header` by default.
+ToolBar is a Pane-like bar for window headers and footers. Its `content_item()`
+fills the bar; a single child, usually a `row_layout`, provides the implicit size. `position` is `header` by default.
 
 ```cpp
 auto bar = view.content_item()->add<circle::tool_bar>();
-auto row = bar->content_item()->add<circle::row_layout>();
+auto row = bar->add<circle::row_layout>();
 row->anchors.fill(bar->content_item());
 auto open = row->add<circle::tool_button>();
 open->text = "Open";

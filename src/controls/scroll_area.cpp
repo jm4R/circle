@@ -110,6 +110,24 @@ void scroll_area::adopt_content(item& content)
     }
 }
 
+void scroll_area::insert(item_ptr child, std::size_t index)
+{
+    child_host().insert(child, index);
+    if (child && child->parent() == flickable_)
+    {
+        adopt_content(*child);
+    }
+}
+
+void scroll_area::insert_after(const item_ptr& sibling, item_ptr child)
+{
+    child_host().insert_after(sibling, child);
+    if (child && child->parent() == flickable_)
+    {
+        adopt_content(*child);
+    }
+}
+
 void scroll_area::on_event(event& ev)
 {
     if (ev.type == event_type::wheel && *wheel_enabled)

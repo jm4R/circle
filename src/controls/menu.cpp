@@ -112,10 +112,58 @@ menu::~menu()
 
 tracking_ptr<menu_item> menu::add_item(std::string value)
 {
+    auto created = make_ptr<menu_item>();
+    created->text = std::move(value);
+    return add_owned_item(std::move(created));
+}
+
+menu::entry menu::make_entry(ptr<menu_item> row)
+{
+    entry result;
+    result.row = row;
+    result.owner = std::move(row);
+    return result;
+}
+
+tracking_ptr<menu_item> menu::add_owned_item(ptr<menu_item> row)
+{
+    return insert_entry(row_count(), make_entry(std::move(row)));
+}
+
+void menu::add(tracking_ptr<menu_item> row)
+{
+    if (!row || index_of(*row) >= 0)
+    {
+        return;
+    }
     entry added;
-    added.row = make_ptr<menu_item>();
-    added.row->text = std::move(value);
-    return insert_entry(row_count(), std::move(added));
+    added.row = row;
+    added.row_destroyed = row.before_destroyed().connect(
+        [self = tracking_from(this), row]() mutable {
+            if (self)
+            {
+                self->forget_row(row);
+            }
+        });
+    insert_entry(row_count(), std::move(added));
+}
+
+void menu::forget_row(const tracking_ptr<menu_item>& row)
+{
+    const auto found = std::ranges::find_if(
+        items_, [&](const entry& value) { return value.row.owner_equal(row); });
+    if (found == items_.end())
+    {
+        return;
+    }
+    const auto current = item_at(*current_index);
+    items_.erase(found);
+    auto self = tracking_from(this);
+    current_index.set_current_value(current ? index_of(*current) : -1);
+    if (self)
+    {
+        update_count_and_layout();
+    }
 }
 
 void menu::add_menu(tracking_ptr<menu> value)
@@ -138,12 +186,11 @@ void menu::insert_menu(int index, tracking_ptr<menu> value)
         }
     }
 
-    entry added;
-    added.row = make_ptr<menu_item>();
+    auto added = make_entry(make_ptr<menu_item>());
     added.row->sub_menu.set(value);
     added.row->text = BIND_EQ(value->title);
     auto self = tracking_from(this);
-    auto row = tracking_from(added.row.get());
+    auto row = added.row;
     added.sub_menu_destroyed =
         value.before_destroyed().connect([self, row]() mutable {
             if (self && row)
@@ -162,7 +209,7 @@ void menu::insert_menu(int index, tracking_ptr<menu> value)
 tracking_ptr<menu_item> menu::insert_entry(int index, entry value)
 {
     index = std::clamp(index, 0, row_count());
-    auto row = tracking_from(value.row.get());
+    auto row = value.row;
     auto self = tracking_from(this);
     const auto current = item_at(*current_index);
     items_.insert(items_.begin() + index, std::move(value));
@@ -524,7 +571,7 @@ void menu::update_current_item()
     rows.reserve(items_.size());
     for (const auto& entry : items_)
     {
-        rows.emplace_back(entry.row);
+        rows.push_back(entry.row);
     }
     for (auto& row : rows)
     {
