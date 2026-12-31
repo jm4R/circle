@@ -681,7 +681,7 @@ partial compatibility.
 | Dynamic content | `component`, `loader`, `stack_view` |
 | Scrolling | `flickable`, `scroll_area`, `scroll_bar`, `scroll_indicator` |
 | Buttons | `abstract_button`, `button`, `tool_button`, `check_box`, `radio_button`, `switch_control`, `button_group` |
-| Value controls | `slider`, `progress_bar`, `busy_indicator`, `spin_box`, `double_spin_box`, `combo_box` |
+| Value controls | `slider`, `dial`, `progress_bar`, `busy_indicator`, `spin_box`, `double_spin_box`, `combo_box` |
 | Containers | `container`, `pane`, `frame`, `group_box`, `tab_bar`, `tab_button`, `tool_bar`, `tool_separator`, `menu_bar`, `menu_bar_item`, `separator` |
 | Overlays | `popup`, `drawer`, `menu`, `menu_item`, `menu_separator`, `tool_tip`, `dialog`, `dialog_button_box` |
 | Effects | `multi_effect`, `shader_effect`, `shader_effect_source`, `rectangular_shadow`, `glow`, `rectangular_glow`, `inner_shadow`, `drop_shadow`, `opacity_mask`, `radial_gradient`, `conical_gradient` |
@@ -1307,6 +1307,7 @@ when it switches to the dark theme:
 ```cpp
 delete_button->adjust_theme([](circle::theme& theme) {
     theme.accent = 0xd03030;
+    theme.accent_hovered = 0xb02020; // also the border
     theme.control_font_weight = circle::font_weight::bold;
 });
 delete_button->highlighted = true;
@@ -1440,7 +1441,9 @@ step it (keys, buttons, wheel, increase()/decrease(), a committed edit).
 `pane` puts padding and the window background behind its content, `frame` draws a
 border instead, and `group_box` adds a title. A single child gives them their implicit
 size; with several children set the size yourself. `padding` follows the theme until
-you assign it. A pane keeps clicks from the items below it. `busy_indicator` turns
+you assign it. A pane keeps clicks from the items below it. `dial` is a round slider:
+drag its handle around, or set `input_mode` to change the value by a straight drag.
+`busy_indicator` turns
 while `running` is true and keeps its place otherwise.
 
 Give ComboBox its rows as a vector of strings in `model`, or connect a

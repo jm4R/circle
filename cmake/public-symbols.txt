@@ -33,6 +33,7 @@ type circle::detail::spin_box_control
 type circle::detail::text_control<circle::text_edit>
 type circle::detail::text_control<circle::text_input>
 type circle::detail::text_editor
+type circle::dial
 type circle::dialog
 type circle::dialog_button_box
 type circle::dialog_button_box_attached

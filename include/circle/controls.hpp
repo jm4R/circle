@@ -8,6 +8,7 @@
 #include <circle/controls/combo_box.hpp>
 #include <circle/controls/container.hpp>
 #include <circle/controls/control.hpp>
+#include <circle/controls/dial.hpp>
 #include <circle/controls/dialog.hpp>
 #include <circle/controls/dialog_button_box.hpp>
 #include <circle/controls/double_spin_box.hpp>

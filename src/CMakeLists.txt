@@ -20,6 +20,7 @@ add_library(circle-core-objects OBJECT
     opengl.cpp
     controls/check_box.cpp
     controls/control.cpp
+    controls/dial.cpp
     controls/dialog.cpp
     controls/dialog_button_box.cpp
     controls/double_spin_box.cpp
@@ -169,6 +170,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/controls/button.hpp
     ${circle_include_dir}/controls/check_box.hpp
     ${circle_include_dir}/controls/control.hpp
+    ${circle_include_dir}/controls/dial.hpp
     ${circle_include_dir}/controls/dialog.hpp
     ${circle_include_dir}/controls/dialog_button_box.hpp
     ${circle_include_dir}/controls/detail/spin_box_control.hpp

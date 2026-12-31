@@ -320,7 +320,8 @@ strings remain English until a library localization mechanism exists.
 | --- | --- | --- |
 | CheckBox | check_box (`check_state`, `tristate`) | `nextCheckState` is the protected virtual `advance_check_state()`, not an assignable function. |
 | RadioButton | radio_button (`auto_exclusive` by default) | Complete for sibling exclusivity and ButtonGroup membership. |
-| Switch | switch_control | No thumb dragging or full read-only position API. |
+| Switch | switch_control | The handle can be dragged and `position` is read-only as in Qt; there is no `visualPosition`. |
+| Dial | `dial` | All properties and signals of Qt, except that `moved` is emitted only when the position changes. |
 | Slider | slider | Supports live updates, all three snap modes, position and visual_position. |
 | ComboBox | combo_box | A string vector or `set_model(rows, &row::name)` in place of textRole; read other roles from your model with current_index, there is no currentValue. highlighted_index, highlighted(index), text_at(index) and find(text) exist. The list scrolls and opens above the control when there is no room below. Editing remains open. |
 | TextField / TextArea | text_field / text_area | No pressed/released/hold payload signals or replaceable backgrounds. |
