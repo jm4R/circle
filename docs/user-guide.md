@@ -977,8 +977,7 @@ delegate's lifetime.
 
 #### ListView
 
-ListView recycles its delegates in either orientation. It has no sections, headers or
-footers.
+ListView recycles its delegates in either orientation. It has no sections.
 
 A vertical view gives each delegate its own width and each row takes the height of its
 delegate, also when that changes later; a horizontal view swaps the axes. So a
@@ -987,6 +986,17 @@ column. Without one, every row is 0 high and the view creates them all. Rows tha
 were never shown count in `content_height` with the average of the others, so it
 changes a little while you scroll. Rows changing before the first visible one leave
 the visible rows where they are. `spacing` separates the rows.
+
+`set_header<T>()` and `set_footer<T>()` add an item before the first and after the last
+row that scrolls with them, for example a title or a "load more" button:
+
+```cpp
+auto title = view->set_header<circle::label>();
+title->text = "Tracks";
+```
+
+`position_view_at_beginning()` and `position_view_at_end()` show them, while
+`position_view_at_index()` counts rows only.
 
 Set `cell_size` above 0 to give every row that size without measuring it. That makes
 `content_height` exact from the start:

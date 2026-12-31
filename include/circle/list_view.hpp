@@ -65,6 +65,8 @@ public: /*properties*/
     // recycles delegates, so an off-screen current row has none.
     readonly_property<item_ptr, list_view_base> current_item;
     readonly_property<item_ptr, list_view_base> highlight_item;
+    readonly_property<item_ptr, list_view_base> header_item;
+    readonly_property<item_ptr, list_view_base> footer_item;
     property<bool> highlight_follows_current_item{true};
     // Milliseconds; -1 derives the duration from highlight_move_velocity.
     property<int> highlight_move_duration{-1};
@@ -97,6 +99,27 @@ public:
     }
     void clear_highlight();
 
+    // Creates an item before the first or after the last row, which scrolls
+    // with them. The view owns it and stretches it like a row.
+    template <typename T>
+    tracking_ptr<T> set_header()
+    {
+        auto created = make_ptr<T>();
+        auto result = tracking_ptr<T>{created};
+        install_edge(header_, header_item, std::move(created));
+        return result;
+    }
+    template <typename T>
+    tracking_ptr<T> set_footer()
+    {
+        auto created = make_ptr<T>();
+        auto result = tracking_ptr<T>{created};
+        install_edge(footer_, footer_item, std::move(created));
+        return result;
+    }
+    void clear_header() { install_edge(header_, header_item, {}); }
+    void clear_footer() { install_edge(footer_, footer_item, {}); }
+
 protected:
     list_view_base();
     void describe_accessibility(
@@ -127,6 +150,8 @@ protected:
     // First row reaching into the viewport.
     int first_visible_row() const;
     bool starts_in_view(int index) const;
+    // Measures the header and footer.
+    void update_edges();
     // Lays the delegate out now, so its size is known.
     static void polish_delegate(item& delegate);
     void measure_row(int index, unit size);
@@ -148,6 +173,16 @@ protected:
     virtual void reset_items() = 0;
 
 private:
+    // The header or footer.
+    struct edge_item
+    {
+        unit extent{};
+        std::vector<scoped_connection> connections;
+    };
+    void install_edge(edge_item& edge,
+                      readonly_property<item_ptr, list_view_base>& shown,
+                      ptr<item> created);
+
     void install_highlight(ptr<item> highlight);
     void place_highlight(bool animate);
     void move_current_index(int index);
@@ -163,6 +198,8 @@ private:
 
     std::unique_ptr<detail::row_extents> rows_;
     property<unit> content_extent_{0};
+    edge_item header_;
+    edge_item footer_;
     std::optional<position_mode_t> reset_edge_;
 
     ptr<number_animation> highlight_motion_;
@@ -366,6 +403,7 @@ protected:
             take_retained_item(child).reset();
         }
         cleanup_children();
+        update_edges();
         if (std::exchange(sizes_changed_, false))
         {
             update_visible();

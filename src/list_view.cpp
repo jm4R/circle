@@ -28,6 +28,7 @@ list_view_base::list_view_base()
                          o == list_view_base::horizontal ? extent : unit{0});
 
     auto on_change = [this] {
+        update_edges();
         update_visible();
         redraw();
     };
@@ -50,6 +51,8 @@ list_view_base::list_view_base()
 
     orientation.value_changed().connect([this] {
         reset_items();
+        update_edges();
+        update_content_extent();
         update_visible();
         redraw();
     });
@@ -212,12 +215,13 @@ bool list_view_base::measures_rows() const
 
 unit list_view_base::row_offset(int index) const
 {
-    return static_cast<unit>(rows_->offset(index));
+    return header_.extent + static_cast<unit>(rows_->offset(index));
 }
 
 int list_view_base::first_visible_row() const
 {
-    const unit scroll = is_vertical() ? *content_y : *content_x;
+    const unit scroll =
+        (is_vertical() ? *content_y : *content_x) - header_.extent;
     const int row = rows_->row_at(scroll);
     // Only the spacing after this row is left in view.
     return row >= 0 && row + 1 < rows_->count() && *spacing > 0 &&
@@ -338,7 +342,12 @@ unit list_view_base::move_content(unit delta)
 
 void list_view_base::update_content_extent()
 {
-    content_extent_ = static_cast<unit>(rows_->total());
+    const unit rows_end = header_.extent + static_cast<unit>(rows_->total());
+    content_extent_ = rows_end + footer_.extent;
+    if (auto* footer = footer_item->get())
+    {
+        (is_vertical() ? footer->y : footer->x) = rows_end;
+    }
 }
 
 bool list_view_base::correct_position()
@@ -359,12 +368,94 @@ bool list_view_base::correct_position()
 
 void list_view_base::position_view_at_beginning()
 {
-    position_view_at_index(0, beginning);
+    // Measuring rows on the way can move the position.
+    constexpr int maximum_passes = 10;
+    auto& position = is_vertical() ? content_y : content_x;
+    for (int pass = 0; pass < maximum_passes && *position != 0; ++pass)
+    {
+        position.set_current_value(0);
+    }
 }
 
 void list_view_base::position_view_at_end()
 {
-    position_view_at_index(*count - 1, end);
+    constexpr int maximum_passes = 10;
+    auto& position = is_vertical() ? content_y : content_x;
+    for (int pass = 0; pass < maximum_passes; ++pass)
+    {
+        const unit viewport = is_vertical() ? *height : *width;
+        const unit target = std::max(unit{0}, *content_extent_ - viewport);
+        if (target == *position)
+        {
+            return;
+        }
+        position.set_current_value(target);
+    }
+}
+
+void list_view_base::install_edge(
+    edge_item& edge, readonly_property<item_ptr, list_view_base>& shown,
+    ptr<item> created)
+{
+    edge.connections.clear();
+    if (auto previous = take_retained_item(*shown))
+    {
+        detach_child(*shown);
+        shown.set(item_ptr{});
+    }
+    if (created)
+    {
+        auto tracked = retain_item(std::move(created));
+        add(tracked);
+        shown.set(tracked);
+        for (auto* size : {&tracked->width, &tracked->height})
+        {
+            edge.connections.push_back(
+                size->value_changed().connect([this] { set_polish_needed(); }));
+        }
+    }
+    update_edges();
+}
+
+void list_view_base::update_edges()
+{
+    const auto measure = [this](edge_item& edge, const item_ptr& shown) {
+        const unit before = edge.extent;
+        edge.extent = 0;
+        if (shown)
+        {
+            (is_vertical() ? shown->x : shown->y) = 0;
+            (is_vertical() ? shown->width : shown->height) =
+                is_vertical() ? *width : *height;
+            polish_delegate(*shown);
+            edge.extent = is_vertical() ? *shown->height : *shown->width;
+        }
+        return edge.extent - before;
+    };
+    const unit scroll = is_vertical() ? *content_y : *content_x;
+    const unit header_change = measure(header_, *header_item);
+    const unit footer_change = measure(footer_, *footer_item);
+    if (auto* header = header_item->get())
+    {
+        (is_vertical() ? header->y : header->x) = 0;
+    }
+    if (header_change == 0 && footer_change == 0)
+    {
+        return;
+    }
+    // Like Qt, the rows keep their place when the header changes its size. At
+    // the very top the header stays in view instead, as it may only just have
+    // been laid out.
+    if (scroll > 0)
+    {
+        move_content(header_change);
+    }
+    else
+    {
+        update_content_extent();
+    }
+    update_visible();
+    redraw();
 }
 
 int list_view_base::index_at(unit x, unit y) const
@@ -376,9 +467,11 @@ int list_view_base::index_at(unit x, unit y) const
     {
         return -1;
     }
-    const int index = rows_->row_at(along);
-    return index >= 0 && along < row_offset(index) + rows_->size(index) ? index
-                                                                        : -1;
+    const int index = rows_->row_at(along - header_.extent);
+    return index >= 0 && along >= header_.extent &&
+                   along < row_offset(index) + rows_->size(index)
+               ? index
+               : -1;
 }
 
 void list_view_base::shift_current_index(int first, int count_changed,

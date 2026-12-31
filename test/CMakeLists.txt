@@ -69,6 +69,7 @@ add_executable(circle-test
     stretch_layout_test.cpp
     effects_test.cpp
     list_view_test.cpp
+    list_view_header_test.cpp
     list_view_sizes_test.cpp
     model_move_test.cpp
     loader_test.cpp
