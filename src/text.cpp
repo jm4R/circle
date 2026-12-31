@@ -62,14 +62,17 @@ text_item::text_item()
     minimum_pixel_size.value_changed().connect(on_text_change);
     minimum_point_size.value_changed().connect(on_text_change);
     maximum_line_count.value_changed().connect(on_text_change);
+    elide.value_changed().connect(on_text_change);
     width.value_changed().connect([this] {
-        if (wrap_mode != no_wrap || font_size_mode != fixed_size)
+        if (wrap_mode != no_wrap || font_size_mode != fixed_size ||
+            elide != elide_none)
         {
             recalculate_size();
         }
     });
     height.value_changed().connect([this] {
-        if (font_size_mode == vertical_fit || font_size_mode == fit)
+        if (font_size_mode == vertical_fit || font_size_mode == fit ||
+            elide == elide_right)
         {
             recalculate_size();
         }
@@ -90,7 +93,7 @@ void text_item::draw(gfx::context ctx)
 {
     auto* runtime =
         ctx.runtime_service ? ctx.runtime_service : owner_runtime(*this);
-    if (!runtime || !ctx.canvas || text_width_ == 0 || text_height_ == 0)
+    if (!runtime || !ctx.canvas || visible_line_count_ == 0)
     {
         return;
     }
@@ -120,14 +123,17 @@ void text_item::draw(gfx::context ctx)
     float y = baseline + vertical_offset;
     for (std::size_t index = 0; index < visible_line_count_; ++index)
     {
-        const float lw = layout_->line(index).width;
+        const bool elided = elided_line_ && index + 1 == visible_line_count_;
+        const auto& layout = elided ? *elided_line_ : *layout_;
+        const auto layout_line = elided ? 0 : index;
+        const float lw = layout.line(layout_line).width;
         const auto alignment = *effective_horizontal_alignment;
         const float x = alignment == align_right     ? *width - lw
                         : alignment == align_hcenter ? (*width - lw) / 2
                                                      : 0;
         const auto draw_line = [&](float dy, const SkPaint& line_paint) {
-            layout_->for_each_run(index, [&](const SkTextBlob& blob,
-                                             float run_x) {
+            layout.for_each_run(layout_line, [&](const SkTextBlob& blob,
+                                                 float run_x) {
                 ctx.canvas->drawTextBlob(&blob, x + run_x, y + dy, line_paint);
             });
         };
@@ -178,11 +184,13 @@ void text_item::recalculate_size()
     auto* runtime = owner_runtime(*this);
     if (!runtime)
     {
-        text_width_ = text_height_ = {};
+        text_height_ = {};
         implicit_width = implicit_height = {};
         layout_.reset();
         visible_line_count_ = 0;
+        elided_line_.reset();
         line_count.set(1);
+        truncated.set(false);
         return;
     }
     // implicit_width, assigned below, feeds back into width via BIND_EQ when
@@ -200,19 +208,40 @@ void text_item::recalculate_size()
     gfx::font_context f = runtime->fonts().get(font);
     if (!f.typeface)
     {
-        text_width_ = text_height_ = {};
+        text_height_ = {};
         implicit_width = implicit_height = {};
         layout_.reset();
+        elided_line_.reset();
         visible_line_count_ = 0;
         line_count.set(1);
+        truncated.set(false);
         recalculating_ = false;
         return;
     }
 
+    // A width or height that follows the implicit size changes only after the
+    // text was laid out for the previous one. The limit guards against a size
+    // that never settles.
+    constexpr int maximum_passes = 5;
+    for (int pass = 0; pass < maximum_passes && update_layout(f); ++pass)
+    {
+    }
+    // As in QML, empty text is still one line high.
+    line_count.set(text->empty() ? 1 : static_cast<int>(visible_line_count_));
+    truncated.set(text_left_out_);
+
+    recalculating_ = false;
+    redraw();
+}
+
+bool text_item::update_layout(gfx::font_context f)
+{
+    const float available_width = *width;
+    const float available_height = *height;
     // A zero or negative width lays the text out unwrapped
     // (QQuickTextPrivate::setupTextLayout wraps only at width > 0).
-    const float wrap_width = wrap_mode != no_wrap && *width > 0
-                                 ? static_cast<float>(*width)
+    const float wrap_width = wrap_mode != no_wrap && available_width > 0
+                                 ? available_width
                                  : std::numeric_limits<float>::infinity();
     SkFont skFont(sk_ref_sp(f.typeface), f.size);
     render_font_size_ = f.size;
@@ -235,8 +264,8 @@ void text_item::recalculate_size()
             const float h =
                 layout.line_count() * detail::line_height_of(metrics);
             return (font_size_mode == vertical_fit ||
-                    layout.content_width() <= *width) &&
-                   (font_size_mode == horizontal_fit || h <= *height);
+                    layout.content_width() <= available_width) &&
+                   (font_size_mode == horizontal_fit || h <= available_height);
         };
         float lower = f.size;
         if (!fits(f.size))
@@ -263,39 +292,109 @@ void text_item::recalculate_size()
     skFont.getMetrics(&metrics);
     const float line_height = detail::line_height_of(metrics);
 
-    layout_.reset();
-    unit natural_w{};
-    std::size_t visible_lines = 0;
-    if (!value->empty())
+    layout_ = std::make_unique<detail::text_layout>();
+    layout_->layout(display_text_, skFont, to_text_wrap(*wrap_mode), wrap_width,
+                    tab_stop_distance);
+    std::size_t lines = layout_->line_count();
+    if (*maximum_line_count > 0)
     {
-        layout_ = std::make_unique<detail::text_layout>();
-        layout_->layout(display_text_, skFont, to_text_wrap(*wrap_mode),
-                        wrap_width, tab_stop_distance);
-        visible_lines = layout_->line_count();
-        natural_w = static_cast<unit>(layout_->natural_width());
-        if (*maximum_line_count > 0 &&
-            visible_lines > static_cast<std::size_t>(*maximum_line_count))
+        lines = std::min(lines, static_cast<std::size_t>(*maximum_line_count));
+    }
+    // Without elision the implicit width comes from the unwrapped lines that
+    // remain visible, as in QQuickText without a wrapping width.
+    const bool elides_lines = elide == elide_right;
+    const auto natural_w =
+        static_cast<unit>(elides_lines || lines == layout_->line_count()
+                              ? layout_->natural_width()
+                              : layout_->natural_width_of_paragraphs(lines));
+
+    std::size_t visible = lines;
+    if (elide != elide_none && available_width <= 0)
+    {
+        visible = 0;
+    }
+    else if (elides_lines)
+    {
+        const float fitting =
+            std::max(1.0f, std::floor(available_height / line_height + 0.001f));
+        if (available_height <= 0)
         {
-            // The implicit width comes from the unwrapped lines that remain
-            // visible, as in QQuickText without a wrapping width.
-            visible_lines = static_cast<std::size_t>(*maximum_line_count);
-            natural_w = static_cast<unit>(
-                layout_->natural_width_of_paragraphs(visible_lines));
+            visible = 0;
+        }
+        else if (fitting < static_cast<float>(lines))
+        {
+            visible = static_cast<std::size_t>(fitting);
         }
     }
-    visible_line_count_ = visible_lines;
+    if (text->empty())
+    {
+        visible = 0;
+    }
+    visible_line_count_ = visible;
+    text_left_out_ = !text->empty() && visible < layout_->line_count();
+    elide_last_line(skFont, available_width);
 
-    text_width_ = natural_w;
-    // As in QML, empty text is still one line high.
-    const std::size_t visual_lines = std::max<std::size_t>(visible_lines, 1);
-    text_height_ = static_cast<unit>(visual_lines * line_height);
-
-    line_count.set(static_cast<int>(visual_lines));
+    text_height_ =
+        static_cast<unit>(std::max<std::size_t>(visible, 1) * line_height);
     implicit_width = natural_w;
-    implicit_height = text_height_;
+    implicit_height = static_cast<unit>(lines * line_height);
 
-    recalculating_ = false;
-    redraw();
+    const bool uses_width = wrap_mode != no_wrap ||
+                            font_size_mode != fixed_size || elide != elide_none;
+    const bool uses_height =
+        font_size_mode == vertical_fit || font_size_mode == fit || elides_lines;
+    return (uses_width && *width != available_width) ||
+           (uses_height && *height != available_height);
+}
+
+void text_item::elide_last_line(const SkFont& skFont, float available_width)
+{
+    elided_line_.reset();
+    if (elide == elide_none || visible_line_count_ == 0)
+    {
+        return;
+    }
+    const auto last = visible_line_count_ - 1;
+    const auto line = layout_->line(last);
+    auto end = line.end;
+    std::string source;
+    if (text_left_out_)
+    {
+        if (elide != elide_right)
+        {
+            return;
+        }
+        // Like QQuickText, a wrapped line is elided together with the next
+        // one, while a complete paragraph gets an ellipsis appended.
+        if (line.wrapped)
+        {
+            end = layout_->line(last + 1).end;
+        }
+        source = display_text_.substr(line.start, end - line.start);
+        if (!line.wrapped)
+        {
+            source += detail::ellipsis_for(skFont);
+        }
+    }
+    else
+    {
+        if (layout_->line_count() != 1 ||
+            !detail::exceeds_width(layout_->natural_width(), available_width))
+        {
+            return;
+        }
+        source = display_text_;
+        text_left_out_ = true;
+    }
+
+    const auto mode = elide == elide_left     ? detail::text_elide::left
+                      : elide == elide_middle ? detail::text_elide::middle
+                                              : detail::text_elide::right;
+    elided_line_ = std::make_unique<detail::text_layout>();
+    elided_line_->layout(detail::elide_text(source, skFont, available_width,
+                                            mode, tab_stop_distance)
+                             .text,
+                         skFont, detail::text_wrap::none, 0, tab_stop_distance);
 }
 
 void text_item::update_effective_alignment()

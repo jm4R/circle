@@ -176,8 +176,15 @@ void abstract_button::draw_icon_label(gfx::context ctx, rect area, color ink,
                                       bool align_left) const
 {
     const auto palette = resolved_theme();
-    const auto [show_icon, show_text, icon_extent, text_extent, spacing] =
+    auto [show_icon, show_text, icon_extent, text_extent, spacing] =
         icon_label_layout();
+    if (label_text_.find('\n') == std::string::npos)
+    {
+        const unit beside_text =
+            display == text_under_icon ? 0 : icon_extent.width + spacing;
+        text_extent.width =
+            std::clamp(area.width - beside_text, unit{0}, text_extent.width);
+    }
     const auto start_within = [&](unit extent) {
         return align_left ? area.x : area.x + (area.width - extent) / 2;
     };
@@ -218,9 +225,9 @@ void abstract_button::draw_icon_label(gfx::context ctx, rect area, color ink,
     {
         // Like the label of a left-aligned IconLabel, every line starts at
         // the left edge.
-        detail::draw_left_text(
+        detail::draw_elided_text(
             ctx, label_text_, ink, palette.control_font_size, text_bounds.x,
-            text_bounds.y, text_bounds.height,
+            text_bounds.y, text_bounds.width, text_bounds.height, 0,
             detail::text_underline{mnemonic_start_, mnemonic_end_});
     }
     else if (show_text)

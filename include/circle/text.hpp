@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 
+class SkFont;
+
 namespace circle {
 
 namespace detail {
@@ -60,6 +62,13 @@ public:
         vertical_fit,
         fit
     };
+    enum elide_mode_t
+    {
+        elide_left,
+        elide_right,
+        elide_middle,
+        elide_none
+    };
     enum style_t
     {
         normal,
@@ -86,10 +95,15 @@ public: /*properties*/
     // Lines beyond this count are not shown; zero or negative shows all.
     property<int> maximum_line_count{std::numeric_limits<int>::max()};
     property<circle::color> style_color{black};
+    // Shortens a single line that exceeds the width; elide_right also ends
+    // the last line that fits the height or maximum_line_count.
+    property<elide_mode_t> elide{elide_none};
 
     readonly_property<horizontal_alignment_t, text_item>
         effective_horizontal_alignment{align_left};
     readonly_property<int, text_item> line_count{1};
+    // Whether some of the text is elided or left out.
+    readonly_property<bool, text_item> truncated{false};
 
 public:
     explicit text_item();
@@ -103,17 +117,23 @@ protected:
 
 private:
     void recalculate_size();
+    // Lays the text out for the current size and publishes the implicit size;
+    // returns whether that changed the size it was laid out for.
+    bool update_layout(gfx::font_context font_context);
+    void elide_last_line(const SkFont& font, float available_width);
 
 private:
     void update_effective_alignment();
 
     bool right_to_left_{false};
     std::size_t visible_line_count_{};
-    unit text_width_{};
+    bool text_left_out_{false};
     unit text_height_{};
     float render_font_size_{};
     std::string display_text_;
     std::unique_ptr<detail::text_layout> layout_;
+    // Replaces the last visible line.
+    std::unique_ptr<detail::text_layout> elided_line_;
     bool recalculating_{false};
 };
 

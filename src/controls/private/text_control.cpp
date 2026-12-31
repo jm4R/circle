@@ -348,8 +348,7 @@ void text_control<Editor>::draw(gfx::context ctx)
 
     // Like the QML Basic style, the placeholder fills the padded area with
     // the control's horizontal alignment and stays visible while focused,
-    // except when centered. Text wider than the area keeps its start, as
-    // Qt's right elision does, and is clipped (Circle has no elision).
+    // except when centered. Text wider than the area is elided.
     if (this->text->empty() && this->preedit_text->empty() &&
         !placeholder_text->empty() &&
         !(this->active_focus &&
@@ -359,23 +358,19 @@ void text_control<Editor>::draw(gfx::context ctx)
         const float left = area.x + *this->left_padding;
         const float available =
             area.width - *this->left_padding - *this->right_padding;
-        const float spare =
-            available -
-            measure_text_width(*placeholder_text, *this->font.pixel_size);
         // Like QQuickPlaceholderText, the direction is the placeholder's own,
         // not the empty text's.
         const auto alignment =
             this->alignment_for(detail::is_right_to_left(*placeholder_text));
-        const float offset = spare <= 0                           ? 0
-                             : alignment == Editor::align_right   ? spare
-                             : alignment == Editor::align_hcenter ? spare / 2
-                                                                  : 0;
+        const float position = alignment == Editor::align_right     ? 1.0f
+                               : alignment == Editor::align_hcenter ? 0.5f
+                                                                    : 0.0f;
         ctx.canvas->save();
         ctx.canvas->clipRect(
             SkRect::MakeXYWH(left, area.y, available, area.height));
-        draw_left_text(ctx, *placeholder_text, *placeholder_text_color,
-                       *this->font.pixel_size, left + offset, first.y,
-                       first.height);
+        draw_elided_text(ctx, *placeholder_text, *placeholder_text_color,
+                         *this->font.pixel_size, left, first.y, available,
+                         first.height, position);
         ctx.canvas->restore();
     }
     // Like QML TextField and TextArea, the text and cursor are clipped to

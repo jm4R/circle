@@ -182,7 +182,9 @@ TEST_CASE("text field aligns its placeholder like the QML Basic style")
     CHECK(center_first > 40);
     CHECK(std::abs((center_first + center_last) / 2 - 100) <= 6);
     const auto [narrow_first, narrow_last] = ink(120);
-    CHECK(narrow_first <= int(*narrow->left_padding) + 3);
+    // Elided to the padded area, and still aligned right.
+    CHECK(narrow_first >= int(*narrow->left_padding));
+    CHECK(narrow_last > int(60 - *narrow->right_padding) - 5);
     CHECK(narrow_last <= int(60 - *narrow->right_padding) + 1);
 
     centered->force_active_focus();

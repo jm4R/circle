@@ -11,6 +11,7 @@ dialog::dialog()
     focus = true;
     set_always_fits(true);
     default_header->text = BIND_EQ(title);
+    default_header->elide = text::elide_right;
     default_footer->standard_buttons = BIND_EQ(standard_buttons);
     header.value_changed() += [this] {
         replace_part(previous_header_, *header);

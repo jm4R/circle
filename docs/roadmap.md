@@ -102,6 +102,9 @@ See [external integration](external-framework-integration.md) for the full contr
 - `reset_horizontal_alignment()` of Text and the text editors is gone, and an
   assigned `align_left` no longer keeps right-to-left text at the left. Set
   `align_by_text_direction = false` for that.
+- Single-line labels of controls, GroupBox and Dialog titles and placeholders end
+  with an ellipsis when too long instead of running past the control. `text`
+  itself only does so with `elide` set.
 - `item::enabled` reads false below a disabled ancestor. Keep the value elsewhere
   if you need the one assigned to the item. Dimming both a group and its child by
   `enabled` now applies twice. Custom controls use `enabled` instead of

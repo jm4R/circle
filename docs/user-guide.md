@@ -659,7 +659,7 @@ natural size and reports a resource diagnostic once per load attempt.
 
 `text::text` is the content property; `value` refers to that same property.
 Display text supports alignment, wrapping, font fitting/minimum sizes, style
-colors and capitalization; elide is not implemented yet. Fit keeps an already-fitting requested font size.
+colors, capitalization and elision. Fit keeps an already-fitting requested font size.
 Each line of `text`, `text_input`, `text_edit` and of control labels (buttons,
 check boxes...) is the font's ascent plus descent rounded up to whole pixels,
 without leading, so `implicit_height` is a whole number of pixels per line (an
@@ -671,8 +671,38 @@ in a `text` advances to the next multiple of 80 pixels (Qt's default tab stop).
 line) hides the lines after it and limits `line_count` and `implicit_height`;
 `implicit_width` is then the widest of the first `maximum_line_count` unwrapped
 lines. Qt computes that width from the wrapped layout when wrapping truncates
-the text, so for wrapped, truncated text the two can differ. There is no
-`truncated` property and no elide yet.
+the text, so for wrapped, truncated text the two can differ.
+
+`elide` replaces text that does not fit by an ellipsis:
+
+| `elide` | Result |
+|---|---|
+| `elide_none` (default) | text runs past its width |
+| `elide_right` | `The quick …` |
+| `elide_middle` | `The … dog` |
+| `elide_left` | `…e lazy dog` |
+
+```cpp
+label->width = 120;
+label->elide = text::elide_right;
+```
+
+It needs a width smaller than `implicit_width`; a `text` that keeps its implicit
+width never elides. "Right" is the end and "left" the start of the text, also
+for right-to-left text. The read-only `truncated` tells whether anything was
+elided or left out, for example to show a tool tip.
+
+As in Qt, the middle and left modes only apply to text of one line. With
+`elide_right`, wrapped text or text with line breaks shows the lines that fit
+the `height` and `maximum_line_count`, at least one, and ends the last of them
+with an ellipsis. Without either limit, text with line breaks is not elided and
+its long lines run past the width. Elision changes neither `implicit_width` nor
+`implicit_height`, except that `maximum_line_count` still limits the height.
+
+Labels of buttons, check boxes, radio buttons, switches, tabs and menu items,
+GroupBox and Dialog titles, ComboBox rows and TextField/TextArea placeholders
+end with an ellipsis when they are too long for one line. The current text of a
+ComboBox is clipped instead, as in Qt's Basic style.
 
 On native platforms Text, TextInput and TextEdit shape text with HarfBuzz:
 kerning, ligatures and complex scripts such as Arabic or Devanagari render

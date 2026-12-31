@@ -36,9 +36,15 @@ void draw_centered_text(gfx::context ctx, const std::string& text, color ink,
 void draw_left_text(gfx::context ctx, const std::string& text, color ink,
                     int pixel_size, float x, float y, float height,
                     text_underline underline = {});
-// Like a control's Qt Quick Text without an explicit alignment: a
-// right-to-left label ends each line at `right`, any other starts at x. Without
-// elision, a line wider than the space starts at x either way.
+// Aligns each line within the width, 0 left to 1 right. Like the labels of Qt's
+// Basic style, a single line that is too wide ends with an ellipsis, while
+// several lines keep their start and overflow.
+void draw_elided_text(gfx::context ctx, const std::string& text, color ink,
+                      int pixel_size, float x, float y, float width,
+                      float height, float alignment,
+                      text_underline underline = {});
+// Elided text of a control without an explicit alignment: a right-to-left
+// label ends each line at `right`, any other starts at x.
 void draw_label_text(gfx::context ctx, const std::string& text, color ink,
                      int pixel_size, float x, float right, float y,
                      float height, text_underline underline = {});

@@ -14,6 +14,14 @@ namespace {
 // Keeps the Basic style's 24-pixel icon within the theme's item height.
 constexpr unit content_vertical_padding = 4;
 
+unit shortcut_extent(const std::string& shortcut, const theme& palette)
+{
+    return shortcut.empty() ? unit{0}
+                            : palette.horizontal_padding * 2 +
+                                  detail::measure_text_width(
+                                      shortcut, palette.control_font_size);
+}
+
 } // namespace
 
 class menu_item::sub_menu_arrow : public item
@@ -106,11 +114,7 @@ void menu_item::update_implicit_size()
     const auto content = icon_label_implicit_size();
     // Matches draw(): check indicator, label, a gap and the shortcut.
     const unit indicator_width = palette.horizontal_padding + 12;
-    const unit shortcut_width =
-        shortcut->empty() ? unit{0}
-                          : palette.horizontal_padding * 2 +
-                                detail::measure_text_width(
-                                    *shortcut, palette.control_font_size);
+    const unit shortcut_width = shortcut_extent(*shortcut, palette);
     const unit arrow_width =
         sub_menu.get() && *arrow ? *(*arrow)->width + palette.item_spacing : 0;
     implicit_width =
@@ -171,7 +175,8 @@ void menu_item::draw(gfx::context ctx)
         ctx,
         {content_left, 0,
          std::max(unit{0}, *width - content_left - palette.horizontal_padding -
-                               arrow_width),
+                               arrow_width -
+                               shortcut_extent(*shortcut, palette)),
          *height},
         ink, true);
     if (!shortcut->empty())

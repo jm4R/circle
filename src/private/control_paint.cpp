@@ -59,8 +59,7 @@ std::vector<std::pair<std::size_t, std::size_t>>
 
 void draw_text(gfx::context ctx, const std::string& value, color ink,
                int pixel_size, float x, float y, float width, float height,
-               float alignment, text_underline underline,
-               bool keep_start = false)
+               float alignment, text_underline underline, bool elide = false)
 {
     if (!ctx.canvas || !ctx.runtime_service || value.empty())
     {
@@ -91,12 +90,20 @@ void draw_text(gfx::context ctx, const std::string& value, color ink,
     for (std::size_t index = 0; index < lines.size(); ++index)
     {
         const auto [begin, end] = lines[index];
-        const std::string line = value.substr(begin, end - begin);
-        const auto label = shape_label(line, font);
+        std::string line = value.substr(begin, end - begin);
+        auto label = shape_label(line, font);
+        std::size_t kept = line.size();
+        if (elide && lines.size() == 1 && exceeds_width(label->width, width))
+        {
+            auto elided = elide_text(line, font, width, text_elide::right);
+            line = std::move(elided.text);
+            kept = elided.prefix;
+            label = shape_label(line, font);
+        }
         const auto& shaped = *label;
         const float spare = width - shaped.width;
         const float left =
-            x + (keep_start ? std::max(0.0f, spare) : spare) * alignment;
+            x + (elide ? std::max(0.0f, spare) : spare) * alignment;
         const float baseline =
             layout.baseline + line_height * static_cast<float>(index);
         if (shaped.blob)
@@ -104,7 +111,7 @@ void draw_text(gfx::context ctx, const std::string& value, color ink,
             ctx.canvas->drawTextBlob(shaped.blob, left, baseline, paint);
         }
         if (underline.start < underline.end && underline.start >= begin &&
-            underline.end <= end && !shaped.carets.empty())
+            underline.end <= begin + kept && !shaped.carets.empty())
         {
             const auto last = shaped.carets.size() - 1;
             const float start_caret = shaped.carets[std::min(
@@ -169,11 +176,20 @@ void stroke_rounded_rect(gfx::context ctx, float x, float y, float width,
     ctx.canvas->drawRRect(rr, paint);
 }
 
+void draw_elided_text(gfx::context ctx, const std::string& text, color ink,
+                      int pixel_size, float x, float y, float width,
+                      float height, float alignment, text_underline underline)
+{
+    draw_text(ctx, text, ink, pixel_size, x, y, width, height, alignment,
+              underline, true);
+}
+
 void draw_centered_text(gfx::context ctx, const std::string& text, color ink,
                         int pixel_size, float x, float y, float width,
                         float height, text_underline underline)
 {
-    draw_text(ctx, text, ink, pixel_size, x, y, width, height, 0.5f, underline);
+    draw_elided_text(ctx, text, ink, pixel_size, x, y, width, height, 0.5f,
+                     underline);
 }
 
 void draw_left_text(gfx::context ctx, const std::string& text, color ink,
@@ -187,13 +203,8 @@ void draw_label_text(gfx::context ctx, const std::string& text, color ink,
                      int pixel_size, float x, float right, float y,
                      float height, text_underline underline)
 {
-    if (is_right_to_left(text))
-    {
-        draw_text(ctx, text, ink, pixel_size, x, y, right - x, height, 1.0f,
-                  underline, true);
-        return;
-    }
-    draw_text(ctx, text, ink, pixel_size, x, y, 0, height, 0.0f, underline);
+    draw_elided_text(ctx, text, ink, pixel_size, x, y, right - x, height,
+                     is_right_to_left(text) ? 1.0f : 0.0f, underline);
 }
 
 void draw_right_text(gfx::context ctx, const std::string& text, color ink,

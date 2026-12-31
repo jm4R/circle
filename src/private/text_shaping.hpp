@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -59,6 +60,33 @@ std::shared_ptr<const shaped_line> shape_label(std::string_view text,
 // its first code point and the rest of the cluster gets zero.
 std::vector<float> code_point_advances(std::string_view text,
                                        const SkFont& font);
+
+enum class text_elide
+{
+    left,
+    right,
+    middle,
+};
+
+// The ellipsis character, or three dots when the font cannot show it.
+std::string ellipsis_for(const SkFont& font);
+
+struct elided_text
+{
+    std::string text;
+    // Bytes of the original kept before the ellipsis.
+    std::size_t prefix{};
+};
+
+// Replaces the part of a single line that exceeds width by an ellipsis, like
+// QTextEngine::elidedText: text that fits is kept, and without room for the
+// ellipsis itself the result is empty. Tabs work as in text_layout.
+elided_text elide_text(std::string_view text, const SkFont& font, float width,
+                       text_elide mode, float tab_stop_distance = 0);
+
+// Whether content is wider than the space, ignoring rounding errors of a
+// width derived from the same measurement.
+bool exceeds_width(float content, float width);
 
 // Glyphs of a whole paragraph in logical run order, for cutting lines out of
 // one shaping pass. Only paragraphs without right-to-left text qualify: their

@@ -108,6 +108,7 @@ add_executable(circle-test
     text_input_test.cpp
     text_layout_test.cpp
     text_conformance_test.cpp
+    text_elide_test.cpp
     text_shaping_test.cpp
     validator_test.cpp
     main_test.cpp

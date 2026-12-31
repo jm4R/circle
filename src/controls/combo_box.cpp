@@ -583,9 +583,11 @@ void combo_box::draw_popup_rows(gfx::context ctx)
                                                     palette.horizontal_padding),
                                  y + row_height));
         }
-        detail::draw_left_text(ctx, (*model)[static_cast<std::size_t>(i)],
-                               palette.foreground, palette.control_font_size,
-                               palette.horizontal_padding, y, row_height);
+        detail::draw_elided_text(
+            ctx, (*model)[static_cast<std::size_t>(i)], palette.foreground,
+            palette.control_font_size, palette.horizontal_padding, y,
+            *popup_target_->width - palette.horizontal_padding * 2, row_height,
+            0);
         if (ctx.canvas)
         {
             ctx.canvas->restore();
