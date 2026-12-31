@@ -18,7 +18,7 @@ constexpr unit right_padding = 16;
 
 menu_bar_item::menu_bar_item()
 {
-    cursor = "default";
+    cursor_shape = circle::cursor_shape::arrow_cursor;
     focus_policy = circle::focus_policy::no_focus;
     icon.width = 24;
     icon.height = 24;

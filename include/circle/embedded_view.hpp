@@ -34,7 +34,7 @@ struct embedded_view_options
 
 struct embedded_platform_services
 {
-    std::function<void(std::string_view)> set_cursor;
+    std::function<void(cursor_shape)> set_cursor;
     std::function<void(bool)> set_text_input_active;
     std::function<void(rect)> set_input_method_area;
     std::function<std::string()> read_clipboard;

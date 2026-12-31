@@ -197,7 +197,10 @@ public:
                circle::unit width, circle::unit height)
         : scene{runtime, width, height}, host_{host} {}
 
-    void set_cursor(const char* name) override { host_.set_cursor(name); }
+    void set_cursor(circle::cursor_shape shape) override
+    {
+        host_.set_cursor(shape);
+    }
     void start_text_input(circle::input_method_hints) override
     {
         host_.start_text_input();

@@ -6,7 +6,7 @@ namespace circle {
 
 control::control()
 {
-    cursor = "pointer";
+    cursor_shape = circle::cursor_shape::pointing_hand_cursor;
     redraw_on(hovered, pressed, active_focus, visual_focus);
     auto update_visual_focus = [this] {
         const auto reason = *focus_reason_;

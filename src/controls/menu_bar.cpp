@@ -29,7 +29,7 @@ struct menu_owners : attached_object
 
 menu_bar::menu_bar()
 {
-    cursor = "default";
+    cursor_shape = circle::cursor_shape::arrow_cursor;
     spacing.value_changed().connect([this] { update_implicit_size(); });
     update_implicit_size();
 }

@@ -25,7 +25,7 @@ private:
 
 stack_view::stack_view()
 {
-    cursor = "default";
+    cursor_shape = circle::cursor_shape::arrow_cursor;
     update_implicit_size();
     busy.value_changed() += [this](bool transitioning) {
         set_blocks_child_pointer_input(transitioning);

@@ -483,46 +483,69 @@ void window::set_text_input_area(rect area)
 #endif
 }
 
-void window::set_cursor(const char* cursor_name)
+namespace {
+
+// SDL has no shape for some Qt cursors, which get the closest one.
+SDL_SystemCursor system_cursor(cursor_shape shape)
 {
-    static std::unordered_map<std::string, SDL_SystemCursor> cursor_map = {
-        {"default", SDL_SYSTEM_CURSOR_DEFAULT},
-        {"pointer", SDL_SYSTEM_CURSOR_POINTER},
-        {"crosshair", SDL_SYSTEM_CURSOR_CROSSHAIR},
-        {"wait", SDL_SYSTEM_CURSOR_WAIT},
-        {"text", SDL_SYSTEM_CURSOR_TEXT},
-        {"size_horizontal", SDL_SYSTEM_CURSOR_EW_RESIZE},
-        {"size_vertical", SDL_SYSTEM_CURSOR_NS_RESIZE},
-        {"size_all", SDL_SYSTEM_CURSOR_MOVE},
-        {"hand", SDL_SYSTEM_CURSOR_POINTER},
-    };
-
-    static std::unordered_map<SDL_SystemCursor, SDL_Cursor*> cursor_cache;
-
-    auto it = cursor_map.find(cursor_name);
-    if (it == cursor_map.end())
+    switch (shape)
     {
+    case cursor_shape::cross_cursor:
+        return SDL_SYSTEM_CURSOR_CROSSHAIR;
+    case cursor_shape::wait_cursor:
+        return SDL_SYSTEM_CURSOR_WAIT;
+    case cursor_shape::busy_cursor:
+        return SDL_SYSTEM_CURSOR_PROGRESS;
+    case cursor_shape::i_beam_cursor:
+        return SDL_SYSTEM_CURSOR_TEXT;
+    case cursor_shape::size_ver_cursor:
+    case cursor_shape::split_v_cursor:
+        return SDL_SYSTEM_CURSOR_NS_RESIZE;
+    case cursor_shape::size_hor_cursor:
+    case cursor_shape::split_h_cursor:
+        return SDL_SYSTEM_CURSOR_EW_RESIZE;
+    case cursor_shape::size_b_diag_cursor:
+        return SDL_SYSTEM_CURSOR_NESW_RESIZE;
+    case cursor_shape::size_f_diag_cursor:
+        return SDL_SYSTEM_CURSOR_NWSE_RESIZE;
+    case cursor_shape::size_all_cursor:
+        return SDL_SYSTEM_CURSOR_MOVE;
+    case cursor_shape::forbidden_cursor:
+        return SDL_SYSTEM_CURSOR_NOT_ALLOWED;
+    case cursor_shape::pointing_hand_cursor:
+    case cursor_shape::open_hand_cursor:
+    case cursor_shape::closed_hand_cursor:
+        return SDL_SYSTEM_CURSOR_POINTER;
+    case cursor_shape::arrow_cursor:
+    case cursor_shape::up_arrow_cursor:
+    case cursor_shape::whats_this_cursor:
+    case cursor_shape::blank_cursor:
+        break;
+    }
+    return SDL_SYSTEM_CURSOR_DEFAULT;
+}
+
+} // namespace
+
+void window::set_cursor(cursor_shape shape)
+{
+    if (shape == cursor_shape::blank_cursor)
+    {
+        SDL_HideCursor();
         return;
     }
-
-    SDL_SystemCursor sys_cursor = it->second;
-    SDL_Cursor* cursor = nullptr;
-
-    auto cache_it = cursor_cache.find(sys_cursor);
-    if (cache_it != cursor_cache.end())
+    static std::unordered_map<SDL_SystemCursor, SDL_Cursor*> cache;
+    const auto system = system_cursor(shape);
+    auto& cursor = cache[system];
+    if (!cursor)
     {
-        cursor = cache_it->second;
+        cursor = SDL_CreateSystemCursor(system);
     }
-    else
-    {
-        cursor = SDL_CreateSystemCursor(sys_cursor);
-        cursor_cache[sys_cursor] = cursor;
-    }
-
     if (cursor)
     {
         SDL_SetCursor(cursor);
     }
+    SDL_ShowCursor();
 }
 
 std::string window::clipboard_text() const

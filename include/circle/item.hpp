@@ -3,6 +3,7 @@
 #include <circle/export.hpp>
 
 #include <circle/anchors.hpp>
+#include <circle/cursor.hpp>
 #include <circle/detail/axis_bounds.hpp>
 #include <circle/diagnostics.hpp>
 #include <circle/item_layer.hpp>
@@ -149,7 +150,9 @@ public: /*properties*/
     property<bool> focus;
     readonly_property<bool, item> active_focus{false};
     property<bool> active_focus_on_tab{false};
-    property<std::string> cursor{"default"};
+    // Shown while the pointer is over the item.
+    property<circle::cursor_shape> cursor_shape{
+        circle::cursor_shape::arrow_cursor};
     readonly_property<rect, item> children_rect;
     readonly_property<unit, item> children_width{0};
     readonly_property<unit, item> children_height{0};

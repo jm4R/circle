@@ -367,6 +367,13 @@ clipped or scrolled-away position and a hidden window do not change `visible`.
 Hiding an item takes the active focus from it and its children; showing it again
 returns the focus unless another item took it.
 
+`cursor_shape` selects the mouse cursor over an item. In a type derived from `item`
+write the namespace, because the property hides the type:
+
+```cpp
+link->cursor_shape = circle::cursor_shape::pointing_hand_cursor;
+```
+
 `map_to_scene()` and `map_to_local()` account for ancestor transforms and
 scroll offsets. `map_to_window()` is an alias for scene mapping.
 

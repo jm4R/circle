@@ -195,7 +195,7 @@ protected:
     void limit_height(unit value) { height_limit_ = value; }
     // The assigned x and y, before margins and centering.
     point requested_position() const { return requested_position_; }
-    void set_cursor(std::string value);
+    void set_cursor(cursor_shape value);
     // Owns a part until the popup's handles have expired.
     template <typename T>
     tracking_ptr<T> retain_part(ptr<T> part)

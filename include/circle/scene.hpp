@@ -168,7 +168,7 @@ public:
     virtual void set_text_input_area(rect /*area*/) {}
     // Called with every changed input_method_query() result.
     virtual void set_input_method_state(const input_method_state& /*state*/) {}
-    virtual void set_cursor(const char* /*cursor_name*/) {}
+    virtual void set_cursor(cursor_shape /*shape*/) {}
     virtual std::string clipboard_text() const { return {}; }
     virtual void set_clipboard_text(const std::string& /*text*/) {}
     virtual void

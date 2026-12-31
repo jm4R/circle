@@ -117,6 +117,9 @@ See [external integration](external-framework-integration.md) for the full contr
   `black` is 900, `bold_` became `font_weight::bold`. `book` and `fat` are gone.
 - `vector_model` rows can no longer be changed through `operator[]`, which did not tell
   the views. Use `set(index, value)` or `update(index, change)`.
+- `item::cursor` strings are replaced by `cursor_shape` with the values of
+  `Qt::CursorShape`, for example `cursor_shape::pointing_hand_cursor`. Hosts get the
+  shape in `scene::set_cursor()` and `embedded_platform_services::set_cursor`.
 - `menu::item_at()` returns any row as an `item_ptr`. Use `menu_item_at()` where you
   need the `menu_item`.
 - Children added to `scroll_area`, `group_box`, `tool_bar`, a `container` such as

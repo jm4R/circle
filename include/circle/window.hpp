@@ -91,7 +91,7 @@ public:
     void start_text_input(input_method_hints hints) override;
     void stop_text_input() override;
     void set_text_input_area(rect area) override;
-    void set_cursor(const char* cursor_name) override;
+    void set_cursor(cursor_shape shape) override;
     std::string clipboard_text() const override;
     void set_clipboard_text(const std::string& text) override;
     void request_clipboard_text(

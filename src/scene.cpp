@@ -736,7 +736,8 @@ bool scene::update_hover(bool deliver_motion)
     }
     auto* cursor_target =
         root_->find_mouse_target(pointer.position.x, pointer.position.y);
-    set_cursor(cursor_target ? cursor_target->cursor.get().c_str() : "default");
+    set_cursor(cursor_target ? *cursor_target->cursor_shape
+                             : cursor_shape::arrow_cursor);
     return accepted;
 }
 
@@ -1187,7 +1188,7 @@ void scene::detach_subtree(item& subtree, const item_ptr* destroying)
     }
     if (!departed.empty())
     {
-        set_cursor("default");
+        set_cursor(cursor_shape::arrow_cursor);
     }
 }
 

@@ -90,11 +90,12 @@ public:
         dpr = static_cast<float>(pixel_width) / width;
     }
 
-    void set_cursor(std::string_view name)
+    void set_cursor(circle::cursor_shape shape)
     {
         auto type = SDL_SYSTEM_CURSOR_DEFAULT;
-        if (name == "text") type = SDL_SYSTEM_CURSOR_TEXT;
-        else if (name == "pointer" || name == "hand")
+        if (shape == circle::cursor_shape::i_beam_cursor)
+            type = SDL_SYSTEM_CURSOR_TEXT;
+        else if (shape == circle::cursor_shape::pointing_hand_cursor)
             type = SDL_SYSTEM_CURSOR_POINTER;
         if (cursor_) SDL_DestroyCursor(cursor_);
         cursor_ = SDL_CreateSystemCursor(type);
@@ -115,7 +116,7 @@ public:
     explicit circle_plugin_view(sdl_host& host) : host_{host}
     {
         view_.set_platform_services({
-            [&](std::string_view value) { host_.set_cursor(value); },
+            [&](circle::cursor_shape value) { host_.set_cursor(value); },
             [&](bool active) {
                 if (active) SDL_StartTextInput(host_.window());
                 else SDL_StopTextInput(host_.window());

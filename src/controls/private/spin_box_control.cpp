@@ -100,7 +100,7 @@ spin_box_control::spin_box_control()
 {
     set_focus_scope(true);
     focus_policy = circle::focus_policy::strong_focus;
-    cursor = "default";
+    cursor_shape = circle::cursor_shape::arrow_cursor;
     editor_ = add_internal<spin_editor>();
     increase_button_ = add_internal<spin_button>(spin_button::plus);
     decrease_button_ = add_internal<spin_button>(spin_button::minus);

@@ -17,7 +17,7 @@ scroll_area::scroll_area()
     // never negative.
     flickable_->width = BIND((width, value), std::max(unit{0}, value));
     flickable_->height = BIND((height, value), std::max(unit{0}, value));
-    flickable_->cursor = "pointer";
+    flickable_->cursor_shape = circle::cursor_shape::pointing_hand_cursor;
 
     // vertical scroll bar
     v_bar_->orientation = scroll_bar::vertical;

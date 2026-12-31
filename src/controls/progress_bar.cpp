@@ -14,7 +14,7 @@ namespace circle {
 
 progress_bar::progress_bar()
 {
-    cursor = "default";
+    cursor_shape = circle::cursor_shape::arrow_cursor;
     auto range_changed = [this] {
         clamp_value();
         update_position();

@@ -77,7 +77,7 @@ bool produces_text(const key_event& ev)
 
 text_editor::text_editor()
 {
-    cursor = "text";
+    cursor_shape = circle::cursor_shape::i_beam_cursor;
 
     input_method_hints.value_changed() += [this] { restart_text_input(); };
     padding.value_changed() += [this](unit value) {

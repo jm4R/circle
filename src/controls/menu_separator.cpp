@@ -17,7 +17,7 @@ constexpr unit padding_along = 2;
 
 menu_separator::menu_separator()
 {
-    cursor = "default";
+    cursor_shape = circle::cursor_shape::arrow_cursor;
     update_implicit_size();
 }
 

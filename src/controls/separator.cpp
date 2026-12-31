@@ -9,7 +9,7 @@ namespace circle {
 
 separator::separator()
 {
-    cursor = "default";
+    cursor_shape = circle::cursor_shape::arrow_cursor;
     orientation.value_changed().connect([this] { update_implicit_size(); });
     thickness.value_changed().connect([this] {
         update_implicit_size();

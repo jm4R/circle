@@ -219,12 +219,12 @@ TEST_CASE("Embedded services bridge cursor clipboard and IME",
     embedded_view view;
     view.set_size(120, 40);
     embedded_view_test_access::use_raster(view, 120, 40);
-    std::string cursor;
+    cursor_shape cursor{};
     std::string clipboard;
     bool text_input_active{};
     int area_updates{};
     view.set_platform_services({
-        [&](std::string_view value) { cursor = value; },
+        [&](cursor_shape value) { cursor = value; },
         [&](bool value) { text_input_active = value; },
         [&](rect) { ++area_updates; },
         [&] { return clipboard; },
@@ -233,7 +233,6 @@ TEST_CASE("Embedded services bridge cursor clipboard and IME",
     auto editor = view.make_content<text_edit>();
     editor->width = 120;
     editor->height = 40;
-    editor->cursor = "text";
     editor->text = "copy me";
     editor->focus = true;
     editor->select_all();
@@ -243,7 +242,7 @@ TEST_CASE("Embedded services bridge cursor clipboard and IME",
     move.type = pointer_event_type::move;
     move.position = {5, 5};
     view.handle_event(move);
-    REQUIRE(cursor == "text");
+    REQUIRE(cursor == cursor_shape::i_beam_cursor);
     REQUIRE(view.render() == render_result::rendered);
     REQUIRE(area_updates == 1);
 

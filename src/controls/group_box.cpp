@@ -9,7 +9,7 @@ namespace circle {
 
 group_box::group_box() : content_item_{add_internal<item>()}
 {
-    cursor = "default";
+    cursor_shape = circle::cursor_shape::arrow_cursor;
     title.value_changed().connect([this] {
         update_implicit_size();
         relayout();

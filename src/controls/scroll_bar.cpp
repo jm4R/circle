@@ -15,7 +15,7 @@ namespace circle {
 
 scroll_bar::scroll_bar()
 {
-    cursor = "pointer";
+    cursor_shape = circle::cursor_shape::pointing_hand_cursor;
     update_implicit_size();
 
     redraw_on(orientation, policy, position, size, minimum_size, active,

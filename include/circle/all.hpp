@@ -16,6 +16,7 @@
 #include <circle/component.hpp>
 #include <circle/conical_gradient.hpp>
 #include <circle/controls.hpp>
+#include <circle/cursor.hpp>
 #include <circle/declarative.hpp>
 #include <circle/diagnostics.hpp>
 #include <circle/drag.hpp>

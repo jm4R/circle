@@ -8,7 +8,7 @@ namespace circle {
 
 container::container()
 {
-    cursor = "default";
+    cursor_shape = circle::cursor_shape::arrow_cursor;
     current_index.value_changed() += [this](int value) {
         repair_current_index(value);
         publish_state();

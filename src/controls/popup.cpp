@@ -1042,9 +1042,9 @@ void popup::redraw()
     static_cast<item&>(*panel_).redraw();
 }
 
-void popup::set_cursor(std::string value)
+void popup::set_cursor(cursor_shape value)
 {
-    panel_->cursor = std::move(value);
+    panel_->cursor_shape = value;
 }
 
 circle::theme popup::resolved_theme() const

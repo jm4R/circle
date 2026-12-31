@@ -147,7 +147,7 @@ void scroll_indicator_attached::moved(bool horizontal)
 
 scroll_indicator::scroll_indicator()
 {
-    cursor = "default";
+    cursor_shape = circle::cursor_shape::arrow_cursor;
 
     orientation.value_changed() += [this] {
         update_metrics();

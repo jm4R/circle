@@ -253,6 +253,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/tap_handler.hpp
     ${circle_include_dir}/radial_gradient.hpp
     ${circle_include_dir}/conical_gradient.hpp
+    ${circle_include_dir}/cursor.hpp
     ${circle_include_dir}/rectangular_glow.hpp
     ${circle_include_dir}/rectangular_shadow.hpp
     ${circle_include_dir}/rectangle.hpp

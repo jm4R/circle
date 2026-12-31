@@ -18,7 +18,7 @@ constexpr unit padding_along = 2;
 
 tool_separator::tool_separator()
 {
-    cursor = "default";
+    cursor_shape = circle::cursor_shape::arrow_cursor;
     orientation.value_changed().connect([this] {
         update_implicit_size();
         redraw();

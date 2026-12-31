@@ -52,11 +52,11 @@ public:
             services_.set_input_method_state(state);
         }
     }
-    void set_cursor(const char* name) override
+    void set_cursor(cursor_shape shape) override
     {
         if (services_.set_cursor)
         {
-            services_.set_cursor(name);
+            services_.set_cursor(shape);
         }
     }
     std::string clipboard_text() const override
