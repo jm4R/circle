@@ -323,7 +323,7 @@ strings remain English until a library localization mechanism exists.
 | Switch | switch_control | The handle can be dragged and `position` is read-only as in Qt; there is no `visualPosition`. |
 | Dial | `dial` | All properties and signals of Qt, except that `moved` is emitted only when the position changes. |
 | Slider | slider | Supports live updates, all three snap modes, position and visual_position. |
-| ComboBox | combo_box | A string vector or `set_model(rows, &row::name)` in place of textRole; read other roles from your model with current_index, there is no currentValue. highlighted_index, highlighted(index), text_at(index) and find(text) exist. The list scrolls and opens above the control when there is no room below. Editing remains open. |
+| ComboBox | combo_box | A string vector or `set_model(rows, &row::name)` in place of textRole; read other roles from your model with current_index, there is no currentValue. highlighted_index, highlighted(index), text_at(index) and find(text) exist. The list scrolls and opens above the control when there is no room below. `editable`, `edit_text`, `accepted`, `validator`, `acceptable_input` and `select_all()` work as in Qt; after picking a row from the list the editor keeps the focus. |
 | TextField / TextArea | text_field / text_area | No pressed/released/hold payload signals or replaceable backgrounds. |
 | Pane, Frame | `pane`, `frame` | Padding, implicit size from a single child and blocked clicks as in Qt. The background cannot be replaced. |
 | BusyIndicator | `busy_indicator` | `running`; it stops at once instead of fading out. |

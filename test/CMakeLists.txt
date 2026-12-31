@@ -69,6 +69,7 @@ add_executable(circle-test
     linear_layout_test.cpp
     uniform_layout_test.cpp
     stretch_layout_test.cpp
+    editable_combo_box_test.cpp
     effects_test.cpp
     list_view_test.cpp
     list_view_header_test.cpp

@@ -1461,7 +1461,23 @@ combo->activated += [&](int index) { select(countries->at(index).code); };
 As in QML, inserting or removing rows does not move `current_index`, so another row
 can become current; clearing the model sets it to -1. `find(text)` returns the index
 of a text. `text_at(index)` returns an empty string
-outside the model. `highlighted_index` tracks the open popup's highlighted row
+outside the model.
+
+With `editable` the user can type. The box completes the text from its rows, and Return or
+leaving the box selects the row with that text in any letter case. `edit_text` holds the
+typed text, `accepted` reports Return and `validator` limits what can be typed:
+
+```cpp
+combo->editable = true;
+combo->accepted += [&, combo] {
+    if (combo->find(*combo->edit_text) < 0)
+    {
+        names->append(*combo->edit_text); // the new row becomes current
+    }
+};
+```
+
+A text without a row makes `current_index` -1 after Return. `highlighted_index` tracks the open popup's highlighted row
 and returns to -1 on close. User navigation emits `highlighted(index)` and
 committing a selection emits `activated(index)`.
 Picking an item with the pointer or keys and opening or closing the list keep

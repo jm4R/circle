@@ -8,6 +8,7 @@
 #include <circle/list_model.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
+#include <circle/validator.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -19,6 +20,7 @@
 
 namespace circle {
 
+class combo_editor;
 class combo_popup_target;
 
 class CIRCLE_API combo_box : public control
@@ -32,10 +34,24 @@ public: /*properties*/
     readonly_property<std::string, combo_box> current_text;
     readonly_property<int, combo_box> highlighted_index{-1};
     property<bool> popup_open{false};
+    // Lets the user type. The text is completed from the rows; Return and
+    // leaving the control select the row with this text, if there is one.
+    property<bool> editable{false};
+    // The text in the editor. It follows current_text when that changes.
+    property<std::string> edit_text;
+    // Observed, not owned, as in text_input.
+    property<tracking_ptr<circle::validator>> validator;
+    readonly_property<bool, combo_box> acceptable_input{true};
+    property<bool> select_text_by_mouse{false};
+    property<circle::input_method_hints> input_method_hints{
+        circle::input_method_hints::none};
 
 public: /*signals*/
     signal<int> activated;
     signal<int> highlighted;
+    // Return was pressed in the editor of an editable box. A handler can add
+    // a row for a new text, which then becomes current.
+    signal<> accepted;
 
 public:
     combo_box();
@@ -43,6 +59,8 @@ public:
     std::string text_at(int index) const;
     // Index of the first row with exactly this text, or -1.
     int find(const std::string& text) const;
+    // Selects the text in the editor.
+    void select_all();
 
     // Shows the rows of a list_model and follows its changes. As in QML, rows
     // inserted or removed do not move current_index. `text` is a function or
@@ -113,6 +131,7 @@ protected:
 private:
     friend class combo_popup_target;
     friend class combo_popup_rows;
+    friend class combo_editor;
 
     void install_model(std::vector<scoped_connection> connections,
                        std::vector<std::string> texts);
@@ -121,6 +140,13 @@ private:
     void select_first_row();
     void refresh_rows();
     void update_current_text();
+    void show_editor(bool shown);
+    void layout_editor();
+    void user_edited(bool inserted);
+    void accept_edit();
+    void leave_editor();
+    int find_ignoring_case(const std::string& text) const;
+    float text_end() const;
     void update_baseline();
     void layout_popup();
     void toggle_popup();
@@ -136,6 +162,8 @@ private:
     std::vector<std::string> texts_;
     std::vector<scoped_connection> model_connections_;
     bool installing_model_{};
+    tracking_ptr<combo_editor> editor_;
+    bool accepting_{};
     detail::theme_follower<unit> style_baseline_{baseline_offset};
 };
 

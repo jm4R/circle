@@ -1,7 +1,9 @@
 #include <circle/accessibility.hpp>
 #include <circle/controls/combo_box.hpp>
 #include <circle/controls/popup.hpp>
+#include <circle/controls/text_field.hpp>
 #include <circle/scene.hpp>
+#include <circle/utils/utf8.hpp>
 
 #include "private/control_paint.hpp"
 #include "private/popup_panel.hpp"
@@ -14,6 +16,7 @@
 #include <algorithm>
 #include <cctype>
 #include <iterator>
+#include <utility>
 
 namespace circle {
 
@@ -162,7 +165,104 @@ private:
     scoped_connection owner_hidden_;
 };
 
-combo_box::~combo_box() = default;
+// The text of an editable box, drawn inside the frame of the box.
+class combo_editor final : public text_field
+{
+public:
+    explicit combo_editor(combo_box& owner) : owner_{&owner}
+    {
+        active_focus_on_tab = false;
+        clear_vertical_padding();
+        active_focus.value_changed() += [this](bool active) {
+            if (!active && owner_)
+            {
+                owner_->leave_editor();
+            }
+        };
+    }
+
+    // The box is destroyed before its children.
+    void forget_owner() { owner_ = nullptr; }
+
+protected:
+    void draw(gfx::context ctx) override { text_input::draw(ctx); }
+
+    void before_user_insertion() override
+    {
+        inserted_ = true;
+        text_field::before_user_insertion();
+    }
+
+    // A rejected insertion must not count as the next edit.
+    bool handle_key_press(key_event& ev) override
+    {
+        inserted_ = false;
+        return text_field::handle_key_press(ev);
+    }
+
+    void after_user_edit() override
+    {
+        const auto self = item::tracking_from(this);
+        const bool inserted = std::exchange(inserted_, false);
+        text_field::after_user_edit();
+        if (self && owner_)
+        {
+            owner_->user_edited(inserted);
+        }
+    }
+
+    void on_theme_changed() override
+    {
+        text_field::on_theme_changed();
+        clear_vertical_padding();
+    }
+
+private:
+    void clear_vertical_padding()
+    {
+        top_padding = bottom_padding = right_padding = 0;
+    }
+
+    combo_box* owner_;
+    bool inserted_{};
+};
+
+namespace {
+
+// Bytes of `text` whose letters match `prefix` in any case, or npos.
+std::size_t matching_prefix(const std::string& text, const std::string& prefix)
+{
+    const auto next = [](const std::string& value, std::size_t& at) {
+        auto result = utf8::decode_codepoint(value, at);
+        at = utf8::next_codepoint(value, at);
+        if (result >= 'a' && result <= 'z')
+        {
+            result -= 'a' - 'A';
+        }
+        return detail::upper_case(result);
+    };
+    std::size_t in_text{};
+    std::size_t in_prefix{};
+    while (in_prefix < prefix.size())
+    {
+        if (in_text >= text.size() ||
+            next(text, in_text) != next(prefix, in_prefix))
+        {
+            return std::string::npos;
+        }
+    }
+    return in_text;
+}
+
+} // namespace
+
+combo_box::~combo_box()
+{
+    if (editor_)
+    {
+        editor_->forget_owner();
+    }
+}
 
 combo_box::combo_box()
 {
@@ -185,9 +285,20 @@ combo_box::combo_box()
     current_index.value_changed() += [this] {
         auto self = tracking_from(this);
         update_current_text();
+        if (self && !accepting_)
+        {
+            edit_text.set_current_value(*current_text);
+        }
         if (self)
         {
             redraw();
+        }
+    };
+    editable.value_changed() += [this](bool value) { show_editor(value); };
+    edit_text.value_changed() += [this](const std::string& value) {
+        if (editor_ && *editor_->text != value)
+        {
+            editor_->text = value;
         }
     };
     popup_open.value_changed() += [this] {
@@ -223,8 +334,14 @@ combo_box::combo_box()
                 popup_open.set_current_value(false);
             }
         });
-    width.value_changed() += [this] { layout_popup(); };
-    height.value_changed() += [this] { layout_popup(); };
+    width.value_changed() += [this] {
+        layout_popup();
+        layout_editor();
+    };
+    height.value_changed() += [this] {
+        layout_popup();
+        layout_editor();
+    };
     key_pressed.connect_own([this](key_event& ev) {
         if (!active_focus || !*enabled)
         {
@@ -233,6 +350,24 @@ combo_box::combo_box()
         if (ev.key == key_code::escape && popup_open)
         {
             popup_open.set_current_value(false);
+        }
+        else if (editable && !popup_open &&
+                 (ev.key == key_code::return_key ||
+                  ev.key == key_code::return2 ||
+                  ev.key == key_code::keypad_enter))
+        {
+            accept_edit();
+        }
+        else if (editable && ev.key != key_code::down &&
+                 ev.key != key_code::up &&
+                 !(popup_open && (ev.key == key_code::space ||
+                                  ev.key == key_code::return_key ||
+                                  ev.key == key_code::return2 ||
+                                  ev.key == key_code::keypad_enter)))
+        {
+            // The editor handles the keys that search or move in the list of
+            // a plain box.
+            return;
         }
         else if (ev.key == key_code::space ||
                  (popup_open && (ev.key == key_code::return_key ||
@@ -362,7 +497,12 @@ void combo_box::refresh_rows()
     {
         return;
     }
+    const auto previous = *current_text;
     update_current_text();
+    if (self && *current_text != previous && !accepting_)
+    {
+        edit_text.set_current_value(*current_text);
+    }
     if (!self)
     {
         return;
@@ -377,6 +517,155 @@ void combo_box::refresh_rows()
         layout_popup();
         redraw();
         set_highlight(*current_index, false);
+    }
+}
+
+void combo_box::select_all()
+{
+    if (editor_ && editable)
+    {
+        editor_->select_all();
+    }
+}
+
+float combo_box::text_end() const
+{
+    const auto palette = resolved_theme();
+    return std::max(0.0f, *width - palette.horizontal_padding - 4 -
+                              palette.item_spacing);
+}
+
+void combo_box::show_editor(bool shown)
+{
+    const bool focused = *active_focus;
+    set_focus_scope(shown);
+    if (shown && !editor_)
+    {
+        editor_ = add_internal<combo_editor>(*this);
+        editor_->validator = BIND_EQ(validator);
+        editor_->input_method_hints = BIND_EQ(input_method_hints);
+        editor_->select_by_mouse = BIND_EQ(select_text_by_mouse);
+        editor_->read_only = BIND_EQ(popup_open);
+        acceptable_input.set(BIND_EQ(editor_->acceptable_input));
+        editor_->text = *edit_text;
+    }
+    if (!editor_)
+    {
+        return;
+    }
+    editor_->visible = shown;
+    editor_->focus = shown;
+    layout_editor();
+    if (focused)
+    {
+        force_active_focus();
+    }
+    redraw();
+}
+
+void combo_box::layout_editor()
+{
+    if (editor_)
+    {
+        editor_->width = text_end();
+        editor_->height = *height;
+        editor_->vertical_alignment = text_input::align_vcenter;
+    }
+}
+
+void combo_box::user_edited(bool inserted)
+{
+    const auto typed = *editor_->text;
+    if (inserted && !typed.empty() && !editor_->input_method_composing)
+    {
+        for (const auto& candidate : texts_)
+        {
+            const auto matched = matching_prefix(candidate, typed);
+            if (matched == std::string::npos || matched == candidate.size())
+            {
+                if (matched == candidate.size())
+                {
+                    break;
+                }
+                continue;
+            }
+            // The typed letters keep their case, and typing on replaces the
+            // selected rest.
+            const auto completed = typed + candidate.substr(matched);
+            // edit_text may have this value from the previous letter already.
+            editor_->text = completed;
+            editor_->select(utf8::utf16_length(completed),
+                            utf8::utf16_length(typed));
+            edit_text.set_current_value(completed);
+            return;
+        }
+    }
+    edit_text.set_current_value(typed);
+}
+
+int combo_box::find_ignoring_case(const std::string& text) const
+{
+    const auto found = std::ranges::find_if(texts_, [&](const auto& row) {
+        return matching_prefix(row, text) == row.size();
+    });
+    return found == texts_.end() ? -1
+                                 : static_cast<int>(found - texts_.begin());
+}
+
+void combo_box::accept_edit()
+{
+    if (!acceptable_input)
+    {
+        return;
+    }
+    const auto self = item::tracking_from(this);
+    if (const int index = find_ignoring_case(*edit_text); index >= 0)
+    {
+        current_index.set_current_value(index);
+        if (self)
+        {
+            edit_text.set_current_value(text_at(index));
+        }
+    }
+    if (self)
+    {
+        accepted();
+    }
+    if (!self)
+    {
+        return;
+    }
+    // The text stays when no row has it.
+    accepting_ = true;
+    current_index.set_current_value(find_ignoring_case(*edit_text));
+    if (self)
+    {
+        accepting_ = false;
+        redraw();
+    }
+}
+
+void combo_box::leave_editor()
+{
+    if (!editable || popup_open || !acceptable_input)
+    {
+        return;
+    }
+    const int index = find_ignoring_case(*edit_text);
+    if (index < 0)
+    {
+        return;
+    }
+    const auto self = item::tracking_from(this);
+    const bool changes = index != *current_index;
+    current_index.set_current_value(index);
+    if (self)
+    {
+        edit_text.set_current_value(text_at(index));
+    }
+    if (self && changes)
+    {
+        activated(index);
     }
 }
 
@@ -564,15 +853,17 @@ void combo_box::draw(gfx::context ctx)
 {
     const auto palette = resolved_theme();
     const bool active = *enabled;
-    const color fill = pressed   ? palette.surface_pressed
+    const bool focused = active && (visual_focus || (editable && active_focus));
+    const color fill = editable  ? palette.surface
+                       : pressed ? palette.surface_pressed
                        : hovered ? palette.surface_hovered
                                  : palette.surface;
     detail::fill_rounded_rect(ctx, 0, 0, *width, *height, palette.corner_radius,
                               fill);
-    detail::stroke_rounded_rect(
-        ctx, 0, 0, *width, *height, palette.corner_radius,
-        visual_focus && active ? 2 : palette.border_width,
-        visual_focus && active ? palette.focus : palette.border);
+    detail::stroke_rounded_rect(ctx, 0, 0, *width, *height,
+                                palette.corner_radius,
+                                focused ? 2 : palette.border_width,
+                                focused ? palette.focus : palette.border);
     // Like the text field content item of Qt's ComboBox, the text is clipped
     // before the indicator instead of running past the control.
     const float indicator_left = *width - palette.horizontal_padding - 4;
@@ -586,7 +877,11 @@ void combo_box::draw(gfx::context ctx)
     // Like its non-scrolling text field, right-to-left text ends before the
     // indicator and is clipped at the start of the control when too wide.
     const color ink = active ? palette.foreground : palette.foreground_disabled;
-    if (detail::is_right_to_left(*current_text))
+    if (editable)
+    {
+        // The editor draws its text.
+    }
+    else if (detail::is_right_to_left(*current_text))
     {
         detail::draw_right_text(ctx, *current_text, ink, palette,
                                 indicator_left - palette.item_spacing, 0,
@@ -678,7 +973,11 @@ void combo_box::describe_accessibility(
 {
     control::describe_accessibility(description);
     description.role = accessible_role::combo_box;
-    description.value = *current_text;
+    description.value = editable ? *edit_text : *current_text;
+    if (editable)
+    {
+        description.states |= accessible_state::editable;
+    }
     description.actions |=
         accessible_action::press | accessible_action::show_menu;
     if (popup_open)
