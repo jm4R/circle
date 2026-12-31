@@ -256,7 +256,7 @@ void menu_bar::update_implicit_size()
     for (int index = 0; index < *count; ++index)
     {
         auto content = item_at(index);
-        if (!content || !content->visible)
+        if (!content || !detail::explicitly_visible(*content))
         {
             continue;
         }
@@ -282,7 +282,7 @@ void menu_bar::relayout()
     for (int index = 0; index < *count; ++index)
     {
         auto content = item_at(index);
-        if (!content || !content->visible)
+        if (!content || !detail::explicitly_visible(*content))
         {
             continue;
         }

@@ -111,6 +111,7 @@ add_executable(circle-test
     text_elide_test.cpp
     text_shaping_test.cpp
     validator_test.cpp
+    visible_test.cpp
     main_test.cpp
 )
 

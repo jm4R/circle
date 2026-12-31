@@ -347,13 +347,25 @@ the final result without rendering.
 Scale, rotation and opacity are presentation-only: they do not resize layout
 cells. Opacity zero does not disable input; invisible items do not receive it.
 
-`enabled` includes the ancestors: disabling a group makes `enabled` false in its
-whole subtree, with notifications, so a binding in a child reacts to it.
+`visible` and `enabled` include the ancestors: hiding or disabling a group makes
+the property false in its whole subtree, with notifications, so a binding in a
+child reacts to it, for example to pause work on a hidden page:
+
+```cpp
+clock->running = BIND_EQ(page->visible);
+```
+
 A value you assign to a child meanwhile, directly or through a binding, takes
-effect when the group is enabled again. A popup does not follow its parent. An
-item whose `enabled` you intercept yourself keeps its own value, which is
-reported through the diagnostics handler. `visible` has no such rule: it reads
-the item's own value even inside a hidden parent.
+effect when the group is shown or enabled again. A popup does not follow its
+parent, and the content of a closed popup is not visible. An item whose `visible`
+or `enabled` you intercept yourself keeps its own value, which is reported
+through the diagnostics handler.
+
+Positioners, layouts and `children_width`/`children_height` skip only the
+children hidden themselves, so a container inside a hidden group keeps its size. Opacity, a
+clipped or scrolled-away position and a hidden window do not change `visible`.
+Hiding an item takes the active focus from it and its children; showing it again
+returns the focus unless another item took it.
 
 `map_to_scene()` and `map_to_local()` account for ancestor transforms and
 scroll offsets. `map_to_window()` is an alias for scene mapping.

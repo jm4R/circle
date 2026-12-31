@@ -33,7 +33,10 @@ enum class accessible_action : std::uint32_t;
 
 namespace detail {
 class drag_session;
-}
+// The visibility set on the item itself, which decides about geometry like in
+// Qt Quick: a hidden row keeps its size. item::visible includes the ancestors.
+bool explicitly_visible(const item& value);
+} // namespace detail
 
 class CIRCLE_API attached_object
 {
@@ -110,6 +113,8 @@ private:
         scoped_connection x, y, width, height, visible;
         // What the parent currently counts in its children bounds.
         std::optional<detail::child_span> horizontal, vertical;
+        // explicitly_visible() as last reported by child_visibility_changed.
+        bool shown{};
     };
 
     item_ptr parent_;
@@ -153,8 +158,9 @@ public: /*signals*/
     // Fired when a child is added, inserted or destroyed. A destroyed
     // child may still occupy a null slot in children() at this point.
     signal<> children_changed;
-    signal<> child_geometry_changed;   // child x/y/width/height changed
-    signal<> child_visibility_changed; // child visible changed
+    signal<> child_geometry_changed; // child x/y/width/height changed
+    // The visibility set on a child itself changed.
+    signal<> child_visibility_changed;
 
 public:
     item();
@@ -488,16 +494,28 @@ private:
                             std::optional<detail::child_span> next);
     void publish_children_rect();
     void notify_theme_changed();
-    void pass_enabled_to_children();
+    void on_child_visibility_changed(item& child);
     void resume_active_focus();
-    void inherit_enabled(bool parent_enabled);
-    // Exists only while an ancestor is disabled.
-    struct inherited_disabled
+    // A value the ancestors turned off, remembering the item's own one.
+    struct turned_off
     {
         bool assigned;
         interceptor_handle<bool> writes;
     };
-    std::unique_ptr<inherited_disabled> inherited_disabled_;
+    // A bool property that also reads false below an ancestor where it does.
+    struct inherited_flag
+    {
+        property<bool> item::*value;
+        std::unique_ptr<turned_off> item::*state;
+        const char* conflict;
+    };
+    static const inherited_flag enabled_flag;
+    static const inherited_flag visible_flag;
+    void pass_to_children(const inherited_flag& flag);
+    void inherit(const inherited_flag& flag, bool parent_value);
+    std::unique_ptr<turned_off> disabled_;
+    std::unique_ptr<turned_off> hidden_;
+    friend bool detail::explicitly_visible(const item& value);
     void on_focus_requested(bool requested);
     item* enclosing_focus_scope();
     item* deepest_scoped_focus();
@@ -508,6 +526,11 @@ private:
     void polish_subtree();
     bool has_pending_polish() const;
 };
+
+inline bool detail::explicitly_visible(const item& value)
+{
+    return value.hidden_ ? value.hidden_->assigned : *value.visible;
+}
 
 template <typename T>
 void detail::set_object_parent(const tracking_ptr<T>& child, item& parent)

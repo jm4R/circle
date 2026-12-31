@@ -363,7 +363,9 @@ Do not document the old one-frame-late image sizing workaround as current policy
 
 When adding a positioner:
 
-- Iterate current children; skip null, invisible and zero-sized entries.
+- Iterate current children; skip null, invisible and zero-sized entries. Ask
+  `detail::explicitly_visible()`, not `visible`, which is also false below a hidden
+  ancestor and would collapse the container.
 - Recompute from current structure rather than assuming old list indices.
 - Position through anchors; do not accidentally own child size.
 - Do not reschedule inside reposition() or read its not-yet-published implicit size.
@@ -697,9 +699,11 @@ hover_enabled for this path. An item grab restricts hover to the grabber's branc
 Previously hovered descendants keep their state without new motion delivery until
 the parent's grab ends; siblings cannot acquire hover. The grabber remains tracked when hover is disabled, so release can clear its
 state. MouseArea.enabled rejects new presses but preserves an accepted sequence.
-`item::enabled` holds the effective value. Only below a disabled ancestor does an
-item keep an `inherited_disabled` state with the assigned value and an interceptor
-that redirects writes to it. Children change before outside handlers of the
+`item::enabled` and `item::visible` hold the effective values. Only below an ancestor
+where the property is false does an item keep a `turned_off` state with the assigned
+value and an interceptor that redirects writes to it. Rendering and geometry use the
+assigned visibility, `detail::explicitly_visible()`, so an invisible source can still
+be captured and hidden containers keep their size. Children change before outside handlers of the
 ancestor run, so code needs no walk over the ancestors.
 Item visibility/enabled changes reset input and focus for the unavailable subtree;
 cancellation callbacks may reset the scene's route list, so route references are

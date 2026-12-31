@@ -409,12 +409,12 @@ TEST_CASE("menu stores submenus at item indices and observes their lifetime",
     REQUIRE(root->item_at(1) == leading);
     REQUIRE(leading->menu.get().get() == root.get());
     REQUIRE_FALSE(leading->sub_menu.get());
-    REQUIRE_FALSE((*leading->arrow)->visible);
+    REQUIRE_FALSE(detail::explicitly_visible(**leading->arrow));
     REQUIRE_FALSE(root->menu_at(1));
     REQUIRE(root->menu_at(2) == sort);
     auto row = root->item_at(2);
     REQUIRE(*row->sub_menu == sort);
-    REQUIRE((*row->arrow)->visible);
+    REQUIRE(detail::explicitly_visible(**row->arrow));
     REQUIRE(row->text == "Sort by");
     sort->title = "Sort";
     REQUIRE(row->text == "Sort");

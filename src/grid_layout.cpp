@@ -413,7 +413,7 @@ void grid_layout::polish()
             connections.emplace_back(
                 child->implicit_height.value_changed().connect(changed));
         }
-        if (child->visible)
+        if (detail::explicitly_visible(*child))
         {
             const auto& hints = child->layout();
             cells.push_back(

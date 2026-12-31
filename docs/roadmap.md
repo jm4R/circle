@@ -109,6 +109,10 @@ See [external integration](external-framework-integration.md) for the full contr
 - Single-line labels of controls, GroupBox and Dialog titles and placeholders end
   with an ellipsis when too long instead of running past the control. `text`
   itself only does so with `elide` set.
+- `item::visible` reads false below a hidden ancestor, also for the content of a
+  closed popup. A child's `value_changed()` then reports the ancestor's changes
+  too. `child_visibility_changed` still reports only children hidden or shown
+  themselves.
 - `item::enabled` reads false below a disabled ancestor. Keep the value elsewhere
   if you need the one assigned to the item. Dimming both a group and its child by
   `enabled` now applies twice. Custom controls use `enabled` instead of

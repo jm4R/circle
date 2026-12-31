@@ -91,28 +91,24 @@ public:
 
     void watch_owner_visibility()
     {
-        visibility_connections_.clear();
+        owner_hidden_.disconnect();
         if (!owner_.popup_open)
         {
             return;
         }
         // The overlay has no visibility relationship to the opener's tree.
-        for (auto* ancestor = static_cast<item*>(&owner_); ancestor;
-             ancestor = ancestor->parent().get())
+        if (!owner_.visible)
         {
-            if (!ancestor->visible)
-            {
-                owner_.popup_open.set_current_value(false);
-                return;
-            }
-            visibility_connections_.emplace_back(
-                ancestor->visible.value_changed().connect([this](bool shown) {
-                    if (!shown)
-                    {
-                        owner_.popup_open.set_current_value(false);
-                    }
-                }));
+            owner_.popup_open.set_current_value(false);
+            return;
         }
+        owner_hidden_ =
+            owner_.visible.value_changed().connect([this](bool shown) {
+                if (!shown)
+                {
+                    owner_.popup_open.set_current_value(false);
+                }
+            });
     }
 
 protected:
@@ -156,7 +152,7 @@ private:
     combo_box& owner_;
     tracking_ptr<flickable> view_;
     tracking_ptr<combo_popup_rows> rows_;
-    std::vector<scoped_connection> visibility_connections_;
+    scoped_connection owner_hidden_;
 };
 
 combo_box::~combo_box() = default;

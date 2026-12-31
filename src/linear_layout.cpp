@@ -154,7 +154,7 @@ void linear_layout::update_layout()
 
     for (auto& child : children())
     {
-        if (!child || !child->visible)
+        if (!child || !detail::explicitly_visible(*child))
         {
             continue;
         }

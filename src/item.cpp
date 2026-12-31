@@ -307,14 +307,17 @@ item::item() : anchors{tracking_from(this)}, layer{*this}
     };
     visible.value_changed() += reset_when_unavailable;
     enabled.value_changed() += reset_when_unavailable;
-    enabled.value_changed() += [this](bool value) {
-        auto self = tracking_from(this);
-        pass_enabled_to_children();
-        if (self && value)
-        {
-            resume_active_focus();
-        }
-    };
+    for (const auto* flag : {&visible_flag, &enabled_flag})
+    {
+        (this->*flag->value).value_changed() += [this, flag](bool value) {
+            auto self = tracking_from(this);
+            pass_to_children(*flag);
+            if (self && value)
+            {
+                resume_active_focus();
+            }
+        };
+    }
     z.value_changed().connect([this] {
         if (parent_)
         {
@@ -338,26 +341,29 @@ item::~item()
         parent_->forget_child_bounds(*this);
         parent_->children_dirty_ = true;
     }
-    std::vector<item_ptr> disabled_orphans;
+    std::vector<item_ptr> orphans;
     for (auto& child : children_)
     {
         if (child && !child->parent_)
         {
             child->parent_connections_.reset();
-            if (child->inherited_disabled_)
+            if (child->disabled_ || child->hidden_)
             {
-                disabled_orphans.push_back(child);
+                orphans.push_back(child);
             }
         }
     }
     children_.clear();
     paint_order_dirty_ = true;
     owning_items_.clear();
-    for (auto& orphan : disabled_orphans)
+    for (auto& orphan : orphans)
     {
-        if (orphan && !orphan->parent())
+        for (const auto* flag : {&visible_flag, &enabled_flag})
         {
-            orphan->inherit_enabled(true);
+            if (orphan && !orphan->parent())
+            {
+                orphan->inherit(*flag, true);
+            }
         }
     }
 }
@@ -430,10 +436,13 @@ void item::insert(item_ptr child, std::size_t index)
         old->children_changed();
     }
     child->parent_ = tracking_from(this);
-    child->inherit_enabled(*enabled);
-    if (!child || child->parent() != this)
+    for (const auto* flag : {&visible_flag, &enabled_flag})
     {
-        return;
+        child->inherit(*flag, *(this->*flag->value));
+        if (!child || child->parent() != this)
+        {
+            return;
+        }
     }
     child->notify_theme_changed();
     child->adopt_requested_focus();
@@ -479,11 +488,9 @@ void item::insert(item_ptr child, std::size_t index)
             {
                 return;
             }
-            self->update_horizontal_bounds(*child);
-            self->update_vertical_bounds(*child);
-            self->publish_children_rect();
-            self->child_visibility_changed.emit();
+            self->on_child_visibility_changed(*child);
         });
+    links.shown = detail::explicitly_visible(*child);
     // Like QQuickItem::childItems, indexes count only live children.
     cleanup_children();
     if (index > children_.size())
@@ -678,7 +685,8 @@ std::pair<float, float> item::origin_offset() const
 
 void item::render(gfx::context& ctx)
 {
-    if (visible && hidden_source_refs_ == 0 && ctx.canvas &&
+    if (detail::explicitly_visible(*this) && hidden_source_refs_ == 0 &&
+        ctx.canvas &&
         !(positioner_cull_parent_ && positioner_cull_parent_ == parent_))
     {
         ensure_polished();
@@ -1042,9 +1050,12 @@ bool item::detach_child(item_ptr child)
     child->notify_scene_left();
     publish_children_rect();
     children_changed.emit();
-    if (child && !child->parent())
+    for (const auto* flag : {&visible_flag, &enabled_flag})
     {
-        child->inherit_enabled(true);
+        if (child && !child->parent())
+        {
+            child->inherit(*flag, true);
+        }
     }
     if (child && !child->parent())
     {
@@ -1106,16 +1117,17 @@ void item::draw(gfx::context ctx)
 
 void item::update_horizontal_bounds(item& child)
 {
-    replace_child_span(
-        horizontal_bounds_, child, &parent_connections::horizontal,
-        detail::child_span{*child.x, *child.x + *child.width, *child.visible});
+    replace_child_span(horizontal_bounds_, child,
+                       &parent_connections::horizontal,
+                       detail::child_span{*child.x, *child.x + *child.width,
+                                          detail::explicitly_visible(child)});
 }
 
 void item::update_vertical_bounds(item& child)
 {
-    replace_child_span(
-        vertical_bounds_, child, &parent_connections::vertical,
-        detail::child_span{*child.y, *child.y + *child.height, *child.visible});
+    replace_child_span(vertical_bounds_, child, &parent_connections::vertical,
+                       detail::child_span{*child.y, *child.y + *child.height,
+                                          detail::explicitly_visible(child)});
 }
 
 void item::forget_child_bounds(item& child)
@@ -1173,83 +1185,117 @@ void item::publish_children_rect()
                            vertical_bounds_.length()});
 }
 
-void item::pass_enabled_to_children()
+void item::on_child_visibility_changed(item& child)
+{
+    const bool shown = detail::explicitly_visible(child);
+    if (std::exchange(child.parent_connections_->shown, shown) == shown)
+    {
+        return;
+    }
+    update_horizontal_bounds(child);
+    update_vertical_bounds(child);
+    auto self = tracking_from(this);
+    publish_children_rect();
+    if (self)
+    {
+        child_visibility_changed.emit();
+    }
+}
+
+const item::inherited_flag item::enabled_flag{
+    &item::enabled, &item::disabled_,
+    "An intercepted item::enabled cannot follow a disabled ancestor."};
+const item::inherited_flag item::visible_flag{
+    &item::visible, &item::hidden_,
+    "An intercepted item::visible cannot follow a hidden ancestor."};
+
+void item::pass_to_children(const inherited_flag& flag)
 {
     auto self = tracking_from(this);
-    const bool value = *enabled;
+    auto& own = this->*flag.value;
+    const bool value = *own;
     const auto snapshot = children_;
     for (const auto& child : snapshot)
     {
         // A handler can change this item or the tree.
-        if (!self || *enabled != value)
+        if (!self || *own != value)
         {
             return;
         }
         if (child && child->parent() == self)
         {
-            child->inherit_enabled(value);
+            child->inherit(flag, value);
         }
     }
 }
 
-// As in Qt Quick, an item enabled again gets back the active focus it still
-// requests, unless its scope has given it to another item.
+// As in Qt Quick, an item enabled or shown again gets back the active focus it
+// still requests, unless its scope has given it to another item.
 void item::resume_active_focus()
 {
     auto* owner = scene();
     auto* scope = enclosing_focus_scope();
-    if (!focus || !enabled || !owner || !scope ||
+    if (!focus || !enabled || !visible || !owner || !scope ||
         scope->scoped_focus_.get() != this ||
         !scope->focus_scope_receives_input())
     {
         return;
     }
-    for (const auto* current = this; current; current = current->parent().get())
-    {
-        if (!current->visible)
-        {
-            return;
-        }
-    }
     owner->set_active_focus(deepest_scoped_focus(),
                             circle::focus_reason::other);
 }
 
-void item::inherit_enabled(bool parent_enabled)
+void item::inherit(const inherited_flag& flag, bool parent_value)
 {
-    if (parent_enabled == !inherited_disabled_)
+    auto& value = this->*flag.value;
+    auto& current = this->*flag.state;
+    if (parent_value == !current)
     {
         return;
     }
-    if (parent_enabled)
+    if (parent_value)
     {
-        const auto state = std::move(inherited_disabled_);
+        const auto state = std::move(current);
         state->writes.reset();
-        enabled.set_current_value(state->assigned);
+        value.set_current_value(state->assigned);
         return;
     }
-    auto state = std::make_unique<inherited_disabled>();
-    state->assigned = *enabled;
+    auto state = std::make_unique<turned_off>();
+    state->assigned = *value;
     try
     {
         state->writes =
-            enabled.intercept([this](change_request<bool>& request) {
-                if (inherited_disabled_)
+            value.intercept([this, &flag](change_request<bool>& request) {
+                auto& state = this->*flag.state;
+                if (!state)
                 {
-                    inherited_disabled_->assigned = request.value();
-                    request.defer();
+                    return;
+                }
+                const bool changed =
+                    std::exchange(state->assigned, request.value()) !=
+                    request.value();
+                request.defer();
+                if (!changed || &flag != &visible_flag)
+                {
+                    return;
+                }
+                // An effect can still show an item inside a hidden source.
+                auto self = tracking_from(this);
+                invalidate();
+                redraw_presentation();
+                if (self && parent_ && parent_connections_)
+                {
+                    parent_->on_child_visibility_changed(*this);
                 }
             });
     }
     catch (const std::logic_error&)
     {
-        report_diagnostic({diagnostic_category::other,
-                           "An intercepted item::enabled cannot "
-                           "follow a disabled ancestor."});
+        report_diagnostic({diagnostic_category::other, flag.conflict});
         return;
     }
-    inherited_disabled_ = std::move(state);
-    const auto writes = inherited_disabled_->writes;
+    current = std::move(state);
+    const auto writes = current->writes;
     writes.publish(false);
 }
 
