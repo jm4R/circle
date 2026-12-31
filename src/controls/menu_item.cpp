@@ -14,14 +14,6 @@ namespace {
 // Keeps the Basic style's 24-pixel icon within the theme's item height.
 constexpr unit content_vertical_padding = 4;
 
-unit shortcut_extent(const std::string& shortcut, const theme& palette)
-{
-    return shortcut.empty() ? unit{0}
-                            : palette.horizontal_padding * 2 +
-                                  detail::measure_text_width(
-                                      shortcut, palette.control_font_size);
-}
-
 } // namespace
 
 class menu_item::sub_menu_arrow : public item
@@ -108,18 +100,28 @@ void menu_item::attach_arrow()
     update_implicit_size();
 }
 
+unit menu_item::shortcut_width() const
+{
+    if (shortcut->empty())
+    {
+        return 0;
+    }
+    const auto palette = resolved_theme();
+    return palette.horizontal_padding * 2 +
+           detail::measure_text_width(*shortcut, palette.control_font_size);
+}
+
 void menu_item::update_implicit_size()
 {
     const auto palette = resolved_theme();
     const auto content = icon_label_implicit_size();
     // Matches draw(): check indicator, label, a gap and the shortcut.
     const unit indicator_width = palette.horizontal_padding + 12;
-    const unit shortcut_width = shortcut_extent(*shortcut, palette);
     const unit arrow_width =
         sub_menu.get() && *arrow ? *(*arrow)->width + palette.item_spacing : 0;
-    implicit_width =
-        std::max(unit{120}, indicator_width + palette.horizontal_padding * 2 +
-                                content.width + shortcut_width + arrow_width);
+    implicit_width = std::max(
+        palette.menu_width, indicator_width + palette.horizontal_padding * 2 +
+                                content.width + shortcut_width() + arrow_width);
     implicit_height = std::max(palette.popup_item_height,
                                content.height + content_vertical_padding * 2);
 }
@@ -175,8 +177,7 @@ void menu_item::draw(gfx::context ctx)
         ctx,
         {content_left, 0,
          std::max(unit{0}, *width - content_left - palette.horizontal_padding -
-                               arrow_width -
-                               shortcut_extent(*shortcut, palette)),
+                               arrow_width - shortcut_width()),
          *height},
         ink, true);
     if (!shortcut->empty())

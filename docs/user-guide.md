@@ -1348,6 +1348,9 @@ Menu owns keyboard-navigable MenuItems; each item's triggered() activates it.
 Items keep their implicit heights (at least `popup_item_height`; a multi-line
 item is taller) and the menu's implicit height is their sum. A menu taller than
 the window scrolls, also to the item selected with the keyboard.
+A menu is as wide as the theme's `menu_width` (200) unless `width` is set, and
+longer labels end with an ellipsis.
+Shortcuts never take that room from a long label: they widen the menu instead.
 As in Qt Quick, an opened menu has no current item: Down selects the first
 enabled item, and Up/Down skip disabled items without wrapping.
 Keyboard and hover navigation keep a binding on `current_index`.

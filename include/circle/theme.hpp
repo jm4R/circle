@@ -34,6 +34,8 @@ struct theme
     unit slider_track_thickness{4};
     unit slider_thumb_size{18};
     unit popup_item_height{32};
+    // Width of a menu, unless set on the menu itself.
+    unit menu_width{200};
     int control_font_size{14};
 
     // Motion is part of the visual style, not the logical control state.

@@ -102,6 +102,10 @@ See [external integration](external-framework-integration.md) for the full contr
 - `reset_horizontal_alignment()` of Text and the text editors is gone, and an
   assigned `align_left` no longer keeps right-to-left text at the left. Set
   `align_by_text_direction = false` for that.
+- `menu` is as wide as the theme's `menu_width` (200) instead of its widest item,
+  and longer labels end with an ellipsis. Set `width` on a menu or `menu_width` in
+  the theme for another width.
+  `padding` now also insets its items.
 - Single-line labels of controls, GroupBox and Dialog titles and placeholders end
   with an ellipsis when too long instead of running past the control. `text`
   itself only does so with `elide` set.

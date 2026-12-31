@@ -12,7 +12,7 @@ namespace circle {
 
 namespace {
 constexpr unsigned sub_menu_hover_delay = 225;
-}
+} // namespace
 
 menu::menu()
 {
@@ -177,7 +177,7 @@ tracking_ptr<menu_item> menu::insert_entry(int index, entry value)
         return {};
     }
     row->menu.set(self);
-    row->width = BIND_EQ(width);
+    row->width = BIND_EQ(available_width);
     row->clicked.connect([self, row]() mutable {
         if (!self || !row)
         {
@@ -440,7 +440,24 @@ bool menu::outside_parent(point position) const
 
 void menu::update_implicit_size()
 {
-    // relayout() sizes the menu from its rows, not from a single child.
+    // As in Qt Quick, longer labels are elided instead of widening the menu.
+    // Only the shortcuts, which Qt's Basic style does not show, get extra room.
+    const unit default_width = resolved_theme().menu_width;
+    unit widest = default_width;
+    unit content_height{};
+    for (const auto& entry : items_)
+    {
+        const auto& row = *entry.row;
+        const unit shortcut = row.shortcut_width();
+        widest = std::max(
+            widest,
+            std::min(default_width, *row.implicit_width - shortcut) + shortcut);
+        content_height += *row.implicit_height;
+    }
+    implicit_width = widest;
+    implicit_height =
+        content_height + padding_of(top_padding) + padding_of(bottom_padding);
+    arrange();
 }
 
 void menu::on_theme_changed()
@@ -451,22 +468,19 @@ void menu::on_theme_changed()
 
 void menu::relayout()
 {
-    unit widest = 120;
     // Like the ListView of a Qt Quick Menu, rows keep their implicit heights
     // (a multi-line item is taller) and stack without gaps.
     unit next_y{};
     for (auto& entry : items_)
     {
         auto& row = *entry.row;
-        widest = std::max(widest, *row.implicit_width);
         row.x = 0;
         row.y = next_y;
         row.height = *row.implicit_height;
         next_y += *row.height;
     }
     view_->content_height = next_y;
-    implicit_width = widest;
-    implicit_height = next_y;
+    update_implicit_size();
 }
 
 void menu::show_current_item()
