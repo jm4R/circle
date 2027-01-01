@@ -142,6 +142,7 @@ Both programs produce this window:
 - [Circle for QML developers: similarities, differences and coverage](docs/qml-guide.md)
 - [Platform builds: Linux, Windows, macOS and Android](docs/platform-builds.md)
 - [Integrating Circle with an external framework](docs/external-framework-integration.md)
+- [Gallery of controls with live properties and code](examples/gallery/gallery.cpp)
 - [Interactive API showcase in the demo](examples/demo/README.md)
 - [Architecture: contributor contracts and implementation](docs/architecture.md)
 - [Missing features and roadmap](docs/roadmap.md)
@@ -196,7 +197,8 @@ Examples are emitted as `.html` + `.js` + `.wasm` from a minimal full-page
 template ([examples/shell.html](examples/shell.html), passed to the linker with
 `--shell-file`; applications can use their own). They must be served over HTTP,
 e.g. `python3 -m http.server -d build/wasm-release/examples`, then open
-`http://localhost:8000/controls/circle-controls.html`. Rendering uses Skia
+`http://localhost:8000/gallery/circle-gallery.html`, where `#slider` at the end opens
+one control. Rendering uses Skia
 Ganesh on WebGL 2 (falling back to raster).
 
 In the browser, `application::exec()` hands the loop to

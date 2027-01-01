@@ -2279,6 +2279,8 @@ in-window overlays. See [WebAssembly instructions](../README.md#webassembly-emsc
 - [Interactive demo](../examples/demo/README.md): text/images, layout, DSL,
   pointer gestures, animation groups/actions, overlays, lists, Loader,
   effects, shaders and window operations.
+- [Gallery](../examples/gallery/gallery.cpp): every control with its properties to change and
+  the code for what is shown.
 - [Controls example](../examples/controls/controls.cpp) and
   [text editor](../examples/text-editor/text_editor.cpp).
 - [Git history](../examples/git-log/git_log.cpp): a long list that draws a graph with a
