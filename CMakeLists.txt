@@ -1,6 +1,17 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(circle VERSION 0.1 LANGUAGES CXX)
+set(circle_version_header "${CMAKE_CURRENT_LIST_DIR}/include/circle/version.hpp")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${circle_version_header}")
+set(circle_version)
+foreach(part IN ITEMS MAJOR MINOR PATCH)
+    file(STRINGS "${circle_version_header}" circle_version_line
+        REGEX "^#define CIRCLE_VERSION_${part} [0-9]+$")
+    string(REGEX MATCH "[0-9]+$" circle_version_part "${circle_version_line}")
+    list(APPEND circle_version "${circle_version_part}")
+endforeach()
+list(JOIN circle_version "." circle_version)
+project(circle VERSION "${circle_version}" LANGUAGES CXX)
 
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_LIST_DIR}/cmake)
 

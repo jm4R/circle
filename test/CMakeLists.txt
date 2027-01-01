@@ -138,6 +138,7 @@ add_executable(circle-test
     text_shaping_test.cpp
     tree_view_test.cpp
     validator_test.cpp
+    version_test.cpp
     visible_test.cpp
     main_test.cpp
 )

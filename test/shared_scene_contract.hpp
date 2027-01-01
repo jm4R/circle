@@ -3,6 +3,7 @@
 #include <circle/item.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/ptr.hpp>
+#include <circle/version.hpp>
 
 #include <string>
 
@@ -22,3 +23,4 @@ struct shared_state
 
 using create_part_fn = void (*)(shared_state&, circle::ptr<circle::item>&);
 using built_with_assertions_fn = bool (*)();
+using plugin_version_fn = void (*)(circle::version_number&);

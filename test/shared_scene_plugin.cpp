@@ -61,3 +61,8 @@ PLUGIN_EXPORT bool built_with_assertions()
     return true;
 #endif
 }
+
+PLUGIN_EXPORT void plugin_version(version_number& result)
+{
+    result = header_version;
+}

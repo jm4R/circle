@@ -157,6 +157,7 @@ add_library(circle-core-objects OBJECT
     controls/tool_tip.cpp
     scene.cpp
     render_target.cpp
+    version.cpp
     window.cpp
     private/window_services.cpp
     private/window_services.hpp
@@ -320,6 +321,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/runtime.hpp
     ${circle_include_dir}/scene.hpp
     ${circle_include_dir}/sdl_input_adapter.hpp
+    ${circle_include_dir}/version.hpp
     ${circle_include_dir}/window.hpp
 
     ${circle_include_dir}/utils/font_database.hpp
@@ -462,7 +464,8 @@ endif()
 set_target_properties(circle-core PROPERTIES
     EXPORT_NAME core
     VERSION ${PROJECT_VERSION}
-    SOVERSION ${PROJECT_VERSION_MAJOR}
+    # No version is binary compatible with another one.
+    SOVERSION ${PROJECT_VERSION}
     POSITION_INDEPENDENT_CODE ON
     VISIBILITY_INLINES_HIDDEN YES
 )

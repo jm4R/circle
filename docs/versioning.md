@@ -8,7 +8,9 @@ Circle uses version numbers of the form `major.minor.patch`.
 | Minor, 0.1 to 0.2 | May remove or change API. The [changelog](../CHANGELOG.md) says what to do. | Adds API, removes none |
 | Major | - | May remove API |
 
-`find_package(circle 0.1)` accepts any 0.1.x and no other minor version.
+`find_package(circle 0.1)` accepts any 0.1.x and no other minor version. In code,
+`circle/version.hpp` has the macros `CIRCLE_VERSION_MAJOR`, `_MINOR` and `_PATCH`,
+`circle::header_version` and, for the loaded library, `circle::library_version()`.
 
 ## What the rules cover
 
@@ -27,7 +29,9 @@ patch may correct it.
 
 ## Binary compatibility
 
-There is none between versions: rebuild your application when you update Circle. A
+There is none between versions: rebuild your application when you update Circle. On Linux
+and macOS the name of the library contains the full version, so that a program cannot
+load another one. A
 plugin and its host have to use the same Circle library and its headers; see
 [plugins in shared libraries](user-guide.md#plugins-in-shared-libraries) and
 [shared library exports](architecture.md#shared-library-exports).

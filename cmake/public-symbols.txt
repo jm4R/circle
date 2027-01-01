@@ -162,6 +162,7 @@ function circle::dark_theme
 function circle::describe
 function circle::detail::popup_of
 function circle::key_name
+function circle::library_version
 function circle::light_theme
 function circle::make_timer_driver
 function circle::make_vsync_driver

@@ -201,6 +201,12 @@ int main(int argc, char** argv)
             require(has_assertions(with_assertions) &&
                         !has_assertions(without_assertions),
                     "the plugins are not built differently");
+            for (const auto* plugin : {&with_assertions, &without_assertions})
+            {
+                version_number compiled;
+                plugin->symbol<plugin_version_fn>("plugin_version")(compiled);
+                require(compiled == library_version(), "other version");
+            }
             {
                 // Objects of the program hold code of the plugins even after
                 // their parts are gone, so the plugins stay loaded longer.

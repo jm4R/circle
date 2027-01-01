@@ -101,4 +101,5 @@
 #include <circle/utils/gfx.hpp>
 #include <circle/utils/utf8.hpp>
 #include <circle/validator.hpp>
+#include <circle/version.hpp>
 #include <circle/window.hpp>

@@ -52,7 +52,9 @@ target_link_libraries(my_app PRIVATE circle::core)
 Use `CIRCLE_RENDERER=raster SDL_VIDEO_DRIVER=dummy` for native headless runs.
 `CIRCLE_RENDERER=auto` tries OpenGL and falls back to raster; `opengl` requires
 OpenGL. Inspect `window::renderer_name()` and `hardware_accelerated()` rather
-than assuming OpenGL implies a physical GPU.
+than assuming OpenGL implies a physical GPU. The fallback is reported through the
+[diagnostics handler](../include/circle/diagnostics.hpp); otherwise Circle writes nothing
+to the console.
 
 ## First application: imperative API
 
@@ -2374,7 +2376,9 @@ Conditions:
   has its own state, and the two do not see each other's runtime.
 - **The same headers.** All are compiled against the same Circle version with compatible
   compilers and the same C++ standard library. Circle does not check this when a library is
-  loaded, so a mismatch shows up as undefined behavior.
+  loaded, so a mismatch shows up as undefined behavior. Let the library export its
+  `circle::header_version` (from `circle/version.hpp`) and compare it with
+  `circle::library_version()` before calling anything else.
 - **Loaded longer than the scene.** Do not unload a library before the scene and every
   object that it connected to are destroyed. Removing its items first is not enough: a
   signal or property of the program can keep code of the library that used it first. The

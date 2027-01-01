@@ -1,6 +1,8 @@
 #include "gfx.hpp"
 #include "render_device.hpp"
 
+#include <circle/diagnostics.hpp>
+
 #include <SDL3/SDL.h>
 #include <include/core/SkCanvas.h>
 #include <include/core/SkSurface.h>
@@ -163,7 +165,10 @@ void window_init(window_context& ctx, unsigned w, unsigned h,
             {
                 throw;
             }
-            SDL_Log("Circle: GPU unavailable (%s); using raster", error.what());
+            report_diagnostic(
+                {diagnostic_category::other,
+                 std::string{"GPU unavailable, painting with the CPU: "} +
+                     error.what()});
         }
     }
     if (!ctx.window)
@@ -190,8 +195,6 @@ void window_init(window_context& ctx, unsigned w, unsigned h,
     }
     ctx.id = SDL_GetWindowID(ctx.window);
     set_vsync(ctx, false);
-    SDL_Log("Circle: %s; hardware=%s", renderer_name(ctx).c_str(),
-            hardware_accelerated(ctx) ? "yes" : "no");
 }
 
 void window_resize(window_context& ctx, unsigned w, unsigned h)

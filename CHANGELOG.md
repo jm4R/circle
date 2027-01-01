@@ -149,3 +149,5 @@ you are new to Circle.
   is deferred owner-thread polish, not background incubation or QML loading.
 - On macOS `key_modifiers::control` is the Command key and `meta` the Control key, as in Qt,
   also in browsers. Remove shortcuts such as `"Meta+S"` that were there for macOS.
+- Circle no longer writes the name of the renderer to the console. Use
+  `window::renderer_name()`.
