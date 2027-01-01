@@ -20,6 +20,8 @@ class CIRCLE_API image_cache
 {
 public:
     static constexpr std::size_t default_capacity = 64u * 1024u * 1024u;
+    static constexpr std::size_t default_allocation_limit =
+        256u * 1024u * 1024u;
 
     image_cache();
     ~image_cache();
@@ -32,6 +34,11 @@ public:
     std::size_t size() const;
     std::size_t count() const;
     void clear();
+    // Most bytes of pixels a single image may take, cached or not, at four
+    // bytes each. A tiny file can claim enormous dimensions, so larger images
+    // fail to load. Zero allows any size, as in QImageReader.
+    void set_allocation_limit(std::size_t bytes);
+    std::size_t allocation_limit() const;
     // Drops one source, e.g. after the file changed on disk.
     void remove(const std::string& source);
 

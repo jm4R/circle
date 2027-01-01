@@ -91,6 +91,7 @@ void icon_image::load(const std::string& source, bool cache, runtime* services)
     {
         return;
     }
+    bool too_large = false;
     if (has_svg_extension(source))
     {
 #ifdef CIRCLE_SVG
@@ -105,7 +106,10 @@ void icon_image::load(const std::string& source, bool cache, runtime* services)
         }
         if (!raster_)
         {
-            raster_ = decode_image_file(source);
+            auto decoded =
+                decode_image_file(source, image_allocation_limit(services));
+            raster_ = std::move(decoded.image);
+            too_large = decoded.too_large;
             if (cache && services)
             {
                 image_cache_access::insert(services->images(), source, raster_);
@@ -120,7 +124,7 @@ void icon_image::load(const std::string& source, bool cache, runtime* services)
     if (empty())
     {
         report_diagnostic({diagnostic_category::resources,
-                           "IconImage: Cannot open: " + source});
+                           "IconImage: " + image_failure(source, too_large)});
     }
 }
 

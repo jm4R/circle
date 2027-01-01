@@ -24,6 +24,7 @@ struct image_impl
     sk_sp<SkImage> cached_snapshot;
     std::string cached_source;
     bool needs_reload{true};
+    bool too_large{};
     bool width_explicit{};
     bool height_explicit{};
     bool destroying{};
@@ -296,7 +297,10 @@ void image::load(gfx::context)
     }
     if (!impl_->cached_snapshot)
     {
-        impl_->cached_snapshot = detail::decode_image_file(path);
+        auto decoded = detail::decode_image_file(
+            path, detail::image_allocation_limit(services));
+        impl_->cached_snapshot = std::move(decoded.image);
+        impl_->too_large = decoded.too_large;
         if (cache && services)
         {
             detail::image_cache_access::insert(services->images(), path,
@@ -335,14 +339,15 @@ void image::start_loading()
     source_height.set(0.f);
     source_width.set(0.f);
     implicit_width = implicit_height = 0.f;
-    auto decoded = std::make_shared<sk_sp<SkImage>>();
+    auto decoded = std::make_shared<detail::decoded_image>();
     const auto generation = impl_->generation;
     const bool store = *cache;
     impl_->task = services->run_in_background(
-        [decoded, path](const task_cancellation& cancellation) {
+        [decoded, path, limit = detail::image_allocation_limit(services)](
+            const task_cancellation& cancellation) {
             if (!cancellation.requested())
             {
-                *decoded = detail::decode_image_file(path);
+                *decoded = detail::decode_image_file(path, limit);
             }
         },
         [self = item::tracking_from(this), decoded, path, generation, store,
@@ -355,9 +360,10 @@ void image::start_loading()
             if (store)
             {
                 detail::image_cache_access::insert(services->images(), path,
-                                                   *decoded);
+                                                   decoded->image);
             }
-            target->impl_->cached_snapshot = std::move(*decoded);
+            target->impl_->cached_snapshot = std::move(decoded->image);
+            target->impl_->too_large = decoded->too_large;
             target->impl_->cached_source = path;
             target->publish_loaded();
         });
@@ -379,8 +385,9 @@ void image::publish_loaded()
         else
         {
             status.set(error);
-            report_diagnostic({diagnostic_category::resources,
-                               "Image: Cannot open: " + *source});
+            report_diagnostic(
+                {diagnostic_category::resources,
+                 "Image: " + detail::image_failure(*source, impl_->too_large)});
         }
         redraw();
         return;

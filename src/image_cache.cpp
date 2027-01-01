@@ -1,4 +1,5 @@
 #include <circle/image_cache.hpp>
+#include <circle/runtime.hpp>
 
 #include "private/image_decode.hpp"
 
@@ -24,6 +25,7 @@ struct image_cache_impl
     };
 
     std::size_t capacity{image_cache::default_capacity};
+    std::size_t allocation_limit{image_cache::default_allocation_limit};
     std::size_t bytes{};
     std::unordered_map<std::string, entry> entries;
     std::list<std::string> order;
@@ -44,27 +46,45 @@ struct image_cache_impl
     }
 };
 
-sk_sp<SkImage> decode_image_file(const std::string& path)
+decoded_image decode_image_file(const std::string& path,
+                                std::size_t allocation_limit)
 {
     auto data = SkData::MakeFromFileName(path.c_str());
     if (!data)
     {
-        return nullptr;
+        return {};
     }
     auto codec = SkCodec::MakeFromData(std::move(data));
     if (!codec)
     {
-        return nullptr;
+        return {};
     }
     const auto info = codec->getInfo()
                           .makeColorType(kN32_SkColorType)
                           .makeAlphaType(kPremul_SkAlphaType);
+    if (allocation_limit > 0 && info.computeMinByteSize() > allocation_limit)
+    {
+        return {nullptr, true};
+    }
     auto [image, result] = codec->getImage(info);
     if (result != SkCodec::kSuccess && result != SkCodec::kIncompleteInput)
     {
-        return nullptr;
+        return {};
     }
-    return image;
+    return {std::move(image)};
+}
+
+std::size_t image_allocation_limit(runtime* services)
+{
+    return services ? services->images().allocation_limit()
+                    : image_cache::default_allocation_limit;
+}
+
+std::string image_failure(const std::string& path, bool too_large)
+{
+    return (too_large ? "Larger than image_cache::allocation_limit(): "
+                      : "Cannot open: ") +
+           path;
 }
 
 sk_sp<SkImage> image_cache_access::find(image_cache& cache,
@@ -123,6 +143,16 @@ void image_cache::set_capacity(std::size_t bytes)
 std::size_t image_cache::capacity() const
 {
     return impl_->capacity;
+}
+
+void image_cache::set_allocation_limit(std::size_t bytes)
+{
+    impl_->allocation_limit = bytes;
+}
+
+std::size_t image_cache::allocation_limit() const
+{
+    return impl_->allocation_limit;
 }
 
 std::size_t image_cache::size() const

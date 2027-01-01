@@ -1,3 +1,5 @@
+#include <circle/border_image.hpp>
+#include <circle/controls/button.hpp>
 #include <circle/diagnostics.hpp>
 #include <circle/image.hpp>
 #include <circle/image_cache.hpp>
@@ -239,4 +241,56 @@ TEST_CASE(
     strip->polish_tree();
     REQUIRE(*strip->width == Approx(0));
     REQUIRE(*strip->height == Approx(12));
+}
+
+TEST_CASE("An image larger than the allocation limit does not load", "[image]")
+{
+    runtime host;
+    scene view{host, 100, 100};
+    raster_target target{100, 100};
+    std::vector<std::string> messages;
+    const auto previous = set_diagnostic_handler(
+        [&](const diagnostic& value) { messages.push_back(value.message); });
+    const temporary_png picture{100, 50};
+    CHECK(host.images().allocation_limit() ==
+          image_cache::default_allocation_limit);
+    host.images().set_allocation_limit(100 * 50 * 4 - 1);
+
+    auto& root = *view.content_item();
+    const auto path = picture.path.string();
+    const auto shown = root.add<image>();
+    shown->source = path;
+    const auto later = root.add<image>();
+    later->asynchronous = true;
+    later->source = path;
+    const auto border = root.add<border_image>();
+    border->source = path;
+    const auto press = root.add<button>();
+    press->icon.source = path;
+    settle(host, [&] {
+        view.render(target);
+        return later->status != image::loading;
+    });
+    CHECK(shown->status == image::error);
+    CHECK(later->status == image::error);
+    CHECK(*border->source_width == 0);
+    CHECK(messages.size() == 4);
+    for (const auto& message : messages)
+    {
+        CAPTURE(message);
+        CHECK(message.find("allocation_limit") != std::string::npos);
+    }
+
+    host.images().set_allocation_limit(100 * 50 * 4);
+    shown->source = "";
+    shown->source = path;
+    view.render(target);
+    CHECK(shown->status == image::ready);
+    host.images().set_allocation_limit(0);
+    shown->cache = false;
+    shown->source = "";
+    shown->source = path;
+    view.render(target);
+    CHECK(shown->status == image::ready);
+    set_diagnostic_handler(previous);
 }

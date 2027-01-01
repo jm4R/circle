@@ -1,7 +1,10 @@
 #include <circle/border_image.hpp>
 #include <circle/diagnostics.hpp>
+#include <circle/runtime.hpp>
+#include <circle/scene.hpp>
 
-#include <include/codec/SkCodec.h>
+#include "private/image_decode.hpp"
+
 #include <include/core/SkCanvas.h>
 #include <include/core/SkData.h>
 #include <include/core/SkImage.h>
@@ -28,28 +31,6 @@ struct border_image_impl
 namespace {
 
 using tile_mode_t = border_image::tile_mode_t;
-
-sk_sp<SkImage> load_image(const std::string& path)
-{
-    const sk_sp<SkData> data = SkData::MakeFromFileName(path.c_str());
-    const std::unique_ptr<SkCodec> codec =
-        data ? SkCodec::MakeFromData(data) : nullptr;
-    if (!codec)
-    {
-        return nullptr;
-    }
-    const auto info = codec->getInfo()
-                          .makeColorType(kN32_SkColorType)
-                          .makeAlphaType(kPremul_SkAlphaType);
-    const sk_sp<SkSurface> surface = SkSurfaces::Raster(info);
-    SkPixmap pixmap;
-    if (!surface || !surface->peekPixels(&pixmap))
-    {
-        return nullptr;
-    }
-    codec->getPixels(pixmap);
-    return surface->makeImageSnapshot();
-}
 
 // Destination length, in local units, of one nine-slice tile along an axis
 // where `mode` applies. `stretch` collapses to a single tile spanning the
@@ -278,12 +259,16 @@ void border_image::load()
         return;
     }
 
-    impl_->cached_snapshot = load_image(*source);
+    auto* services = scene() ? &scene()->runtime_service() : runtime::current();
+    auto decoded = detail::decode_image_file(
+        *source, detail::image_allocation_limit(services));
+    impl_->cached_snapshot = std::move(decoded.image);
     if (!impl_->cached_snapshot)
     {
         impl_->needs_reload = false;
         report_diagnostic({diagnostic_category::resources,
-                           "BorderImage: Cannot open: " + *source});
+                           "BorderImage: " + detail::image_failure(
+                                                 *source, decoded.too_large)});
         return;
     }
     impl_->cached_source = source.get();

@@ -731,6 +731,10 @@ shows nothing until `status` becomes ready, a newer source cancels an older
 load, and destroying the item discards its result. Decoded pixels are shared
 through the runtime's bounded `runtime::images()` cache (64 MiB by default;
 `set_capacity()`, `clear()`, `remove(source)`); set `cache = false` to bypass it.
+One image may take 256 MiB of pixels, which is 8192x8192: a file of a few bytes can
+claim any size, so a larger one fails with `status` error. Change that with
+`runtime::images().set_allocation_limit()`. The limit also covers icons and BorderImage,
+but not SVG files.
 Fill modes are stretch, preserve_aspect_fit, preserve_aspect_crop, tile,
 tile_vertically, tile_horizontally and pad; horizontal/vertical alignment select
 placement. As in QML, `preserve_aspect_fit` derives the other implicit dimension

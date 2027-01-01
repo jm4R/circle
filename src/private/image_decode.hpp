@@ -5,13 +5,30 @@
 #include <include/core/SkImage.h>
 #include <include/core/SkRefCnt.h>
 
+#include <cstddef>
 #include <string>
+
+namespace circle {
+class runtime;
+}
 
 namespace circle::detail {
 
 // Reads and decodes an image file into premultiplied raster pixels. Safe on
-// any thread; returns null on I/O or decode failure.
-sk_sp<SkImage> decode_image_file(const std::string& path);
+// any thread; the image is null on I/O or decode failure.
+struct decoded_image
+{
+    sk_sp<SkImage> image;
+    // Not decoded, because the pixels would exceed the limit.
+    bool too_large{};
+};
+decoded_image decode_image_file(const std::string& path,
+                                std::size_t allocation_limit);
+
+// The limit of the runtime, or the default without one.
+std::size_t image_allocation_limit(runtime* services);
+
+std::string image_failure(const std::string& path, bool too_large);
 
 struct image_cache_access
 {
