@@ -48,6 +48,7 @@ type circle::drawer
 type circle::drop_area
 type circle::drop_shadow
 type circle::embedded_view
+type circle::experimental::markdown_view
 type circle::external_opengl_device
 type circle::external_opengl_target
 type circle::file_dialog

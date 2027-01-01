@@ -143,6 +143,7 @@ Both programs produce this window:
 - [Platform builds: Linux, Windows, macOS and Android](docs/platform-builds.md)
 - [Integrating Circle with an external framework](docs/external-framework-integration.md)
 - [Gallery of controls with live properties and code](examples/gallery/gallery.cpp)
+- [Markdown reader](examples/markdown/markdown.cpp)
 - [Interactive API showcase in the demo](examples/demo/README.md)
 - [Architecture: contributor contracts and implementation](docs/architecture.md)
 - [Missing features and roadmap](docs/roadmap.md)

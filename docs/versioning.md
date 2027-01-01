@@ -17,6 +17,7 @@ or a `detail/` directory, and the CMake target `circle::core`. The following can
 in any version:
 
 - names in `circle::detail` and in files under `src/`,
+- names in `circle::experimental` and headers in `circle/experimental/`,
 - exact pixels: colors, sizes and animation of the built-in themes, text rendering,
 - texts of diagnostics,
 - the Skia, SDL and reactive-cpp versions that Circle is built with.

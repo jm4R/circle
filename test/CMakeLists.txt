@@ -81,6 +81,8 @@ add_executable(circle-test
     loader_callback_lifetime_test.cpp
     component_lifetime_test.cpp
     ptr_lifetime_test.cpp
+    markdown_document_test.cpp
+    markdown_view_test.cpp
     menu_test.cpp
     pane_test.cpp
     password_field_test.cpp

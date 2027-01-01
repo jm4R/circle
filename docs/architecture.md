@@ -875,6 +875,13 @@ way) around the caret for navigation and Delete, so pathological clusters
 longer than the window degrade to window edges. TextInput caches the grapheme
 starts of `text` for per-cluster password masks and display-to-source mapping.
 
+The experimental markdown_view has three stages. `markdown_document` parses the text to
+blocks and styled spans without recursion on the input beyond 32 nested containers and
+without quadratic time for malformed input. `markdown_layout` shapes the spans once per
+document and font, then breaks them into lines for a width, so that resizing does not
+shape again. The item paints only the blocks inside the clip and chooses colors while
+painting, so a theme change needs no layout unless it changes the font.
+
 Input-method state is computed with the input-method area after polish on
 presented frames: `item::input_method_query()` (text_editor limits the
 surrounding text to 1024 bytes around the selection and omits it for hidden
@@ -1062,6 +1069,7 @@ of the contract. Do not paper over known missing foundations with incompatible A
 | include/circle/render_target.hpp, src/opengl.cpp | frame targets and borrowed devices |
 | src/private/gfx.*, source_layer.*, effect_source_proxy.* | backend surfaces, capture and caching |
 | src/text_editor.cpp, src/private/text_layout.*, src/controls/private/text_control.* | editor core, layout and themed composition |
+| src/experimental/markdown_view.cpp, src/private/markdown_document.*, markdown_layout.* | experimental Markdown item, parser and layout |
 | include/circle/declarative.hpp | DSL expansion and declared-child lookup |
 | test | headless behavioral/pixel tests, memory tests and opt-in GPU integration |
 

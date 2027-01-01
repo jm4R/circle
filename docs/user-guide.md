@@ -942,6 +942,42 @@ context menu. Panes, which include `scroll_area` and `tool_bar`, are focus scope
 width, cursor following, viewport-fixed background and page navigation; merely
 placing it under Flickable does not establish that attachment.
 
+#### Markdown (experimental)
+
+`circle::experimental::markdown_view` shows a Markdown document. Its interface may
+change in any version, and `circle/all.hpp` does not include it.
+
+```cpp
+#include <circle/experimental/markdown_view.hpp>
+
+auto area = window.content_item()->add<circle::scroll_area>();
+auto page = area->add<circle::experimental::markdown_view>();
+page->width = 600; // the text wraps here
+page->text = "# Title\n\nText with **bold** and [a link](#title).";
+area->content_height = BIND_EQ(page->implicit_height);
+page->link_activated += [=](const std::string& link) mutable {
+    if (link.starts_with("#"))
+    {
+        area->content_y = page->anchor_position(link.substr(1)).value_or(0);
+    }
+};
+```
+
+It understands CommonMark with the tables, strikethrough, task lists and bare `https://`
+addresses of GitHub. The view opens no links itself. `hovered_link` and `link_hovered`
+report the link under the pointer, and `headings()` lists the headings for a table of
+contents.
+
+`font`, `color` and `link_color` follow the theme until you set them. Code uses
+`code_font_family`, by default a font of the system with letters of equal width. Browsers
+offer none, so add one to the application there and name it, or code appears in the
+default font.
+
+What is missing: images appear as their description, HTML tags are left out, text cannot
+be selected or copied, links cannot be reached with the keyboard, and long lines of code
+wrap instead of scrolling. In a right-to-left paragraph with several styles or links, the
+order of left-to-right parts next to each other can be wrong.
+
 ### Models and dynamic content
 
 `list_model<T>` exposes typed rows and insert/remove/change/reset notifications;
@@ -2299,6 +2335,8 @@ in-window overlays. See [WebAssembly instructions](../README.md#webassembly-emsc
   [text editor](../examples/text-editor/text_editor.cpp).
 - [Git history](../examples/git-log/git_log.cpp): a long list that draws a graph with a
   canvas in each row, filled from a background thread.
+- [Markdown reader](../examples/markdown/markdown.cpp): documents with a table of contents
+  and working links, shown by the experimental `markdown_view`.
 - [Standalone installed-package consumer](../examples/standalone-app/README.md).
 - [External integration](external-framework-integration.md) for embedded_view,
   CPU buffers, borrowed GL contexts, event translation and shutdown.

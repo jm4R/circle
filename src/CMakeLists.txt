@@ -38,6 +38,7 @@ add_library(circle-core-objects OBJECT
     pause_animation.cpp
     transition.cpp
     event.cpp
+    experimental/markdown_view.cpp
     font.cpp
     gradient.cpp
     grid.cpp
@@ -79,6 +80,8 @@ add_library(circle-core-objects OBJECT
     opacity_mask.cpp
     private/effect_source_proxy.cpp
     private/control_paint.cpp
+    private/markdown_document.hpp private/markdown_document.cpp
+    private/markdown_layout.hpp private/markdown_layout.cpp
     private/row_extents.cpp
     private/text_layout.cpp
     private/text_shaping.cpp
@@ -201,6 +204,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/orientation.hpp
     ${circle_include_dir}/platform_services.hpp
     ${circle_include_dir}/event.hpp
+    ${circle_include_dir}/experimental/markdown_view.hpp
     ${circle_include_dir}/flickable.hpp
     ${circle_include_dir}/font.hpp
     ${circle_include_dir}/number_animation.hpp

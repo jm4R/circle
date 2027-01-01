@@ -9,6 +9,7 @@ add_subdirectory(demo)
 add_subdirectory(demo-declarative)
 add_subdirectory(experiments)
 add_subdirectory(gallery)
+add_subdirectory(markdown)
 add_subdirectory(text-editor)
 if (NOT EMSCRIPTEN)
     add_subdirectory(git-log)
@@ -40,6 +41,7 @@ if (EMSCRIPTEN)
         circle-demo-declarative
         circle-experiments
         circle-gallery
+        circle-markdown
         circle-text-editor
     )
         set_property(TARGET ${example} APPEND PROPERTY
