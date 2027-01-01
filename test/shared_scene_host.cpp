@@ -26,10 +26,10 @@ void require(bool condition, const std::string& message)
     }
 }
 
-class module
+class loaded_plugin
 {
 public:
-    explicit module(const char* path) : path_{path}
+    explicit loaded_plugin(const char* path) : path_{path}
     {
 #if defined(_WIN32)
         handle_ = LoadLibraryA(path);
@@ -39,9 +39,9 @@ public:
         require(handle_ != nullptr, "cannot load " + path_);
     }
 
-    ~module() { unload(); }
-    module(const module&) = delete;
-    module& operator=(const module&) = delete;
+    ~loaded_plugin() { unload(); }
+    loaded_plugin(const loaded_plugin&) = delete;
+    loaded_plugin& operator=(const loaded_plugin&) = delete;
 
     template <typename Function>
     Function symbol(const char* name) const
@@ -103,7 +103,7 @@ public:
         own_->text = BIND_EQ(state_.caption);
     }
 
-    void show_part_of(const module& plugin)
+    void show_part_of(const loaded_plugin& plugin)
     {
         ptr<item> part;
         plugin.symbol<create_part_fn>("create_part")(state_, part);
@@ -182,7 +182,7 @@ private:
     raster_target target_{200, 100};
 };
 
-bool has_assertions(const module& plugin)
+bool has_assertions(const loaded_plugin& plugin)
 {
     return plugin.symbol<built_with_assertions_fn>("built_with_assertions")();
 }
@@ -196,8 +196,8 @@ int main(int argc, char** argv)
         require(argc == 3, "expected a plugin with and one without assertions");
         for (int round = 0; round < 3; ++round)
         {
-            module with_assertions{argv[1]};
-            module without_assertions{argv[2]};
+            loaded_plugin with_assertions{argv[1]};
+            loaded_plugin without_assertions{argv[2]};
             require(has_assertions(with_assertions) &&
                         !has_assertions(without_assertions),
                     "the plugins are not built differently");
