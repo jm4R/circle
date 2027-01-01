@@ -5,6 +5,11 @@ reactive properties, bindings, anchors, layouts and controls to plain C++20,
 renders them with [Skia](https://skia.org) and runs them in SDL3 windows, in
 the browser through WebAssembly, or inside another framework's window.
 
+Branch | Linux and browsers | Windows, macOS and Android
+:---: | --- | ---
+[`master`](https://github.com/jm4R/circle/tree/master) | [![CI](https://github.com/jm4R/circle/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/jm4R/circle/actions/workflows/build.yml?query=branch%3Amaster) | [![CI](https://github.com/jm4R/circle/actions/workflows/platform-builds.yml/badge.svg?branch=master)](https://github.com/jm4R/circle/actions/workflows/platform-builds.yml?query=branch%3Amaster)
+[`develop`](https://github.com/jm4R/circle/tree/develop) | [![CI](https://github.com/jm4R/circle/actions/workflows/build.yml/badge.svg?branch=develop)](https://github.com/jm4R/circle/actions/workflows/build.yml?query=branch%3Adevelop) | [![CI](https://github.com/jm4R/circle/actions/workflows/platform-builds.yml/badge.svg?branch=develop)](https://github.com/jm4R/circle/actions/workflows/platform-builds.yml?query=branch%3Adevelop)
+
 <p align="center">
   <img src="docs/images/widget-gallery.png" alt="Circle widget gallery with buttons, check boxes, radio buttons and switches" width="49%">
   <img src="docs/images/music-player.png" alt="Music player demo with album art, equalizer and a filterable playlist" width="49%">
