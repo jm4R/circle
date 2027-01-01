@@ -41,6 +41,10 @@ you are new to Circle.
   on each side. Their text is aligned to the left and they are 120 wide by default, not 180.
 - `table_view` and `tree_view` have the accessible roles `table` and `tree` instead of
   `list`, with rows and cells inside. A delegate that set a cell role itself can drop it.
+- Fonts added with `font_database::add_memory()` or `add_file()` are found by their name
+  also when it has capital letters. `set_emergency_family()` names the added font for
+  families that do not exist and for text without a family; it no longer replaces fonts
+  that the system has.
 - `gfx::context` has only `canvas`, `opacity` and `device_pixel_ratio` left. Its SDL
   members, `surface`, `device` and `runtime_service` were internal; use the runtime of
   the scene where you need one.

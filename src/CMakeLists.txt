@@ -164,10 +164,6 @@ add_library(circle-core-objects OBJECT
     private/web_text_input.hpp private/web_text_input.cpp
     private/web_accessibility.hpp private/web_accessibility.cpp
     private/drag_session.hpp private/drag_session.cpp
-    private/standard_fonts/Roboto-Bold.ttf.cpp
-    private/standard_fonts/Roboto-BoldItalic.ttf.cpp
-    private/standard_fonts/Roboto-Italic.ttf.cpp
-    private/standard_fonts/Roboto-Regular.ttf.cpp
     private/standard_fonts/standard_fonts.hpp
 
     ${circle_include_dir}/anchors.hpp
@@ -358,6 +354,21 @@ target_link_libraries(circle-core-objects PRIVATE
     circle::reactive SDL3::SDL3-static skia::skia ${circle_skia_svg}
     ${circle_skia_text}
 )
+if (NOT CIRCLE_BUNDLED_FONTS STREQUAL "none")
+    target_sources(circle-core-objects PRIVATE
+        private/standard_fonts/Roboto-Bold.ttf.cpp
+        private/standard_fonts/Roboto-Regular.ttf.cpp)
+    target_compile_definitions(circle-core-objects PRIVATE
+        CIRCLE_BUNDLED_UPRIGHT_FONTS)
+endif()
+if (CIRCLE_BUNDLED_FONTS STREQUAL "all")
+    target_sources(circle-core-objects PRIVATE
+        private/standard_fonts/Roboto-BoldItalic.ttf.cpp
+        private/standard_fonts/Roboto-Italic.ttf.cpp)
+    target_compile_definitions(circle-core-objects PRIVATE
+        CIRCLE_BUNDLED_ITALIC_FONTS)
+endif()
+
 if (circle_skia_text)
     target_compile_definitions(circle-core-objects PRIVATE CIRCLE_TEXT_SHAPING)
 endif()

@@ -107,7 +107,8 @@ void text_item::draw(gfx::context ctx)
     }
 
     const circle::color c = color;
-    SkFont skFont(sk_ref_sp(f.typeface), render_font_size_);
+    f.size = render_font_size_;
+    const SkFont skFont = detail::make_sk_font(f);
     SkFontMetrics metrics{};
     skFont.getMetrics(&metrics);
     const float line_height = detail::line_height_of(metrics);
@@ -242,7 +243,7 @@ bool text_item::update_layout(gfx::font_context f)
     const float wrap_width = wrap_mode != no_wrap && available_width > 0
                                  ? available_width
                                  : std::numeric_limits<float>::infinity();
-    SkFont skFont(sk_ref_sp(f.typeface), f.size);
+    SkFont skFont = detail::make_sk_font(f);
     render_font_size_ = f.size;
     if (font_size_mode != fixed_size && !text->empty())
     {

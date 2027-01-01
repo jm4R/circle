@@ -47,6 +47,8 @@ struct font_context
 {
     SkTypeface* typeface{};
     float size{12.0f};
+    // The font has no italics, so the upright glyphs have to lean.
+    bool oblique{};
 };
 
 } // namespace circle::gfx

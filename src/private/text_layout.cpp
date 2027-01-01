@@ -24,6 +24,11 @@ bool is_space(std::int32_t codepoint)
 SkFont make_sk_font(const gfx::font_context& context)
 {
     SkFont result(sk_ref_sp(context.typeface), context.size);
+    if (context.oblique)
+    {
+        constexpr float slope = -0.2f;
+        result.setSkewX(slope);
+    }
 #if defined(__APPLE__) || defined(_WIN32)
     // Core Text and DirectWrite report fractional advances; without this,
     // SkShaper rounds every advance to whole pixels.

@@ -76,10 +76,20 @@ target_link_libraries(circle-backend-headers INTERFACE
     skia::skia
 )
 
+set(CIRCLE_BUNDLED_FONTS "all" CACHE STRING
+    "Roboto fonts inside the library: all, upright (no italics) or none")
+set_property(CACHE CIRCLE_BUNDLED_FONTS PROPERTY STRINGS all upright none)
+if (NOT CIRCLE_BUNDLED_FONTS MATCHES "^(all|upright|none)$")
+    message(FATAL_ERROR
+        "CIRCLE_BUNDLED_FONTS is \"${CIRCLE_BUNDLED_FONTS}\" instead of all, "
+        "upright or none")
+endif()
+string(COMPARE EQUAL "${CIRCLE_BUNDLED_FONTS}" "all" circle_all_fonts)
+
 # The test suite needs an SDL video driver, which Emscripten only provides
-# inside a browser page.
+# inside a browser page, and every bundled font.
 cmake_dependent_option(CIRCLE_TEST "Generate test target" ON
-    "${PROJECT_IS_TOP_LEVEL};NOT EMSCRIPTEN;NOT ANDROID" OFF)
+    "${PROJECT_IS_TOP_LEVEL};NOT EMSCRIPTEN;NOT ANDROID;circle_all_fonts" OFF)
 cmake_dependent_option(
     CIRCLE_BUILD_EXAMPLES
     "Build Circle examples"
@@ -89,7 +99,7 @@ cmake_dependent_option(
 )
 cmake_dependent_option(CIRCLE_WASM_SMOKE_TEST
     "Generate the browser smoke test (run with emrun)" ON
-    "${PROJECT_IS_TOP_LEVEL};EMSCRIPTEN" OFF)
+    "${PROJECT_IS_TOP_LEVEL};EMSCRIPTEN;circle_all_fonts" OFF)
 cmake_dependent_option(CIRCLE_BENCHMARKS "Build headless performance baselines" OFF
     "NOT EMSCRIPTEN" OFF)
 option(CIRCLE_COVERAGE "Generate the coverage report" OFF)

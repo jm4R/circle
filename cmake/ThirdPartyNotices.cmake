@@ -18,8 +18,10 @@ function(circle_write_third_party_notices output)
 
     _circle_append_notice("${output}" "reactive-cpp"
         "${reactive-cpp_SOURCE_DIR}/LICENSE.txt")
-    _circle_append_notice("${output}" "Roboto fonts"
-        "${circle_SOURCE_DIR}/src/private/standard_fonts/LICENSE.txt")
+    if (NOT CIRCLE_BUNDLED_FONTS STREQUAL "none")
+        _circle_append_notice("${output}" "Roboto fonts"
+            "${circle_SOURCE_DIR}/src/private/standard_fonts/LICENSE.txt")
+    endif()
     if (NOT EMSCRIPTEN)
         _circle_append_notice("${output}" "SDL"
             "${SDL3_SOURCE_DIR}/LICENSE.txt")

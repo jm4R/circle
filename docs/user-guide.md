@@ -2270,6 +2270,20 @@ emitting frame_rendered. CPU export requires explicit texture.read_pixels().
 Native window snapshots use the active backend; offscreen scene snapshots are
 CPU-backed. Readback is not part of normal GPU presentation.
 
+Circle contains four Roboto fonts for systems without fonts of their own, above all
+browsers. Set the CMake option `CIRCLE_BUNDLED_FONTS` to `upright` to leave out the
+italics, which makes a browser download about 0.19 MB smaller, or to `none` (0.37 MB).
+Text in a font without italics leans its upright letters instead. With `none`, a browser
+shows no text until the application adds a font:
+
+```cpp
+circle::application app;
+app.fonts().add_memory(my_font_data, my_font_size); // before creating the window
+```
+
+The data has to outlive the application. An added font is used by its name in
+`font.family`, and for all text that has no family where the system offers no font.
+
 Browser applications have one canvas/window. Their exec() hands control to RAF
 and does not return; main's locals are not destroyed on quit. Popups/dialogs are
 in-window overlays. See [WebAssembly instructions](../README.md#webassembly-emscripten).
