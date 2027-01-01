@@ -36,31 +36,15 @@ public:
     // Like the default property of a QML Menu: any item becomes a row and a
     // menu a submenu, both owned by this menu.
     using child_container = menu;
-    template <typename T>
-    tracking_ptr<T> add()
-    {
-        if constexpr (detail::content_item_type<T>)
-        {
-            auto created = make_ptr<T>();
-            tracking_ptr<T> result = created;
-            insert_entry(row_count(), make_entry(std::move(created)));
-            return result;
-        }
-        else
-        {
-            auto created = child_host().template add<T>();
-            if constexpr (std::is_base_of_v<menu, T>)
-            {
-                add_menu(created);
-            }
-            return created;
-        }
-    }
+    using popup::add;
     // Adds an existing row or submenu, which keeps its owner.
-    void add(item_ptr row) { insert_row(row_count(), std::move(row), {}); }
+    void add(item_ptr row) override
+    {
+        insert_row(row_count(), std::move(row), {});
+    }
     void add(tracking_ptr<menu> value) { add_menu(std::move(value)); }
     // After a child of the menu; a row of the menu moves there.
-    void insert_after(const item_ptr& sibling, item_ptr row);
+    void insert_after(const item_ptr& sibling, item_ptr row) override;
     void move_item(int from, int to);
 
     tracking_ptr<menu_item> add_item(std::string text);
@@ -75,6 +59,8 @@ public:
     void dismiss() override;
 
 protected:
+    void own_child(ptr<item> child) override;
+    void object_added(const tracking_ptr<object>& value) override;
     void set_visible(bool value) override;
     void update_implicit_size() override;
     void on_theme_changed() override;

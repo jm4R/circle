@@ -370,7 +370,40 @@ item::~item()
 
 void item::add(item_ptr child)
 {
-    insert(std::move(child), children_.size());
+    insert(std::move(child), last_child);
+}
+
+void item::insert(item_ptr child, std::size_t index)
+{
+    item& host = child_host();
+    if (&host == this)
+    {
+        insert_child(std::move(child), index);
+        return;
+    }
+    host.insert(std::move(child), index);
+}
+
+void item::insert_after(const item_ptr& sibling, item_ptr child)
+{
+    item& host = child_host();
+    if (&host == this)
+    {
+        insert_child_after(sibling, std::move(child));
+        return;
+    }
+    host.insert_after(sibling, std::move(child));
+}
+
+void item::own_child(ptr<item> child)
+{
+    item& host = child_host();
+    if (&host == this)
+    {
+        add_owned_item(std::move(child));
+        return;
+    }
+    host.own_child(std::move(child));
 }
 
 layout_attached& item::layout()
@@ -387,7 +420,7 @@ const layout_attached& item::layout() const
     return const_cast<item*>(this)->layout();
 }
 
-void item::insert(item_ptr child, std::size_t index)
+void item::insert_child(item_ptr child, std::size_t index)
 {
     if (!child || child->parent() == this)
     {
@@ -525,7 +558,7 @@ void item::insert(item_ptr child, std::size_t index)
     }
 }
 
-void item::insert_after(const item_ptr& sibling, item_ptr child)
+void item::insert_child_after(const item_ptr& sibling, item_ptr child)
 {
     cleanup_children();
     if (child && child != sibling && child->parent() == this)
@@ -558,7 +591,7 @@ void item::insert_after(const item_ptr& sibling, item_ptr child)
             break;
         }
     }
-    insert(std::move(child), index);
+    insert_child(std::move(child), index);
 }
 
 void item::order_children(const std::vector<item_ptr>& order)

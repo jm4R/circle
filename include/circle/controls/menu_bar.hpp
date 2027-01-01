@@ -32,6 +32,7 @@ public:
     // Like the default property of a QML MenuBar: a menu gets an item in the
     // bar and is owned by it.
     using child_container = menu_bar;
+    using container::add;
     template <typename T>
     tracking_ptr<T> add()
     {
@@ -45,7 +46,6 @@ public:
         }
     }
     void add(tracking_ptr<menu> value) { add_menu(std::move(value)); }
-    void add(item_ptr content) { container::add(std::move(content)); }
 
     tracking_ptr<menu> add_menu(std::string title);
     void add_menu(tracking_ptr<menu> value);
@@ -55,6 +55,9 @@ public:
     tracking_ptr<menu> menu_at(int index) const;
 
 protected:
+    // A menu added through a pointer to another type. The bar observes it, as
+    // the item owns it already.
+    void object_added(const tracking_ptr<object>& value) override;
     void draw(gfx::context ctx) override;
     void update_implicit_size() override;
     void content_added(item& content) override;

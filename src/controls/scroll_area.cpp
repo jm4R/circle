@@ -106,30 +106,34 @@ scroll_area::scroll_area()
     });
 }
 
-void scroll_area::adopt_content(item& content)
+void scroll_area::adopt_content(const item_ptr& content)
 {
-    if (auto* area = dynamic_cast<text_area*>(&content))
+    if (content && content->parent() == flickable_)
     {
-        area->attach_to(*this);
+        if (auto* area = dynamic_cast<text_area*>(content.get()))
+        {
+            area->attach_to(*this);
+        }
     }
+}
+
+void scroll_area::own_child(ptr<item> child)
+{
+    const item_ptr content = child;
+    item::own_child(std::move(child));
+    adopt_content(content);
 }
 
 void scroll_area::insert(item_ptr child, std::size_t index)
 {
-    child_host().insert(child, index);
-    if (child && child->parent() == flickable_)
-    {
-        adopt_content(*child);
-    }
+    item::insert(child, index);
+    adopt_content(child);
 }
 
 void scroll_area::insert_after(const item_ptr& sibling, item_ptr child)
 {
-    child_host().insert_after(sibling, child);
-    if (child && child->parent() == flickable_)
-    {
-        adopt_content(*child);
-    }
+    item::insert_after(sibling, child);
+    adopt_content(child);
 }
 
 void scroll_area::on_event(event& ev)

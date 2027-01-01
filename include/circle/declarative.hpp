@@ -48,12 +48,20 @@ decltype(auto) anchors_of(T& value)
     }
 }
 
-// The item that receives children declared inside a value: a popup keeps them
-// in its content item.
+// True for a type that overrides item::child_host() or is a popup.
+template <typename T>
+constexpr bool has_own_child_host = requires {
+    &T::child_host;
+    requires !std::is_same_v<decltype(&T::child_host),
+                             ::circle::item& (::circle::item::*)()>;
+};
+
+// The item that receives children declared inside a value, with the type of the
+// value where that is the value itself.
 template <typename T>
 decltype(auto) child_host_of(T& value)
 {
-    if constexpr (requires { value.child_host(); })
+    if constexpr (has_own_child_host<T>)
     {
         return value.child_host();
     }
@@ -63,8 +71,8 @@ decltype(auto) child_host_of(T& value)
     }
 }
 
-// The class whose add() takes children declared inside a value: its container
-// class, like the default property of a QML type, or item. Naming the class
+// The class whose add() takes children declared inside a value: item, or the
+// class named by popups and menu bars, which also take a menu. Naming the class
 // keeps a child called add from hiding the function.
 template <typename T>
 decltype(auto) child_container_of(T& value)

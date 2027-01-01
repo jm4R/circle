@@ -663,7 +663,7 @@ private:
         {
             // The roles have their values before the setup binds to them.
             setup(*child);
-            item::add(child);
+            this->insert_child(child);
             value->instance = retain_item(std::move(child));
         }
         value->instance->visible = true;

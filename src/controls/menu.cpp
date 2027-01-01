@@ -127,6 +127,24 @@ menu::entry menu::make_entry(ptr<item> row)
     return result;
 }
 
+void menu::own_child(ptr<item> child)
+{
+    if (child->creates_siblings())
+    {
+        popup::own_child(std::move(child));
+        return;
+    }
+    insert_entry(row_count(), make_entry(std::move(child)));
+}
+
+void menu::object_added(const tracking_ptr<object>& value)
+{
+    if (dynamic_cast<menu*>(value.get()))
+    {
+        add_menu(static_pointer_cast<menu>(value));
+    }
+}
+
 void menu::insert_after(const item_ptr& sibling, item_ptr row)
 {
     const int index = detail::content_index_after(
@@ -148,6 +166,11 @@ void menu::insert_row(int index, item_ptr row, const item_ptr& after)
 {
     if (!row || index_of(row.get()) >= 0)
     {
+        return;
+    }
+    if (row->creates_siblings())
+    {
+        child_host().insert_after(after ? after : item_at(index - 1), row);
         return;
     }
     entry added;
@@ -261,7 +284,14 @@ void menu::insert_entry(int index, entry value, item_ptr after)
     }
     const auto before = item_at(index);
     items_.insert(items_.begin() + index, std::move(value));
-    detail::place_content(child_host(), row, after, before);
+    if (item& host = child_host(); after && after->parent().get() == &host)
+    {
+        host.insert_after(after, row);
+    }
+    else
+    {
+        host.insert(row, detail::child_index_of(host, before.get()));
+    }
     if (!self || !row)
     {
         return;

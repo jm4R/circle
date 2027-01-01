@@ -28,25 +28,19 @@ int content_index_after(const item& host, const item* sibling,
     return index;
 }
 
-// Attaches content after a child of the host or, without one, before another.
-inline void place_content(item& host, const item_ptr& content,
-                          const item_ptr& after, const item_ptr& before)
+// Index of a child among the live children of the host, or their number.
+inline std::size_t child_index_of(const item& host, const item* wanted)
 {
-    if (after && after->parent().get() == &host)
-    {
-        host.insert_after(after, content);
-        return;
-    }
     std::size_t index = 0;
     for (const auto& child : host.children())
     {
-        if (child && child == before)
+        if (child && child.get() == wanted)
         {
             break;
         }
         index += child ? 1 : 0;
     }
-    host.insert(content, index);
+    return index;
 }
 
 } // namespace circle::detail

@@ -137,13 +137,22 @@ public:
     template <typename T>
     tracking_ptr<T> add()
     {
-        return child_host().template add<T>();
+        if constexpr (std::is_base_of_v<item, T>)
+        {
+            auto created = make_ptr<T>();
+            tracking_ptr<T> result = created;
+            own_child(std::move(created));
+            return result;
+        }
+        else
+        {
+            auto result = child_host().template add<T>();
+            object_added(result);
+            return result;
+        }
     }
-    void add(item_ptr child) { child_host().add(std::move(child)); }
-    void insert_after(const item_ptr& sibling, item_ptr child)
-    {
-        child_host().insert_after(sibling, std::move(child));
-    }
+    virtual void add(item_ptr child);
+    virtual void insert_after(const item_ptr& sibling, item_ptr child);
     item& child_host() const;
 
     template <typename T>
@@ -168,6 +177,10 @@ public:
     std::pair<float, float> map_to_local(float scene_x, float scene_y) const;
 
 protected:
+    // As in item.
+    virtual void own_child(ptr<item> child);
+    virtual void object_added(const tracking_ptr<object>& /*value*/) {}
+
     // Paints the panel behind the content.
     virtual void draw(gfx::context ctx);
     virtual void update_implicit_size();

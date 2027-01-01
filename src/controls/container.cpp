@@ -35,10 +35,47 @@ void container::insert_item(int index, item_ptr content)
     insert_entry(index, std::move(content), false);
 }
 
+void container::own_child(ptr<item> child)
+{
+    if (child->creates_siblings())
+    {
+        control::own_child(std::move(child));
+        return;
+    }
+    insert_owned(static_cast<int>(items_.size()), std::move(child));
+}
+
+void container::insert(item_ptr content, std::size_t index)
+{
+    const int position = static_cast<int>(std::min(index, items_.size()));
+    if (content && content->creates_siblings())
+    {
+        place_child(content, item_at(position - 1), item_at(position));
+        return;
+    }
+    insert_item(position, std::move(content));
+}
+
+void container::place_child(const item_ptr& child, const item_ptr& after,
+                            const item_ptr& before)
+{
+    if (after && after->parent() == this)
+    {
+        insert_child_after(after, child);
+        return;
+    }
+    insert_child(child, detail::child_index_of(*this, before.get()));
+}
+
 void container::insert_after(const item_ptr& sibling, item_ptr content)
 {
     if (!content || content == sibling || content.get() == this)
     {
+        return;
+    }
+    if (content->creates_siblings())
+    {
+        insert_child_after(sibling, std::move(content));
         return;
     }
     const auto position = [&] {
@@ -83,7 +120,7 @@ void container::insert_entry(int index, item_ptr content, bool owned,
     }
     const auto before = item_at(index);
     items_.insert(items_.begin() + index, std::move(added));
-    detail::place_content(*this, content, after, before);
+    place_child(content, after, before);
     content_added(*content);
     if (previous_current == -1 && items_.size() == 1)
     {

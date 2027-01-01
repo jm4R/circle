@@ -945,6 +945,15 @@ avoiding duplicated inherited CRTP bases and ambiguous member lookup.
 Inherited public declared children and protected tags can be reused by derived
 bodies without another allocation.
 
+Where a child goes is decided at run time by virtual functions of item:
+`child_host()` names the item that keeps the children, `insert()`, `insert_after()`
+and `own_child()` forward to it, and Container overrides them to keep its list of
+entries. `add<T>()` passes other objects to `object_added()`, from which MenuBar and
+Menu take menus. Popup mirrors these functions, because it is not an item. Code that
+builds a control uses `add_internal()`, `insert_child()` and `insert_child_after()`,
+which never forward. A repeater reports `creates_siblings()` and so takes no place
+among the content itself.
+
 Keep the generated scope contract (root/obj/parent/anchors/model/index) in sync
 with the [user DSL reference](user-guide.md#declarative-dsl). Qualified type names
 are necessary when inherited properties hide types; public aliases text_item/text

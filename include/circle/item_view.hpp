@@ -652,7 +652,7 @@ private:
             return result;
         }
         auto created = make_label_();
-        item::add(created);
+        this->insert_child(created);
         auto result = retain_item(std::move(created));
         for (auto* size : {&result->width, &result->height})
         {
@@ -789,7 +789,7 @@ private:
         row.data = model_->at(index);
         setup_(*child, row.index, row.data);
         auto e = std::make_unique<entry>(row);
-        item::add(child);
+        this->insert_child(child);
         e->instance = retain_item(std::move(child));
         auto& extent = is_vertical() ? e->instance->height : e->instance->width;
         e->size_changed = extent.value_changed().connect([this] {

@@ -415,6 +415,21 @@ item& popup::child_host() const
     return content ? *content : *default_content_;
 }
 
+void popup::add(item_ptr child)
+{
+    child_host().add(std::move(child));
+}
+
+void popup::insert_after(const item_ptr& sibling, item_ptr child)
+{
+    child_host().insert_after(sibling, std::move(child));
+}
+
+void popup::own_child(ptr<item> child)
+{
+    child_host().own_child(std::move(child));
+}
+
 void popup::update_scene()
 {
     auto* owner = scene();

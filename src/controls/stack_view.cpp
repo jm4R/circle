@@ -253,7 +253,7 @@ item_ptr stack_view::get(int index) const
 
 void stack_view::attach_page(item_ptr page)
 {
-    circle::item::add(page);
+    insert_child(page);
     page->x = 0;
     page->y = 0;
     page->width = BIND_EQ(width);

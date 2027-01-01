@@ -51,6 +51,14 @@ tracking_ptr<menu> menu_bar::add_owned_menu(ptr<menu> value)
     return result;
 }
 
+void menu_bar::object_added(const tracking_ptr<object>& value)
+{
+    if (dynamic_cast<menu*>(value.get()))
+    {
+        add_menu(static_pointer_cast<menu>(value));
+    }
+}
+
 void menu_bar::add_menu(tracking_ptr<menu> value)
 {
     insert_menu(*count, std::move(value));

@@ -65,12 +65,6 @@ ptr<T> make_child_object(item& parent)
 template <typename T>
 void set_object_parent(const tracking_ptr<T>& child, item& parent);
 
-// Items that take a place among the content of a container or menu, unlike a
-// repeater, which only creates such items.
-template <typename T>
-concept content_item_type =
-    std::is_base_of_v<item, T> && !requires { T::creates_siblings; };
-
 // Key signal with QML Keys semantics (BeforeItem priority): connected
 // handlers run first, and the item's own handling (connect_own) runs only for
 // events they leave unaccepted.
@@ -191,11 +185,17 @@ public:
     item_ptr next_item_in_focus_chain(bool forward = true);
 
     const item_ptr& parent() const noexcept { return parent_; }
+    // The item whose children() receive what add() and insert() get: this one,
+    // or the content of a control that keeps its children there.
+    virtual item& child_host() { return *this; }
     void add(item_ptr child);
-    void insert(item_ptr child, std::size_t index);
+    virtual void insert(item_ptr child, std::size_t index);
     // Inserts after sibling, or at the end if sibling is not a child. A child
     // of this item moves there.
-    void insert_after(const item_ptr& sibling, item_ptr child);
+    virtual void insert_after(const item_ptr& sibling, item_ptr child);
+    // True for a repeater, which takes no place among the content of a
+    // container itself, but creates items that do.
+    virtual bool creates_siblings() const { return false; }
     virtual circle::scene* scene();
     virtual const circle::scene* scene() const;
     // The SDL window hosting this item's scene, if any.
@@ -276,16 +276,21 @@ public:
     {
         if constexpr (std::is_base_of_v<item, T>)
         {
-            return add_owned_item(make_ptr<T>());
+            auto created = make_ptr<T>();
+            tracking_ptr<T> result = created;
+            own_child(std::move(created));
+            return result;
         }
         else
         {
             static_assert(std::is_base_of_v<object, T>,
                           "Only objects can be children");
-            auto created = detail::make_child_object<T>(*this);
+            item& host = child_host();
+            auto created = detail::make_child_object<T>(host);
             tracking_ptr<T> result = created;
-            owning_objects_.emplace_back(std::move(created));
-            detail::set_object_parent(result, *this);
+            host.owning_objects_.emplace_back(std::move(created));
+            detail::set_object_parent(result, host);
+            object_added(result);
             return result;
         }
     }
@@ -406,6 +411,16 @@ protected:
     }
 
 protected:
+    // Takes an item made by add<T>().
+    virtual void own_child(ptr<item> child);
+    // Called for an object other than an item made by add<T>().
+    virtual void object_added(const tracking_ptr<object>& /*value*/) {}
+
+    // Insert among the children of this item itself, whatever its child_host().
+    void insert_child(item_ptr child, std::size_t index = last_child);
+    void insert_child_after(const item_ptr& sibling, item_ptr child);
+    static constexpr std::size_t last_child = static_cast<std::size_t>(-1);
+
     // A component part keeps its original owner even if reparented visually.
     template <typename T, typename... Args>
         requires std::is_base_of_v<item, T>
@@ -444,7 +459,7 @@ private:
     {
         tracking_ptr<T> result = child;
         owning_items_.emplace_back(std::move(child));
-        add(result);
+        insert_child(result);
         return result;
     }
 

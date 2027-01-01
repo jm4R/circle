@@ -1,10 +1,10 @@
 #include <circle/column.hpp>
 #include <circle/controls/dialog_button_box.hpp>
 #include <circle/controls/group_box.hpp>
-#include <circle/controls/pane.hpp>
 #include <circle/controls/menu.hpp>
 #include <circle/controls/menu_bar.hpp>
 #include <circle/controls/menu_separator.hpp>
+#include <circle/controls/pane.hpp>
 #include <circle/controls/scroll_area.hpp>
 #include <circle/controls/tab_bar.hpp>
 #include <circle/controls/text_area.hpp>
@@ -190,6 +190,172 @@ TEMPLATE_TEST_CASE("add puts children into the content", "[containers]",
     const std::vector<item_ptr> expected{front, first, between, outside};
     CHECK(box->content_item()->children() == expected);
     CHECK(box->children().size() == 1);
+}
+
+TEMPLATE_TEST_CASE("The type of the pointer does not change where children go",
+                   "[containers]", group_box, pane, frame, tool_bar)
+{
+    runtime host;
+    trackable<TestType> box;
+    item_ptr base = box;
+    auto first = base->add<rectangle>();
+    auto outside = make_ptr<rectangle>();
+    base->add(outside);
+    auto between = make_ptr<rectangle>();
+    base->insert_after(first, between);
+    auto front = make_ptr<rectangle>();
+    base->insert(front, 0);
+    const std::vector<item_ptr> expected{front, first, between, outside};
+    CHECK(&base->child_host() == box->content_item().get());
+    CHECK(box->content_item()->children() == expected);
+    CHECK(box->children().size() == 1);
+
+    auto context = base->add<menu>();
+    CHECK(context->parent() == box->content_item());
+}
+
+TEST_CASE("scroll_area attaches an editor added through an item_ptr",
+          "[containers]")
+{
+    runtime host;
+    const auto attached = [](auto add) {
+        trackable<scroll_area> area;
+        area->width = area->height = 100;
+        item_ptr base = area;
+        auto owner = add(*base);
+        CHECK(area->flickable_item()->children().size() == 1);
+        return *area->content_width >= 100;
+    };
+    CHECK(attached([](item& area) {
+        area.add<text_area>();
+        return ptr<item>{};
+    }));
+    CHECK(attached([](item& area) {
+        ptr<item> editor = make_ptr<text_area>();
+        area.add(editor);
+        return editor;
+    }));
+    CHECK(attached([](item& area) {
+        ptr<item> editor = make_ptr<text_area>();
+        area.insert_after({}, editor);
+        return editor;
+    }));
+}
+
+TEST_CASE("Containers take content through an item_ptr", "[containers]")
+{
+    runtime host;
+    trackable<tab_bar> tabs;
+    item_ptr base = tabs;
+    auto first = base->add<tab_button>();
+    auto last = make_ptr<tab_button>();
+    base->add(last);
+    auto middle = make_ptr<tab_button>();
+    base->insert(middle, 1);
+    auto second = make_ptr<tab_button>();
+    base->insert_after(first, second);
+    base->add<timer>();
+    REQUIRE(*tabs->count == 4);
+    CHECK(tabs->item_at(0) == first);
+    CHECK(tabs->item_at(1).get() == second.get());
+    CHECK(tabs->item_at(2).get() == middle.get());
+    CHECK(tabs->item_at(3).get() == last.get());
+    CHECK(tabs->take_item(0).get() == first.get());
+
+    trackable<menu_bar> bar;
+    base = bar;
+    auto file = base->add<menu>();
+    file->title = "File";
+    REQUIRE(*bar->count == 1);
+    CHECK(bar->menu_at(0) == file);
+}
+
+TEST_CASE("A menu takes rows through a popup pointer", "[containers]")
+{
+    runtime host;
+    trackable<menu> context;
+    tracking_ptr<popup> base = context;
+    auto first = base->add<menu_item>();
+    auto last = make_ptr<menu_item>();
+    base->add(last);
+    auto middle = make_ptr<menu_item>();
+    base->insert_after(first, middle);
+    auto sub = base->add<menu>();
+    REQUIRE(*context->count == 4);
+    CHECK(context->item_at(0) == first);
+    CHECK(context->item_at(1).get() == middle.get());
+    CHECK(context->item_at(2).get() == last.get());
+    CHECK(context->menu_at(3) == sub);
+}
+
+TEST_CASE("A repeater is no content wherever it is added", "[containers]")
+{
+    runtime host;
+    trackable<vector_model<std::string>> model{
+        std::vector<std::string>{"a", "b"}};
+    const auto fill = [&](repeater<std::string>& rows, auto target) {
+        rows.set_target(target);
+        rows.set_delegate<tab_button>(
+            [](tab_button& tab, property<int>&, property<std::string>& text) {
+                tab.text = BIND_EQ(text);
+            });
+        rows.set_model(model);
+    };
+    trackable<tab_bar> tabs;
+    auto last = tabs->add_item<tab_button>();
+    last->text = "z";
+    item_ptr base = tabs;
+    auto rows = make_ptr<repeater<std::string>>();
+    base->insert(rows, 0);
+    CHECK(*tabs->count == 1);
+    fill(*rows, base);
+    REQUIRE(*tabs->count == 3);
+    CHECK(tabs->item_at(2) == last);
+
+    trackable<menu> context;
+    auto entries = make_ptr<repeater<std::string>>();
+    context->add(entries);
+    CHECK(*context->count == 0);
+}
+
+namespace {
+
+struct framed : item
+{
+    framed() { body = add_internal<rectangle>(); }
+    item& child_host() override { return *body; }
+    tracking_ptr<rectangle> body;
+};
+
+COMPONENT(item, framed_user)
+{
+    DECLARE(framed, box);
+    DECLARE(rectangle, inner);
+    BODY(framed_user)
+    {
+        CHILD(framed, box)
+        {
+            CHILD(rectangle, inner)
+            {
+                obj.width = BIND_EQ(parent->width);
+            }
+            CHILD(rectangle, other)
+            {
+            }
+        }
+    }
+};
+
+} // namespace
+
+TEST_CASE("A component can choose where its children go", "[containers]")
+{
+    runtime host;
+    trackable<framed_user> user;
+    user->box->body->width = 40;
+    CHECK(user->box->children().size() == 1);
+    CHECK(user->box->body->children().size() == 2);
+    CHECK(*user->inner->width == 40);
 }
 
 TEST_CASE("add on a container appends content items", "[containers]")

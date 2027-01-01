@@ -20,10 +20,11 @@ template <typename T>
 class repeater : public item
 {
 public:
-    static constexpr bool creates_siblings = true;
     readonly_property<int, repeater> count{0};
 
     repeater() { visible = false; }
+
+    bool creates_siblings() const override { return true; }
 
     // The delegates become children of the target like declared ones: rows of a
     // menu, tabs of a tab_bar and so on.
@@ -42,15 +43,15 @@ public:
             {
                 return;
             }
-            if constexpr (requires { typename target_type::child_container; })
-            {
-                static_cast<typename target_type::child_container&>(*target)
-                    .insert_after(sibling, std::move(child));
-            }
-            else
+            if constexpr (std::is_base_of_v<item, target_type>)
             {
                 static_cast<item&>(*target).insert_after(sibling,
                                                          std::move(child));
+            }
+            else
+            {
+                static_cast<typename target_type::child_container&>(*target)
+                    .insert_after(sibling, std::move(child));
             }
         };
     }

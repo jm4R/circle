@@ -625,6 +625,21 @@ CHILD(menu, context)
 }
 ```
 
+The type of the pointer makes no difference: `add()`, `insert()` and `insert_after()`
+on an `item_ptr` to a `pane` also reach its content. A component of your own does the
+same by overriding `child_host()`, which returns the item for the children. Create
+that item with `add_internal<T>()`, which always adds to the component itself:
+
+```cpp
+struct card : circle::item
+{
+    card() { body = add_internal<circle::column>(); }
+    circle::item& child_host() override { return *body; }
+
+    circle::tracking_ptr<circle::column> body;
+};
+```
+
 `CHILDREN` puts its items at its own place among the declared ones, and keeps them
 there when the model changes. In a `menu_bar` repeat `menu_bar_item`s. To place an item over a `scroll_area` instead of inside it, make
 it a sibling.

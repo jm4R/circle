@@ -83,6 +83,9 @@ you are new to Circle.
   `tab_bar`, `menu` and `menu_bar` belong to the content, also with `CHILD`. Replace
   `scroll_area::add_content<T>()` with `add<T>()`. `content_item()->add<T>()` still
   works. Children you placed directly in such a control, to cover it, become siblings.
+  This holds for an `item_ptr` or `popup` pointer to the control too. Your own type
+  redirects children by overriding `item::child_host()` instead of hiding `add()`, and
+  a type that hid `insert()` or `insert_after()` now overrides them.
 - `item::visible` reads false below a hidden ancestor, also for the content of a
   closed popup. A child's `value_changed()` then reports the ancestor's changes
   too. `child_visibility_changed` still reports only children hidden or shown
