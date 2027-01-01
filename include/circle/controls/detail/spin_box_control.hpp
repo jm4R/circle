@@ -27,10 +27,11 @@ public:
     tracking_ptr<button> increase_button() const { return increase_button_; }
     tracking_ptr<button> decrease_button() const { return decrease_button_; }
 
-protected:
-    spin_box_control();
     void describe_accessibility(
         accessible_description& description) const override;
+
+protected:
+    spin_box_control();
     bool perform_accessibility_action(accessible_action action) override;
 
     void on_event(event& ev) override;

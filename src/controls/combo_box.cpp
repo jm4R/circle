@@ -983,6 +983,7 @@ void combo_box::describe_accessibility(
     }
     description.actions |=
         accessible_action::press | accessible_action::show_menu;
+    description.states |= accessible_state::expandable;
     if (popup_open)
     {
         description.states |= accessible_state::expanded;

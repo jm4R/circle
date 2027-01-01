@@ -54,10 +54,17 @@ table_view_base::table_view_base()
     };
     current_row.value_changed() += show;
     current_column.value_changed() += show;
-    const auto restate = [this] { update_cell_states(); };
+    const auto restate = [this] {
+        request_semantic_update();
+        update_cell_states();
+    };
     current_row.value_changed() += restate;
     current_column.value_changed() += restate;
-    selection_behavior.value_changed() += [this] { clear_selection(); };
+    selection_changed += [this] { request_semantic_update(); };
+    selection_behavior.value_changed() += [this] {
+        request_semantic_update();
+        clear_selection();
+    };
     selection_mode.value_changed() += [this] { clear_selection(); };
     key_pressed.connect_own([this](key_event& ev) {
         if (*enabled && (editor_ ? handle_editor_key(ev) : handle_edit_key(ev)))
@@ -1553,15 +1560,29 @@ void table_view_base::on_event(event& ev)
     {
         return;
     }
+    take_click(cell, ev.pointer.modifiers, circle::focus_reason::mouse);
+    if (self &&
+        (double_click_ ? edits_on_double_click(cell)
+                       : was_current && (*edit_triggers & selected_tapped) &&
+                             is_editable(cell)))
+    {
+        edit(cell);
+    }
+}
+
+void table_view_base::take_click(table_cell cell, key_modifiers modifiers,
+                                 circle::focus_reason reason)
+{
+    const auto self = item::tracking_from(this);
     if (pointer_navigation_enabled)
     {
         if (key_navigation_enabled)
         {
-            force_active_focus(circle::focus_reason::mouse);
+            force_active_focus(reason);
         }
         if (self)
         {
-            click_selection(cell, ev.pointer.modifiers);
+            click_selection(cell, modifiers);
         }
         if (self)
         {
@@ -1576,13 +1597,6 @@ void table_view_base::on_event(event& ev)
     {
         cell_clicked(cell);
     }
-    if (self &&
-        (double_click_ ? edits_on_double_click(cell)
-                       : was_current && (*edit_triggers & selected_tapped) &&
-                             is_editable(cell)))
-    {
-        edit(cell);
-    }
 }
 
 void table_view_base::cancel_pointer_state()
@@ -1596,7 +1610,164 @@ void table_view_base::describe_accessibility(
     accessible_description& description) const
 {
     flickable::describe_accessibility(description);
-    description.role = accessible_role::list;
+    description.role =
+        is_tree() ? accessible_role::tree : accessible_role::table;
+    description.row_count = *rows;
+    description.column_count = *columns;
+}
+
+accessible_role table_view_base::cell_role() const
+{
+    return accessible_role::cell;
+}
+
+void table_view_base::collect_accessible_children(
+    std::vector<accessible_node>& nodes) const
+{
+    const auto united = [](const rect& a, const rect& b) {
+        const float left = std::min(a.x, b.x);
+        const float top = std::min(a.y, b.y);
+        return rect{left, top, std::max(a.x + a.width, b.x + b.width) - left,
+                    std::max(a.y + a.height, b.y + b.height) - top};
+    };
+    std::vector<const item*> placed;
+    for (int row = *top_row; row >= 0 && row <= *bottom_row; ++row)
+    {
+        accessible_node line;
+        line.role = accessible_role::row;
+        line.row = row;
+        bool all_selected = true;
+        if (is_tree())
+        {
+            const auto outline = outline_of(row);
+            line.depth = outline.depth;
+            if (outline.expandable)
+            {
+                line.states |= accessible_state::expandable;
+            }
+            if (outline.expanded)
+            {
+                line.states |= accessible_state::expanded;
+            }
+        }
+        for (int column = *left_column; column <= *right_column; ++column)
+        {
+            const table_cell place{row, column};
+            const auto instance = instance_at(place);
+            if (!instance)
+            {
+                continue;
+            }
+            placed.push_back(instance.get());
+            // Takes the description of a delegate that is no more than the
+            // cell, and keeps any other one inside of it.
+            std::vector<accessible_node> content;
+            auto described = describe(*instance);
+            const bool is_cell = described.role == accessible_role::no_role ||
+                                 described.role == cell_role();
+            if (is_cell)
+            {
+                instance->collect_accessible_children(content);
+            }
+            else
+            {
+                collect_accessible(*instance, content);
+                described = {};
+            }
+            accessible_node cell;
+            static_cast<accessible_description&>(cell) = std::move(described);
+            cell.role = cell_role();
+            cell.row = row;
+            cell.column = column;
+            cell.source = instance;
+            const auto [left, top] = instance->map_to_scene(0, 0);
+            const auto [right, bottom] =
+                instance->map_to_scene(*instance->width, *instance->height);
+            cell.bounds = united({left, top, 0, 0}, {right, bottom, 0, 0});
+            cell.actions |= accessible_action::press;
+            if (column == 0 &&
+                has_state(line.states, accessible_state::expandable))
+            {
+                cell.actions |= accessible_action::toggle;
+            }
+            if (selection_behavior != selection_disabled)
+            {
+                cell.states |= accessible_state::selectable;
+            }
+            if (is_selected(place))
+            {
+                cell.states |= accessible_state::selected;
+            }
+            else
+            {
+                all_selected = false;
+            }
+            if (active_focus &&
+                place == table_cell{*current_row, *current_column})
+            {
+                cell.states |= accessible_state::focused;
+            }
+            if (editor_ && place == *editing_cell)
+            {
+                collect_accessible(*editor_, content);
+            }
+            cell.children = std::move(content);
+            line.bounds = line.children.empty()
+                              ? cell.bounds
+                              : united(line.bounds, cell.bounds);
+            line.children.push_back(std::move(cell));
+        }
+        if (line.children.empty())
+        {
+            continue;
+        }
+        if (selection_behavior == select_rows)
+        {
+            line.states |= accessible_state::selectable;
+            if (all_selected)
+            {
+                line.states |= accessible_state::selected;
+            }
+        }
+        nodes.push_back(std::move(line));
+    }
+    for (const auto& child : children())
+    {
+        if (child && child != editor_ &&
+            std::ranges::find(placed, child.get()) == placed.end())
+        {
+            collect_accessible(*child, nodes);
+        }
+    }
+}
+
+bool table_view_base::perform_child_accessibility_action(
+    item& child, accessible_action action)
+{
+    for (int row = *top_row; row >= 0 && row <= *bottom_row; ++row)
+    {
+        for (int column = *left_column; column <= *right_column; ++column)
+        {
+            if (instance_at({row, column}).get() != &child)
+            {
+                continue;
+            }
+            if (action == accessible_action::press)
+            {
+                take_click({row, column}, key_modifiers::none,
+                           circle::focus_reason::other);
+                return true;
+            }
+            if (action == accessible_action::toggle && column == 0 &&
+                outline_of(row).expandable)
+            {
+                toggle_row(row);
+                return true;
+            }
+            return false;
+        }
+    }
+    return false;
 }
 
 } // namespace circle

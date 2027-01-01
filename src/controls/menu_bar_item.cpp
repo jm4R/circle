@@ -130,6 +130,14 @@ void menu_bar_item::describe_accessibility(
 {
     abstract_button::describe_accessibility(description);
     description.role = accessible_role::menu_item;
+    if (const auto child = *menu)
+    {
+        description.states |= accessible_state::expandable;
+        if (child->visible)
+        {
+            description.states |= accessible_state::expanded;
+        }
+    }
 }
 
 } // namespace circle

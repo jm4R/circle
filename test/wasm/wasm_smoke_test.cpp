@@ -6,6 +6,7 @@
 #include <circle/application.hpp>
 #include <circle/column.hpp>
 #include <circle/controls/button.hpp>
+#include <circle/controls/slider.hpp>
 #include <circle/flow.hpp>
 #include <circle/grid.hpp>
 #include <circle/loader.hpp>
@@ -16,6 +17,7 @@
 #include <circle/sdl_input_adapter.hpp>
 #include <circle/text.hpp>
 #include <circle/timer.hpp>
+#include <circle/tree_view.hpp>
 #include <circle/window.hpp>
 
 #include "private/gfx.hpp"
@@ -655,6 +657,28 @@ void check_font_styles()
 
 } // namespace
 
+// Presses the right arrow on the element with the focus of the browser, or
+// first gives it to the slider.
+void press_mirrored_slider()
+{
+    EM_ASM({
+        var slider = document.querySelector('[role="slider"]');
+        if (!document.activeElement ||
+            document.activeElement.getAttribute("role") != "slider")
+        {
+            if (Module.circleSliderStepped)
+            {
+                return;
+            }
+            slider.focus();
+        }
+        Module.circleSliderStepped = true;
+        var event = new KeyboardEvent(
+            "keydown", {key: "ArrowRight", bubbles: true, cancelable: true});
+        document.activeElement.dispatchEvent(event);
+    });
+}
+
 int main(int argc, char* argv[])
 {
     check(argc == 2, "usage: circle-wasm-smoke-test opengl|raster");
@@ -718,6 +742,23 @@ int main(int argc, char* argv[])
     int accessible_clicks{};
     accessible_button->clicked.connect([&] { ++accessible_clicks; });
 
+    auto accessible_slider = main_window.content_item()->add<slider>();
+    accessible_slider->y = 200;
+    accessible_slider->width = 100;
+    accessible_slider->to = 10;
+    accessible_slider->value = 4;
+    accessible_slider->step_size = 1;
+
+    trackable<vector_tree_model<std::string>> files{1};
+    files->append(files->append(root_node, {"folder"}), {"inside"});
+    files->append(root_node, {"file"});
+    auto accessible_tree =
+        main_window.content_item()->add<tree_view<std::string>>();
+    accessible_tree->y = 120;
+    accessible_tree->width = 100;
+    accessible_tree->height = 70;
+    accessible_tree->set_model(files);
+
     int step{};
     timer driver;
     driver.interval = 250;
@@ -755,9 +796,60 @@ int main(int argc, char* argv[])
                 return 1;
             });
             check(mirrored == 1, "the ARIA mirror lacks the button");
+            const int described = EM_ASM_INT({
+                var get = function(selector, attribute)
+                {
+                    var element = document.querySelector(selector);
+                    return element ? element.getAttribute(attribute) : null;
+                };
+                var row = '[role="treegrid"] > [role="row"]';
+                return get('[role="slider"]', "aria-valuemin") == "0" &&
+                       get('[role="slider"]', "aria-valuemax") == "10" &&
+                       get('[role="slider"]', "aria-valuenow") == "4" &&
+                       get('[role="treegrid"]', "aria-rowcount") == "2" &&
+                       get(row, "aria-level") == "1" &&
+                       get(row, "aria-rowindex") == "1" &&
+                       get(row, "aria-expanded") == "false" &&
+                       get(row + ' > [role="gridcell"]', "aria-selected") ==
+                           "false";
+            });
+            check(described == 1,
+                  "the ARIA mirror lacks ranges, rows or negative states");
+            press_mirrored_slider();
             break;
         }
         case 2:
+        {
+            check(*accessible_slider->value == 5,
+                  "the ARIA mirror did not step the slider once");
+            // The element was rebuilt and has to keep the focus.
+            press_mirrored_slider();
+            EM_ASM({
+                document.querySelector('[role="treegrid"] [role="gridcell"]')
+                    .click();
+            });
+            break;
+        }
+        case 3:
+            check(*accessible_slider->value == 6,
+                  "the mirrored slider lost the focus after a step");
+            check(*accessible_tree->current_row == 0,
+                  "the ARIA mirror did not press the tree cell");
+            accessible_tree->expand(0);
+            break;
+        case 4:
+            check(EM_ASM_INT({
+                      return document.querySelectorAll(
+                                         '[role="row"][aria-level="2"]')
+                                     .length == 1 &&
+                             document.querySelector(
+                                 '[role="row"][aria-expanded="true"]') &&
+                             document
+                                     .getElementById(Module.canvas.getAttribute(
+                                         "aria-activedescendant"))
+                                     .getAttribute("role") == "gridcell";
+                  }) == 1,
+                  "the ARIA mirror does not show the expanded row");
             check(accessible_clicks == 1,
                   "the ARIA mirror did not activate the button");
             std::printf("PASS\n");

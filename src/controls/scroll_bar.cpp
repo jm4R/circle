@@ -251,6 +251,7 @@ void scroll_bar::describe_accessibility(
     control::describe_accessibility(description);
     description.role = accessible_role::scroll_bar;
     description.value = detail::accessible_number(*position);
+    description.range = {0, std::max(0.0f, 1 - *size), *position};
 }
 
 } // namespace circle

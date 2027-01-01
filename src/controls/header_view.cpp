@@ -1,3 +1,4 @@
+#include <circle/accessibility.hpp>
 #include <circle/controls/header_view.hpp>
 
 #include <circle/reactive/bind.hpp>
@@ -53,6 +54,14 @@ public:
         update_implicit_size();
     }
 
+    void describe_accessibility(
+        accessible_description& description) const override
+    {
+        item::describe_accessibility(description);
+        description.role = accessible_role::static_text;
+        description.name = *text;
+    }
+
 protected:
     void on_theme_changed() override
     {
@@ -89,6 +98,12 @@ private:
 };
 
 } // namespace
+
+accessible_role header_view::cell_role() const
+{
+    return *sync_direction == sync_vertically ? accessible_role::row_header
+                                              : accessible_role::column_header;
+}
 
 header_view::header_view(sync_direction_t direction)
     : model_{make_ptr<header_model>(direction == sync_horizontally)}

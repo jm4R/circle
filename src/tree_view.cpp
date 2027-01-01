@@ -1,5 +1,6 @@
 #include <circle/tree_view.hpp>
 
+#include <circle/accessibility.hpp>
 #include <circle/theme.hpp>
 
 #include "private/control_paint.hpp"
@@ -27,6 +28,14 @@ tree_view_delegate::tree_view_delegate()
     depth.value_changed() += resize;
     indentation.value_changed() += resize;
     update_implicit_size();
+}
+
+void tree_view_delegate::describe_accessibility(
+    accessible_description& description) const
+{
+    item::describe_accessibility(description);
+    description.role = accessible_role::static_text;
+    description.name = *text;
 }
 
 unit tree_view_delegate::text_start() const

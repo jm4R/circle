@@ -345,6 +345,7 @@ void slider::describe_accessibility(accessible_description& description) const
     control::describe_accessibility(description);
     description.role = accessible_role::slider;
     description.value = detail::accessible_number(*value);
+    description.range = {std::min(*from, *to), std::max(*from, *to), *value};
     description.actions |=
         accessible_action::increase | accessible_action::decrease;
     if (pressed)

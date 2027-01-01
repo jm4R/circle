@@ -20,6 +20,8 @@ public:
     void focus_changed(scene& owner, item* focused) override;
 
     void perform(int node, int action);
+    int focused_node() const { return focused_node_; }
+    const std::string& published() const { return published_; }
 
 private:
     int serialize(const accessible_node& node, std::string& output);
@@ -28,6 +30,8 @@ private:
     int handle_{-1};
     std::string published_;
     std::vector<item_ptr> nodes_;
+    // The innermost node with focus, which can be a cell of the focused table.
+    int focused_node_{-1};
 };
 
 // The ARIA role used for a Circle role; empty for plain text containers.

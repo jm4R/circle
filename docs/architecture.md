@@ -800,6 +800,14 @@ attached `accessible` overrides, looked up with `find_attached()` so querying
 never creates attached objects. Bounds are axis-aligned boxes of the four
 mapped corners, so rotation and scrolling are reflected.
 
+An item can arrange the nodes of its children in `collect_accessible_children()`.
+TableView uses this to put its flat delegates into `row` nodes, which have no item,
+with a `cell`, `column_header` or `row_header` for each delegate in view. Row and column
+counts include what is out of view. A delegate without a role gives its name to the
+cell; one with a role stays inside of it. Actions that a cell's item does not handle go
+up to `perform_child_accessibility_action()` of the table. `selectable` and `expandable`
+without `selected` and `expanded` let adapters report the negative state.
+
 Invalidation piggybacks on visual invalidation: every `scene::request_update()`
 marks semantics dirty, and attached-property changes do the same explicitly.
 A presented frame flushes `tree_changed()` once after polish, before painting,
@@ -809,6 +817,7 @@ Actions go through the scene, which checks scene membership, visibility and
 enablement before dispatching to the item.
 
 detail::web_accessibility (WebAssembly windows) serializes the tree to JSON,
+marks the innermost focused node, which can be a cell that has no focus of its own,
 skips DOM work when the serialization is unchanged (caret blinks invalidate
 visually but not semantically), and rebuilds the mirror otherwise. Node ids are
 pre-order indices into the last published tree, so DOM callbacks resolve items

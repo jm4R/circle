@@ -82,6 +82,7 @@ void tab_button::describe_accessibility(
 {
     abstract_button::describe_accessibility(description);
     description.role = accessible_role::page_tab;
+    description.states |= accessible_state::selectable;
     if (checked)
     {
         description.states |= accessible_state::selected;

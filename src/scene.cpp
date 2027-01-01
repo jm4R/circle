@@ -1246,6 +1246,8 @@ void scene::set_active_focus(item* target, circle::focus_reason reason)
     }
     auto losing = std::exchange(
         focused_item_, target ? item::tracking_from(target) : item_ptr{});
+    // Not every item repaints when it gains or loses the focus.
+    invalidate_accessibility();
     // A new text-input session must receive its area even if unchanged.
     input_method_area_.reset();
     const auto is_gaining = [&gaining](const item* candidate) {

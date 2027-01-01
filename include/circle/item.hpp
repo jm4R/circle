@@ -31,6 +31,7 @@ class item;
 class pointer_handler;
 using item_ptr = tracking_ptr<item>;
 struct accessible_description;
+struct accessible_node;
 enum class accessible_action : std::uint32_t;
 
 namespace detail {
@@ -259,8 +260,14 @@ public:
     // (focusability, focus and enabled state).
     virtual void
         describe_accessibility(accessible_description& description) const;
+    // Appends the nodes of the children. A view overrides it to arrange them.
+    virtual void
+        collect_accessible_children(std::vector<accessible_node>& nodes) const;
     // Performs an action other than set_focus; returns whether it applied.
     virtual bool perform_accessibility_action(accessible_action action);
+    // The same for an action that an item inside this one did not perform.
+    virtual bool perform_child_accessibility_action(item& child,
+                                                    accessible_action action);
 
     // Alt+key mnemonic of the item, normalized by case like Qt's
     // QKeySequence::mnemonic, or 0.

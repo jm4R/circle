@@ -17,6 +17,8 @@ public: /*properties*/
 
 public:
     double_spin_box();
+    void describe_accessibility(
+        accessible_description& description) const override;
 
 private:
     void step(bool increase, bool user_initiated) override;

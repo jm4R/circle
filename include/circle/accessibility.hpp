@@ -6,6 +6,8 @@
 #include <circle/item.hpp>
 
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -37,6 +39,13 @@ enum class accessible_role
     scroll_bar,
     list,
     list_item,
+    table,
+    tree,
+    tree_item,
+    row,
+    cell,
+    column_header,
+    row_header,
     grouping,
     separator,
     tool_tip,
@@ -61,7 +70,10 @@ enum class accessible_state : std::uint32_t
     password = 1u << 10,
     selected = 1u << 11,
     expanded = 1u << 12,
-    modal = 1u << 13
+    modal = 1u << 13,
+    // Without selected or expanded these tell that the item is not.
+    selectable = 1u << 14,
+    expandable = 1u << 15
 };
 
 enum class accessible_action : std::uint32_t
@@ -105,6 +117,16 @@ constexpr bool has_action(accessible_action value, accessible_action flag)
             static_cast<std::uint32_t>(flag)) != 0;
 }
 
+struct accessible_range
+{
+    double minimum{};
+    double maximum{};
+    double current{};
+
+    friend bool operator==(const accessible_range&,
+                           const accessible_range&) = default;
+};
+
 // What an item reports about itself. Controls fill defaults in
 // item::describe_accessibility(); the attached `accessible` object overrides
 // role, name and description.
@@ -116,6 +138,16 @@ struct accessible_description
     std::string value;
     accessible_state states{accessible_state::none};
     accessible_action actions{accessible_action::none};
+    // Of a slider and the like; value is its text.
+    std::optional<accessible_range> range;
+    // Size of a table or tree, with what is out of view.
+    int row_count{-1};
+    int column_count{-1};
+    // Place of a row or cell, from 0.
+    int row{-1};
+    int column{-1};
+    // Depth of a row in a tree, from 0.
+    int depth{-1};
 };
 
 // One node of a scene's semantic tree. Items without a role are flattened
@@ -161,5 +193,9 @@ public:
 };
 
 CIRCLE_API accessible_description describe(const item& value);
+
+// Appends the nodes of an item and of the items inside it.
+CIRCLE_API void collect_accessible(const item& value,
+                                   std::vector<accessible_node>& nodes);
 
 } // namespace circle

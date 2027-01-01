@@ -37,6 +37,8 @@ you are new to Circle.
   by `orientation::vertical` or `orientation::horizontal`.
 - A `gradient` is vertical by default and paints as soon as it has stops.
   `gradient::none` is gone; assign `gradient{}` to remove one.
+- `table_view` and `tree_view` have the accessible roles `table` and `tree` instead of
+  `list`, with rows and cells inside. A delegate that set a cell role itself can drop it.
 - `gfx::context` has only `canvas`, `opacity` and `device_pixel_ratio` left. Its SDL
   members, `surface`, `device` and `runtime_service` were internal; use the runtime of
   the scene where you need one.

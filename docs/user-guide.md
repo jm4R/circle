@@ -1828,7 +1828,9 @@ WebAssembly windows install a built-in adapter that mirrors the tree into a
 visually hidden ARIA DOM subtree owned by the canvas (`aria-owns`), with
 `aria-activedescendant` following active focus. Browser accessibility APIs and
 screen readers read it, and activating or focusing a mirrored element performs
-the corresponding scene action. Native desktop windows do not yet bridge to
+the corresponding scene action. Arrow keys on a mirrored slider or spin box step it.
+Tables and trees become grids of rows and cells, and inside of a focused one
+`aria-activedescendant` names the current cell. Native desktop windows do not yet bridge to
 AT-SPI, UI Automation or NSAccessibility; register an adapter for those hosts.
 
 ## Background work

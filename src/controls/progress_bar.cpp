@@ -156,6 +156,8 @@ void progress_bar::describe_accessibility(
     if (!indeterminate)
     {
         description.value = detail::accessible_number(*value);
+        description.range = {std::min(*from, *to), std::max(*from, *to),
+                             *value};
     }
 }
 

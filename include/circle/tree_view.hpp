@@ -31,6 +31,8 @@ public: /*properties*/
 
 public:
     tree_view_delegate();
+    void describe_accessibility(
+        accessible_description& description) const override;
 
 protected:
     void draw(gfx::context ctx) override;
@@ -169,6 +171,17 @@ public:
     }
 
 protected:
+    bool is_tree() const override { return true; }
+    table_view_base::row_outline outline_of(int row) const override
+    {
+        return has_row(row)
+                   ? table_view_base::row_outline{lines_->depth(row),
+                                                  lines_->has_children(row),
+                                                  lines_->is_expanded(row)}
+                   : table_view_base::row_outline{};
+    }
+    void toggle_row(int row) override { toggle_expanded(row); }
+
     bool navigate(key_code key) override
     {
         const int row = *this->current_row;

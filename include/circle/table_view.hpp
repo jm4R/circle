@@ -20,6 +20,8 @@ namespace detail {
 class row_extents;
 } // namespace detail
 
+enum class accessible_role;
+
 struct table_cell
 {
     int row{-1};
@@ -207,6 +209,23 @@ protected:
     void cancel_pointer_state() override;
     void describe_accessibility(
         accessible_description& description) const override;
+    // Rows with their cells, for the cells in view.
+    void collect_accessible_children(
+        std::vector<accessible_node>& nodes) const override;
+    bool perform_child_accessibility_action(item& child,
+                                            accessible_action action) override;
+    virtual accessible_role cell_role() const;
+
+    // Place of a row in a tree.
+    struct row_outline
+    {
+        int depth{};
+        bool expandable{};
+        bool expanded{};
+    };
+    virtual bool is_tree() const { return false; }
+    virtual row_outline outline_of(int /*row*/) const { return {}; }
+    virtual void toggle_row(int /*row*/) {}
 
     struct cell_range
     {
@@ -308,6 +327,8 @@ private:
     static void cut(std::vector<cell_range>& from, const cell_range& hole);
     cell_range selection_between(table_cell first, table_cell last) const;
     void click_selection(table_cell cell, key_modifiers modifiers);
+    void take_click(table_cell cell, key_modifiers modifiers,
+                    circle::focus_reason reason);
     void drag_selection(point content, bool adds);
     void refresh();
 

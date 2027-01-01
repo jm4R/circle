@@ -30,7 +30,9 @@ rect scene_bounds(const item& value)
     return {left, top, right - left, bottom - top};
 }
 
-void collect(const item& value, std::vector<accessible_node>& siblings)
+} // namespace
+
+void collect_accessible(const item& value, std::vector<accessible_node>& nodes)
 {
     if (!value.visible)
     {
@@ -38,28 +40,31 @@ void collect(const item& value, std::vector<accessible_node>& siblings)
     }
     const auto description = describe(value);
     const auto* overrides = value.find_attached<accessible>();
-    const bool listed = description.role != accessible_role::no_role &&
-                        !(overrides && *overrides->ignored);
-    std::vector<accessible_node>* destination = &siblings;
-    if (listed)
+    if (description.role == accessible_role::no_role ||
+        (overrides && *overrides->ignored))
     {
-        accessible_node node;
-        static_cast<accessible_description&>(node) = description;
-        node.source = item::tracking_from(const_cast<item*>(&value));
-        node.bounds = scene_bounds(value);
-        siblings.push_back(std::move(node));
-        destination = &siblings.back().children;
+        value.collect_accessible_children(nodes);
+        return;
     }
-    for (const auto& child : value.children())
+    accessible_node node;
+    static_cast<accessible_description&>(node) = description;
+    node.source = item::tracking_from(const_cast<item*>(&value));
+    node.bounds = scene_bounds(value);
+    value.collect_accessible_children(node.children);
+    nodes.push_back(std::move(node));
+}
+
+void item::collect_accessible_children(
+    std::vector<accessible_node>& nodes) const
+{
+    for (const auto& child : children())
     {
         if (child)
         {
-            collect(*child, *destination);
+            collect_accessible(*child, nodes);
         }
     }
 }
-
-} // namespace
 
 accessible::accessible(item& owner) : owner_{owner}
 {
@@ -114,6 +119,11 @@ bool item::perform_accessibility_action(accessible_action)
     return false;
 }
 
+bool item::perform_child_accessibility_action(item&, accessible_action)
+{
+    return false;
+}
+
 accessible_node scene::accessibility_tree() const
 {
     accessible_node result;
@@ -124,7 +134,7 @@ accessible_node scene::accessibility_tree() const
     {
         if (child)
         {
-            collect(*child, result.children);
+            collect_accessible(*child, result.children);
         }
     }
     return result;
@@ -142,7 +152,19 @@ bool scene::perform_accessibility_action(item& target, accessible_action action)
         target.force_active_focus(circle::focus_reason::other);
         return true;
     }
-    return target.perform_accessibility_action(action);
+    if (target.perform_accessibility_action(action))
+    {
+        return true;
+    }
+    for (auto* owner = target.parent().get(); owner;
+         owner = owner->parent().get())
+    {
+        if (owner->perform_child_accessibility_action(target, action))
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 void scene::set_accessibility_adapter(circle::accessibility_adapter* adapter)

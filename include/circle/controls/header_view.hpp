@@ -24,6 +24,7 @@ public:
 
 protected:
     explicit header_view(sync_direction_t direction);
+    accessible_role cell_role() const override;
 
 private:
     void follow_table();
