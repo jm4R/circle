@@ -24,9 +24,9 @@ bool is_space(std::int32_t codepoint)
 SkFont make_sk_font(const gfx::font_context& context)
 {
     SkFont result(sk_ref_sp(context.typeface), context.size);
-#if defined(__APPLE__)
-    // Core Text reports fractional advances and positions glyphs at subpixel
-    // offsets; without this, SkShaper rounds every advance to whole pixels.
+#if defined(__APPLE__) || defined(_WIN32)
+    // Core Text and DirectWrite report fractional advances; without this,
+    // SkShaper rounds every advance to whole pixels.
     result.setSubpixel(true);
 #endif
     return result;
