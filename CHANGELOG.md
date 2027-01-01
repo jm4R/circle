@@ -16,7 +16,7 @@ Windows and macOS, in browsers and inside another framework's window. The
   accessibility tree.
 - Android builds in CI but has not been tested on devices.
 - `text` shows plain text only. Editors have no rich text either. The experimental
-  `markdown_view` shows formatted documents, but without images and text selection.
+  `markdown_view` shows formatted documents, but without images.
 - A page in a browser holds one Circle window.
 
 ### Changes for code written before the beta

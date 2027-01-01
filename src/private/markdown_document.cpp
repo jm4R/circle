@@ -1041,9 +1041,34 @@ private:
 struct source_line
 {
     std::string_view text;
+    // The same with the tabs that text has spaces for, as code keeps them.
+    std::string_view original;
     // Continues a paragraph of a container without its prefix, so it does not
     // start a block.
     bool lazy{};
+
+    // Without the first columns. A tab cut in two stays expanded.
+    source_line behind(std::size_t columns) const
+    {
+        auto result = *this;
+        columns = std::min(columns, text.size());
+        result.text.remove_prefix(columns);
+        const auto tab = original.substr(0, columns).find('\t');
+        if (tab == std::string_view::npos)
+        {
+            result.original.remove_prefix(columns);
+        }
+        else if (columns % 4 == 0 && tab + 4 >= columns &&
+                 tab / 4 == (columns - 1) / 4)
+        {
+            result.original.remove_prefix(tab + 1);
+        }
+        else
+        {
+            result.original = result.text;
+        }
+        return result;
+    }
 };
 using source_lines = std::vector<source_line>;
 
@@ -1414,8 +1439,7 @@ private:
         }
         for (; at < end; ++at)
         {
-            const auto text = lines[at].text;
-            code.code += text.substr(std::min<std::size_t>(4, text.size()));
+            code.code += lines[at].behind(4).original;
             code.code += at + 1 < end ? "\n" : "";
         }
     }
@@ -1431,15 +1455,16 @@ private:
         bool first = true;
         for (++at; at < lines.size(); ++at)
         {
-            auto text = lines[at].text;
+            const auto text = lines[at].text;
             if (closes_fence(open, text))
             {
                 ++at;
                 break;
             }
-            text.remove_prefix(std::min(indent_of(text), open.indent));
             code.code += first ? "" : "\n";
-            code.code += text;
+            code.code += lines[at]
+                             .behind(std::min(indent_of(text), open.indent))
+                             .original;
             first = false;
         }
     }
@@ -1474,14 +1499,15 @@ private:
             const auto text = lines[at].text;
             if (!lines[at].lazy && starts_quote(text))
             {
-                inner.push_back({strip_quote(text)});
+                inner.push_back(
+                    lines[at].behind(text.size() - strip_quote(text).size()));
                 paragraph.add(inner.back().text);
             }
             else if (paragraph.open() &&
                      (lines[at].lazy ||
                       (!interrupts_paragraph(text) && !read_marker(text))))
             {
-                inner.push_back({text, true});
+                inner.push_back({text, text, true});
             }
             else
             {
@@ -1533,12 +1559,11 @@ private:
     {
         source_lines inner;
         open_paragraph paragraph;
-        const auto add = [&](std::string_view text, std::size_t indent) {
-            text.remove_prefix(std::min(indent, text.size()));
-            inner.push_back({text});
-            paragraph.add(text);
+        const auto add = [&](const source_line& line) {
+            inner.push_back(line);
+            paragraph.add(line.text);
         };
-        add(lines[at].text, marker.content);
+        add(lines[at].behind(marker.content));
         for (++at; at < lines.size(); ++at)
         {
             const auto text = lines[at].text;
@@ -1549,17 +1574,17 @@ private:
                 {
                     break;
                 }
-                add({}, 0);
+                add({});
             }
             else if (!lines[at].lazy && indent_of(text) >= marker.content)
             {
-                add(text, marker.content);
+                add(lines[at].behind(marker.content));
             }
             else if (paragraph.open() &&
                      (lines[at].lazy ||
                       (!interrupts_paragraph(text) && !read_marker(text))))
             {
-                inner.push_back({text, true});
+                inner.push_back({text, text, true});
             }
             else
             {
@@ -1738,10 +1763,12 @@ std::string expand_indent(std::string_view line)
 std::vector<markdown_block> parse_markdown(std::string_view source)
 {
     std::vector<std::string> expanded;
+    std::vector<std::string_view> originals;
     while (!source.empty())
     {
         const auto end = std::min(source.find_first_of("\r\n"), source.size());
-        expanded.push_back(expand_indent(source.substr(0, end)));
+        originals.push_back(source.substr(0, end));
+        expanded.push_back(expand_indent(originals.back()));
         source.remove_prefix(end);
         if (source.starts_with("\r\n"))
         {
@@ -1751,9 +1778,9 @@ std::vector<markdown_block> parse_markdown(std::string_view source)
     }
     source_lines lines;
     lines.reserve(expanded.size());
-    for (const auto& line : expanded)
+    for (std::size_t i = 0; i < expanded.size(); ++i)
     {
-        lines.push_back({line});
+        lines.push_back({expanded[i], originals[i]});
     }
     return block_parser{}.parse(lines);
 }

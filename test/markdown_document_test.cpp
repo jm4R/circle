@@ -104,8 +104,13 @@ TEST_CASE("Markdown headings, rules and code blocks", "[markdown]")
     CHECK(blocks[2].type == type::rule);
     CHECK(blocks[3].type == type::code);
     CHECK(blocks[3].language == "cpp");
-    CHECK(blocks[3].code == "  a\n\n    b");
+    CHECK(blocks[3].code == "  a\n\n\tb");
     CHECK(blocks[4].code == "indented\ncode");
+    CHECK(parse_markdown("\ta\n\t\tb")[0].code == "a\n\tb");
+    CHECK(parse_markdown("> ```\n> \ta\n> ```")[0].children[0].code == "\ta");
+    CHECK(
+        parse_markdown("- ```\n  \ta\n  ```")[0].children[0].children[0].code ==
+        "\ta");
     CHECK(parse_markdown("#not a heading")[0].type == type::paragraph);
     CHECK(parse_markdown("```\nnot closed")[0].code == "not closed");
 }

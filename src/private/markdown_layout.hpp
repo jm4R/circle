@@ -52,6 +52,14 @@ struct markdown_box
     bool check{};
 };
 
+// Horizontal position in front of a byte of the text, where a selection can
+// end.
+struct markdown_caret
+{
+    std::size_t byte{};
+    float x{};
+};
+
 struct markdown_text_piece
 {
     sk_sp<SkTextBlob> blob;
@@ -63,6 +71,25 @@ struct markdown_text_piece
     bool strikeout{};
     // Index into links(), or -1.
     int link{-1};
+    // In logical order, including the end. Empty outside text().
+    std::vector<markdown_caret> carets;
+};
+
+// One line of selectable text.
+struct markdown_line
+{
+    // Bytes of text(), without the spaces a wrapped line ends with.
+    std::size_t begin{};
+    std::size_t end{};
+    float top{};
+    float bottom{};
+    float left{};
+    // Where a point belongs to the line: a cell of a table covers all of its
+    // row, and other text the width it may take.
+    SkRect area;
+    // Range in the texts of the section.
+    std::size_t first_piece{};
+    std::size_t last_piece{};
 };
 
 // What a top-level block paints, in document order from top to bottom.
@@ -72,8 +99,10 @@ struct markdown_section
     float bottom{};
     std::vector<markdown_box> boxes;
     std::vector<markdown_text_piece> texts;
-    // Without formatting, for accessibility.
-    std::string text;
+    std::vector<markdown_line> lines;
+    // Bytes of text().
+    std::size_t begin{};
+    std::size_t end{};
 };
 
 struct markdown_heading_place
@@ -109,6 +138,16 @@ public:
         return headings_;
     }
 
+    // The document without formatting, as it is selected and copied. A line
+    // break separates blocks and rows, and a tab the cells of a row. Numbers
+    // and bullets of lists are not part of it.
+    const std::string& text() const { return text_; }
+    // Byte of text() next to a point, which may lie outside the document.
+    std::size_t byte_at(float x, float y) const;
+    // Rectangles behind the bytes [begin, end) of text() within a section.
+    std::vector<SkRect> selection(const markdown_section& section,
+                                  std::size_t begin, std::size_t end) const;
+
     // Index into links() at a point, or -1.
     int link_at(float x, float y) const;
 
@@ -119,6 +158,7 @@ private:
 
     std::vector<prepared_block> blocks_;
     std::vector<std::string> links_;
+    std::string text_;
     std::vector<markdown_section> sections_;
     std::vector<markdown_heading_place> headings_;
     float em_{};

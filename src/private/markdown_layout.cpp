@@ -25,6 +25,8 @@ constexpr float text_line_spacing = 1.2f;
 constexpr float code_line_spacing = 1.2f;
 // Space within the box around code, at both of its ends.
 constexpr float box_padding = 4;
+constexpr std::size_t tab_columns = 4;
+constexpr std::size_t outside_text = static_cast<std::size_t>(-1);
 
 struct line_range
 {
@@ -44,18 +46,31 @@ public:
     void add(std::string_view text, const SkFont& font, markdown_ink ink,
              bool boxed = false, bool strikeout = false, int link = -1)
     {
-        while (true)
+        while (!text.empty())
         {
-            const auto end = std::min(text.find('\n'), text.size());
+            const auto end = std::min(text.find_first_of(boxed ? "\n" : "\n\t"),
+                                      text.size());
             add_run(text.substr(0, end), font, ink, boxed, strikeout, link);
-            if (end == text.size())
+            text.remove_prefix(end);
+            if (text.empty())
             {
                 break;
             }
-            text_ += '\n';
-            text.remove_prefix(end + 1);
+            if (text[0] == '\t')
+            {
+                add_run("\t", font, ink, boxed, strikeout, link);
+            }
+            else
+            {
+                text_ += '\n';
+            }
+            text.remove_prefix(1);
         }
     }
+
+    const std::string& text() const { return text_; }
+    // Place of this text in the text of the document.
+    void set_document_offset(std::size_t offset) { document_offset_ = offset; }
 
     // Measures the text; base is the font that gives lines their least height.
     void prepare(const SkFont& base, float line_spacing)
@@ -89,7 +104,7 @@ public:
         {
             const bool separate = flag(i, break_opportunity) || is_break(i);
             word = separate ? 0 : word;
-            word += flag(i, whitespace) ? 0 : advances_[i];
+            word += is_space(i) ? 0 : advances_[i];
             longest_word_ = std::max(longest_word_, word);
         }
     }
@@ -122,7 +137,19 @@ public:
                                  : alignment == markdown_alignment::center
                                      ? rest / 2
                                      : 0;
+            const auto pieces = out.texts.size();
             add_line(out, line, x + offset, baseline);
+            if (document_offset_ != outside_text)
+            {
+                out.lines.push_back(
+                    {document_offset_ + offsets_[line.begin],
+                     document_offset_ + offsets_[line.visible_end], y,
+                     y + height, x + offset,
+                     SkRect::MakeLTRB(
+                         x, y, x + (std::isfinite(width) ? width : line.width),
+                         y + height),
+                     pieces, out.texts.size()});
+            }
             y += height;
         }
         return y;
@@ -138,6 +165,8 @@ private:
         float descent{};
         // Without glyphs where the lines have to be shaped one by one.
         std::shared_ptr<const shaped_paragraph> shaped;
+        // Of a run that is a tab.
+        float tab_width{};
         markdown_ink ink{};
         bool boxed{};
         bool strikeout{};
@@ -180,6 +209,13 @@ private:
     void append(run& value)
     {
         const auto text = text_of(value);
+        if (text == "\t")
+        {
+            value.tab_width = tab_width(value);
+            offsets_.push_back(value.begin);
+            advances_.push_back(value.tab_width);
+            return;
+        }
         if (!right_to_left_ && !contains_right_to_left(text))
         {
             value.shaped = shape_paragraph(text, value.font);
@@ -209,9 +245,31 @@ private:
         }
     }
 
+    // Up to the next multiple of four letters in the line.
+    float tab_width(const run& value) const
+    {
+        std::size_t column = 0;
+        for (auto i = offsets_.size(); i > 0 && !is_break(i - 1); --i)
+        {
+            const bool tab = text_[offsets_[i - 1]] == '\t';
+            if (tab)
+            {
+                break;
+            }
+            ++column;
+        }
+        return static_cast<float>(tab_columns - column % tab_columns) *
+               value.font.measureText(" ", 1, SkTextEncoding::kUTF8);
+    }
+
     bool flag(std::size_t index, text_segment_flag value) const
     {
         return (flags_[offsets_[index]] & value) != 0;
+    }
+
+    bool is_space(std::size_t index) const
+    {
+        return flag(index, whitespace) || text_[offsets_[index]] == '\t';
     }
 
     bool is_break(std::size_t index) const
@@ -248,7 +306,7 @@ private:
             {
                 opportunity = i;
             }
-            if (!flag(i, whitespace))
+            if (!is_space(i))
             {
                 if (i > begin && exceeds_width(x + advances_[i], width))
                 {
@@ -279,7 +337,7 @@ private:
     void measure(std::size_t begin, std::size_t end, std::size_t& visible_end,
                  float& visible_width) const
     {
-        while (end > begin && flag(end - 1, whitespace))
+        while (end > begin && is_space(end - 1))
         {
             --end;
         }
@@ -311,12 +369,15 @@ private:
         float right = x + line.width;
         for_each_part(line, [&](const run& value, std::size_t begin,
                                 std::size_t end) {
-            auto shaped = value.shaped
-                              ? cut_line(*value.shaped, text_of(value),
-                                         begin - value.begin, end - value.begin)
-                              : shape_line(std::string_view{text_}.substr(
-                                               begin, end - begin),
-                                           value.font, right_to_left_);
+            auto shaped =
+                value.tab_width > 0
+                    ? shaped_line{{}, value.tab_width, {0, value.tab_width}}
+                : value.shaped
+                    ? cut_line(*value.shaped, text_of(value),
+                               begin - value.begin, end - value.begin)
+                    : shape_line(
+                          std::string_view{text_}.substr(begin, end - begin),
+                          value.font, right_to_left_);
             const float before =
                 value.boxed && begin == value.begin ? box_padding : 0;
             const float after =
@@ -338,9 +399,37 @@ private:
                      markdown_ink::code_background, 4});
             }
             out.texts.push_back({std::move(shaped.blob), start, baseline,
-                                 bounds, value.ink, value.strikeout,
-                                 value.link});
+                                 bounds, value.ink, value.strikeout, value.link,
+                                 carets(shaped.carets, begin, end, start)});
         });
+    }
+
+    std::vector<markdown_caret> carets(const std::vector<float>& shaped,
+                                       std::size_t begin, std::size_t end,
+                                       float x) const
+    {
+        std::vector<markdown_caret> result;
+        if (document_offset_ == outside_text)
+        {
+            return result;
+        }
+        auto index = static_cast<std::size_t>(
+            std::lower_bound(offsets_.begin(), offsets_.end(), begin) -
+            offsets_.begin());
+        for (const float caret : shaped)
+        {
+            if (index >= offsets_.size() || offsets_[index] > end)
+            {
+                break;
+            }
+            if (flag(index, grapheme_start) || offsets_[index] == end)
+            {
+                result.push_back(
+                    {document_offset_ + offsets_[index], x + caret});
+            }
+            ++index;
+        }
+        return result;
     }
 
     std::string text_;
@@ -349,6 +438,7 @@ private:
     std::vector<std::size_t> offsets_;
     std::vector<float> advances_;
     std::vector<std::uint8_t> flags_;
+    std::size_t document_offset_{outside_text};
     bool right_to_left_{};
     float ascent_{};
     float descent_{};
@@ -366,7 +456,9 @@ struct markdown_layout::prepared_block
     bool task{};
     bool checked{};
     std::string anchor;
-    std::string plain;
+    // Bytes of the document's text.
+    std::size_t begin{};
+    std::size_t end{};
     // Text of a paragraph, heading or code block, or the number of a list item.
     markdown_rich_text text;
     std::vector<prepared_block> children;
@@ -445,9 +537,22 @@ private:
         return result;
     }
 
+    // Appends the text to that of the document.
+    void place(markdown_rich_text& value, char separator)
+    {
+        auto& document = owner_.text_;
+        if (!document.empty())
+        {
+            document += separator;
+        }
+        value.set_document_offset(document.size());
+        document += value.text();
+    }
+
     prepared_block block(const markdown_block& source, markdown_ink ink)
     {
         prepared_block result;
+        const auto before = owner_.text_.size();
         result.type = source.type;
         result.level = source.level;
         result.ordered = source.ordered;
@@ -462,19 +567,19 @@ private:
                 source.content,
                 heading_scales[static_cast<std::size_t>(source.level - 1)],
                 true, ink);
-            result.plain = plain_text(source.content);
-            result.anchor = unique_anchor(result.plain);
+            place(result.text, '\n');
+            result.anchor = unique_anchor(result.text.text());
             break;
         case markdown_block_type::paragraph:
             result.text = inlines(source.content, 1, false, ink);
-            result.plain = plain_text(source.content);
+            place(result.text, '\n');
             break;
         case markdown_block_type::code:
         {
             const auto& code = font(code_scale, false, false, true);
-            result.text.add(without_tabs(source.code), code, ink);
+            result.text.add(source.code, code, ink);
             result.text.prepare(code, code_line_spacing);
-            result.plain = source.code;
+            place(result.text, '\n');
             break;
         }
         case markdown_block_type::quote:
@@ -498,15 +603,16 @@ private:
                 {
                     cells.push_back(
                         inlines(cell, 1, result.rows.size() == 1, ink));
-                    result.plain += plain_text(cell) + '\t';
+                    place(cells.back(), cells.size() == 1 ? '\n' : '\t');
                 }
-                result.plain.back() = '\n';
             }
             break;
         case markdown_block_type::rule:
             break;
         }
-        collect_plain_text(result);
+        // Without the separator in front.
+        result.end = owner_.text_.size();
+        result.begin = std::min(before + (before > 0 ? 1 : 0), result.end);
         return result;
     }
 
@@ -518,31 +624,6 @@ private:
             item.text.add(std::to_string(start++) + '.', plain, ink);
             item.text.prepare(plain, text_line_spacing);
         }
-    }
-
-    static void collect_plain_text(prepared_block& value)
-    {
-        for (const auto& child : value.children)
-        {
-            if (!value.plain.empty() && !child.plain.empty())
-            {
-                value.plain += '\n';
-            }
-            value.plain += child.plain;
-        }
-    }
-
-    static std::string without_tabs(const std::string& code)
-    {
-        std::string result;
-        std::size_t column = 0;
-        for (const char c : code)
-        {
-            const auto width = c == '\t' ? 4 - column % 4 : 1;
-            result.append(width, c == '\t' ? ' ' : c);
-            column = c == '\n' ? 0 : column + width;
-        }
-        return result;
     }
 
     std::string unique_anchor(const std::string& heading)
@@ -576,7 +657,8 @@ public:
             y += before ? gap(*before, value) : 0;
             auto& section = owner_.sections_.emplace_back();
             section.top = y;
-            section.text = value.plain;
+            section.begin = value.begin;
+            section.end = value.end;
             y = place(section, value, 0, y, width);
             section.bottom = y;
             before = &value;
@@ -721,7 +803,8 @@ private:
     float place_heading(markdown_section& out, const prepared_block& value,
                         float x, float y, float width)
     {
-        owner_.headings_.push_back({value.plain, value.anchor, value.level, y});
+        owner_.headings_.push_back(
+            {value.text.text(), value.anchor, value.level, y});
         y = value.text.arrange(out, x, y, width, markdown_alignment::automatic);
         if (value.level <= 2)
         {
@@ -886,6 +969,7 @@ private:
         for (const auto& row : table.rows)
         {
             const auto background = out.boxes.size();
+            std::vector<std::size_t> cell_lines;
             if (header)
             {
                 out.boxes.emplace_back();
@@ -895,6 +979,7 @@ private:
             float bottom = y;
             for (std::size_t i = 0; i < columns.size(); ++i)
             {
+                cell_lines.push_back(out.lines.size());
                 bottom = std::max(bottom,
                                   row[i].arrange(out, left + padding,
                                                  y + 1 + vertical,
@@ -903,6 +988,12 @@ private:
                 left += columns[i];
             }
             bottom += vertical;
+            cell_lines.push_back(out.lines.size());
+            for (std::size_t i = 0; i < columns.size(); ++i)
+            {
+                out.lines[cell_lines[i]].area.fTop = y;
+                out.lines[cell_lines[i + 1] - 1].area.fBottom = bottom;
+            }
             if (header)
             {
                 out.boxes[background] = {SkRect::MakeLTRB(x, y, right, bottom),
@@ -934,6 +1025,7 @@ void markdown_layout::set_document(std::vector<markdown_block> document,
                                    const font_source& fonts)
 {
     links_.clear();
+    text_.clear();
     const auto base = fonts(markdown_font_request{});
     em_ = base.getSize();
     SkFontMetrics metrics;
@@ -976,6 +1068,122 @@ int markdown_layout::link_at(float x, float y) const
         }
     }
     return -1;
+}
+
+std::size_t markdown_layout::byte_at(float x, float y) const
+{
+    const auto distance = [](float value, float low, float high) {
+        return std::max({0.f, low - value, value - high});
+    };
+    const markdown_section* section = nullptr;
+    const markdown_line* line = nullptr;
+    std::pair<float, float> nearest;
+    const auto consider = [&](const markdown_section& candidate) {
+        for (const auto& value : candidate.lines)
+        {
+            const std::pair place{
+                distance(y, value.area.fTop, value.area.fBottom),
+                distance(x, value.area.fLeft, value.area.fRight)};
+            if (!line || place < nearest)
+            {
+                section = &candidate;
+                line = &value;
+                nearest = place;
+            }
+        }
+    };
+    // The nearest sections with text on both sides of the point; a rule has
+    // none.
+    const auto below = std::partition_point(
+        sections_.begin(), sections_.end(),
+        [&](const markdown_section& value) { return value.bottom <= y; });
+    const auto has_text = [](const markdown_section& value) {
+        return !value.lines.empty();
+    };
+    if (const auto next = std::find_if(below, sections_.end(), has_text);
+        next != sections_.end())
+    {
+        consider(*next);
+    }
+    if (const auto previous = std::find_if(std::make_reverse_iterator(below),
+                                           sections_.rend(), has_text);
+        previous != sections_.rend())
+    {
+        consider(*previous);
+    }
+    if (!line)
+    {
+        return 0;
+    }
+    auto result = line->begin;
+    float best = std::numeric_limits<float>::infinity();
+    for (auto i = line->first_piece; i < line->last_piece; ++i)
+    {
+        for (const auto& caret : section->texts[i].carets)
+        {
+            if (std::abs(caret.x - x) < best)
+            {
+                best = std::abs(caret.x - x);
+                result = caret.byte;
+            }
+        }
+    }
+    return result;
+}
+
+std::vector<SkRect> markdown_layout::selection(const markdown_section& section,
+                                               std::size_t begin,
+                                               std::size_t end) const
+{
+    std::vector<SkRect> result;
+    if (begin >= end || section.begin > end || section.end < begin)
+    {
+        return result;
+    }
+    for (const auto& line : section.lines)
+    {
+        if (line.begin == line.end)
+        {
+            // An empty line shows that its line break is selected.
+            if (line.begin >= begin && line.begin < end &&
+                line.begin < text_.size() && text_[line.begin] == '\n')
+            {
+                result.push_back(SkRect::MakeXYWH(line.left, line.top, em_ / 3,
+                                                  line.bottom - line.top));
+            }
+            continue;
+        }
+        const auto first = result.size();
+        for (auto i = line.first_piece; i < line.last_piece; ++i)
+        {
+            const auto& carets = section.texts[i].carets;
+            for (std::size_t at = 1; at < carets.size(); ++at)
+            {
+                if (carets[at - 1].byte < begin || carets[at].byte > end)
+                {
+                    continue;
+                }
+                const auto [left, right] =
+                    std::minmax(carets[at - 1].x, carets[at].x);
+                // Also joins the space around code with the words beside it.
+                constexpr float seam = 2 * box_padding + 0.5f;
+                if (result.size() > first &&
+                    left <= result.back().fRight + seam &&
+                    right >= result.back().fLeft - seam)
+                {
+                    result.back().fLeft = std::min(result.back().fLeft, left);
+                    result.back().fRight =
+                        std::max(result.back().fRight, right);
+                }
+                else
+                {
+                    result.push_back(
+                        SkRect::MakeLTRB(left, line.top, right, line.bottom));
+                }
+            }
+        }
+    }
+    return result;
 }
 
 } // namespace circle::detail

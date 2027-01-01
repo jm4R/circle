@@ -879,7 +879,8 @@ The experimental markdown_view has three stages. `markdown_document` parses the 
 blocks and styled spans without recursion on the input beyond 32 nested containers and
 without quadratic time for malformed input. `markdown_layout` shapes the spans once per
 document and font, then breaks them into lines for a width, so that resizing does not
-shape again. The item paints only the blocks inside the clip and chooses colors while
+shape again. It also gives every line the bytes it shows of the document's plain text,
+which selection, copying and accessibility use. The item paints only the blocks inside the clip and chooses colors while
 painting, so a theme change needs no layout unless it changes the font.
 
 Input-method state is computed with the input-method area after polish on

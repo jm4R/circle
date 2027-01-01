@@ -973,9 +973,18 @@ contents.
 offer none, so add one to the application there and name it, or code appears in the
 default font.
 
-What is missing: images appear as their description, HTML tags are left out, text cannot
-be selected or copied, links cannot be reached with the keyboard, and long lines of code
-wrap instead of scrolling. In a right-to-left paragraph with several styles or links, the
+Text is selected with the mouse as in TextEdit: drag, double-click a word, triple-click a
+line, or click with Shift. Ctrl+C and Ctrl+A work while the view has focus, and a
+right-click opens a menu. A finger scrolls instead and selects a word when held. The view
+therefore keeps mouse presses from the items below it; set `select_by_mouse = false` to
+let them through. `selected_text`, `select()`, `select_all()`, `copy()` and
+`persistent_selection` have the meaning they have in `text_edit`. Copied text has no
+formatting: blocks and table rows are on lines of their own, with tabs between cells, and
+code keeps its tabs.
+
+What is missing: images appear as their description, HTML tags are left out, links cannot
+be reached with the keyboard, dragging a selection past the edge does not scroll, and long
+lines of code wrap instead of scrolling. In a right-to-left paragraph with several styles or links, the
 order of left-to-right parts next to each other can be wrong.
 
 ### Models and dynamic content

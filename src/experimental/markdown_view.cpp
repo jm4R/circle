@@ -4,6 +4,7 @@
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <circle/theme.hpp>
+#include <circle/utils/utf8.hpp>
 
 #include "private/accessible_delegate.hpp"
 #include "private/gfx.hpp"
@@ -31,6 +32,29 @@ constexpr const char* default_code_font =
 #else
     "monospace";
 #endif
+
+bool is_word_at(const std::string& text, std::size_t byte)
+{
+    return utf8::is_word_codepoint(utf8::decode_codepoint(text, byte));
+}
+
+std::size_t word_start(const std::string& text, std::size_t byte)
+{
+    while (byte > 0 && is_word_at(text, utf8::prev_codepoint(text, byte)))
+    {
+        byte = utf8::prev_codepoint(text, byte);
+    }
+    return byte;
+}
+
+std::size_t word_end(const std::string& text, std::size_t byte)
+{
+    while (byte < text.size() && is_word_at(text, byte))
+    {
+        byte = utf8::next_codepoint(text, byte);
+    }
+    return byte;
+}
 
 color ink_color(detail::markdown_ink ink, const markdown_view& view,
                 const theme& palette)
@@ -122,6 +146,7 @@ markdown_view::markdown_view()
     const auto palette = light_theme();
     themed_color_.apply(palette.foreground);
     themed_link_color_.apply(palette.accent);
+    themed_selection_color_.apply(palette.selection);
     themed_pixel_size_.apply(palette.control_font_size);
 
     const auto update = [this] { update_document(); };
@@ -129,13 +154,36 @@ markdown_view::markdown_view()
     font.value_changed += update;
     code_font_family.value_changed() += update;
     width.value_changed() += [this] { update_width(); };
-    enabled.value_changed() += [this] { set_hovered_link(-1); };
-    redraw_on(color, link_color);
+    enabled.value_changed() += [this] { cancel_pointer_state(); };
+    redraw_on(color, link_color, selection_color);
+    select_by_mouse.value_changed() += [this] {
+        selecting_ = false;
+        update_cursor_shape();
+    };
+    update_cursor_shape();
+    active_focus.value_changed() += [this](bool focused) {
+        if (!focused && !persistent_selection && !selection_held_by_menu_)
+        {
+            deselect();
+        }
+    };
+    key_pressed.connect_own([this](key_event& ev) { handle_key(ev); });
     taps_->tapped += [this](const handler_point& point, mouse_button) {
-        const auto link = link_at(point.position.x, point.position.y);
+        // After a press that selects by mouse, a selection comes from dragging
+        // or from a second click.
+        const auto link = has_selection() && press_selects_
+                              ? std::string{}
+                              : link_at(point.position.x, point.position.y);
         if (!link.empty())
         {
             link_activated(link);
+        }
+    };
+    taps_->long_pressed += [this] {
+        if (touched_)
+        {
+            const auto point = *taps_->point;
+            open_context_menu(point.scene_position, true);
         }
     };
 }
@@ -161,11 +209,26 @@ void markdown_view::update_document()
         context.size *= request.scale;
         return detail::make_sk_font(context);
     };
+    const auto previous_text = layout_->text();
     layout_->set_document(detail::parse_markdown(*text), fonts);
+    if (layout_->text() != previous_text)
+    {
+        selecting_ = false;
+        anchor_ = cursor_ = 0;
+    }
     arranged_width_ = -1;
     implicit_width = std::ceil(layout_->natural_width());
     update_width();
-    set_hovered_link(-1);
+    const auto self = item::tracking_from(this);
+    length.set(utf8::utf16_length(layout_->text()));
+    if (self)
+    {
+        set_selection(anchor_, cursor_);
+    }
+    if (self)
+    {
+        set_hovered_link(-1);
+    }
 }
 
 void markdown_view::update_width()
@@ -218,6 +281,14 @@ void markdown_view::draw(gfx::context ctx)
                 draw_box(*ctx.canvas, box, paint_with(box.ink));
             }
         }
+        for (const auto& area :
+             layout_->selection(*section, std::min(anchor_, cursor_),
+                                std::max(anchor_, cursor_)))
+        {
+            SkPaint paint;
+            paint.setColor(detail::sk_color(*selection_color, ctx.opacity));
+            ctx.canvas->drawRect(area, paint);
+        }
         for (const auto& piece : section->texts)
         {
             // Glyphs may reach over their advance and height.
@@ -237,6 +308,7 @@ void markdown_view::on_theme_changed()
     const auto palette = resolved_theme();
     themed_color_.apply(palette.foreground);
     themed_link_color_.apply(palette.accent);
+    themed_selection_color_.apply(palette.selection);
     themed_pixel_size_.apply(palette.control_font_size);
     themed_font_family_.apply(palette.control_font_family);
     themed_font_weight_.apply(palette.control_font_weight);
@@ -253,18 +325,266 @@ void markdown_view::on_hover(bool inside)
 
 void markdown_view::cancel_pointer_state()
 {
+    selecting_ = false;
     set_hovered_link(-1);
 }
 
 void markdown_view::on_event(event& ev)
 {
-    if (ev.type == event_type::pointer &&
-        ev.pointer.type == pointer_event_type::move && enabled)
+    if (ev.type == event_type::pointer && enabled)
     {
-        const auto [x, y] =
-            map_to_local(ev.pointer.position.x, ev.pointer.position.y);
-        set_hovered_link(layout_->link_at(x, y));
+        handle_pointer(ev.pointer);
     }
+}
+
+void markdown_view::handle_pointer(pointer_event& ev)
+{
+    const auto [x, y] = map_to_local(ev.position.x, ev.position.y);
+    switch (ev.type)
+    {
+    case pointer_event_type::press:
+        touched_ = ev.device == pointer_device_type::touch;
+        press_selects_ = select_by_mouse && !touched_;
+        if (!press_selects_)
+        {
+            return;
+        }
+        if (ev.button == mouse_button::right)
+        {
+            ev.accepted = true;
+            open_context_menu(ev.position, false);
+        }
+        else if (ev.button == mouse_button::left)
+        {
+            ev.accepted = true;
+            const auto self = item::tracking_from(this);
+            if (active_focus_on_press)
+            {
+                force_active_focus(circle::focus_reason::mouse);
+            }
+            if (self)
+            {
+                begin_selection(ev, layout_->byte_at(x, y));
+            }
+        }
+        break;
+    case pointer_event_type::move:
+        if (selecting_ &&
+            (ev.buttons & mouse_buttons::left) != mouse_buttons::none)
+        {
+            ev.accepted = true;
+            drag_selection(layout_->byte_at(x, y));
+            return;
+        }
+        set_hovered_link(layout_->link_at(x, y));
+        break;
+    case pointer_event_type::release:
+        if (ev.button == mouse_button::left)
+        {
+            selecting_ = false;
+        }
+        break;
+    case pointer_event_type::cancel:
+        selecting_ = false;
+        break;
+    }
+}
+
+void markdown_view::begin_selection(const pointer_event& ev, std::size_t byte)
+{
+    const auto& content = layout_->text();
+    if (ev.click_count >= 3)
+    {
+        constexpr const char* separators = "\n\t";
+        const auto before = byte == 0
+                                ? std::string::npos
+                                : content.find_last_of(separators, byte - 1);
+        set_selection(
+            before == std::string::npos ? 0 : before + 1,
+            std::min(content.find_first_of(separators, byte), content.size()));
+        return;
+    }
+    const bool extend =
+        (ev.modifiers & key_modifiers::shift) != key_modifiers::none;
+    selecting_ = true;
+    selecting_words_ = ev.click_count == 2;
+    drag_start_ = drag_end_ = extend ? anchor_ : byte;
+    if (selecting_words_ && !extend)
+    {
+        drag_start_ = word_start(content, byte);
+        drag_end_ = word_end(content, byte);
+        if (drag_start_ == drag_end_ && byte < content.size() &&
+            content[byte] != '\n')
+        {
+            drag_end_ = utf8::next_codepoint(content, byte);
+        }
+    }
+    drag_selection(byte);
+}
+
+void markdown_view::drag_selection(std::size_t byte)
+{
+    if (!selecting_words_)
+    {
+        set_selection(drag_start_, byte);
+    }
+    else if (byte >= drag_start_)
+    {
+        set_selection(drag_start_,
+                      std::max(word_end(layout_->text(), byte), drag_end_));
+    }
+    else
+    {
+        set_selection(drag_end_, word_start(layout_->text(), byte));
+    }
+}
+
+void markdown_view::set_selection(std::size_t anchor, std::size_t cursor)
+{
+    anchor_ = anchor;
+    cursor_ = cursor;
+    redraw();
+    const auto [low, high] = std::minmax(anchor, cursor);
+    const auto& content = layout_->text();
+    const int start = utf8::utf16_length(content, low);
+    const int end = utf8::utf16_length(content, high);
+    auto selected = content.substr(low, high - low);
+    const auto self = item::tracking_from(this);
+    selection_start.set(start);
+    if (self)
+    {
+        selection_end.set(end);
+    }
+    if (self)
+    {
+        selected_text.set(std::move(selected));
+    }
+}
+
+void markdown_view::select(int start, int end)
+{
+    if (start < 0 || end < 0 || start > *length || end > *length)
+    {
+        return;
+    }
+    set_selection(utf8::byte_offset_for_utf16(layout_->text(), start),
+                  utf8::byte_offset_for_utf16(layout_->text(), end));
+}
+
+void markdown_view::select_all()
+{
+    set_selection(0, layout_->text().size());
+}
+
+void markdown_view::select_word()
+{
+    set_selection(word_start(layout_->text(), cursor_),
+                  word_end(layout_->text(), cursor_));
+}
+
+void markdown_view::deselect()
+{
+    set_selection(cursor_, cursor_);
+}
+
+void markdown_view::copy()
+{
+    if (auto* owner = scene(); owner && has_selection())
+    {
+        owner->set_clipboard_text(*selected_text);
+    }
+}
+
+std::string markdown_view::get_text(int start, int end) const
+{
+    const auto byte = [&](int position) {
+        return utf8::byte_offset_for_utf16(layout_->text(),
+                                           std::clamp(position, 0, *length));
+    };
+    const auto first = byte(std::min(start, end));
+    return layout_->text().substr(first, byte(std::max(start, end)) - first);
+}
+
+int markdown_view::position_at(unit x, unit y) const
+{
+    return utf8::utf16_length(layout_->text(), layout_->byte_at(x, y));
+}
+
+void markdown_view::handle_key(key_event& ev)
+{
+    constexpr auto modifiers = key_modifiers::control | key_modifiers::shift |
+                               key_modifiers::alt | key_modifiers::meta;
+    if (!active_focus || (ev.modifiers & modifiers) != key_modifiers::control)
+    {
+        return;
+    }
+    if (ev.key == key_code::c)
+    {
+        ev.accepted = true;
+        copy();
+    }
+    else if (ev.key == key_code::a)
+    {
+        ev.accepted = true;
+        select_all();
+    }
+}
+
+void markdown_view::open_context_menu(point scene_position, bool selects_word)
+{
+    const auto self = item::tracking_from(this);
+    if (active_focus_on_press)
+    {
+        force_active_focus(circle::focus_reason::mouse);
+    }
+    if (!self)
+    {
+        return;
+    }
+    const auto [x, y] = map_to_local(scene_position.x, scene_position.y);
+    const auto byte = layout_->byte_at(x, y);
+    const auto [low, high] = std::minmax(anchor_, cursor_);
+    if (!has_selection() || byte < low || byte > high)
+    {
+        set_selection(byte, byte);
+        if (self && selects_word)
+        {
+            select_word();
+        }
+    }
+    if (!self)
+    {
+        return;
+    }
+    if (!context_menu_)
+    {
+        create_context_menu();
+    }
+    copy_item_->enabled = has_selection();
+    select_all_item_->enabled = !layout_->text().empty();
+    selection_held_by_menu_ = true;
+    context_menu_->open_at(scene_position.x, scene_position.y);
+}
+
+void markdown_view::create_context_menu()
+{
+    context_menu_ = make_ptr<menu>();
+    context_menu_->set_parent(item::tracking_from(this));
+    context_menu_->closed += [this] { selection_held_by_menu_ = false; };
+    copy_item_ = context_menu_->add_item("Copy");
+    copy_item_->shortcut = "Ctrl+C";
+    copy_item_->triggered += [this] { copy(); };
+    select_all_item_ = context_menu_->add_item("Select All");
+    select_all_item_->shortcut = "Ctrl+A";
+    select_all_item_->triggered += [this] { select_all(); };
+}
+
+void markdown_view::update_cursor_shape()
+{
+    cursor_shape = hovered_index_ >= 0
+                       ? circle::cursor_shape::pointing_hand_cursor
+                   : select_by_mouse ? circle::cursor_shape::i_beam_cursor
+                                     : circle::cursor_shape::arrow_cursor;
 }
 
 void markdown_view::set_hovered_link(int link)
@@ -274,8 +594,7 @@ void markdown_view::set_hovered_link(int link)
         return;
     }
     hovered_index_ = link;
-    cursor_shape = link >= 0 ? circle::cursor_shape::pointing_hand_cursor
-                             : circle::cursor_shape::arrow_cursor;
+    update_cursor_shape();
     redraw();
     const std::string target =
         link >= 0 ? layout_->links()[static_cast<std::size_t>(link)]
@@ -329,13 +648,14 @@ void markdown_view::collect_accessible_children(
     for (const auto& section : layout_->sections())
     {
         const int index = part++;
-        if (section.text.empty())
+        if (section.begin == section.end)
         {
             continue;
         }
         accessible_node node;
         node.role = accessible_role::static_text;
-        node.name = section.text;
+        node.name =
+            layout_->text().substr(section.begin, section.end - section.begin);
         node.source = item::tracking_from(const_cast<markdown_view*>(this));
         node.part = index;
         const auto [x, y] = map_to_scene(0, section.top);

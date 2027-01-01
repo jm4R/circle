@@ -126,9 +126,9 @@ on each desktop system.
 4. Introduce translation catalogs, a language-selection service, plural rules,
    extraction and translated built-in control messages.
 5. Add rich text to `text`, starting with styled runs and links.
-6. Decide whether `markdown_view` leaves its experimental state. It needs images, text
-   selection, keyboard access to links, which accessibility needs too, and bidirectional
-   order across styles. Its layout of styled runs could serve rich text in `text`.
+6. Decide whether `markdown_view` leaves its experimental state. It needs images,
+   keyboard access to links, which accessibility needs too, scrolling while a selection
+   is dragged, and bidirectional order across styles. Its layout of styled runs could serve rich text in `text`.
 
 Exit criterion: rendering, cursor motion, selection, wrapping and IME agree on the
 same shaped text model on every platform, and an application can switch its language.
