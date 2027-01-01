@@ -35,6 +35,7 @@ second implementation log.
 | Existing view/window APIs | ListView headers that stay in view and broader transitions; StackView targeted navigation/attached state and pages that keep an explicit size (Circle always resizes pages to the view); positioner alignment and LayoutMirroring; fuller Window visibility/state/screen/flags. |
 | Missing components | In TableView and TreeView moved columns and transitions; a richer input-method abstraction, AnchorAnimation and a RotationAnimation with a direction. Action-based menu/button sharing and further standard controls need explicit design, not ad-hoc aliases. |
 | Declarative DSL | CHILDREN needs its list model to exist when BODY runs and exposes no repeater handle (`count`, `item_at`). There are no property aliases, and BIND expressions cannot capture. User-writable values (`text`, `checked`) need `value_changed` glue to stay in sync with a model. |
+| Platforms | An Android application project and runs on devices; directional focus, remote control keys and an application template for Android TV. |
 | Missing mechanisms | Desktop accessibility adapters, KeyNavigation/attached Keys priority, localization catalogs, ICU word boundaries, LayoutMirroring, multi-point gesture handlers and broader host/platform services. |
 | Deliberate native differences | C++ construction rather than a QML document engine; bindings instead of state interpretation; numeric scale/opacity rather than separate render-thread animators; SkSL rather than Qt shader packages. |
 
@@ -375,6 +376,30 @@ leaking registrations; state-dependent values stay declarative through bindings.
 
 Exit criterion: touch-oriented interfaces and native data transfer work without
 special cases in controls or host adapters.
+
+## Phase 8 — Android applications and Android TV
+
+Planned after the first beta. CI cross-builds the library for Android/arm64, but
+the repository has no application project and nothing has run on a device.
+
+1. Package an example as an APK with SDL's Android activity, and run it on a phone
+   and in an emulator. Check the GLES renderer, density, rotation, suspend/resume
+   with context loss, touch scrolling, the on-screen keyboard and the clipboard.
+   Build with 16 KB page alignment.
+2. Map the keys Android adds: Back closes the topmost popup or page before it
+   leaves the application, and the center key of a remote control activates the
+   focused control.
+3. Move focus with the arrow keys to the nearest control in that direction, as an
+   option of a scene or focus scope next to the Tab chain. Controls that use arrows
+   themselves, such as sliders, lists and editors, keep them. Explicit targets
+   belong to the missing KeyNavigation. Keyboards and gamepads on other
+   platforms can use the same mechanism.
+4. Support Android TV: an application template with the leanback launcher entry,
+   a banner and an optional touchscreen, plus a theme with larger controls and a
+   focus indication visible from a distance.
+
+Exit criterion: the widget gallery runs on a phone, and every control in it can be
+reached and used on a television with a remote control alone.
 
 ## Deferred integrations
 
