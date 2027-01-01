@@ -127,6 +127,43 @@ TEST_CASE("text layout word wrap breaks after whitespace")
     REQUIRE(layout.line_count() == 1);
 }
 
+TEST_CASE("text layout leaves hanging trailing spaces out of the content width")
+{
+    runtime host_runtime;
+    const auto font = test_font();
+    text_layout layout;
+    const auto width_of = [&](const std::string& value) {
+        layout.layout(value, font, text_wrap::none, unlimited, 0);
+        return layout.content_width();
+    };
+    const float words = width_of("word word");
+    const float with_space = width_of("word word ");
+    const float with_spaces = width_of("word word     ");
+    REQUIRE(with_space > words);
+
+    layout.layout("word word ", font, text_wrap::word, words + 0.5f, 0);
+    REQUIRE(layout.line_count() == 1);
+    REQUIRE(layout.content_width() == Approx(words));
+    REQUIRE(layout.line(0).width == Approx(words));
+    REQUIRE(layout.x_at(9) == Approx(words));
+    REQUIRE(layout.x_at(10) == Approx(words + 0.5f));
+    REQUIRE(layout.natural_width() == Approx(with_space));
+
+    layout.layout("word word     ", font, text_wrap::word, with_space + 0.5f,
+                  0);
+    REQUIRE(layout.content_width() == Approx(words));
+
+    layout.layout("word word     ", font, text_wrap::word, with_spaces + 0.5f,
+                  0);
+    REQUIRE(layout.content_width() == Approx(with_spaces));
+    REQUIRE(layout.x_at(14) == Approx(with_spaces));
+
+    const float only_spaces = width_of("        ");
+    layout.layout("        ", font, text_wrap::word, only_spaces / 2, 0);
+    REQUIRE(layout.content_width() == Approx(only_spaces));
+    REQUIRE(layout.x_at(8) == Approx(only_spaces));
+}
+
 TEST_CASE("text layout wraps anywhere or falls back from word boundaries")
 {
     runtime host_runtime;
