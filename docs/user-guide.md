@@ -23,6 +23,7 @@ C++: there is no QML engine. For detailed comparisons, see the
 - [Timing, animation and Behavior](#timing-and-animation)
 - [Layers, effects and shaders](#layers-effects-and-shaders)
 - [Windows](#windows-and-platform-behavior)
+- [Plugins](#plugins-in-shared-libraries)
 - [Examples](#examples-and-further-reading)
 
 ## Build and install
@@ -2332,6 +2333,56 @@ The data has to outlive the application. An added font is used by its name in
 Browser applications have one canvas/window. Their exec() hands control to RAF
 and does not return; main's locals are not destroyed on quit. Popups/dialogs are
 in-window overlays. See [WebAssembly instructions](../README.md#webassembly-emscripten).
+
+## Plugins in shared libraries
+
+A program can load shared libraries (`.so`, `.dylib` or `.dll`) that add items to its own
+scene. Items, bindings, signals and `dynamic_cast` work across the border, because it is
+one process with one Circle. The library exports a function that adds its part:
+
+```cpp
+#if defined(_WIN32)
+#    define PLUGIN_EXPORT extern "C" __declspec(dllexport)
+#else
+#    define PLUGIN_EXPORT extern "C" __attribute__((visibility("default")))
+#endif
+
+// In the library:
+PLUGIN_EXPORT void add_part(circle::item& parent)
+{
+    parent.add<my_panel>();
+}
+
+// In the program, with the address from dlsym() or GetProcAddress():
+add_part(*window.content_item());
+```
+
+Conditions:
+
+- **One shared Circle.** The program and every library link `circle::core` dynamically and
+  load the same copy of it. A second copy, for example linked statically into the program,
+  has its own state, and the two do not see each other's runtime.
+- **The same headers.** All are compiled against the same Circle version with compatible
+  compilers and the same C++ standard library. Circle does not check this when a library is
+  loaded, so a mismatch shows up as undefined behavior.
+- **Loaded longer than the scene.** Do not unload a library before the scene and every
+  object that it connected to are destroyed. Removing its items first is not enough: a
+  signal or property of the program can keep code of the library that used it first. The
+  simplest way is never to unload.
+- **The owner thread.** The library touches items only on the thread of the scene, like the
+  program.
+
+Debug and release builds can be mixed, for example a library with assertions in a release
+program. The exception is the debug runtime of MSVC (`/MDd`), which has another layout of
+`std::string` and `std::vector` and a heap of its own: use the same runtime library
+everywhere. To debug one part of a release program, build it with `/Od /Zi` and `/MD`. The
+static runtimes (`/MT`) do not work for this either. In the same way `_GLIBCXX_DEBUG`, which
+changes the containers of libstdc++, has to be on or off everywhere.
+
+Browser builds link Circle statically and cannot load libraries this way.
+
+A library that should be independent, and may be unloaded earlier, gets a scene of its own in
+an [`embedded_view`](external-framework-integration.md#recommended-frame-driven-facade).
 
 ## Examples and further reading
 

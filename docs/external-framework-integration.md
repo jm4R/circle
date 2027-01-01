@@ -68,7 +68,9 @@ statically embed a separate Circle copy into every plugin. Public compiled APIs
 use `CIRCLE_API`; consumers receive DLL imports automatically on Windows. Do not
 set `CIRCLE_BUILDING_LIBRARY` or `CIRCLE_STATIC` in a plugin. Internal renderer
 symbols are hidden; include public headers and link `circle::core`.
-See [export architecture](architecture.md#shared-library-exports) for the ABI audit.
+See [export architecture](architecture.md#shared-library-exports) for the ABI audit, and
+[plugins in shared libraries](user-guide.md#plugins-in-shared-libraries) for libraries that
+add items to the scene of the program instead.
 Destroy a plugin
 view before unloading its module, and call `abandon_context()` when a context
 is lost before it can be made current again. Also call it before you destroy the

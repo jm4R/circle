@@ -28,8 +28,9 @@ patch may correct it.
 ## Binary compatibility
 
 There is none between versions: rebuild your application when you update Circle. A
-plugin and its host have to use the same build of the Circle library.
-See [shared library exports](architecture.md#shared-library-exports).
+plugin and its host have to use the same Circle library and its headers; see
+[plugins in shared libraries](user-guide.md#plugins-in-shared-libraries) and
+[shared library exports](architecture.md#shared-library-exports).
 
 ## Removing API
 

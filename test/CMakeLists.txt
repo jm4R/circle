@@ -187,6 +187,34 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(circle-multi-plugin-host PRIVATE GL ${CMAKE_DL_LIBS})
 endif()
 
+# A program and plugins with one scene. One plugin is built like Debug and the
+# other like Release, whatever the program is.
+add_library(circle-shared-scene-debug MODULE shared_scene_plugin.cpp)
+add_library(circle-shared-scene-release MODULE shared_scene_plugin.cpp)
+foreach(plugin_target IN ITEMS
+        circle-shared-scene-debug circle-shared-scene-release)
+    target_link_libraries(${plugin_target} PRIVATE circle::core)
+    set_target_properties(${plugin_target} PROPERTIES PREFIX "")
+    # Unique symbols keep a library loaded, and the test reloads it.
+    target_compile_options(${plugin_target} PRIVATE
+        $<$<CXX_COMPILER_ID:GNU>:-fno-gnu-unique>)
+endforeach()
+if (MSVC)
+    target_compile_options(circle-shared-scene-debug PRIVATE /UNDEBUG /Od)
+    target_compile_options(circle-shared-scene-release PRIVATE /DNDEBUG)
+else()
+    target_compile_options(circle-shared-scene-debug PRIVATE -UNDEBUG -O0)
+    target_compile_options(circle-shared-scene-release PRIVATE -DNDEBUG -O2)
+endif()
+add_executable(circle-shared-scene-host shared_scene_host.cpp)
+target_link_libraries(circle-shared-scene-host PRIVATE
+    circle::core ${CMAKE_DL_LIBS})
+add_test(NAME circle-shared-scene COMMAND circle-shared-scene-host
+    $<TARGET_FILE:circle-shared-scene-debug>
+    $<TARGET_FILE:circle-shared-scene-release>)
+set_tests_properties(circle-shared-scene PROPERTIES
+    ENVIRONMENT "CIRCLE_RENDERER=raster;SDL_VIDEO_DRIVER=dummy;SDL_VIDEODRIVER=dummy")
+
 set(circle_noticed_components
     reactive-cpp "Roboto fonts" SDL "HIDAPI (part of SDL)"
     "yuv2rgb (part of SDL)" Skia)

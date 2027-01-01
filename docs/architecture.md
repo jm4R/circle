@@ -1144,6 +1144,12 @@ while another view survives, checks independent clocks and queued-input teardown
 and recreates the native GL context four times. These are synthetic lifecycle
 checks; they do not simulate physical driver resets or OS suspend/resume.
 
+`circle-shared-scene` runs without a GPU on every desktop platform. A program loads the
+same plugin built with and without assertions, shows its items in one scene and reloads
+both after the scene is gone. They have to stay loaded until then: templates of
+reactive-cpp are compiled into each module, and a signal creates its list of connections,
+with the vtable of the module that runs the code, on first use.
+
 ### Shared-library exports
 
 Native `circle-core` uses explicit `CIRCLE_API` declarations from
