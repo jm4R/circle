@@ -149,8 +149,10 @@ public:
 
     // Semantic tree of visible items, rooted at a pane covering the scene.
     accessible_node accessibility_tree() const;
-    // Performs an assistive-technology action on an item of this scene.
-    bool perform_accessibility_action(item& target, accessible_action action);
+    // Performs an assistive-technology action on an item of this scene, or on
+    // the part of it that its accessible_node names.
+    bool perform_accessibility_action(item& target, accessible_action action,
+                                      int part = -1);
     // Non-owning; the adapter must outlive its registration. Passing nullptr
     // detaches the current adapter.
     void set_accessibility_adapter(circle::accessibility_adapter* adapter);

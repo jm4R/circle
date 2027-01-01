@@ -14,7 +14,6 @@ namespace circle {
 
 class CIRCLE_API list_view_base : public item_view_base
 {
-public:
 public: /*properties*/
     property<circle::orientation> orientation{circle::orientation::vertical};
     // Each row takes the size of its delegate along the scrolling axis: height

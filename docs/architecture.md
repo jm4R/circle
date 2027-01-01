@@ -808,6 +808,12 @@ cell; one with a role stays inside of it. Actions that a cell's item does not ha
 up to `perform_child_accessibility_action()` of the table. `selectable` and `expandable`
 without `selected` and `expanded` let adapters report the negative state.
 
+ListView and GridView wrap their delegates into `list_item` nodes the same way and sort
+them with labels, header and footer by place. ComboBox draws the rows of its popup in one
+item, so each of their nodes names that item and a `part`; actions on it reach
+`perform_part_accessibility_action()`. The web adapter turns a list into a `listbox`
+only when it is `selectable`, because options hide the controls inside of them.
+
 Invalidation piggybacks on visual invalidation: every `scene::request_update()`
 marks semantics dirty, and attached-property changes do the same explicitly.
 A presented frame flushes `tree_changed()` once after polish, before painting,

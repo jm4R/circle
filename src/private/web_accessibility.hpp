@@ -29,12 +29,19 @@ private:
     scene& owner_;
     int handle_{-1};
     std::string published_;
-    std::vector<item_ptr> nodes_;
+    struct source
+    {
+        item_ptr target;
+        int part{-1};
+    };
+    std::vector<source> nodes_;
     // The innermost node with focus, which can be a cell of the focused table.
     int focused_node_{-1};
 };
 
 // The ARIA role used for a Circle role; empty for plain text containers.
 const char* aria_role(accessible_role role);
+// The same for a node, whose states can ask for another role.
+const char* aria_role(const accessible_description& node);
 
 } // namespace circle::detail

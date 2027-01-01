@@ -1,6 +1,8 @@
 #include <circle/accessibility.hpp>
 #include <circle/table_view.hpp>
 
+#include "private/accessible_delegate.hpp"
+
 #include <circle/reactive/bind.hpp>
 #include <circle/scene.hpp>
 
@@ -1659,31 +1661,9 @@ void table_view_base::collect_accessible_children(
                 continue;
             }
             placed.push_back(instance.get());
-            // Takes the description of a delegate that is no more than the
-            // cell, and keeps any other one inside of it.
-            std::vector<accessible_node> content;
-            auto described = describe(*instance);
-            const bool is_cell = described.role == accessible_role::no_role ||
-                                 described.role == cell_role();
-            if (is_cell)
-            {
-                instance->collect_accessible_children(content);
-            }
-            else
-            {
-                collect_accessible(*instance, content);
-                described = {};
-            }
-            accessible_node cell;
-            static_cast<accessible_description&>(cell) = std::move(described);
-            cell.role = cell_role();
+            auto cell = detail::describe_delegate(*instance, cell_role());
             cell.row = row;
             cell.column = column;
-            cell.source = instance;
-            const auto [left, top] = instance->map_to_scene(0, 0);
-            const auto [right, bottom] =
-                instance->map_to_scene(*instance->width, *instance->height);
-            cell.bounds = united({left, top, 0, 0}, {right, bottom, 0, 0});
             cell.actions |= accessible_action::press;
             if (column == 0 &&
                 has_state(line.states, accessible_state::expandable))
@@ -1709,9 +1689,8 @@ void table_view_base::collect_accessible_children(
             }
             if (editor_ && place == *editing_cell)
             {
-                collect_accessible(*editor_, content);
+                collect_accessible(*editor_, cell.children);
             }
-            cell.children = std::move(content);
             line.bounds = line.children.empty()
                               ? cell.bounds
                               : united(line.bounds, cell.bounds);

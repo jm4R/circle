@@ -6,6 +6,7 @@
 #include <circle/application.hpp>
 #include <circle/column.hpp>
 #include <circle/controls/button.hpp>
+#include <circle/controls/combo_box.hpp>
 #include <circle/controls/slider.hpp>
 #include <circle/flow.hpp>
 #include <circle/grid.hpp>
@@ -759,6 +760,10 @@ int main(int argc, char* argv[])
     accessible_tree->height = 70;
     accessible_tree->set_model(files);
 
+    auto accessible_choice = main_window.content_item()->add<combo_box>();
+    accessible_choice->x = 120;
+    accessible_choice->model = std::vector<std::string>{"one", "two", "three"};
+
     int step{};
     timer driver;
     driver.interval = 250;
@@ -850,6 +855,26 @@ int main(int argc, char* argv[])
                                      .getAttribute("role") == "gridcell";
                   }) == 1,
                   "the ARIA mirror does not show the expanded row");
+            accessible_choice->popup_open = true;
+            break;
+        case 5:
+            check(EM_ASM_INT({
+                      var rows = document.querySelectorAll(
+                          '[role="listbox"] > [role="option"]');
+                      if (rows.length != 3 ||
+                          rows[1].getAttribute("aria-label") != "two" ||
+                          rows[1].getAttribute("aria-selected") != "false" ||
+                          rows[1].getAttribute("aria-posinset") != "2" ||
+                          rows[1].getAttribute("aria-setsize") != "3")
+                      {
+                          return 0;
+                      }
+                      rows[1].click();
+                      return 1;
+                  }) == 1,
+                  "the ARIA mirror lacks the rows of the open combo box");
+            check(*accessible_choice->current_index == 1,
+                  "the ARIA mirror did not choose a row");
             check(accessible_clicks == 1,
                   "the ARIA mirror did not activate the button");
             std::printf("PASS\n");

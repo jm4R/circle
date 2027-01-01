@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <iterator>
 #include <utility>
 
@@ -28,6 +29,30 @@ public:
     using item::redraw;
 
     bool is_mouse_target() const override { return *owner_.enabled; }
+
+    void describe_accessibility(
+        accessible_description& description) const override
+    {
+        item::describe_accessibility(description);
+        description.role = accessible_role::list;
+        description.states |= accessible_state::selectable;
+        description.row_count = *owner_.count;
+    }
+    void collect_accessible_children(
+        std::vector<accessible_node>& nodes) const override
+    {
+        owner_.collect_accessible_rows(nodes);
+    }
+    bool perform_part_accessibility_action(int part,
+                                           accessible_action action) override
+    {
+        if (action != accessible_action::press || part >= *owner_.count)
+        {
+            return false;
+        }
+        owner_.select_item(part);
+        return true;
+    }
 
 protected:
     void draw(gfx::context ctx) override { owner_.draw_popup_rows(ctx); }
@@ -83,7 +108,11 @@ public:
         adjust_theme([this](theme& value) { value = owner_.resolved_theme(); });
     }
 
+    // The list inside is all there is to describe.
+    void describe_accessibility(accessible_description&) const override {}
+
     combo_popup_rows& rows() { return *rows_; }
+    flickable& view() { return *view_; }
     void update_rows()
     {
         update_implicit_size();
@@ -987,6 +1016,46 @@ void combo_box::describe_accessibility(
     if (popup_open)
     {
         description.states |= accessible_state::expanded;
+    }
+}
+
+// Only the rows in view, as a model can be long.
+void combo_box::collect_accessible_rows(
+    std::vector<accessible_node>& nodes) const
+{
+    auto& target = static_cast<combo_popup_target&>(*popup_target_);
+    const auto& view = target.view();
+    const float row_height = resolved_theme().popup_item_height;
+    if (row_height <= 0)
+    {
+        return;
+    }
+    const int first =
+        std::max(0, static_cast<int>(*view.content_y / row_height));
+    const int last =
+        std::min(*count, static_cast<int>(std::ceil(
+                             (*view.content_y + *view.height) / row_height)));
+    for (int index = first; index < last; ++index)
+    {
+        accessible_node row;
+        row.role = accessible_role::list_item;
+        row.name = text_at(index);
+        row.row = index;
+        row.source = item::tracking_from(static_cast<item*>(&target.rows()));
+        row.part = index;
+        const auto [x, y] = target.rows().map_to_scene(0, index * row_height);
+        row.bounds = {x, y, *target.rows().width, row_height};
+        row.actions = accessible_action::press;
+        row.states = accessible_state::selectable;
+        if (index == *current_index)
+        {
+            row.states |= accessible_state::selected;
+        }
+        if (index == *highlighted_index && active_focus)
+        {
+            row.states |= accessible_state::focused;
+        }
+        nodes.push_back(std::move(row));
     }
 }
 

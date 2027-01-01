@@ -1830,7 +1830,8 @@ visually hidden ARIA DOM subtree owned by the canvas (`aria-owns`), with
 screen readers read it, and activating or focusing a mirrored element performs
 the corresponding scene action. Arrow keys on a mirrored slider or spin box step it.
 Tables and trees become grids of rows and cells, and inside of a focused one
-`aria-activedescendant` names the current cell. Native desktop windows do not yet bridge to
+`aria-activedescendant` names the current cell. Lists have an item for each row in view,
+in which controls stay usable, and an open combo box is a list box. Native desktop windows do not yet bridge to
 AT-SPI, UI Automation or NSAccessibility; register an adapter for those hosts.
 
 ## Background work

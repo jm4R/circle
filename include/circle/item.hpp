@@ -265,6 +265,10 @@ public:
         collect_accessible_children(std::vector<accessible_node>& nodes) const;
     // Performs an action other than set_focus; returns whether it applied.
     virtual bool perform_accessibility_action(accessible_action action);
+    // The same for something that the item draws itself, by the part of its
+    // accessible_node.
+    virtual bool perform_part_accessibility_action(int part,
+                                                   accessible_action action);
     // The same for an action that an item inside this one did not perform.
     virtual bool perform_child_accessibility_action(item& child,
                                                     accessible_action action);

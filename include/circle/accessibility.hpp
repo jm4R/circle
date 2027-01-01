@@ -73,7 +73,9 @@ enum class accessible_state : std::uint32_t
     modal = 1u << 13,
     // Without selected or expanded these tell that the item is not.
     selectable = 1u << 14,
-    expandable = 1u << 15
+    expandable = 1u << 15,
+    // The current row of a list.
+    current = 1u << 16
 };
 
 enum class accessible_action : std::uint32_t
@@ -140,10 +142,10 @@ struct accessible_description
     accessible_action actions{accessible_action::none};
     // Of a slider and the like; value is its text.
     std::optional<accessible_range> range;
-    // Size of a table or tree, with what is out of view.
+    // Size of a list, table or tree, with what is out of view.
     int row_count{-1};
     int column_count{-1};
-    // Place of a row or cell, from 0.
+    // Place of a list item, row or cell, from 0.
     int row{-1};
     int column{-1};
     // Depth of a row in a tree, from 0.
@@ -155,6 +157,8 @@ struct accessible_description
 struct accessible_node : accessible_description
 {
     item_ptr source;
+    // For something that the source draws itself, its number there.
+    int part{-1};
     rect bounds; // logical scene coordinates
     std::vector<accessible_node> children;
 };

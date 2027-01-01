@@ -10,7 +10,6 @@ namespace circle {
 
 class CIRCLE_API separator : public control
 {
-public:
 public: /*properties*/
     property<circle::orientation> orientation{circle::orientation::horizontal};
     property<unit> thickness{1};

@@ -1,6 +1,8 @@
 #include <circle/accessibility.hpp>
 #include <circle/item_view.hpp>
 
+#include "private/accessible_delegate.hpp"
+
 #include <circle/number_animation.hpp>
 #include <circle/reactive/bind.hpp>
 #include <circle/runtime.hpp>
@@ -10,6 +12,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
+#include <utility>
 
 namespace circle {
 
@@ -32,6 +36,7 @@ item_view_base::item_view_base()
     content_y.value_changed().connect(on_change);
     width.value_changed().connect(on_change);
     height.value_changed().connect(on_change);
+    current_index.value_changed() += [this] { request_semantic_update(); };
     current_index.value_changed().connect([this] {
         if (repairing_current_)
         {
@@ -719,6 +724,76 @@ void item_view_base::describe_accessibility(
 {
     flickable::describe_accessibility(description);
     description.role = accessible_role::list;
+    description.row_count = *count;
+}
+
+void item_view_base::collect_accessible_children(
+    std::vector<accessible_node>& nodes) const
+{
+    std::vector<const item*> rows;
+    std::vector<accessible_node> found;
+    for (int index = std::max(0, first_visible_row()); index < *count; ++index)
+    {
+        const auto instance = instance_at(index);
+        if (!instance)
+        {
+            break;
+        }
+        auto row =
+            detail::describe_delegate(*instance, accessible_role::list_item);
+        row.row = index;
+        row.actions |= accessible_action::press;
+        if (index == *current_index)
+        {
+            row.states |= accessible_state::current;
+            if (active_focus)
+            {
+                row.states |= accessible_state::focused;
+            }
+        }
+        rows.push_back(instance.get());
+        found.push_back(std::move(row));
+    }
+    for (const auto& child : children())
+    {
+        if (child && std::ranges::find(rows, child.get()) == rows.end())
+        {
+            collect_accessible(*child, found);
+        }
+    }
+    // Labels, the header and the footer are children after the rows.
+    const bool vertical = is_vertical();
+    std::ranges::stable_sort(found, [vertical](const auto& a, const auto& b) {
+        const auto start = [vertical](const accessible_node& node) {
+            return vertical ? std::pair{node.bounds.y, node.bounds.x}
+                            : std::pair{node.bounds.x, node.bounds.y};
+        };
+        return start(a) < start(b);
+    });
+    std::ranges::move(found, std::back_inserter(nodes));
+}
+
+bool item_view_base::perform_child_accessibility_action(
+    item& child, accessible_action action)
+{
+    if (action != accessible_action::press)
+    {
+        return false;
+    }
+    for (int index = std::max(0, first_visible_row()); index < *count; ++index)
+    {
+        const auto instance = instance_at(index);
+        if (!instance)
+        {
+            return false;
+        }
+        if (instance.get() == &child)
+        {
+            current_index.set_current_value(index);
+            return true;
+        }
+    }
+    return false;
 }
 
 } // namespace circle

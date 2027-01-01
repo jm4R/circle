@@ -155,6 +155,7 @@ private:
     void set_highlight(int index, bool interactive);
     int next_item_starting_with(key_code key) const;
     void draw_popup_rows(gfx::context ctx);
+    void collect_accessible_rows(std::vector<accessible_node>& nodes) const;
     int popup_index_at(float scene_x, float scene_y) const;
 
     scoped_connection popup_opened_changed_;

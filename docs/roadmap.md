@@ -111,8 +111,7 @@ without changes of behavior.
 2. Update only the changed elements of the ARIA DOM mirror instead of rebuilding it,
    so that screen readers keep their place.
 3. Check the browser and desktop paths with real screen readers.
-4. Describe the rows of lists and of the combo box popup, and connect header views with
-   their table, which are separate grids today.
+4. Connect header views with their table, which are separate grids today.
 
 Exit criterion: the widget gallery can be used with a screen reader in a browser and
 on each desktop system.

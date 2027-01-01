@@ -8,6 +8,7 @@
 #include <circle/controls/double_spin_box.hpp>
 #include <circle/controls/group_box.hpp>
 #include <circle/controls/header_view.hpp>
+#include <circle/controls/label.hpp>
 #include <circle/controls/menu_bar.hpp>
 #include <circle/controls/progress_bar.hpp>
 #include <circle/controls/radio_button.hpp>
@@ -16,6 +17,8 @@
 #include <circle/controls/spin_box.hpp>
 #include <circle/controls/tab_bar.hpp>
 #include <circle/controls/text_field.hpp>
+#include <circle/grid_view.hpp>
+#include <circle/list_view.hpp>
 #include <circle/rectangle.hpp>
 #include <circle/render_target.hpp>
 #include <circle/runtime.hpp>
@@ -26,6 +29,8 @@
 
 #include <catch2/catch.hpp>
 
+#include <algorithm>
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -521,5 +526,151 @@ TEST_CASE("The web adapter follows the current cell", "[accessibility]")
           std::string::npos);
     CHECK(adapter.published().find("\"row\":1,\"column\":1") !=
           std::string::npos);
+    view.set_accessibility_adapter(nullptr);
+}
+
+TEST_CASE("A list describes the rows in view", "[accessibility]")
+{
+    runtime host;
+    scene view{200, 100};
+    std::vector<std::string> names;
+    for (int row = 0; row < 40; ++row)
+    {
+        names.push_back((row < 2 ? "a" : "b") + std::to_string(row));
+    }
+    trackable<vector_model<std::string>> model{names};
+    auto list = view.content_item()->add<list_view<std::string>>();
+    list->width = 200;
+    list->height = 100;
+    list->set_delegate<rectangle>(
+        [](rectangle& row, property<int>&, property<std::string>& data) {
+            row.implicit_height = 20;
+            auto remove = row.add<button>();
+            remove->text = BIND_EQ(data);
+        });
+    list->set_header<label>()->text = "Names";
+    list->set_section<label>(
+        [](const std::string& name) { return name.substr(0, 1); },
+        [](label& it, property<std::string>& section) {
+            it.text = BIND_EQ(section);
+        });
+    list->set_model(model);
+    auto tree = polished_tree(view);
+    const auto* node = find_role(tree, accessible_role::list);
+    REQUIRE(node);
+    CHECK(node->row_count == 40);
+    CHECK(node->children.size() < 12);
+    std::string order;
+    for (const auto& child : node->children)
+    {
+        order += child.role == accessible_role::list_item
+                     ? std::to_string(child.row)
+                     : child.name;
+        order += " ";
+    }
+    CHECK(order.substr(0, 14) == "Names a 0 1 b ");
+    const auto* first = find_role(*node, accessible_role::list_item);
+    REQUIRE(first->children.size() == 1);
+    CHECK(first->children[0].role == accessible_role::button);
+    CHECK(has_state(first->states, accessible_state::current));
+    CHECK_FALSE(has_state(first->states, accessible_state::focused));
+
+    list->force_active_focus();
+    const auto second =
+        std::ranges::find(node->children, 1, &accessible_node::row);
+    REQUIRE(second != node->children.end());
+    REQUIRE(view.perform_accessibility_action(*second->source,
+                                              accessible_action::press));
+    CHECK(*list->current_index == 1);
+    tree = polished_tree(view);
+    for (const auto& child : find_role(tree, accessible_role::list)->children)
+    {
+        CHECK(has_state(child.states, accessible_state::focused) ==
+              (child.row == 1));
+    }
+
+    list->position_view_at_index(30, item_view_base::beginning);
+    tree = polished_tree(view);
+    first = find_role(*find_role(tree, accessible_role::list),
+                      accessible_role::list_item);
+    REQUIRE(first);
+    CHECK(first->row >= 29);
+}
+
+TEST_CASE("A grid_view describes its rows in reading order", "[accessibility]")
+{
+    runtime host;
+    scene view{100, 100};
+    trackable<vector_model<std::string>> model{
+        std::vector<std::string>{"a", "b", "c", "d", "e"}};
+    auto grid = view.content_item()->add<grid_view<std::string>>();
+    grid->width = grid->height = 100;
+    grid->cell_width = grid->cell_height = 40;
+    grid->set_delegate<text>(
+        [](text& cell, property<int>&, property<std::string>& data) {
+            cell.text = BIND_EQ(data);
+        });
+    grid->set_model(model);
+    const auto tree = polished_tree(view);
+    const auto* node = find_role(tree, accessible_role::list);
+    REQUIRE(node);
+    REQUIRE(node->children.size() == 5);
+    for (int index = 0; index < 5; ++index)
+    {
+        CHECK(node->children[static_cast<std::size_t>(index)].row == index);
+    }
+}
+
+TEST_CASE("An open combo_box describes its rows", "[accessibility]")
+{
+    runtime host;
+    scene view{300, 200};
+    auto box = view.content_item()->add<combo_box>();
+    std::vector<std::string> names;
+    for (int row = 0; row < 100; ++row)
+    {
+        names.push_back("row " + std::to_string(row));
+    }
+    box->model = names;
+    CHECK_FALSE(find_role(view.accessibility_tree(), accessible_role::list));
+
+    detail::web_accessibility adapter{view};
+    view.set_accessibility_adapter(&adapter);
+    raster_target target{300, 200};
+    box->force_active_focus();
+    box->popup_open = true;
+    host.advance(std::chrono::seconds{1});
+    view.render(target);
+    const auto tree = view.accessibility_tree();
+    const auto* list = find_role(tree, accessible_role::list);
+    REQUIRE(list);
+    CHECK(list->row_count == 100);
+    REQUIRE(list->children.size() > 2);
+    CHECK(list->children.size() < 10);
+    CHECK(list->children[1].name == "row 1");
+    CHECK(has_state(list->children[0].states, accessible_state::selected));
+    CHECK(has_state(list->children[1].states, accessible_state::selectable));
+    CHECK_FALSE(
+        has_state(list->children[1].states, accessible_state::selected));
+    CHECK(list->children[1].bounds.y ==
+          list->children[0].bounds.y + list->children[0].bounds.height);
+    CHECK(adapter.published().find("\"role\":\"listbox\"") !=
+          std::string::npos);
+    const int first = adapter.focused_node();
+    REQUIRE(first > 0);
+
+    key_event down;
+    down.type = key_event_type::press;
+    down.key = key_code::down;
+    view.send_key_event(down);
+    view.render(target);
+    CHECK(adapter.focused_node() == first + 1);
+
+    std::vector<int> activated;
+    box->activated += [&](int index) { activated.push_back(index); };
+    adapter.perform(first + 2, static_cast<int>(accessible_action::press));
+    CHECK(activated == std::vector<int>{2});
+    CHECK(*box->current_index == 2);
+    CHECK_FALSE(box->popup_open);
     view.set_accessibility_adapter(nullptr);
 }

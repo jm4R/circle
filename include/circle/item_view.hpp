@@ -111,6 +111,12 @@ protected:
     item_view_base();
     void describe_accessibility(
         accessible_description& description) const override;
+    // The rows in view, among the other children by their place.
+    void collect_accessible_children(
+        std::vector<accessible_node>& nodes) const override;
+    // A press makes the row current.
+    bool perform_child_accessibility_action(item& child,
+                                            accessible_action action) override;
 
     // The direction of scrolling. Changing it rebuilds the delegates.
     bool is_vertical() const { return *scrolls_vertically_; }

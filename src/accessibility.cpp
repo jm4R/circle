@@ -1,5 +1,7 @@
 #include <circle/accessibility.hpp>
 
+#include "private/accessible_delegate.hpp"
+
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 
@@ -8,7 +10,7 @@
 
 namespace circle {
 
-namespace {
+namespace detail {
 
 rect scene_bounds(const item& value)
 {
@@ -30,7 +32,26 @@ rect scene_bounds(const item& value)
     return {left, top, right - left, bottom - top};
 }
 
-} // namespace
+accessible_node describe_delegate(const item& delegate, accessible_role role)
+{
+    accessible_node result;
+    auto own = describe(delegate);
+    if (own.role == accessible_role::no_role || own.role == role)
+    {
+        static_cast<accessible_description&>(result) = std::move(own);
+        delegate.collect_accessible_children(result.children);
+    }
+    else
+    {
+        collect_accessible(delegate, result.children);
+    }
+    result.role = role;
+    result.source = item::tracking_from(const_cast<item*>(&delegate));
+    result.bounds = scene_bounds(delegate);
+    return result;
+}
+
+} // namespace detail
 
 void collect_accessible(const item& value, std::vector<accessible_node>& nodes)
 {
@@ -49,7 +70,7 @@ void collect_accessible(const item& value, std::vector<accessible_node>& nodes)
     accessible_node node;
     static_cast<accessible_description&>(node) = description;
     node.source = item::tracking_from(const_cast<item*>(&value));
-    node.bounds = scene_bounds(value);
+    node.bounds = detail::scene_bounds(value);
     value.collect_accessible_children(node.children);
     nodes.push_back(std::move(node));
 }
@@ -119,6 +140,11 @@ bool item::perform_accessibility_action(accessible_action)
     return false;
 }
 
+bool item::perform_part_accessibility_action(int, accessible_action)
+{
+    return false;
+}
+
 bool item::perform_child_accessibility_action(item&, accessible_action)
 {
     return false;
@@ -140,12 +166,17 @@ accessible_node scene::accessibility_tree() const
     return result;
 }
 
-bool scene::perform_accessibility_action(item& target, accessible_action action)
+bool scene::perform_accessibility_action(item& target, accessible_action action,
+                                         int part)
 {
     runtime_->require_owner_thread();
     if (target.scene() != this || !target.visible || !target.enabled)
     {
         return false;
+    }
+    if (part >= 0)
+    {
+        return target.perform_part_accessibility_action(part, action);
     }
     if (action == accessible_action::set_focus)
     {

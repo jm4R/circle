@@ -12,7 +12,6 @@ class timer;
 
 class CIRCLE_API scroll_indicator : public control
 {
-public:
 public: /*properties*/
     property<bool> active{false};
     property<circle::orientation> orientation{circle::orientation::vertical};
