@@ -311,6 +311,9 @@ Framework adapters translate native events into Circle-owned payloads and call:
 - `send_text_input_event()` for committed UTF-8;
 - `send_input_method_event()` for UTF-8 preedit/composition.
 
+On macOS set `key_modifiers::control` for the Command key and `meta` for Control, as Qt
+reports them. Shortcuts and editors expect that; the SDL adapter does it for you.
+
 Positions and `wheel_event::pixel_delta` use logical scene units.
 `wheel_event::angle_delta` is a count of platform-independent scroll steps,
 not degrees and not Qt's 1/8-degree `angleDelta`; leave `pixel_delta` at zero

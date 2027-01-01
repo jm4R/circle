@@ -3,6 +3,7 @@
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 
+#include <private/apple_keys.hpp>
 #include <private/gfx.hpp>
 #include <private/key_names.hpp>
 
@@ -87,7 +88,8 @@ std::string typed_text(const SDL_KeyboardEvent& source, SDL_Keycode key)
 
 key_modifiers current_modifiers()
 {
-    return static_cast<key_modifiers>(SDL_GetModState());
+    return detail::system_modifiers(
+        static_cast<key_modifiers>(SDL_GetModState()));
 }
 
 pointer_event pointer_from_mouse_motion(const SDL_MouseMotionEvent& source)
@@ -325,7 +327,8 @@ event to_circle_event(const SDL_Event& source, size touch_extent)
             result.key = {
                 static_cast<key_code>(key),
                 static_cast<scan_code>(source.key.scancode),
-                static_cast<key_modifiers>(source.key.mod),
+                detail::system_modifiers(
+                    static_cast<key_modifiers>(source.key.mod)),
                 source.key.repeat,
                 false,
                 source.type == SDL_EVENT_KEY_DOWN ? key_event_type::press

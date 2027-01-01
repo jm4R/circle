@@ -2,6 +2,7 @@
 
 #include <circle/file_dialog.hpp>
 
+#include "private/apple_keys.hpp"
 #include "private/mnemonic.hpp"
 
 #include <circle/accessibility.hpp>
@@ -511,6 +512,11 @@ void scene::on_key_event(key_event& ev)
 
 bool scene::dispatch_mnemonic(const key_event& ev)
 {
+    // Option types letters on macOS, which has no mnemonics.
+    if (detail::apple_keyboard())
+    {
+        return false;
+    }
     const auto blocking = key_modifiers::control | key_modifiers::meta;
     if ((ev.modifiers & key_modifiers::alt) == key_modifiers::none ||
         (ev.modifiers & blocking) != key_modifiers::none || ev.auto_repeat)

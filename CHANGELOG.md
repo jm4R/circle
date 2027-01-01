@@ -147,3 +147,5 @@ you are new to Circle.
 - Keep transition owners alive while assigned to Popup/ListView tracking references.
 - Shader files use native SkSL, not Qt .qsb packages. Loader asynchronous creation
   is deferred owner-thread polish, not background incubation or QML loading.
+- On macOS `key_modifiers::control` is the Command key and `meta` the Control key, as in Qt,
+  also in browsers. Remove shortcuts such as `"Meta+S"` that were there for macOS.

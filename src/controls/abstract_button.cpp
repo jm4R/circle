@@ -2,6 +2,7 @@
 #include <circle/controls/abstract_button.hpp>
 #include <circle/controls/button_group.hpp>
 
+#include "private/apple_keys.hpp"
 #include "private/control_paint.hpp"
 #include "private/icon_image.hpp"
 #include "private/mnemonic.hpp"
@@ -22,7 +23,8 @@ abstract_button::abstract_button()
     text.value_changed() += [this](const std::string& value) {
         auto parsed = detail::parse_mnemonic(value);
         label_text_ = std::move(parsed.display);
-        const bool marked = parsed.underline_start != parsed.none;
+        const bool marked =
+            parsed.underline_start != parsed.none && !detail::apple_keyboard();
         mnemonic_start_ = marked ? parsed.underline_start : 0;
         mnemonic_end_ = marked ? parsed.underline_end : 0;
         mnemonic_key_ = parsed.key;

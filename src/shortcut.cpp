@@ -5,6 +5,7 @@
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 
+#include "private/apple_keys.hpp"
 #include "private/key_names.hpp"
 #include "private/popup_panel.hpp"
 
@@ -245,6 +246,54 @@ std::string portable_text_of(std::string_view sequence)
     }
 }
 
+// QKeySequence::NativeText on macOS.
+std::string apple_text_of(std::string_view sequence)
+{
+    const auto parsed = parse_sequence(sequence);
+    if (!parsed)
+    {
+        return {};
+    }
+    std::string text;
+    text += parsed->modifiers & modifier_meta ? "⌃" : "";
+    text += parsed->modifiers & modifier_alt ? "⌥" : "";
+    text += parsed->modifiers & modifier_shift ? "⇧" : "";
+    text += parsed->modifiers & modifier_ctrl ? "⌘" : "";
+    switch (parsed->key)
+    {
+    case key_code::return_key:
+        return text + "↩";
+    case key_code::keypad_enter:
+        return text + "⌤";
+    case key_code::escape:
+        return text + "⎋";
+    case key_code::backspace:
+        return text + "⌫";
+    case key_code::delete_key:
+        return text + "⌦";
+    case key_code::tab:
+        return text + "⇥";
+    case key_code::left:
+        return text + "←";
+    case key_code::right:
+        return text + "→";
+    case key_code::up:
+        return text + "↑";
+    case key_code::down:
+        return text + "↓";
+    case key_code::home:
+        return text + "↖";
+    case key_code::end:
+        return text + "↘";
+    case key_code::page_up:
+        return text + "⇞";
+    case key_code::page_down:
+        return text + "⇟";
+    default:
+        return text + key_name(parsed->key);
+    }
+}
+
 bool contains_item(const item& ancestor, const item* value)
 {
     while (value && value != &ancestor)
@@ -341,7 +390,22 @@ bool shortcut::matches(const circle::scene& event_scene,
 void shortcut::update_text()
 {
     portable_text.set(portable_text_of(*sequence));
-    native_text.set(*portable_text);
+    native_text.set(detail::apple_keyboard() ? apple_text_of(*sequence)
+                                             : *portable_text);
 }
+
+namespace detail {
+
+std::string shown_shortcut(const std::string& sequence)
+{
+    if (!apple_keyboard())
+    {
+        return sequence;
+    }
+    auto text = apple_text_of(sequence);
+    return text.empty() ? sequence : text;
+}
+
+} // namespace detail
 
 } // namespace circle

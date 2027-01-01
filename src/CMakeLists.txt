@@ -11,6 +11,7 @@ endif()
 
 add_library(circle-core-objects OBJECT
     anchors.cpp
+    private/apple_keys.hpp private/apple_keys.cpp
     animation_driver.cpp
     animation_group.cpp
     behavior.cpp

@@ -9,6 +9,7 @@ add_executable(circle-test
     accessibility_test.cpp
     adjusted_theme_test.cpp
     anchors_test.cpp
+    apple_keys_test.cpp
     baseline_test.cpp
     animation_memory_test.cpp
     animation_group_test.cpp

@@ -1,6 +1,7 @@
 #include <circle/accessibility.hpp>
 #include <circle/controls/menu.hpp>
 
+#include "private/apple_keys.hpp"
 #include "private/control_paint.hpp"
 
 #include <algorithm>
@@ -108,7 +109,8 @@ unit menu_item::shortcut_width() const
     }
     const auto palette = resolved_theme();
     return palette.horizontal_padding * 2 +
-           detail::measure_text_width(*shortcut, palette);
+           detail::measure_text_width(detail::shown_shortcut(*shortcut),
+                                      palette);
 }
 
 void menu_item::update_implicit_size()
@@ -183,8 +185,9 @@ void menu_item::draw(gfx::context ctx)
     if (!shortcut->empty())
     {
         detail::draw_right_text(
-            ctx, *shortcut, palette.foreground_muted, palette,
-            *width - palette.horizontal_padding - arrow_width, 0, *height);
+            ctx, detail::shown_shortcut(*shortcut), palette.foreground_muted,
+            palette, *width - palette.horizontal_padding - arrow_width, 0,
+            *height);
     }
 }
 

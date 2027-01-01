@@ -4,6 +4,7 @@
 #include <circle/scene.hpp>
 #include <circle/utils/utf8.hpp>
 
+#include "private/apple_keys.hpp"
 #include "private/text_shaping.hpp"
 
 #include <algorithm>
@@ -58,6 +59,16 @@ bool is_navigation_with_alt_or_meta(const key_event& ev)
     default:
         return false;
     }
+}
+
+// Command+Backspace on macOS.
+bool deletes_to_line_start(const key_event& ev)
+{
+    constexpr auto others =
+        key_modifiers::shift | key_modifiers::alt | key_modifiers::meta;
+    return apple_keyboard() && ev.key == key_code::backspace &&
+           (ev.modifiers & key_modifiers::control) != key_modifiers::none &&
+           (ev.modifiers & others) == key_modifiers::none;
 }
 
 // A key that types a character: no Ctrl, Alt or Meta, and not one of the
@@ -126,8 +137,24 @@ text_editor::text_editor()
     redraw_on(color, selection_color, selected_text_color, cursor_visible);
 
     key_pressed.connect_own([this](key_event& ev) {
-        if (active_focus && !is_navigation_with_alt_or_meta(ev) &&
-            handle_key_press(ev))
+        if (!active_focus)
+        {
+            return;
+        }
+        if (auto elsewhere = detail::editing_key_elsewhere(ev);
+            elsewhere && handle_key_press(*elsewhere))
+        {
+            ev.accepted = true;
+            return;
+        }
+        if (deletes_to_line_start(ev) && !read_only && !has_selection())
+        {
+            auto select = ev;
+            select.key = key_code::home;
+            select.modifiers = key_modifiers::left_shift;
+            handle_key_press(select);
+        }
+        if (!is_navigation_with_alt_or_meta(ev) && handle_key_press(ev))
         {
             ev.accepted = true;
         }
@@ -387,8 +414,9 @@ void text_editor::handle_pointer_event(pointer_event& ev)
 
 // QQuickTextInput/QQuickTextEdit accept ShortcutOverride for printable text,
 // caret movement and the standard editing sequences.
-bool text_editor::overrides_shortcut(const key_event& ev) const
+bool text_editor::overrides_shortcut(const key_event& pressed) const
 {
+    const auto ev = detail::editing_key_elsewhere(pressed).value_or(pressed);
     // A read-only editor overrides nothing, as in Qt.
     if (!active_focus || read_only)
     {

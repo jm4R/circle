@@ -46,6 +46,7 @@ void init_engine(bool initialize_sdl)
     {
         // application decides itself, because a window may reject closing.
         SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0");
+        SDL_SetHint(SDL_HINT_MAC_CTRL_CLICK_EMULATE_RIGHT_CLICK, "1");
     }
 }
 

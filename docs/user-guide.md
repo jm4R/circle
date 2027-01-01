@@ -1391,6 +1391,12 @@ numeric keypad arrive as digits, operators or, without Num Lock, navigation keys
 shortcut such as `"Ctrl++"` or `"Ctrl+?"` also matches the key that types the character
 with Shift.
 
+On macOS `Ctrl` means the Command key, as in Qt: `"Ctrl+S"` is ⌘S there, without a second
+sequence, and menus and `native_text` show it that way. `key_modifiers::control` is Command
+and `key_modifiers::meta` the Control key. Editors move the caret with Option and Command
+and the arrows. Option types letters, so mnemonics such as `&File` do not work there. A
+browser on an Apple computer behaves the same.
+
 ### Keyboard focus
 
 `focus` requests keyboard focus inside the enclosing focus scope; `active_focus`
