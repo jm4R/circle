@@ -83,6 +83,7 @@ add_library(circle-core-objects OBJECT
     private/markdown_document.hpp private/markdown_document.cpp
     private/markdown_layout.hpp private/markdown_layout.cpp
     private/row_extents.cpp
+    private/display_text.hpp
     private/text_layout.cpp
     private/text_shaping.cpp
     private/background_tasks.hpp

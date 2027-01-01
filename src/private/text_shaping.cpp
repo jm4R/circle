@@ -1,5 +1,6 @@
 #include "private/text_shaping.hpp"
 
+#include "private/display_text.hpp"
 #include "private/font_fallback.hpp"
 
 #include <circle/utils/utf8.hpp>
@@ -701,8 +702,9 @@ std::shared_ptr<const shaped_line> shape_label(std::string_view text,
     {
         return cached;
     }
+    const auto shown = display_text(std::string{text});
     auto result = std::make_shared<const shaped_line>(
-        shape_line(text, font, is_right_to_left(text)));
+        shape_line(shown, font, is_right_to_left(shown)));
     cache.insert(std::move(key), result);
     return result;
 }

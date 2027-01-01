@@ -4,6 +4,7 @@
 #include <circle/text.hpp>
 #include <private/gfx.hpp>
 
+#include "private/display_text.hpp"
 #include "private/text_capitalization.hpp"
 #include "private/text_layout.hpp"
 #include "private/text_shaping.hpp"
@@ -200,7 +201,8 @@ void text_item::recalculate_size()
         return;
     }
     recalculating_ = true;
-    display_text_ = detail::capitalize_text(*text, *font.capitalization);
+    display_text_ = detail::capitalize_text(detail::display_text(*text),
+                                            *font.capitalization);
     right_to_left_ = detail::is_right_to_left(display_text_);
     update_effective_alignment();
 

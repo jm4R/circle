@@ -1,5 +1,6 @@
 #include "private/markdown_document.hpp"
 
+#include "private/display_text.hpp"
 #include "private/text_capitalization.hpp"
 
 #include <circle/utils/utf8.hpp>
@@ -1760,8 +1761,10 @@ std::string expand_indent(std::string_view line)
 
 } // namespace
 
-std::vector<markdown_block> parse_markdown(std::string_view source)
+std::vector<markdown_block> parse_markdown(std::string_view input)
 {
+    const auto valid = display_text(std::string{input});
+    std::string_view source = valid;
     std::vector<std::string> expanded;
     std::vector<std::string_view> originals;
     while (!source.empty())

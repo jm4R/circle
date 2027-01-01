@@ -22,7 +22,7 @@ CIRCLE_API std::uint32_t decode_codepoint(const std::string& s,
 // Returns true if the code point is a "word" character (alnum, '_', non-ASCII).
 CIRCLE_API bool is_word_codepoint(std::uint32_t cp);
 
-// Strip invalid UTF-8 sequences, keeping only well-formed code points.
+// Strip NUL and invalid UTF-8 sequences, keeping only well-formed code points.
 CIRCLE_API std::string sanitize(const std::string& input);
 
 // Number of UTF-16 code units encoding s[0, byte_end). Text positions in the

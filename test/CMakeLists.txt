@@ -78,6 +78,7 @@ add_executable(circle-test
     list_view_sizes_test.cpp
     model_move_test.cpp
     loader_test.cpp
+    malformed_text_test.cpp
     loader_callback_lifetime_test.cpp
     component_lifetime_test.cpp
     ptr_lifetime_test.cpp

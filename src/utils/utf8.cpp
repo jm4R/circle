@@ -21,6 +21,9 @@ std::size_t next_codepoint(const std::string& s, std::size_t pos)
 {
     if (pos >= s.size())
         return s.size();
+    // SDL stops at NUL, taking it for the end.
+    if (s[pos] == '\0')
+        return pos + 1;
     const char* ptr = s.c_str() + pos;
     std::size_t remaining = s.size() - pos;
     SDL_StepUTF8(&ptr, &remaining);
@@ -57,9 +60,13 @@ std::string sanitize(const std::string& input)
     std::size_t remaining = input.size();
     while (remaining > 0)
     {
-        Uint32 cp = SDL_StepUTF8(&ptr, &remaining);
-        if (cp == 0)
-            break;
+        if (*ptr == '\0')
+        {
+            ++ptr;
+            --remaining;
+            continue;
+        }
+        const Uint32 cp = SDL_StepUTF8(&ptr, &remaining);
         if (cp != SDL_INVALID_UNICODE_CODEPOINT)
         {
             char buf[4];
