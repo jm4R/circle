@@ -138,7 +138,7 @@ TEST_CASE("Slider separates snapping, handle motion and value publication")
 TEST_CASE("vertical slider increases toward the top")
 {
     trackable<driven_slider> slider;
-    slider->orientation = slider::vertical;
+    slider->orientation = orientation::vertical;
     slider->width = 18;
     slider->height = 118;
     slider->from = 0;
@@ -196,7 +196,7 @@ TEST_CASE("Slider defers a touch press and tracks motion along its own axis")
 
     SECTION("Cross-axis motion does not start a vertical drag")
     {
-        control->orientation = slider::vertical;
+        control->orientation = orientation::vertical;
         send(pointer_event_type::press, {20, 60});
         send(pointer_event_type::move, {80, 55});
         REQUIRE(*control->value == 30);
@@ -237,7 +237,7 @@ TEST_CASE("slider keyboard interaction steps like QQuickSlider")
     slider.key(key_code::right);
     REQUIRE(slider.value == Approx(500.1f));
 
-    slider.orientation = circle::slider::vertical;
+    slider.orientation = circle::orientation::vertical;
     slider.step_size = 1;
     slider.value = 5;
     slider.key(key_code::up);
@@ -310,7 +310,7 @@ TEST_CASE("slider orientation changes its implicit dimensions")
     REQUIRE(control->implicit_width == 160.0f);
     REQUIRE(control->implicit_height == light_theme().slider_thumb_size);
 
-    control->orientation = slider::vertical;
+    control->orientation = orientation::vertical;
     REQUIRE(control->implicit_width == light_theme().slider_thumb_size);
     REQUIRE(control->implicit_height == 160.0f);
 }
@@ -327,7 +327,7 @@ TEST_CASE("slider exposes bindable position and visual position")
     REQUIRE(*value->visual_position == Approx(0.25f));
     REQUIRE(*mirrored == Approx(2.5f));
 
-    value->orientation = slider::vertical;
+    value->orientation = orientation::vertical;
     REQUIRE(*value->visual_position == Approx(0.75f));
 
     value->from = 5;

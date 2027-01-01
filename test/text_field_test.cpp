@@ -33,7 +33,7 @@ TEST_CASE("text field applies theme padding and alignment")
 
     REQUIRE(field->left_padding == light_theme().horizontal_padding);
     REQUIRE(field->right_padding == light_theme().horizontal_padding);
-    REQUIRE(field->vertical_alignment == text_input::align_vcenter);
+    REQUIRE(field->vertical_alignment == align_vcenter);
     REQUIRE(field->implicit_height == light_theme().control_height);
     REQUIRE(field->implicit_width >= 180);
     REQUIRE(field->color == light_theme().foreground);
@@ -135,7 +135,7 @@ TEST_CASE("text field aligns its placeholder like the QML Basic style")
     runtime host_runtime;
     scene view{400, 160};
     const auto add_field = [&](unit y, unit width,
-                               text_input::h_alignment_t alignment,
+                               horizontal_alignment alignment,
                                const std::string& placeholder) {
         auto field = view.content_item()->add<text_field>();
         field->y = y;
@@ -145,11 +145,9 @@ TEST_CASE("text field aligns its placeholder like the QML Basic style")
         field->placeholder_text = placeholder;
         return field;
     };
-    auto right = add_field(0, 200, text_input::align_right, "Placeholder");
-    auto centered =
-        add_field(60, 200, text_input::align_hcenter, "Placeholder");
-    auto narrow = add_field(120, 60, text_input::align_right,
-                            "A much longer placeholder");
+    auto right = add_field(0, 200, align_right, "Placeholder");
+    auto centered = add_field(60, 200, align_hcenter, "Placeholder");
+    auto narrow = add_field(120, 60, align_right, "A much longer placeholder");
 
     raster_target target{400, 160};
     // First and last columns with dark ink in the rows of a field, skipping
@@ -207,7 +205,7 @@ TEST_CASE("text field aligns a right-to-left placeholder by its own direction")
     };
     auto hebrew = add_field(0, "רחוב ומספר בית");
     auto latin = add_field(50, "Street");
-    REQUIRE(*hebrew->effective_horizontal_alignment == text_input::align_left);
+    REQUIRE(*hebrew->effective_horizontal_alignment == align_left);
 
     raster_target target{400, 100};
     const auto ink = [&](unit top) {

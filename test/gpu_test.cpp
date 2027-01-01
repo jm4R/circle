@@ -140,7 +140,7 @@ TEST_CASE("Port compatibility effects render on Ganesh", "[gpu][port-effects]")
     trackable<conical_gradient> gradient;
     gradient->width = gradient->height = 80;
     gradient->gradient =
-        circle::gradient{circle::gradient::vertical,
+        circle::gradient{circle::orientation::vertical,
                          {gradient_stop{0, red}, gradient_stop{1, blue}}};
     result = render(*gradient, window.ctx);
     REQUIRE(result.gpu_backed());
@@ -205,7 +205,7 @@ TEST_CASE("Each window keeps its own swap interval", "[gpu]")
 TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
 {
     application app;
-    app.fonts().set_emergency_familly("Roboto");
+    app.fonts().set_emergency_family("Roboto");
     test_window first;
     test_window second;
     REQUIRE(first.ctx.device);

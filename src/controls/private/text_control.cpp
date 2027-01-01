@@ -353,8 +353,7 @@ void text_control<Editor>::draw(gfx::context ctx)
     // except when centered. Text wider than the area is elided.
     if (this->text->empty() && this->preedit_text->empty() &&
         !placeholder_text->empty() &&
-        !(this->active_focus &&
-          *this->horizontal_alignment == Editor::align_hcenter))
+        !(this->active_focus && *this->horizontal_alignment == align_hcenter))
     {
         const auto first = this->position_to_rectangle(0);
         const float left = area.x + *this->left_padding;
@@ -364,9 +363,9 @@ void text_control<Editor>::draw(gfx::context ctx)
         // not the empty text's.
         const auto alignment =
             this->alignment_for(detail::is_right_to_left(*placeholder_text));
-        const float position = alignment == Editor::align_right     ? 1.0f
-                               : alignment == Editor::align_hcenter ? 0.5f
-                                                                    : 0.0f;
+        const float position = alignment == align_right     ? 1.0f
+                               : alignment == align_hcenter ? 0.5f
+                                                            : 0.0f;
         ctx.canvas->save();
         ctx.canvas->clipRect(
             SkRect::MakeXYWH(left, area.y, available, area.height));

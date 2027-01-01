@@ -60,6 +60,6 @@ TEST_CASE("An emergency family without registered fonts is skipped",
     REQUIRE(expected);
 
     font_database with_emergency;
-    with_emergency.set_emergency_familly("Roboto");
+    with_emergency.set_emergency_family("Roboto");
     REQUIRE(with_emergency.get(descriptor).typeface == expected);
 }

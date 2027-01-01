@@ -719,7 +719,7 @@ void text_editor::paste_text(const std::string& value)
     edit_bytes(selection_low(), selection_high(), pasted);
 }
 
-text_editor::h_alignment_t text_editor::alignment_for(bool right_to_left) const
+horizontal_alignment text_editor::alignment_for(bool right_to_left) const
 {
     const bool mirrored = align_by_text_direction && right_to_left &&
                           horizontal_alignment == align_left;

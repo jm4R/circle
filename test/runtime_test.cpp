@@ -268,7 +268,7 @@ TEST_CASE("Runtime font overlays do not leak", "[runtime][fonts]")
     first.fonts().add_memory(
         reinterpret_cast<const std::byte*>(Roboto_Regular_ttf),
         Roboto_Regular_ttf_len);
-    first.fonts().set_emergency_familly("Roboto");
+    first.fonts().set_emergency_family("Roboto");
 
     REQUIRE(font_database_test_access::custom_count(first.fonts()) == 1);
     REQUIRE(font_database_test_access::custom_count(second.fonts()) == 0);

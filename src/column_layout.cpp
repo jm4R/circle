@@ -2,6 +2,6 @@
 
 namespace circle {
 
-column_layout::column_layout() : linear_layout{axis::vertical} {}
+column_layout::column_layout() : linear_layout{orientation::vertical} {}
 
 } // namespace circle

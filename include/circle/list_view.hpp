@@ -2,6 +2,8 @@
 
 #include <circle/export.hpp>
 
+#include <circle/orientation.hpp>
+
 #include <circle/item_view.hpp>
 
 #include <functional>
@@ -13,14 +15,8 @@ namespace circle {
 class CIRCLE_API list_view_base : public item_view_base
 {
 public:
-    enum orientation_t
-    {
-        vertical,
-        horizontal
-    };
-
 public: /*properties*/
-    property<orientation_t> orientation{vertical};
+    property<circle::orientation> orientation{circle::orientation::vertical};
     // Each row takes the size of its delegate along the scrolling axis: height
     // when vertical, width when horizontal. The other axis is stretched to the
     // viewport. Rows not shown yet count with the average of the others. A

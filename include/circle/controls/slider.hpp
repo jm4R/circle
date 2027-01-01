@@ -2,6 +2,8 @@
 
 #include <circle/export.hpp>
 
+#include <circle/orientation.hpp>
+
 #include <circle/controls/control.hpp>
 #include <circle/reactive/signal.hpp>
 
@@ -10,12 +12,6 @@ namespace circle {
 class CIRCLE_API slider : public control
 {
 public:
-    enum orientation_t
-    {
-        horizontal,
-        vertical
-    };
-
     enum snap_mode_t
     {
         no_snap,
@@ -31,7 +27,7 @@ public: /*properties*/
     property<unit> step_size{0};
     property<snap_mode_t> snap_mode{no_snap};
     property<bool> live{true};
-    property<orientation_t> orientation{horizontal};
+    property<circle::orientation> orientation{circle::orientation::horizontal};
     // QML position/visualPosition: the value as a 0..1 fraction; the visual
     // one grows upwards for a vertical slider.
     readonly_property<unit, slider> position{0};

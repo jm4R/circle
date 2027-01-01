@@ -28,19 +28,18 @@ struct fixture
     trackable<vector_model<sized_row>> model;
     trackable<list_view<sized_row>> view;
 
-    explicit fixture(
-        list_view_base::orientation_t direction = list_view_base::vertical)
+    explicit fixture(orientation direction = orientation::vertical)
     {
         for (int index = 0; index < 100; ++index)
         {
             model->append({index, unit{20} + (index % 5) * 10});
         }
         view->orientation = direction;
-        view->width = direction == list_view_base::vertical ? 200 : 100;
-        view->height = direction == list_view_base::vertical ? 100 : 200;
+        view->width = direction == orientation::vertical ? 200 : 100;
+        view->height = direction == orientation::vertical ? 100 : 200;
         view->set_delegate<item>(
             [direction](item& it, property<int>&, property<sized_row>& data) {
-                (direction == list_view_base::vertical ? it.height : it.width) =
+                (direction == orientation::vertical ? it.height : it.width) =
                     BIND((data, value), value.size);
                 it.implicit_width = BIND((data, value), unit(value.number));
             });
@@ -50,7 +49,7 @@ struct fixture
 
     bool vertical() const
     {
-        return *view->orientation == list_view_base::vertical;
+        return *view->orientation == orientation::vertical;
     }
     property<unit>& position()
     {
@@ -92,7 +91,7 @@ using rows = std::map<int, unit>;
 TEST_CASE("rows take the sizes of their delegates")
 {
     const auto direction =
-        GENERATE(list_view_base::vertical, list_view_base::horizontal);
+        GENERATE(orientation::vertical, orientation::horizontal);
     fixture test{direction};
     REQUIRE(test.shown() == rows{{0, 0}, {1, 20}, {2, 50}, {3, 90}});
     // The average of the rows shown so far stands for the others.

@@ -338,7 +338,7 @@ void populate_shapes(item& root)
     shape_path heart_path{120, 55};
     heart_path.fill_color = 0xe64b72;
     heart_path.fill_gradient =
-        gradient{gradient::vertical, {{0, 0xff8cab}, {1, 0xb51f4d}}};
+        gradient{orientation::vertical, {{0, 0xff8cab}, {1, 0xb51f4d}}};
     heart_path.stroke_color = 0xffd8e2;
     heart_path.stroke_width = 4;
     heart_path.cap_style = shape_path::round_cap;
@@ -409,7 +409,7 @@ void populate_shapes(item& root)
     spot->horizontal_radius = 110;
     spot->vertical_radius = 45;
     spot->angle = 20;
-    spot->gradient = gradient{gradient::vertical,
+    spot->gradient = gradient{orientation::vertical,
                               {{0, 0xfff2b3}, {.5f, 0xf6c85f}, {1, 0x171b26}}};
     radial_caption(75, "RadialGradient / angle");
 
@@ -424,7 +424,7 @@ void populate_shapes(item& root)
     masked->source = masked_source;
     masked->horizontal_offset = -40;
     masked->gradient = gradient{
-        gradient::vertical, {{0, 0x58c9ef}, {.6f, 0x62d6a7}, {1, 0xe64b72}}};
+        orientation::vertical, {{0, 0x58c9ef}, {.6f, 0x62d6a7}, {1, 0xe64b72}}};
     radial_caption(390, "RadialGradient / source");
 }
 

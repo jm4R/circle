@@ -21,7 +21,7 @@ static_assert(std::is_base_of_v<control, scroll_bar>);
 TEST_CASE("scroll_bar publishes thickness and padding as its cross-axis size")
 {
     auto bar = make_ptr<scroll_bar>();
-    REQUIRE(bar->orientation == scroll_bar::vertical);
+    REQUIRE(bar->orientation == orientation::vertical);
     REQUIRE(bar->thickness == 6);
     REQUIRE(bar->padding == 2);
     REQUIRE(bar->width == 10);
@@ -32,7 +32,7 @@ TEST_CASE("scroll_bar publishes thickness and padding as its cross-axis size")
     bar->padding = 0;
     REQUIRE(bar->width == 20);
 
-    bar->orientation = scroll_bar::horizontal;
+    bar->orientation = orientation::horizontal;
     REQUIRE(bar->width == 0);
     REQUIRE(bar->height == 20);
 }

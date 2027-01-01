@@ -108,6 +108,9 @@ StackView intentionally has its own owned-page lifecycle, not a Container base.
 - Image tiling, crop and pad stay within item bounds, as in Qt Quick.
   Image smooth sampling matches the QML default; mipmap remains unavailable.
   Loading is synchronous unless `asynchronous` is set, as in QML.
+- `Qt.Horizontal` and `Qt.Vertical` are `orientation::horizontal` and
+  `orientation::vertical`. `Text.AlignRight`, `Image.AlignRight` and `Qt.AlignRight`
+  are all `align_right`.
 - Text, TextInput and TextEdit align right-to-left text right by default, as in
   Qt Quick, but the choice comes from the `align_by_text_direction` property
   instead of from whether `horizontalAlignment` was assigned:
@@ -229,7 +232,7 @@ strings remain English until a library localization mechanism exists.
 | GridView | `grid_view<T>` | **partial**: `cell_width`, `cell_height`, `flow`, `move_current_index_*()`, `position_view_at_index()` and all that ListView shares with it. Snap modes, `layoutDirection` and `verticalLayoutDirection` are missing. |
 | ListView | `list_view<T>` | **partial**: typed model, delegate recycling, two orientations, native `add_transition`/`move_transition`/`displaced` transitions, `current_index`/`current_item`, an owned highlight with move duration/velocity, key navigation/wrapping, `position_view_at_index`, `index_at`, `spacing` and rows sized by their delegates exist. The view sets the width of its delegates, and `content_y` starts at 0 instead of a moving `originY`. `set_header<T>()` and `set_footer<T>()` replace the header and footer components; `headerPositioning` does not exist. `set_section<T>()` takes a function instead of section.property and criteria; `current_label_at_start` replaces labelPositioning, without NextLabelAtEnd. Snap/highlight ranges and an always-instantiated current item do not. |
 | ListModel, ListElement | `list_model<T>`, `vector_model<T>` | **ready** as typed native model/row values; no runtime declarative `ListElement` object. |
-| Gradient, GradientStop | `gradient`, `gradient_stop` | **ready** as value types for linear rectangle gradients; object-list mutation API is not QML-shaped. |
+| Gradient, GradientStop | `gradient`, `gradient_stop` | **ready** as value types for linear rectangle gradients, vertical by default as in Qt; object-list mutation API is not QML-shaped. |
 | Component | `COMPONENT` macros, C++ types/lambdas, `component` factory | **ready** as native construction; `component` is an optional owned-item factory used by `loader`, not a QML document/compiler. |
 | Connections | `signal::connect` | **ready** as the native C++ mechanism; no standalone compatibility type. |
 | QtObject | `object` | **ready** as the non-visual base object. |

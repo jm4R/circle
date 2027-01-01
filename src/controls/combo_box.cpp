@@ -571,7 +571,7 @@ void combo_box::layout_editor()
     {
         editor_->width = text_end();
         editor_->height = *height;
-        editor_->vertical_alignment = text_input::align_vcenter;
+        editor_->vertical_alignment = align_vcenter;
     }
 }
 

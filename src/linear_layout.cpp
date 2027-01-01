@@ -34,7 +34,7 @@ unit bounded(unit value, unit minimum, unit maximum)
     return std::clamp(value, minimum, std::max(minimum, maximum));
 }
 
-bool has_alignment(std::uint32_t value, alignment_flag flag)
+bool has_alignment(std::uint32_t value, std::uint32_t flag)
 {
     return (value & static_cast<std::uint32_t>(flag)) != 0;
 }
@@ -70,7 +70,7 @@ struct linear_layout::entry
     std::uint32_t alignment{};
 };
 
-linear_layout::linear_layout(axis direction) : axis_{direction}
+linear_layout::linear_layout(orientation direction) : orientation_{direction}
 {
     layout().fill_width = true;
     layout().fill_height = true;
@@ -152,7 +152,7 @@ void linear_layout::polish()
 
 void linear_layout::update_layout()
 {
-    const bool horizontal = axis_ == axis::horizontal;
+    const bool horizontal = orientation_ == orientation::horizontal;
     std::vector<entry> entries;
 
     for (auto& child : children())
@@ -449,8 +449,9 @@ void linear_layout::update_layout()
         const unit slack = value.cell_size - value.main_before -
                            value.main_after - value.main_size;
         unit offset{};
-        if (has_alignment(value.alignment,
-                          horizontal ? align_right : align_bottom))
+        if (has_alignment(value.alignment, horizontal
+                                               ? std::uint32_t{align_right}
+                                               : std::uint32_t{align_bottom}))
         {
             offset = slack;
         }

@@ -40,13 +40,13 @@ TEST_CASE("text reports the baseline of its first line")
 
     text->height = 100;
     REQUIRE(*text->baseline_offset == ascent);
-    text->vertical_alignment = circle::text::align_bottom;
+    text->vertical_alignment = circle::align_bottom;
     REQUIRE(*text->baseline_offset == Approx(100 - text_height + ascent));
     text->height = 120;
     REQUIRE(*text->baseline_offset == Approx(120 - text_height + ascent));
-    text->vertical_alignment = circle::text::align_vcenter;
+    text->vertical_alignment = circle::align_vcenter;
     REQUIRE(*text->baseline_offset == Approx((120 - text_height) / 2 + ascent));
-    text->vertical_alignment = circle::text::align_top;
+    text->vertical_alignment = circle::align_top;
     text->font.pixel_size = 40;
     REQUIRE(*text->baseline_offset == Approx(2 * ascent).margin(1));
     text->text = "";
@@ -71,11 +71,11 @@ TEST_CASE("text editors report the baseline of their first line")
     REQUIRE(*input->baseline_offset == ascent + 5);
     REQUIRE(*edit->baseline_offset == ascent + 5);
     input->height = 60;
-    input->vertical_alignment = circle::text_input::align_vcenter;
+    input->vertical_alignment = circle::align_vcenter;
     REQUIRE(*input->baseline_offset ==
             Approx(5 + (55 - *input->content_height) / 2 + ascent));
     edit->height = 100;
-    edit->vertical_alignment = circle::text_edit::align_vcenter;
+    edit->vertical_alignment = circle::align_vcenter;
     REQUIRE(*edit->baseline_offset ==
             Approx(5 + (95 - *edit->content_height) / 2 + ascent));
 }

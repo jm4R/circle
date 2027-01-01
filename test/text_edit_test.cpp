@@ -86,7 +86,7 @@ TEST_CASE("text edit uses the QML TextEdit defaults")
     REQUIRE(edit->select_by_keyboard);
     REQUIRE(edit->select_by_mouse);
     REQUIRE(edit->line_count == 1);
-    REQUIRE(edit->vertical_alignment == text_edit::align_top);
+    REQUIRE(edit->vertical_alignment == align_top);
 
     edit->text = "one\r\ntwo\rthree";
     REQUIRE(edit->text == "one\ntwo\nthree");

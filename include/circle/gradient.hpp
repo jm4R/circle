@@ -3,6 +3,7 @@
 #include <circle/export.hpp>
 
 #include <circle/color.hpp>
+#include <circle/orientation.hpp>
 
 #include <set>
 
@@ -25,30 +26,25 @@ struct gradient_stop
     }
 };
 
+// Paints nothing while it has no stops.
 class CIRCLE_API gradient
 {
 public:
-    enum orientation
-    {
-        none,
-        vertical,
-        horizontal
-    };
     using stops_t = std::set<gradient_stop>;
 
     gradient() = default;
-    gradient(orientation o, std::initializer_list<gradient_stop> stops);
+    gradient(circle::orientation o, std::initializer_list<gradient_stop> stops);
 
     void add(gradient_stop stop);
     const stops_t& stops() const;
 
-    void set_orientation(orientation val);
-    orientation orientation() const;
+    void set_orientation(circle::orientation val);
+    circle::orientation orientation() const;
 
     bool operator==(const gradient& other) const;
 
 private:
-    enum orientation orientation_{none};
+    circle::orientation orientation_{circle::orientation::vertical};
     stops_t stops_;
 };
 

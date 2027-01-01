@@ -74,10 +74,8 @@ Before completing dependent public APIs, resolve:
 
 These change public contracts, so they come before the release:
 
-1. One type for horizontal/vertical orientation and one for text alignment, and the
-   corrected name `set_emergency_family`.
-2. A public `gfx::context` without SDL and device members.
-3. ARIA roles for tables and trees with rows, columns and levels; value ranges and
+1. A public `gfx::context` without SDL and device members.
+2. ARIA roles for tables and trees with rows, columns and levels; value ranges and
    increase/decrease for sliders and spin boxes; explicit "not selected" and
    "collapsed" states.
 

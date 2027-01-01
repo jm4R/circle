@@ -199,7 +199,7 @@ TEST_CASE("horizontal list_view scrolls along x")
     }
 
     auto lv = make_ptr<test_list_view>();
-    lv->orientation = list_view_base::horizontal;
+    lv->orientation = orientation::horizontal;
     lv->width = 100;
     lv->height = 50;
     lv->cell_size = 40;
@@ -249,7 +249,7 @@ TEST_CASE("switching orientation rebuilds cells without stale coordinates")
     auto lv = make_view(model, 100, 100, 40);
     REQUIRE(visible_coords(*lv, true) == std::vector<unit>{0, 40, 80});
 
-    lv->orientation = list_view_base::horizontal;
+    lv->orientation = orientation::horizontal;
     lv->ensure_polished();
 
     REQUIRE(lv->content_width == 400);
@@ -356,7 +356,7 @@ TEST_CASE("ListView positions the current row before the viewport has a size")
     }
     SECTION("horizontal")
     {
-        view->orientation = list_view_base::horizontal;
+        view->orientation = orientation::horizontal;
         view->height = 100;
         viewport = &view->width;
         scroll = &view->content_x;
@@ -471,11 +471,11 @@ TEST_CASE("ListView Contain aligns oversized cells to their beginning")
     const property<unit>* offset = &view->content_y;
     SECTION("Vertical")
     {
-        view->orientation = list_view_base::vertical;
+        view->orientation = orientation::vertical;
     }
     SECTION("Horizontal")
     {
-        view->orientation = list_view_base::horizontal;
+        view->orientation = orientation::horizontal;
         offset = &view->content_x;
     }
     view->set_model(model);
@@ -709,7 +709,7 @@ TEST_CASE("A model can expire while ListView retires delegates",
         });
     });
     view->set_model(rows);
-    view->orientation = list_view_base::horizontal;
+    view->orientation = orientation::horizontal;
     REQUIRE_FALSE(rows);
     CHECK(*view->count == 0);
     CHECK_FALSE(*view->current_item);

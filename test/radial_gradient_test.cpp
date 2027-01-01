@@ -43,7 +43,7 @@ bool nearly_red(SkColor color)
 
 gradient red_to_blue()
 {
-    return gradient{gradient::vertical,
+    return gradient{orientation::vertical,
                     {gradient_stop{0.f, red}, gradient_stop{1.f, blue}}};
 }
 } // namespace
@@ -224,7 +224,7 @@ TEST_CASE("ConicalGradient keeps opposite colors distinct on rotated axes")
     effect->angle = 45;
     effect->horizontal_offset = 24;
     effect->vertical_offset = -18;
-    effect->gradient = gradient{gradient::vertical,
+    effect->gradient = gradient{orientation::vertical,
                                 {{0, color{0x06b6d4}},
                                  {0.25f, color{0xa855f7}},
                                  {0.5f, color{0xf97316}},

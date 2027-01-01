@@ -402,14 +402,14 @@ private:
         value->style_color = 0x050a12;
         value->font_size_mode = BIND((fit->checked, enabled),
                                      enabled ? text::fit : text::fixed_size);
-        value->horizontal_alignment = BIND((alignment->current_index, index),
-                                           index == 0   ? text::align_left
-                                           : index == 1 ? text::align_hcenter
-                                                        : text::align_right);
+        value->horizontal_alignment =
+            BIND((alignment->current_index, index), index == 0   ? align_left
+                                                    : index == 1 ? align_hcenter
+                                                                 : align_right);
         value->vertical_alignment = BIND((alignment->current_index, index),
-                                         index == 0   ? text::align_top
-                                         : index == 1 ? text::align_vcenter
-                                                      : text::align_bottom);
+                                         index == 0   ? align_top
+                                         : index == 1 ? align_vcenter
+                                                      : align_bottom);
         caption(page, "Image: fill modes / alignment", 470, 0, 18);
         auto fill =
             choices(page,
@@ -429,14 +429,14 @@ private:
         image_->fill_mode = BIND((fill->current_index, index),
                                  static_cast<image::fill_mode_t>(index));
         image_->clip = BIND_EQ(clip->checked);
-        image_->horizontal_alignment = BIND((alignment->current_index, index),
-                                            index == 0   ? image::align_left
-                                            : index == 1 ? image::align_hcenter
-                                                         : image::align_right);
+        image_->horizontal_alignment =
+            BIND((alignment->current_index, index), index == 0   ? align_left
+                                                    : index == 1 ? align_hcenter
+                                                                 : align_right);
         image_->vertical_alignment = BIND((alignment->current_index, index),
-                                          index == 0   ? image::align_top
-                                          : index == 1 ? image::align_vcenter
-                                                       : image::align_bottom);
+                                          index == 0   ? align_top
+                                          : index == 1 ? align_vcenter
+                                                       : align_bottom);
         auto size = caption(page, "", 470, 314);
         size->text =
             BIND((image_->painted_width, w), (image_->painted_height, h),
@@ -859,7 +859,7 @@ private:
         source->y = 100;
         source->width = source->height = 180;
         source->gradient =
-            gradient{gradient::vertical,
+            gradient{orientation::vertical,
                      {{0, 0x53dbc0}, {.5f, 0xe8ac5b}, {1, 0x53dbc0}}};
         source->angle = BIND((amount->value, value), value * 360);
         caption(page, "ConicalGradient angle", 0, 296);

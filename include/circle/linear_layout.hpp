@@ -3,6 +3,7 @@
 #include <circle/export.hpp>
 
 #include <circle/item.hpp>
+#include <circle/orientation.hpp>
 
 #include <vector>
 
@@ -25,13 +26,7 @@ public: /*properties*/
     property<bool> uniform_cell_sizes{false};
 
 protected:
-    enum class axis
-    {
-        horizontal,
-        vertical
-    };
-
-    explicit linear_layout(axis direction);
+    explicit linear_layout(orientation direction);
     void polish() final;
 
 private:
@@ -42,7 +37,7 @@ private:
     void observe_children();
     void update_layout();
 
-    axis axis_;
+    orientation orientation_;
     bool arranging_{};
     bool hints_changed_while_arranging_{};
     struct observation

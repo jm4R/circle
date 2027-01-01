@@ -1,6 +1,7 @@
 #pragma once
 
 #include <circle/accessibility.hpp>
+#include <circle/alignment.hpp>
 #include <circle/anchors.hpp>
 #include <circle/animation.hpp>
 #include <circle/animation_driver.hpp>
@@ -37,6 +38,7 @@
 #include <circle/gradient.hpp>
 #include <circle/grid.hpp>
 #include <circle/grid_layout.hpp>
+#include <circle/grid_view.hpp>
 #include <circle/icon.hpp>
 #include <circle/image.hpp>
 #include <circle/image_cache.hpp>
@@ -47,7 +49,6 @@
 #include <circle/layout.hpp>
 #include <circle/linear_layout.hpp>
 #include <circle/list_model.hpp>
-#include <circle/grid_view.hpp>
 #include <circle/list_view.hpp>
 #include <circle/loader.hpp>
 #include <circle/mouse_area.hpp>
@@ -56,6 +57,7 @@
 #include <circle/object.hpp>
 #include <circle/opacity_mask.hpp>
 #include <circle/opengl.hpp>
+#include <circle/orientation.hpp>
 #include <circle/parallel_animation.hpp>
 #include <circle/path_angle_arc.hpp>
 #include <circle/path_line.hpp>
@@ -94,9 +96,9 @@
 #include <circle/theme.hpp>
 #include <circle/timer.hpp>
 #include <circle/transition.hpp>
+#include <circle/tree_view.hpp>
 #include <circle/utils/font_database.hpp>
 #include <circle/utils/gfx.hpp>
 #include <circle/utils/utf8.hpp>
 #include <circle/validator.hpp>
-#include <circle/tree_view.hpp>
 #include <circle/window.hpp>

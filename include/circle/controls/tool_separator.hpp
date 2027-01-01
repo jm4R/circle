@@ -2,6 +2,8 @@
 
 #include <circle/export.hpp>
 
+#include <circle/orientation.hpp>
+
 #include <circle/controls/control.hpp>
 
 namespace circle {
@@ -9,14 +11,8 @@ namespace circle {
 class CIRCLE_API tool_separator : public control
 {
 public:
-    enum orientation_t
-    {
-        vertical,
-        horizontal
-    };
-
 public: /*properties*/
-    property<orientation_t> orientation{vertical};
+    property<circle::orientation> orientation{circle::orientation::vertical};
 
 public:
     tool_separator();

@@ -2,6 +2,7 @@
 
 #include <circle/export.hpp>
 
+#include <circle/alignment.hpp>
 #include <circle/color.hpp>
 #include <circle/font.hpp>
 #include <circle/item.hpp>
@@ -30,31 +31,6 @@ public:
         wrap,
     };
 
-    // The names hide circle::alignment_flag in derived components, so the
-    // values match it, as in Qt, and also work as layout hints.
-    enum horizontal_alignment_t : std::uint32_t
-    {
-        align_left = circle::align_left,
-        align_right = circle::align_right,
-        align_hcenter = circle::align_hcenter
-    };
-    enum vertical_alignment_t : std::uint32_t
-    {
-        align_top = circle::align_top,
-        align_bottom = circle::align_bottom,
-        align_vcenter = circle::align_vcenter
-    };
-    friend constexpr std::uint32_t operator|(horizontal_alignment_t lhs,
-                                             vertical_alignment_t rhs)
-    {
-        return static_cast<std::uint32_t>(lhs) |
-               static_cast<std::uint32_t>(rhs);
-    }
-    friend constexpr std::uint32_t operator|(vertical_alignment_t lhs,
-                                             horizontal_alignment_t rhs)
-    {
-        return rhs | lhs;
-    }
     enum font_size_mode_t
     {
         fixed_size,
@@ -82,11 +58,11 @@ public: /*properties*/
     property<circle::color> color{circle::black};
     property<std::string> text;
     property<wrap_mode_t> wrap_mode{no_wrap};
-    property<horizontal_alignment_t> horizontal_alignment{align_left};
+    property<circle::horizontal_alignment> horizontal_alignment{align_left};
     // Turns align_left into align_right for right-to-left text;
     // effective_horizontal_alignment reports the result.
     property<bool> align_by_text_direction{true};
-    property<vertical_alignment_t> vertical_alignment{align_top};
+    property<circle::vertical_alignment> vertical_alignment{align_top};
     property<font_size_mode_t> font_size_mode{fixed_size};
     property<int> minimum_pixel_size{12};
     property<int> minimum_point_size{12};
@@ -98,7 +74,7 @@ public: /*properties*/
     // the last line that fits the height or maximum_line_count.
     property<elide_mode_t> elide{elide_none};
 
-    readonly_property<horizontal_alignment_t, text_item>
+    readonly_property<circle::horizontal_alignment, text_item>
         effective_horizontal_alignment{align_left};
     readonly_property<int, text_item> line_count{1};
     // Whether some of the text is elided or left out.

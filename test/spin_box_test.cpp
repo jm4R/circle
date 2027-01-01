@@ -188,7 +188,7 @@ TEMPLATE_TEST_CASE("spin box centers its value without editor padding like Qt",
     value->value = 10;
     const auto editor = value->editor();
 
-    REQUIRE(editor->horizontal_alignment == text_input::align_hcenter);
+    REQUIRE(editor->horizontal_alignment == align_hcenter);
     REQUIRE(editor->left_padding == 0);
     REQUIRE(editor->right_padding == 0);
 

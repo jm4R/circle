@@ -375,7 +375,7 @@ void font_database::add_memory(const std::byte* data, std::size_t length)
     }
 }
 
-void font_database::set_emergency_familly(std::string name)
+void font_database::set_emergency_family(std::string name)
 {
     std::transform(name.begin(), name.end(), name.begin(),
                    [](unsigned char c) { return std::tolower(c); });

@@ -58,10 +58,12 @@ void scroll_bar::set_content_moving(bool value)
 
 void scroll_bar::update_implicit_size()
 {
-    implicit_width = BIND((orientation, o), (thickness, t), (padding, p),
-                          o == vertical ? t + 2 * p : unit{0});
-    implicit_height = BIND((orientation, o), (thickness, t), (padding, p),
-                           o == horizontal ? t + 2 * p : unit{0});
+    implicit_width =
+        BIND((orientation, o), (thickness, t), (padding, p),
+             o == circle::orientation::vertical ? t + 2 * p : unit{0});
+    implicit_height =
+        BIND((orientation, o), (thickness, t), (padding, p),
+             o == circle::orientation::horizontal ? t + 2 * p : unit{0});
 }
 
 bool scroll_bar::is_mouse_target() const
@@ -77,7 +79,8 @@ bool scroll_bar::shown() const
 
 float scroll_bar::track_length() const
 {
-    const unit length = *orientation == vertical ? *height : *width;
+    const unit length =
+        *orientation == circle::orientation::vertical ? *height : *width;
     return std::max(0.0f, static_cast<float>(length - 2 * *padding));
 }
 
@@ -116,7 +119,8 @@ void scroll_bar::on_event(event& ev)
     const auto local_position = [this, &ev] {
         const auto [x, y] =
             map_to_local(ev.pointer.position.x, ev.pointer.position.y);
-        return (*orientation == vertical ? y : x) - *padding;
+        return (*orientation == circle::orientation::vertical ? y : x) -
+               *padding;
     };
     if (touch && ev.pointer.type == pointer_event_type::release &&
         ev.pointer.button == mouse_button::left && pressed && can_interact())
@@ -204,7 +208,7 @@ void scroll_bar::draw(gfx::context ctx)
         return;
     }
 
-    const bool is_vertical = (*orientation == vertical);
+    const bool is_vertical = (*orientation == circle::orientation::vertical);
     const float w = static_cast<float>(*width);
     const float h = static_cast<float>(*height);
     const float inset = static_cast<float>(*padding);

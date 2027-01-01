@@ -199,6 +199,8 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/declarative.hpp
     ${circle_include_dir}/easing.hpp
     ${circle_include_dir}/embedded_view.hpp
+    ${circle_include_dir}/alignment.hpp
+    ${circle_include_dir}/orientation.hpp
     ${circle_include_dir}/platform_services.hpp
     ${circle_include_dir}/event.hpp
     ${circle_include_dir}/flickable.hpp

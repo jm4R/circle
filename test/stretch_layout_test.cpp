@@ -83,8 +83,8 @@ TEST_CASE(
 TEST_CASE("Linear RTL alignment preserves physical side margins",
           "[layout][stretch-margins]")
 {
-    const auto alignment =
-        GENERATE(align_none, align_left, align_hcenter, align_right);
+    const auto alignment = GENERATE(as<std::uint32_t>{}, align_none, align_left,
+                                    align_hcenter, align_right);
     const bool rtl = GENERATE(false, true);
     runtime host;
     auto row = make_ptr<row_layout>();

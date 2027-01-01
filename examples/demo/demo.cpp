@@ -69,7 +69,7 @@ int main(int argc, char** argv)
     auto background = dashboard->add<rectangle>();
     background->anchors.fill(background->parent());
     background->gradient =
-        gradient{gradient::vertical, {{0, 0x11151c}, {1, 0x1b2230}}};
+        gradient{orientation::vertical, {{0, 0x11151c}, {1, 0x1b2230}}};
 
     auto title = dashboard->add<text>();
     title->x = 24;
@@ -115,7 +115,7 @@ int main(int argc, char** argv)
     album_card->height = 190;
     album_card->radius = 14;
     album_card->gradient =
-        gradient{gradient::vertical, {{0, 0x2b72d6}, {1, 0x1c3f7a}}};
+        gradient{orientation::vertical, {{0, 0x2b72d6}, {1, 0x1c3f7a}}};
 
     auto disc = album_card->add<rectangle>();
     disc->width = 110;

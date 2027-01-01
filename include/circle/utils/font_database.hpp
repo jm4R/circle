@@ -28,7 +28,7 @@ public:
     void add_file(const char* path);
     void add_memory(const std::byte* data, std::size_t length);
 
-    void set_emergency_familly(std::string name);
+    void set_emergency_family(std::string name);
 
     gfx::font_context get(const font& f);
 

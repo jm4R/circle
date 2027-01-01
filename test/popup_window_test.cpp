@@ -150,7 +150,7 @@ TEST_CASE("Popup, dialog focus and text layout checks")
             "Modal popup did not block input outside its bounds");
 
     trackable<text_input> editor;
-    editor->vertical_alignment = text_input::align_vcenter;
+    editor->vertical_alignment = align_vcenter;
     editor->font.pixel_size = 16;
     editor->color = black;
     editor->text = "Circle";

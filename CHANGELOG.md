@@ -29,9 +29,15 @@ you are new to Circle.
   property. Use `*control.count` for an integer snapshot or `BIND_EQ(control.count)`
   for a live value. Repeater count and Item child extents are also read-only.
   Item `z` now uses `unit`, including in explicitly typed callbacks.
-- The `align_*` values of Text, Image and the text editors now equal the layout
-  `alignment_flag` values. Code that uses the names only needs a rebuild; replace
-  hard-coded or stored numbers.
+- Alignments are `circle::horizontal_alignment` and `circle::vertical_alignment`, the
+  same for Text, Image, the text editors and layout hints. Write `align_right` instead
+  of `text::align_right`, and replace hard-coded or stored numbers.
+- Directions are `circle::orientation` everywhere. Replace `slider::vertical`,
+  `list_view_base::horizontal`, `scroll_indicator::orientation_t::vertical` and the like
+  by `orientation::vertical` or `orientation::horizontal`.
+- A `gradient` is vertical by default and paints as soon as it has stops.
+  `gradient::none` is gone; assign `gradient{}` to remove one.
+- `font_database::set_emergency_familly()` is now `set_emergency_family()`.
 - `reset_horizontal_alignment()` of Text and the text editors is gone, and an
   assigned `align_left` no longer keeps right-to-left text at the left. Set
   `align_by_text_direction = false` for that.

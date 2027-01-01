@@ -21,7 +21,7 @@ COMPONENT(rectangle, dot)
     }
 };
 
-const auto dice_gradient = gradient{gradient::horizontal,
+const auto dice_gradient = gradient{orientation::horizontal,
                                     {
                                         {0.0, 0xe0e0e0},
                                         {0.8, color(0xc0, 0xc0, 0xc0, 0xe0)},

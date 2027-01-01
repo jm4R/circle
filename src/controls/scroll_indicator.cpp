@@ -67,8 +67,8 @@ void scroll_indicator_attached::attach(tracking_ptr<scroll_indicator>& previous,
         return;
     }
     auto& content = *owner_;
-    next->orientation = horizontal ? scroll_indicator::orientation_t::horizontal
-                                   : scroll_indicator::orientation_t::vertical;
+    next->orientation =
+        horizontal ? orientation::horizontal : orientation::vertical;
     if (!next->parent())
     {
         content.add(item::tracking_from(next.get()));
@@ -169,7 +169,7 @@ scroll_indicator::scroll_indicator()
 
 void scroll_indicator::update_metrics()
 {
-    const bool is_horizontal = *orientation == orientation_t::horizontal;
+    const bool is_horizontal = *orientation == circle::orientation::horizontal;
     horizontal.set(is_horizontal);
     vertical.set(!is_horizontal);
 
@@ -193,7 +193,7 @@ void scroll_indicator::update_metrics()
 void scroll_indicator::update_implicit_size()
 {
     const unit thickness = resolved_theme().slider_track_thickness;
-    if (*orientation == orientation_t::vertical)
+    if (*orientation == circle::orientation::vertical)
     {
         implicit_width = thickness;
         implicit_height = 0;
@@ -220,7 +220,7 @@ void scroll_indicator::draw(gfx::context ctx)
 
     const float offset = *visual_position;
     const float thickness = palette.slider_track_thickness;
-    if (*orientation == orientation_t::vertical)
+    if (*orientation == circle::orientation::vertical)
     {
         const float width = std::min<float>(*this->width, thickness);
         const float height = extent * *this->height;

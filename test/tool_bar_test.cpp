@@ -107,7 +107,7 @@ TEST_CASE("ToolBar implicit size ignores several content children")
 TEST_CASE("ToolSeparator has the Basic metrics in both orientations")
 {
     trackable<tool_separator> value;
-    REQUIRE(value->orientation == tool_separator::vertical);
+    REQUIRE(value->orientation == orientation::vertical);
     REQUIRE(value->implicit_width == 13.0f);
     REQUIRE(value->implicit_height == 34.0f);
     REQUIRE_FALSE(value->is_mouse_target());
@@ -116,7 +116,7 @@ TEST_CASE("ToolSeparator has the Basic metrics in both orientations")
     value->describe_accessibility(description);
     REQUIRE(description.role == accessible_role::separator);
 
-    value->orientation = tool_separator::horizontal;
+    value->orientation = orientation::horizontal;
     REQUIRE(value->implicit_width == 34.0f);
     REQUIRE(value->implicit_height == 13.0f);
 }

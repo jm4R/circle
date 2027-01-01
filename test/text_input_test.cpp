@@ -463,7 +463,7 @@ TEST_CASE("text input vertical alignment and padding shape the layout")
     REQUIRE(input.implicit_height == Approx(*input.content_height + 8.0f));
     REQUIRE(input.cursor_rectangle->y == Approx(4.0f));
 
-    input.vertical_alignment = text_input::align_bottom;
+    input.vertical_alignment = align_bottom;
     REQUIRE(input.cursor_rectangle->y ==
             Approx(30.0f - 4.0f - *input.content_height));
 }

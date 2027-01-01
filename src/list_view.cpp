@@ -15,8 +15,9 @@ list_view_base::list_view_base()
         set_row_spacing(value);
         refresh();
     };
-    orientation.value_changed() +=
-        [this](orientation_t value) { set_vertical(value == vertical); };
+    orientation.value_changed() += [this](circle::orientation value) {
+        set_vertical(value == circle::orientation::vertical);
+    };
 }
 
 list_view_base::~list_view_base() = default;

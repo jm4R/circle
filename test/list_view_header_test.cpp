@@ -128,7 +128,7 @@ TEST_CASE("list_view places header and footer along the other axis")
     test.header->width = 25;
     test.footer->width = 35;
     test.view->cell_size = 20;
-    test.view->orientation = list_view_base::horizontal;
+    test.view->orientation = orientation::horizontal;
     test.view->polish_tree();
     REQUIRE(*test.header->x == 0);
     REQUIRE(*test.header->height == 100);

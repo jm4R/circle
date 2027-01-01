@@ -291,8 +291,8 @@ TEST_CASE("Text alignment and raised style affect rendered pixels")
         return std::array<int, 3>{left, top, bottom};
     };
     const auto initial = bounds();
-    label->horizontal_alignment = text::align_right;
-    label->vertical_alignment = text::align_bottom;
+    label->horizontal_alignment = align_right;
+    label->vertical_alignment = align_bottom;
     const auto aligned = bounds();
     REQUIRE(aligned[0] > initial[0] + 50);
     REQUIRE(aligned[1] > initial[1] + 30);

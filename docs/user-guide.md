@@ -708,8 +708,8 @@ partial compatibility.
 
 `color` has 8-bit RGBA channels: `color{80, 120, 200, 128}`.
 A hexadecimal integer is RGB with full alpha; `argb(0xAARRGGBB)` supplies alpha.
-`gradient` contains ordered `gradient_stop` values and horizontal/vertical
-orientation. `font` has reactive family, point/pixel size, weight (`font_weight::light`…), bold, italic,
+`gradient` contains ordered `gradient_stop` values and an `orientation`, vertical by
+default; without stops it paints nothing. `font` has reactive family, point/pixel size, weight (`font_weight::light`…), bold, italic,
 underline, strikeout and capitalization members. `easing` supplies numeric
 easing functions. The Quad/Cubic/Quart/Quint/Expo/Circ/Back/Elastic/Bounce
 In/Out/InOut/OutIn families match Qt's default QEasingCurve parameters for
@@ -833,6 +833,9 @@ content, which is that of its first strong character. It is `true` by default:
 | `align_left` (default) | left | right |
 | `align_hcenter` | center | center |
 | `align_right` | right | right |
+
+`horizontal_alignment` and `vertical_alignment` are the same types for Text, Image, the
+editors and layout hints, where values of both combine: `align_right | align_bottom`.
 
 `effective_horizontal_alignment` reports the side actually used. Set the flag
 to `false` to use `horizontal_alignment` exactly as given:

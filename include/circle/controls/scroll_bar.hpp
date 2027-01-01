@@ -3,6 +3,7 @@
 #include <circle/export.hpp>
 
 #include <circle/controls/control.hpp>
+#include <circle/orientation.hpp>
 #include <circle/reactive/property.hpp>
 
 namespace circle {
@@ -10,12 +11,6 @@ namespace circle {
 class CIRCLE_API scroll_bar : public control
 {
 public:
-    enum orientation_t
-    {
-        vertical,
-        horizontal
-    };
-
     enum policy_t
     {
         as_needed,
@@ -25,7 +20,7 @@ public:
 
 public: /*properties*/
     property<bool>& pressed{pressed_};
-    property<orientation_t> orientation{vertical};
+    property<circle::orientation> orientation{circle::orientation::vertical};
     property<policy_t> policy{as_needed};
     property<float> position{0.0f};
     property<float> size{0.0f};

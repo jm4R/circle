@@ -60,7 +60,7 @@ TEST_CASE("text area is a text edit with themed padding")
     edit.text = "Circle";
     REQUIRE(area->length == 6);
     REQUIRE(area->wrap_mode == text_edit::no_wrap);
-    REQUIRE(area->vertical_alignment == text_edit::align_top);
+    REQUIRE(area->vertical_alignment == align_top);
     REQUIRE(area->left_padding == light_theme().horizontal_padding);
     REQUIRE(area->right_padding == light_theme().horizontal_padding);
     REQUIRE(area->top_padding == light_theme().item_spacing);

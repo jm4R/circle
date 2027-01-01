@@ -244,7 +244,7 @@ COMPONENT(column_layout, inputs_page)
                 }
                 CHILD(slider, vertical_slider)
                 {
-                    obj.orientation = slider::vertical;
+                    obj.orientation = orientation::vertical;
                     obj.from = 0;
                     obj.to = 10;
                     obj.value = 6;
@@ -311,7 +311,7 @@ COMPONENT(column_layout, feedback_page)
                 CHILD(scroll_indicator, horizontal_indicator)
                 {
                     obj.orientation =
-                        scroll_indicator::orientation_t::horizontal;
+                        orientation::horizontal;
                     obj.position = 0.25f;
                     obj.size = 0.35f;
                     obj.minimum_size = 0.1f;
@@ -345,7 +345,7 @@ COMPONENT(column_layout, feedback_page)
                     obj.spacing = 24;
                     CHILD(scroll_bar, feedback_bar)
                     {
-                        obj.orientation = scroll_bar::vertical;
+                        obj.orientation = orientation::vertical;
                         obj.layout().fill_height = true;
                     }
                     CHILD(label, bar_hint)

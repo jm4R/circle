@@ -181,7 +181,7 @@ tool_tip::tool_tip()
     margins = 6;
     label_ = retain_part(make_ptr<text_item>());
     label_->wrap_mode = text_item::wrap;
-    label_->vertical_alignment = text_item::align_vcenter;
+    label_->vertical_alignment = align_vcenter;
     content_item = item_ptr{label_};
     text.value_changed().connect([this] {
         // The label wraps at its width, so the size comes first.
