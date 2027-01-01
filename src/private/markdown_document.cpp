@@ -1233,7 +1233,8 @@ public:
             }
             return;
         }
-        for (;;)
+        // Deeper containers are text for the parser, too.
+        for (int depth = 0; depth < maximum_depth; ++depth)
         {
             if (starts_quote(line))
             {
