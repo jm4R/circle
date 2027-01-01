@@ -1,5 +1,6 @@
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SKIA_VERSION="${SKIA_VERSION:-chrome/m148}"
+# A commit of the branch chrome/m160, so that every machine builds the same Skia.
+SKIA_VERSION="${SKIA_VERSION:-282402b2e07fb97cda40d1c97e11e262348fb8ea}"
 SKIA_DIR="${PROJECT_DIR}/third_party/skia"
 SKIA_SOURCE="${SKIA_DIR}/source"
 SKIA_BUILD_SUFFIX=""
@@ -230,16 +231,18 @@ install_skia() {
         fi
     done
 
-    # 3. Private source headers that installed module headers include
-    local referenced_sources=(
-        src/base/SkUTF.h
-        src/base/SkMathPriv.h
-        src/core/SkChecksum.h
-        src/core/SkTHash.h
-    )
-    for header in "${referenced_sources[@]}"; do
-        mkdir -p "${SKIA_INSTALL}/${header%/*}"
-        cp "${header}" "${SKIA_INSTALL}/${header}"
+    # 3. Private source headers that installed headers include, and theirs
+    local missing_header=1
+    while [ "${missing_header}" = 1 ]; do
+        missing_header=0
+        while read -r header; do
+            if [ -f "${header}" ] && [ ! -f "${SKIA_INSTALL}/${header}" ]; then
+                mkdir -p "${SKIA_INSTALL}/${header%/*}"
+                cp "${header}" "${SKIA_INSTALL}/${header}"
+                missing_header=1
+            fi
+        done < <(find "${SKIA_INSTALL}" -name '*.h' -exec \
+            sed -n 's|^#[[:space:]]*include "\(src/[^"]*\)".*|\1|p' {} + | sort -u)
     done
 
     install_licenses

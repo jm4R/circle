@@ -8,7 +8,7 @@
 #include <include/core/SkTypeface.h>
 
 #ifdef CIRCLE_TEXT_SHAPING
-#    include <include/private/base/SkTArray.h>
+#    include <include/private/SkTArray.h>
 #    include <modules/skshaper/include/SkShaper.h>
 #    include <modules/skshaper/include/SkShaper_harfbuzz.h>
 #    include <modules/skshaper/include/SkShaper_skunicode.h>
