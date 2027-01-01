@@ -1103,7 +1103,21 @@ functions. `resizable_columns` lets the user drag the borders, which is on in a
 `horizontal_header_view`. `vertical_header_view` numbers or names the rows.
 
 Arrow keys, Home, End, Page Up, Page Down and clicks move `current_row` and
-`current_column`. `sync_view` makes any table follow the sizes and position of another
+`current_column`. Shift with these keys selects cells, and moving without it clears the selection. Set
+`selection_behavior` to `select_rows` or `select_columns` to select whole ones, and
+`select_by_mouse` to select with clicks, Shift or Ctrl and clicks, and drags of the mouse.
+`select()`, `select_all()`, `selected_cells()`, `selected_rows()`, `is_selected()` and
+`selection_changed` are for your code. A delegate shows its state with an attached object:
+
+```cpp
+auto& state = cell.attached<circle::table_cell_state>();
+cell.color = BIND((state.selected, selected), selected ? circle::red : circle::black);
+```
+
+The selection stays with its cells when rows or columns are inserted, removed or moved.
+In a TreeView, collapsing a row takes the rows below it out of the selection.
+
+`sync_view` makes any table follow the sizes and position of another
 one, in the directions given by `sync_direction`.
 
 #### TreeView

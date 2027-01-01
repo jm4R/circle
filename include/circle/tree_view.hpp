@@ -24,7 +24,8 @@ public: /*properties*/
     property<int> depth{0};
     property<bool> expanded{false};
     property<bool> has_children{false};
-    property<bool> current{false};
+    // In the current row, or selected.
+    property<bool> highlighted{false};
     property<unit> indentation{20};
 
 public:
@@ -68,8 +69,10 @@ public:
                     it.expanded = BIND((data, shown), shown.expanded);
                     it.has_children = BIND((data, shown), shown.has_children);
                     it.is_tree_node = BIND((column, index), index == 0);
-                    it.current = BIND((row, own), (this->current_row, chosen),
-                                      own == chosen);
+                    it.highlighted = BIND(
+                        (row, own), (this->current_row, chosen),
+                        (it.attached<table_cell_state>().selected, selected),
+                        selected || own == chosen);
                     it.indentation = BIND_EQ(this->indentation);
                 });
         }

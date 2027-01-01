@@ -134,6 +134,7 @@ type circle::stack_view
 type circle::switch_control
 type circle::tab_bar
 type circle::tab_button
+type circle::table_cell_state
 type circle::table_view_base
 type circle::tap_handler
 type circle::task_cancellation

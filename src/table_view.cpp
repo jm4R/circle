@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <iterator>
 
 namespace circle {
@@ -53,12 +54,38 @@ table_view_base::table_view_base()
     };
     current_row.value_changed() += show;
     current_column.value_changed() += show;
+    const auto restate = [this] { update_cell_states(); };
+    current_row.value_changed() += restate;
+    current_column.value_changed() += restate;
+    selection_behavior.value_changed() += [this] { clear_selection(); };
+    selection_mode.value_changed() += [this] { clear_selection(); };
     key_pressed.connect_own([this](key_event& ev) {
-        if (key_navigation_enabled && *enabled && *rows > 0 && *columns > 0 &&
-            navigate(ev.key))
+        if (!key_navigation_enabled || !*enabled || *rows == 0 || *columns == 0)
         {
-            ev.accepted = true;
+            return;
         }
+        const auto self = item::tracking_from(this);
+        const table_cell before{*current_row, *current_column};
+        ev.accepted = navigate(ev.key);
+        const table_cell now{*current_row, *current_column};
+        if (!self || !ev.accepted || now == before)
+        {
+            return;
+        }
+        const bool extends =
+            (ev.modifiers & key_modifiers::shift) != key_modifiers::none &&
+            before.is_valid() && selection_behavior != selection_disabled &&
+            selection_mode != single_selection;
+        if (!extends)
+        {
+            clear_selection();
+            return;
+        }
+        if (!anchor_.is_valid())
+        {
+            anchor_ = before;
+        }
+        select(anchor_, now);
     });
 }
 
@@ -289,6 +316,8 @@ void table_view_base::reset_table(int row_count, int column_count)
     rows.set(row_count);
     columns.set(column_count);
     update_content_size();
+    anchor_ = {};
+    change_selection({});
     move_current(*current_row < row_count ? *current_row : -1,
                  *current_column < column_count ? *current_column : -1);
 }
@@ -325,8 +354,60 @@ int after_removal(int index, int first, int count)
 }
 } // namespace
 
+namespace {
+
+// Moves the part of a span from `first` on, leaving a gap for new indexes.
+template <typename Range>
+void open_gap(std::vector<Range>& ranges, int Range::*begin, int Range::*end,
+              int first, int count)
+{
+    std::vector<Range> split;
+    for (auto& range : ranges)
+    {
+        if (range.*end <= first)
+        {
+            continue;
+        }
+        if (range.*begin < first)
+        {
+            auto rest = range;
+            rest.*begin = first + count;
+            rest.*end += count;
+            split.push_back(rest);
+            range.*end = first;
+            continue;
+        }
+        range.*begin += count;
+        range.*end += count;
+    }
+    ranges.insert(ranges.end(), split.begin(), split.end());
+}
+
+template <typename Range>
+void close_gap(std::vector<Range>& ranges, int Range::*begin, int Range::*end,
+               int first, int count)
+{
+    const auto moved = [&](int index) {
+        return index <= first ? index : std::max(first, index - count);
+    };
+    for (auto& range : ranges)
+    {
+        range.*begin = moved(range.*begin);
+        range.*end = moved(range.*end);
+    }
+    std::erase_if(
+        ranges, [&](const Range& range) { return range.*begin >= range.*end; });
+}
+
+} // namespace
+
 void table_view_base::insert_rows(int first, int count)
 {
+    auto selection = selection_;
+    open_gap(selection, &cell_range::first_row, &cell_range::last_row, first,
+             count);
+    change_selection(std::move(selection));
+    anchor_.row += anchor_.row >= first ? count : 0;
     insert_into(rows_, first, count);
     rows.set(*rows + count);
     update_content_size();
@@ -336,6 +417,11 @@ void table_view_base::insert_rows(int first, int count)
 
 void table_view_base::remove_rows(int first, int count)
 {
+    auto selection = selection_;
+    close_gap(selection, &cell_range::first_row, &cell_range::last_row, first,
+              count);
+    change_selection(std::move(selection));
+    anchor_.row = after_removal(anchor_.row, first, count);
     remove_from(rows_, first, count);
     rows.set(*rows - count);
     update_content_size();
@@ -344,6 +430,38 @@ void table_view_base::remove_rows(int first, int count)
 
 void table_view_base::move_rows(int from, int to, int count)
 {
+    // Rows that stay next to each other move as one.
+    const int landing = to < from ? to : to + count;
+    std::vector<cell_range> selection;
+    for (const auto& range : selection_)
+    {
+        std::vector<int> edges{range.first_row, range.last_row};
+        for (const int edge : {from, from + count, landing})
+        {
+            if (edge > range.first_row && edge < range.last_row)
+            {
+                edges.push_back(edge);
+            }
+        }
+        std::ranges::sort(edges);
+        for (std::size_t part = 0; part + 1 < edges.size(); ++part)
+        {
+            const int size = edges[part + 1] - edges[part];
+            if (size > 0)
+            {
+                auto moved = range;
+                moved.first_row =
+                    detail::moved_row_index(edges[part], from, to, count);
+                moved.last_row = moved.first_row + size;
+                selection.push_back(moved);
+            }
+        }
+    }
+    change_selection(std::move(selection));
+    if (anchor_.is_valid())
+    {
+        anchor_.row = detail::moved_row_index(anchor_.row, from, to, count);
+    }
     rows_.extents->move(from, to, count);
     std::map<int, unit> moved;
     for (const auto& [index, size] : rows_.explicit_sizes)
@@ -360,6 +478,23 @@ void table_view_base::move_rows(int from, int to, int count)
 
 void table_view_base::insert_columns(int first, int count)
 {
+    auto selection = selection_;
+    open_gap(selection, &cell_range::first_column, &cell_range::last_column,
+             first, count);
+    if (selection_behavior == select_rows)
+    {
+        for (auto& range : selection)
+        {
+            range.first_column = 0;
+            range.last_column = *columns + count;
+        }
+        std::ranges::sort(selection, {}, &cell_range::first_row);
+        const auto repeated = std::ranges::unique(
+            selection, std::ranges::equal_to{}, &cell_range::first_row);
+        selection.erase(repeated.begin(), repeated.end());
+    }
+    change_selection(std::move(selection));
+    anchor_.column += anchor_.column >= first ? count : 0;
     insert_into(columns_, first, count);
     columns.set(*columns + count);
     update_content_size();
@@ -370,6 +505,11 @@ void table_view_base::insert_columns(int first, int count)
 
 void table_view_base::remove_columns(int first, int count)
 {
+    auto selection = selection_;
+    close_gap(selection, &cell_range::first_column, &cell_range::last_column,
+              first, count);
+    change_selection(std::move(selection));
+    anchor_.column = after_removal(anchor_.column, first, count);
     remove_from(columns_, first, count);
     columns.set(*columns - count);
     update_content_size();
@@ -669,6 +809,257 @@ bool table_view_base::navigate(key_code key)
     return true;
 }
 
+// ---- selection
+
+void table_cell_state::update(item& delegate, bool is_selected, bool is_current)
+{
+    // A handler may destroy the delegate together with this.
+    const auto alive = item::tracking_from(&delegate);
+    selected.set(is_selected);
+    if (alive)
+    {
+        current.set(is_current);
+    }
+}
+
+void table_view_base::apply_state(item& delegate, table_cell cell) const
+{
+    delegate.attached<table_cell_state>().update(
+        delegate, is_selected(cell),
+        cell.row == *current_row && cell.column == *current_column);
+}
+
+bool table_view_base::is_selected(table_cell cell) const
+{
+    return std::ranges::any_of(selection_, [&](const cell_range& range) {
+        return range.contains(cell);
+    });
+}
+
+void table_view_base::change_selection(std::vector<cell_range> next)
+{
+    const auto same = [](const cell_range& a, const cell_range& b) {
+        return a.first_row == b.first_row && a.last_row == b.last_row &&
+               a.first_column == b.first_column &&
+               a.last_column == b.last_column;
+    };
+    if (std::ranges::equal(selection_, next, same))
+    {
+        return;
+    }
+    const auto self = item::tracking_from(this);
+    selection_ = std::move(next);
+    update_cell_states();
+    if (self)
+    {
+        selection_changed();
+    }
+}
+
+void table_view_base::cut(std::vector<cell_range>& from, const cell_range& hole)
+{
+    std::vector<cell_range> rest;
+    for (const auto& range : from)
+    {
+        const cell_range shared{std::max(range.first_row, hole.first_row),
+                                std::min(range.last_row, hole.last_row),
+                                std::max(range.first_column, hole.first_column),
+                                std::min(range.last_column, hole.last_column)};
+        if (shared.first_row >= shared.last_row ||
+            shared.first_column >= shared.last_column)
+        {
+            rest.push_back(range);
+            continue;
+        }
+        const auto keep = [&](const cell_range& part) {
+            if (part.first_row < part.last_row &&
+                part.first_column < part.last_column)
+            {
+                rest.push_back(part);
+            }
+        };
+        keep({range.first_row, shared.first_row, range.first_column,
+              range.last_column});
+        keep({shared.last_row, range.last_row, range.first_column,
+              range.last_column});
+        keep({shared.first_row, shared.last_row, range.first_column,
+              shared.first_column});
+        keep({shared.first_row, shared.last_row, shared.last_column,
+              range.last_column});
+    }
+    from = std::move(rest);
+}
+
+table_view_base::cell_range
+    table_view_base::selection_between(table_cell first, table_cell last) const
+{
+    if (selection_mode == single_selection)
+    {
+        first = last;
+    }
+    cell_range result{std::min(first.row, last.row),
+                      std::max(first.row, last.row) + 1,
+                      std::min(first.column, last.column),
+                      std::max(first.column, last.column) + 1};
+    if (selection_behavior == select_rows)
+    {
+        result.first_column = 0;
+        result.last_column = *columns;
+    }
+    else if (selection_behavior == select_columns)
+    {
+        result.first_row = 0;
+        result.last_row = *rows;
+    }
+    return result;
+}
+
+void table_view_base::select(table_cell first, table_cell last,
+                             selection_command_t command)
+{
+    const auto exists = [this](table_cell cell) {
+        return cell.is_valid() && cell.row < *rows && cell.column < *columns;
+    };
+    if (selection_behavior == selection_disabled || !exists(first) ||
+        !exists(last))
+    {
+        return;
+    }
+    const auto range = selection_between(first, last);
+    auto next = selection_;
+    const bool removes =
+        command == deselect || (command == toggle && is_selected(last));
+    if (command == clear_and_select ||
+        (!removes && selection_mode != extended_selection))
+    {
+        next.clear();
+    }
+    cut(next, range);
+    if (!removes)
+    {
+        next.push_back(range);
+    }
+    change_selection(std::move(next));
+}
+
+void table_view_base::select_all()
+{
+    if (*rows > 0 && *columns > 0 && selection_mode != single_selection)
+    {
+        select({0, 0}, {*rows - 1, *columns - 1});
+    }
+}
+
+void table_view_base::clear_selection()
+{
+    anchor_ = {};
+    change_selection({});
+}
+
+std::vector<table_cell> table_view_base::selected_cells() const
+{
+    std::vector<table_cell> result;
+    for (const auto& range : selection_)
+    {
+        for (int row = range.first_row; row < range.last_row; ++row)
+        {
+            for (int column = range.first_column; column < range.last_column;
+                 ++column)
+            {
+                result.push_back({row, column});
+            }
+        }
+    }
+    std::ranges::sort(result);
+    return result;
+}
+
+std::vector<int> table_view_base::selected_rows() const
+{
+    std::vector<int> result;
+    for (const auto& range : selection_)
+    {
+        for (int row = range.first_row; row < range.last_row; ++row)
+        {
+            result.push_back(row);
+        }
+    }
+    std::ranges::sort(result);
+    const auto repeated = std::ranges::unique(result);
+    result.erase(repeated.begin(), repeated.end());
+    return result;
+}
+
+void table_view_base::click_selection(table_cell cell, key_modifiers modifiers)
+{
+    if (!select_by_mouse || selection_behavior == selection_disabled)
+    {
+        clear_selection();
+        return;
+    }
+    const auto holds = [&](key_modifiers key) {
+        return (modifiers & key) != key_modifiers::none;
+    };
+    if (holds(key_modifiers::shift) && selection_mode != single_selection)
+    {
+        if (!anchor_.is_valid())
+        {
+            anchor_ = {*current_row, *current_column};
+        }
+        if (!anchor_.is_valid())
+        {
+            anchor_ = cell;
+        }
+        select(anchor_, cell);
+        return;
+    }
+    anchor_ = cell;
+    select(cell, cell,
+           holds(key_modifiers::control | key_modifiers::meta)
+               ? toggle
+               : clear_and_select);
+}
+
+void table_view_base::drag_selection(point content, bool adds)
+{
+    const auto index_at = [](const detail::row_extents& extents, int count,
+                             unit position) {
+        return std::clamp(extents.row_at(std::max(unit{0}, position)), 0,
+                          count - 1);
+    };
+    if (*rows == 0 || *columns == 0)
+    {
+        return;
+    }
+    const table_cell cell{
+        index_at(*row_axis().extents, *rows, content.y),
+        index_at(*column_axis().extents, *columns, content.x)};
+    if (!selecting_)
+    {
+        selecting_ = true;
+        anchor_ = {
+            index_at(*row_axis().extents, *rows, press_.y + *content_y),
+            index_at(*column_axis().extents, *columns, press_.x + *content_x)};
+        selection_before_drag_ = adds && selection_mode == extended_selection
+                                     ? selection_
+                                     : std::vector<cell_range>{};
+    }
+    auto next = selection_before_drag_;
+    const auto range = selection_between(anchor_, cell);
+    cut(next, range);
+    next.push_back(range);
+    const auto self = item::tracking_from(this);
+    change_selection(std::move(next));
+    if (self)
+    {
+        move_current(cell.row, cell.column);
+    }
+    if (self)
+    {
+        show_current();
+    }
+}
+
 // ---- following another view
 
 void table_view_base::follow_sync_view()
@@ -767,6 +1158,9 @@ void table_view_base::on_event(event& ev)
     const bool left = ev.pointer.button == mouse_button::left;
     const auto self = item::tracking_from(this);
     const bool resizing = resized_column_ >= 0 || resized_row_ >= 0;
+    const bool adds =
+        (ev.pointer.modifiers &
+         (key_modifiers::control | key_modifiers::meta)) != key_modifiers::none;
     switch (ev.pointer.type)
     {
     case pointer_event_type::press:
@@ -791,6 +1185,15 @@ void table_view_base::on_event(event& ev)
             ev.pointer.accepted = true;
             return;
         }
+        selects_by_drag_ = select_by_mouse && pointer_navigation_enabled &&
+                           selection_behavior != selection_disabled &&
+                           ev.pointer.device == pointer_device_type::mouse;
+        if (selects_by_drag_)
+        {
+            cancel_flick();
+            ev.pointer.accepted = true;
+            return;
+        }
         break;
     case pointer_event_type::move:
         if (resized_column_ >= 0)
@@ -809,7 +1212,19 @@ void table_view_base::on_event(event& ev)
         }
         if (std::hypot(x - press_.x, y - press_.y) >= drag_threshold)
         {
+            if (pressed_ && selects_by_drag_)
+            {
+                selecting_ = false;
+            }
             pressed_ = false;
+        }
+        if (selects_by_drag_)
+        {
+            if (!pressed_)
+            {
+                drag_selection(content, adds);
+            }
+            return;
         }
         update_resize_cursor(content);
         break;
@@ -819,9 +1234,13 @@ void table_view_base::on_event(event& ev)
             resized_column_ = resized_row_ = -1;
             return;
         }
+        if (left)
+        {
+            selects_by_drag_ = selecting_ = false;
+        }
         break;
     case pointer_event_type::cancel:
-        pressed_ = false;
+        pressed_ = selects_by_drag_ = selecting_ = false;
         resized_column_ = resized_row_ = -1;
         break;
     }
@@ -851,6 +1270,10 @@ void table_view_base::on_event(event& ev)
         }
         if (self)
         {
+            click_selection(cell, ev.pointer.modifiers);
+        }
+        if (self)
+        {
             move_current(cell.row, cell.column);
         }
         if (self)
@@ -866,7 +1289,7 @@ void table_view_base::on_event(event& ev)
 
 void table_view_base::cancel_pointer_state()
 {
-    pressed_ = false;
+    pressed_ = selects_by_drag_ = selecting_ = false;
     resized_column_ = resized_row_ = -1;
     flickable::cancel_pointer_state();
 }

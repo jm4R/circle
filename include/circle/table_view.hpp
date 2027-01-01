@@ -30,6 +30,18 @@ struct table_cell
     friend auto operator<=>(table_cell, table_cell) = default;
 };
 
+// The state of a cell for its delegate: it.attached<table_cell_state>().
+class CIRCLE_API table_cell_state : public attached_object
+{
+public:
+    readonly_property<bool, table_cell_state> selected{false};
+    readonly_property<bool, table_cell_state> current{false};
+
+private:
+    friend class table_view_base;
+    void update(item& delegate, bool is_selected, bool is_current);
+};
+
 class CIRCLE_API table_view_base : public flickable
 {
 public:
@@ -46,6 +58,31 @@ public:
         sync_horizontally = 1u << 0,
         sync_vertically = 1u << 1,
         sync_both = sync_horizontally | sync_vertically
+    };
+
+    enum selection_behavior_t
+    {
+        selection_disabled,
+        select_cells,
+        select_rows,
+        select_columns
+    };
+
+    enum selection_mode_t
+    {
+        // One cell, or one row or column.
+        single_selection,
+        // One rectangle.
+        contiguous_selection,
+        extended_selection
+    };
+
+    enum selection_command_t
+    {
+        clear_and_select,
+        add_to_selection,
+        deselect,
+        toggle
     };
 
     // Size of a row or column by its index; a negative one leaves the size to
@@ -69,6 +106,13 @@ public: /*properties*/
     property<bool> key_navigation_enabled{true};
     // A click makes its cell current.
     property<bool> pointer_navigation_enabled{true};
+    // What the user and select() can select. Shift with a key that moves the
+    // current cell extends the selection; moving without it clears it.
+    property<selection_behavior_t> selection_behavior{select_cells};
+    property<selection_mode_t> selection_mode{extended_selection};
+    // A click selects its cell, with Shift up to there and with Ctrl in
+    // addition, and dragging with the mouse selects instead of scrolling.
+    property<bool> select_by_mouse{false};
     // Lets the user drag the borders of columns and rows.
     property<bool> resizable_columns{false};
     property<bool> resizable_rows{false};
@@ -81,6 +125,7 @@ public: /*properties*/
 public: /*signals*/
     // A click that was not a drag.
     signal<table_cell> cell_clicked;
+    signal<> selection_changed;
 
 public:
     ~table_view_base() override;
@@ -107,6 +152,18 @@ public:
     void position_view_at_column(int column, position_mode_t mode);
     // Cell at a point in content coordinates; invalid over the spacing.
     table_cell cell_at_position(unit x, unit y) const;
+    bool has_selection() const { return !selection_.empty(); }
+    bool is_selected(table_cell cell) const;
+    // Applies the command to the rectangle between two cells.
+    void select(table_cell first, table_cell last,
+                selection_command_t command = clear_and_select);
+    void select_all();
+    void clear_selection();
+    // In the order of rows and columns. Prefer is_selected() for large tables.
+    std::vector<table_cell> selected_cells() const;
+    // Rows with at least one selected cell.
+    std::vector<int> selected_rows() const;
+
     // The delegate of a cell in view.
     item_ptr item_at_cell(table_cell cell) const { return instance_at(cell); }
 
@@ -142,6 +199,9 @@ protected:
         return false;
     }
     void move_current(int row, int column);
+    // Calls apply_state() for every delegate.
+    virtual void update_cell_states() = 0;
+    void apply_state(item& delegate, table_cell cell) const;
     // Creates, recycles and places the delegates.
     virtual void update_cells() = 0;
 
@@ -190,6 +250,11 @@ private:
     void update_content_size();
     void follow_sync_view();
     void show_current();
+    void change_selection(std::vector<cell_range> next);
+    static void cut(std::vector<cell_range>& from, const cell_range& hole);
+    cell_range selection_between(table_cell first, table_cell last) const;
+    void click_selection(table_cell cell, key_modifiers modifiers);
+    void drag_selection(point content, bool adds);
     void refresh();
 
     // The column or row whose border is at this place, or -1.
@@ -203,6 +268,14 @@ private:
     signal<> sizes_changed_;
     std::vector<scoped_connection> sync_connections_;
     bool moving_current_{};
+
+    // Disjoint rectangles.
+    std::vector<cell_range> selection_;
+    // Where extending started.
+    table_cell anchor_;
+    std::vector<cell_range> selection_before_drag_;
+    bool selects_by_drag_{};
+    bool selecting_{};
 
     point press_;
     bool pressed_{};
@@ -329,6 +402,24 @@ protected:
     {
         const auto found = active_.find(cell);
         return found == active_.end() ? item_ptr{} : found->second->instance;
+    }
+
+    void update_cell_states() override
+    {
+        // A handler can change the model and with it the shown cells.
+        std::vector<std::pair<item_ptr, table_cell>> shown;
+        shown.reserve(active_.size());
+        for (const auto& [cell, value] : active_)
+        {
+            shown.emplace_back(value->instance, cell);
+        }
+        for (const auto& [instance, cell] : shown)
+        {
+            if (instance && instance_at(cell) == instance)
+            {
+                apply_state(*instance, cell);
+            }
+        }
     }
 
     void update_cells() override
@@ -563,6 +654,7 @@ private:
             instance.height = place.height;
         }
         publish_range(active_.empty() ? cell_range{} : shown);
+        update_cell_states();
     }
 
     // The cell whose row and column were shown before and stay in view.

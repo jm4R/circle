@@ -19,7 +19,7 @@ constexpr unit margin = 4;
 
 tree_view_delegate::tree_view_delegate()
 {
-    redraw_on(text, is_tree_node, depth, expanded, has_children, current,
+    redraw_on(text, is_tree_node, depth, expanded, has_children, highlighted,
               indentation);
     const auto resize = [this] { update_implicit_size(); };
     text.value_changed() += resize;
@@ -56,7 +56,8 @@ void tree_view_delegate::draw(gfx::context ctx)
 {
     const auto palette = resolved_theme();
     detail::fill_rounded_rect(ctx, 0, 0, *width, *height, 0,
-                              current ? palette.selection : palette.surface);
+                              highlighted ? palette.selection
+                                          : palette.surface);
     const auto ink =
         *enabled ? palette.foreground : palette.foreground_disabled;
     const unit start = text_start();

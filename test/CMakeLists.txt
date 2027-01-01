@@ -117,6 +117,7 @@ add_executable(circle-test
     structural_controls_test.cpp
     switch_drag_test.cpp
     tab_bar_test.cpp
+    table_selection_test.cpp
     table_view_test.cpp
     tap_handler_window_test.cpp
     theme_test.cpp
