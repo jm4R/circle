@@ -18,15 +18,17 @@ namespace {
 class clipboard_scene : public scene
 {
 public:
-    using scene::scene;
+    clipboard_scene(unit width, unit height) : scene{width, height}
+    {
+        circle::platform_services services;
+        services.read_clipboard = [this] { return clipboard; };
+        services.write_clipboard = [this](std::string_view text) {
+            clipboard = text;
+        };
+        set_platform_services(std::move(services));
+    }
 
     std::string clipboard;
-
-    std::string clipboard_text() const override { return clipboard; }
-    void set_clipboard_text(const std::string& text) override
-    {
-        clipboard = text;
-    }
 };
 
 bool press_key(scene& view, key_code key,
@@ -461,25 +463,21 @@ TEST_CASE("text input vertical alignment and padding shape the layout")
     REQUIRE(input.implicit_height == Approx(*input.content_height + 8.0f));
     REQUIRE(input.cursor_rectangle->y == Approx(4.0f));
 
-    input.vertical_alignment = text_input::align_bottom;
+    input.vertical_alignment = align_bottom;
     REQUIRE(input.cursor_rectangle->y ==
             Approx(30.0f - 4.0f - *input.content_height));
 }
 
 TEST_CASE("Scenes publish input method state for the focused editor")
 {
-    struct recording_scene : scene
-    {
-        using scene::scene;
-        std::vector<input_method_state> states;
-        void set_input_method_state(const input_method_state& state) override
-        {
-            states.push_back(state);
-        }
-    };
-
     runtime host_runtime;
-    recording_scene view{400, 100};
+    scene view{400, 100};
+    std::vector<input_method_state> states;
+    platform_services services;
+    services.set_input_method_state = [&](const input_method_state& state) {
+        states.push_back(state);
+    };
+    view.set_platform_services(services);
     raster_target target{400, 100};
     auto input = view.content_item()->add<text_input>();
     input->width = 300;
@@ -495,7 +493,7 @@ TEST_CASE("Scenes publish input method state for the focused editor")
     REQUIRE(state.cursor_position == 12);
     REQUIRE(state.anchor_position == 7);
     REQUIRE(state.cursor_rectangle.height > 0);
-    REQUIRE(view.states.size() == 1);
+    REQUIRE(states.size() == 1);
 
     text_input_event commit{"world"};
     commit.replacement_start = -5;
@@ -504,7 +502,7 @@ TEST_CASE("Scenes publish input method state for the focused editor")
     view.send_text_input_event(commit);
     REQUIRE(input->text == "zażółć world");
     view.render(target);
-    REQUIRE(view.states.size() == 2);
+    REQUIRE(states.size() == 2);
     REQUIRE(view.input_method_query().cursor_position == 12);
 
     input->echo_mode = text_input::password;

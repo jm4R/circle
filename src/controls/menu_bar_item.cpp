@@ -18,7 +18,7 @@ constexpr unit right_padding = 16;
 
 menu_bar_item::menu_bar_item()
 {
-    cursor = "default";
+    cursor_shape = circle::cursor_shape::arrow_cursor;
     focus_policy = circle::focus_policy::no_focus;
     icon.width = 24;
     icon.height = 24;
@@ -28,7 +28,7 @@ menu_bar_item::menu_bar_item()
     // Like QQuickMenuBarItem, a press (or Space) opens the menu and a press
     // while it is open closes it.
     pressed.value_changed().connect([this](bool value) {
-        if (!value || !*menu || !effectively_enabled())
+        if (!value || !*menu || !*enabled)
         {
             return;
         }
@@ -87,7 +87,7 @@ void menu_bar_item::open_menu()
 
 void menu_bar_item::activate_mnemonic()
 {
-    if (*menu && effectively_enabled() && !(*menu)->visible)
+    if (*menu && *enabled && !(*menu)->visible)
     {
         open_menu();
     }
@@ -107,8 +107,7 @@ void menu_bar_item::update_implicit_size()
 color menu_bar_item::default_icon_color() const
 {
     const auto palette = resolved_theme();
-    return effectively_enabled() ? palette.foreground
-                                 : palette.foreground_disabled;
+    return *enabled ? palette.foreground : palette.foreground_disabled;
 }
 
 void menu_bar_item::draw(gfx::context ctx)
@@ -131,6 +130,14 @@ void menu_bar_item::describe_accessibility(
 {
     abstract_button::describe_accessibility(description);
     description.role = accessible_role::menu_item;
+    if (const auto child = *menu)
+    {
+        description.states |= accessible_state::expandable;
+        if (child->visible)
+        {
+            description.states |= accessible_state::expanded;
+        }
+    }
 }
 
 } // namespace circle

@@ -36,6 +36,12 @@ public:
         return result;
     }
 
+    // Children are content items, and the index counts only those. Other
+    // objects are only owned.
+    void insert(item_ptr content, std::size_t index) override;
+    // The sibling can also be a repeater, which has no index of its own.
+    void insert_after(const item_ptr& sibling, item_ptr content) override;
+
     void add_item(item_ptr content);
     void insert_item(int index, item_ptr content);
     void move_item(int from, int to);
@@ -48,6 +54,7 @@ public:
     void decrement_current_index();
 
 protected:
+    void own_child(ptr<item> child) override;
     void set_count(int value) { count.set(value); }
     void set_current_item(item_ptr value)
     {
@@ -68,7 +75,10 @@ private:
         scoped_connection destroyed;
     };
 
-    void insert_entry(int index, item_ptr content, bool owned);
+    void insert_entry(int index, item_ptr content, bool owned,
+                      item_ptr after = {});
+    void place_child(const item_ptr& child, const item_ptr& after,
+                     const item_ptr& before);
     ptr<item> erase_entry(std::size_t position);
     void repair_current_index(int preferred);
     void publish_state();

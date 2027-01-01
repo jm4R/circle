@@ -4,7 +4,9 @@
 
 #include <circle/drag.hpp>
 #include <circle/event.hpp>
+#include <circle/file_dialog.hpp>
 #include <circle/item.hpp>
+#include <circle/platform_services.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 
@@ -30,21 +32,6 @@ struct embedded_view_options
     embedded_gl_state_policy gl_state{embedded_gl_state_policy::preserve};
     // post_event rejects the newest event when this per-view limit is full.
     std::size_t posted_event_capacity{256};
-};
-
-struct embedded_platform_services
-{
-    std::function<void(std::string_view)> set_cursor;
-    std::function<void(bool)> set_text_input_active;
-    std::function<void(rect)> set_input_method_area;
-    std::function<std::string()> read_clipboard;
-    std::function<void(std::string_view)> write_clipboard;
-    // Surrounding text, caret/anchor and hints whenever they change.
-    std::function<void(const input_method_state&)> set_input_method_state;
-    // Runs a host (operating-system) drag for drag_type automatic; return
-    // nothing to let Circle drag internally.
-    std::function<std::optional<drop_action>(const platform_drag_request&)>
-        start_drag;
 };
 
 class CIRCLE_API embedded_view
@@ -74,7 +61,7 @@ public:
     // Pointer-bearing user events are rejected because their payload is not owned.
     bool post_event(event value);
 
-    void set_platform_services(embedded_platform_services services);
+    void set_platform_services(platform_services services);
 
     void cancel_pointer_sequence();
     bool update_pending() const;

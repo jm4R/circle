@@ -95,7 +95,7 @@ private:
     void run_on_document(void (text_area::*action)())
     {
         ((*document).*action)();
-        document->focus = true;
+        document->force_active_focus();
     }
 
     void find_next()
@@ -104,7 +104,7 @@ private:
         const auto& haystack = *document->text;
         if (needle.empty())
         {
-            search_status->value = "";
+            search_status->text = "";
             return;
         }
         const auto from =
@@ -116,12 +116,12 @@ private:
         }
         if (found == std::string::npos)
         {
-            search_status->value = "No match";
+            search_status->text = "No match";
             return;
         }
         document->select(utf8::utf16_length(haystack, found),
                          utf8::utf16_length(haystack, found + needle.size()));
-        search_status->value =
+        search_status->text =
             "Match at position " + std::to_string(*document->selection_start);
     }
 
@@ -146,7 +146,7 @@ public:
                     obj.font.pixel_size = 18;
                     obj.accepted += SLOT
                     {
-                        root->document->focus = true;
+                        root->document->force_active_focus();
                     };
                 }
                 CHILD(label, modified_marker)
@@ -235,7 +235,7 @@ public:
             {
                 fill_width(obj);
                 obj.layout().fill_height = true;
-                auto document = obj.add_content<text_area>();
+                auto document = obj.add<text_area>();
                 document->placeholder_text = "Start typing…";
                 document->persistent_selection = true;
                 document->text = sample_text;
@@ -256,7 +256,7 @@ public:
                     };
                     obj.text_edited += SLOT
                     {
-                        root->search_status->value = "";
+                        root->search_status->text = "";
                     };
                 }
                 CHILD(button, find_button)
@@ -298,7 +298,7 @@ public:
                  !selected.empty() && !ro);
         root->paste_button->enabled = BIND((document.can_paste, can), can);
         auto update_status = [root]() mutable {
-            root->status->value = status_text(*root->document);
+            root->status->text = status_text(*root->document);
         };
         document.cursor_position.value_changed() += update_status;
         document.selection_start.value_changed() += update_status;
@@ -307,8 +307,8 @@ public:
         document.length.value_changed() += update_status;
         update_status();
         document.text.value_changed() +=
-            [root]() mutable { root->modified_marker->value = "Modified"; };
-        document.focus = true;
+            [root]() mutable { root->modified_marker->text = "Modified"; };
+        document.force_active_focus();
     }
 };
 

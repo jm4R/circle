@@ -18,6 +18,10 @@ text_control<Editor>::text_control(unit implicit_background_width,
       vertical_padding_{vertical_padding}
 {
     this->active_focus_on_tab = true;
+    focus_policy.value_changed() += [this](circle::focus_policy policy) {
+        this->active_focus_on_tab =
+            has_focus_policy(policy, circle::focus_policy::tab_focus);
+    };
     this->key_pressed.connect_own([this](key_event& ev) {
         const auto others =
             key_modifiers::control | key_modifiers::alt | key_modifiers::meta;
@@ -43,6 +47,13 @@ text_control<Editor>::text_control(unit implicit_background_width,
         };
     }
     this->active_focus.value_changed() += [this] { this->redraw(); };
+    this->enabled.value_changed() += [this](bool value) {
+        if (!value)
+        {
+            cancel_pointer_state();
+        }
+        apply_theme();
+    };
     hover_enabled.value_changed() += [this](bool enabled_hover) {
         this->redraw();
         if (!enabled_hover)
@@ -63,38 +74,22 @@ void text_control<Editor>::describe_accessibility(
 }
 
 template <typename Editor>
-bool text_control<Editor>::is_mouse_target() const
+bool text_control<Editor>::takes_focus_on_press() const
 {
-    return effectively_enabled();
+    return Editor::takes_focus_on_press() ||
+           has_focus_policy(focus_policy, circle::focus_policy::click_focus);
 }
 
 template <typename Editor>
-bool text_control<Editor>::effectively_enabled() const
+bool text_control<Editor>::is_mouse_target() const
 {
-    for (const item* current = this; current; current = current->parent().get())
-    {
-        if (!current->enabled)
-        {
-            return false;
-        }
-    }
-    return true;
+    return *this->enabled;
 }
 
 template <typename Editor>
 rect text_control<Editor>::background_rectangle() const
 {
     return {0, 0, *this->width, *this->height};
-}
-
-template <typename Editor>
-circle::theme text_control<Editor>::resolved_theme() const
-{
-    if (const auto* owner = this->scene())
-    {
-        return *owner->theme;
-    }
-    return light_theme();
 }
 
 template <typename Editor>
@@ -106,10 +101,9 @@ void text_control<Editor>::publish_implicit_size(unit content_width,
     {
         if (!placeholder_text->empty())
         {
-            width =
-                std::max(width, measure_text_width(*placeholder_text,
-                                                   *this->font.pixel_size) +
-                                    *this->left_padding + *this->right_padding);
+            width = std::max(width,
+                             measure_text_width(*placeholder_text, this->font) +
+                                 *this->left_padding + *this->right_padding);
         }
     }
     else
@@ -118,14 +112,14 @@ void text_control<Editor>::publish_implicit_size(unit content_width,
                                                : content_width;
     }
     Editor::publish_implicit_size(
-        width, std::max(resolved_theme().control_height, content_height));
+        width, std::max(this->resolved_theme().control_height, content_height));
 }
 
 template <typename Editor>
 void text_control<Editor>::apply_theme()
 {
-    const auto palette = resolved_theme();
-    const bool active = effectively_enabled();
+    const auto palette = this->resolved_theme();
+    const bool active = *this->enabled;
     const unit vertical = vertical_padding_ ? palette.item_spacing : 0;
     themed_color_.apply(active ? palette.foreground
                                : palette.foreground_disabled);
@@ -134,6 +128,8 @@ void text_control<Editor>::apply_theme()
     themed_placeholder_text_color_.apply(active ? palette.foreground_muted
                                                 : palette.foreground_disabled);
     themed_pixel_size_.apply(palette.control_font_size);
+    themed_font_family_.apply(palette.control_font_family);
+    themed_font_weight_.apply(palette.control_font_weight);
     themed_left_padding_.apply(palette.horizontal_padding);
     themed_right_padding_.apply(palette.horizontal_padding);
     themed_top_padding_.apply(vertical);
@@ -148,25 +144,15 @@ void text_control<Editor>::on_theme_changed()
 }
 
 template <typename Editor>
-void text_control<Editor>::on_effective_enabled_changed()
-{
-    if (!effectively_enabled())
-    {
-        cancel_pointer_state();
-    }
-    apply_theme();
-}
-
-template <typename Editor>
 bool text_control<Editor>::is_hover_target() const
 {
-    return hover_enabled && effectively_enabled();
+    return hover_enabled && *this->enabled;
 }
 
 template <typename Editor>
 void text_control<Editor>::on_hover(bool inside)
 {
-    hovered.set(inside && hover_enabled && effectively_enabled());
+    hovered.set(inside && hover_enabled && *this->enabled);
 }
 
 template <typename Editor>
@@ -184,7 +170,7 @@ void text_control<Editor>::on_event(event& ev)
 {
     if (ev.type == event_type::pointer)
     {
-        if (!effectively_enabled())
+        if (!*this->enabled)
         {
             cancel_pointer_state();
             return;
@@ -260,7 +246,7 @@ template <typename Editor>
 void text_control<Editor>::open_context_menu(point scene_position,
                                              bool select_word)
 {
-    if (this->active_focus_on_press)
+    if (takes_focus_on_press())
     {
         this->force_active_focus(circle::focus_reason::mouse);
     }
@@ -351,8 +337,8 @@ void text_control<Editor>::create_context_menu()
 template <typename Editor>
 void text_control<Editor>::draw(gfx::context ctx)
 {
-    const auto palette = resolved_theme();
-    const bool active = effectively_enabled();
+    const auto palette = this->resolved_theme();
+    const bool active = *this->enabled;
     const bool editing = this->active_focus && active;
     const auto area = background_rectangle();
     fill_rounded_rect(ctx, area.x, area.y, area.width, area.height,
@@ -364,34 +350,28 @@ void text_control<Editor>::draw(gfx::context ctx)
 
     // Like the QML Basic style, the placeholder fills the padded area with
     // the control's horizontal alignment and stays visible while focused,
-    // except when centered. Text wider than the area keeps its start, as
-    // Qt's right elision does, and is clipped (Circle has no elision).
+    // except when centered. Text wider than the area is elided.
     if (this->text->empty() && this->preedit_text->empty() &&
         !placeholder_text->empty() &&
-        !(this->active_focus &&
-          *this->horizontal_alignment == Editor::align_hcenter))
+        !(this->active_focus && *this->horizontal_alignment == align_hcenter))
     {
         const auto first = this->position_to_rectangle(0);
         const float left = area.x + *this->left_padding;
         const float available =
             area.width - *this->left_padding - *this->right_padding;
-        const float spare =
-            available -
-            measure_text_width(*placeholder_text, *this->font.pixel_size);
-        // Like QQuickPlaceholderText, an implicit alignment follows the
-        // placeholder's own direction, not the empty text's.
+        // Like QQuickPlaceholderText, the direction is the placeholder's own,
+        // not the empty text's.
         const auto alignment =
             this->alignment_for(detail::is_right_to_left(*placeholder_text));
-        const float offset = spare <= 0                           ? 0
-                             : alignment == Editor::align_right   ? spare
-                             : alignment == Editor::align_hcenter ? spare / 2
-                                                                  : 0;
+        const float position = alignment == align_right     ? 1.0f
+                               : alignment == align_hcenter ? 0.5f
+                                                            : 0.0f;
         ctx.canvas->save();
         ctx.canvas->clipRect(
             SkRect::MakeXYWH(left, area.y, available, area.height));
-        draw_left_text(ctx, *placeholder_text, *placeholder_text_color,
-                       *this->font.pixel_size, left + offset, first.y,
-                       first.height);
+        draw_elided_text(ctx, *placeholder_text, *placeholder_text_color,
+                         this->font, left, first.y, available, first.height,
+                         position);
         ctx.canvas->restore();
     }
     // Like QML TextField and TextArea, the text and cursor are clipped to

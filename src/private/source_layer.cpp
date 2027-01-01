@@ -74,7 +74,7 @@ gfx::texture source_layer::get(item& source, gfx::context ctx, rect area,
                                size resolution, bool live, bool recursive,
                                bool preserve_frozen_texture)
 {
-    if (gfx::texture_access::device(texture_) != ctx.device)
+    if (gfx::texture_access::device(texture_) != gfx::device_of(ctx))
     {
         clear();
     }
@@ -159,13 +159,11 @@ gfx::texture source_layer::get(item& source, gfx::context ctx, rect area,
                   surface->height() / area.height);
     canvas->translate(-area.x, -area.y);
     ctx.canvas = canvas;
-    ctx.surface = surface.get();
-    ctx.texture = nullptr;
     ctx.opacity = 1.0f;
     const auto before = source.content_revision();
     source.render_source(ctx);
     texture_ = gfx::texture_access::make(surface->makeImageSnapshot(), area,
-                                         ctx.device);
+                                         gfx::device_of(ctx));
     resolution_ = resolution;
     pixel_ratio_ = dpr;
     // Lazy image loading can invalidate during capture; refresh next time.

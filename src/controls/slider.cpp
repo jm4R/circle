@@ -38,12 +38,12 @@ slider::slider()
         redraw();
     };
     key_pressed.connect_own([this](key_event& ev) {
-        if (!active_focus || !effectively_enabled())
+        if (!active_focus || !*enabled)
         {
             return;
         }
         // Like QQuickSlider, only the arrows along the orientation step.
-        const bool vertical = *orientation == slider::vertical;
+        const bool vertical = *orientation == circle::orientation::vertical;
         const auto increase_key = vertical ? key_code::up : key_code::right;
         const auto decrease_key = vertical ? key_code::down : key_code::left;
         if (ev.key != increase_key && ev.key != decrease_key)
@@ -113,7 +113,8 @@ void slider::set_position_from_value(unit candidate)
     position.set(ratio);
     if (self && *position == ratio)
     {
-        visual_position.set(orientation == vertical ? 1 - ratio : ratio);
+        visual_position.set(
+            orientation == circle::orientation::vertical ? 1 - ratio : ratio);
     }
 }
 
@@ -121,14 +122,16 @@ void slider::set_from_local(float x, float y, bool released)
 {
     const auto palette = resolved_theme();
     const float thumb = palette.slider_thumb_size;
-    const float length = orientation == horizontal ? *width : *height;
+    const float length =
+        orientation == circle::orientation::horizontal ? *width : *height;
     const float available = std::max(0.0f, length - thumb);
     float ratio{};
     if (available > 0)
     {
-        const float local = orientation == horizontal ? x : y;
+        const float local =
+            orientation == circle::orientation::horizontal ? x : y;
         ratio = std::clamp((local - thumb * 0.5f) / available, 0.0f, 1.0f);
-        if (orientation == vertical)
+        if (orientation == circle::orientation::vertical)
         {
             ratio = 1.0f - ratio;
         }
@@ -170,7 +173,7 @@ void slider::adjust(int steps)
 void slider::on_event(event& ev)
 {
     control::on_event(ev);
-    if (ev.type == event_type::wheel && wheel_enabled && effectively_enabled())
+    if (ev.type == event_type::wheel && wheel_enabled && *enabled)
     {
         // Like QQuickSlider, use the dominant axis of a diagonal gesture.
         const auto [x, y] = ev.wheel.angle_delta;
@@ -185,7 +188,7 @@ void slider::on_event(event& ev)
         ev.wheel.accepted = true;
         return;
     }
-    if (ev.type != event_type::pointer || !effectively_enabled())
+    if (ev.type != event_type::pointer || !*enabled)
     {
         return;
     }
@@ -228,8 +231,9 @@ void slider::on_event(event& ev)
         if (!drag->dragging)
         {
             constexpr unit drag_threshold = 10;
-            const unit delta = *orientation == horizontal ? x - drag->press.x
-                                                          : y - drag->press.y;
+            const unit delta = *orientation == circle::orientation::horizontal
+                                   ? x - drag->press.x
+                                   : y - drag->press.y;
             if (std::abs(delta) <= drag_threshold)
             {
                 return;
@@ -258,7 +262,7 @@ void slider::cancel_pointer_state()
 void slider::update_implicit_size()
 {
     const auto palette = resolved_theme();
-    if (orientation == horizontal)
+    if (orientation == circle::orientation::horizontal)
     {
         implicit_width = 160;
         implicit_height = palette.slider_thumb_size;
@@ -276,10 +280,10 @@ void slider::draw(gfx::context ctx)
     const float thumb = palette.slider_thumb_size;
     const float track = palette.slider_track_thickness;
     const float ratio = *position;
-    const bool active = effectively_enabled();
+    const bool active = *enabled;
     const color accent = active ? palette.accent : palette.foreground_disabled;
 
-    if (orientation == horizontal)
+    if (orientation == circle::orientation::horizontal)
     {
         const float cy = *height * 0.5f;
         const float start = thumb * 0.5f;
@@ -341,6 +345,7 @@ void slider::describe_accessibility(accessible_description& description) const
     control::describe_accessibility(description);
     description.role = accessible_role::slider;
     description.value = detail::accessible_number(*value);
+    description.range = {std::min(*from, *to), std::max(*from, *to), *value};
     description.actions |=
         accessible_action::increase | accessible_action::decrease;
     if (pressed)

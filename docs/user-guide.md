@@ -278,7 +278,7 @@ to the object without copying the handle or allowing callers to replace it.
 | --- | --- |
 | `item::parent()`, `pointer_handler::parent()` | `const item_ptr&` |
 | `scene::content_item()`, `scene::overlay()` | `const ptr<scene_content_item>&` |
-| `group_box::content_item()`, `tool_bar::content_item()` | `const item_ptr&` |
+| `pane::content_item()` | `const item_ptr&` |
 
 Keep a reference only while the object exposing it is alive. Copy an
 `item_ptr` to keep tracking the original object independently. A dialog's
@@ -346,8 +346,36 @@ the final result without rendering.
 
 Scale, rotation and opacity are presentation-only: they do not resize layout
 cells. Opacity zero does not disable input; invisible items do not receive it.
+
+`visible` and `enabled` include the ancestors: hiding or disabling a group makes
+the property false in its whole subtree, with notifications, so a binding in a
+child reacts to it, for example to pause work on a hidden page:
+
+```cpp
+clock->running = BIND_EQ(page->visible);
+```
+
+A value you assign to a child meanwhile, directly or through a binding, takes
+effect when the group is shown or enabled again. A popup does not follow its
+parent, and the content of a closed popup is not visible. An item whose `visible`
+or `enabled` you intercept yourself keeps its own value, which is reported
+through the diagnostics handler.
+
+Positioners, layouts and `children_width`/`children_height` skip only the
+children hidden themselves, so a container inside a hidden group keeps its size. Opacity, a
+clipped or scrolled-away position and a hidden window do not change `visible`.
+Hiding an item takes the active focus from it and its children; showing it again
+returns the focus unless another item took it.
+
+`cursor_shape` selects the mouse cursor over an item. In a type derived from `item`
+write the namespace, because the property hides the type:
+
+```cpp
+link->cursor_shape = circle::cursor_shape::pointing_hand_cursor;
+```
+
 `map_to_scene()` and `map_to_local()` account for ancestor transforms and
-scroll offsets. `map_to_window()` is an alias for scene mapping.
+scroll offsets.
 
 ### Anchors
 
@@ -368,7 +396,20 @@ next->anchors.set_left(panel, circle::anchors::right);
 next->anchors.left_margin = 8;
 ```
 
-Available points are left/horizontal_center/right and top/vertical_center/bottom.
+Available points are left/horizontal_center/right and
+top/vertical_center/bottom/baseline. `horizontal_center_offset` and
+`vertical_center_offset` shift a centered item.
+
+`item::baseline_offset` is the distance from the top of an item to the baseline of
+the first line of its text. Text, editors and controls with a label maintain it;
+assign it on your own items. A baseline anchor lines up texts of different sizes and
+cannot be combined with another vertical anchor:
+
+```cpp
+unit->anchors.set_left(number, circle::anchors::right);
+unit->anchors.set_baseline(number, circle::anchors::baseline);
+```
+
 Center lines sit at a whole-pixel offset: half of the width or height is
 rounded, so a centered item lands on whole pixels even in an odd-sized parent.
 Set `anchors.align_when_centered = false` on an item to keep its exact half
@@ -423,6 +464,10 @@ the current implicit size.
 
 `item::layout()` lazily provides minimum/preferred/maximum sizes, fill flags,
 alignment, common/per-side margins, stretch factors, row/column and spans.
+In `row_layout` and in the rows of `grid_layout`, `align_baseline` puts the text of
+such items on one line and makes the row high enough for them. An item spanning
+several rows is centered instead. As in Qt, `fill_height` leaves such an item at its
+minimum height.
 Linear layouts and GridLayout tracks shrink from preferred sizes toward minima
 independently of stretch factors. Growth transitions from preferred-size proportions toward positive
 stretch ratios, respecting maxima. Zero factors use the default proportions
@@ -552,6 +597,53 @@ can be reused without allocating a duplicate. Always give BODY the current type.
 Qualify types when a property hides their name, for example
 `CHILD(circle::text, caption)` inside a text-derived component.
 
+Some controls keep their children somewhere else than in themselves, like the
+default property of the QML type. `CHILD`, `add<T>()` and `add(child)` follow that:
+
+| Parent | A child goes to |
+| --- | --- |
+| `scroll_area` | the scrolled content; `parent` is the viewport |
+| `pane`, `frame`, `group_box`, `tool_bar`, `popup`, `dialog`, `drawer` | `content_item` |
+| `tab_bar`, `dialog_button_box` and other `container`s | the content items, as with `add_item()` |
+| `menu` | a row for any item, a submenu for a `menu` |
+| `menu_bar` | a bar item for a `menu` |
+
+```cpp
+CHILD(menu, context)
+{
+    CHILD(menu_item, cut) { obj.text = "Cut"; }
+    CHILD(menu, sort)
+    {
+        obj.title = "Sort by";
+        CHILD(menu_item, name) { obj.text = "Name"; }
+    }
+    CHILD(menu_separator, line) {}
+    CHILDREN(root->recent_files, menu_item)
+    {
+        obj.text = BIND_EQ(model);
+    };
+}
+```
+
+The type of the pointer makes no difference: `add()`, `insert()` and `insert_after()`
+on an `item_ptr` to a `pane` also reach its content. A component of your own does the
+same by overriding `child_host()`, which returns the item for the children. Create
+that item with `add_internal<T>()`, which always adds to the component itself:
+
+```cpp
+struct card : circle::item
+{
+    card() { body = add_internal<circle::column>(); }
+    circle::item& child_host() override { return *body; }
+
+    circle::tracking_ptr<circle::column> body;
+};
+```
+
+`CHILDREN` puts its items at its own place among the declared ones, and keeps them
+there when the model changes. In a `menu_bar` repeat `menu_bar_item`s. To place an item over a `scroll_area` instead of inside it, make
+it a sibling.
+
 Non-item CHILD objects are constructed with their enclosing item when supported,
 otherwise by their default constructor. They have no anchors or children.
 A DECLARE object without a default constructor remains null until CHILD creates
@@ -590,32 +682,34 @@ partial compatibility.
 
 | Area | Public types |
 | --- | --- |
-| Visual tree and control base | `object`, `item`, `control` |
-| Drawing | `rectangle`, `shape`, `shape_path`, `path_line`, `path_angle_arc` |
+| Visual tree and control base | `object`, `item`, `focus_scope`, `control` |
+| Drawing | `rectangle`, `canvas`, `context_2d`, `shape`, `shape_path`, `path_line`, `path_angle_arc` |
 | Display text | `text` (alias of `text_item`), `label`, `font` |
 | Editors | `text_input`, `text_edit`, `text_field`, `text_area`, `password_field` |
+| Input validation | `validator`, `int_validator`, `double_validator`, `regular_expression_validator` |
 | Images | `image`, `border_image` |
 | Input | `mouse_area`, `pointer_handler`, `tap_handler`, `drag_handler`, `shortcut` |
 | Data transfer | attached `drag`, `drop_area`, `drag_event` |
 | Positioning | `row`, `column`, `grid`, `flow`, `anchors` |
 | Layouts | `row_layout`, `column_layout`, `grid_layout`, `stack_layout`, `layout_attached` |
-| Models and views | `list_model<T>`, `vector_model<T>`, `repeater<T>`, `list_view<T>` |
+| Models and views | `list_model<T>`, `vector_model<T>`, `repeater<T>`, `list_view<T>`, `grid_view<T>`, `table_model<T>`, `vector_table_model<T>`, `list_table_model<Row, T>`, `table_view<T>`, `horizontal_header_view`, `vertical_header_view`, `tree_model<T>`, `vector_tree_model<T>`, `tree_view<T>`, `tree_view_delegate` |
 | Dynamic content | `component`, `loader`, `stack_view` |
 | Scrolling | `flickable`, `scroll_area`, `scroll_bar`, `scroll_indicator` |
 | Buttons | `abstract_button`, `button`, `tool_button`, `check_box`, `radio_button`, `switch_control`, `button_group` |
-| Value controls | `slider`, `progress_bar`, `spin_box`, `double_spin_box`, `combo_box` |
-| Containers | `container`, `group_box`, `tab_bar`, `tab_button`, `tool_bar`, `tool_separator`, `menu_bar`, `menu_bar_item`, `separator` |
-| Overlays | `popup`, `drawer`, `menu`, `menu_item`, `tool_tip`, `dialog`, `dialog_button_box` |
+| Value controls | `slider`, `dial`, `progress_bar`, `busy_indicator`, `spin_box`, `double_spin_box`, `combo_box` |
+| Containers | `container`, `pane`, `frame`, `group_box`, `tab_bar`, `tab_button`, `tool_bar`, `tool_separator`, `menu_bar`, `menu_bar_item`, `separator` |
+| Overlays | `popup`, `drawer`, `menu`, `menu_item`, `menu_separator`, `tool_tip`, `dialog`, `dialog_button_box` |
 | Effects | `multi_effect`, `shader_effect`, `shader_effect_source`, `rectangular_shadow`, `glow`, `rectangular_glow`, `inner_shadow`, `drop_shadow`, `opacity_mask`, `radial_gradient`, `conical_gradient` |
-| Animation | `animation`, `number_animation`, `sequential_animation`, `parallel_animation`, `property_action<T>`, `behavior`, `transition` |
-| Host and timing | `runtime`, `application`, `scene`, `window`, `screen`, `timer`, `embedded_view` |
+| Animation | `animation`, `number_animation`, `sequential_animation`, `parallel_animation`, `property_animation<T>`, `color_animation`, `pause_animation`, `property_action<T>`, `behavior<T>`, `transition` |
+| Accessibility | attached `accessible`, `accessible_node`, `accessibility_adapter` |
+| Host and timing | `runtime`, `application`, `scene`, `window`, `screen`, `timer`, `embedded_view`, `file_dialog`, `folder_dialog` |
 
 ### Drawing, colors and images
 
 `color` has 8-bit RGBA channels: `color{80, 120, 200, 128}`.
 A hexadecimal integer is RGB with full alpha; `argb(0xAARRGGBB)` supplies alpha.
-`gradient` contains ordered `gradient_stop` values and horizontal/vertical
-orientation. `font` has reactive family, point/pixel size, weight, bold, italic,
+`gradient` contains ordered `gradient_stop` values and an `orientation`, vertical by
+default; without stops it paints nothing. `font` has reactive family, point/pixel size, weight (`font_weight::light`…), bold, italic,
 underline, strikeout and capitalization members. `easing` supplies numeric
 easing functions. The Quad/Cubic/Quart/Quint/Expo/Circ/Back/Elastic/Bounce
 In/Out/InOut/OutIn families match Qt's default QEasingCurve parameters for
@@ -642,15 +736,43 @@ placement. As in QML, `preserve_aspect_fit` derives the other implicit dimension
 from the source's aspect ratio when exactly one dimension is explicit. Tiling,
 crop and pad stay within the item rectangle. The smooth property defaults to
 true and selects linear sampling; false selects nearest-neighbor sampling.
-BorderImage is nine-slice with independent stretch/repeat/round axes.
-Loading is synchronous, not background I/O. A failed source clears the image and
-natural size and reports a resource diagnostic once per load attempt.
+BorderImage is nine-slice with independent stretch/repeat/round axes. It always
+loads synchronously. A failed source clears the image and natural size and reports
+a resource diagnostic once per load attempt.
+
+#### Drawing with your own code
+
+`canvas` calls your function with a `context_2d` that has the commands of QML
+Context2D: paths, curves, transforms, clipping, gradients, dashes and text.
+
+```cpp
+auto chart = view.content_item()->add<circle::canvas>();
+chart->width = 200;
+chart->height = 100;
+chart->paint += [&values](circle::context_2d& ctx) {
+    ctx.begin_path();
+    for (std::size_t i = 0; i < values.size(); ++i)
+    {
+        ctx.line_to(i * 10.f, 100 - values[i]);
+    }
+    ctx.stroke_style = circle::color{0x28, 0x78, 0xd0};
+    ctx.line_width = 2;
+    ctx.stroke();
+};
+values_changed += [chart]() mutable { chart->request_paint(); };
+```
+
+`paint` runs before the first frame, after a change of size and after
+`request_paint()`. Every paint starts from an empty canvas, while QML keeps the old
+picture. The commands are recorded, so the drawing stays sharp at any scale and costs
+no repainting while other things on the screen change. Styles are members, so
+`ctx.fill_style = circle::red` replaces a setter, and `save()`/`restore()` keep them.
+Images, shadows, patterns and composite modes are missing.
 
 ### Text and editing
 
-`text::text` is the content property; `value` refers to that same property.
 Display text supports alignment, wrapping, font fitting/minimum sizes, style
-colors and capitalization; elide is not implemented yet. Fit keeps an already-fitting requested font size.
+colors, capitalization and elision. Fit keeps an already-fitting requested font size.
 Each line of `text`, `text_input`, `text_edit` and of control labels (buttons,
 check boxes...) is the font's ascent plus descent rounded up to whole pixels,
 without leading, so `implicit_height` is a whole number of pixels per line (an
@@ -662,8 +784,38 @@ in a `text` advances to the next multiple of 80 pixels (Qt's default tab stop).
 line) hides the lines after it and limits `line_count` and `implicit_height`;
 `implicit_width` is then the widest of the first `maximum_line_count` unwrapped
 lines. Qt computes that width from the wrapped layout when wrapping truncates
-the text, so for wrapped, truncated text the two can differ. There is no
-`truncated` property and no elide yet.
+the text, so for wrapped, truncated text the two can differ.
+
+`elide` replaces text that does not fit by an ellipsis:
+
+| `elide` | Result |
+|---|---|
+| `elide_none` (default) | text runs past its width |
+| `elide_right` | `The quick …` |
+| `elide_middle` | `The … dog` |
+| `elide_left` | `…e lazy dog` |
+
+```cpp
+label->width = 120;
+label->elide = text::elide_right;
+```
+
+It needs a width smaller than `implicit_width`; a `text` that keeps its implicit
+width never elides. "Right" is the end and "left" the start of the text, also
+for right-to-left text. The read-only `truncated` tells whether anything was
+elided or left out, for example to show a tool tip.
+
+As in Qt, the middle and left modes only apply to text of one line. With
+`elide_right`, wrapped text or text with line breaks shows the lines that fit
+the `height` and `maximum_line_count`, at least one, and ends the last of them
+with an ellipsis. Without either limit, text with line breaks is not elided and
+its long lines run past the width. Elision changes neither `implicit_width` nor
+`implicit_height`, except that `maximum_line_count` still limits the height.
+
+Labels of buttons, check boxes, radio buttons, switches, tabs and menu items,
+GroupBox and Dialog titles, ComboBox rows and TextField/TextArea placeholders
+end with an ellipsis when they are too long for one line. The current text of a
+ComboBox is clipped instead, as in Qt's Basic style.
 
 On native platforms Text, TextInput and TextEdit shape text with HarfBuzz:
 kerning, ligatures and complex scripts such as Arabic or Devanagari render
@@ -672,10 +824,29 @@ CJK, Hebrew…), right-to-left runs are reordered, and wrapping uses Unicode lin
 break opportunities (including between CJK ideographs). WebAssembly builds use
 the simpler glyph-advance layout without fallback or bidi reordering.
 
-Right-to-left text (by its first strong character) aligns right while
-`horizontal_alignment` has not been assigned; `effective_horizontal_alignment`
-reports the result and `reset_horizontal_alignment()` restores the automatic
-choice. As in Qt Quick, every TextEdit paragraph follows that one alignment,
+`align_by_text_direction` (on Text, TextInput, TextEdit and the controls built
+on them) decides whether `align_left` follows the reading direction of the
+content, which is that of its first strong character. It is `true` by default:
+
+| `horizontal_alignment` | Left-to-right text | Right-to-left text |
+|---|---|---|
+| `align_left` (default) | left | right |
+| `align_hcenter` | center | center |
+| `align_right` | right | right |
+
+`horizontal_alignment` and `vertical_alignment` are the same types for Text, Image, the
+editors and layout hints, where values of both combine: `align_right | align_bottom`.
+
+`effective_horizontal_alignment` reports the side actually used. Set the flag
+to `false` to use `horizontal_alignment` exactly as given:
+
+```cpp
+label->align_by_text_direction = false;
+label->text = "שלום"; // stays at the left edge
+```
+
+The flag only moves the text; Hebrew and Arabic are read from right to left
+either way. As in Qt Quick, every TextEdit paragraph follows that one alignment,
 while each paragraph keeps its own reading order. Control labels follow the
 same rule as the unaligned Text items of the Qt Quick styles: a right-to-left
 CheckBox, RadioButton or Switch label, GroupBox title or ComboBox text ends at
@@ -759,18 +930,70 @@ the caret nor are accepted, so a read-only TextArea leaves them to its parent.
 TextField and TextArea add themed backgrounds and placeholders; their colors,
 font size and padding (and a Label's color and font size) follow the scene
 theme until explicitly assigned, and an assigned value stays even when a later
-theme passes through it. Without an explicit `horizontal_alignment`, the
-placeholder aligns by its own direction, so a Hebrew or Arabic placeholder
-starts at the right even though the empty text aligns left.
+theme passes through it. Assigning exactly the value the current theme already
+gives is not a change, so such a property keeps following the theme.
+With `align_by_text_direction`, the placeholder aligns by its own direction, so
+a Hebrew or Arabic placeholder starts at the right even though the empty text
+aligns left.
 PasswordField adds a reveal button. Editors offer a built-in right-click/touch-hold
-context menu. Add a TextArea through `scroll_area::add_content()` for viewport
+context menu. Panes, which include `scroll_area` and `tool_bar`, are focus scopes, so
+`focus = true` on an editor inside of one waits until the pane has focus; use
+`force_active_focus()` to start typing there. Add a TextArea to a `scroll_area` for viewport
 width, cursor following, viewport-fixed background and page navigation; merely
 placing it under Flickable does not establish that attachment.
+
+#### Markdown (experimental)
+
+`circle::experimental::markdown_view` shows a Markdown document. Its interface may
+change in any version, and `circle/all.hpp` does not include it.
+
+```cpp
+#include <circle/experimental/markdown_view.hpp>
+
+auto area = window.content_item()->add<circle::scroll_area>();
+auto page = area->add<circle::experimental::markdown_view>();
+page->width = 600; // the text wraps here
+page->text = "# Title\n\nText with **bold** and [a link](#title).";
+area->content_height = BIND_EQ(page->implicit_height);
+page->link_activated += [=](const std::string& link) mutable {
+    if (link.starts_with("#"))
+    {
+        area->content_y = page->anchor_position(link.substr(1)).value_or(0);
+    }
+};
+```
+
+It understands CommonMark with the tables, strikethrough, task lists and bare `https://`
+addresses of GitHub. The view opens no links itself. `hovered_link` and `link_hovered`
+report the link under the pointer, and `headings()` lists the headings for a table of
+contents.
+
+`font`, `color` and `link_color` follow the theme until you set them. Code uses
+`code_font_family`, by default a font of the system with letters of equal width. Browsers
+offer none, so add one to the application there and name it, or code appears in the
+default font.
+
+Text is selected with the mouse as in TextEdit: drag, double-click a word, triple-click a
+line, or click with Shift. Ctrl+C and Ctrl+A work while the view has focus, and a
+right-click opens a menu. A finger scrolls instead and selects a word when held. The view
+therefore keeps mouse presses from the items below it; set `select_by_mouse = false` to
+let them through. `selected_text`, `select()`, `select_all()`, `copy()` and
+`persistent_selection` have the meaning they have in `text_edit`. Copied text has no
+formatting: blocks and table rows are on lines of their own, with tabs between cells, and
+code keeps its tabs.
+
+What is missing: images appear as their description, HTML tags are left out, links cannot
+be reached with the keyboard, dragging a selection past the edge does not scroll, and long
+lines of code wrap instead of scrolling. In a right-to-left paragraph with several styles or links, the
+order of left-to-right parts next to each other can be wrong.
 
 ### Models and dynamic content
 
 `list_model<T>` exposes typed rows and insert/remove/change/reset notifications;
-`vector_model<T>` supplies vector-backed storage. Repeater's `count` stays
+`vector_model<T>` supplies vector-backed storage. Change a row with `set(index, value)`
+or, in place, with `update(index, [](T& row) { … })`; both tell the views.
+`move(from, to, count)` moves rows: the views keep the delegates of these rows, and
+`current_index` of a `list_view` follows its row. Repeater's `count` stays
 zero until a delegate is configured, then follows the model's row count.
 `item_at(index)` returns an `item_ptr` that becomes null when its delegate
 is destroyed. An invalid index or a row without a delegate returns an empty
@@ -819,12 +1042,59 @@ delegate's lifetime.
 
 #### ListView
 
-ListView recycles fixed-cell delegates in either orientation. It is not a
-variable-height or sectioned view.
+ListView recycles its delegates in either orientation.
 
-ListView keeps a `current_index` (0 once a model has rows; insertions and
-removals keep the same row current) and publishes `current_item` while that row
-is instantiated. A model reset or a new model scrolls back to the beginning and
+A vertical view gives each delegate its own width and each row takes the height of its
+delegate, also when that changes later; a horizontal view swaps the axes. So a
+delegate needs a height, explicit or implicit, such as that of a wrapped text or a
+column. Without one, every row is 0 high and the view creates them all. Rows that
+were never shown count in `content_height` with the average of the others, so it
+changes a little while you scroll. Rows changing before the first visible one leave
+the visible rows where they are. `spacing` separates the rows.
+
+`set_header<T>()` and `set_footer<T>()` add an item before the first and after the last
+row that scrolls with them, for example a title or a "load more" button:
+
+```cpp
+auto title = view->set_header<circle::label>();
+title->text = "Tracks";
+```
+
+`position_view_at_beginning()` and `position_view_at_end()` show them, while
+`position_view_at_index()` counts rows only.
+
+`set_section<T>()` puts a label above the first row of each group of rows with an equal
+text. Sort the model by that text. `current_section` names the group at the start of the
+view, and `current_label_at_start` keeps its label there until the next one pushes it out:
+
+```cpp
+view->set_section<circle::label>(
+    &track::album, [](circle::label& label, circle::property<std::string>& album) {
+        label.text = BIND_EQ(album);
+    });
+view->current_label_at_start = true;
+```
+
+A label that stays at the start needs a background of its own, because rows pass under it.
+
+Set `cell_size` above 0 to give every row that size without measuring it. That makes
+`content_height` exact from the start:
+
+```cpp
+view->cell_size = 40;
+```
+
+Like Flickable, ListView does not clip: rows at the edges can reach outside it.
+Set `clip = true` when something next to the view would be covered.
+
+ListView keeps a `current_index` and publishes `current_item` while that row is
+instantiated. As in QML, assigning a model selects its first row, and insertions
+and removals keep the same row current. Assign -1 after `set_model()` for no
+current row: it stays that way until you assign another index or model, or the
+user presses an arrow key. An index without a row is kept too, with an empty
+`current_item`. `model->reset()` does not change the index, even when the model
+was empty before. An index assigned before the first `set_model()` is kept.
+A model reset or a new model scrolls back to the beginning and
 then brings the current row into view. Up/Down (Left/Right when horizontal) move the current row while
 the view has active focus; `key_navigation_wraps` wraps at the ends. Changing the
 current row scrolls it into view. `set_highlight<T>()` creates a view-owned
@@ -840,6 +1110,137 @@ auto highlight = view->set_highlight<circle::rectangle>();
 highlight->color = 0xdde8ff;
 view->current_index = 3;
 ```
+
+#### GridView
+
+`grid_view<T>` shows rows of a model in cells of `cell_width` by `cell_height`, as many
+beside each other as fit. It shares models, delegates, the current row, highlight,
+transitions, header and footer with ListView. Delegates keep their own size, so set it:
+
+```cpp
+auto covers = view.content_item()->add<circle::grid_view<album>>();
+covers->cell_width = covers->cell_height = 120;
+covers->set_delegate<circle::image>(
+    [](circle::image& cover, circle::property<int>&, circle::property<album>& data) {
+        cover.width = cover.height = 110;
+        cover.source = BIND((data, value), value.cover);
+    });
+covers->set_model(albums);
+```
+
+`flow_top_to_bottom` fills columns and scrolls sideways. The arrow keys move by a cell
+or by a line.
+
+#### TableView
+
+`table_view<T>` shows a `table_model<T>` and scrolls in both directions. Only the cells
+in view have delegates. `vector_table_model<T>` stores its cells, and
+`list_table_model<Row, T>` shows an existing list model with a function or member for
+each column:
+
+```cpp
+circle::trackable<circle::list_table_model<person, std::string>> cells{
+    people, std::vector<std::function<std::string(const person&)>>{
+                &person::name,
+                [](const person& value) { return std::to_string(value.age); }}};
+
+auto table = view.content_item()->add<circle::table_view<std::string>>();
+table->clip = true;
+table->set_delegate<circle::label>(
+    [table](circle::label& cell, circle::property<int>& row, circle::property<int>&,
+            circle::property<std::string>& data) {
+        cell.text = BIND_EQ(data);
+        cell.font.bold = BIND((row, r), (table->current_row, current), r == current);
+    });
+table->set_model(cells);
+
+auto titles = view.content_item()->add<circle::horizontal_header_view>();
+titles->labels = std::vector<std::string>{"Name", "Age"};
+titles->sync_view = table;
+titles->cell_clicked += [](circle::table_cell cell) { sort_by(cell.column); };
+```
+
+The table sets the size of its delegates. A column is as wide as the widest implicit width
+among the cells shown first, a row as high as the highest implicit height. The sizes then
+stay until `force_layout()`. `set_column_width()` or a function given to
+`set_column_width_provider()` sets them instead; 0 hides a column. Rows have the same
+functions. `resizable_columns` lets the user drag the borders, which is on in a
+`horizontal_header_view`. `vertical_header_view` numbers or names the rows.
+
+Arrow keys, Home, End, Page Up, Page Down and clicks move `current_row` and
+`current_column`. Shift with these keys selects cells, and moving without it clears the selection. Set
+`selection_behavior` to `select_rows` or `select_columns` to select whole ones, and
+`select_by_mouse` to select with clicks, Shift or Ctrl and clicks, and drags of the mouse.
+`select()`, `select_all()`, `selected_cells()`, `selected_rows()`, `is_selected()` and
+`selection_changed` are for your code. A delegate shows its state with an attached object:
+
+```cpp
+auto& state = cell.attached<circle::table_cell_state>();
+cell.color = BIND((state.selected, selected), selected ? circle::red : circle::black);
+```
+
+The selection stays with its cells when rows or columns are inserted, removed or moved.
+In a TreeView, collapsing a row takes the rows below it out of the selection.
+
+`set_editor<T>()` makes cells editable. One function fills the editor from the value of the
+cell, the other stores the result in your model:
+
+```cpp
+table->set_editor<circle::text_field>(
+    [](circle::text_field& editor, const std::string& value) {
+        editor.text = value;
+        editor.select_all();
+    },
+    [names](circle::table_cell cell, circle::text_field& editor) {
+        names->set(cell.row, cell.column, *editor.text);
+    });
+```
+
+A double click, Return or F2 opens it; `edit_triggers` selects these and two others, and
+`edit()` opens it from code. Return and leaving the editor commit, Tab commits and goes on
+with the next cell, and Escape cancels. `set_editable()` limits which cells can be edited.
+Any item can be an editor, for example a `combo_box`.
+
+`sync_view` makes any table follow the sizes and position of another
+one, in the directions given by `sync_direction`.
+
+#### TreeView
+
+`tree_view<T>` is a table whose first column expands and collapses. `vector_tree_model<T>`
+stores a tree; `append()` returns the node to add children to:
+
+```cpp
+circle::trackable<circle::vector_tree_model<std::string>> files{2};
+const auto source = files->append(circle::root_node, {"src", ""});
+files->append(source, {"main.cpp", "4 kB"});
+
+auto tree = view.content_item()->add<circle::tree_view<std::string>>();
+tree->clip = true;
+tree->set_model(files);
+tree->expand_recursively();
+```
+
+Rows are the nodes that are not below a collapsed one; `node_at()` and `row_of()` convert
+between them. `expand()`, `collapse()`, `toggle_expanded()` and `expand_to(node)` change
+what is shown, and `expanded` and `collapsed` report it. Columns without a width of their
+own grow when a row expands. A collapsed row remembers what was
+expanded below it. The user clicks the arrow, double-clicks the row, or presses Left and
+Right. When the current row disappears below a collapsed one, that one becomes current.
+
+Trees of texts have a delegate. Other types need one, which gets the value together with
+its place in the tree:
+
+```cpp
+tree->set_delegate<circle::label>(
+    [](circle::label& cell, circle::property<int>&, circle::property<int>&,
+       circle::property<circle::tree_item<file>>& data) {
+        cell.text = BIND((data, item),
+                         std::string(item.depth * 4, ' ') + item.value.name);
+    });
+```
+
+Derive from `tree_model<T>` to show a tree you already have. Everything described for
+TableView, such as column widths and header views, works here too.
 
 Loader is optional: a `component` factory returns an owned `ptr<item>`, and
 `loader` retains the created item. `set_component<T>(setup)` owns its factory;
@@ -972,6 +1373,22 @@ to a view's `content_x` stays in sync. Key events propagate from
 the focused item; Shortcut supports window/application contexts, chords,
 alternative sequences, repeat and ambiguity (as in Qt, repeated presses of an
 ambiguous sequence notify one shortcut at a time, newest first).
+Declare it in a component like any other object, or create it with
+`make_ptr<shortcut>(scene)`. It works while its item is hidden or disabled:
+
+```cpp
+CHILD(circle::shortcut, save_shortcut)
+{
+    obj.sequence = "Ctrl+S";
+    obj.activated += [root] { root->save(); };
+}
+```
+
+`key_event::key` names the key without the effect of Shift and `key_event::text` holds the
+character it types with the held modifiers, empty for keys such as arrows. Keys of the
+numeric keypad arrive as digits, operators or, without Num Lock, navigation keys. A
+shortcut such as `"Ctrl++"` or `"Ctrl+?"` also matches the key that types the character
+with Shift.
 
 ### Keyboard focus
 
@@ -997,7 +1414,8 @@ focus; it requests focus in every enclosing scope. Popups are focus scopes:
 opening one whose `focus` is true moves active focus into it, and closing restores
 the item that had active focus before it opened. Hiding or disabling an item or
 an ancestor, or removing it from the scene, drops active focus while keeping
-the `focus` request. `scene::active_focus_item()` returns the receiving item.
+the `focus` request. Showing or enabling it again returns active focus, unless
+another item has taken it. `scene::active_focus_item()` returns the receiving item.
 
 Tab and Shift+Tab (also with Ctrl) move active focus when no item in the focus
 chain accepts the key. Candidates are visible, enabled items with
@@ -1022,7 +1440,8 @@ open popup that has focus, otherwise in the scene content.
 Controls derive `active_focus_on_tab` and click focus from `focus_policy`
 (`no_focus`, `tab_focus`, `click_focus`, `strong_focus`). Buttons, sliders,
 combo boxes and spin boxes default to `strong_focus`; menu items and passive
-controls to `no_focus`. TextField and TextArea are tab stops; TextArea keeps
+controls to `no_focus`. TextField and TextArea default to `tab_focus` and take focus
+from a press because of `active_focus_on_press`. TextArea keeps
 plain Tab for inserting a tab character, so leave it with Shift+Tab. As in Qt
 Quick, Tab with Ctrl or Alt never moves focus, leaving it to shortcuts.
 The Menu key or Shift+F10 opens an editor's context menu at the caret. Escape
@@ -1041,9 +1460,8 @@ an active drag sends leave/enter again, while changing `proposed_action` sends
 a move event with the new proposal.
 Incoming platform drops also work, with data only available at drop time.
 With `drag_type = drag::automatic`, activating the drag asks the scene's host to
-run an operating-system drag (`scene::start_platform_drag()`, or
-`embedded_platform_services::start_drag` for embedded views); hosts that cannot
-— including SDL windows — fall back to an internal drag.
+run an operating-system drag with `platform_services::start_drag`; without it, as in
+SDL windows, the drag stays internal.
 
 ## Controls, themes and overlays
 
@@ -1057,6 +1475,25 @@ palette.control_height = 30;
 palette.animations_enabled = false;
 view.theme = palette;
 ```
+
+`adjust_theme()` changes the theme for one item and everything inside it. The function
+changes only the values you name, so the others still follow the scene, for example
+when it switches to the dark theme:
+
+```cpp
+delete_button->adjust_theme([](circle::theme& theme) {
+    theme.accent = 0xd03030;
+    theme.accent_hovered = 0xb02020; // also the border
+    theme.control_font_weight = circle::font_weight::bold;
+});
+delete_button->highlighted = true;
+```
+
+Items of your own read their colors from `resolved_theme()` and override
+`on_theme_changed()`. As in Qt Quick Controls, a popup starts from the theme of the
+scene, not of the item that opens it, and has its own `adjust_theme()`; only the list
+of a ComboBox looks like the box. `control_font_family`, `control_font_size` and
+`control_font_weight` set the font of all controls.
 
 Themes contain semantic colors, metrics and motion durations. Separate scenes
 can use separate themes. Controls follow destination themes after reparenting.
@@ -1137,13 +1574,12 @@ tabs->add_item(custom);                   // observed; keep `custom` alive
 tabs->current_index = 1;
 ```
 
-ToolBar is a Pane-like bar for window headers and footers. Like GroupBox, its
-children go into `content_item()`, which fills the bar; a single child, usually
-a `row_layout`, provides the implicit size. `position` is `header` by default.
+ToolBar is a `pane` without padding for window headers and footers. Its `content_item()`
+fills the bar; a single child, usually a `row_layout`, provides the implicit size. `position` is `header` by default.
 
 ```cpp
 auto bar = view.content_item()->add<circle::tool_bar>();
-auto row = bar->content_item()->add<circle::row_layout>();
+auto row = bar->add<circle::row_layout>();
 row->anchors.fill(bar->content_item());
 auto open = row->add<circle::tool_button>();
 open->text = "Open";
@@ -1175,11 +1611,49 @@ Clamping to the range (also when from/to change), keys, the wheel, the pointer
 and increase()/decrease() change `value` without removing a binding on it; the
 binding applies again when its sources change.
 SpinBox is integer; DoubleSpinBox is a native floating-point extension. Both
-are at least as tall as their editor, so a larger theme font raises them.
+have their arrows above each other at the right edge, as usual on a desktop, and are at least as tall as their editor, so a larger theme font raises them.
 Like Slider, both keep a binding on `value` when they clamp it to the range or
 step it (keys, buttons, wheel, increase()/decrease(), a committed edit).
-ComboBox uses a string-vector model. `text_at(index)` returns an empty string
-outside the model. `highlighted_index` tracks the open popup's highlighted row
+`pane` puts padding and the window background behind its content, `frame` draws a
+border instead, and `group_box` adds a title. A single child gives them their implicit
+size; with several children set the size yourself. `padding` follows the theme until
+you assign it. A pane keeps clicks from the items below it. `dial` is a round slider:
+drag its handle around, or set `input_mode` to change the value by a straight drag.
+`busy_indicator` turns
+while `running` is true and keeps its place otherwise.
+
+Give ComboBox its rows as a vector of strings in `model`, or connect a
+`list_model<T>` with `set_model()` and say which text to show. The box then follows
+the changes of that model:
+
+```cpp
+struct country { std::string name; int code; };
+circle::trackable<circle::vector_model<country>> countries{load_countries()};
+
+combo->set_model(countries, &country::name); // or a function returning the text
+combo->activated += [&](int index) { select(countries->at(index).code); };
+```
+
+As in QML, inserting or removing rows does not move `current_index`, so another row
+can become current; clearing the model sets it to -1. `find(text)` returns the index
+of a text. `text_at(index)` returns an empty string
+outside the model.
+
+With `editable` the user can type. The box completes the text from its rows, and Return or
+leaving the box selects the row with that text in any letter case. `edit_text` holds the
+typed text, `accepted` reports Return and `validator` limits what can be typed:
+
+```cpp
+combo->editable = true;
+combo->accepted += [&, combo] {
+    if (combo->find(*combo->edit_text) < 0)
+    {
+        names->append(*combo->edit_text); // the new row becomes current
+    }
+};
+```
+
+A text without a row makes `current_index` -1 after Return. `highlighted_index` tracks the open popup's highlighted row
 and returns to -1 on close. User navigation emits `highlighted(index)` and
 committing a selection emits `activated(index)`.
 Picking an item with the pointer or keys and opening or closing the list keep
@@ -1279,9 +1753,15 @@ gets the height of the tallest one (at least `control_height`), which is also
 the box's implicit height.
 
 Menu owns keyboard-navigable MenuItems; each item's triggered() activates it.
-Items keep their implicit heights (at least `popup_item_height`; a multi-line
+A `menu_separator` draws a line between them. It and other items you add are rows too:
+`count` and `item_at(index)` include them, but keys and hovering skip them.
+`menu_item_at(index)` returns a MenuItem or null for another row.
+Items keep their heights (by default at least `popup_item_height`; a multi-line
 item is taller) and the menu's implicit height is their sum. A menu taller than
 the window scrolls, also to the item selected with the keyboard.
+A menu is as wide as the theme's `menu_width` (200) unless `width` is set, and
+longer labels end with an ellipsis.
+Shortcuts never take that room from a long label: they widen the menu instead.
 As in Qt Quick, an opened menu has no current item: Down selects the first
 enabled item, and Up/Down skip disabled items without wrapping.
 Keyboard and hover navigation keep a binding on `current_index`.
@@ -1334,6 +1814,25 @@ and content attachment. Hover and press update ScrollBar `active` without
 removing a binding on it. Unlike Qt, a ScrollArea's bars do not become active
 while its content moves.
 
+### File dialogs
+
+`file_dialog` and `folder_dialog` show the dialogs of the operating system. They do not
+block; `accepted` or `rejected` follows:
+
+```cpp
+auto open_image = view.content_item()->add<circle::file_dialog>();
+open_image->name_filters =
+    std::vector<std::string>{"Images (*.png *.jpg)", "All files (*)"};
+open_image->accepted += [open_image] { load(*open_image->selected_file); };
+button->clicked += [open_image] { open_image->open(); };
+```
+
+`file_mode` picks `open_file`, `open_files` (see `selected_files`) or `save_file`; assign
+`selected_file` before `open()` to suggest a name. Paths are UTF-8 strings. On Linux the
+dialog comes from the desktop portal or Zenity. Browsers have none, so the dialog is
+rejected with a diagnostic. An embedding host provides
+`platform_services::show_file_dialog`.
+
 ## Accessibility
 
 Every scene exposes a backend-neutral semantic tree. `scene::accessibility_tree()`
@@ -1374,7 +1873,10 @@ WebAssembly windows install a built-in adapter that mirrors the tree into a
 visually hidden ARIA DOM subtree owned by the canvas (`aria-owns`), with
 `aria-activedescendant` following active focus. Browser accessibility APIs and
 screen readers read it, and activating or focusing a mirrored element performs
-the corresponding scene action. Native desktop windows do not yet bridge to
+the corresponding scene action. Arrow keys on a mirrored slider or spin box step it.
+Tables and trees become grids of rows and cells, and inside of a focused one
+`aria-activedescendant` names the current cell. Lists have an item for each row in view,
+in which controls stay usable, and an open combo box is a list box. Native desktop windows do not yet bridge to
 AT-SPI, UI Automation or NSAccessibility; register an adapter for those hosts.
 
 ## Background work
@@ -1394,6 +1896,21 @@ runtime.run_in_background(
     [result](const circle::task_cancellation&) { *result = load_report(); },
     [result, label] { label->text = *result; });
 ```
+
+`runtime::post(task)` calls `task` on the owner thread during a later `advance()`. It is
+the one member that any thread may call, so your own threads and library callbacks
+can hand results to the interface:
+
+```cpp
+circle::property<std::string> status; // outlives the socket
+socket.on_message([&runtime, &status](std::string message) {
+    runtime.post([&status, message = std::move(message)] { status = message; });
+});
+```
+
+Do not copy `ptr` or `tracking_ptr` values on another thread. If a thread may outlive
+the runtime, give it the function returned by `runtime::poster()`, which drops the
+tasks once the runtime is gone.
 
 ## Timing and animation
 
@@ -1449,10 +1966,48 @@ emit finished; natural completion does. Runtime and driver must outlive playback
 Use NumberAnimation on scale/opacity just as on other numeric properties.
 Intermediate values are observable on the owner thread.
 
-### ColorAnimation and PauseAnimation
+### PropertyAnimation, ColorAnimation and PauseAnimation
 
-`color_animation` interpolates a `property<color>` channel by channel (sRGB,
-alpha included) through `easing`; an unset `from` starts at the current value.
+`property_animation<T>` animates a `property<T>` through `easing`; an unset `from`
+starts at the current value. Your own type only needs `a + b` and `a * float`:
+
+```cpp
+#include <circle/property_animation.hpp>
+
+struct camera
+{
+    float x{}, y{}, zoom{1};
+    friend camera operator+(camera a, camera b)
+    {
+        return {a.x + b.x, a.y + b.y, a.zoom + b.zoom};
+    }
+    friend camera operator*(camera a, float b)
+    {
+        return {a.x * b, a.y * b, a.zoom * b};
+    }
+};
+```
+
+Integers (rounded), `double`, `color`, `point`, `size` and `rect` work too.
+`color_animation` is `property_animation<color>` and blends channel by channel
+(sRGB, alpha included). Use `number_animation` for `property<unit>`.
+
+Where such operators make no sense or the type is not yours, specialize
+`circle::interpolator` instead:
+
+```cpp
+template <>
+struct circle::interpolator<library::pose>
+{
+    library::pose operator()(const library::pose& from, const library::pose& to,
+                             float progress) const
+    {
+        return library::slerp(from, to, progress);
+    }
+};
+```
+
+A type that cannot be blended is a compile error at the place that animates it.
 `pause_animation` only waits `duration` milliseconds, which is useful inside a
 sequential group:
 
@@ -1469,8 +2024,8 @@ steps->start();
 ### PropertyAction
 
 `property_action<T>` assigns an arbitrary typed property immediately when its
-step begins; it is not a duration-zero numeric animation (numeric durations
-have a one-millisecond minimum).
+step begins. An animation with `duration = 0` also ends inside `start()`, but as a
+step of a group it takes one millisecond.
 
 ```cpp
 #include <circle/property_action.hpp>
@@ -1488,7 +2043,7 @@ Target moves are tracked; destruction or interruption cancels completion.
 
 ### Behavior
 
-Behavior automatically animates numeric assignments and binding updates while
+Behavior automatically animates assignments and binding updates of a property while
 keeping the binding installed:
 
 ```cpp
@@ -1503,10 +2058,23 @@ panel->width = 300;
 motion.enabled = false; // settle at the latest requested value
 ```
 
-The receiving object owns Behavior, which owns the exact supplied NumberAnimation.
-Only `property<unit>` and NumberAnimation are supported, not groups or arbitrary
-interpolators. The animator must be non-null, stopped and untargeted at attachment;
-one controller can intercept a property.
+It works for any type `property_animation<T>` supports, also your own structures:
+
+```cpp
+auto fade = circle::make_ptr<circle::color_animation>();
+fade->duration = 150;
+button_background->behavior_on(button_background->color, std::move(fade));
+
+auto glide = circle::make_ptr<circle::property_animation<camera>>();
+map->behavior_on(map->view, std::move(glide)); // property<camera> view
+```
+
+The receiving object owns the `behavior<T>`, which owns the exact supplied
+animation: a `number_animation` for `property<unit>` and a `property_animation<T>`
+otherwise, not a group. The animation must be non-null, stopped and untargeted at
+attachment; one controller can intercept a property. A themed property, such as the
+color of a Label, keeps following the theme and animates the change.
+A type without `operator==` restarts the animation on every assignment.
 
 Configure duration/easing/loops through animation(); do not manually target,
 start, stop, bind running or edit from/to on the attached animator.
@@ -1682,6 +2250,20 @@ view.show();
 The property reports the state SDL has applied, including changes made
 through system controls. Some backends apply requests asynchronously.
 
+The close button of a window and `window::close()` emit `closing`, then hide the
+window. Reject the event to keep it open, for example until the user saves:
+
+```cpp
+view.closing += [&](circle::close_event& request) {
+    request.accepted = !*document->modified;
+};
+```
+
+Closing or destroying the last visible window ends `application::exec()`; set
+`application::quit_on_last_window_closed` to `false` to keep running, and connect to
+`last_window_closed` to be told. `application::quit()` first closes the windows that
+are still open, so a rejected `closing` cancels it.
+
 `window::flags` is a writable mask. Combine
 `window_flags::frameless_window_hint`,
 `window_flags::window_stays_on_top_hint`, and
@@ -1733,6 +2315,20 @@ emitting frame_rendered. CPU export requires explicit texture.read_pixels().
 Native window snapshots use the active backend; offscreen scene snapshots are
 CPU-backed. Readback is not part of normal GPU presentation.
 
+Circle contains four Roboto fonts for systems without fonts of their own, above all
+browsers. Set the CMake option `CIRCLE_BUNDLED_FONTS` to `upright` to leave out the
+italics, which makes a browser download about 0.19 MB smaller, or to `none` (0.37 MB).
+Text in a font without italics leans its upright letters instead. With `none`, a browser
+shows no text until the application adds a font:
+
+```cpp
+circle::application app;
+app.fonts().add_memory(my_font_data, my_font_size); // before creating the window
+```
+
+The data has to outlive the application. An added font is used by its name in
+`font.family`, and for all text that has no family where the system offers no font.
+
 Browser applications have one canvas/window. Their exec() hands control to RAF
 and does not return; main's locals are not destroyed on quit. Popups/dialogs are
 in-window overlays. See [WebAssembly instructions](../README.md#webassembly-emscripten).
@@ -1742,8 +2338,14 @@ in-window overlays. See [WebAssembly instructions](../README.md#webassembly-emsc
 - [Interactive demo](../examples/demo/README.md): text/images, layout, DSL,
   pointer gestures, animation groups/actions, overlays, lists, Loader,
   effects, shaders and window operations.
+- [Gallery](../examples/gallery/gallery.cpp): every control with its properties to change and
+  the code for what is shown.
 - [Controls example](../examples/controls/controls.cpp) and
   [text editor](../examples/text-editor/text_editor.cpp).
+- [Git history](../examples/git-log/git_log.cpp): a long list that draws a graph with a
+  canvas in each row, filled from a background thread.
+- [Markdown reader](../examples/markdown/markdown.cpp): documents with a table of contents
+  and working links, shown by the experimental `markdown_view`.
 - [Standalone installed-package consumer](../examples/standalone-app/README.md).
 - [External integration](external-framework-integration.md) for embedded_view,
   CPU buffers, borrowed GL contexts, event translation and shutdown.

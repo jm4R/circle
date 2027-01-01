@@ -14,8 +14,11 @@
 
 namespace circle {
 
+template <typename T>
 class behavior;
 class flickable;
+template <typename T>
+class property_animation;
 
 class CIRCLE_API number_animation : public animation
 {
@@ -35,15 +38,19 @@ public:
     void stop() override;
 
 private:
+    template <typename>
     friend class behavior;
     friend class flickable;
     friend class transition;
-    friend class color_animation;
+    template <typename>
+    friend class property_animation;
     friend class pause_animation;
     struct state;
     std::shared_ptr<state> state_;
     int accepted_duration_{250};
-    void set_output(std::function<void(unit)> output);
+    // prepare runs whenever playback begins, before the first sample.
+    void set_output(std::function<void(unit)> output,
+                    std::function<void()> prepare = {});
     bool has_target() const;
     void restart(unit first, unit last);
     void begin();

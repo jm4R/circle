@@ -1,5 +1,6 @@
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SKIA_VERSION="${SKIA_VERSION:-chrome/m148}"
+# A commit of the branch chrome/m160, so that every machine builds the same Skia.
+SKIA_VERSION="${SKIA_VERSION:-282402b2e07fb97cda40d1c97e11e262348fb8ea}"
 SKIA_DIR="${PROJECT_DIR}/third_party/skia"
 SKIA_SOURCE="${SKIA_DIR}/source"
 SKIA_BUILD_SUFFIX=""
@@ -140,6 +141,9 @@ generate_gn_args() {
         args+='is_official_build=false is_debug=true '
     fi
 
+    # Chromium's allocator, by default in builds with Clang. Its use in public
+    # headers would bring its own headers to everything that uses Skia.
+    args+='skia_use_partition_alloc=false '
     platform_gn_args "${args}"
 }
 
@@ -230,17 +234,21 @@ install_skia() {
         fi
     done
 
-    # 3. Private source headers that installed module headers include
-    local referenced_sources=(
-        src/base/SkUTF.h
-        src/base/SkMathPriv.h
-        src/core/SkChecksum.h
-        src/core/SkTHash.h
-    )
-    for header in "${referenced_sources[@]}"; do
-        mkdir -p "${SKIA_INSTALL}/${header%/*}"
-        cp "${header}" "${SKIA_INSTALL}/${header}"
+    # 3. Private source headers that installed headers include, and theirs
+    local missing_header=1
+    while [ "${missing_header}" = 1 ]; do
+        missing_header=0
+        while read -r header; do
+            if [ -f "${header}" ] && [ ! -f "${SKIA_INSTALL}/${header}" ]; then
+                mkdir -p "${SKIA_INSTALL}/${header%/*}"
+                cp "${header}" "${SKIA_INSTALL}/${header}"
+                missing_header=1
+            fi
+        done < <(find "${SKIA_INSTALL}" -name '*.h' -exec \
+            sed -n 's|^#[[:space:]]*include "\(src/[^"]*\)".*|\1|p' {} + | sort -u)
     done
+
+    install_licenses
 
     # Generate CMake config
     generate_cmake_config
@@ -248,6 +256,91 @@ install_skia() {
     echo "==> Skia installed successfully!"
     echo "    Install dir: ${SKIA_INSTALL}"
     echo "    Use -Dskia_DIR=${SKIA_INSTALL}/lib/cmake/skia in CMake"
+}
+
+# --- Licenses ---
+# Third-party directories compiled into the installed archives, as GN reports
+# them for this platform.
+skia_third_party() {
+    cd "${SKIA_SOURCE}"
+    local dependencies="" target label
+    for target in "${SKIA_TARGETS[@]}"; do
+        case "${target}" in
+            */*) label="//${target}" ;;
+            *) label="//:${target}" ;;
+        esac
+        dependencies+=$(skia_gn desc "${SKIA_BUILD_DIR}" "${label}" deps --all)
+        dependencies+=$'\n'"${label}"$'\n'
+    done
+    # //third_party:fontconfig is the system library, linked dynamically.
+    echo "${dependencies}" | tr -d '\r' |
+        sed -n 's|^ *//third_party/\([^:]*\).*|\1|p' | sort -u
+}
+
+copy_license() {
+    local name="$1"
+    shift
+    local directory="${SKIA_INSTALL}/share/licenses/${name}"
+    mkdir -p "${directory}"
+    cp "$@" "${directory}/"
+}
+
+# Circle copies these into its own package, because its library contains the
+# code. A dependency without an entry here fails the build on purpose.
+install_licenses() {
+    rm -rf "${SKIA_INSTALL}/share/licenses"
+    local third_party
+    third_party=$(skia_third_party)
+    if [ -z "${third_party}" ]; then
+        echo "ERROR: Cannot list Skia's third-party dependencies" >&2
+        exit 1
+    fi
+
+    cd "${SKIA_SOURCE}"
+    copy_license skia LICENSE
+    local externals="third_party/externals" name
+    for name in ${third_party}; do
+        case "${name}" in
+            brotli | icu | libpng | wuffs | zlib)
+                copy_license "${name}" "${externals}/${name}/LICENSE"
+                ;;
+            expat | harfbuzz)
+                copy_license "${name}" "${externals}/${name}/COPYING"
+                ;;
+            cpu-features)
+                local cpu_features="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}/sources/android/cpufeatures"
+                copy_license "${name}" "${cpu_features}/NOTICE"
+                # The compiled file has a license of its own.
+                sed -n '1,/\*\//p' "${cpu_features}/cpu-features.c" \
+                    > "${SKIA_INSTALL}/share/licenses/${name}/LICENSE"
+                ;;
+            freetype2)
+                copy_license freetype "${externals}/freetype/LICENSE.TXT" \
+                    "${externals}/freetype/docs/FTL.TXT"
+                local year
+                year=$(sed -n 's/.*Copyright (C) 1996-\([0-9]*\) by.*/\1/p' \
+                    "${externals}/freetype/include/freetype/freetype.h")
+                echo "Portions of this software are copyright © ${year} The FreeType Project (www.freetype.org). All rights reserved." \
+                    > "${SKIA_INSTALL}/share/licenses/freetype/CREDIT"
+                # Its autofitter contains HarfBuzz code.
+                copy_license harfbuzz "${externals}/harfbuzz/COPYING"
+                ;;
+            libjpeg-turbo)
+                copy_license "${name}" "${externals}/${name}/LICENSE.md" \
+                    "${externals}/${name}/README.ijg"
+                echo "This software is based in part on the work of the Independent JPEG Group." \
+                    > "${SKIA_INSTALL}/share/licenses/${name}/CREDIT"
+                ;;
+            libwebp)
+                copy_license "${name}" "${externals}/${name}/COPYING" \
+                    "${externals}/${name}/PATENTS"
+                ;;
+            *)
+                echo "ERROR: Add the license of Skia's third_party/${name} to install_licenses()" >&2
+                exit 1
+                ;;
+        esac
+    done
 }
 
 # Defines from Skia's *_public GN configs, plus SK_RELEASE/SK_DEBUG, which

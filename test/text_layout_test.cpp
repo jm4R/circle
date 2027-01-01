@@ -2,6 +2,8 @@
 #include "private/text_layout.hpp"
 #include "private/text_shaping.hpp"
 
+#include "private/context_access.hpp"
+
 #include <include/core/SkCanvas.h>
 #include <include/core/SkFontTypes.h>
 #include <include/core/SkSurface.h>
@@ -19,7 +21,7 @@ using detail::text_wrap;
 TEST_CASE("Font uses the QML default weight")
 {
     circle::font value;
-    REQUIRE(*value.weight == font::normal);
+    REQUIRE(*value.weight == font_weight::normal);
 }
 
 TEST_CASE("Font capitalization preserves source text and handles Unicode")
@@ -127,6 +129,43 @@ TEST_CASE("text layout word wrap breaks after whitespace")
     REQUIRE(layout.line_count() == 1);
 }
 
+TEST_CASE("text layout leaves hanging trailing spaces out of the content width")
+{
+    runtime host_runtime;
+    const auto font = test_font();
+    text_layout layout;
+    const auto width_of = [&](const std::string& value) {
+        layout.layout(value, font, text_wrap::none, unlimited, 0);
+        return layout.content_width();
+    };
+    const float words = width_of("word word");
+    const float with_space = width_of("word word ");
+    const float with_spaces = width_of("word word     ");
+    REQUIRE(with_space > words);
+
+    layout.layout("word word ", font, text_wrap::word, words + 0.5f, 0);
+    REQUIRE(layout.line_count() == 1);
+    REQUIRE(layout.content_width() == Approx(words));
+    REQUIRE(layout.line(0).width == Approx(words));
+    REQUIRE(layout.x_at(9) == Approx(words));
+    REQUIRE(layout.x_at(10) == Approx(words + 0.5f));
+    REQUIRE(layout.natural_width() == Approx(with_space));
+
+    layout.layout("word word     ", font, text_wrap::word, with_space + 0.5f,
+                  0);
+    REQUIRE(layout.content_width() == Approx(words));
+
+    layout.layout("word word     ", font, text_wrap::word, with_spaces + 0.5f,
+                  0);
+    REQUIRE(layout.content_width() == Approx(with_spaces));
+    REQUIRE(layout.x_at(14) == Approx(with_spaces));
+
+    const float only_spaces = width_of("        ");
+    layout.layout("        ", font, text_wrap::word, only_spaces / 2, 0);
+    REQUIRE(layout.content_width() == Approx(only_spaces));
+    REQUIRE(layout.x_at(8) == Approx(only_spaces));
+}
+
 TEST_CASE("text layout wraps anywhere or falls back from word boundaries")
 {
     runtime host_runtime;
@@ -172,7 +211,7 @@ TEST_CASE("text supports the QML wrap modes")
     runtime host_runtime;
     trackable<text> label;
     label->font.pixel_size = 16;
-    label->value = "aaaaaaa";
+    label->text = "aaaaaaa";
     const auto single_line = *label->implicit_height;
 
     label->wrap_mode = text::word_wrap;
@@ -192,8 +231,8 @@ TEST_CASE("Text exposes text through its public type alias")
     trackable<circle::text> label;
     label->text = "Circle";
     REQUIRE(label->implicit_width > 0);
-    REQUIRE(&label->text == &label->value);
-    label->value = "Qt";
+    REQUIRE(&label->text == &label->text);
+    label->text = "Qt";
     REQUIRE(label->text == "Qt");
 }
 
@@ -231,7 +270,7 @@ TEST_CASE("Text alignment and raised style affect rendered pixels")
         surface->getCanvas()->clear(SK_ColorTRANSPARENT);
         gfx::context ctx;
         ctx.canvas = surface->getCanvas();
-        ctx.runtime_service = &host_runtime;
+        gfx::runtime_of(ctx) = &host_runtime;
         label->render(ctx);
         std::vector<SkColor> pixels(160 * 80);
         REQUIRE(surface->readPixels(surface->imageInfo(), pixels.data(),
@@ -254,8 +293,8 @@ TEST_CASE("Text alignment and raised style affect rendered pixels")
         return std::array<int, 3>{left, top, bottom};
     };
     const auto initial = bounds();
-    label->horizontal_alignment = text::align_right;
-    label->vertical_alignment = text::align_bottom;
+    label->horizontal_alignment = align_right;
+    label->vertical_alignment = align_bottom;
     const auto aligned = bounds();
     REQUIRE(aligned[0] > initial[0] + 50);
     REQUIRE(aligned[1] > initial[1] + 30);
@@ -324,4 +363,20 @@ TEST_CASE("text layout updates only changed paragraphs consistently")
                     Approx(fresh.natural_width()));
         }
     }
+}
+
+// The values of QFont::Weight.
+TEST_CASE("font weights select the typeface weight")
+{
+    CHECK(static_cast<int>(font_weight::light) == 300);
+    CHECK(static_cast<int>(font_weight::black) == 900);
+    runtime host_runtime;
+    circle::font value;
+    value.weight = font_weight::extra_bold;
+    const auto extra_bold = host_runtime.fonts().get(value).typeface;
+    value.weight = font_weight::normal;
+    const auto normal = host_runtime.fonts().get(value).typeface;
+    CHECK(extra_bold != normal);
+    value.bold = true;
+    CHECK(host_runtime.fonts().get(value).typeface != normal);
 }

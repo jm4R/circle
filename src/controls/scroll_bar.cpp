@@ -15,17 +15,14 @@ namespace circle {
 
 scroll_bar::scroll_bar()
 {
-    cursor = "pointer";
+    cursor_shape = circle::cursor_shape::pointing_hand_cursor;
     update_implicit_size();
 
     redraw_on(orientation, policy, position, size, minimum_size, active,
               interactive, thickness, padding);
 
-    auto update_active = [this] {
-        active.set_current_value(*interactive && (*pressed || *hovered));
-    };
-    hovered.value_changed() += update_active;
-    pressed.value_changed() += update_active;
+    hovered.value_changed() += [this] { update_active(); };
+    pressed.value_changed() += [this] { update_active(); };
 
     // QQuickScrollBar::setSize: the size stays within [0, 1] and a larger
     // thumb pulls the position back so that it still ends at 1.
@@ -47,12 +44,26 @@ scroll_bar::scroll_bar()
     };
 }
 
+void scroll_bar::update_active()
+{
+    active.set_current_value(content_moving_ ||
+                             (*interactive && (*pressed || *hovered)));
+}
+
+void scroll_bar::set_content_moving(bool value)
+{
+    content_moving_ = value;
+    update_active();
+}
+
 void scroll_bar::update_implicit_size()
 {
-    implicit_width = BIND((orientation, o), (thickness, t), (padding, p),
-                          o == vertical ? t + 2 * p : unit{0});
-    implicit_height = BIND((orientation, o), (thickness, t), (padding, p),
-                           o == horizontal ? t + 2 * p : unit{0});
+    implicit_width =
+        BIND((orientation, o), (thickness, t), (padding, p),
+             o == circle::orientation::vertical ? t + 2 * p : unit{0});
+    implicit_height =
+        BIND((orientation, o), (thickness, t), (padding, p),
+             o == circle::orientation::horizontal ? t + 2 * p : unit{0});
 }
 
 bool scroll_bar::is_mouse_target() const
@@ -68,7 +79,8 @@ bool scroll_bar::shown() const
 
 float scroll_bar::track_length() const
 {
-    const unit length = *orientation == vertical ? *height : *width;
+    const unit length =
+        *orientation == circle::orientation::vertical ? *height : *width;
     return std::max(0.0f, static_cast<float>(length - 2 * *padding));
 }
 
@@ -102,12 +114,13 @@ void scroll_bar::on_event(event& ev)
 
     const bool touch = ev.pointer.device == pointer_device_type::touch;
     const auto can_interact = [this] {
-        return effectively_enabled() && interactive && policy != always_off;
+        return *enabled && interactive && policy != always_off;
     };
     const auto local_position = [this, &ev] {
         const auto [x, y] =
             map_to_local(ev.pointer.position.x, ev.pointer.position.y);
-        return (*orientation == vertical ? y : x) - *padding;
+        return (*orientation == circle::orientation::vertical ? y : x) -
+               *padding;
     };
     if (touch && ev.pointer.type == pointer_event_type::release &&
         ev.pointer.button == mouse_button::left && pressed && can_interact())
@@ -195,7 +208,7 @@ void scroll_bar::draw(gfx::context ctx)
         return;
     }
 
-    const bool is_vertical = (*orientation == vertical);
+    const bool is_vertical = (*orientation == circle::orientation::vertical);
     const float w = static_cast<float>(*width);
     const float h = static_cast<float>(*height);
     const float inset = static_cast<float>(*padding);
@@ -238,6 +251,7 @@ void scroll_bar::describe_accessibility(
     control::describe_accessibility(description);
     description.role = accessible_role::scroll_bar;
     description.value = detail::accessible_number(*position);
+    description.range = {0, std::max(0.0f, 1 - *size), *position};
 }
 
 } // namespace circle

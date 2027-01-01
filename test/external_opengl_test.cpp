@@ -405,6 +405,73 @@ TEST_CASE("Embedded view replaces a native context under a stable host identity"
     }
 }
 
+namespace {
+// Keeps the texture its source had in the last frame.
+class texture_keeper final : public item
+{
+public:
+    texture_keeper(item_ptr source, gfx::texture& kept)
+        : source_{std::move(source)}, kept_{kept}
+    {
+    }
+
+protected:
+    void draw(gfx::context ctx) override { kept_ = source_->texture(ctx); }
+
+private:
+    item_ptr source_;
+    gfx::texture& kept_;
+};
+} // namespace
+
+TEST_CASE("Cached textures outlive the OpenGL context of their embedded view",
+          "[gpu][external-opengl][embedded-view]")
+{
+    int stable_identity;
+    std::array<gfx::texture, 2> kept;
+    const auto prepare = [&](gl_host& host, embedded_view& view) {
+        REQUIRE(host.make_current());
+        view.initialize_opengl(&stable_identity);
+        host.bind_framebuffer(GL_FRAMEBUFFER, 0);
+        host.viewport(0, 0, 64, 48);
+    };
+    {
+        embedded_view first;
+        embedded_view second;
+        std::vector<ptr<item>> content;
+        for (auto* view : {&first, &second})
+        {
+            view->set_size(64, 48);
+            auto layer = view->make_content<rectangle>();
+            layer->width = 64;
+            layer->height = 48;
+            layer->layer.enabled = true;
+            content.push_back(view->make_content<texture_keeper>(
+                item::tracking_from(layer.get()), kept[view == &second]));
+            content.push_back(std::move(layer));
+        }
+        for (int generation = 0; generation < 3; ++generation)
+        {
+            gl_host host;
+            for (auto* view : {&first, &second})
+            {
+                prepare(host, *view);
+                REQUIRE(view->render() == render_result::rendered);
+                REQUIRE(kept[view == &second].gpu_backed());
+            }
+        }
+
+        gl_host host;
+        prepare(host, first);
+        REQUIRE(first.render() == render_result::rendered);
+        first.abandon_context();
+        prepare(host, first);
+        REQUIRE(first.render() == render_result::rendered);
+    }
+    REQUIRE(kept[0].read_pixels().data.empty());
+    kept = {};
+}
+
 TEST_CASE("External OpenGL renders to a borrowed nonzero framebuffer",
           "[gpu][external-opengl]")
 {

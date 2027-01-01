@@ -29,7 +29,7 @@ struct menu_owners : attached_object
 
 menu_bar::menu_bar()
 {
-    cursor = "default";
+    cursor_shape = circle::cursor_shape::arrow_cursor;
     spacing.value_changed().connect([this] { update_implicit_size(); });
     update_implicit_size();
 }
@@ -40,10 +40,23 @@ tracking_ptr<menu> menu_bar::add_menu(std::string title)
 {
     auto created = make_ptr<menu>();
     created->title = std::move(title);
-    auto result = item::tracking_from(created.get());
-    attached<menu_owners>().values.push_back(std::move(created));
+    return add_owned_menu(std::move(created));
+}
+
+tracking_ptr<menu> menu_bar::add_owned_menu(ptr<menu> value)
+{
+    auto result = static_pointer_cast<menu>(item::tracking_from(value.get()));
+    attached<menu_owners>().values.push_back(std::move(value));
     add_menu(result);
-    return static_pointer_cast<menu>(result);
+    return result;
+}
+
+void menu_bar::object_added(const tracking_ptr<object>& value)
+{
+    if (dynamic_cast<menu*>(value.get()))
+    {
+        add_menu(static_pointer_cast<menu>(value));
+    }
 }
 
 void menu_bar::add_menu(tracking_ptr<menu> value)
@@ -256,7 +269,7 @@ void menu_bar::update_implicit_size()
     for (int index = 0; index < *count; ++index)
     {
         auto content = item_at(index);
-        if (!content || !content->visible)
+        if (!content || !detail::explicitly_visible(*content))
         {
             continue;
         }
@@ -282,7 +295,7 @@ void menu_bar::relayout()
     for (int index = 0; index < *count; ++index)
     {
         auto content = item_at(index);
-        if (!content || !content->visible)
+        if (!content || !detail::explicitly_visible(*content))
         {
             continue;
         }

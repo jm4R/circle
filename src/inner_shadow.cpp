@@ -143,7 +143,7 @@ void inner_shadow::draw(gfx::context ctx)
         !(impl_->source_size == source_size) || !(impl_->target == target) ||
         impl_->pixel_ratio != ctx.device_pixel_ratio ||
         impl_->rendered_parameters != impl_->parameters ||
-        gfx::texture_access::device(impl_->output) != ctx.device)
+        gfx::texture_access::device(impl_->output) != gfx::device_of(ctx))
     {
         const float blur_radius = std::clamp(finite(*radius), 0.f, 16384.f);
         const float offset_x =
@@ -194,8 +194,9 @@ void inner_shadow::draw(gfx::context ctx)
         blurred_surface->getCanvas()->drawImage(
             inverse_surface->makeImageSnapshot(), 0, 0,
             SkSamplingOptions(SkFilterMode::kLinear), &blur);
-        const auto inverse = gfx::texture_access::make(
-            blurred_surface->makeImageSnapshot(), mask_area, ctx.device);
+        const auto inverse =
+            gfx::texture_access::make(blurred_surface->makeImageSnapshot(),
+                                      mask_area, gfx::device_of(ctx));
 
         auto* output_canvas = output_surface->getCanvas();
         output_canvas->clear(SK_ColorTRANSPARENT);
@@ -216,8 +217,9 @@ void inner_shadow::draw(gfx::context ctx)
         paint.setShader(builder.makeShader());
         output_canvas->drawPaint(paint);
 
-        impl_->output = gfx::texture_access::make(
-            output_surface->makeImageSnapshot(), output_area, ctx.device);
+        impl_->output =
+            gfx::texture_access::make(output_surface->makeImageSnapshot(),
+                                      output_area, gfx::device_of(ctx));
         impl_->input = input;
         impl_->input_bounds = input.bounds;
         impl_->source_size = source_size;

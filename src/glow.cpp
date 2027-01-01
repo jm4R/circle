@@ -169,7 +169,7 @@ void glow::draw(gfx::context ctx)
         !(impl_->source_size == source_size) || !(impl_->target == target) ||
         impl_->pixel_ratio != ctx.device_pixel_ratio ||
         impl_->rendered_parameters != impl_->parameters ||
-        gfx::texture_access::device(impl_->output) != ctx.device)
+        gfx::texture_access::device(impl_->output) != gfx::device_of(ctx))
     {
         auto blurred_surface = surface_for(area, ctx);
         auto output_surface = surface_for(area, ctx);
@@ -189,7 +189,7 @@ void glow::draw(gfx::context ctx)
                              destination.height),
             SkSamplingOptions(SkFilterMode::kLinear), &blur);
         const auto blurred = gfx::texture_access::make(
-            blurred_surface->makeImageSnapshot(), area, ctx.device);
+            blurred_surface->makeImageSnapshot(), area, gfx::device_of(ctx));
 
         SkRuntimeShaderBuilder builder(sk_ref_sp(composition()));
         builder.child("foreground") = shader_for(input, destination);
@@ -205,7 +205,7 @@ void glow::draw(gfx::context ctx)
         output_surface->getCanvas()->drawPaint(paint);
 
         impl_->output = gfx::texture_access::make(
-            output_surface->makeImageSnapshot(), area, ctx.device);
+            output_surface->makeImageSnapshot(), area, gfx::device_of(ctx));
         impl_->input = input;
         impl_->input_bounds = input.bounds;
         impl_->source_size = source_size;

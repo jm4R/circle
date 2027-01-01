@@ -6,6 +6,8 @@
 #include <circle/application.hpp>
 #include <circle/column.hpp>
 #include <circle/controls/button.hpp>
+#include <circle/controls/combo_box.hpp>
+#include <circle/controls/slider.hpp>
 #include <circle/flow.hpp>
 #include <circle/grid.hpp>
 #include <circle/loader.hpp>
@@ -14,7 +16,9 @@
 #include <circle/repeater.hpp>
 #include <circle/row.hpp>
 #include <circle/sdl_input_adapter.hpp>
+#include <circle/text.hpp>
 #include <circle/timer.hpp>
+#include <circle/tree_view.hpp>
 #include <circle/window.hpp>
 
 #include "private/gfx.hpp"
@@ -473,9 +477,9 @@ void check_repeater_nested_notifications()
         range_model() : vector_model<int>({10, 20, 30}) {}
         void update_all()
         {
-            (*this)[0] = 33;
-            (*this)[1] = 44;
-            (*this)[2] = 55;
+            this->row(0) = 33;
+            this->row(1) = 44;
+            this->row(2) = 55;
             data_changed(0, 2);
         }
     };
@@ -633,7 +637,48 @@ bool main_loop_uses_animation_frames()
     return mode == EM_TIMING_RAF && value == 1;
 }
 
+// The browser has no system fonts, so these come from the built-in Roboto.
+void check_font_styles()
+{
+    const auto width_of = [](font_weight weight, bool italic) {
+        circle::text value;
+        value.font.pixel_size = 40;
+        value.font.weight = weight;
+        value.font.italic = italic;
+        value.text = "Wide label text";
+        return *value.implicit_width;
+    };
+    const auto normal = width_of(font_weight::normal, false);
+    check(normal > 0, "the default font is missing");
+    check(width_of(font_weight::bold, false) != normal,
+          "bold text uses the regular font");
+    check(width_of(font_weight::normal, true) != normal,
+          "italic text uses the regular font");
+}
+
 } // namespace
+
+// Presses the right arrow on the element with the focus of the browser, or
+// first gives it to the slider.
+void press_mirrored_slider()
+{
+    EM_ASM({
+        var slider = document.querySelector('[role="slider"]');
+        if (!document.activeElement ||
+            document.activeElement.getAttribute("role") != "slider")
+        {
+            if (Module.circleSliderStepped)
+            {
+                return;
+            }
+            slider.focus();
+        }
+        Module.circleSliderStepped = true;
+        var event = new KeyboardEvent(
+            "keydown", {key: "ArrowRight", bubbles: true, cancelable: true});
+        document.activeElement.dispatchEvent(event);
+    });
+}
 
 int main(int argc, char* argv[])
 {
@@ -642,6 +687,7 @@ int main(int argc, char* argv[])
     setenv("CIRCLE_RENDERER", argv[1], 1);
 
     application app;
+    check_font_styles();
     check_loader_geometry();
     check_loader_callback_lifetime();
     check_component_factory_lifetime();
@@ -697,6 +743,27 @@ int main(int argc, char* argv[])
     int accessible_clicks{};
     accessible_button->clicked.connect([&] { ++accessible_clicks; });
 
+    auto accessible_slider = main_window.content_item()->add<slider>();
+    accessible_slider->y = 200;
+    accessible_slider->width = 100;
+    accessible_slider->to = 10;
+    accessible_slider->value = 4;
+    accessible_slider->step_size = 1;
+
+    trackable<vector_tree_model<std::string>> files{1};
+    files->append(files->append(root_node, {"folder"}), {"inside"});
+    files->append(root_node, {"file"});
+    auto accessible_tree =
+        main_window.content_item()->add<tree_view<std::string>>();
+    accessible_tree->y = 120;
+    accessible_tree->width = 100;
+    accessible_tree->height = 70;
+    accessible_tree->set_model(files);
+
+    auto accessible_choice = main_window.content_item()->add<combo_box>();
+    accessible_choice->x = 120;
+    accessible_choice->model = std::vector<std::string>{"one", "two", "three"};
+
     int step{};
     timer driver;
     driver.interval = 250;
@@ -734,9 +801,80 @@ int main(int argc, char* argv[])
                 return 1;
             });
             check(mirrored == 1, "the ARIA mirror lacks the button");
+            const int described = EM_ASM_INT({
+                var get = function(selector, attribute)
+                {
+                    var element = document.querySelector(selector);
+                    return element ? element.getAttribute(attribute) : null;
+                };
+                var row = '[role="treegrid"] > [role="row"]';
+                return get('[role="slider"]', "aria-valuemin") == "0" &&
+                       get('[role="slider"]', "aria-valuemax") == "10" &&
+                       get('[role="slider"]', "aria-valuenow") == "4" &&
+                       get('[role="treegrid"]', "aria-rowcount") == "2" &&
+                       get(row, "aria-level") == "1" &&
+                       get(row, "aria-rowindex") == "1" &&
+                       get(row, "aria-expanded") == "false" &&
+                       get(row + ' > [role="gridcell"]', "aria-selected") ==
+                           "false";
+            });
+            check(described == 1,
+                  "the ARIA mirror lacks ranges, rows or negative states");
+            press_mirrored_slider();
             break;
         }
         case 2:
+        {
+            check(*accessible_slider->value == 5,
+                  "the ARIA mirror did not step the slider once");
+            // The element was rebuilt and has to keep the focus.
+            press_mirrored_slider();
+            EM_ASM({
+                document.querySelector('[role="treegrid"] [role="gridcell"]')
+                    .click();
+            });
+            break;
+        }
+        case 3:
+            check(*accessible_slider->value == 6,
+                  "the mirrored slider lost the focus after a step");
+            check(*accessible_tree->current_row == 0,
+                  "the ARIA mirror did not press the tree cell");
+            accessible_tree->expand(0);
+            break;
+        case 4:
+            check(EM_ASM_INT({
+                      return document.querySelectorAll(
+                                         '[role="row"][aria-level="2"]')
+                                     .length == 1 &&
+                             document.querySelector(
+                                 '[role="row"][aria-expanded="true"]') &&
+                             document
+                                     .getElementById(Module.canvas.getAttribute(
+                                         "aria-activedescendant"))
+                                     .getAttribute("role") == "gridcell";
+                  }) == 1,
+                  "the ARIA mirror does not show the expanded row");
+            accessible_choice->popup_open = true;
+            break;
+        case 5:
+            check(EM_ASM_INT({
+                      var rows = document.querySelectorAll(
+                          '[role="listbox"] > [role="option"]');
+                      if (rows.length != 3 ||
+                          rows[1].getAttribute("aria-label") != "two" ||
+                          rows[1].getAttribute("aria-selected") != "false" ||
+                          rows[1].getAttribute("aria-posinset") != "2" ||
+                          rows[1].getAttribute("aria-setsize") != "3")
+                      {
+                          return 0;
+                      }
+                      rows[1].click();
+                      return 1;
+                  }) == 1,
+                  "the ARIA mirror lacks the rows of the open combo box");
+            check(*accessible_choice->current_index == 1,
+                  "the ARIA mirror did not choose a row");
             check(accessible_clicks == 1,
                   "the ARIA mirror did not activate the button");
             std::printf("PASS\n");

@@ -14,7 +14,7 @@ namespace circle {
 
 progress_bar::progress_bar()
 {
-    cursor = "default";
+    cursor_shape = circle::cursor_shape::arrow_cursor;
     auto range_changed = [this] {
         clamp_value();
         update_position();
@@ -156,6 +156,8 @@ void progress_bar::describe_accessibility(
     if (!indeterminate)
     {
         description.value = detail::accessible_number(*value);
+        description.range = {std::min(*from, *to), std::max(*from, *to),
+                             *value};
     }
 }
 

@@ -209,7 +209,7 @@ public:
         drag->width = 650;
         drag->height = 44;
         drag->pressed_changed += [this](mouse_event&) {
-            if (host_->borderless() && !native_move_)
+            if (borderless() && !native_move_)
             {
                 host_->start_system_move();
             }
@@ -248,7 +248,7 @@ public:
     {
         auto self = item::tracking_from(this);
         native_move_ = host_->set_system_move_hit_test([self](point position) {
-            return self && self->visible && self->host_->borderless() &&
+            return self && self->visible && self->borderless() &&
                    position.y >= 0 && position.y < 52 && position.x >= 0 &&
                    position.x < 670;
         });
@@ -352,10 +352,15 @@ public:
         host_->runtime_service().advance(std::chrono::milliseconds{300});
     }
 
+    bool borderless() const
+    {
+        return (*host_->flags & window_flags::frameless_window_hint) !=
+               window_flags::window;
+    }
     void restore_borders()
     {
         host_->flags = *host_->flags & ~window_flags::frameless_window_hint;
-        borders_->checked = host_->borderless();
+        borders_->checked = borderless();
     }
 
 private:
@@ -397,14 +402,14 @@ private:
         value->style_color = 0x050a12;
         value->font_size_mode = BIND((fit->checked, enabled),
                                      enabled ? text::fit : text::fixed_size);
-        value->horizontal_alignment = BIND((alignment->current_index, index),
-                                           index == 0   ? text::align_left
-                                           : index == 1 ? text::align_hcenter
-                                                        : text::align_right);
+        value->horizontal_alignment =
+            BIND((alignment->current_index, index), index == 0   ? align_left
+                                                    : index == 1 ? align_hcenter
+                                                                 : align_right);
         value->vertical_alignment = BIND((alignment->current_index, index),
-                                         index == 0   ? text::align_top
-                                         : index == 1 ? text::align_vcenter
-                                                      : text::align_bottom);
+                                         index == 0   ? align_top
+                                         : index == 1 ? align_vcenter
+                                                      : align_bottom);
         caption(page, "Image: fill modes / alignment", 470, 0, 18);
         auto fill =
             choices(page,
@@ -424,14 +429,14 @@ private:
         image_->fill_mode = BIND((fill->current_index, index),
                                  static_cast<image::fill_mode_t>(index));
         image_->clip = BIND_EQ(clip->checked);
-        image_->horizontal_alignment = BIND((alignment->current_index, index),
-                                            index == 0   ? image::align_left
-                                            : index == 1 ? image::align_hcenter
-                                                         : image::align_right);
+        image_->horizontal_alignment =
+            BIND((alignment->current_index, index), index == 0   ? align_left
+                                                    : index == 1 ? align_hcenter
+                                                                 : align_right);
         image_->vertical_alignment = BIND((alignment->current_index, index),
-                                          index == 0   ? image::align_top
-                                          : index == 1 ? image::align_vcenter
-                                                       : image::align_bottom);
+                                          index == 0   ? align_top
+                                          : index == 1 ? align_vcenter
+                                                       : align_bottom);
         auto size = caption(page, "", 470, 314);
         size->text =
             BIND((image_->painted_width, w), (image_->painted_height, h),
@@ -854,7 +859,7 @@ private:
         source->y = 100;
         source->width = source->height = 180;
         source->gradient =
-            gradient{gradient::vertical,
+            gradient{orientation::vertical,
                      {{0, 0x53dbc0}, {.5f, 0xe8ac5b}, {1, 0x53dbc0}}};
         source->angle = BIND((amount->value, value), value * 360);
         caption(page, "ConicalGradient angle", 0, 296);
@@ -901,14 +906,14 @@ private:
                                  "Shader status: " + std::to_string(status) +
                                      (log.empty() ? "" : " / " + log));
         auto borderless =
-            toggle(page, "Borderless window", 0, 390, host_->borderless());
+            toggle(page, "Borderless window", 0, 390, this->borderless());
         borders_ = borderless;
         borderless->toggled += [this, borderless]() mutable {
             constexpr auto flag = window_flags::frameless_window_hint;
             const auto current = *host_->flags;
             host_->flags =
                 *borderless->checked ? current | flag : current & ~flag;
-            borderless->checked = host_->borderless();
+            borderless->checked = this->borderless();
         };
         window_status_ = caption(page, "Native move support", 0, 434);
         caption(page,

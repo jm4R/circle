@@ -244,8 +244,8 @@ TEST_CASE("Grid track maxima combine finite and unbounded item hints",
 TEST_CASE("Grid RTL alignment retains physical side margins like QML",
           "[layout][grid-alignment-qml]")
 {
-    const auto alignment =
-        GENERATE(align_none, align_left, align_hcenter, align_right);
+    const auto alignment = GENERATE(as<std::uint32_t>{}, align_none, align_left,
+                                    align_hcenter, align_right);
     const bool rtl = GENERATE(false, true);
     runtime host;
     auto grid = make_ptr<grid_layout>();

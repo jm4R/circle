@@ -1,6 +1,8 @@
 #include <circle/controls/tool_button.hpp>
 #include <circle/runtime.hpp>
 
+#include "private/context_access.hpp"
+
 #include <include/core/SkCanvas.h>
 #include <include/core/SkPaint.h>
 #include <include/core/SkSurface.h>
@@ -37,8 +39,7 @@ SkColor background_pixel(item& target)
     surface->getCanvas()->clear(SK_ColorTRANSPARENT);
     gfx::context context;
     context.canvas = surface->getCanvas();
-    context.surface = surface.get();
-    context.runtime_service = runtime::current();
+    gfx::runtime_of(context) = runtime::current();
     target.render(context);
     SkColor result{};
     REQUIRE(surface->readPixels(sk_color_pixel_info(), &result, sizeof(result),

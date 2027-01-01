@@ -137,9 +137,11 @@ bool completion_queue::empty() const
 
 void completion_queue::close()
 {
+    // Destroying captured state may push again.
+    std::deque<std::shared_ptr<background_task_state>> dropped;
     std::lock_guard lock{mutex_};
     closed_ = true;
-    done_.clear();
+    dropped.swap(done_);
     wake_ = {};
 }
 

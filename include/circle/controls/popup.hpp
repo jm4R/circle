@@ -8,6 +8,7 @@
 #include <circle/reactive/signal.hpp>
 #include <circle/transition.hpp>
 
+#include <functional>
 #include <limits>
 #include <optional>
 #include <utility>
@@ -126,13 +127,32 @@ public:
     void set_parent(item_ptr value);
     circle::scene* scene() const;
 
+    // As item::adjust_theme(). A popup starts from the theme of the scene, not
+    // of its parent.
+    void adjust_theme(std::function<void(theme&)> adjust);
+    theme resolved_theme() const;
+
     // Children belong to content_item.
+    using child_container = popup;
     template <typename T>
     tracking_ptr<T> add()
     {
-        return child_host().template add<T>();
+        if constexpr (std::is_base_of_v<item, T>)
+        {
+            auto created = make_ptr<T>();
+            tracking_ptr<T> result = created;
+            own_child(std::move(created));
+            return result;
+        }
+        else
+        {
+            auto result = child_host().template add<T>();
+            object_added(result);
+            return result;
+        }
     }
-    void add(item_ptr child) { child_host().add(std::move(child)); }
+    virtual void add(item_ptr child);
+    virtual void insert_after(const item_ptr& sibling, item_ptr child);
     item& child_host() const;
 
     template <typename T>
@@ -157,6 +177,10 @@ public:
     std::pair<float, float> map_to_local(float scene_x, float scene_y) const;
 
 protected:
+    // As in item.
+    virtual void own_child(ptr<item> child);
+    virtual void object_added(const tracking_ptr<object>& /*value*/) {}
+
     // Paints the panel behind the content.
     virtual void draw(gfx::context ctx);
     virtual void update_implicit_size();
@@ -178,8 +202,6 @@ protected:
         play_visibility_transition(bool entering,
                                    std::function<void()> finished);
 
-    circle::theme resolved_theme() const;
-    bool effectively_enabled() const;
     void redraw();
     void redraw_backdrop();
     void reposition();
@@ -191,7 +213,9 @@ protected:
     void limit_height(unit value) { height_limit_ = value; }
     // The assigned x and y, before margins and centering.
     point requested_position() const { return requested_position_; }
-    void set_cursor(std::string value);
+    void set_cursor(cursor_shape value);
+    // item::order_children() for the children of child_host().
+    void order_content(const std::vector<item_ptr>& order);
     // Owns a part until the popup's handles have expired.
     template <typename T>
     tracking_ptr<T> retain_part(ptr<T> part)

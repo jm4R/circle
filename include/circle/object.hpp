@@ -12,8 +12,25 @@
 
 namespace circle {
 
+class behavior_base;
+template <typename T>
 class behavior;
 class number_animation;
+template <typename T>
+class property_animation;
+
+namespace detail {
+template <typename T>
+struct behavior_animation
+{
+    using type = property_animation<T>;
+};
+template <>
+struct behavior_animation<unit>
+{
+    using type = number_animation;
+};
+} // namespace detail
 
 class CIRCLE_API object : public circle::enable_tracking_from_this<object>
 {
@@ -21,8 +38,11 @@ public:
     object();
     virtual ~object();
 
-    behavior& behavior_on(property<unit>& target,
-                          ptr<number_animation> animation);
+    // Defined in circle/behavior.hpp.
+    template <typename T>
+    behavior<T>& behavior_on(
+        property<T>& target,
+        ptr<typename detail::behavior_animation<T>::type> animation);
 
     object(const object&) = delete;
     object& operator=(const object&) = delete;
@@ -39,7 +59,7 @@ private:
     friend class popup;
     using enable_tracking_from_this<object>::invalidate_tracking;
 
-    std::vector<std::unique_ptr<behavior>> behaviors_;
+    std::vector<std::unique_ptr<behavior_base>> behaviors_;
     friend class application;
     friend class scene;
 };

@@ -10,9 +10,11 @@
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_pen.h>
+#include <SDL3/SDL_stdinc.h>
 
 #include <algorithm>
 #include <cctype>
+#include <iterator>
 
 namespace circle {
 
@@ -28,6 +30,59 @@ mouse_buttons button_mask(Uint8 button)
         return mouse_buttons::none;
     }
     return static_cast<mouse_buttons>(1u << (button - 1u));
+}
+
+// Like Qt, the numeric keypad stands for the keys printed on it: digits with
+// Num Lock, navigation without.
+SDL_Keycode without_keypad(SDL_Keycode key, SDL_Keymod modifiers)
+{
+    struct keypad_key
+    {
+        SDL_Keycode keypad;
+        SDL_Keycode locked;
+        SDL_Keycode unlocked;
+    };
+    static constexpr keypad_key keys[] = {
+        {SDLK_KP_0, SDLK_0, SDLK_INSERT},
+        {SDLK_KP_1, SDLK_1, SDLK_END},
+        {SDLK_KP_2, SDLK_2, SDLK_DOWN},
+        {SDLK_KP_3, SDLK_3, SDLK_PAGEDOWN},
+        {SDLK_KP_4, SDLK_4, SDLK_LEFT},
+        {SDLK_KP_5, SDLK_5, SDLK_CLEAR},
+        {SDLK_KP_6, SDLK_6, SDLK_RIGHT},
+        {SDLK_KP_7, SDLK_7, SDLK_HOME},
+        {SDLK_KP_8, SDLK_8, SDLK_UP},
+        {SDLK_KP_9, SDLK_9, SDLK_PAGEUP},
+        {SDLK_KP_PERIOD, SDLK_PERIOD, SDLK_DELETE},
+        {SDLK_KP_COMMA, SDLK_COMMA, SDLK_DELETE},
+        {SDLK_KP_DIVIDE, SDLK_SLASH, SDLK_SLASH},
+        {SDLK_KP_MULTIPLY, SDLK_ASTERISK, SDLK_ASTERISK},
+        {SDLK_KP_MINUS, SDLK_MINUS, SDLK_MINUS},
+        {SDLK_KP_PLUS, SDLK_PLUS, SDLK_PLUS},
+        {SDLK_KP_EQUALS, SDLK_EQUALS, SDLK_EQUALS},
+    };
+    const auto* found = std::ranges::find(keys, key, &keypad_key::keypad);
+    if (found == std::end(keys))
+    {
+        return key;
+    }
+    return modifiers & SDL_KMOD_NUM ? found->locked : found->unlocked;
+}
+
+std::string typed_text(const SDL_KeyboardEvent& source, SDL_Keycode key)
+{
+    const bool keypad = key != source.key;
+    const auto typed =
+        keypad ? key
+               : SDL_GetKeyFromScancode(source.scancode, source.mod, false);
+    constexpr SDL_Keycode first_printable = 0x20;
+    if (typed < first_printable || typed == SDLK_DELETE || typed > 0x10ffff)
+    {
+        return {};
+    }
+    char encoded[5]{};
+    SDL_UCS4ToUTF8(typed, encoded);
+    return encoded;
 }
 
 key_modifiers current_modifiers()
@@ -265,17 +320,21 @@ event to_circle_event(const SDL_Event& source, size touch_extent)
     case SDL_EVENT_KEY_DOWN:
     case SDL_EVENT_KEY_UP:
         result.type = event_type::key;
-        result.key = {
-            static_cast<key_code>(source.key.key),
-            static_cast<scan_code>(source.key.scancode),
-            static_cast<key_modifiers>(source.key.mod),
-            source.key.repeat,
-            false,
-            source.type == SDL_EVENT_KEY_DOWN ? key_event_type::press
-                                              : key_event_type::release,
-            source.key.timestamp,
-        };
-        break;
+        {
+            const auto key = without_keypad(source.key.key, source.key.mod);
+            result.key = {
+                static_cast<key_code>(key),
+                static_cast<scan_code>(source.key.scancode),
+                static_cast<key_modifiers>(source.key.mod),
+                source.key.repeat,
+                false,
+                source.type == SDL_EVENT_KEY_DOWN ? key_event_type::press
+                                                  : key_event_type::release,
+                source.key.timestamp,
+                typed_text(source.key, key),
+            };
+            break;
+        }
     case SDL_EVENT_TEXT_INPUT:
         result.type = event_type::text_input;
         result.text_input.text = source.text.text ? source.text.text : "";

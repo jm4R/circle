@@ -33,8 +33,24 @@ public:
     void describe_accessibility(
         accessible_description& description) const override;
 
+    // Like the default property of a QML Menu: any item becomes a row and a
+    // menu a submenu, both owned by this menu.
+    using child_container = menu;
+    using popup::add;
+    // Adds an existing row or submenu, which keeps its owner.
+    void add(item_ptr row) override
+    {
+        insert_row(row_count(), std::move(row), {});
+    }
+    void add(tracking_ptr<menu> value) { add_menu(std::move(value)); }
+    // After a child of the menu; a row of the menu moves there.
+    void insert_after(const item_ptr& sibling, item_ptr row) override;
+    void move_item(int from, int to);
+
     tracking_ptr<menu_item> add_item(std::string text);
-    tracking_ptr<menu_item> item_at(int index) const;
+    item_ptr item_at(int index) const;
+    // Empty for a row of another type, such as a menu_separator.
+    tracking_ptr<menu_item> menu_item_at(int index) const;
     void add_menu(tracking_ptr<menu> value);
     void insert_menu(int index, tracking_ptr<menu> value);
     tracking_ptr<menu> menu_at(int index) const;
@@ -43,6 +59,8 @@ public:
     void dismiss() override;
 
 protected:
+    void own_child(ptr<item> child) override;
+    void object_added(const tracking_ptr<object>& value) override;
     void set_visible(bool value) override;
     void update_implicit_size() override;
     void on_theme_changed() override;
@@ -53,14 +71,20 @@ protected:
 private:
     struct entry
     {
-        ptr<menu_item> row;
+        item_ptr row;
+        ptr<item> owner;
+        scoped_connection row_destroyed;
         scoped_connection sub_menu_destroyed;
     };
 
     int row_count() const { return static_cast<int>(items_.size()); }
-    tracking_ptr<menu_item> insert_entry(int index, entry value);
+    static entry make_entry(ptr<item> row);
+    void insert_row(int index, item_ptr row, const item_ptr& after);
+    void insert_entry(int index, entry value, item_ptr after = {});
+    void connect_menu_item(const tracking_ptr<menu_item>& row);
+    void forget_row(const item_ptr& row);
     void erase_sub_menu(int index, bool destroying);
-    int index_of(const menu_item& row) const;
+    int index_of(const item* row) const;
     void update_count_and_layout();
     void relayout();
     void focus_next(int direction);

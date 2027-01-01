@@ -40,7 +40,7 @@ void rectangle_impl::rebuild_gradient_shader(const circle::gradient& g,
 
     auto pts = std::array<SkPoint, 2>{};
     pts[0] = {0, 0};
-    pts[1] = (g.orientation() == circle::gradient::horizontal)
+    pts[1] = (g.orientation() == circle::orientation::horizontal)
                  ? SkPoint{width, 0}
                  : SkPoint{0, height};
 
@@ -71,7 +71,7 @@ void rectangle::invalidate()
 
 void rectangle::draw(gfx::context ctx)
 {
-    if (gradient->orientation() == gradient::none)
+    if (gradient->stops().empty())
     {
         draw_inside_color(ctx);
     }

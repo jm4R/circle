@@ -2,6 +2,7 @@
 
 #include <circle/export.hpp>
 
+#include <circle/item.hpp>
 #include <circle/object.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
@@ -37,14 +38,20 @@ public: /*signals*/
 public:
     // A window_shortcut fires only for key events routed through owner.
     explicit shortcut(circle::scene& owner);
+    // Follows the scene of parent, also when that changes later. The
+    // visibility and enabled state of parent do not matter, as in QML.
+    explicit shortcut(item& parent);
     ~shortcut() override;
 
 private:
     bool matches(const circle::scene& event_scene,
                  const key_event& event) const;
+    void initialize();
+    const circle::scene* owner_scene() const;
     void update_text();
 
     circle::scene* owner_{};
+    item_ptr parent_;
     circle::runtime* runtime_{};
 
     friend class runtime;

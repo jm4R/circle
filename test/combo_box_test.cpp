@@ -408,3 +408,79 @@ TEST_CASE("combo box clips long text before its indicator like Qt")
     REQUIRE(view.render(target) == render_result::rendered);
     CHECK(unpainted(124, 0, 300, 140));
 }
+
+namespace {
+struct country
+{
+    std::string name;
+    int code{};
+};
+} // namespace
+
+TEST_CASE("ComboBox shows and follows a list model")
+{
+    // Measured with Qt Quick Controls 6.10.
+    runtime host_runtime;
+    trackable<vector_model<country>> countries{
+        std::vector<country>{{"b", 1}, {"c", 2}, {"d", 3}}};
+    combo_box combo;
+    int activations{};
+    combo.activated += [&](int) { ++activations; };
+    combo.set_model(countries, &country::name);
+    REQUIRE(*combo.count == 3);
+    REQUIRE(*combo.current_index == 0);
+    REQUIRE(*combo.current_text == "b");
+
+    combo.current_index = 1;
+    countries->insert(0, {"a", 0});
+    REQUIRE(*combo.current_index == 1);
+    REQUIRE(*combo.current_text == "b");
+    countries->update(1, [](country& changed) { changed.name = "B"; });
+    REQUIRE(*combo.current_text == "B");
+    REQUIRE(combo.text_at(3) == "d");
+    REQUIRE(combo.find("d") == 3);
+    REQUIRE(combo.find("D") == -1);
+    countries->remove(1, 2);
+    REQUIRE(*combo.count == 2);
+    REQUIRE(*combo.current_text == "d");
+    countries->remove(1);
+    REQUIRE(*combo.current_index == 1);
+    REQUIRE(combo.current_text->empty());
+    countries->clear();
+    REQUIRE(*combo.current_index == -1);
+    REQUIRE(*combo.count == 0);
+    countries->append({"x", 9});
+    REQUIRE(*combo.current_index == -1);
+    REQUIRE(*combo.count == 1);
+    countries->reset({{"p", 1}, {"q", 2}});
+    REQUIRE(*combo.current_index == -1);
+    REQUIRE(combo.text_at(1) == "q");
+    REQUIRE(activations == 0);
+}
+
+TEST_CASE("ComboBox replaces and releases its model")
+{
+    runtime host_runtime;
+    combo_box combo;
+    {
+        trackable<vector_model<std::string>> names{
+            std::vector<std::string>{"one", "two"}};
+        combo.set_model(names);
+        REQUIRE(*combo.current_text == "one");
+        combo.model = {"other"};
+        names->append("three");
+        REQUIRE(*combo.count == 1);
+        REQUIRE(*combo.current_text == "other");
+        combo.set_model(names);
+        REQUIRE(*combo.count == 3);
+        REQUIRE(combo.model->empty());
+    }
+    REQUIRE(*combo.count == 0);
+    REQUIRE(*combo.current_index == -1);
+
+    trackable<vector_model<int>> numbers{std::vector<int>{4, 5}};
+    combo.set_model(numbers, [](int value) { return std::to_string(value); });
+    REQUIRE(*combo.current_text == "4");
+    combo.set_model(nullptr);
+    REQUIRE(*combo.count == 0);
+}

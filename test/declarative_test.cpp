@@ -1,5 +1,8 @@
 #include <catch2/catch.hpp>
 #include <circle/column_layout.hpp>
+#include <circle/controls/scroll_bar.hpp>
+#include <circle/controls/separator.hpp>
+#include <circle/controls/slider.hpp>
 #include <circle/declarative.hpp>
 #include <circle/drag_handler.hpp>
 #include <circle/image.hpp>
@@ -286,30 +289,45 @@ TEST_CASE("CHILDREN deduces the row type from an inline model",
     CHECK(*child->width == 12);
 }
 
-namespace {
-template <typename T>
-concept layout_compatible_alignment =
-    std::uint32_t{T::align_left} == circle::align_left &&
-    std::uint32_t{T::align_right} == circle::align_right &&
-    std::uint32_t{T::align_hcenter} == circle::align_hcenter &&
-    std::uint32_t{T::align_top} == circle::align_top &&
-    std::uint32_t{T::align_bottom} == circle::align_bottom &&
-    std::uint32_t{T::align_vcenter} == circle::align_vcenter;
-
-static_assert(layout_compatible_alignment<circle::text>);
-static_assert(layout_compatible_alignment<image>);
-static_assert(layout_compatible_alignment<text_input>);
-static_assert(layout_compatible_alignment<text_edit>);
-} // namespace
+// An item takes only alignments of the axis; a layout takes all of them.
+static_assert(!std::is_assignable_v<decltype(text_item::horizontal_alignment)&,
+                                    vertical_alignment>);
+static_assert(!std::is_assignable_v<decltype(image::vertical_alignment)&,
+                                    layout_alignment>);
+static_assert((align_left | align_top | align_baseline) == 0x49u);
+static_assert((align_hcenter | align_vcenter) == align_center);
 
 COMPONENT(circle::text, aligned_caption)
 {
     BODY(aligned_caption)
     {
         obj.text = "caption";
+        obj.horizontal_alignment = align_hcenter;
         obj.layout().alignment = align_right | align_bottom;
     }
 };
+
+COMPONENT(separator, upright_line)
+{
+    BODY(upright_line)
+    {
+        // The property of the same name does not hide the type here.
+        obj.orientation = orientation::vertical;
+    }
+};
+
+TEST_CASE("Orientation is one type for every control")
+{
+    trackable<upright_line> line;
+    trackable<slider> value;
+    trackable<scroll_bar> bar;
+    value->orientation = BIND_EQ(line->orientation);
+    bar->orientation = BIND_EQ(line->orientation);
+    CHECK(*value->orientation == orientation::vertical);
+    line->orientation = orientation::horizontal;
+    CHECK(*value->orientation == orientation::horizontal);
+    CHECK(*bar->orientation == orientation::horizontal);
+}
 
 TEST_CASE("Layout alignment flags work unqualified inside text components")
 {

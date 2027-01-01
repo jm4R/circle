@@ -7,10 +7,11 @@
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
 #include <circle/runtime.hpp>
-#include <circle/utils/gfx.hpp>
 
 #include <chrono>
 #include <vector>
+
+union SDL_Event;
 
 namespace circle {
 
@@ -52,6 +53,12 @@ public:
     readonly_property<circle::application_state, application> application_state{
         circle::application_state::active};
 
+    // Closing or destroying the last visible window ends exec(). Hiding it
+    // does not.
+    property<bool> quit_on_last_window_closed{true};
+
+    signal<> last_window_closed;
+
     explicit application(application_options options = {});
     ~application();
 
@@ -60,30 +67,31 @@ public:
     // On Emscripten, exec() hands the loop to the browser and never returns;
     // quit() then stops the loop and exits the wasm program.
     int exec();
+    // Closes the windows that are still open, then ends exec(). A window that
+    // rejects closing cancels this.
     void quit();
 
     bool post_event(event ev);
 
     signal<> before_frame;
 
-    // Legacy pairing used by the native vsync driver. Foreign hosts should
-    // keep the RAII token returned by runtime::request_continuous_frames().
-    void request_continuous_render();
-    void release_continuous_render();
     void set_vsync(bool enabled);
 
     static application* current();
 
 private:
     void process_frame(bool wait_for_event);
-    void handle_sdl_event(const gfx::event& event);
+    void handle_sdl_event(const SDL_Event& event);
+    bool has_window(const window* candidate) const;
+    bool close_windows();
+    void window_closed();
 
     std::vector<window*> windows_;
-    std::vector<continuous_render_token> legacy_continuous_tokens_;
     scoped_connection wake_connection_;
     scoped_connection continuous_connection_;
     std::chrono::steady_clock::time_point last_step_;
     bool quit_{false};
+    bool executing_{false};
 
     friend class window;
     friend struct application_test_access;

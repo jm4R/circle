@@ -446,6 +446,17 @@ struct context_key_hash
 
 struct context_entry
 {
+    context_entry() = default;
+    context_entry(const context_entry&) = delete;
+    context_entry& operator=(const context_entry&) = delete;
+    // Cached textures can keep the device alive for longer, but its callbacks
+    // use the state, so the device must stop calling them.
+    ~context_entry()
+    {
+        if (device)
+            device->shutdown();
+    }
+
     std::shared_ptr<native_context_state> state;
     external_opengl_api api{external_opengl_api::desktop};
     std::shared_ptr<gfx::render_device> device;
@@ -488,6 +499,9 @@ std::shared_ptr<context_entry> acquire_entry(void* public_identity)
             existing->state->binding == discovered.state->binding &&
             existing->device->valid())
             return existing;
+        // The host replaced the context. A later one can get the address of
+        // the old one, which must not make the old one look current again.
+        existing->state->alive = false;
     }
 
     auto entry = std::make_shared<context_entry>();

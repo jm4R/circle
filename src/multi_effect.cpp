@@ -81,7 +81,7 @@ gfx::texture blurred(const gfx::texture& image, rect destination, rect area,
                          destination.height),
         SkSamplingOptions(SkFilterMode::kLinear), &paint);
     return gfx::texture_access::make(surface->makeImageSnapshot(), area,
-                                     ctx.device);
+                                     gfx::device_of(ctx));
 }
 
 const SkRuntimeEffect* composition()
@@ -262,7 +262,7 @@ void multi_effect::render_effect(gfx::context ctx, const gfx::texture& input,
         !(impl_->source_size == source_size) || !(impl_->target == target) ||
         impl_->rendered_parameters != impl_->parameters ||
         impl_->pixel_ratio != ctx.device_pixel_ratio ||
-        gfx::texture_access::device(impl_->output) != ctx.device)
+        gfx::texture_access::device(impl_->output) != gfx::device_of(ctx))
     {
         auto surface = surface_for(area, ctx);
         if (!surface)
@@ -345,7 +345,7 @@ void multi_effect::render_effect(gfx::context ctx, const gfx::texture& input,
         paint.setShader(builder.makeShader());
         surface->getCanvas()->drawPaint(paint);
         impl_->output = gfx::texture_access::make(surface->makeImageSnapshot(),
-                                                  area, ctx.device);
+                                                  area, gfx::device_of(ctx));
         impl_->input_image = input;
         impl_->mask_image = mask;
         impl_->input_bounds = input.bounds;

@@ -13,7 +13,7 @@ class CIRCLE_API conical_gradient : public item
 public:
     property<item_ptr> source;
     property<circle::gradient> gradient{circle::gradient{
-        circle::gradient::vertical,
+        circle::orientation::vertical,
         {gradient_stop{0.f, white}, gradient_stop{1.f, black}}}};
     property<unit> horizontal_offset{0};
     property<unit> vertical_offset{0};

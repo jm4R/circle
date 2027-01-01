@@ -21,7 +21,7 @@ COMPONENT(rectangle, dot)
     }
 };
 
-const auto dice_gradient = gradient{gradient::horizontal,
+const auto dice_gradient = gradient{orientation::horizontal,
                                     {
                                         {0.0, 0xe0e0e0},
                                         {0.8, color(0xc0, 0xc0, 0xc0, 0xe0)},
@@ -241,7 +241,7 @@ COMPONENT(item, dice_table)
         {
             anchors.set_top(parent, anchors::top);
             anchors.set_horizontal_center(parent, anchors::horizontal_center);
-            obj.value = "Click a die to roll it";
+            obj.text = "Click a die to roll it";
             obj.font.pixel_size = 22;
             obj.color = 0xf2f5f7;
         }
@@ -260,7 +260,7 @@ COMPONENT(item, dice_table)
             anchors.set_horizontal_center(parent, anchors::horizontal_center);
             obj.font.pixel_size = 20;
             obj.color = 0xaeb7c5;
-            obj.value = BIND((root->left_die->value, a),
+            obj.text = BIND((root->left_die->value, a),
                              (root->right_die->value, b),
                              "Total: " + std::to_string(a + b));
         }

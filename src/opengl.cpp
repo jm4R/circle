@@ -306,8 +306,7 @@ bool external_opengl_target::begin_frame(gfx::context& ctx)
             return false;
         }
 
-        ctx.device = impl_->external->device;
-        ctx.surface = impl_->surface.get();
+        gfx::device_of(ctx) = impl_->external->device;
         ctx.canvas = impl_->surface->getCanvas();
         ctx.device_pixel_ratio = framebuffer.device_pixel_ratio;
         ctx.canvas->restoreToCount(1);

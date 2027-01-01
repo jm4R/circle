@@ -68,7 +68,6 @@ application::~application()
 {
     wake_connection_.disconnect();
     continuous_connection_.disconnect();
-    legacy_continuous_tokens_.clear();
 }
 
 application* application::current()
@@ -78,6 +77,7 @@ application* application::current()
 
 int application::exec()
 {
+    executing_ = true;
 #ifdef __EMSCRIPTEN__
     // The browser owns the event loop: frames run from requestAnimationFrame
     // and this call never returns. Unwinding out of main() leaves its locals
@@ -99,6 +99,8 @@ int application::exec()
     {
         process_frame(true);
     }
+    quit_ = false;
+    executing_ = false;
 #endif
     return 0;
 }
@@ -176,19 +178,6 @@ bool application::post_event(event ev)
     return SDL_PushEvent(&sdl_ev);
 }
 
-void application::request_continuous_render()
-{
-    legacy_continuous_tokens_.push_back(request_continuous_frames());
-}
-
-void application::release_continuous_render()
-{
-    if (!legacy_continuous_tokens_.empty())
-    {
-        legacy_continuous_tokens_.pop_back();
-    }
-}
-
 void application::set_vsync(bool enabled)
 {
     if (!windows_.empty())
@@ -202,7 +191,7 @@ void application::handle_sdl_event(const gfx::event& ev)
     switch (ev.type)
     {
     case SDL_EVENT_QUIT:
-        quit_ = true;
+        quit_ = quit_ || close_windows();
         break;
     case SDL_EVENT_WILL_ENTER_BACKGROUND:
         application_state.set(circle::application_state::inactive);
@@ -241,9 +230,43 @@ void application::handle_sdl_event(const gfx::event& ev)
         break;
     }
 
-    for (auto* window : windows_)
+    // A handler may destroy or open windows.
+    const auto windows = windows_;
+    for (auto* window : windows)
     {
-        window->handle_sdl_event(ev);
+        if (has_window(window))
+        {
+            window->handle_sdl_event(ev);
+        }
+    }
+}
+
+bool application::has_window(const window* candidate) const
+{
+    return std::ranges::find(windows_, candidate) != windows_.end();
+}
+
+bool application::close_windows()
+{
+    const auto windows = windows_;
+    return std::ranges::all_of(windows, [this](auto* window) {
+        return !has_window(window) || window->close();
+    });
+}
+
+void application::window_closed()
+{
+    const bool any_visible = std::ranges::any_of(windows_, [](auto* window) {
+        return *window->visibility != window_visibility::hidden;
+    });
+    if (!executing_ || any_visible)
+    {
+        return;
+    }
+    last_window_closed();
+    if (quit_on_last_window_closed)
+    {
+        quit();
     }
 }
 

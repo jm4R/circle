@@ -1,6 +1,7 @@
 #pragma once
 
 #include <circle/accessibility.hpp>
+#include <circle/alignment.hpp>
 #include <circle/anchors.hpp>
 #include <circle/animation.hpp>
 #include <circle/animation_driver.hpp>
@@ -9,6 +10,7 @@
 #include <circle/background_task.hpp>
 #include <circle/behavior.hpp>
 #include <circle/border_image.hpp>
+#include <circle/canvas.hpp>
 #include <circle/color.hpp>
 #include <circle/color_animation.hpp>
 #include <circle/column.hpp>
@@ -16,6 +18,7 @@
 #include <circle/component.hpp>
 #include <circle/conical_gradient.hpp>
 #include <circle/controls.hpp>
+#include <circle/cursor.hpp>
 #include <circle/declarative.hpp>
 #include <circle/diagnostics.hpp>
 #include <circle/drag.hpp>
@@ -25,6 +28,7 @@
 #include <circle/easing.hpp>
 #include <circle/embedded_view.hpp>
 #include <circle/event.hpp>
+#include <circle/file_dialog.hpp>
 #include <circle/flickable.hpp>
 #include <circle/flow.hpp>
 #include <circle/focus_scope.hpp>
@@ -34,10 +38,12 @@
 #include <circle/gradient.hpp>
 #include <circle/grid.hpp>
 #include <circle/grid_layout.hpp>
+#include <circle/grid_view.hpp>
 #include <circle/icon.hpp>
 #include <circle/image.hpp>
 #include <circle/image_cache.hpp>
 #include <circle/inner_shadow.hpp>
+#include <circle/interpolator.hpp>
 #include <circle/item.hpp>
 #include <circle/item_layer.hpp>
 #include <circle/layout.hpp>
@@ -51,12 +57,15 @@
 #include <circle/object.hpp>
 #include <circle/opacity_mask.hpp>
 #include <circle/opengl.hpp>
+#include <circle/orientation.hpp>
 #include <circle/parallel_animation.hpp>
 #include <circle/path_angle_arc.hpp>
 #include <circle/path_line.hpp>
+#include <circle/platform_services.hpp>
 #include <circle/pointer_handler.hpp>
 #include <circle/positioner.hpp>
 #include <circle/property_action.hpp>
+#include <circle/property_animation.hpp>
 #include <circle/radial_gradient.hpp>
 #include <circle/reactive/bind.hpp>
 #include <circle/reactive/property.hpp>
@@ -78,6 +87,7 @@
 #include <circle/shape_path.hpp>
 #include <circle/shortcut.hpp>
 #include <circle/stack_layout.hpp>
+#include <circle/table_view.hpp>
 #include <circle/tap_handler.hpp>
 #include <circle/text.hpp>
 #include <circle/text_edit.hpp>
@@ -86,6 +96,7 @@
 #include <circle/theme.hpp>
 #include <circle/timer.hpp>
 #include <circle/transition.hpp>
+#include <circle/tree_view.hpp>
 #include <circle/utils/font_database.hpp>
 #include <circle/utils/gfx.hpp>
 #include <circle/utils/utf8.hpp>

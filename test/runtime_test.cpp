@@ -101,8 +101,9 @@ TEST_CASE("Host runtime advances timers without SDL", "[runtime][timer]")
     REQUIRE(runtime::current() == &other);
 }
 
-TEST_CASE("Host runtime coalesces repeating timer backlog and permits destruction",
-          "[runtime][timer]")
+TEST_CASE(
+    "Host runtime coalesces repeating timer backlog and permits destruction",
+    "[runtime][timer]")
 {
     runtime host;
     int triggers = 0;
@@ -216,7 +217,7 @@ TEST_CASE("Attached text retains its scene runtime during foreign activation",
 
     {
         runtime_activation activate_second{second};
-        label->value = "owned by the first scene";
+        label->text = "owned by the first scene";
         label->font.pixel_size = 20;
     }
 
@@ -224,7 +225,7 @@ TEST_CASE("Attached text retains its scene runtime during foreign activation",
     REQUIRE(*label->implicit_width > 0);
     const auto width_with_foreign_activation = *label->implicit_width;
     auto* previous = runtime_test_access::set_current(nullptr);
-    label->value = "still owned by the first scene";
+    label->text = "still owned by the first scene";
     const auto had_no_active_runtime = runtime::current() == nullptr;
     const auto width_without_activation = *label->implicit_width;
     runtime_test_access::set_current(previous);
@@ -267,13 +268,14 @@ TEST_CASE("Runtime font overlays do not leak", "[runtime][fonts]")
     first.fonts().add_memory(
         reinterpret_cast<const std::byte*>(Roboto_Regular_ttf),
         Roboto_Regular_ttf_len);
-    first.fonts().set_emergency_familly("Roboto");
+    first.fonts().set_emergency_family("Roboto");
 
     REQUIRE(font_database_test_access::custom_count(first.fonts()) == 1);
     REQUIRE(font_database_test_access::custom_count(second.fonts()) == 0);
     REQUIRE(font_database_test_access::emergency_family(first.fonts()) ==
             "roboto");
-    REQUIRE(font_database_test_access::emergency_family(second.fonts()).empty());
+    REQUIRE(
+        font_database_test_access::emergency_family(second.fonts()).empty());
 }
 
 #endif
@@ -614,6 +616,51 @@ TEST_CASE("Cancelled, failing and orphaned background tasks are contained",
     }
     std::this_thread::sleep_for(40ms);
     set_diagnostic_handler(std::move(previous));
+}
+
+TEST_CASE("Posted tasks run on the owner thread in order", "[runtime]")
+{
+    std::vector<int> order;
+    std::thread::id ran_on;
+    std::atomic<int> wakes{};
+    runtime host;
+    host.set_background_wake([&] { ++wakes; });
+    std::thread{[&] {
+        host.post([&] {
+            ran_on = std::this_thread::get_id();
+            order.push_back(1);
+            host.post([&] { order.push_back(3); });
+        });
+        host.post([&] { order.push_back(2); });
+    }}.join();
+    REQUIRE(wakes == 2);
+    REQUIRE(order.empty());
+    REQUIRE(host.state().next_timer == std::chrono::milliseconds{0});
+    REQUIRE(host.pending_background_tasks() == 0);
+    host.advance(0ms);
+    REQUIRE(order == std::vector{1, 2});
+    REQUIRE(ran_on == std::this_thread::get_id());
+    host.advance(0ms);
+    REQUIRE(order == std::vector{1, 2, 3});
+}
+
+TEST_CASE("Tasks posted to a destroyed runtime are dropped", "[runtime]")
+{
+    struct posts_when_destroyed
+    {
+        runtime* host;
+        ~posts_when_destroyed()
+        {
+            host->post([] {});
+        }
+    };
+    int runs{};
+    {
+        runtime host;
+        auto state = std::make_shared<posts_when_destroyed>(&host);
+        host.post([&runs, state] { ++runs; });
+    }
+    REQUIRE(runs == 0);
 }
 
 namespace circle {

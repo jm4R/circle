@@ -5,6 +5,8 @@ namespace circle {
 class application;
 class animation_driver;
 struct key_event;
+struct theme;
+struct file_dialog_request;
 class drag_handler;
 class glow;
 class item;

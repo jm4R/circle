@@ -37,7 +37,6 @@ std::pair<int, int> rendered_text_bounds(circle::text_input& value, int height)
     value.height = height;
     circle::gfx::context ctx;
     ctx.canvas = surface->getCanvas();
-    ctx.surface = surface.get();
     value.render_source(ctx);
 
     std::vector<SkColor> pixels(static_cast<std::size_t>(width * height));
@@ -150,7 +149,7 @@ TEST_CASE("Popup, dialog focus and text layout checks")
             "Modal popup did not block input outside its bounds");
 
     trackable<text_input> editor;
-    editor->vertical_alignment = text_input::align_vcenter;
+    editor->vertical_alignment = align_vcenter;
     editor->font.pixel_size = 16;
     editor->color = black;
     editor->text = "Circle";

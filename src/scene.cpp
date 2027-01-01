@@ -1,12 +1,17 @@
 #include <circle/scene.hpp>
 
+#include <circle/file_dialog.hpp>
+
 #include "private/mnemonic.hpp"
 
 #include <circle/accessibility.hpp>
+#include <circle/drag.hpp>
 
 #include <circle/pointer_handler.hpp>
 #include <circle/render_target.hpp>
 #include <circle/runtime.hpp>
+
+#include <private/context_access.hpp>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkColor.h>
@@ -67,6 +72,7 @@ scene::~scene()
 {
     runtime_->require_owner_thread();
     runtime_activation activation{*runtime_};
+    platform_services_ = {};
     runtime_->detach_shortcuts(*this);
     if (auto* adapter = std::exchange(accessibility_adapter_, nullptr))
     {
@@ -153,7 +159,7 @@ render_result scene::render_frame(render_target& target, render_options options,
             }
             return render_result::target_unavailable;
         }
-        ctx.runtime_service = runtime_;
+        gfx::runtime_of(ctx) = runtime_;
         struct frame_guard
         {
             scene& owner;
@@ -185,14 +191,12 @@ render_result scene::render_frame(render_target& target, render_options options,
         case render_background::theme:
         {
             const auto background = theme->window_background;
-            ctx.clear_color = SkColorSetARGB(background.a, background.r,
-                                             background.g, background.b);
-            ctx.canvas->clear(ctx.clear_color);
+            ctx.canvas->clear(SkColorSetARGB(background.a, background.r,
+                                             background.g, background.b));
             break;
         }
         case render_background::transparent:
-            ctx.clear_color = SK_ColorTRANSPARENT;
-            ctx.canvas->clear(ctx.clear_color);
+            ctx.canvas->clear(SK_ColorTRANSPARENT);
             break;
         case render_background::preserve:
             break;
@@ -736,7 +740,8 @@ bool scene::update_hover(bool deliver_motion)
     }
     auto* cursor_target =
         root_->find_mouse_target(pointer.position.x, pointer.position.y);
-    set_cursor(cursor_target ? cursor_target->cursor.get().c_str() : "default");
+    set_cursor(cursor_target ? *cursor_target->cursor_shape
+                             : cursor_shape::arrow_cursor);
     return accepted;
 }
 
@@ -854,14 +859,20 @@ void scene::update_input_method_area()
     }
     if (area && !(area == input_method_area_))
     {
-        set_text_input_area(*area);
+        if (const auto set_area = platform_services_.set_text_input_area)
+        {
+            set_area(*area);
+        }
     }
     input_method_area_ = area;
     auto current = state ? std::move(*state) : input_method_state{};
     if (current != input_method_state_)
     {
         input_method_state_ = std::move(current);
-        set_input_method_state(input_method_state_);
+        if (const auto set_state = platform_services_.set_input_method_state)
+        {
+            set_state(input_method_state_);
+        }
     }
 }
 
@@ -1187,7 +1198,7 @@ void scene::detach_subtree(item& subtree, const item_ptr* destroying)
     }
     if (!departed.empty())
     {
-        set_cursor("default");
+        set_cursor(cursor_shape::arrow_cursor);
     }
 }
 
@@ -1235,6 +1246,8 @@ void scene::set_active_focus(item* target, circle::focus_reason reason)
     }
     auto losing = std::exchange(
         focused_item_, target ? item::tracking_from(target) : item_ptr{});
+    // Not every item repaints when it gains or loses the focus.
+    invalidate_accessibility();
     // A new text-input session must receive its area even if unchanged.
     input_method_area_.reset();
     const auto is_gaining = [&gaining](const item* candidate) {
@@ -1281,6 +1294,94 @@ void scene::set_active_focus(item* target, circle::focus_reason reason)
     {
         accessibility_adapter_->focus_changed(*this, target);
     }
+}
+
+// The functions are copied before the call, because a host may replace its
+// services from inside of one.
+void scene::set_platform_services(circle::platform_services services)
+{
+    runtime_->require_owner_thread();
+    platform_services_ = std::move(services);
+}
+
+void scene::set_cursor(cursor_shape shape)
+{
+    if (const auto set = platform_services_.set_cursor)
+    {
+        set(shape);
+    }
+}
+
+void scene::start_text_input(input_method_hints hints)
+{
+    if (const auto start = platform_services_.start_text_input)
+    {
+        start(hints);
+    }
+}
+
+void scene::stop_text_input()
+{
+    if (const auto stop = platform_services_.stop_text_input)
+    {
+        stop();
+    }
+}
+
+std::string scene::clipboard_text() const
+{
+    const auto read = platform_services_.read_clipboard;
+    return read ? read() : std::string{};
+}
+
+void scene::set_clipboard_text(const std::string& text)
+{
+    if (const auto write = platform_services_.write_clipboard)
+    {
+        write(text);
+    }
+}
+
+void scene::request_clipboard_text(
+    std::function<void(std::string)> receive) const
+{
+    const auto request = platform_services_.request_clipboard;
+    if (!request)
+    {
+        receive(clipboard_text());
+        return;
+    }
+    request([owner = runtime_, lifetime = runtime_->lifetime(),
+             receive = std::move(receive)](std::string text) {
+        if (!lifetime.expired())
+        {
+            runtime_activation activation{*owner};
+            receive(std::move(text));
+        }
+    });
+}
+
+bool scene::has_asynchronous_clipboard() const
+{
+    return static_cast<bool>(platform_services_.request_clipboard);
+}
+
+bool scene::show_file_dialog(file_dialog_request request)
+{
+    const auto show = platform_services_.show_file_dialog;
+    if (!show)
+    {
+        return false;
+    }
+    show(std::move(request));
+    return true;
+}
+
+std::optional<drop_action>
+    scene::start_platform_drag(const platform_drag_request& request)
+{
+    const auto start = platform_services_.start_drag;
+    return start ? start(request) : std::nullopt;
 }
 
 } // namespace circle

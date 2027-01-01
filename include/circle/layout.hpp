@@ -2,6 +2,7 @@
 
 #include <circle/export.hpp>
 
+#include <circle/alignment.hpp>
 #include <circle/fwd.hpp>
 #include <circle/reactive/property.hpp>
 
@@ -10,19 +11,6 @@
 namespace circle {
 
 class linear_layout;
-
-enum alignment_flag : std::uint32_t
-{
-    align_none = 0,
-    align_left = 1u << 0,
-    align_hcenter = 1u << 1,
-    align_right = 1u << 2,
-    align_top = 1u << 3,
-    align_vcenter = 1u << 4,
-    align_bottom = 1u << 5,
-    align_baseline = 1u << 6,
-    align_center = align_hcenter | align_vcenter
-};
 
 class CIRCLE_API layout_attached
 {
@@ -84,10 +72,5 @@ private:
 };
 
 using layout = layout_attached;
-
-constexpr std::uint32_t operator|(alignment_flag lhs, alignment_flag rhs)
-{
-    return static_cast<std::uint32_t>(lhs) | static_cast<std::uint32_t>(rhs);
-}
 
 } // namespace circle

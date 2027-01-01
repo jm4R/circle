@@ -159,6 +159,7 @@ popup* detail::popup_in_overlay(const item* overlay_child)
 tracking_ptr<flickable> detail::make_scrolled_content(popup& owner)
 {
     auto view = owner.retain_part(make_ptr<flickable>());
+    view->clip = true;
     view->interactive = BIND((view->content_height, content),
                              (view->height, visible), content > visible);
     view->content_width = BIND_EQ(view->width);
@@ -412,6 +413,21 @@ item& popup::child_host() const
 {
     const auto& content = *content_item;
     return content ? *content : *default_content_;
+}
+
+void popup::add(item_ptr child)
+{
+    child_host().add(std::move(child));
+}
+
+void popup::insert_after(const item_ptr& sibling, item_ptr child)
+{
+    child_host().insert_after(sibling, std::move(child));
+}
+
+void popup::own_child(ptr<item> child)
+{
+    child_host().own_child(std::move(child));
 }
 
 void popup::update_scene()
@@ -1041,23 +1057,24 @@ void popup::redraw()
     static_cast<item&>(*panel_).redraw();
 }
 
-void popup::set_cursor(std::string value)
+void popup::order_content(const std::vector<item_ptr>& order)
 {
-    panel_->cursor = std::move(value);
+    child_host().order_children(order);
 }
 
-circle::theme popup::resolved_theme() const
+void popup::set_cursor(cursor_shape value)
 {
-    if (const auto* owner = scene())
-    {
-        return *owner->theme;
-    }
-    return light_theme();
+    panel_->cursor_shape = value;
 }
 
-bool popup::effectively_enabled() const
+void popup::adjust_theme(std::function<void(theme&)> adjust)
 {
-    return static_cast<const popup_panel&>(*panel_).effectively_enabled();
+    panel_->adjust_theme(std::move(adjust));
+}
+
+theme popup::resolved_theme() const
+{
+    return panel_->resolved_theme();
 }
 
 void popup::draw(gfx::context ctx)

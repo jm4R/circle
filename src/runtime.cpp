@@ -108,9 +108,20 @@ runtime::runtime() : impl_{std::make_unique<impl>()}
     live_runtimes.push_back(this);
     if (!active_runtime)
         active_runtime = this;
-    font_database::add_shared_memory(
-        reinterpret_cast<std::byte*>(Roboto_Regular_ttf),
-        Roboto_Regular_ttf_len);
+    // The default font where the system offers none, such as in a browser.
+    [[maybe_unused]] const auto add_font = [](unsigned char* data,
+                                              unsigned size) {
+        font_database::add_shared_memory(reinterpret_cast<std::byte*>(data),
+                                         size);
+    };
+#ifdef CIRCLE_BUNDLED_UPRIGHT_FONTS
+    add_font(Roboto_Regular_ttf, Roboto_Regular_ttf_len);
+    add_font(Roboto_Bold_ttf, Roboto_Bold_ttf_len);
+#endif
+#ifdef CIRCLE_BUNDLED_ITALIC_FONTS
+    add_font(Roboto_Italic_ttf, Roboto_Italic_ttf_len);
+    add_font(Roboto_BoldItalic_ttf, Roboto_BoldItalic_ttf_len);
+#endif
     install_animation_driver(std::make_unique<manual_animation_driver>());
 }
 
@@ -238,6 +249,11 @@ runtime_step_result runtime::advance(std::chrono::nanoseconds delta)
 
     for (auto& task : impl_->completions->take())
     {
+        if (task->posted)
+        {
+            task->completion();
+            continue;
+        }
         detail::run_deferred_work(*task);
         task->finished.store(true, std::memory_order_release);
         --impl_->pending_tasks;
@@ -362,6 +378,21 @@ task_handle runtime::run_in_background(
         notify_wake();
     }
     return task_handle{std::move(task)};
+}
+
+void runtime::post(std::function<void()> task)
+{
+    poster()(std::move(task));
+}
+
+std::function<void(std::function<void()>)> runtime::poster() const
+{
+    return [queue = impl_->completions](std::function<void()> task) {
+        auto state = std::make_shared<detail::background_task_state>();
+        state->completion = std::move(task);
+        state->posted = true;
+        queue->push(std::move(state));
+    };
 }
 
 std::size_t runtime::pending_background_tasks() const

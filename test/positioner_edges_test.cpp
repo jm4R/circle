@@ -472,7 +472,6 @@ TEMPLATE_TEST_CASE("Positioners cull excluded subtrees without changing "
     REQUIRE(surface);
     gfx::context context;
     context.canvas = surface->getCanvas();
-    context.surface = surface.get();
     auto painted = [&](item& root) {
         surface->getCanvas()->clear(SK_ColorWHITE);
         root.polish_tree();

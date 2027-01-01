@@ -7,6 +7,8 @@
 #include <circle/item.hpp>
 #include <circle/runtime.hpp>
 
+#include "private/context_access.hpp"
+
 #include <include/core/SkCanvas.h>
 #include <include/core/SkImage.h>
 #include <include/core/SkStream.h>
@@ -89,8 +91,7 @@ struct rendering
         surface->getCanvas()->clear(SK_ColorTRANSPARENT);
         gfx::context context;
         context.canvas = surface->getCanvas();
-        context.surface = surface.get();
-        context.runtime_service = runtime::current();
+        gfx::runtime_of(context) = runtime::current();
         target.render(context);
     }
 

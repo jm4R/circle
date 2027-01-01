@@ -60,7 +60,6 @@ SkImageInfo pixel_info(int pixel_width, int pixel_height)
 void prepare_canvas(gfx::context& ctx, SkSurface& surface,
                     float device_pixel_ratio)
 {
-    ctx.surface = &surface;
     ctx.canvas = surface.getCanvas();
     ctx.device_pixel_ratio = device_pixel_ratio;
     ctx.canvas->restoreToCount(1);
@@ -305,7 +304,7 @@ bool texture_target::begin_frame(gfx::context& ctx)
     {
         return false;
     }
-    ctx.device = impl_->device;
+    gfx::device_of(ctx) = impl_->device;
     prepare_canvas(ctx, *impl_->surface, impl_->device_pixel_ratio);
     return true;
 }

@@ -345,6 +345,29 @@ void place_axis(property<unit>& position, property<unit>& size, unit start,
 }
 } // namespace
 
+namespace {
+bool on_baseline(const cell& value)
+{
+    return value.rows == 1 &&
+           detail::aligns_baseline(*value.child->layout().alignment);
+}
+
+unit baseline_item_height(const layout_attached& hints, unit implicit_height,
+                          unit minimum, unit maximum)
+{
+    minimum = std::max(unit{0}, minimum);
+    if (*hints.fill_height)
+    {
+        return minimum;
+    }
+    const unit preferred = *hints.preferred_height < 0
+                               ? detail::ceil_to_pixel(implicit_height)
+                               : *hints.preferred_height;
+    return std::clamp(preferred, minimum,
+                      maximum < 0 ? unbounded : std::max(minimum, maximum));
+}
+} // namespace
+
 grid_layout::grid_layout()
 {
     layout().fill_width = layout().fill_height = true;
@@ -412,8 +435,10 @@ void grid_layout::polish()
                 child->implicit_width.value_changed().connect(changed));
             connections.emplace_back(
                 child->implicit_height.value_changed().connect(changed));
+            connections.emplace_back(
+                child->baseline_offset.value_changed().connect(changed));
         }
-        if (child->visible)
+        if (detail::explicitly_visible(*child))
         {
             const auto& hints = child->layout();
             cells.push_back(
@@ -578,6 +603,29 @@ void grid_layout::polish()
                 *hints.fill_height, *hints.vertical_stretch_factor,
                 cell.column);
     }
+    // As in Qt Quick Layouts, items on the baseline make their row as high as
+    // the part above it and the part below it need together.
+    std::vector<detail::baseline_extent> baselines(row_count);
+    for (const auto& cell : cells)
+    {
+        if (on_baseline(cell))
+        {
+            const auto& hints = cell.child->layout();
+            const unit height = detail::ceil_to_pixel(
+                baseline_item_height(hints, *cell.child->implicit_height,
+                                     hints.effective_minimum_height(),
+                                     hints.effective_maximum_height()) +
+                hints.effective_top_margin() + hints.effective_bottom_margin());
+            baselines[cell.row].add(*cell.child->baseline_offset, height);
+        }
+    }
+    for (int row = 0; row < row_count; ++row)
+    {
+        auto& track = vertical_tracks[row];
+        track.minimum = std::max(track.minimum, baselines[row].size());
+        track.maximum = std::max(track.minimum, track.maximum);
+        track.preferred = std::max(track.minimum, track.preferred);
+    }
     measure_spans(horizontal_tracks, horizontal_spans, hspacing);
     measure_spans(vertical_tracks, vertical_spans, vspacing);
     if (uniform_cell_widths)
@@ -637,6 +685,17 @@ void grid_layout::polish()
                 left + *cell.child->width + hints.effective_right_margin();
             cell.child->x =
                 *width - (*cell.child->x - left) - outer_width + left;
+        }
+        if (on_baseline(cell))
+        {
+            cell.child->y = y + baselines[cell.row].position_within(h) -
+                            *cell.child->baseline_offset +
+                            hints.effective_top_margin();
+            cell.child->height =
+                baseline_item_height(hints, *cell.child->implicit_height,
+                                     hints.effective_minimum_height(),
+                                     hints.effective_maximum_height());
+            continue;
         }
         place_axis(
             cell.child->y, cell.child->height, y, h,

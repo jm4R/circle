@@ -2,6 +2,6 @@
 
 namespace circle {
 
-row_layout::row_layout() : linear_layout{axis::horizontal} {}
+row_layout::row_layout() : linear_layout{orientation::horizontal} {}
 
 } // namespace circle

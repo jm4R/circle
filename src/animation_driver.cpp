@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <chrono>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 
 namespace circle {
@@ -179,12 +180,12 @@ protected:
     {
         last_tick_ = std::chrono::steady_clock::now();
         application_->set_vsync(true);
-        application_->request_continuous_render();
+        frames_.emplace(application_->request_continuous_frames());
     }
 
     void stopped() override
     {
-        application_->release_continuous_render();
+        frames_.reset();
         application_->set_vsync(false);
     }
 
@@ -205,7 +206,8 @@ private:
     }
 
     std::chrono::steady_clock::time_point last_tick_;
-    application* application_{};
+    std::optional<continuous_render_token> frames_;
+    circle::application* application_{};
 };
 
 } // namespace

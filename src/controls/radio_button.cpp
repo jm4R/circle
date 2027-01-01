@@ -47,18 +47,17 @@ void radio_button::on_theme_changed()
 void radio_button::update_implicit_size()
 {
     const auto palette = resolved_theme();
-    implicit_width =
-        palette.indicator_size + palette.item_spacing +
-        detail::measure_text_width(label_text(), palette.control_font_size);
+    implicit_width = palette.indicator_size + palette.item_spacing +
+                     detail::measure_text_width(label_text(), palette);
     implicit_height = detail::label_control_height(
-        label_text(), palette.control_font_size,
+        label_text(), palette,
         std::max(palette.small_control_height, palette.indicator_size));
 }
 
 void radio_button::draw(gfx::context ctx)
 {
     const auto palette = resolved_theme();
-    const bool active = effectively_enabled();
+    const bool active = *enabled;
     const float size = std::min<float>(*height, palette.indicator_size);
     const float y = (*height - size) * 0.5f;
     const color fill = pressed   ? palette.surface_pressed
@@ -77,13 +76,12 @@ void radio_button::draw(gfx::context ctx)
             ctx, (size - dot) * 0.5f, y + (size - dot) * 0.5f, dot, dot,
             dot * 0.5f, active ? palette.accent : palette.foreground_disabled);
     }
-    detail::draw_label_text(ctx, label_text(),
-                            active ? palette.foreground
-                                   : palette.foreground_disabled,
-                            palette.control_font_size,
-                            size + palette.item_spacing, *width, 0, *height,
-                            detail::text_underline{mnemonic_range().first,
-                                                   mnemonic_range().second});
+    detail::draw_label_text(
+        ctx, label_text(),
+        active ? palette.foreground : palette.foreground_disabled, palette,
+        size + palette.item_spacing, *width, 0, *height,
+        detail::text_underline{mnemonic_range().first,
+                               mnemonic_range().second});
 }
 
 void radio_button::describe_accessibility(

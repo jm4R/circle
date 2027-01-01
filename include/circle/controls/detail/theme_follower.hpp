@@ -1,8 +1,10 @@
 #pragma once
 
+#include <circle/behavior.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
 
+#include <optional>
 #include <utility>
 
 namespace circle::detail {
@@ -17,7 +19,9 @@ class theme_follower
 public:
     explicit theme_follower(property<T>& target)
         : target_{target}, assignment_{target.value_changed().connect([this] {
-              if (!applying_)
+              // A Behavior delivers a theme value later, sample by sample.
+              if (!applying_ &&
+                  !(applied_ && behavior<T>::target_of(target_) == applied_))
               {
                   assigned_ = true;
               }
@@ -34,6 +38,7 @@ public:
         {
             return;
         }
+        applied_ = next;
         applying_ = true;
         target_ = std::move(next);
         applying_ = false;
@@ -41,6 +46,7 @@ public:
 
 private:
     property<T>& target_;
+    std::optional<T> applied_;
     scoped_connection assignment_;
     bool assigned_{};
     bool applying_{};

@@ -9,6 +9,7 @@
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 #include <circle/sdl_input_adapter.hpp>
+#include <circle/shortcut.hpp>
 #include <circle/tap_handler.hpp>
 #include <circle/text_edit.hpp>
 #include <circle/text_input.hpp>
@@ -281,7 +282,10 @@ protected:
 class input_service_scene : public scene
 {
 public:
-    using scene::scene;
+    input_service_scene(unit width, unit height) : scene{width, height}
+    {
+        install_services();
+    }
 
     int starts{};
     int stops{};
@@ -289,39 +293,32 @@ public:
     int area_updates{};
     rect input_area;
     std::string clipboard;
+    std::function<void(std::string)> pending_clipboard_read;
 
-    void start_text_input(input_method_hints value) override
+    void install_services(bool asynchronous_clipboard = false)
     {
-        hints = value;
-        ++starts;
-    }
-    void stop_text_input() override { ++stops; }
-    void set_text_input_area(rect area) override
-    {
-        input_area = area;
-        ++area_updates;
-    }
-    bool asynchronous_clipboard{};
-    mutable std::function<void(std::string)> pending_clipboard_read;
-
-    std::string clipboard_text() const override { return clipboard; }
-    void request_clipboard_text(
-        std::function<void(std::string)> receive) const override
-    {
-        if (!asynchronous_clipboard)
+        circle::platform_services services;
+        services.start_text_input = [this](input_method_hints value) {
+            hints = value;
+            ++starts;
+        };
+        services.stop_text_input = [this] { ++stops; };
+        services.set_text_input_area = [this](rect area) {
+            input_area = area;
+            ++area_updates;
+        };
+        services.read_clipboard = [this] { return clipboard; };
+        services.write_clipboard = [this](std::string_view text) {
+            clipboard = text;
+        };
+        if (asynchronous_clipboard)
         {
-            receive(clipboard);
-            return;
+            services.request_clipboard =
+                [this](std::function<void(std::string)> receive) {
+                    pending_clipboard_read = std::move(receive);
+                };
         }
-        pending_clipboard_read = std::move(receive);
-    }
-    bool has_asynchronous_clipboard() const override
-    {
-        return asynchronous_clipboard;
-    }
-    void set_clipboard_text(const std::string& text) override
-    {
-        clipboard = text;
+        set_platform_services(std::move(services));
     }
 };
 
@@ -947,7 +944,7 @@ TEST_CASE("Text field context menu copies, pastes and keeps the selection",
     REQUIRE(context->item_at(0)->enabled);
     REQUIRE_FALSE(context->item_at(2)->enabled);
 
-    context->item_at(1)->clicked();
+    context->menu_item_at(1)->clicked();
     REQUIRE_FALSE(context->opened);
     REQUIRE(view.clipboard == "hello");
     REQUIRE(field->focus);
@@ -961,7 +958,7 @@ TEST_CASE("Text field context menu copies, pastes and keeps the selection",
     view.send_pointer_event(release);
     REQUIRE(context->opened);
     REQUIRE(context->item_at(2)->enabled);
-    context->item_at(2)->clicked();
+    context->menu_item_at(2)->clicked();
     REQUIRE(field->text == "hello worldhello");
 }
 
@@ -970,7 +967,7 @@ TEST_CASE("Text field context menu pastes an asynchronously read clipboard",
 {
     runtime host_runtime;
     input_service_scene view{300, 200};
-    view.asynchronous_clipboard = true;
+    view.install_services(true);
     auto field = view.content_item()->add<text_field>();
     field->width = 200;
     field->text = "abc";
@@ -998,7 +995,7 @@ TEST_CASE("Text field context menu pastes an asynchronously read clipboard",
     REQUIRE(context);
     REQUIRE(context->item_at(2)->enabled);
 
-    context->item_at(2)->clicked();
+    context->menu_item_at(2)->clicked();
     REQUIRE(view.pending_clipboard_read);
     REQUIRE(field->text == "abc");
 
@@ -1032,7 +1029,7 @@ TEST_CASE("Pasting starts a password-echo-on-edit session like typing",
     field->focus = false;
     field->text = "secret";
     field->focus = true;
-    view.asynchronous_clipboard = true;
+    view.install_services(true);
     pointer_event press;
     press.type = pointer_event_type::press;
     press.position = {20, *field->height / 2};
@@ -1049,7 +1046,7 @@ TEST_CASE("Pasting starts a password-echo-on-edit session like typing",
         }
     }
     REQUIRE(context);
-    context->item_at(2)->clicked();
+    context->menu_item_at(2)->clicked();
     REQUIRE(view.pending_clipboard_read);
     view.pending_clipboard_read("menu");
     REQUIRE(field->text == "menu");
@@ -1504,4 +1501,78 @@ TEST_CASE("SDL wheel directions move Flickable towards the requested edge",
     REQUIRE(send_sdl_input_event(view, source));
     REQUIRE(content->content_x == Approx(0));
     REQUIRE(content->content_y == Approx(0));
+}
+
+TEST_CASE("Keypad keys arrive as what they stand for", "[input]")
+{
+    const auto translated = [](SDL_Keycode key, SDL_Keymod modifiers) {
+        SDL_Event source{};
+        source.type = SDL_EVENT_KEY_DOWN;
+        source.key.key = key;
+        source.key.mod = modifiers;
+        return to_circle_event(source).key;
+    };
+    REQUIRE(translated(SDLK_KP_7, SDL_KMOD_NUM).key == key_code::digit_7);
+    REQUIRE(translated(SDLK_KP_7, SDL_KMOD_NUM).text == "7");
+    REQUIRE(translated(SDLK_KP_7, SDL_KMOD_NONE).key == key_code::home);
+    REQUIRE(translated(SDLK_KP_7, SDL_KMOD_NONE).text.empty());
+    REQUIRE(translated(SDLK_KP_PLUS, SDL_KMOD_NONE).key == key_code::plus);
+    REQUIRE(translated(SDLK_KP_PLUS, SDL_KMOD_NONE).text == "+");
+    REQUIRE(translated(SDLK_KP_ENTER, SDL_KMOD_NUM).key ==
+            key_code::keypad_enter);
+    REQUIRE(translated(SDLK_INSERT, SDL_KMOD_NONE).key == key_code::insert);
+}
+
+TEST_CASE("Key events carry the typed character", "[input]")
+{
+    const auto text_of = [](SDL_Scancode scancode, SDL_Keymod modifiers) {
+        SDL_Event source{};
+        source.type = SDL_EVENT_KEY_DOWN;
+        source.key.scancode = scancode;
+        source.key.key = SDL_GetKeyFromScancode(scancode, SDL_KMOD_NONE, false);
+        source.key.mod = modifiers;
+        return to_circle_event(source).key.text;
+    };
+    // SDL starts with the US layout.
+    REQUIRE(text_of(SDL_SCANCODE_A, SDL_KMOD_NONE) == "a");
+    REQUIRE(text_of(SDL_SCANCODE_A, SDL_KMOD_LSHIFT) == "A");
+    REQUIRE(text_of(SDL_SCANCODE_SLASH, SDL_KMOD_LSHIFT) == "?");
+    REQUIRE(text_of(SDL_SCANCODE_LEFT, SDL_KMOD_NONE).empty());
+    REQUIRE(text_of(SDL_SCANCODE_RETURN, SDL_KMOD_NONE).empty());
+    REQUIRE(text_of(SDL_SCANCODE_DELETE, SDL_KMOD_NONE).empty());
+}
+
+TEST_CASE("Shortcuts match characters typed with Shift", "[input][scene]")
+{
+    runtime host_runtime;
+    scene view{100, 100};
+    std::string order;
+    const auto add = [&](const char* sequence, char mark) {
+        auto created = view.content_item()->add<shortcut>();
+        created->sequence = sequence;
+        created->activated += [&order, mark] { order += mark; };
+        return created;
+    };
+    REQUIRE(*add("Ctrl++", 'p')->portable_text == "Ctrl++");
+    REQUIRE(*add("Ctrl+=", 'e')->portable_text == "Ctrl+=");
+    REQUIRE(*add("Ctrl+Shift+S", 'S')->portable_text == "Ctrl+Shift+S");
+    REQUIRE(*add("Ctrl+S", 's')->portable_text == "Ctrl+S");
+    REQUIRE(*add("Shift+Insert", 'i')->portable_text == "Shift+Ins");
+    REQUIRE(*add("volume up", 'v')->portable_text == "Volume Up");
+    const auto press = [&](key_code key, key_modifiers modifiers,
+                           const char* text) {
+        key_event event{key};
+        event.modifiers = modifiers;
+        event.text = text;
+        view.send_key_event(event);
+    };
+    const auto control = key_modifiers::left_control;
+    const auto control_shift = control | key_modifiers::left_shift;
+    press(key_code::equal, control, "=");
+    press(key_code::equal, control_shift, "+");
+    press(key_code::s, control_shift, "S");
+    press(key_code::s, control, "s");
+    press(key_code::insert, key_modifiers::left_shift, "");
+    press(key_code::volume_up, key_modifiers::none, "");
+    REQUIRE(order == "epSsiv");
 }

@@ -16,77 +16,16 @@ namespace circle {
 #else
 #    define CIRCLE_PRIVATE_IMPL
 #endif
-class embedded_scene final : public scene
-{
-public:
-    embedded_scene(runtime& owner, embedded_platform_services& services)
-        : scene{owner, 0, 0}, services_{services}
-    {
-    }
-
-    void start_text_input(input_method_hints) override
-    {
-        if (services_.set_text_input_active)
-        {
-            services_.set_text_input_active(true);
-        }
-    }
-    void stop_text_input() override
-    {
-        if (services_.set_text_input_active)
-        {
-            services_.set_text_input_active(false);
-        }
-    }
-    void set_text_input_area(rect area) override
-    {
-        if (services_.set_input_method_area)
-        {
-            services_.set_input_method_area(area);
-        }
-    }
-    void set_input_method_state(const input_method_state& state) override
-    {
-        if (services_.set_input_method_state)
-        {
-            services_.set_input_method_state(state);
-        }
-    }
-    void set_cursor(const char* name) override
-    {
-        if (services_.set_cursor)
-        {
-            services_.set_cursor(name);
-        }
-    }
-    std::string clipboard_text() const override
-    {
-        return services_.read_clipboard ? services_.read_clipboard()
-                                        : std::string{};
-    }
-    void set_clipboard_text(const std::string& value) override
-    {
-        if (services_.write_clipboard)
-        {
-            services_.write_clipboard(value);
-        }
-    }
-
-private:
-    embedded_platform_services& services_;
-};
-
 struct CIRCLE_PRIVATE_IMPL embedded_view::impl
 {
     explicit impl(embedded_view_options value)
-        : options{value}, view{owner, services}
+        : options{value}, view{owner, 0, 0}
     {
     }
 
     embedded_view_options options;
-    embedded_platform_services services;
     runtime owner;
-    embedded_scene view;
+    scene view;
     // The target uses the session until it is destroyed.
     std::unique_ptr<detail::current_opengl_session> opengl;
     std::unique_ptr<render_target> target;
@@ -110,7 +49,6 @@ embedded_view::~embedded_view()
         impl_->accepting_posted_events = false;
         impl_->posted_events.clear();
     }
-    impl_->services = {};
     std::optional<runtime_activation> activation;
     if (runtime::current() != &impl_->owner)
     {
@@ -281,10 +219,9 @@ bool embedded_view::post_event(event value)
     return true;
 }
 
-void embedded_view::set_platform_services(embedded_platform_services services)
+void embedded_view::set_platform_services(platform_services services)
 {
-    impl_->owner.require_owner_thread();
-    impl_->services = std::move(services);
+    impl_->view.set_platform_services(std::move(services));
 }
 
 void embedded_view::cancel_pointer_sequence()

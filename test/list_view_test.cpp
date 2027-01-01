@@ -199,7 +199,7 @@ TEST_CASE("horizontal list_view scrolls along x")
     }
 
     auto lv = make_ptr<test_list_view>();
-    lv->orientation = list_view_base::horizontal;
+    lv->orientation = orientation::horizontal;
     lv->width = 100;
     lv->height = 50;
     lv->cell_size = 40;
@@ -249,7 +249,7 @@ TEST_CASE("switching orientation rebuilds cells without stale coordinates")
     auto lv = make_view(model, 100, 100, 40);
     REQUIRE(visible_coords(*lv, true) == std::vector<unit>{0, 40, 80});
 
-    lv->orientation = list_view_base::horizontal;
+    lv->orientation = orientation::horizontal;
     lv->ensure_polished();
 
     REQUIRE(lv->content_width == 400);
@@ -356,7 +356,7 @@ TEST_CASE("ListView positions the current row before the viewport has a size")
     }
     SECTION("horizontal")
     {
-        view->orientation = list_view_base::horizontal;
+        view->orientation = orientation::horizontal;
         view->height = 100;
         viewport = &view->width;
         scroll = &view->content_x;
@@ -471,11 +471,11 @@ TEST_CASE("ListView Contain aligns oversized cells to their beginning")
     const property<unit>* offset = &view->content_y;
     SECTION("Vertical")
     {
-        view->orientation = list_view_base::vertical;
+        view->orientation = orientation::vertical;
     }
     SECTION("Horizontal")
     {
-        view->orientation = list_view_base::horizontal;
+        view->orientation = orientation::horizontal;
         offset = &view->content_x;
     }
     view->set_model(model);
@@ -514,7 +514,7 @@ TEST_CASE("vector_model of bool returns stable references")
     REQUIRE(first);
     REQUIRE(flags.at(1));
     REQUIRE(&flags.at(2) == &flags.at(2));
-    flags[3] = true;
+    flags.update(3, [](bool& row) { row = true; });
     REQUIRE(flags.at(3));
 }
 
@@ -709,7 +709,7 @@ TEST_CASE("A model can expire while ListView retires delegates",
         });
     });
     view->set_model(rows);
-    view->orientation = list_view_base::horizontal;
+    view->orientation = orientation::horizontal;
     REQUIRE_FALSE(rows);
     CHECK(*view->count == 0);
     CHECK_FALSE(*view->current_item);
@@ -732,4 +732,127 @@ TEST_CASE(
     view->set_model(replacement);
     REQUIRE(*view->count == 2);
     REQUIRE(*view->current_item);
+}
+
+namespace {
+struct index_fixture
+{
+    runtime host_runtime;
+    trackable<vector_model<int>> model;
+    ptr<list_view<int>> view = make_ptr<list_view<int>>();
+
+    explicit index_fixture(int rows = 5) : model{std::vector<int>(rows, 0)}
+    {
+        view->width = view->height = 100;
+        view->cell_size = 20;
+        view->set_delegate<item>([](item&, property<int>&, property<int>&) {});
+    }
+    bool current(int index, bool has_item) const
+    {
+        INFO("index " << *view->current_index);
+        CHECK(*view->current_index == index);
+        CHECK(bool(*view->current_item) == has_item);
+        return *view->current_index == index &&
+               bool(*view->current_item) == has_item;
+    }
+};
+} // namespace
+
+// The expected indexes below were measured with Qt Quick 6.10.3.
+TEST_CASE("ListView keeps an index cleared by the application")
+{
+    index_fixture f;
+    f.view->set_model(f.model);
+    auto highlight = f.view->set_highlight<item>();
+    f.view->current_index = -1;
+    REQUIRE(f.current(-1, false));
+    REQUIRE_FALSE(highlight->visible);
+    f.model->append(1);
+    f.model->insert(0, 1);
+    f.model->remove(0);
+    REQUIRE(f.current(-1, false));
+    f.model->reset(std::vector<int>(4, 0));
+    REQUIRE(f.current(-1, false));
+    f.model->remove(0, 4);
+    f.model->append(1);
+    REQUIRE(f.current(-1, false));
+
+    f.view->decrement_current_index();
+    REQUIRE(f.current(-1, false));
+    f.view->increment_current_index();
+    REQUIRE(f.current(0, true));
+    REQUIRE(highlight->visible);
+
+    f.view->current_index = -1;
+    trackable<vector_model<int>> next{{1, 2}};
+    f.view->set_model(next);
+    REQUIRE(f.current(0, true));
+    f.view->set_model(nullptr);
+    REQUIRE(f.current(-1, false));
+}
+
+TEST_CASE("ListView selects the first row of a new model only")
+{
+    index_fixture f;
+    SECTION("a new model starts over")
+    {
+        f.view->set_model(f.model);
+        f.view->current_index = 3;
+        trackable<vector_model<int>> next{{1, 2, 3, 4, 5}};
+        f.view->set_model(next);
+        REQUIRE(f.current(0, true));
+    }
+    SECTION("an index assigned before the first model is kept")
+    {
+        f.view->current_index = 2;
+        REQUIRE(f.current(2, false));
+        f.view->set_model(f.model);
+        REQUIRE(f.current(2, true));
+    }
+    SECTION("a model reset keeps the index")
+    {
+        f.view->set_model(f.model);
+        f.view->current_index = 3;
+        f.model->reset(std::vector<int>(2, 0));
+        REQUIRE(f.current(3, false));
+        f.model->reset(std::vector<int>(5, 0));
+        REQUIRE(f.current(3, true));
+    }
+    SECTION("the first rows of an empty model")
+    {
+        f.model->reset({});
+        f.view->set_model(f.model);
+        REQUIRE(f.current(-1, false));
+        SECTION("select the first one") {}
+        SECTION("again after the model has been emptied")
+        {
+            f.model->append(1);
+            f.model->remove(0);
+            REQUIRE(f.current(-1, false));
+        }
+        f.model->append(1);
+        REQUIRE(f.current(0, true));
+    }
+}
+
+TEST_CASE("ListView keeps an index without a row")
+{
+    index_fixture f{3};
+    f.view->set_model(f.model);
+    f.view->current_index = 7;
+    REQUIRE(f.current(7, false));
+    f.model->remove(0);
+    REQUIRE(f.current(6, false));
+    f.model->insert(0, 1);
+    REQUIRE(f.current(7, false));
+    f.view->increment_current_index();
+    REQUIRE(f.current(7, false));
+    f.view->decrement_current_index();
+    REQUIRE(f.current(2, true));
+
+    f.view->current_index = 1;
+    f.model->remove(1);
+    REQUIRE(f.current(1, true));
+    f.model->remove(1);
+    REQUIRE(f.current(0, true));
 }

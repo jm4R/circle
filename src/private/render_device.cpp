@@ -568,7 +568,7 @@ sk_sp<SkSurface> make_surface(const context& ctx, int w, int h)
     {
         return nullptr;
     }
-    return ctx.device ? ctx.device->target(w, h)
+    return gfx::device_of(ctx) ? gfx::device_of(ctx)->target(w, h)
                       : SkSurfaces::Raster(SkImageInfo::MakeN32Premul(w, h));
 }
 

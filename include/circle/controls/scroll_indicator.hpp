@@ -3,6 +3,7 @@
 #include <circle/export.hpp>
 
 #include <circle/controls/control.hpp>
+#include <circle/orientation.hpp>
 #include <circle/reactive/property.hpp>
 
 namespace circle {
@@ -11,16 +12,9 @@ class timer;
 
 class CIRCLE_API scroll_indicator : public control
 {
-public:
-    enum class orientation_t
-    {
-        horizontal,
-        vertical
-    };
-
 public: /*properties*/
     property<bool> active{false};
-    property<orientation_t> orientation{orientation_t::vertical};
+    property<circle::orientation> orientation{circle::orientation::vertical};
     property<float> position{0.0f};
     property<float> size{0.0f};
     property<float> minimum_size{0.0f};

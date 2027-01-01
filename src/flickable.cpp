@@ -4,6 +4,7 @@
 #include <circle/number_animation.hpp>
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
+#include <circle/timer.hpp>
 
 #include <include/core/SkCanvas.h>
 #include <include/core/SkRect.h>
@@ -16,7 +17,6 @@ namespace circle {
 
 flickable::flickable()
 {
-    clip = true;
 
     // A size change moves only its own axis back into bounds, and an internal
     // move keeps a binding on content_x/content_y.
@@ -97,13 +97,15 @@ void flickable::flick(unit x_velocity, unit y_velocity)
     {
         return;
     }
+    flick_shift_ = {};
     // Constant deceleration from v over T = v / a covers v * T / 2 and follows
     // an out-quad curve; a bound shortens the distance and stops the flick
     // there.
     const auto start_axis = [&](ptr<number_animation>& animation,
                                 property<unit>& position, unit velocity,
                                 const property<unit>& extent,
-                                const property<unit>& viewport) {
+                                const property<unit>& viewport,
+                                const float& shift) {
         if (velocity == 0)
         {
             return;
@@ -128,8 +130,10 @@ void flickable::flick(unit x_velocity, unit y_velocity)
         // A content or viewport resize can invalidate the end during playback.
         animation->set_output([self = tracking_from(this),
                                playback = tracking_from(animation.get()),
-                               &position, &extent, &viewport,
-                               target](unit sample) mutable {
+                               &position, &extent, &viewport, &shift,
+                               original_target = target](unit sample) mutable {
+            sample += shift;
+            const unit target = original_target + shift;
             const unit end = std::max(unit{0}, *extent - *viewport);
             position.set_current_value(std::clamp(sample, unit{0}, end));
             if (self && playback && *playback->running &&
@@ -143,8 +147,10 @@ void flickable::flick(unit x_velocity, unit y_velocity)
         ++flick_axes_;
     };
     // Content moves opposite to the finger, so its velocity is negated.
-    start_axis(flick_x_, content_x, -x_velocity, content_width, width);
-    start_axis(flick_y_, content_y, -y_velocity, content_height, height);
+    start_axis(flick_x_, content_x, -x_velocity, content_width, width,
+               flick_shift_.x);
+    start_axis(flick_y_, content_y, -y_velocity, content_height, height,
+               flick_shift_.y);
     if (flick_axes_ == 0)
     {
         return;
@@ -162,6 +168,35 @@ void flickable::flick(unit x_velocity, unit y_velocity)
     {
         flick_y_->start();
     }
+}
+
+void flickable::move_by_wheel()
+{
+    auto* owner = scene();
+    if (!owner)
+    {
+        return;
+    }
+    if (!wheel_timer_)
+    {
+        // The wheel has no end event; Qt reports a movement for about as long
+        // after a single step.
+        constexpr unsigned movement_time = 250;
+        wheel_timer_ = std::make_unique<timer>(owner->runtime_service());
+        wheel_timer_->interval = movement_time;
+        wheel_timer_->triggered +=
+            [this] { set_moving(*dragging || *flicking); };
+    }
+    wheel_timer_->restart();
+    set_moving(true);
+}
+
+void flickable::shift_content_position(unit dx, unit dy)
+{
+    flick_shift_.x += dx;
+    flick_shift_.y += dy;
+    content_x.set_current_value(*content_x + dx);
+    content_y.set_current_value(*content_y + dy);
 }
 
 void flickable::finish_flick_axis()
@@ -204,23 +239,24 @@ void flickable::render_content(gfx::context item_ctx)
 {
     ensure_polished();
 
-    if (has_negative_z_children())
+    item_ctx.canvas->save();
+    if (clip)
     {
+        item_ctx.canvas->clipRect(SkRect::MakeWH(*width, *height));
+    }
+    const auto draw_content = [&](bool negative_z) {
         item_ctx.canvas->save();
-        item_ctx.canvas->clipRect(SkRect::MakeXYWH(0, 0, width, height));
         item_ctx.canvas->translate(-static_cast<float>(*content_x),
                                    -static_cast<float>(*content_y));
-        render_children(item_ctx, true);
+        render_children(item_ctx, negative_z);
         item_ctx.canvas->restore();
+    };
+    if (has_negative_z_children())
+    {
+        draw_content(true);
     }
-
     draw(item_ctx);
-
-    item_ctx.canvas->save();
-    item_ctx.canvas->clipRect(SkRect::MakeXYWH(0, 0, width, height));
-    item_ctx.canvas->translate(-static_cast<float>(*content_x),
-                               -static_cast<float>(*content_y));
-    render_children(item_ctx, false);
+    draw_content(false);
     item_ctx.canvas->restore();
 }
 
@@ -358,6 +394,10 @@ void flickable::on_event(event& ev)
     content_y.set_current_value(old_y - dy);
     clamp_content_position();
     ev.wheel.accepted = *content_x != old_x || *content_y != old_y;
+    if (ev.wheel.accepted)
+    {
+        move_by_wheel();
+    }
 }
 
 void flickable::draw(gfx::context ctx)

@@ -7,32 +7,42 @@ link_libraries(circle-backend-headers)
 
 add_executable(circle-test
     accessibility_test.cpp
+    adjusted_theme_test.cpp
     anchors_test.cpp
+    baseline_test.cpp
     animation_memory_test.cpp
     animation_group_test.cpp
     property_action_test.cpp
+    typed_behavior_test.cpp
     behavior_test.cpp
     border_image_test.cpp
     control_animation_window_test.cpp
     controls_test.cpp
     declarative_test.cpp
+    dial_test.cpp
     dialog_test.cpp
     double_spin_box_test.cpp
+    enabled_test.cpp
     drag_test.cpp
     button_group_test.cpp
+    canvas_test.cpp
     children_bounds_test.cpp
     combo_box_test.cpp
     container_test.cpp
+    child_container_test.cpp
+    pane_hierarchy_test.cpp
     embedded_view_test.cpp
     drag_handler_window_test.cpp
     drag_translation_test.cpp
     drag_spaces_test.cpp
     drag_direction_test.cpp
+    file_dialog_test.cpp
     flickable_test.cpp
     glow_test.cpp
     radial_gradient_test.cpp
     rectangle_test.cpp
     grid_test.cpp
+    grid_view_test.cpp
     icon_test.cpp
     tool_bar_test.cpp
     menu_bar_test.cpp
@@ -60,13 +70,21 @@ add_executable(circle-test
     linear_layout_test.cpp
     uniform_layout_test.cpp
     stretch_layout_test.cpp
+    editable_combo_box_test.cpp
     effects_test.cpp
     list_view_test.cpp
+    list_view_header_test.cpp
+    list_view_section_test.cpp
+    list_view_sizes_test.cpp
+    model_move_test.cpp
     loader_test.cpp
     loader_callback_lifetime_test.cpp
     component_lifetime_test.cpp
     ptr_lifetime_test.cpp
+    markdown_document_test.cpp
+    markdown_view_test.cpp
     menu_test.cpp
+    pane_test.cpp
     password_field_test.cpp
     pointer_handler_window_test.cpp
     handler_item_takeover_test.cpp
@@ -82,6 +100,7 @@ add_executable(circle-test
     positioner_test.cpp
     positioner_edges_test.cpp
     repeater_reentrant_test.cpp
+    row_extents_test.cpp
     repeater_live_roles_test.cpp
     repeater_notification_test.cpp
     rectangular_shadow_test.cpp
@@ -94,10 +113,16 @@ add_executable(circle-test
     shape_test.cpp
     shader_effect_test.cpp
     shortcut_window_test.cpp
+    shortcut_parent_test.cpp
+    window_close_test.cpp
     spin_box_test.cpp
     stack_view_test.cpp
     structural_controls_test.cpp
+    switch_drag_test.cpp
     tab_bar_test.cpp
+    table_editing_test.cpp
+    table_selection_test.cpp
+    table_view_test.cpp
     tap_handler_window_test.cpp
     theme_test.cpp
     value_controls_test.cpp
@@ -107,8 +132,11 @@ add_executable(circle-test
     text_input_test.cpp
     text_layout_test.cpp
     text_conformance_test.cpp
+    text_elide_test.cpp
     text_shaping_test.cpp
+    tree_view_test.cpp
     validator_test.cpp
+    visible_test.cpp
     main_test.cpp
 )
 
@@ -158,6 +186,38 @@ target_link_libraries(circle-multi-plugin-host PRIVATE SDL3::SDL3-static)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(circle-multi-plugin-host PRIVATE GL ${CMAKE_DL_LIBS})
 endif()
+
+set(circle_noticed_components
+    reactive-cpp "Roboto fonts" SDL "HIDAPI (part of SDL)"
+    "yuv2rgb (part of SDL)" Skia)
+foreach(component IN ITEMS
+        expat freetype harfbuzz libjpeg-turbo libpng libwebp wuffs zlib)
+    list(APPEND circle_noticed_components "${component} (part of Skia)")
+endforeach()
+if (TARGET skia::icu)
+    list(APPEND circle_noticed_components "icu (part of Skia)")
+endif()
+list(JOIN circle_noticed_components "," circle_noticed_components)
+add_test(NAME circle-third-party-notices COMMAND "${CMAKE_COMMAND}"
+    "-DNOTICES=${circle_BINARY_DIR}/THIRD-PARTY-NOTICES.txt"
+    "-DCOMPONENTS=${circle_noticed_components}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/third_party_notices.cmake")
+
+add_test(NAME circle-installed-package COMMAND "${CMAKE_COMMAND}"
+    "-DCIRCLE_BUILD_DIR=${circle_BINARY_DIR}"
+    "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/installed-package"
+    "-DSTANDALONE_APP=${circle_SOURCE_DIR}/examples/standalone-app"
+    "-DCONFIG=$<CONFIG>"
+    "-DGENERATOR=${CMAKE_GENERATOR}"
+    "-DCXX_COMPILER=${CMAKE_CXX_COMPILER}"
+    "-DCXX_FLAGS=${CMAKE_CXX_FLAGS}"
+    "-DEXE_LINKER_FLAGS=${CMAKE_EXE_LINKER_FLAGS}"
+    "-DOSX_ARCHITECTURES=${CMAKE_OSX_ARCHITECTURES}"
+    "-DOSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}"
+    "-DMSVC_RUNTIME_LIBRARY=${CMAKE_MSVC_RUNTIME_LIBRARY}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/installed-package/run.cmake")
+set_tests_properties(circle-installed-package PROPERTIES TIMEOUT 600
+    ENVIRONMENT "CIRCLE_RENDERER=raster;SDL_VIDEO_DRIVER=dummy;SDL_VIDEODRIVER=dummy")
 
 option(CIRCLE_GPU_TEST "Register display-dependent GPU tests with CTest" OFF)
 if (CIRCLE_GPU_TEST)

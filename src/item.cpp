@@ -307,7 +307,17 @@ item::item() : anchors{tracking_from(this)}, layer{*this}
     };
     visible.value_changed() += reset_when_unavailable;
     enabled.value_changed() += reset_when_unavailable;
-    enabled.value_changed() += [this] { notify_effective_enabled_changed(); };
+    for (const auto* flag : {&visible_flag, &enabled_flag})
+    {
+        (this->*flag->value).value_changed() += [this, flag](bool value) {
+            auto self = tracking_from(this);
+            pass_to_children(*flag);
+            if (self && value)
+            {
+                resume_active_focus();
+            }
+        };
+    }
     z.value_changed().connect([this] {
         if (parent_)
         {
@@ -331,21 +341,69 @@ item::~item()
         parent_->forget_child_bounds(*this);
         parent_->children_dirty_ = true;
     }
+    std::vector<item_ptr> orphans;
     for (auto& child : children_)
     {
         if (child && !child->parent_)
         {
             child->parent_connections_.reset();
+            if (child->disabled_ || child->hidden_)
+            {
+                orphans.push_back(child);
+            }
         }
     }
     children_.clear();
     paint_order_dirty_ = true;
     owning_items_.clear();
+    for (auto& orphan : orphans)
+    {
+        for (const auto* flag : {&visible_flag, &enabled_flag})
+        {
+            if (orphan && !orphan->parent())
+            {
+                orphan->inherit(*flag, true);
+            }
+        }
+    }
 }
 
 void item::add(item_ptr child)
 {
-    insert(std::move(child), children_.size());
+    insert(std::move(child), last_child);
+}
+
+void item::insert(item_ptr child, std::size_t index)
+{
+    item& host = child_host();
+    if (&host == this)
+    {
+        insert_child(std::move(child), index);
+        return;
+    }
+    host.insert(std::move(child), index);
+}
+
+void item::insert_after(const item_ptr& sibling, item_ptr child)
+{
+    item& host = child_host();
+    if (&host == this)
+    {
+        insert_child_after(sibling, std::move(child));
+        return;
+    }
+    host.insert_after(sibling, std::move(child));
+}
+
+void item::own_child(ptr<item> child)
+{
+    item& host = child_host();
+    if (&host == this)
+    {
+        add_owned_item(std::move(child));
+        return;
+    }
+    host.own_child(std::move(child));
 }
 
 layout_attached& item::layout()
@@ -362,7 +420,7 @@ const layout_attached& item::layout() const
     return const_cast<item*>(this)->layout();
 }
 
-void item::insert(item_ptr child, std::size_t index)
+void item::insert_child(item_ptr child, std::size_t index)
 {
     if (!child || child->parent() == this)
     {
@@ -411,6 +469,14 @@ void item::insert(item_ptr child, std::size_t index)
         old->children_changed();
     }
     child->parent_ = tracking_from(this);
+    for (const auto* flag : {&visible_flag, &enabled_flag})
+    {
+        child->inherit(*flag, *(this->*flag->value));
+        if (!child || child->parent() != this)
+        {
+            return;
+        }
+    }
     child->notify_theme_changed();
     child->adopt_requested_focus();
     auto* child_ptr = child.get();
@@ -455,11 +521,9 @@ void item::insert(item_ptr child, std::size_t index)
             {
                 return;
             }
-            self->update_horizontal_bounds(*child);
-            self->update_vertical_bounds(*child);
-            self->publish_children_rect();
-            self->child_visibility_changed.emit();
+            self->on_child_visibility_changed(*child);
         });
+    links.shown = detail::explicitly_visible(*child);
     // Like QQuickItem::childItems, indexes count only live children.
     cleanup_children();
     if (index > children_.size())
@@ -494,9 +558,30 @@ void item::insert(item_ptr child, std::size_t index)
     }
 }
 
-void item::insert_after(const item_ptr& sibling, item_ptr child)
+void item::insert_child_after(const item_ptr& sibling, item_ptr child)
 {
     cleanup_children();
+    if (child && child != sibling && child->parent() == this)
+    {
+        const auto from = std::ranges::find(children_, child);
+        const auto after = std::ranges::find(children_, sibling);
+        if (after == children_.end())
+        {
+            std::rotate(from, from + 1, children_.end());
+        }
+        else if (from < after)
+        {
+            std::rotate(from, from + 1, after + 1);
+        }
+        else
+        {
+            std::rotate(after + 1, from, from + 1);
+        }
+        paint_order_dirty_ = true;
+        redraw();
+        children_changed();
+        return;
+    }
     std::size_t index = children_.size();
     for (std::size_t i = 0; i < children_.size(); ++i)
     {
@@ -506,7 +591,29 @@ void item::insert_after(const item_ptr& sibling, item_ptr child)
             break;
         }
     }
-    insert(std::move(child), index);
+    insert_child(std::move(child), index);
+}
+
+void item::order_children(const std::vector<item_ptr>& order)
+{
+    std::vector<item_ptr*> places;
+    for (auto& child : children_)
+    {
+        if (child && std::ranges::find(order, child) != order.end())
+        {
+            places.push_back(&child);
+        }
+    }
+    auto place = places.begin();
+    for (const auto& child : order)
+    {
+        if (child && child->parent() == this && place != places.end())
+        {
+            **place++ = child;
+        }
+    }
+    paint_order_dirty_ = true;
+    redraw();
 }
 
 void item::set_polish_needed()
@@ -560,6 +667,15 @@ void item::polish_subtree()
         }
     }
     ensure_polished();
+}
+
+void item::polish_now()
+{
+    for (int iteration = 0;
+         has_pending_polish() && iteration < max_polish_iterations; ++iteration)
+    {
+        polish_subtree();
+    }
 }
 
 bool item::has_pending_polish() const
@@ -654,7 +770,8 @@ std::pair<float, float> item::origin_offset() const
 
 void item::render(gfx::context& ctx)
 {
-    if (visible && hidden_source_refs_ == 0 && ctx.canvas &&
+    if (detail::explicitly_visible(*this) && hidden_source_refs_ == 0 &&
+        ctx.canvas &&
         !(positioner_cull_parent_ && positioner_cull_parent_ == parent_))
     {
         ensure_polished();
@@ -1018,6 +1135,13 @@ bool item::detach_child(item_ptr child)
     child->notify_scene_left();
     publish_children_rect();
     children_changed.emit();
+    for (const auto* flag : {&visible_flag, &enabled_flag})
+    {
+        if (child && !child->parent())
+        {
+            child->inherit(*flag, true);
+        }
+    }
     if (child && !child->parent())
     {
         child->anchors.recalculate_horizontal();
@@ -1078,16 +1202,17 @@ void item::draw(gfx::context ctx)
 
 void item::update_horizontal_bounds(item& child)
 {
-    replace_child_span(
-        horizontal_bounds_, child, &parent_connections::horizontal,
-        detail::child_span{*child.x, *child.x + *child.width, *child.visible});
+    replace_child_span(horizontal_bounds_, child,
+                       &parent_connections::horizontal,
+                       detail::child_span{*child.x, *child.x + *child.width,
+                                          detail::explicitly_visible(child)});
 }
 
 void item::update_vertical_bounds(item& child)
 {
-    replace_child_span(
-        vertical_bounds_, child, &parent_connections::vertical,
-        detail::child_span{*child.y, *child.y + *child.height, *child.visible});
+    replace_child_span(vertical_bounds_, child, &parent_connections::vertical,
+                       detail::child_span{*child.y, *child.y + *child.height,
+                                          detail::explicitly_visible(child)});
 }
 
 void item::forget_child_bounds(item& child)
@@ -1145,18 +1270,144 @@ void item::publish_children_rect()
                            vertical_bounds_.length()});
 }
 
-void item::notify_effective_enabled_changed()
+void item::on_child_visibility_changed(item& child)
 {
-    on_effective_enabled_changed();
-    cleanup_children();
-    for (auto& child : children_)
+    const bool shown = detail::explicitly_visible(child);
+    if (std::exchange(child.parent_connections_->shown, shown) == shown)
     {
-        // A child disabled on its own keeps its effective state.
-        if (child && child->enabled)
+        return;
+    }
+    update_horizontal_bounds(child);
+    update_vertical_bounds(child);
+    auto self = tracking_from(this);
+    publish_children_rect();
+    if (self)
+    {
+        child_visibility_changed.emit();
+    }
+}
+
+const item::inherited_flag item::enabled_flag{
+    &item::enabled, &item::disabled_,
+    "An intercepted item::enabled cannot follow a disabled ancestor."};
+const item::inherited_flag item::visible_flag{
+    &item::visible, &item::hidden_,
+    "An intercepted item::visible cannot follow a hidden ancestor."};
+
+void item::pass_to_children(const inherited_flag& flag)
+{
+    auto self = tracking_from(this);
+    auto& own = this->*flag.value;
+    const bool value = *own;
+    const auto snapshot = children_;
+    for (const auto& child : snapshot)
+    {
+        // A handler can change this item or the tree.
+        if (!self || *own != value)
         {
-            child->notify_effective_enabled_changed();
+            return;
+        }
+        if (child && child->parent() == self)
+        {
+            child->inherit(flag, value);
         }
     }
+}
+
+// As in Qt Quick, an item enabled or shown again gets back the active focus it
+// still requests, unless its scope has given it to another item.
+void item::resume_active_focus()
+{
+    auto* owner = scene();
+    auto* scope = enclosing_focus_scope();
+    if (!focus || !enabled || !visible || !owner || !scope ||
+        scope->scoped_focus_.get() != this ||
+        !scope->focus_scope_receives_input())
+    {
+        return;
+    }
+    owner->set_active_focus(deepest_scoped_focus(),
+                            circle::focus_reason::other);
+}
+
+void item::inherit(const inherited_flag& flag, bool parent_value)
+{
+    auto& value = this->*flag.value;
+    auto& current = this->*flag.state;
+    if (parent_value == !current)
+    {
+        return;
+    }
+    if (parent_value)
+    {
+        const auto state = std::move(current);
+        state->writes.reset();
+        value.set_current_value(state->assigned);
+        return;
+    }
+    auto state = std::make_unique<turned_off>();
+    state->assigned = *value;
+    try
+    {
+        state->writes =
+            value.intercept([this, &flag](change_request<bool>& request) {
+                auto& state = this->*flag.state;
+                if (!state)
+                {
+                    return;
+                }
+                const bool changed =
+                    std::exchange(state->assigned, request.value()) !=
+                    request.value();
+                request.defer();
+                if (!changed || &flag != &visible_flag)
+                {
+                    return;
+                }
+                // An effect can still show an item inside a hidden source.
+                auto self = tracking_from(this);
+                invalidate();
+                redraw_presentation();
+                if (self && parent_ && parent_connections_)
+                {
+                    parent_->on_child_visibility_changed(*this);
+                }
+            });
+    }
+    catch (const std::logic_error&)
+    {
+        report_diagnostic({diagnostic_category::other, flag.conflict});
+        return;
+    }
+    current = std::move(state);
+    const auto writes = current->writes;
+    writes.publish(false);
+}
+
+void item::adjust_theme(std::function<void(theme&)> adjust)
+{
+    theme_adjustment_ =
+        adjust
+            ? std::make_unique<std::function<void(theme&)>>(std::move(adjust))
+            : nullptr;
+    notify_theme_changed();
+}
+
+theme item::resolved_theme() const
+{
+    auto result = [this] {
+        if (parent_)
+        {
+            return parent_->resolved_theme();
+        }
+        const auto* owner = scene();
+        return owner ? *owner->theme : light_theme();
+    }();
+    if (theme_adjustment_)
+    {
+        (*theme_adjustment_)(result);
+    }
+    return result;
 }
 
 void item::notify_theme_changed()

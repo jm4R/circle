@@ -1,10 +1,13 @@
 #pragma once
 
 #include <circle/utils/gfx.hpp>
+#include <private/context_access.hpp>
 #include <include/core/SkSurface.h>
 #include <memory>
 #include <string>
+class GrDirectContext;
 struct GrGLInterface;
+struct SDL_Window;
 
 namespace circle {
 struct external_opengl_context_descriptor;

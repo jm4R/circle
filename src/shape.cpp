@@ -120,7 +120,7 @@ sk_sp<SkShader> build_fill_gradient(const circle::gradient& gradient,
                                     const SkRect& bounds)
 {
     const auto& stops = gradient.stops();
-    if (gradient.orientation() == circle::gradient::none || stops.size() < 2)
+    if (stops.size() < 2)
     {
         return nullptr;
     }
@@ -138,15 +138,15 @@ sk_sp<SkShader> build_fill_gradient(const circle::gradient& gradient,
     }
 
     const auto start = SkPoint{bounds.left(), bounds.top()};
-    const auto end = gradient.orientation() == circle::gradient::horizontal
+    const auto end = gradient.orientation() == circle::orientation::horizontal
                          ? SkPoint{bounds.right(), bounds.top()}
                          : SkPoint{bounds.left(), bounds.bottom()};
     const std::array points{start, end};
     SkGradient::Colors gradient_colors(
         SkSpan(colors.data(), colors.size()),
         SkSpan(positions.data(), positions.size()), SkTileMode::kClamp);
-    return SkShaders::LinearGradient(
-        points.data(), SkGradient{gradient_colors, {}});
+    return SkShaders::LinearGradient(points.data(),
+                                     SkGradient{gradient_colors, {}});
 }
 
 // Qt Quick Shapes stroke nothing for a path whose points all coincide, while
@@ -220,10 +220,9 @@ void shape::rebuild_paths()
         impl_->paths.emplace_back(std::move(path));
     }
 
-    impl_->bounds = has_bounds
-                        ? rect{bounds.x(), bounds.y(), bounds.width(),
-                               bounds.height()}
-                        : rect{};
+    impl_->bounds = has_bounds ? rect{bounds.x(), bounds.y(), bounds.width(),
+                                      bounds.height()}
+                               : rect{};
     implicit_width = has_bounds ? std::max(0.f, bounds.right()) : 0.f;
     implicit_height = has_bounds ? std::max(0.f, bounds.bottom()) : 0.f;
 }
@@ -236,7 +235,7 @@ void shape::draw(gfx::context ctx)
         const auto& model = (*paths)[i];
         const auto& path = impl_->paths[i];
 
-        if (model.fill_gradient.orientation() != circle::gradient::none)
+        if (!model.fill_gradient.stops().empty())
         {
             if (const auto& shader = impl_->fill_gradients[i])
             {

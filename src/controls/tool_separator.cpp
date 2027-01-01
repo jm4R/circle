@@ -18,7 +18,7 @@ constexpr unit padding_along = 2;
 
 tool_separator::tool_separator()
 {
-    cursor = "default";
+    cursor_shape = circle::cursor_shape::arrow_cursor;
     orientation.value_changed().connect([this] {
         update_implicit_size();
         redraw();
@@ -30,13 +30,15 @@ void tool_separator::update_implicit_size()
 {
     const unit across = line_thickness + padding_across * 2;
     const unit along = line_length + padding_along * 2;
-    implicit_width = orientation == vertical ? across : along;
-    implicit_height = orientation == vertical ? along : across;
+    implicit_width =
+        orientation == circle::orientation::vertical ? across : along;
+    implicit_height =
+        orientation == circle::orientation::vertical ? along : across;
 }
 
 void tool_separator::draw(gfx::context ctx)
 {
-    const bool is_vertical = orientation == vertical;
+    const bool is_vertical = orientation == circle::orientation::vertical;
     const unit horizontal_padding =
         is_vertical ? padding_across : padding_along;
     const unit vertical_padding = is_vertical ? padding_along : padding_across;

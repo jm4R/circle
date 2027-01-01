@@ -8,7 +8,7 @@
 #include <include/core/SkTypeface.h>
 
 #ifdef CIRCLE_TEXT_SHAPING
-#    include <include/private/base/SkTArray.h>
+#    include <include/private/SkTArray.h>
 #    include <modules/skshaper/include/SkShaper.h>
 #    include <modules/skshaper/include/SkShaper_harfbuzz.h>
 #    include <modules/skshaper/include/SkShaper_skunicode.h>
@@ -17,9 +17,12 @@
 
 // From the ICU library built into Skia's skunicode.
 extern "C" std::int32_t u_toupper(std::int32_t code_point);
+extern "C" std::int32_t u_getIntPropertyValue(std::int32_t code_point,
+                                              std::int32_t property);
 #endif
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <limits>
 #include <list>
@@ -701,6 +704,119 @@ std::shared_ptr<const shaped_line> shape_label(std::string_view text,
     auto result = std::make_shared<const shaped_line>(
         shape_line(text, font, is_right_to_left(text)));
     cache.insert(std::move(key), result);
+    return result;
+}
+
+namespace {
+
+// Whether a cursive letter here connects to its neighbours, so a cut next to
+// it has to keep the connected shape.
+bool joins([[maybe_unused]] SkUnichar value)
+{
+#ifdef CIRCLE_TEXT_SHAPING
+    constexpr std::int32_t joining_type = 0x1007;
+    constexpr std::int32_t non_joining = 0;
+    constexpr std::int32_t transparent = 5;
+    const auto type = u_getIntPropertyValue(value, joining_type);
+    return type != non_joining && type != transparent;
+#else
+    return false;
+#endif
+}
+
+} // namespace
+
+std::string ellipsis_for(const SkFont& font)
+{
+    const bool available =
+        text_shaping_available() ||
+        (font.getTypeface() && font.getTypeface()->unicharToGlyph(0x2026) != 0);
+    return available ? "\xe2\x80\xa6" : "...";
+}
+
+bool exceeds_width(float content, float width)
+{
+    return content > width + 1.0f / 64.0f;
+}
+
+elided_text elide_text(std::string_view text, const SkFont& font, float width,
+                       text_elide mode, float tab_stop_distance)
+{
+    const auto points = decode(text);
+    const auto count = points.values.size();
+    const auto advances = code_point_advances(text, font);
+    // Distance from the start to every code point boundary.
+    std::vector<float> x(count + 1, 0.0f);
+    for (std::size_t index = 0; index < count; ++index)
+    {
+        x[index + 1] = points.values[index] == '\t' && tab_stop_distance > 0
+                           ? (std::floor(x[index] / tab_stop_distance) + 1) *
+                                 tab_stop_distance
+                           : x[index] + advances[index];
+    }
+    if (!exceeds_width(x[count], width))
+    {
+        return {std::string{text}, text.size()};
+    }
+
+    const std::string ellipsis = ellipsis_for(font);
+    const float available = width - shape_label(ellipsis, font)->width;
+    if (available < 0)
+    {
+        return {};
+    }
+
+    const auto segments = segment_text(text);
+    const auto next_boundary = [&](std::size_t index) {
+        do
+        {
+            ++index;
+        } while (index < count &&
+                 !(segments[points.offsets[index]] & grapheme_start));
+        return index;
+    };
+    const auto previous_boundary = [&](std::size_t index) {
+        do
+        {
+            --index;
+        } while (index > 0 &&
+                 !(segments[points.offsets[index]] & grapheme_start));
+        return index;
+    };
+
+    // Code points [0, left) and [right, count) stay. In the middle mode both
+    // sides grow together, one cluster each.
+    std::size_t left = 0;
+    std::size_t right = count;
+    while (left < right)
+    {
+        const auto next_left =
+            mode == text_elide::left ? left : next_boundary(left);
+        const auto next_right =
+            mode == text_elide::right ? right : previous_boundary(right);
+        if (next_left > next_right ||
+            x[next_left] + x[count] - x[next_right] >= available)
+        {
+            break;
+        }
+        left = next_left;
+        right = next_right;
+    }
+
+    constexpr std::string_view zero_width_joiner = "\xe2\x80\x8d";
+    elided_text result;
+    result.prefix = points.offsets[left];
+    result.text = text.substr(0, result.prefix);
+    if (left > 0 && left < count && joins(points.values[left]))
+    {
+        result.text += zero_width_joiner;
+    }
+    result.text += ellipsis;
+    if (right > 0 && right < count && joins(points.values[right - 1]))
+    {
+        result.text += zero_width_joiner;
+    }
+    result.text += text.substr(points.offsets[right]);
     return result;
 }
 

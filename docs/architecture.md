@@ -48,6 +48,10 @@ Core items and controls use item::scene() for host services. item::window()
 is a convenience query returning null for offscreen, unattached and externally
 hosted trees. Do not gate scene behavior on window() being non-null.
 
+Everything a scene needs from its host goes through one `platform_services` value of
+optional functions. Window fills it with SDL calls, other hosts with their own. Scene
+clears it when its destruction begins, so teardown never calls into the host.
+
 EmbeddedView composes the same runtime/scene/target machinery. It is a facade,
 not another renderer or object model. Its public integration contract, input
 payloads, GL-state policies and shutdown examples live in the
@@ -270,7 +274,8 @@ input; giving a scope active focus forwards it to the deepest recorded request.
 `force_active_focus()` requests focus in the item and every enclosing scope.
 Clearing the active request, hiding/disabling an ancestor, or detaching or
 destroying the subtree moves active focus to the nearest active enclosing focus
-scope (or clears it) while preserving requested `focus` flags.
+scope (or clears it) while preserving requested `focus` flags. Showing or enabling
+an item again resumes a request its scope still records.
 
 Inserting a subtree applies Qt's adoption rule: its top-level request (the item
 itself, or the request recorded by its former top item) becomes the new scope's
@@ -362,9 +367,12 @@ Do not document the old one-frame-late image sizing workaround as current policy
 
 When adding a positioner:
 
-- Iterate current children; skip null, invisible and zero-sized entries.
+- Iterate current children; skip null, invisible and zero-sized entries. Ask
+  `detail::explicitly_visible()`, not `visible`, which is also false below a hidden
+  ancestor and would collapse the container.
 - Recompute from current structure rather than assuming old list indices.
-- Position through anchors; do not accidentally own child size.
+- Assign coordinates, not anchors, on the arranged axis; do not accidentally own
+  child size.
 - Do not reschedule inside reposition() or read its not-yet-published implicit size.
 - Reuse spacing/padding conventions; Row is the smallest implementation reference.
 
@@ -455,7 +463,11 @@ list indices or flushing the target's pending state.
 Repeated linear sibling lookup can be quadratic for large insertion batches;
 deferred layout coalescing does not eliminate that separate cost.
 
-ListView uses typed models and a recycled fixed-cell delegate pool. Its native
+ListView uses typed models and a recycled delegate pool. `detail::row_extents` maps
+rows to positions with a Fenwick tree of the measured sizes; rows not measured yet
+count with an estimate. Measuring a row before the visible ones, or inserting and
+removing rows there, moves `content_x`/`content_y` by the difference, together with a
+flick in progress, while Qt moves the origin of the content instead. Its native
 add_transition name intentionally leaves inherited item::`add<T>()` available,
 including DECLARE/CHILD construction. Geometry changes retarget active
 transitions from currently displayed delegate positions. Do not retain a visual
@@ -469,7 +481,9 @@ releases the retired batch through `take_retained_item()`. If the view dies
 first, the item base releases the batch after invalidating the view handle.
 
 Current-row, highlight, keyboard and positioning logic lives in non-template
-list_view_base; list_view<T> only reports instantiated delegates
+item_view_base, and the delegates of a model in `detail::item_view<T, Base>`. ListView
+and GridView derive from both; a grid is a list whose lines have several lanes. The
+template only reports instantiated delegates
 (`instance_at`) and row shifts. Because delegates are virtualized,
 `current_item` is null while the current row is off-screen, unlike Qt, which
 keeps the current item instantiated. The highlight is a view-owned first child
@@ -571,7 +585,7 @@ Expose events must force render or re-arm a clean scene.
 Item::render() applies root transform and opacity and chooses ordinary content
 or a layer. Override draw() for a leaf; override render_content() for custom
 subtree composition. Do not duplicate render() in a control or bypass source/
-opacity behavior. Flickable clips and offsets children in render_content().
+opacity behavior. Flickable offsets children in render_content() and clips when `clip` is set.
 
 Render_source() draws local content without root presentation or its own layer,
 preventing self-capture. Redraw() increments content revision and propagates
@@ -672,8 +686,13 @@ while each view retains independent runtime services and queued input.
 The default preserve policy restores GL state; host_resets deliberately leaves
 state unspecified. Separate plugins must resolve one shared circle-core image.
 See the [hosting contract](external-framework-integration.md) for state coverage,
-event queue capacity, resize, invalidation and shutdown order. Public gfx::context
-in protected custom-target hooks is internal SPI, not a new-backend adoption API.
+event queue capacity, resize, invalidation and shutdown order.
+
+`gfx::context`, which `draw()` and the frame hooks of targets get, shows only the
+canvas, the opacity and the device pixel ratio. The runtime and the GPU device travel
+in private members that Circle reads with `runtime_of()` and `device_of()` from
+`src/private/context_access.hpp`. The SDL window, renderer and texture belong to
+`gfx::window_context` in `src/private/gfx.hpp`, which Window keeps behind a pointer.
 
 ## Input routing
 
@@ -696,6 +715,12 @@ hover_enabled for this path. An item grab restricts hover to the grabber's branc
 Previously hovered descendants keep their state without new motion delivery until
 the parent's grab ends; siblings cannot acquire hover. The grabber remains tracked when hover is disabled, so release can clear its
 state. MouseArea.enabled rejects new presses but preserves an accepted sequence.
+`item::enabled` and `item::visible` hold the effective values. Only below an ancestor
+where the property is false does an item keep a `turned_off` state with the assigned
+value and an interceptor that redirects writes to it. Rendering and geometry use the
+assigned visibility, `detail::explicitly_visible()`, so an invisible source can still
+be captured and hidden containers keep their size. Children change before outside handlers of the
+ancestor run, so code needs no walk over the ancestors.
 Item visibility/enabled changes reset input and focus for the unavailable subtree;
 cancellation callbacks may reset the scene's route list, so route references are
 not reused across a changed pointer generation. Handler grabs are registered in
@@ -742,8 +767,8 @@ handler its exclusive grab. A canceled callback may reset input or destroy the
 candidate without leaving a stale grab. Active means exclusive, not
 merely observed. TapHandler's default drag_threshold is passive; its bound-based
 policies request exclusive access. DragHandler maps translations to target-parent
-coordinates, honors axis constraints and permits a null target. Full multi-point,
-velocity and device filters are not implemented.
+coordinates, honors axis constraints and permits a null target. Multi-point
+gestures and device filters are not implemented.
 
 MouseArea composed gestures honor acceptance: disconnected/rejecting handlers
 do not consume a normal click; accepted double-click/hold suppresses that click.
@@ -763,16 +788,31 @@ Internal attached Drag follows its attachee geometry/hot spot independently of
 pointer recognition. DropArea selection uses topmost eligible keys, excludes the
 dragged subtree and permits rejection to try lower areas. Coordinates are local
 to the receiver. Incoming SDL drops expose strings/files only at drop time;
-outgoing native drag sessions are a separate missing platform mechanism.
+outgoing native drags go through `platform_services::start_drag`, which SDL windows
+cannot provide, so they drag internally.
 
 ## Accessibility semantics
 
 The semantic tree is computed on demand from the item tree; nothing is cached
 per item. `describe()` combines the virtual `item::describe_accessibility()`
-(controls extend their base) with the derived disabled state and the optional
+(controls extend their base) with the disabled state and the optional
 attached `accessible` overrides, looked up with `find_attached()` so querying
 never creates attached objects. Bounds are axis-aligned boxes of the four
 mapped corners, so rotation and scrolling are reflected.
+
+An item can arrange the nodes of its children in `collect_accessible_children()`.
+TableView uses this to put its flat delegates into `row` nodes, which have no item,
+with a `cell`, `column_header` or `row_header` for each delegate in view. Row and column
+counts include what is out of view. A delegate without a role gives its name to the
+cell; one with a role stays inside of it. Actions that a cell's item does not handle go
+up to `perform_child_accessibility_action()` of the table. `selectable` and `expandable`
+without `selected` and `expanded` let adapters report the negative state.
+
+ListView and GridView wrap their delegates into `list_item` nodes the same way and sort
+them with labels, header and footer by place. ComboBox draws the rows of its popup in one
+item, so each of their nodes names that item and a `part`; actions on it reach
+`perform_part_accessibility_action()`. The web adapter turns a list into a `listbox`
+only when it is `selectable`, because options hide the controls inside of them.
 
 Invalidation piggybacks on visual invalidation: every `scene::request_update()`
 marks semantics dirty, and attached-property changes do the same explicitly.
@@ -783,6 +823,7 @@ Actions go through the scene, which checks scene membership, visibility and
 enablement before dispatching to the item.
 
 detail::web_accessibility (WebAssembly windows) serializes the tree to JSON,
+marks the innermost focused node, which can be a cell that has no focus of its own,
 skips DOM work when the serialization is unchanged (caret blinks invalidate
 visually but not semantically), and rebuilds the mirror otherwise. Node ids are
 pre-order indices into the last published tree, so DOM callbacks resolve items
@@ -834,11 +875,19 @@ way) around the caret for navigation and Delete, so pathological clusters
 longer than the window degrade to window edges. TextInput caches the grapheme
 starts of `text` for per-cluster password masks and display-to-source mapping.
 
+The experimental markdown_view has three stages. `markdown_document` parses the text to
+blocks and styled spans without recursion on the input beyond 32 nested containers and
+without quadratic time for malformed input. `markdown_layout` shapes the spans once per
+document and font, then breaks them into lines for a width, so that resizing does not
+shape again. It also gives every line the bytes it shows of the document's plain text,
+which selection, copying and accessibility use. The item paints only the blocks inside the clip and chooses colors while
+painting, so a theme change needs no layout unless it changes the font.
+
 Input-method state is computed with the input-method area after polish on
 presented frames: `item::input_method_query()` (text_editor limits the
 surrounding text to 1024 bytes around the selection and omits it for hidden
-text) is compared with the previous result and pushed through the virtual
-`scene::set_input_method_state()` only when it changed. Commit replacement
+text) is compared with the previous result and pushed through
+`platform_services::set_input_method_state` only when it changed. Commit replacement
 ranges are applied before the committed text as one ordinary edit, so
 validators and masks still apply. Windows poll `SDL_ScreenKeyboardShown()`
 after starting/stopping text input and after each frame, because SDL3 has no
@@ -867,8 +916,9 @@ points, because std::regex cannot answer "is this a prefix of a match".
 Context-menu touch hold uses a timer and movement threshold. Popup focus keeps
 editor selection; masked text does not expose copy/cut. Clipboard paste availability
 is refreshed on focus and local writes because there is no platform clipboard
-change service. Host input hints and preedit/candidate rectangles are implemented;
-surrounding text and richer IME negotiation remain roadmap work.
+change service. Hosts receive input hints, surrounding text and preedit/candidate
+rectangles; explicit requests to show or hide the on-screen keyboard and the
+WebAssembly surrounding-text bridge remain roadmap work.
 
 ## Animation, Behavior and transitions
 
@@ -898,14 +948,15 @@ child completes internally so its group can advance. Natural completion alone
 emits finished. Typed actions assign immediately and are not interpolation with
 duration zero.
 
-Behavior owns the supplied NumberAnimation without copying its configuration or
+Behavior owns the supplied NumberAnimation or `property_animation<T>` without copying its configuration or
 identity. It defers goals and publishes through a revocable property channel,
 preserving source bindings. Retargeting uses current published state; old
 generations cannot overwrite callback-driven new goals or emit stale completion.
 Properties may die before base Object storage containing Behavior: destruction
 must cancel without dereferencing or publishing to dead derived fields.
 
-Native Transition is a parallel typed specification used by Popup/ListView,
+Native Transition is a parallel typed specification used by Popup, ListView,
+StackView and positioners,
 not an animation-group/state interpreter. Playback preserves source bindings,
 tracks newer requested values, restores temporary opacity/scale and takes
 temporary precedence over Behavior. A private controller registry coordinates
@@ -921,6 +972,15 @@ The c_get_declared_or_add free template performs child lookup by declaration tag
 avoiding duplicated inherited CRTP bases and ambiguous member lookup.
 Inherited public declared children and protected tags can be reused by derived
 bodies without another allocation.
+
+Where a child goes is decided at run time by virtual functions of item:
+`child_host()` names the item that keeps the children, `insert()`, `insert_after()`
+and `own_child()` forward to it, and Container overrides them to keep its list of
+entries. `add<T>()` passes other objects to `object_added()`, from which MenuBar and
+Menu take menus. Popup mirrors these functions, because it is not an item. Code that
+builds a control uses `add_internal()`, `insert_child()` and `insert_child_after()`,
+which never forward. A repeater reports `creates_siblings()` and so takes no place
+among the content itself.
 
 Keep the generated scope contract (root/obj/parent/anchors/model/index) in sync
 with the [user DSL reference](user-guide.md#declarative-dsl). Qualified type names
@@ -1010,6 +1070,7 @@ of the contract. Do not paper over known missing foundations with incompatible A
 | include/circle/render_target.hpp, src/opengl.cpp | frame targets and borrowed devices |
 | src/private/gfx.*, source_layer.*, effect_source_proxy.* | backend surfaces, capture and caching |
 | src/text_editor.cpp, src/private/text_layout.*, src/controls/private/text_control.* | editor core, layout and themed composition |
+| src/experimental/markdown_view.cpp, src/private/markdown_document.*, markdown_layout.* | experimental Markdown item, parser and layout |
 | include/circle/declarative.hpp | DSL expansion and declared-child lookup |
 | test | headless behavioral/pixel tests, memory tests and opt-in GPU integration |
 
@@ -1024,8 +1085,9 @@ coverage: report which platform paths were actually exercised.
 
 [Build and test](../.github/workflows/build.yml) runs on pushes, pull requests
 and manual dispatch. Native Ubuntu jobs use `ci-gcc`, `ci-clang`, `ci-asan` and
-`ci-ubsan` presets. Each runs the raster suite; Clang additionally runs the GPU
-and dynamic-plugin tests under Xvfb with Mesa software GL. This verifies GL
+`ci-ubsan` presets. Each runs the raster suite; `ci-clang` and `ci-asan` also run the
+GPU and dynamic-plugin tests under Xvfb with Mesa software GL, without leak detection
+because Mesa leaks on its own. This verifies GL
 integration, not hardware acceleration. Sanitizer presets instrument Circle and C++ test dependencies; SDL C sources
 and the cached release Skia archive are not instrumented.
 Skia-facing implementation and backend-test translation units disable the UBSan
@@ -1056,6 +1118,17 @@ as it is built, so a failing Circle build does not discard it. GPU integration
 on Windows and macOS and physical-driver recovery still require separate
 validation.
 
+### Third-party licenses
+
+`install_licenses()` in `scripts/skia/common.sh` asks GN which third-party
+directories the platform's Skia archives contain and copies their licenses into the
+Skia package. A dependency without a known license fails the Skia install.
+`cmake/ThirdPartyNotices.cmake` joins them with those of SDL, reactive-cpp and the
+built-in fonts into `THIRD-PARTY-NOTICES.txt`. When you compile another library or
+font into Circle, add its license there and to the `circle-third-party-notices` test.
+A Skia installed before this needs `SKIA_INSTALL_ONLY=1 ./scripts/build_skia.sh`;
+Circle's configuration warns about it.
+
 ### Lifetime stress coverage
 
 `test/lifetime_stress_test.cpp` exercises 64 generations of owned subtree
@@ -1070,13 +1143,6 @@ The GPU `circle-multi-plugin` test additionally reloads one module 16 times
 while another view survives, checks independent clocks and queued-input teardown,
 and recreates the native GL context four times. These are synthetic lifecycle
 checks; they do not simulate physical driver resets or OS suspend/resume.
-
-Verified locally with GCC 14: the fresh `ci-gcc` raster suite passed 398 tests,
-including 7,744 assertions in the two lifetime stress cases. The repeated-plugin
-integration passed with `SDL_VIDEODRIVER=offscreen`; that executable does not
-report the actual GL renderer. These local
-runs were not sanitizer-instrumented; hosted Clang/sanitizer and Chromium jobs
-still need runner verification.
 
 ### Shared-library exports
 
@@ -1111,19 +1177,11 @@ Windows and macOS CI build and link the shared library, its public consumer and
 plugins with the source annotations, but there is no platform-native export
 audit; the ELF audit does not validate PE/Mach-O.
 
-Export-boundary verification passed locally with GCC 14: 399 headless tests,
-208 assertions in eight GPU integration cases, the dynamic-plugin reload test,
-and an installed `find_package(circle)` public consumer. GPU diagnostics reported
-NVIDIA OpenGL on this host, even with `LIBGL_ALWAYS_SOFTWARE=1`; this run therefore
-does not establish Mesa coverage. The ELF allowlist accepted 1,377 symbols and
-rejected a probe library exporting an unlisted function. Native PE/Mach-O builds
-and sanitizer/browser CI have not been rerun here.
-
 ### Performance baselines
 
 The opt-in native `CIRCLE_BENCHMARKS` target, enabled by the `perf` preset,
 uses the same implementation objects through `circle-test-core` without Catch2.
-It can be built with `CIRCLE_TEST=OFF`. The six cases measure scene hit-test
+It can be built with `CIRCLE_TEST=OFF`. The cases measure scene hit-test
 traversal, layout/polish, full text layout, large-document edits, PNG decoding
 and raster layer/effect rendering. The harness emits JSON lines with batched
 median/p95 timings, compiler and configuration. `scripts/run_benchmarks.py`
@@ -1159,12 +1217,3 @@ raster case actually receives both the SDL3 `SDL_VIDEO_DRIVER=dummy` setting and
 the legacy `SDL_VIDEODRIVER=dummy` fallback. GPU tests clear both instead. Inspect
 `ctest --show-only=json-v1` when changing this configuration; a raster renderer
 alone does not guarantee that SDL avoids X11/Wayland and native driver services.
-Local GCC 14 ASan+UBSan verification passed the full 408-case raster suite with
-leak detection enabled and no leak suppressions. Hosted Clang sanitizer jobs remain to be exercised.
-
-The current local [foundation verification matrix](roadmap.md#current-foundation-verification)
-also covers a rebuilt WebAssembly Debug library and both browser smoke paths.
-Temporary Chromium ran WebGL through SwiftShader and the raster path through
-emrun; its local wrapper used `--no-sandbox` for this restricted container.
-The standard CI browser arguments are unchanged. Platform-native PE/Mach-O
-inspection and hosted runner execution still require their own validation.

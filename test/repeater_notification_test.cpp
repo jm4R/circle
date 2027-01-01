@@ -150,9 +150,9 @@ public:
     range_model() : vector_model<int>({10, 20, 30}) {}
     void update_all()
     {
-        (*this)[0] = 33;
-        (*this)[1] = 44;
-        (*this)[2] = 55;
+        this->row(0) = 33;
+        this->row(1) = 44;
+        this->row(2) = 55;
         data_changed(0, 2);
     }
 };
@@ -356,4 +356,32 @@ TEST_CASE(
     target->polish_tree();
     CHECK(calls == 1);
     CHECK(target->children().empty());
+}
+
+TEST_CASE("vector_model updates a row in place and tells its views")
+{
+    struct person
+    {
+        std::string name;
+        int age{};
+    };
+    trackable<vector_model<person>> model{
+        std::vector<person>{{"Ann", 1}, {"Bob", 2}}};
+    auto target = make_ptr<item>();
+    auto rep = target->add<repeater<person>>();
+    rep->set_target(target);
+    std::vector<int> ages;
+    rep->set_delegate<item>([&](item&, property<int>&, property<person>& data) {
+        data.value_changed().connect(
+            [&](const auto& value) { ages.push_back(value->age); });
+    });
+    rep->set_model(model);
+    ages.clear();
+    model->update(1, [](person& row) { ++row.age; });
+    CHECK(model->at(1).age == 3);
+    CHECK(ages == std::vector<int>{3});
+
+    trackable<vector_model<bool>> flags{std::vector<bool>{true}};
+    flags->update(0, [](bool& row) { row = !row; });
+    CHECK_FALSE(flags->at(0));
 }

@@ -90,6 +90,11 @@ text_edit::text_edit() : layout_{std::make_unique<layout_state>()}
     select_by_keyboard.value_changed() += [this] {
         explicit_select_by_keyboard_ |= !deriving_select_by_keyboard_;
     };
+    const auto follow_baseline = [this] { update_baseline(); };
+    height.value_changed() += follow_baseline;
+    top_padding.value_changed() += follow_baseline;
+    bottom_padding.value_changed() += follow_baseline;
+    vertical_alignment.value_changed() += follow_baseline;
     refresh();
 }
 
@@ -175,6 +180,7 @@ void text_edit::relayout()
                               *content_height + *top_padding + *bottom_padding);
     }
     state.in_progress = false;
+    update_baseline();
 }
 
 void text_edit::draw(gfx::context ctx)
@@ -589,6 +595,14 @@ float text_edit::line_top(std::size_t line) const
     }
     return static_cast<float>(*top_padding) + offset +
            static_cast<float>(line) * line_height();
+}
+
+void text_edit::update_baseline()
+{
+    if (!layout_->in_progress)
+    {
+        baseline_offset = line_top(0) + layout_->ascent;
+    }
 }
 
 float text_edit::line_height() const

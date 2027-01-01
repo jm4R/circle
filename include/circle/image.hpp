@@ -2,6 +2,7 @@
 
 #include <circle/export.hpp>
 
+#include <circle/alignment.hpp>
 #include <circle/item.hpp>
 #include <circle/reactive/property.hpp>
 
@@ -25,31 +26,6 @@ public:
         tile_horizontally,
         pad
     };
-    // The names hide circle::alignment_flag in derived components, so the
-    // values match it, as in Qt, and also work as layout hints.
-    enum horizontal_alignment_t : std::uint32_t
-    {
-        align_left = circle::align_left,
-        align_right = circle::align_right,
-        align_hcenter = circle::align_hcenter
-    };
-    enum vertical_alignment_t : std::uint32_t
-    {
-        align_top = circle::align_top,
-        align_bottom = circle::align_bottom,
-        align_vcenter = circle::align_vcenter
-    };
-    friend constexpr std::uint32_t operator|(horizontal_alignment_t lhs,
-                                             vertical_alignment_t rhs)
-    {
-        return static_cast<std::uint32_t>(lhs) |
-               static_cast<std::uint32_t>(rhs);
-    }
-    friend constexpr std::uint32_t operator|(vertical_alignment_t lhs,
-                                             horizontal_alignment_t rhs)
-    {
-        return rhs | lhs;
-    }
     enum status_t
     {
         null,
@@ -61,8 +37,8 @@ public:
 public: /*properties*/
     property<std::string> source;
     property<fill_mode_t> fill_mode{stretch};
-    property<horizontal_alignment_t> horizontal_alignment{align_hcenter};
-    property<vertical_alignment_t> vertical_alignment{align_vcenter};
+    property<circle::horizontal_alignment> horizontal_alignment{align_hcenter};
+    property<circle::vertical_alignment> vertical_alignment{align_vcenter};
     property<bool> smooth{true};
     // Decodes on a worker thread; the item shows nothing until ready.
     property<bool> asynchronous{false};

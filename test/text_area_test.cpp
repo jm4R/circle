@@ -34,7 +34,6 @@ int opaque_pixels(item& value, int left, int top, int right, int bottom)
     surface->getCanvas()->clear(SK_ColorTRANSPARENT);
     gfx::context context;
     context.canvas = surface->getCanvas();
-    context.surface = surface.get();
     value.render(context);
 
     std::vector<SkColor> pixels(300 * 200);
@@ -60,7 +59,7 @@ TEST_CASE("text area is a text edit with themed padding")
     edit.text = "Circle";
     REQUIRE(area->length == 6);
     REQUIRE(area->wrap_mode == text_edit::no_wrap);
-    REQUIRE(area->vertical_alignment == text_edit::align_top);
+    REQUIRE(area->vertical_alignment == align_top);
     REQUIRE(area->left_padding == light_theme().horizontal_padding);
     REQUIRE(area->right_padding == light_theme().horizontal_padding);
     REQUIRE(area->top_padding == light_theme().item_spacing);
@@ -102,7 +101,7 @@ TEST_CASE("a wrapped text area scrolls horizontally to an unbreakable word")
     scroll->width = 200;
     scroll->height = 100;
     auto viewport = scroll->flickable_item();
-    auto area = scroll->add_content<text_area>();
+    auto area = scroll->add<text_area>();
     area->wrap_mode = text_edit::word_wrap;
     area->focus = true;
     area->text = std::string(200, 'w');
@@ -127,11 +126,11 @@ TEST_CASE("text area in a scroll area behaves like a QML ScrollView child")
     scroll->width = 200;
     scroll->height = 100;
     auto viewport = scroll->flickable_item();
-    auto area = scroll->add_content<text_area>();
+    auto area = scroll->add<text_area>();
     REQUIRE(area->width == viewport->width);
     REQUIRE(area->height == viewport->height);
 
-    area->focus = true;
+    area->force_active_focus();
     for (int line = 0; line < 12; ++line)
     {
         REQUIRE(press_key(view, key_code::return_key));
@@ -204,7 +203,7 @@ TEST_CASE("scroll area takes its implicit size from its text area like Qt "
     auto scroll = view.content_item()->add<scroll_area>();
     scroll->width = 200;
     scroll->height = 100;
-    auto area = scroll->add_content<text_area>();
+    auto area = scroll->add<text_area>();
     REQUIRE(scroll->implicit_width == area->implicit_width);
     REQUIRE(scroll->implicit_height == area->implicit_height);
 

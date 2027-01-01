@@ -11,6 +11,7 @@ dialog::dialog()
     focus = true;
     set_always_fits(true);
     default_header->text = BIND_EQ(title);
+    default_header->elide = text::elide_right;
     default_footer->standard_buttons = BIND_EQ(standard_buttons);
     header.value_changed() += [this] {
         replace_part(previous_header_, *header);
@@ -39,7 +40,7 @@ void dialog::observe_parts()
             part_size_connections_.emplace_back(
                 part->implicit_height.value_changed().connect(update));
             part_size_connections_.emplace_back(
-                part->visible.value_changed().connect(update));
+                part->parent()->child_visibility_changed.connect(update));
         }
     }
     update_implicit_size();
@@ -120,15 +121,18 @@ void dialog::done(int value)
 unit dialog::header_height() const
 {
     const auto& top = *header;
-    return top && top->visible ? std::max(resolved_theme().control_height,
-                                          *top->implicit_height)
-                               : 0;
+    return top && detail::explicitly_visible(*top)
+               ? std::max(resolved_theme().control_height,
+                          *top->implicit_height)
+               : 0;
 }
 
 unit dialog::footer_height() const
 {
     const auto& bottom = *footer;
-    return bottom && bottom->visible ? *bottom->implicit_height : 0;
+    return bottom && detail::explicitly_visible(*bottom)
+               ? *bottom->implicit_height
+               : 0;
 }
 
 void dialog::update_implicit_size()
@@ -140,11 +144,11 @@ void dialog::update_implicit_size()
     const unit top_height = header_height();
     const unit bottom_height = footer_height();
     unit widest = content_width;
-    if (top && top->visible)
+    if (top && detail::explicitly_visible(*top))
     {
         widest = std::max(widest, *top->implicit_width);
     }
-    if (bottom && bottom->visible)
+    if (bottom && detail::explicitly_visible(*bottom))
     {
         widest = std::max(widest, *bottom->implicit_width);
     }

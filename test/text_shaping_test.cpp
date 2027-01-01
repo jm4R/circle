@@ -233,27 +233,38 @@ TEST_CASE("Hit testing and password masks use grapheme clusters")
     REQUIRE(secret->position_at(end.x + 1, 5) == *secret->length);
 }
 
-TEST_CASE("Right-to-left text aligns right unless alignment is assigned")
+TEST_CASE("Left alignment follows the text direction unless disabled")
 {
     runtime host_runtime;
     trackable<text> label;
     label->width = 300;
     label->text = "שלום";
-    REQUIRE(*label->effective_horizontal_alignment == text::align_right);
+    REQUIRE(*label->effective_horizontal_alignment == align_right);
     label->text = "hello";
-    REQUIRE(*label->effective_horizontal_alignment == text::align_left);
+    REQUIRE(*label->effective_horizontal_alignment == align_left);
     label->text = "שלום";
-    label->horizontal_alignment = text::align_hcenter;
-    REQUIRE(*label->effective_horizontal_alignment == text::align_hcenter);
-    label->reset_horizontal_alignment();
-    REQUIRE(*label->effective_horizontal_alignment == text::align_right);
+    label->horizontal_alignment = align_hcenter;
+    REQUIRE(*label->effective_horizontal_alignment == align_hcenter);
+    label->horizontal_alignment = align_right;
+    REQUIRE(*label->effective_horizontal_alignment == align_right);
+    label->horizontal_alignment = align_left;
+    REQUIRE(*label->effective_horizontal_alignment == align_right);
+    label->align_by_text_direction = false;
+    REQUIRE(*label->effective_horizontal_alignment == align_left);
+    label->align_by_text_direction = true;
+    REQUIRE(*label->effective_horizontal_alignment == align_right);
+
+    trackable<text> fixed;
+    fixed->align_by_text_direction = false;
+    fixed->text = "שלום";
+    REQUIRE(*fixed->effective_horizontal_alignment == align_left);
 
     scene view{400, 200};
     auto editor = view.content_item()->add<text_edit>();
     editor->width = 300;
     editor->height = 100;
     editor->text = "hello\nשלום";
-    REQUIRE(*editor->effective_horizontal_alignment == text_edit::align_left);
+    REQUIRE(*editor->effective_horizontal_alignment == align_left);
     const auto latin = editor->position_to_rectangle(0);
     const auto hebrew = editor->position_to_rectangle(6);
     REQUIRE(latin.x < 10);
@@ -262,14 +273,22 @@ TEST_CASE("Right-to-left text aligns right unless alignment is assigned")
     REQUIRE(hebrew.x < 100);
 
     editor->text = "שלום\nhello";
-    REQUIRE(*editor->effective_horizontal_alignment == text_edit::align_right);
+    REQUIRE(*editor->effective_horizontal_alignment == align_right);
     REQUIRE(editor->position_to_rectangle(0).x > 250);
     REQUIRE(editor->position_to_rectangle(5).x > 200);
 
     auto field = view.content_item()->add<text_input>();
     field->width = 300;
     field->text = "مرحبا";
-    REQUIRE(*field->effective_horizontal_alignment == text_input::align_right);
+    REQUIRE(*field->effective_horizontal_alignment == align_right);
+    REQUIRE(field->cursor_rectangle->x ==
+            field->position_to_rectangle(*field->cursor_position).x);
+    REQUIRE(field->position_to_rectangle(0).x > 250);
+    field->align_by_text_direction = false;
+    REQUIRE(*field->effective_horizontal_alignment == align_left);
+    REQUIRE(field->position_to_rectangle(0).x < 100);
+    REQUIRE(field->cursor_rectangle->x ==
+            field->position_to_rectangle(*field->cursor_position).x);
 }
 
 TEST_CASE("Text direction skips the byte order mark and honours bidi marks")
@@ -279,24 +298,24 @@ TEST_CASE("Text direction skips the byte order mark and honours bidi marks")
     runtime host_runtime;
     trackable<text> label;
     label->width = 300;
-    const std::pair<const char*, text::horizontal_alignment_t> cases[] = {
+    const std::pair<const char*, horizontal_alignment> cases[] = {
         {"\xef\xbb\xbf"
          "1",
-         text::align_left},
+         align_left},
         {"\xef\xbb\xbf"
          "abc",
-         text::align_left},
-        {"\xef\xbb\xbf\xd7\xa9\xd7\x9c", text::align_right},
+         align_left},
+        {"\xef\xbb\xbf\xd7\xa9\xd7\x9c", align_right},
         {"\xe2\x80\x8f"
          "1",
-         text::align_right},
-        {"\xe2\x80\x8e\xd7\xa9", text::align_left},
+         align_right},
+        {"\xe2\x80\x8e\xd7\xa9", align_left},
         {"\xef\xb4\xbe"
          "1",
-         text::align_left},
+         align_left},
         {"\xef\xbb\xbc"
          "1",
-         text::align_right},
+         align_right},
     };
     for (const auto& [value, alignment] : cases)
     {
@@ -311,6 +330,6 @@ TEST_CASE("Text direction skips the byte order mark and honours bidi marks")
     editor->height = 100;
     editor->text = "\xef\xbb\xbf"
                    "1\n00:00:01,000 --> 00:00:02,000";
-    REQUIRE(*editor->effective_horizontal_alignment == text_edit::align_left);
+    REQUIRE(*editor->effective_horizontal_alignment == align_left);
     REQUIRE(editor->position_to_rectangle(0).x < 10);
 }

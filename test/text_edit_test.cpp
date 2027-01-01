@@ -11,15 +11,17 @@ namespace {
 class clipboard_scene : public scene
 {
 public:
-    using scene::scene;
+    clipboard_scene(unit width, unit height) : scene{width, height}
+    {
+        circle::platform_services services;
+        services.read_clipboard = [this] { return clipboard; };
+        services.write_clipboard = [this](std::string_view text) {
+            clipboard = text;
+        };
+        set_platform_services(std::move(services));
+    }
 
     std::string clipboard;
-
-    std::string clipboard_text() const override { return clipboard; }
-    void set_clipboard_text(const std::string& text) override
-    {
-        clipboard = text;
-    }
 };
 
 bool press_key(scene& view, key_code key,
@@ -84,7 +86,7 @@ TEST_CASE("text edit uses the QML TextEdit defaults")
     REQUIRE(edit->select_by_keyboard);
     REQUIRE(edit->select_by_mouse);
     REQUIRE(edit->line_count == 1);
-    REQUIRE(edit->vertical_alignment == text_edit::align_top);
+    REQUIRE(edit->vertical_alignment == align_top);
 
     edit->text = "one\r\ntwo\rthree";
     REQUIRE(edit->text == "one\ntwo\nthree");

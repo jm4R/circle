@@ -6,6 +6,21 @@
 
 namespace circle {
 
+// OpenType weights with the names of QML Font. Other values from 1 to 1000 are
+// allowed too.
+enum class font_weight
+{
+    thin = 100,
+    extra_light = 200,
+    light = 300,
+    normal = 400,
+    medium = 500,
+    demi_bold = 600,
+    bold = 700,
+    extra_bold = 800,
+    black = 900,
+};
+
 class CIRCLE_API font
 {
 public:
@@ -26,19 +41,6 @@ public:
         hinting_none,
     };
 
-    enum weight_t
-    {
-        thin = 100,
-        light = 200,
-        book = 300,
-        normal = 400,
-        medium = 500,
-        demi_bold = 600,
-        bold_ = 700,
-        black = 800,
-        fat = 900,
-    };
-
 public: /*properties*/
     property<std::string> family;
     property<bool> italic;
@@ -46,7 +48,7 @@ public: /*properties*/
     property<bool> strikeout;
     property<bool> bold;
     property<capitalization_t> capitalization{mixed_case};
-    property<weight_t> weight{normal};
+    property<font_weight> weight{font_weight::normal};
     property<int> point_size{10}; // typographic points (converted at 96 DPI)
     property<int> pixel_size{
         -1}; // pixels directly; overrides point_size if > 0

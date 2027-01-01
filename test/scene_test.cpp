@@ -81,7 +81,6 @@ protected:
     {
         ++begun;
         active = true;
-        ctx.surface = surface_.get();
         ctx.canvas = surface_->getCanvas();
         return true;
     }
@@ -207,9 +206,35 @@ TEST_CASE("Scene renders into owned raster targets without a window", "[scene]")
     REQUIRE(transparent.pixel_width() == 30);
 }
 
+TEST_CASE("A gradient paints once it has stops", "[scene]")
+{
+    runtime host_runtime;
+    scene view{80, 60};
+    auto tile = view.content_item()->add<rectangle>();
+    tile->anchors.fill(view.content_item());
+    tile->color = red;
+    gradient fill;
+    fill.set_orientation(orientation::horizontal);
+    tile->gradient = fill;
+    raster_target target{80, 60};
+    REQUIRE(view.render(target) == render_result::rendered);
+    CHECK(pixel_at(target, 40, 30).r == 255);
+    CHECK(pixel_at(target, 40, 30).g == 0);
+
+    gradient downwards;
+    downwards.add({0, black});
+    downwards.add({1, white});
+    tile->gradient = downwards;
+    REQUIRE(view.render(target) == render_result::rendered);
+    CHECK(pixel_at(target, 5, 5).r < 50);
+    CHECK(pixel_at(target, 5, 55).r > 200);
+    CHECK(pixel_at(target, 75, 5).r == pixel_at(target, 5, 5).r);
+}
+
 TEST_CASE("Rectangle border preserves interior gradient colors", "[scene]")
 {
-    const auto direction = GENERATE(gradient::horizontal, gradient::vertical);
+    const auto direction =
+        GENERATE(orientation::horizontal, orientation::vertical);
     runtime host_runtime;
     scene view{80, 60};
     auto tile = view.content_item()->add<rectangle>();

@@ -23,7 +23,7 @@ ptr<item> make_stack_page(std::string title, std::uint32_t background)
     panel->color = argb(background);
     panel->radius = 8;
     auto caption = page->add<label>();
-    caption->value = std::move(title);
+    caption->text = std::move(title);
     caption->font.pixel_size = 22;
     caption->anchors.center_in(caption->parent());
     return page;
@@ -56,7 +56,7 @@ COMPONENT(column_layout, buttons_page)
         obj.spacing = 14;
         CHILD(label, heading)
         {
-            obj.value = "Buttons and selection controls";
+            obj.text = "Buttons and selection controls";
             obj.font.pixel_size = 20;
         }
         CHILD(row_layout, buttons)
@@ -148,7 +148,7 @@ COMPONENT(column_layout, inputs_page)
         obj.spacing = 14;
         CHILD(label, heading)
         {
-            obj.value = "Text, numeric and range inputs";
+            obj.text = "Text, numeric and range inputs";
             obj.font.pixel_size = 20;
         }
         CHILD(row_layout, input_columns)
@@ -162,7 +162,7 @@ COMPONENT(column_layout, inputs_page)
                 obj.spacing = 12;
                 CHILD(label, section)
                 {
-                    obj.value = "Text fields";
+                    obj.text = "Text fields";
                     obj.font.bold = true;
                 }
                 CHILD(text_field, empty_field)
@@ -196,7 +196,7 @@ COMPONENT(column_layout, inputs_page)
                 {
                     fill_layout(obj);
                     obj.layout().minimum_height = 96;
-                    auto area = obj.add_content<text_area>();
+                    auto area = obj.add<text_area>();
                     area->placeholder_text = "TextArea placeholder";
                     area->wrap_mode = text_edit::word_wrap;
                 }
@@ -208,7 +208,7 @@ COMPONENT(column_layout, inputs_page)
                 obj.spacing = 12;
                 CHILD(label, section)
                 {
-                    obj.value = "Spin boxes and sliders";
+                    obj.text = "Spin boxes and sliders";
                     obj.font.bold = true;
                 }
                 CHILD(spin_box, integer_spin)
@@ -237,14 +237,14 @@ COMPONENT(column_layout, inputs_page)
                 }
                 CHILD(label, slider_value)
                 {
-                    obj.value =
+                    obj.text =
                         BIND((horizontal_slider->value, value),
                              std::string{"Slider value: "} +
                                  std::to_string(static_cast<int>(value)));
                 }
                 CHILD(slider, vertical_slider)
                 {
-                    obj.orientation = slider::vertical;
+                    obj.orientation = orientation::vertical;
                     obj.from = 0;
                     obj.to = 10;
                     obj.value = 6;
@@ -267,7 +267,7 @@ COMPONENT(column_layout, feedback_page)
         obj.spacing = 14;
         CHILD(label, heading)
         {
-            obj.value = "Progress and scrolling";
+            obj.text = "Progress and scrolling";
             obj.font.pixel_size = 20;
         }
         CHILD(row_layout, feedback_columns)
@@ -281,7 +281,7 @@ COMPONENT(column_layout, feedback_page)
                 obj.spacing = 14;
                 CHILD(label, progress_title)
                 {
-                    obj.value = "ProgressBar";
+                    obj.text = "ProgressBar";
                     obj.font.bold = true;
                 }
                 CHILD(slider, progress_slider)
@@ -305,13 +305,13 @@ COMPONENT(column_layout, feedback_page)
                 }
                 CHILD(label, indicator_title)
                 {
-                    obj.value = "ScrollIndicator";
+                    obj.text = "ScrollIndicator";
                     obj.font.bold = true;
                 }
                 CHILD(scroll_indicator, horizontal_indicator)
                 {
                     obj.orientation =
-                        scroll_indicator::orientation_t::horizontal;
+                        orientation::horizontal;
                     obj.position = 0.25f;
                     obj.size = 0.35f;
                     obj.minimum_size = 0.1f;
@@ -329,14 +329,14 @@ COMPONENT(column_layout, feedback_page)
                     }
                     CHILD(label, indicator_hint)
                     {
-                        obj.value = "Follows the ScrollArea;\n"
+                        obj.text = "Follows the ScrollArea;\n"
                                     "shows position only";
                         obj.layout().alignment = align_vcenter;
                     }
                 }
                 CHILD(label, bar_title)
                 {
-                    obj.value = "ScrollBar";
+                    obj.text = "ScrollBar";
                     obj.font.bold = true;
                 }
                 CHILD(row_layout, bar_row)
@@ -345,12 +345,12 @@ COMPONENT(column_layout, feedback_page)
                     obj.spacing = 24;
                     CHILD(scroll_bar, feedback_bar)
                     {
-                        obj.orientation = scroll_bar::vertical;
+                        obj.orientation = orientation::vertical;
                         obj.layout().fill_height = true;
                     }
                     CHILD(label, bar_hint)
                     {
-                        obj.value = "Follows the ScrollArea;\n"
+                        obj.text = "Follows the ScrollArea;\n"
                                     "drag it to scroll the list";
                         obj.layout().alignment = align_vcenter;
                     }
@@ -363,7 +363,7 @@ COMPONENT(column_layout, feedback_page)
                 obj.spacing = 10;
                 CHILD(label, scroll_title)
                 {
-                    obj.value = "ScrollArea (wheel or drag the bar)";
+                    obj.text = "ScrollArea (wheel or drag the bar)";
                     obj.font.bold = true;
                 }
                 CHILD(scroll_area, feedback_scroll)
@@ -372,7 +372,7 @@ COMPONENT(column_layout, feedback_page)
                     obj.content_width = 420;
                     obj.content_height = 760;
                     obj.vertical_scroll_bar_policy = scroll_bar::always_on;
-                    auto content = obj.add_content<column>();
+                    auto content = obj.add<column>();
                     content->width = 400;
                     content->padding = 12;
                     content->spacing = 16;
@@ -416,7 +416,7 @@ COMPONENT(column_layout, navigation_page)
         obj.spacing = 14;
         CHILD(label, heading)
         {
-            obj.value = "TabBar, StackView and overlay controls";
+            obj.text = "TabBar, StackView and overlay controls";
             obj.font.pixel_size = 20;
         }
         CHILD(row_layout, navigation_columns)
@@ -430,7 +430,7 @@ COMPONENT(column_layout, navigation_page)
                 obj.spacing = 12;
                 CHILD(label, stack_title)
                 {
-                    obj.value = "StackView";
+                    obj.text = "StackView";
                     obj.font.bold = true;
                 }
                 CHILD(stack_view, pages)
@@ -440,7 +440,7 @@ COMPONENT(column_layout, navigation_page)
                 }
                 CHILD(label, stack_status)
                 {
-                    obj.value =
+                    obj.text =
                         BIND((pages->depth, depth),
                              std::string{"Depth: "} + std::to_string(depth));
                 }
@@ -476,7 +476,7 @@ COMPONENT(column_layout, navigation_page)
                 obj.spacing = 12;
                 CHILD(label, overlay_title)
                 {
-                    obj.value = "Popup, Menu, Dialog and ToolTip";
+                    obj.text = "Popup, Menu, Dialog and ToolTip";
                     obj.font.bold = true;
                 }
                 CHILD(menu, sample_menu)
@@ -500,7 +500,7 @@ COMPONENT(column_layout, navigation_page)
                     obj.padding = 16;
                     CHILD(label, popup_label)
                     {
-                        obj.value = "A plain Popup in Overlay";
+                        obj.text = "A plain Popup in Overlay";
                     }
                     CHILD(button, close_popup)
                     {
@@ -525,7 +525,7 @@ COMPONENT(column_layout, navigation_page)
                     obj.modal = true;
                     auto content = *obj.content_item;
                     auto dialog_label = content->add<label>();
-                    dialog_label->value =
+                    dialog_label->text =
                         "Dialog is centered in the window Overlay.";
                     dialog_label->x = 8;
                     dialog_label->y = 12;
@@ -556,7 +556,7 @@ COMPONENT(column_layout, navigation_page)
                 }
                 CHILD(label, tab_hint)
                 {
-                    obj.value = "The gallery itself is a working TabBar.\n"
+                    obj.text = "The gallery itself is a working TabBar.\n"
                                 "Each tab preserves its page state.";
                 }
             }
@@ -571,12 +571,12 @@ COMPONENT(column_layout, events_page)
         obj.spacing = 16;
         CHILD(label, heading)
         {
-            obj.value = "RowLayout, ColumnLayout and input handlers";
+            obj.text = "RowLayout, ColumnLayout and input handlers";
             obj.font.pixel_size = 20;
         }
         CHILD(label, layout_hint)
         {
-            obj.value = "The buttons fill available width in a 1:2:1 "
+            obj.text = "The buttons fill available width in a 1:2:1 "
                         "ratio.";
         }
         CHILD(row_layout, stretch_demo)
@@ -610,7 +610,7 @@ COMPONENT(column_layout, events_page)
         }
         CHILD(label, gesture_status)
         {
-            obj.value = "TapHandler: tap or drag the button";
+            obj.text = "TapHandler: tap or drag the button";
         }
         CHILD(item, gesture_area)
         {
@@ -626,7 +626,7 @@ COMPONENT(column_layout, events_page)
                 CHILD(tap_handler, gesture_tap)
                 {
                     obj.tapped += [gesture_status]() mutable {
-                        gesture_status->value = "TapHandler: tapped";
+                        gesture_status->text = "TapHandler: tapped";
                     };
                 }
                 CHILD(drag_handler, gesture_drag)
@@ -638,7 +638,7 @@ COMPONENT(column_layout, events_page)
                         [gesture_status,
                          gesture_target](bool dragging) mutable {
                             const auto x = static_cast<int>(*gesture_target->x);
-                            gesture_status->value =
+                            gesture_status->text =
                                 dragging
                                     ? "DragHandler: dragging"
                                     : "DragHandler: x = " + std::to_string(x);
@@ -654,14 +654,14 @@ COMPONENT(column_layout, events_page)
             content->anchors.fill(content->parent());
             content->spacing = 12;
             auto shortcut_note = content->add<label>();
-            shortcut_note->value =
+            shortcut_note->text =
                 "Shortcut: press Ctrl+D to toggle the window "
                 "theme.";
             auto screen_note = content->add<label>();
-            screen_note->value = "Screen: live display information is shown in "
+            screen_note->text = "Screen: live display information is shown in "
                                  "the header.";
             auto layout_note = content->add<label>();
-            layout_note->value = "Layout: this gallery uses RowLayout and "
+            layout_note->text = "Layout: this gallery uses RowLayout and "
                                  "ColumnLayout.";
         }
     }
@@ -676,7 +676,7 @@ COMPONENT(drop_area, drop_box)
     {
         obj.dropped += [root](drag_event& event) mutable {
             event.accept_proposed_action();
-            root->status->value = describe_drop(event);
+            root->status->text = describe_drop(event);
         };
         CHILD(rectangle, frame)
         {
@@ -691,14 +691,14 @@ COMPONENT(drop_area, drop_box)
         }
         CHILD(label, caption)
         {
-            obj.value = BIND_EQ(root->title);
+            obj.text = BIND_EQ(root->title);
             obj.font.bold = true;
             obj.x = 12;
             obj.y = 10;
         }
         CHILD(label, status)
         {
-            obj.value = "Nothing dropped yet";
+            obj.text = "Nothing dropped yet";
             obj.wrap_mode = text::word_wrap;
             obj.x = 12;
             obj.y = 36;
@@ -723,7 +723,7 @@ COMPONENT(rectangle, drag_tile)
         tile_drag.hot_spot = point{48, 20};
         CHILD(label, text)
         {
-            obj.value = BIND_EQ(root->caption);
+            obj.text = BIND_EQ(root->caption);
             obj.color = argb(0xffffffff);
             anchors.center_in(parent);
         }
@@ -755,12 +755,12 @@ COMPONENT(column_layout, dnd_page)
         obj.spacing = 14;
         CHILD(label, heading)
         {
-            obj.value = "Drag, DropArea and drops from other applications";
+            obj.text = "Drag, DropArea and drops from other applications";
             obj.font.pixel_size = 20;
         }
         CHILD(label, hint)
         {
-            obj.value = "Drag a tile onto a box; it returns home when no box "
+            obj.text = "Drag a tile onto a box; it returns home when no box "
                         "accepts it. Box A only accepts the \"tile\" key.";
         }
         CHILD(item, board)
@@ -814,7 +814,7 @@ COMPONENT(column_layout, shadows_page)
         obj.spacing = 14;
         CHILD(label, heading)
         {
-            obj.value = "RectangularShadow and MultiEffect shadows";
+            obj.text = "RectangularShadow and MultiEffect shadows";
             obj.font.pixel_size = 20;
         }
         CHILD(row_layout, examples)
@@ -828,7 +828,7 @@ COMPONENT(column_layout, shadows_page)
                 obj.spacing = 12;
                 CHILD(label, rectangular_title)
                 {
-                    obj.value = "RectangularShadow under a control";
+                    obj.text = "RectangularShadow under a control";
                     obj.font.bold = true;
                 }
                 CHILD(item, rectangular_stage)
@@ -860,7 +860,7 @@ COMPONENT(column_layout, shadows_page)
                         obj.color = argb(0xffffffff);
                         CHILD(label, card_text)
                         {
-                            obj.value = "A card with a soft,\nwide shadow";
+                            obj.text = "A card with a soft,\nwide shadow";
                             obj.x = 16;
                             obj.y = 16;
                         }
@@ -883,7 +883,7 @@ COMPONENT(column_layout, shadows_page)
                 obj.spacing = 12;
                 CHILD(label, effect_title)
                 {
-                    obj.value = "MultiEffect on an item layer";
+                    obj.text = "MultiEffect on an item layer";
                     obj.font.bold = true;
                 }
                 CHILD(item, effect_stage)
@@ -892,7 +892,7 @@ COMPONENT(column_layout, shadows_page)
                     obj.layout().preferred_height = 240;
                     CHILD(label, shadowed_title)
                     {
-                        obj.value = "Circle";
+                        obj.text = "Circle";
                         obj.font.pixel_size = 48;
                         obj.font.bold = true;
                         obj.x = 40;
@@ -957,14 +957,14 @@ COMPONENT(item, gallery)
                 obj.spacing = 16;
                 CHILD(label, title)
                 {
-                    obj.value = "Circle widget gallery";
+                    obj.text = "Circle widget gallery";
                     obj.font.pixel_size = 26;
                     obj.layout().fill_width = true;
                     obj.layout().alignment = align_vcenter;
                 }
                 CHILD(label, screen_status)
                 {
-                    obj.value = "Screen: waiting for window";
+                    obj.text = "Screen: waiting for window";
                     obj.layout().alignment = align_vcenter;
                 }
                 CHILD(button, theme_toggle)
@@ -1065,7 +1065,7 @@ COMPONENT(item, gallery)
 
             CHILD(label, shortcut_status)
             {
-                obj.value = "Shortcut: Ctrl+D toggles the window theme";
+                obj.text = "Shortcut: Ctrl+D toggles the window theme";
                 obj.layout().fill_width = true;
             }
         }
@@ -1092,7 +1092,7 @@ int main()
     theme_shortcut->sequence = "Ctrl+D";
     theme_shortcut->activated.connect([&] {
         view->dark_theme = !*view->dark_theme;
-        view->shortcut_status->value =
+        view->shortcut_status->text =
             "Shortcut: Ctrl+D activated - theme changed";
     });
 
@@ -1100,7 +1100,7 @@ int main()
         const auto& screen = main_window.screen;
         const auto name = screen.name->empty() ? std::string{"unnamed display"}
                                                : *screen.name;
-        view->screen_status->value = "Screen: " + name + " (" +
+        view->screen_status->text = "Screen: " + name + " (" +
                                      std::to_string(*screen.width) + " x " +
                                      std::to_string(*screen.height) + ")";
     };

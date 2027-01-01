@@ -20,6 +20,9 @@ public: /*properties*/
     property<unit> top_margin;
     property<unit> bottom_margin;
     property<unit> margins;
+    property<unit> horizontal_center_offset;
+    property<unit> vertical_center_offset;
+    property<unit> baseline_offset;
     // Rounds half of this item's width and height, so its center line and
     // anything centered on it land on whole pixels.
     property<bool> align_when_centered{true};
@@ -36,7 +39,8 @@ public:
     {
         top,
         vertical_center,
-        bottom
+        bottom,
+        baseline
     };
 
     anchors(item_ptr parent);
@@ -63,6 +67,8 @@ public:
     void set_top(item_ptr source_item, vertical_mode source_anchor);
     void set_vertical_center(item_ptr source_item, vertical_mode source_anchor);
     void set_bottom(item_ptr source_item, vertical_mode source_anchor);
+    // Cannot be combined with another vertical anchor.
+    void set_baseline(item_ptr source_item, vertical_mode source_anchor);
 
     // convenience anchors
     void fill(item_ptr source_item);
@@ -111,16 +117,21 @@ private:
         item_ptr item;
         vertical_mode mode;
         scoped_connection conn;
+        // Only while the entry uses the source item's baseline.
+        scoped_connection baseline_conn;
         mutable bool reported_invalid{};
 
         void reset()
         {
             conn.disconnect();
+            baseline_conn.disconnect();
             item = {};
             reported_invalid = false;
         }
     };
 
+    void set_vertical_entry(vertical_entry& entry, item_ptr source_item,
+                            vertical_mode source_anchor);
     target_relation classify_target(const item_ptr& item) const;
     bool accepts_target(const item_ptr& source_item, bool conflicting) const;
     void report_invalid_target(bool& reported) const;
@@ -158,6 +169,8 @@ private:
     vertical_entry top_;
     vertical_entry vertical_center_;
     vertical_entry bottom_;
+    vertical_entry baseline_;
+    scoped_connection own_baseline_conn_;
 
     signal<> horizontal_changed_;
     signal<> vertical_changed_;

@@ -4,7 +4,7 @@
 
 namespace circle {
 
-gradient::gradient(enum orientation o,
+gradient::gradient(circle::orientation o,
                    std::initializer_list<gradient_stop> stops)
     : orientation_{o}, stops_{std::move(stops)}
 {
@@ -20,12 +20,12 @@ const gradient::stops_t& gradient::stops() const
     return stops_;
 }
 
-void gradient::set_orientation(enum orientation val)
+void gradient::set_orientation(circle::orientation val)
 {
     orientation_ = val;
 }
 
-enum gradient::orientation gradient::orientation() const
+orientation gradient::orientation() const
 {
     return orientation_;
 }

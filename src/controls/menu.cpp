@@ -2,6 +2,7 @@
 #include <circle/controls/menu.hpp>
 #include <circle/scene.hpp>
 
+#include "private/content_order.hpp"
 #include "private/mnemonic.hpp"
 #include "private/popup_panel.hpp"
 
@@ -12,7 +13,7 @@ namespace circle {
 
 namespace {
 constexpr unsigned sub_menu_hover_delay = 225;
-}
+} // namespace
 
 menu::menu()
 {
@@ -46,7 +47,7 @@ menu::menu()
             focus_next(ev.key == key_code::down ? 1 : -1);
             return;
         case key_code::right:
-            if (auto row = item_at(*current_index); row && *row->sub_menu)
+            if (auto row = menu_item_at(*current_index); row && *row->sub_menu)
             {
                 ev.accepted = true;
                 open_sub_menu(*row, true);
@@ -97,7 +98,8 @@ menu::~menu()
     for (auto& entry : items_)
     {
         entry.sub_menu_destroyed.disconnect();
-        if (auto sub = *entry.row->sub_menu)
+        const auto* row = dynamic_cast<const menu_item*>(entry.row.get());
+        if (auto sub = row ? *row->sub_menu : tracking_ptr<menu>{})
         {
             sub->parent_menu_ = {};
             sub->default_cascade_ = true;
@@ -112,10 +114,121 @@ menu::~menu()
 
 tracking_ptr<menu_item> menu::add_item(std::string value)
 {
+    auto row = add<menu_item>();
+    row->text = std::move(value);
+    return row;
+}
+
+menu::entry menu::make_entry(ptr<item> row)
+{
+    entry result;
+    result.row = row;
+    result.owner = std::move(row);
+    return result;
+}
+
+void menu::own_child(ptr<item> child)
+{
+    if (child->creates_siblings())
+    {
+        popup::own_child(std::move(child));
+        return;
+    }
+    insert_entry(row_count(), make_entry(std::move(child)));
+}
+
+void menu::object_added(const tracking_ptr<object>& value)
+{
+    if (dynamic_cast<menu*>(value.get()))
+    {
+        add_menu(static_pointer_cast<menu>(value));
+    }
+}
+
+void menu::insert_after(const item_ptr& sibling, item_ptr row)
+{
+    const int index = detail::content_index_after(
+        child_host(), sibling.get(),
+        [this](const item& child) { return index_of(&child) >= 0; });
+    if (const int existing = index_of(row.get()); existing >= 0)
+    {
+        if (row != sibling)
+        {
+            move_item(existing, existing < index ? index - 1 : index);
+            child_host().insert_after(sibling, row);
+        }
+        return;
+    }
+    insert_row(index, std::move(row), sibling);
+}
+
+void menu::insert_row(int index, item_ptr row, const item_ptr& after)
+{
+    if (!row || index_of(row.get()) >= 0)
+    {
+        return;
+    }
+    if (row->creates_siblings())
+    {
+        child_host().insert_after(after ? after : item_at(index - 1), row);
+        return;
+    }
     entry added;
-    added.row = make_ptr<menu_item>();
-    added.row->text = std::move(value);
-    return insert_entry(row_count(), std::move(added));
+    added.row = row;
+    added.row_destroyed = row.before_destroyed().connect(
+        [self = tracking_from(this), row]() mutable {
+            if (self)
+            {
+                self->forget_row(row);
+            }
+        });
+    insert_entry(index, std::move(added), after);
+}
+
+void menu::move_item(int from, int to)
+{
+    if (from < 0 || from >= row_count())
+    {
+        return;
+    }
+    to = std::clamp(to, 0, row_count() - 1);
+    if (from == to)
+    {
+        return;
+    }
+    const auto current = item_at(*current_index);
+    auto moved = std::move(items_[static_cast<std::size_t>(from)]);
+    items_.erase(items_.begin() + from);
+    items_.insert(items_.begin() + to, std::move(moved));
+    std::vector<item_ptr> order;
+    for (const auto& value : items_)
+    {
+        order.push_back(value.row);
+    }
+    order_content(order);
+    if (current)
+    {
+        current_index.set_current_value(index_of(current.get()));
+    }
+    relayout();
+}
+
+void menu::forget_row(const item_ptr& row)
+{
+    const auto found = std::ranges::find_if(
+        items_, [&](const entry& value) { return value.row.owner_equal(row); });
+    if (found == items_.end())
+    {
+        return;
+    }
+    const auto current = item_at(*current_index);
+    items_.erase(found);
+    auto self = tracking_from(this);
+    current_index.set_current_value(index_of(current.get()));
+    if (self)
+    {
+        update_count_and_layout();
+    }
 }
 
 void menu::add_menu(tracking_ptr<menu> value)
@@ -138,17 +251,17 @@ void menu::insert_menu(int index, tracking_ptr<menu> value)
         }
     }
 
-    entry added;
-    added.row = make_ptr<menu_item>();
-    added.row->sub_menu.set(value);
-    added.row->text = BIND_EQ(value->title);
+    auto created = make_ptr<menu_item>();
+    created->sub_menu.set(value);
+    created->text = BIND_EQ(value->title);
     auto self = tracking_from(this);
-    auto row = tracking_from(added.row.get());
+    item_ptr row = created;
+    auto added = make_entry(std::move(created));
     added.sub_menu_destroyed =
         value.before_destroyed().connect([self, row]() mutable {
             if (self && row)
             {
-                self->erase_sub_menu(self->index_of(*row), true);
+                self->erase_sub_menu(self->index_of(row.get()), true);
             }
         });
     value->parent_menu_ = self;
@@ -159,25 +272,78 @@ void menu::insert_menu(int index, tracking_ptr<menu> value)
     }
 }
 
-tracking_ptr<menu_item> menu::insert_entry(int index, entry value)
+void menu::insert_entry(int index, entry value, item_ptr after)
 {
     index = std::clamp(index, 0, row_count());
-    auto row = tracking_from(value.row.get());
+    auto row = value.row;
     auto self = tracking_from(this);
     const auto current = item_at(*current_index);
-    items_.insert(items_.begin() + index, std::move(value));
-    child_host().add(row);
-    if (row && *row->sub_menu)
+    if (!after && index > 0)
     {
-        // As in Qt Quick, a submenu belongs to its item.
-        (*row->sub_menu)->set_parent(row);
+        after = item_at(index - 1);
+    }
+    const auto before = item_at(index);
+    items_.insert(items_.begin() + index, std::move(value));
+    if (item& host = child_host(); after && after->parent().get() == &host)
+    {
+        host.insert_after(after, row);
+    }
+    else
+    {
+        host.insert(row, detail::child_index_of(host, before.get()));
     }
     if (!self || !row)
     {
-        return {};
+        return;
+    }
+    // Like QQuickMenu, only a row without a width of its own fills the menu.
+    if (*row->width == *row->implicit_width)
+    {
+        row->width = BIND_EQ(available_width);
+    }
+    connect_menu_item(menu_item_at(index));
+    row->active_focus.value_changed().connect([self,
+                                               row](bool focused) mutable {
+        if (self && row && focused)
+        {
+            self->current_index.set_current_value(self->index_of(row.get()));
+        }
+    });
+    auto relayout_menu = [self]() mutable {
+        if (self)
+        {
+            self->relayout();
+        }
+    };
+    row->implicit_width.value_changed().connect(relayout_menu);
+    row->height.value_changed().connect(relayout_menu);
+    if (current)
+    {
+        current_index.set_current_value(index_of(current.get()));
+    }
+    if (self)
+    {
+        update_count_and_layout();
+    }
+}
+
+void menu::connect_menu_item(const tracking_ptr<menu_item>& row)
+{
+    if (!row)
+    {
+        return;
+    }
+    auto self = tracking_from(this);
+    if (const auto child = *row->sub_menu)
+    {
+        // As in Qt Quick, a submenu belongs to its item.
+        child->set_parent(row);
+    }
+    if (!self || !row)
+    {
+        return;
     }
     row->menu.set(self);
-    row->width = BIND_EQ(width);
     row->clicked.connect([self, row]() mutable {
         if (!self || !row)
         {
@@ -202,33 +368,9 @@ tracking_ptr<menu_item> menu::insert_entry(int index, entry value)
             self->on_entry_hovered(*row);
         }
     });
-    row->active_focus.value_changed().connect(
-        [self, row](bool focused) mutable {
-            if (self && row && focused)
-            {
-                self->current_index.set_current_value(self->index_of(*row));
-            }
-        });
-    auto relayout_menu = [self]() mutable {
-        if (self)
-        {
-            self->relayout();
-        }
-    };
-    row->implicit_width.value_changed().connect(relayout_menu);
-    row->implicit_height.value_changed().connect(relayout_menu);
-    if (current)
-    {
-        current_index.set_current_value(index_of(*current));
-    }
-    if (self)
-    {
-        update_count_and_layout();
-    }
-    return row;
 }
 
-tracking_ptr<menu_item> menu::item_at(int index) const
+item_ptr menu::item_at(int index) const
 {
     if (index < 0 || index >= row_count())
     {
@@ -237,9 +379,16 @@ tracking_ptr<menu_item> menu::item_at(int index) const
     return items_[static_cast<std::size_t>(index)].row;
 }
 
+tracking_ptr<menu_item> menu::menu_item_at(int index) const
+{
+    auto* row = dynamic_cast<menu_item*>(item_at(index).get());
+    return row ? static_pointer_cast<menu_item>(item::tracking_from(row))
+               : tracking_ptr<menu_item>{};
+}
+
 tracking_ptr<menu> menu::menu_at(int index) const
 {
-    const auto row = item_at(index);
+    const auto row = menu_item_at(index);
     return row ? *row->sub_menu : tracking_ptr<menu>{};
 }
 
@@ -276,8 +425,9 @@ void menu::erase_sub_menu(int index, bool destroying)
     auto removed = std::move(items_[index]);
     items_.erase(items_.begin() + index);
     removed.sub_menu_destroyed.disconnect();
-    auto value = *removed.row->sub_menu;
-    if (value && !destroying)
+    auto value = destroying ? tracking_ptr<menu>{}
+                            : *static_cast<menu_item&>(*removed.row).sub_menu;
+    if (value)
     {
         value->parent_menu_ = {};
         value->default_cascade_ = true;
@@ -290,7 +440,7 @@ void menu::erase_sub_menu(int index, bool destroying)
     }
     if (self)
     {
-        current_index.set_current_value(current ? index_of(*current) : -1);
+        current_index.set_current_value(index_of(current.get()));
     }
     if (self)
     {
@@ -308,11 +458,11 @@ void menu::update_count_and_layout()
     }
 }
 
-int menu::index_of(const menu_item& row) const
+int menu::index_of(const item* row) const
 {
-    for (int index = 0; index < row_count(); ++index)
+    for (int index = 0; row && index < row_count(); ++index)
     {
-        if (items_[index].row.get() == &row)
+        if (items_[static_cast<std::size_t>(index)].row.get() == row)
         {
             return index;
         }
@@ -352,7 +502,7 @@ void menu::prepare_sub_menu(menu& owner)
     {
         ++index;
     }
-    auto row = owner.item_at(index);
+    auto row = owner.menu_item_at(index);
     if (!row)
     {
         return;
@@ -440,7 +590,28 @@ bool menu::outside_parent(point position) const
 
 void menu::update_implicit_size()
 {
-    // relayout() sizes the menu from its rows, not from a single child.
+    // As in Qt Quick, longer labels are elided instead of widening the menu.
+    // Only the shortcuts, which Qt's Basic style does not show, get extra room.
+    const unit default_width = resolved_theme().menu_width;
+    unit widest = default_width;
+    unit content_height{};
+    for (const auto& entry : items_)
+    {
+        content_height += *entry.row->height;
+        const auto* row = dynamic_cast<const menu_item*>(entry.row.get());
+        const unit shortcut = row ? row->shortcut_width() : unit{0};
+        if (shortcut > 0)
+        {
+            widest =
+                std::max(widest, std::min(default_width,
+                                          *row->implicit_width - shortcut) +
+                                     shortcut);
+        }
+    }
+    implicit_width = widest;
+    implicit_height =
+        content_height + padding_of(top_padding) + padding_of(bottom_padding);
+    arrange();
 }
 
 void menu::on_theme_changed()
@@ -451,22 +622,18 @@ void menu::on_theme_changed()
 
 void menu::relayout()
 {
-    unit widest = 120;
-    // Like the ListView of a Qt Quick Menu, rows keep their implicit heights
-    // (a multi-line item is taller) and stack without gaps.
+    // Like the ListView of a Qt Quick Menu, rows keep their heights (a
+    // multi-line item is taller) and stack without gaps.
     unit next_y{};
     for (auto& entry : items_)
     {
         auto& row = *entry.row;
-        widest = std::max(widest, *row.implicit_width);
         row.x = 0;
         row.y = next_y;
-        row.height = *row.implicit_height;
         next_y += *row.height;
     }
     view_->content_height = next_y;
-    implicit_width = widest;
-    implicit_height = next_y;
+    update_implicit_size();
 }
 
 void menu::show_current_item()
@@ -488,7 +655,9 @@ void menu::focus_next(int direction)
          index += direction)
     {
         const auto candidate = item_at(index);
-        if (candidate->enabled && candidate->visible)
+        if (candidate->enabled && candidate->visible &&
+            (candidate->active_focus_on_tab ||
+             dynamic_cast<const menu_item*>(candidate.get())))
         {
             current_index.set_current_value(index);
             return;
@@ -506,11 +675,17 @@ void menu::update_current_item()
     auto current = item_at(*current_index);
     // Copy the tracking handles because a highlight or focus observer can
     // remove an entry while the current item is being published.
-    std::vector<tracking_ptr<menu_item>> rows;
+    const auto highlight = [](const item_ptr& row, bool value) {
+        if (auto* entry = dynamic_cast<menu_item*>(row.get()))
+        {
+            entry->highlighted = value;
+        }
+    };
+    std::vector<item_ptr> rows;
     rows.reserve(items_.size());
     for (const auto& entry : items_)
     {
-        rows.emplace_back(entry.row);
+        rows.push_back(entry.row);
     }
     for (auto& row : rows)
     {
@@ -520,7 +695,7 @@ void menu::update_current_item()
         }
         if (row && row != current)
         {
-            row->highlighted = false;
+            highlight(row, false);
             if (row)
             {
                 row->focus = false;
@@ -530,7 +705,7 @@ void menu::update_current_item()
     if (self && current)
     {
         show_current_item();
-        current->highlighted = true;
+        highlight(current, true);
         if (self && current && current == item_at(*current_index))
         {
             if (visible)
@@ -548,7 +723,7 @@ void menu::update_current_item()
         force_active_focus();
     }
     if (self && current == item_at(*current_index) && open_sub_menu_ &&
-        (!current || *current->sub_menu != open_sub_menu_))
+        menu_at(*current_index) != open_sub_menu_)
     {
         close_sub_menu();
     }
@@ -556,13 +731,13 @@ void menu::update_current_item()
 
 void menu::on_entry_hovered(const menu_item& row)
 {
-    if (!visible || !row.enabled || *current_index == index_of(row))
+    if (!visible || !row.enabled || *current_index == index_of(&row))
     {
         return;
     }
     auto self = tracking_from(this);
-    auto hovered = item_at(index_of(row));
-    current_index.set_current_value(index_of(row));
+    auto hovered = menu_item_at(index_of(&row));
+    current_index.set_current_value(index_of(&row));
     if (!self || !hovered || !*hovered->sub_menu ||
         !(*hovered->sub_menu)->cascade)
     {
@@ -594,8 +769,8 @@ void menu::open_sub_menu(const menu_item& row, bool select_first)
     }
 
     auto self = tracking_from(this);
-    auto source = item_at(index_of(row));
-    current_index.set_current_value(index_of(row));
+    auto source = item_at(index_of(&row));
+    current_index.set_current_value(index_of(&row));
     if (!self || !source || !child)
     {
         return;

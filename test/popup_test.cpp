@@ -20,7 +20,7 @@ TEST_CASE("Transitions retain publication when a suspended Behavior is removed")
     auto value = make_ptr<popup>();
     property<unit> opacity{.8f};
     value->opacity = BIND_EQ(opacity);
-    auto controller = std::make_unique<behavior>(value->opacity,
+    auto controller = std::make_unique<behavior<unit>>(value->opacity,
                                                  make_ptr<number_animation>());
     auto exit = make_ptr<transition>();
     exit->animate(&item::opacity, {}, 0, 100);

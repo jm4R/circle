@@ -24,9 +24,14 @@ bool is_space(std::int32_t codepoint)
 SkFont make_sk_font(const gfx::font_context& context)
 {
     SkFont result(sk_ref_sp(context.typeface), context.size);
-#if defined(__APPLE__)
-    // Core Text reports fractional advances and positions glyphs at subpixel
-    // offsets; without this, SkShaper rounds every advance to whole pixels.
+    if (context.oblique)
+    {
+        constexpr float slope = -0.2f;
+        result.setSkewX(slope);
+    }
+#if defined(__APPLE__) || defined(_WIN32)
+    // Core Text and DirectWrite report fractional advances; without this,
+    // SkShaper rounds every advance to whole pixels.
     result.setSubpixel(true);
 #endif
     return result;
@@ -330,7 +335,7 @@ text_layout::paragraph text_layout::layout_paragraph(std::size_t start,
             x += line.width;
             piece = piece_end;
         }
-        const float width = x;
+        float width = x;
         for (auto index = visible_end; index < last; ++index)
         {
             result.x[index] = x;
@@ -339,6 +344,32 @@ text_layout::paragraph text_layout::layout_paragraph(std::size_t start,
         if (!wrapped)
         {
             result.x[last] = end_caret;
+        }
+        // Spaces may hang past the wrap width. They are not content then, and
+        // their carets stay at the edge. In right-to-left text they are at the
+        // left edge, where the line starts.
+        if (wrap_ != text_wrap::none && !result.right_to_left)
+        {
+            auto words_end = last;
+            while (words_end > first && is_space(codepoints[words_end - 1]))
+            {
+                --words_end;
+            }
+            if (words_end > first && words_end < last)
+            {
+                const float words_width =
+                    words_end == visible_end ? width : result.x[words_end];
+                if (width > wrap_width_)
+                {
+                    width = words_width;
+                }
+                const float edge = std::max(words_width, wrap_width_);
+                const auto carets_end = wrapped ? last : last + 1;
+                for (auto index = words_end; index < carets_end; ++index)
+                {
+                    result.x[index] = std::min(result.x[index], edge);
+                }
+            }
         }
         result.lines.push_back(
             {result.offsets[first], result.offsets[last], width, wrapped});

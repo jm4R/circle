@@ -52,7 +52,7 @@ private:
     void move_current(int direction);
 
     tracking_ptr<item> indicator_;
-    behavior* indicator_behavior_{};
+    behavior<unit>* indicator_behavior_{};
     bool indicator_initialized_{};
     bool arranging_{};
     std::map<const item*, unit> assigned_widths_;

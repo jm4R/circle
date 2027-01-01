@@ -44,8 +44,8 @@ viewport whose physical size equals logical size times DPR.
 `handle_event()` synchronously preserves `accepted`. `post_event()` owns the
 neutral event and drains it during the next `update()`; the per-view capacity
 defaults to 256 and overflow rejects the newest event. Optional
-`embedded_platform_services` bridge cursor, clipboard and IME operations;
-missing callbacks are harmless no-ops.
+[platform services](#platform-services) bridge cursor, clipboard, IME, file dialog and
+drag operations; missing functions are harmless no-ops.
 
 ### Which API should I use?
 
@@ -71,7 +71,10 @@ symbols are hidden; include public headers and link `circle::core`.
 See [export architecture](architecture.md#shared-library-exports) for the ABI audit.
 Destroy a plugin
 view before unloading its module, and call `abandon_context()` when a context
-is lost before it can be made current again.
+is lost before it can be made current again. Also call it before you destroy the
+context and create another for the same view: a driver can give the new context
+the address of the old one, and Circle could not tell them apart. Textures you
+kept from a replaced or abandoned context are safe to destroy but read as empty.
 
 ## Advanced explicit integration
 
@@ -184,48 +187,49 @@ Circle objects must be destroyed before their runtime. Operations on the scene,
 runtime and external GL device are thread-affine and reject calls from another
 thread.
 
-A host which needs platform services subclasses `scene`:
+### Platform services
+
+Cursor, clipboard, input method, file dialogs and operating-system drags are functions
+of one `platform_services` value, the same for a `scene` and an `embedded_view`:
 
 ```cpp
-class host_scene final : public circle::scene
-{
-public:
-    host_scene(circle::runtime& runtime, host_services& host,
-               circle::unit width, circle::unit height)
-        : scene{runtime, width, height}, host_{host} {}
+#include <circle/platform_services.hpp>
 
-    void set_cursor(const char* name) override { host_.set_cursor(name); }
-    void start_text_input() override { host_.start_text_input(); }
-    void stop_text_input() override { host_.stop_text_input(); }
-    void set_text_input_area(circle::rect area) override
-    {
-        host_.set_ime_candidate_area(area);
-    }
-    std::string clipboard_text() const override
-    {
-        return host_.clipboard_text();
-    }
-    void set_clipboard_text(const std::string& text) override
-    {
-        host_.set_clipboard_text(text);
-    }
-
-private:
-    host_services& host_;
+circle::platform_services services;
+services.set_cursor = [&](circle::cursor_shape shape) { host.set_cursor(shape); };
+services.start_text_input = [&](circle::input_method_hints) {
+    host.start_text_input();
 };
+services.stop_text_input = [&] { host.stop_text_input(); };
+services.set_text_input_area = [&](circle::rect area) {
+    host.set_ime_candidate_area(area);
+};
+services.read_clipboard = [&] { return host.clipboard_text(); };
+services.write_clipboard = [&](std::string_view text) {
+    host.set_clipboard_text(text);
+};
+scene.set_platform_services(std::move(services));
 ```
+
+Every function is optional; without one the scene does nothing in its place. Functions
+are called on the owner thread and not any more once the destruction of the scene
+begins. `set_platform_services()` replaces all of them, so to change one service of a
+`window`, copy `platform_services()`, change the copy and set it.
+
+A host whose clipboard answers later sets `request_clipboard` and calls its argument
+once, on the owner thread. With `read_clipboard` as well, Ctrl+V reads at once and
+only the Paste command of the context menu makes the request.
 
 The text-input area is in logical scene coordinates. Built-in `text_input`
 renders UTF-8 preedit text, its selection and composing caret. After polish on
 each presentation frame the scene reads the focused item's
-`item::input_method_area()` and calls `set_text_input_area()` only when the
+`item::input_method_area()` and calls `set_text_input_area` only when the
 rectangle changed. Snapshot and layer/source capture do not call host IME
-services. Override the clipboard hooks as well if
+services. Set the clipboard functions as well if
 copy and paste must work without an SDL window.
 
 For input methods that need context (prediction, autocorrect, mobile
-keyboards), override `set_input_method_state(const input_method_state&)` or set
-`embedded_platform_services::set_input_method_state`. It is called with every
+keyboards), set `platform_services::set_input_method_state`. It is called with every
 changed `scene::input_method_query()` result: `enabled`, `hints`, the caret
 rectangle, a bounded UTF-8 `surrounding_text` window (empty for password
 fields) and UTF-16 `cursor_position`/`anchor_position` within it — the data of
@@ -236,8 +240,8 @@ keyboard with `scene::set_input_panel_state(visible, rectangle)` (or
 `embedded_view::set_input_panel_state`); applications read it through the
 read-only `input_panel_visible` and `input_panel_rectangle` scene properties.
 
-Embedded hosts that can run operating-system drags set
-`embedded_platform_services::start_drag`; it receives the MIME data, supported
+Hosts that can run operating-system drags set
+`platform_services::start_drag`; it receives the MIME data, supported
 and proposed actions and the hot spot of a `drag_type = automatic` Drag and
 returns the final drop action (or nothing to let Circle drag internally).
 
@@ -314,16 +318,17 @@ monotonic nanoseconds in the host clock domain, or zero when unavailable.
 `pointer_event::button` is the changed button and `buttons` is the complete
 post-event state. Set `click_count` on presses from the host's own
 double-click detection (Qt: 2 for `MouseButtonDblClick`) so text selection
-honors the platform's double-click interval; zero means a single press. Map host key values to the named `key_code` members; the
+honors the platform's double-click interval; zero means a single press. Map host key values to the named `key_code` members and
+put the typed character in `key_event::text`; the
 numeric representation is not a cross-framework casting contract. `scancode`
 is an optional host physical-key identifier and Circle does not interpret it.
 
-Circle currently routes one active pointer sequence per scene. Keep its ID and
-device stable from press through release/cancel. A simultaneous second press
-is rejected with `accepted == false`; deliver it elsewhere in the host or wait
-until the first sequence ends. If the host can lose the end of a gesture (focus
-loss, a dropped release), call `scene::cancel_pointer_sequence()`; otherwise
-every later press from another pointer ID stays rejected. All mutable send
+Every device and pointer ID has its own press-to-release sequence, so several
+fingers can press different items at once. Keep the ID and device stable from
+press through release/cancel. An item or handler already used by one pointer is
+not offered to another. If the host can lose the end of a gesture (focus loss, a
+dropped release), call `scene::cancel_pointer_sequence()`, which cancels every
+active sequence. All mutable send
 methods copy `accepted` back to the caller. A grabbed pointer handler counts as
 consumption, and wheel routing stops at the first accepting item.
 
@@ -494,8 +499,8 @@ explicit invalidation. A host-first shutdown is supported only after
 
 Adapters use installed public headers and the exported `circle::core` target.
 The SDL input helper is optional. A custom subclass of `render_target` still
-sees `gfx::context` in protected frame hooks; that hook is Circle's internal
-SPI and is not the supported way to adopt another GPU backend. Use
+gets a `gfx::context` in protected frame hooks and can set its canvas and scale,
+but not a GPU device, so it cannot adopt another GPU backend. Use
 `raster_target` or `external_opengl_target`.
 
 Current deliberate limits:
@@ -503,7 +508,8 @@ Current deliberate limits:
 - each object graph belongs to one runtime; multiple isolated runtimes may share
   a thread, with runtime_activation selecting constructor context;
 - single-threaded mutation, input, rendering and GPU destruction;
-- one active pointer sequence per scene; simultaneous multi-touch is rejected;
+- pointer handlers follow one point each; there are no multi-point gestures such
+  as pinch;
 - Circle does not create the host frame callback, wake primitive or presentation
   step; the external framework owns all three;
 - native OpenGL/OpenGL ES only for borrowed GPU contexts;

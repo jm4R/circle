@@ -1,12 +1,16 @@
 #include <catch2/catch.hpp>
 #include <circle/application.hpp>
+#include <circle/drag.hpp>
+#include <circle/file_dialog.hpp>
 #include <circle/render_target.hpp>
+#include <circle/text_input.hpp>
 #include <circle/window.hpp>
 
 #include "../src/private/gfx.hpp"
 #include "../src/private/window_services.hpp"
 
 #include <cstdlib>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 
@@ -188,7 +192,6 @@ TEST_CASE("Window flags configure creation and report native changes")
     circle::property<window_flags> requested{initial};
     circle::window view{100, 100, initial};
     REQUIRE(*view.flags == initial);
-    REQUIRE(view.borderless());
 
     view.flags = BIND_EQ(requested);
     requested = initial & ~window_flags::frameless_window_hint;
@@ -228,7 +231,7 @@ TEST_CASE("System move hit test preserves logical coordinates and normal input")
 TEST_CASE("Window registers and removes a native system move hit test")
 {
     circle::application application;
-    circle::window window{100, 100, true};
+    circle::window window{100, 100, circle::window_flags::frameless_window_hint};
     const auto installed = window.set_system_move_hit_test(
         [](circle::point p) { return p.y < 30; });
     const auto* driver = std::getenv("SDL_VIDEODRIVER");
@@ -270,4 +273,38 @@ TEST_CASE("Window minimum size grows a smaller window and rejects negatives")
 
     view.minimum_width = -5;
     REQUIRE(*view.minimum_width == 0);
+}
+
+TEST_CASE("A window provides the services of SDL and lets replace one",
+          "[window][services]")
+{
+    using namespace circle;
+
+    application app;
+    window view{100, 80};
+    REQUIRE(view.platform_services().set_cursor);
+    REQUIRE(view.platform_services().start_text_input);
+    REQUIRE(view.platform_services().show_file_dialog);
+    REQUIRE_FALSE(view.platform_services().start_drag);
+    REQUIRE_FALSE(view.has_asynchronous_clipboard());
+
+    view.set_clipboard_text("from circle");
+    REQUIRE(view.clipboard_text() == "from circle");
+
+    auto services = view.platform_services();
+    int drags = 0;
+    services.start_drag = [&](const platform_drag_request&) {
+        ++drags;
+        return std::optional{drop_action::copy};
+    };
+    view.set_platform_services(std::move(services));
+    auto source = view.content_item()->add<item>();
+    auto& dragging = source->attached<drag>();
+    dragging.drag_type = drag::automatic;
+    dragging.active = true;
+    REQUIRE(drags == 1);
+    REQUIRE(view.clipboard_text() == "from circle");
+
+    auto editor = view.content_item()->add<text_input>();
+    editor->force_active_focus();
 }

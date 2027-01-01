@@ -6,11 +6,13 @@
 #include <circle/item.hpp>
 #include <circle/reactive/property.hpp>
 
+#include <memory>
 #include <utility>
 
 namespace circle {
 
 class number_animation;
+class timer;
 
 class CIRCLE_API flickable : public item
 {
@@ -58,6 +60,9 @@ protected:
                                               float local_y) const override;
     std::pair<float, float> from_children_space(float child_x,
                                                 float child_y) const override;
+    // Moves the position together with a flick in progress, after content was
+    // added or removed before the visible part.
+    void shift_content_position(unit dx, unit dy);
 
 private:
     bool can_scroll_horizontally() const;
@@ -65,6 +70,7 @@ private:
     void clamp_content_position();
 
     void set_moving(bool value);
+    void move_by_wheel();
     void finish_flick_axis();
 
     float drag_last_x_{0.0f};
@@ -73,6 +79,8 @@ private:
     ptr<number_animation> flick_x_;
     ptr<number_animation> flick_y_;
     int flick_axes_{};
+    point flick_shift_{};
+    std::unique_ptr<timer> wheel_timer_;
     // Cleared by an owning scroll_area whose wheel_enabled is false.
     bool owner_wheel_enabled_{true};
 

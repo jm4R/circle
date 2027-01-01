@@ -2,6 +2,7 @@
 
 #include <circle/export.hpp>
 
+#include <circle/alignment.hpp>
 #include <circle/color.hpp>
 #include <circle/font.hpp>
 #include <circle/geometry.hpp>
@@ -26,32 +27,6 @@ namespace circle::detail {
 class CIRCLE_API text_editor : public item
 {
 public:
-    // The names hide circle::alignment_flag in derived components, so the
-    // values match it, as in Qt, and also work as layout hints.
-    enum h_alignment_t : std::uint32_t
-    {
-        align_left = circle::align_left,
-        align_right = circle::align_right,
-        align_hcenter = circle::align_hcenter
-    };
-    enum v_alignment_t : std::uint32_t
-    {
-        align_top = circle::align_top,
-        align_bottom = circle::align_bottom,
-        align_vcenter = circle::align_vcenter
-    };
-    friend constexpr std::uint32_t operator|(h_alignment_t lhs,
-                                             v_alignment_t rhs)
-    {
-        return static_cast<std::uint32_t>(lhs) |
-               static_cast<std::uint32_t>(rhs);
-    }
-    friend constexpr std::uint32_t operator|(v_alignment_t lhs,
-                                             h_alignment_t rhs)
-    {
-        return rhs | lhs;
-    }
-
     enum selection_mode_t
     {
         select_characters,
@@ -67,9 +42,11 @@ public: /*properties*/
     property<int> cursor_position{0};
     property<bool> cursor_visible{false};
     property<bool> read_only{false};
-    // Right-to-left text aligns right while this has not been assigned.
-    property<h_alignment_t> horizontal_alignment{align_left};
-    property<v_alignment_t> vertical_alignment{align_top};
+    property<circle::horizontal_alignment> horizontal_alignment{align_left};
+    // Turns align_left into align_right for right-to-left text;
+    // effective_horizontal_alignment reports the result.
+    property<bool> align_by_text_direction{true};
+    property<circle::vertical_alignment> vertical_alignment{align_top};
     property<bool> select_by_mouse{true};
     property<selection_mode_t> mouse_selection_mode{select_characters};
     property<bool> persistent_selection{false};
@@ -96,7 +73,7 @@ public: /*properties*/
     readonly_property<bool, text_editor> can_paste{false};
     readonly_property<bool, text_editor> input_method_composing{false};
     readonly_property<std::string, text_editor> preedit_text;
-    readonly_property<h_alignment_t, text_editor>
+    readonly_property<circle::horizontal_alignment, text_editor>
         effective_horizontal_alignment{align_left};
 
 public: /*signals*/
@@ -120,8 +97,6 @@ public:
     void remove(int start, int end);
     void move_cursor_selection(int position,
                                selection_mode_t mode = select_characters);
-    // Forgets an assigned alignment so the text direction decides again.
-    void reset_horizontal_alignment();
     int position_at(float x, float y) const;
     rect position_to_rectangle(int position) const;
 
@@ -176,7 +151,9 @@ protected:
     void refresh();
     void restart_text_input();
     void take_focus_from_press();
+    virtual bool takes_focus_on_press() const { return *active_focus_on_press; }
     void paste_text(const std::string& value);
+    void read_clipboard(void (text_editor::*insert)(const std::string&));
     void paste_user_text(const std::string& value);
     // Cursor rectangle and repaint only, for scrolling without relayout.
     void refresh_cursor();
@@ -251,7 +228,7 @@ protected:
     void set_content_height(unit value) { content_height.set(value); }
 
     // Alignment of a paragraph with the given direction.
-    h_alignment_t alignment_for(bool right_to_left) const;
+    circle::horizontal_alignment alignment_for(bool right_to_left) const;
 
 private:
     std::size_t cursor_{0};
@@ -278,7 +255,6 @@ private:
     mutable bool utf16_index_valid_{false};
 
     std::unique_ptr<timer> caret_timer_;
-    bool explicit_horizontal_alignment_{false};
     void update_effective_alignment();
 };
 

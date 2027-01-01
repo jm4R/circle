@@ -77,7 +77,7 @@ bool produces_text(const key_event& ev)
 
 text_editor::text_editor()
 {
-    cursor = "text";
+    cursor_shape = circle::cursor_shape::i_beam_cursor;
 
     input_method_hints.value_changed() += [this] { restart_text_input(); };
     padding.value_changed() += [this](unit value) {
@@ -95,20 +95,18 @@ text_editor::text_editor()
     left_padding.value_changed() += relayout_all;
     right_padding.value_changed() += relayout_all;
     bottom_padding.value_changed() += relayout_all;
-    horizontal_alignment.value_changed() += relayout_all;
     vertical_alignment.value_changed() += relayout_all;
     width.value_changed() += relayout_all;
     height.value_changed() += relayout_all;
 
-    text.value_changed() += [this] {
-        on_text_changed();
+    text.value_changed() += [this] { on_text_changed(); };
+    auto realign = [this] {
         update_effective_alignment();
-    };
-    horizontal_alignment.value_changed() += [this] {
-        explicit_horizontal_alignment_ = true;
-        update_effective_alignment();
+        invalidate_layout();
         refresh();
     };
+    horizontal_alignment.value_changed() += realign;
+    align_by_text_direction.value_changed() += realign;
     cursor_position.value_changed() += [this](int position) {
         if (syncing_state_)
         {
@@ -184,6 +182,7 @@ void text_editor::on_text_changed()
         redo_stack_.clear();
         cursor_ = anchor_ = cursor_after_assignment();
     }
+    update_effective_alignment();
     invalidate_layout();
     refresh();
 }
@@ -237,7 +236,7 @@ void text_editor::take_focus_from_press()
     {
         restart_text_input();
     }
-    else if (active_focus_on_press)
+    else if (takes_focus_on_press())
     {
         force_active_focus(circle::focus_reason::mouse);
     }
@@ -559,10 +558,7 @@ bool text_editor::handle_key_press(key_event& ev)
         {
             break;
         }
-        if (auto* owner = scene())
-        {
-            paste_user_text(owner->clipboard_text());
-        }
+        read_clipboard(&text_editor::paste_user_text);
         return true;
 
     case key_code::z:
@@ -667,14 +663,30 @@ void text_editor::cut()
 
 void text_editor::paste()
 {
-    if (read_only)
+    read_clipboard(&text_editor::paste_text);
+}
+
+void text_editor::read_clipboard(
+    void (text_editor::*insert)(const std::string&))
+{
+    auto* owner = scene();
+    if (read_only || !owner)
     {
         return;
     }
-    if (auto* owner = scene())
+    // A browser also has a clipboard to request, but asks the user first.
+    if (owner->platform_services().read_clipboard)
     {
-        paste_text(owner->clipboard_text());
+        (this->*insert)(owner->clipboard_text());
+        return;
     }
+    owner->request_clipboard_text(
+        [self = tracking_from(this), insert](std::string value) {
+            if (self && !self->read_only)
+            {
+                ((*self).*insert)(value);
+            }
+        });
 }
 
 void text_editor::paste_user_text(const std::string& value)
@@ -707,18 +719,11 @@ void text_editor::paste_text(const std::string& value)
     edit_bytes(selection_low(), selection_high(), pasted);
 }
 
-void text_editor::reset_horizontal_alignment()
+horizontal_alignment text_editor::alignment_for(bool right_to_left) const
 {
-    explicit_horizontal_alignment_ = false;
-    update_effective_alignment();
-    refresh();
-}
-
-text_editor::h_alignment_t text_editor::alignment_for(bool right_to_left) const
-{
-    return !explicit_horizontal_alignment_ && right_to_left
-               ? align_right
-               : *horizontal_alignment;
+    const bool mirrored = align_by_text_direction && right_to_left &&
+                          horizontal_alignment == align_left;
+    return mirrored ? align_right : *horizontal_alignment;
 }
 
 void text_editor::update_effective_alignment()

@@ -6,28 +6,26 @@
 namespace circle {
 
 scroll_area::scroll_area()
+    : pane{content_type<flickable>{}},
+      flickable_{static_pointer_cast<flickable>(content_item())}
 {
-    clip = true;
-
-    flickable_ = item::add_internal<flickable>();
+    wheel_enabled = true;
+    // As in ScrollView, the inner Flickable clips, not the control itself.
+    flickable_->clip = true;
     v_bar_ = item::add_internal<scroll_bar>();
     h_bar_ = item::add_internal<scroll_bar>();
 
-    // Like the Flickable of a ScrollView, the view is the available size,
-    // never negative.
-    flickable_->width = BIND((width, value), std::max(unit{0}, value));
-    flickable_->height = BIND((height, value), std::max(unit{0}, value));
-    flickable_->cursor = "pointer";
+    flickable_->cursor_shape = circle::cursor_shape::pointing_hand_cursor;
 
     // vertical scroll bar
-    v_bar_->orientation = scroll_bar::vertical;
+    v_bar_->orientation = orientation::vertical;
     v_bar_->anchors.set_top(v_bar_->parent(), anchors::top);
     v_bar_->anchors.set_bottom(v_bar_->parent(), anchors::bottom);
     v_bar_->anchors.set_right(v_bar_->parent(), anchors::right);
     v_bar_->z = 10;
 
     // horizontal scroll bar
-    h_bar_->orientation = scroll_bar::horizontal;
+    h_bar_->orientation = orientation::horizontal;
     h_bar_->anchors.set_left(h_bar_->parent(), anchors::left);
     h_bar_->anchors.set_right(h_bar_->parent(), anchors::right);
     h_bar_->anchors.set_bottom(h_bar_->parent(), anchors::bottom);
@@ -39,10 +37,14 @@ scroll_area::scroll_area()
     content_height = BIND_EQ(flickable_->children_height);
     flickable_->content_width = BIND_EQ(content_width);
     flickable_->content_height = BIND_EQ(content_height);
-    // Like ScrollView, which has no padding or background here, the
-    // implicit size is the content size.
-    implicit_width = BIND((content_width, value), std::max(unit{0}, value));
-    implicit_height = BIND((content_height, value), std::max(unit{0}, value));
+    // Like ScrollView, which has no background here, the implicit size is the
+    // content size with padding.
+    natural_width_ = BIND_EQ(content_width);
+    natural_height_ = BIND_EQ(content_height);
+    implicit_width = BIND((natural_width_, natural), (horizontal_padding_, pad),
+                          std::max(unit{0}, natural) + pad);
+    implicit_height = BIND((natural_height_, natural), (vertical_padding_, pad),
+                           std::max(unit{0}, natural) + pad);
 
     // external content_x/content_y → flickable
     content_x.value_changed().connect([this] {
@@ -96,18 +98,46 @@ scroll_area::scroll_area()
 
     // sync on resize
     auto sync = [this] { sync_scroll_bars(); };
-    width.value_changed().connect(sync);
-    height.value_changed().connect(sync);
+    flickable_->width.value_changed().connect(sync);
+    flickable_->height.value_changed().connect(sync);
     flickable_->content_width.value_changed().connect(sync);
     flickable_->content_height.value_changed().connect(sync);
+    flickable_->moving.value_changed().connect([this](bool moving) {
+        v_bar_->set_content_moving(moving);
+        h_bar_->set_content_moving(moving);
+    });
+    padding = 0;
+    relayout();
 }
 
-void scroll_area::adopt_content(item& content)
+void scroll_area::adopt_content(const item_ptr& content)
 {
-    if (auto* area = dynamic_cast<text_area*>(&content))
+    if (content && content->parent() == flickable_)
     {
-        area->attach_to(*this);
+        if (auto* area = dynamic_cast<text_area*>(content.get()))
+        {
+            area->attach_to(*this);
+        }
     }
+}
+
+void scroll_area::own_child(ptr<item> child)
+{
+    const item_ptr content = child;
+    item::own_child(std::move(child));
+    adopt_content(content);
+}
+
+void scroll_area::insert(item_ptr child, std::size_t index)
+{
+    item::insert(child, index);
+    adopt_content(child);
+}
+
+void scroll_area::insert_after(const item_ptr& sibling, item_ptr child)
+{
+    item::insert_after(sibling, child);
+    adopt_content(child);
 }
 
 void scroll_area::on_event(event& ev)
@@ -116,7 +146,22 @@ void scroll_area::on_event(event& ev)
     {
         flickable_->on_event(ev);
         ev.wheel.accepted = true;
+        return;
     }
+    pane::on_event(ev);
+}
+
+void scroll_area::draw(gfx::context) {}
+
+void scroll_area::relayout()
+{
+    pane::relayout();
+    const auto area = content_area();
+    horizontal_padding_ = area.x + right_padding->value_or(*padding);
+    vertical_padding_ = area.y + bottom_padding->value_or(*padding);
+    v_bar_->anchors.top_margin = area.y;
+    h_bar_->anchors.left_margin = area.x;
+    update_bar_corner();
 }
 
 tracking_ptr<flickable> scroll_area::flickable_item() const
@@ -170,8 +215,10 @@ void scroll_area::sync_scroll_bars()
 void scroll_area::update_bar_corner()
 {
     const bool both = v_bar_->shown() && h_bar_->shown();
-    v_bar_->anchors.bottom_margin = both ? *h_bar_->height : unit{0};
-    h_bar_->anchors.right_margin = both ? *v_bar_->width : unit{0};
+    v_bar_->anchors.bottom_margin = std::max(bottom_padding->value_or(*padding),
+                                             both ? *h_bar_->height : unit{0});
+    h_bar_->anchors.right_margin = std::max(right_padding->value_or(*padding),
+                                            both ? *v_bar_->width : unit{0});
 }
 
 void scroll_area::apply_bar_position_to_content()

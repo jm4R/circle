@@ -12,8 +12,11 @@ class menu;
 class CIRCLE_API menu_item : public abstract_button
 {
 private:
+    friend class circle::menu;
     class sub_menu_arrow;
     void attach_arrow();
+    // Room of the shortcut column with its gap, or zero without a shortcut.
+    unit shortcut_width() const;
     item_ptr attached_arrow_;
     scoped_connection arrow_width_changed_;
     scoped_connection arrow_destroyed_;

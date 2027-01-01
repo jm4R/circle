@@ -36,20 +36,7 @@ pointer_handler::~pointer_handler()
 
 bool pointer_handler::effectively_enabled() const
 {
-    if (!enabled || !parent_)
-    {
-        return false;
-    }
-
-    for (const item* current = parent_.get(); current;
-         current = current->parent().get())
-    {
-        if (!current->enabled || !current->visible)
-        {
-            return false;
-        }
-    }
-    return true;
+    return enabled && parent_ && parent_->enabled && parent_->visible;
 }
 
 bool pointer_handler::accepts_initial_point(float scene_x, float scene_y) const

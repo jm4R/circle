@@ -300,24 +300,16 @@ TEST_CASE("Drags carry in-process payloads and binary MIME data")
 
 TEST_CASE("Automatic drags run host platform drags when available")
 {
-    struct platform_scene : scene
-    {
-        using scene::scene;
-        bool supported{};
-        std::vector<platform_drag_request> requests;
-        std::optional<drop_action>
-            start_platform_drag(const platform_drag_request& request) override
-        {
-            requests.push_back(request);
-            if (!supported)
-            {
-                return std::nullopt;
-            }
-            return drop_action::link;
-        }
-    };
     runtime host_runtime;
-    platform_scene view{400, 200};
+    scene view{400, 200};
+    bool supported = true;
+    std::vector<platform_drag_request> requests;
+    platform_services services;
+    services.start_drag = [&](const platform_drag_request& request) {
+        requests.push_back(request);
+        return supported ? std::optional{drop_action::link} : std::nullopt;
+    };
+    view.set_platform_services(services);
     auto source = view.content_item()->add<item>();
     auto& dragging = source->attached<drag>();
     dragging.drag_type = drag::automatic;
@@ -326,17 +318,16 @@ TEST_CASE("Automatic drags run host platform drags when available")
     dragging.drag_finished +=
         [&](drop_action action) { finished.push_back(action); };
 
-    view.supported = true;
     dragging.active = true;
     REQUIRE_FALSE(*dragging.active);
-    REQUIRE(view.requests.size() == 1);
-    REQUIRE(view.requests[0].mime_data.at("text/plain") == "hello");
+    REQUIRE(requests.size() == 1);
+    REQUIRE(requests[0].mime_data.at("text/plain") == "hello");
     REQUIRE(finished == std::vector<drop_action>{drop_action::link});
 
-    view.supported = false;
+    supported = false;
     dragging.active = true;
     REQUIRE(*dragging.active);
-    REQUIRE(view.requests.size() == 2);
+    REQUIRE(requests.size() == 2);
     dragging.active = false;
 }
 

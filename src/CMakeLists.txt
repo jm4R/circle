@@ -20,6 +20,7 @@ add_library(circle-core-objects OBJECT
     opengl.cpp
     controls/check_box.cpp
     controls/control.cpp
+    controls/dial.cpp
     controls/dialog.cpp
     controls/dialog_button_box.cpp
     controls/double_spin_box.cpp
@@ -34,9 +35,10 @@ add_library(circle-core-objects OBJECT
     column.cpp
     controls/combo_box.cpp
     number_animation.cpp
-    color_animation.cpp
+    pause_animation.cpp
     transition.cpp
     event.cpp
+    experimental/markdown_view.cpp
     font.cpp
     gradient.cpp
     grid.cpp
@@ -49,7 +51,10 @@ add_library(circle-core-objects OBJECT
     accessibility.cpp
     glow.cpp
     drop_shadow.cpp
+    controls/busy_indicator.cpp
+    controls/frame.cpp
     controls/group_box.cpp
+    controls/pane.cpp
     icon.cpp
     image.cpp
     image_cache.cpp
@@ -75,6 +80,9 @@ add_library(circle-core-objects OBJECT
     opacity_mask.cpp
     private/effect_source_proxy.cpp
     private/control_paint.cpp
+    private/markdown_document.hpp private/markdown_document.cpp
+    private/markdown_layout.hpp private/markdown_layout.cpp
+    private/row_extents.cpp
     private/text_layout.cpp
     private/text_shaping.cpp
     private/background_tasks.hpp
@@ -88,13 +96,18 @@ add_library(circle-core-objects OBJECT
     private/texture_backend.hpp
     private/key_names.hpp
     texture.cpp
+    grid_view.cpp
+    item_view.cpp
     list_view.cpp
+    table_view.cpp
+    tree_view.cpp
     loader.cpp
     mouse_area.cpp
     controls/menu.cpp
     controls/menu_bar.cpp
     controls/menu_bar_item.cpp
     controls/menu_item.cpp
+    controls/menu_separator.cpp
     controls/button_group.cpp
     controls/container.cpp
     object.cpp
@@ -110,6 +123,8 @@ add_library(circle-core-objects OBJECT
     rectangular_glow.cpp
     rectangular_shadow.cpp
     rectangle.cpp
+    canvas.cpp
+    file_dialog.cpp
     shape.cpp
     shape_path.cpp
     controls/slider.cpp
@@ -124,6 +139,7 @@ add_library(circle-core-objects OBJECT
     controls/scroll_area.cpp
     controls/separator.cpp
     text.cpp
+    controls/header_view.cpp
     controls/label.cpp
     text_editor.cpp
     text_edit.cpp
@@ -145,14 +161,12 @@ add_library(circle-core-objects OBJECT
 
     utils/font_database.cpp
     utils/utf8.cpp
+    private/accessible_delegate.hpp
+    private/context_access.hpp
     private/gfx.hpp private/gfx.cpp
     private/web_text_input.hpp private/web_text_input.cpp
     private/web_accessibility.hpp private/web_accessibility.cpp
     private/drag_session.hpp private/drag_session.cpp
-    private/standard_fonts/Roboto-Bold.ttf.cpp
-    private/standard_fonts/Roboto-BoldItalic.ttf.cpp
-    private/standard_fonts/Roboto-Italic.ttf.cpp
-    private/standard_fonts/Roboto-Regular.ttf.cpp
     private/standard_fonts/standard_fonts.hpp
 
     ${circle_include_dir}/anchors.hpp
@@ -160,6 +174,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/controls/button.hpp
     ${circle_include_dir}/controls/check_box.hpp
     ${circle_include_dir}/controls/control.hpp
+    ${circle_include_dir}/controls/dial.hpp
     ${circle_include_dir}/controls/dialog.hpp
     ${circle_include_dir}/controls/dialog_button_box.hpp
     ${circle_include_dir}/controls/detail/spin_box_control.hpp
@@ -185,11 +200,17 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/declarative.hpp
     ${circle_include_dir}/easing.hpp
     ${circle_include_dir}/embedded_view.hpp
+    ${circle_include_dir}/alignment.hpp
+    ${circle_include_dir}/orientation.hpp
+    ${circle_include_dir}/platform_services.hpp
     ${circle_include_dir}/event.hpp
+    ${circle_include_dir}/experimental/markdown_view.hpp
     ${circle_include_dir}/flickable.hpp
     ${circle_include_dir}/font.hpp
     ${circle_include_dir}/number_animation.hpp
     ${circle_include_dir}/color_animation.hpp
+    ${circle_include_dir}/interpolator.hpp
+    ${circle_include_dir}/property_animation.hpp
     ${circle_include_dir}/transition.hpp
     ${circle_include_dir}/fwd.hpp
     ${circle_include_dir}/gradient.hpp
@@ -203,7 +224,10 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/background_task.hpp
     ${circle_include_dir}/glow.hpp
     ${circle_include_dir}/drop_shadow.hpp
+    ${circle_include_dir}/controls/busy_indicator.hpp
+    ${circle_include_dir}/controls/frame.hpp
     ${circle_include_dir}/controls/group_box.hpp
+    ${circle_include_dir}/controls/pane.hpp
     ${circle_include_dir}/icon.hpp
     ${circle_include_dir}/image.hpp
     ${circle_include_dir}/image_cache.hpp
@@ -228,7 +252,13 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/geometry.hpp
     ${circle_include_dir}/texture.hpp
     ${circle_include_dir}/list_model.hpp
+    ${circle_include_dir}/grid_view.hpp
+    ${circle_include_dir}/item_view.hpp
     ${circle_include_dir}/list_view.hpp
+    ${circle_include_dir}/table_model.hpp
+    ${circle_include_dir}/table_view.hpp
+    ${circle_include_dir}/tree_model.hpp
+    ${circle_include_dir}/tree_view.hpp
     ${circle_include_dir}/component.hpp
     ${circle_include_dir}/loader.hpp
     ${circle_include_dir}/mouse_area.hpp
@@ -236,6 +266,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/controls/menu_bar.hpp
     ${circle_include_dir}/controls/menu_bar_item.hpp
     ${circle_include_dir}/controls/menu_item.hpp
+    ${circle_include_dir}/controls/menu_separator.hpp
     ${circle_include_dir}/controls/button_group.hpp
     ${circle_include_dir}/controls/container.hpp
     ${circle_include_dir}/repeater.hpp
@@ -249,11 +280,14 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/tap_handler.hpp
     ${circle_include_dir}/radial_gradient.hpp
     ${circle_include_dir}/conical_gradient.hpp
+    ${circle_include_dir}/cursor.hpp
     ${circle_include_dir}/rectangular_glow.hpp
     ${circle_include_dir}/rectangular_shadow.hpp
     ${circle_include_dir}/rectangle.hpp
     ${circle_include_dir}/path_angle_arc.hpp
     ${circle_include_dir}/path_line.hpp
+    ${circle_include_dir}/canvas.hpp
+    ${circle_include_dir}/file_dialog.hpp
     ${circle_include_dir}/shape.hpp
     ${circle_include_dir}/shape_path.hpp
     ${circle_include_dir}/controls/slider.hpp
@@ -267,6 +301,7 @@ add_library(circle-core-objects OBJECT
     ${circle_include_dir}/controls/scroll_indicator.hpp
     ${circle_include_dir}/screen.hpp
     ${circle_include_dir}/text.hpp
+    ${circle_include_dir}/controls/header_view.hpp
     ${circle_include_dir}/controls/label.hpp
     ${circle_include_dir}/detail/axis_bounds.hpp
     ${circle_include_dir}/detail/text_editor.hpp
@@ -323,6 +358,21 @@ target_link_libraries(circle-core-objects PRIVATE
     circle::reactive SDL3::SDL3-static skia::skia ${circle_skia_svg}
     ${circle_skia_text}
 )
+if (NOT CIRCLE_BUNDLED_FONTS STREQUAL "none")
+    target_sources(circle-core-objects PRIVATE
+        private/standard_fonts/Roboto-Bold.ttf.cpp
+        private/standard_fonts/Roboto-Regular.ttf.cpp)
+    target_compile_definitions(circle-core-objects PRIVATE
+        CIRCLE_BUNDLED_UPRIGHT_FONTS)
+endif()
+if (CIRCLE_BUNDLED_FONTS STREQUAL "all")
+    target_sources(circle-core-objects PRIVATE
+        private/standard_fonts/Roboto-BoldItalic.ttf.cpp
+        private/standard_fonts/Roboto-Italic.ttf.cpp)
+    target_compile_definitions(circle-core-objects PRIVATE
+        CIRCLE_BUNDLED_ITALIC_FONTS)
+endif()
+
 if (circle_skia_text)
     target_compile_definitions(circle-core-objects PRIVATE CIRCLE_TEXT_SHAPING)
 endif()
@@ -477,12 +527,6 @@ install(
 install(
     DIRECTORY "${reactive-cpp_SOURCE_DIR}/include/circle/reactive"
     DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/circle"
-)
-
-install(
-    FILES "${reactive-cpp_SOURCE_DIR}/LICENSE.txt"
-    DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/licenses/circle"
-    RENAME reactive-cpp-LICENSE
 )
 
 if (EMSCRIPTEN)

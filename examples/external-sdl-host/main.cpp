@@ -90,11 +90,12 @@ public:
         dpr = static_cast<float>(pixel_width) / width;
     }
 
-    void set_cursor(std::string_view name)
+    void set_cursor(circle::cursor_shape shape)
     {
         auto type = SDL_SYSTEM_CURSOR_DEFAULT;
-        if (name == "text") type = SDL_SYSTEM_CURSOR_TEXT;
-        else if (name == "pointer" || name == "hand")
+        if (shape == circle::cursor_shape::i_beam_cursor)
+            type = SDL_SYSTEM_CURSOR_TEXT;
+        else if (shape == circle::cursor_shape::pointing_hand_cursor)
             type = SDL_SYSTEM_CURSOR_POINTER;
         if (cursor_) SDL_DestroyCursor(cursor_);
         cursor_ = SDL_CreateSystemCursor(type);
@@ -115,25 +116,27 @@ public:
     explicit circle_plugin_view(sdl_host& host) : host_{host}
     {
         view_.set_platform_services({
-            [&](std::string_view value) { host_.set_cursor(value); },
-            [&](bool active) {
-                if (active) SDL_StartTextInput(host_.window());
-                else SDL_StopTextInput(host_.window());
+            .set_cursor = [&](circle::cursor_shape value) {
+                host_.set_cursor(value);
             },
-            [&](circle::rect area) {
+            .start_text_input = [&](circle::input_method_hints) {
+                SDL_StartTextInput(host_.window());
+            },
+            .stop_text_input = [&] { SDL_StopTextInput(host_.window()); },
+            .set_text_input_area = [&](circle::rect area) {
                 SDL_Rect native{static_cast<int>(area.x),
                                 static_cast<int>(area.y),
                                 std::max(1, static_cast<int>(area.width)),
                                 std::max(1, static_cast<int>(area.height))};
                 SDL_SetTextInputArea(host_.window(), &native, 0);
             },
-            [] {
+            .read_clipboard = [] {
                 char* value = SDL_GetClipboardText();
                 std::string result = value ? value : "";
                 SDL_free(value);
                 return result;
             },
-            [](std::string_view value) {
+            .write_clipboard = [](std::string_view value) {
                 SDL_SetClipboardText(std::string{value}.c_str());
             },
         });
@@ -168,7 +171,7 @@ public:
         title->y = 24;
         title->font.pixel_size = 25;
         title->color = 0xffffffff;
-        title->value = "One embedded_view, host-owned frame loop";
+        title->text = "One embedded_view, host-owned frame loop";
         auto field = panel->add<circle::text_field>();
         field->x = 28;
         field->y = 92;

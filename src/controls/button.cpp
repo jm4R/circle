@@ -29,9 +29,9 @@ void button::update_implicit_size()
     const auto palette = resolved_theme();
     const auto content = icon_label_implicit_size();
     const unit text_lines_height =
-        *display == icon_only ? unit{0}
-                              : detail::extra_label_lines_height(
-                                    label_text(), palette.control_font_size);
+        *display == icon_only
+            ? unit{0}
+            : detail::extra_label_lines_height(label_text(), palette);
     implicit_width =
         std::max(unit{72}, content.width + palette.horizontal_padding * 2);
     implicit_height = std::max(palette.control_height + text_lines_height,
@@ -41,7 +41,7 @@ void button::update_implicit_size()
 color button::default_icon_color() const
 {
     const auto palette = resolved_theme();
-    const bool active = effectively_enabled();
+    const bool active = *enabled;
     // As in the Basic style, a checked button looks highlighted.
     const bool emphasized = active && (*highlighted || *checked);
     return !active      ? palette.foreground_disabled
@@ -52,7 +52,7 @@ color button::default_icon_color() const
 void button::draw(gfx::context ctx)
 {
     const auto palette = resolved_theme();
-    const bool active = effectively_enabled();
+    const bool active = *enabled;
     // As in the Basic style, a checked button looks highlighted.
     const bool emphasized = active && (*highlighted || *checked);
     const bool show_surface = !*flat || emphasized || *pressed || *hovered;

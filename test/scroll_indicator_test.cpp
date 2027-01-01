@@ -13,8 +13,7 @@ TEST_CASE("scroll indicator has QML-shaped defaults")
     trackable<scroll_indicator> indicator;
 
     REQUIRE_FALSE(indicator->active);
-    REQUIRE(indicator->orientation ==
-            scroll_indicator::orientation_t::vertical);
+    REQUIRE(indicator->orientation == orientation::vertical);
     REQUIRE(indicator->position == Approx(0.0f));
     REQUIRE(indicator->size == Approx(0.0f));
     REQUIRE(indicator->minimum_size == Approx(0.0f));
@@ -89,7 +88,7 @@ TEST_CASE("scroll indicator orientation updates derived state and size")
 {
     trackable<scroll_indicator> indicator;
 
-    indicator->orientation = scroll_indicator::orientation_t::horizontal;
+    indicator->orientation = orientation::horizontal;
 
     REQUIRE(indicator->horizontal);
     REQUIRE_FALSE(indicator->vertical);

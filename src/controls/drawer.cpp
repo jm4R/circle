@@ -70,8 +70,7 @@ private:
             return event_result::grab_passive;
         }
 
-        if (!owner_.interactive || !owner_.effectively_enabled() ||
-            edge_ != *owner_.edge)
+        if (!owner_.interactive || !*owner_.enabled || edge_ != *owner_.edge)
         {
             handle_grab_canceled(point);
             return event_result::release;
@@ -321,8 +320,8 @@ void drawer::animate_position(unit target, std::function<void()> finished)
 bool drawer::can_start_swipe(point scene_position) const
 {
     const auto* owner = scene();
-    if (!owner || !interactive || !effectively_enabled() || dragging_ ||
-        extent() <= 0 || (*visible && !*opened))
+    if (!owner || !interactive || !*enabled || dragging_ || extent() <= 0 ||
+        (*visible && !*opened))
     {
         return false;
     }

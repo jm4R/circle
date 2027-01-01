@@ -82,7 +82,6 @@ sk_sp<SkSurface> render(item& root, int w, int h)
     surface->getCanvas()->clear(SK_ColorTRANSPARENT);
     gfx::context ctx;
     ctx.canvas = surface->getCanvas();
-    ctx.surface = surface.get();
     root.polish_tree();
     root.render(ctx);
     return surface;
@@ -128,7 +127,7 @@ TEST_CASE("Image fill modes preserve aspect and react to geometry")
     REQUIRE(*img->painted_height == Approx(50));
     REQUIRE(pixel(result, 50, 5) == SK_ColorTRANSPARENT);
     REQUIRE(pixel(result, 50, 50) == SK_ColorRED);
-    img->vertical_alignment = image::align_top;
+    img->vertical_alignment = align_top;
     REQUIRE(pixel(render(*img, 100, 100), 50, 5) == SK_ColorRED);
     img->fill_mode = image::preserve_aspect_crop;
     REQUIRE(*img->painted_width == Approx(200));

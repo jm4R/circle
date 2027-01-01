@@ -5,6 +5,7 @@
 
 #include <circle/controls/button.hpp>
 #include <circle/controls/control.hpp>
+#include <circle/controls/detail/theme_follower.hpp>
 #include <circle/controls/text_field.hpp>
 #include <circle/timer.hpp>
 
@@ -26,12 +27,14 @@ public:
     tracking_ptr<button> increase_button() const { return increase_button_; }
     tracking_ptr<button> decrease_button() const { return decrease_button_; }
 
-protected:
-    spin_box_control();
     void describe_accessibility(
         accessible_description& description) const override;
+
+protected:
+    spin_box_control();
     bool perform_accessibility_action(accessible_action action) override;
 
+    void draw(gfx::context ctx) override;
     void on_event(event& ev) override;
     void update_implicit_size() override;
     void on_theme_changed() override;
@@ -49,6 +52,7 @@ private:
     tracking_ptr<button> increase_button_;
     tracking_ptr<button> decrease_button_;
     ptr<timer> press_repeat_;
+    theme_follower<unit> style_baseline_{baseline_offset};
     bool press_repeated_{};
     std::vector<scoped_connection> part_connections_;
 };

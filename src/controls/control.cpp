@@ -6,7 +6,7 @@ namespace circle {
 
 control::control()
 {
-    cursor = "pointer";
+    cursor_shape = circle::cursor_shape::pointing_hand_cursor;
     redraw_on(hovered, pressed, active_focus, visual_focus);
     auto update_visual_focus = [this] {
         const auto reason = *focus_reason_;
@@ -21,33 +21,16 @@ control::control()
         active_focus_on_tab =
             has_focus_policy(policy, circle::focus_policy::tab_focus);
     };
+    hover_enabled.value_changed() += [this] {
+        set_hovered(*hovered);
+        redraw();
+    };
     update_implicit_size();
-}
-
-bool control::effectively_enabled() const
-{
-    for (const item* current = this; current; current = current->parent().get())
-    {
-        if (!current->enabled)
-        {
-            return false;
-        }
-    }
-    return true;
 }
 
 bool control::is_mouse_target() const
 {
-    return effectively_enabled();
-}
-
-circle::theme control::resolved_theme() const
-{
-    if (auto* owner = const_cast<control*>(this)->scene())
-    {
-        return *owner->theme;
-    }
-    return light_theme();
+    return *enabled;
 }
 
 void control::update_implicit_size()
@@ -61,9 +44,14 @@ void control::on_theme_changed()
     redraw();
 }
 
+bool control::is_hover_target() const
+{
+    return *hover_enabled && is_mouse_target();
+}
+
 void control::on_hover(bool inside)
 {
-    set_hovered(inside && effectively_enabled());
+    set_hovered(inside && *enabled);
 }
 
 void control::cancel_pointer_state()
@@ -79,7 +67,7 @@ void control::on_event(event& ev)
         return;
     }
 
-    if (!effectively_enabled())
+    if (!*enabled)
     {
         set_hovered(false);
         pressed_ = false;

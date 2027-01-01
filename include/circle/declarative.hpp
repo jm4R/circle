@@ -48,12 +48,20 @@ decltype(auto) anchors_of(T& value)
     }
 }
 
-// The item that receives children declared inside a value: a popup keeps them
-// in its content item.
+// True for a type that overrides item::child_host() or is a popup.
+template <typename T>
+constexpr bool has_own_child_host = requires {
+    &T::child_host;
+    requires !std::is_same_v<decltype(&T::child_host),
+                             ::circle::item& (::circle::item::*)()>;
+};
+
+// The item that receives children declared inside a value, with the type of the
+// value where that is the value itself.
 template <typename T>
 decltype(auto) child_host_of(T& value)
 {
-    if constexpr (requires { value.child_host(); })
+    if constexpr (has_own_child_host<T>)
     {
         return value.child_host();
     }
@@ -63,28 +71,49 @@ decltype(auto) child_host_of(T& value)
     }
 }
 
+// The class whose add() takes children declared inside a value: item, or the
+// class named by popups and menu bars, which also take a menu. Naming the class
+// keeps a child called add from hiding the function.
+template <typename T>
+decltype(auto) child_container_of(T& value)
+{
+    if constexpr (requires { typename T::child_container; })
+    {
+        return static_cast<typename T::child_container&>(value);
+    }
+    else
+    {
+        return static_cast<::circle::item&>(value);
+    }
+}
+
 template <typename Tag, typename ComponentT, typename RootT, typename ParentT>
 auto c_get_declared_or_add(RootT& root, ParentT& parent)
 {
-    // Through item&, so a child named like item::add cannot hide it.
-    ::circle::item& host = child_host_of(parent);
+    auto& container = child_container_of(parent);
     if constexpr (circle::detail::fwd_declared<Tag>::value)
     {
         auto& declared = Tag::slot(root);
-        if constexpr (std::is_base_of_v<::circle::item, ComponentT>)
-        {
-            host.add(::circle::tracking_ptr{declared});
-        }
-        else if (!declared)
+        ::circle::item& host = child_host_of(parent);
+        if (!declared)
         {
             declared = ::circle::detail::make_child_object<ComponentT>(host);
         }
-        set_object_parent(::circle::tracking_ptr{declared}, host);
+        if constexpr (requires {
+                          container.add(::circle::tracking_ptr{declared});
+                      })
+        {
+            container.add(::circle::tracking_ptr{declared});
+        }
+        else
+        {
+            set_object_parent(::circle::tracking_ptr{declared}, host);
+        }
         return ::circle::tracking_ptr{declared};
     }
     else
     {
-        return host.template add<ComponentT>();
+        return container.template add<ComponentT>();
     }
 }
 
@@ -135,7 +164,7 @@ public:                                                                        \
 
 #define CHILDREN(model_ref, type)                                              \
     ::circle::detail::make_repeat_builder<type>(                               \
-        ::circle::detail::child_host_of(obj), model_ref) +                     \
+        obj, ::circle::detail::child_host_of(obj), model_ref) +                \
         [root](type & obj, ::circle::property<int> & index,                    \
                ::circle::property<typename std::remove_reference_t<            \
                        decltype(*model_ref)>::value_type> &                    \

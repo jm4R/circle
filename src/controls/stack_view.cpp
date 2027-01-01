@@ -25,7 +25,7 @@ private:
 
 stack_view::stack_view()
 {
-    cursor = "default";
+    cursor_shape = circle::cursor_shape::arrow_cursor;
     update_implicit_size();
     busy.value_changed() += [this](bool transitioning) {
         set_blocks_child_pointer_input(transitioning);
@@ -253,7 +253,7 @@ item_ptr stack_view::get(int index) const
 
 void stack_view::attach_page(item_ptr page)
 {
-    circle::item::add(page);
+    insert_child(page);
     page->x = 0;
     page->y = 0;
     page->width = BIND_EQ(width);
@@ -288,7 +288,7 @@ void stack_view::update_implicit_size()
 
 bool stack_view::is_mouse_target() const
 {
-    return busy && effectively_enabled();
+    return busy && *enabled;
 }
 
 void stack_view::on_event(event& ev)

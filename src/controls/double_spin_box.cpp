@@ -1,3 +1,4 @@
+#include <circle/accessibility.hpp>
 #include <circle/controls/double_spin_box.hpp>
 
 #include <algorithm>
@@ -132,6 +133,15 @@ void double_spin_box::refresh_children()
 {
     update_step_controls(*from < *to ? *value > *from : *value < *from,
                          *from < *to ? *value < *to : *value > *to);
+}
+
+void double_spin_box::describe_accessibility(
+    accessible_description& description) const
+{
+    spin_box_control::describe_accessibility(description);
+    description.range = {static_cast<double>(std::min(*from, *to)),
+                         static_cast<double>(std::max(*from, *to)),
+                         static_cast<double>(*value)};
 }
 
 } // namespace circle

@@ -5,6 +5,11 @@ reactive properties, bindings, anchors, layouts and controls to plain C++20,
 renders them with [Skia](https://skia.org) and runs them in SDL3 windows, in
 the browser through WebAssembly, or inside another framework's window.
 
+Branch | Linux and browsers | Windows, macOS and Android
+:---: | --- | ---
+[`master`](https://github.com/jm4R/circle/tree/master) | [![CI](https://github.com/jm4R/circle/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/jm4R/circle/actions/workflows/build.yml?query=branch%3Amaster) | [![CI](https://github.com/jm4R/circle/actions/workflows/platform-builds.yml/badge.svg?branch=master)](https://github.com/jm4R/circle/actions/workflows/platform-builds.yml?query=branch%3Amaster)
+[`develop`](https://github.com/jm4R/circle/tree/develop) | [![CI](https://github.com/jm4R/circle/actions/workflows/build.yml/badge.svg?branch=develop)](https://github.com/jm4R/circle/actions/workflows/build.yml?query=branch%3Adevelop) | [![CI](https://github.com/jm4R/circle/actions/workflows/platform-builds.yml/badge.svg?branch=develop)](https://github.com/jm4R/circle/actions/workflows/platform-builds.yml?query=branch%3Adevelop)
+
 <p align="center">
   <img src="docs/images/widget-gallery.png" alt="Circle widget gallery with buttons, check boxes, radio buttons and switches" width="49%">
   <img src="docs/images/music-player.png" alt="Music player demo with album art, equalizer and a filterable playlist" width="49%">
@@ -119,12 +124,13 @@ Both programs produce this window:
 - **Controls**: buttons, check boxes, switches, text fields and areas,
   sliders, spin boxes, combo boxes, menus and menu bars, dialogs, drawers,
   tool bars, tab bars, tooltips and scroll bars, with light and dark themes.
-- **Animation**: number and color animations, sequential and parallel groups,
-  Behavior and popup/list transitions.
+- **Animation**: animations of numbers, colors and your own types, sequential and
+  parallel groups, Behavior and transitions.
 - **Effects**: layers, MultiEffect, shadows, glows, gradients, opacity masks and
   custom SkSL shader effects, rendered by Skia on OpenGL or on the CPU.
 - **International text**: HarfBuzz shaping, ICU segmentation, bidirectional
-  text and font fallback.
+  text and font fallback on native platforms. WebAssembly builds use a simpler
+  layout without them.
 - **Cross-platform**: Linux, Windows, macOS and WebAssembly, plus the Android
   library, all built in CI.
 - **Embeddable**: drive Circle from your own event loop and render into a host's
@@ -136,9 +142,12 @@ Both programs produce this window:
 - [Circle for QML developers: similarities, differences and coverage](docs/qml-guide.md)
 - [Platform builds: Linux, Windows, macOS and Android](docs/platform-builds.md)
 - [Integrating Circle with an external framework](docs/external-framework-integration.md)
+- [Gallery of controls with live properties and code](examples/gallery/gallery.cpp)
+- [Markdown reader](examples/markdown/markdown.cpp)
 - [Interactive API showcase in the demo](examples/demo/README.md)
 - [Architecture: contributor contracts and implementation](docs/architecture.md)
 - [Missing features and roadmap](docs/roadmap.md)
+- [Changelog](CHANGELOG.md) and [versions and compatibility](docs/versioning.md)
 
 ## Quick start
 
@@ -189,7 +198,8 @@ Examples are emitted as `.html` + `.js` + `.wasm` from a minimal full-page
 template ([examples/shell.html](examples/shell.html), passed to the linker with
 `--shell-file`; applications can use their own). They must be served over HTTP,
 e.g. `python3 -m http.server -d build/wasm-release/examples`, then open
-`http://localhost:8000/controls/circle-controls.html`. Rendering uses Skia
+`http://localhost:8000/gallery/circle-gallery.html`, where `#slider` at the end opens
+one control. Rendering uses Skia
 Ganesh on WebGL 2 (falling back to raster).
 
 In the browser, `application::exec()` hands the loop to
@@ -247,6 +257,15 @@ matching `libskia.a`, and resolves SDL3 from the active Emscripten toolchain.
 Applications do not discover a separate Skia package. The header-only
 `reactive-cpp` dependency is installed with Circle because its headers are
 part of Circle's public API.
+
+### Licenses
+
+Circle is distributed under the terms of [LICENSE.txt](LICENSE.txt). Its library
+contains Skia, FreeType, HarfBuzz, ICU, SDL and other software with its own
+licenses. The installed package collects them in
+`share/licenses/circle/THIRD-PARTY-NOTICES.txt`. Include that file with every
+application you distribute. WebAssembly applications also contain SDL3 and the
+runtime libraries of Emscripten, whose licenses come with the Emscripten SDK.
 
 ### Requirements
 

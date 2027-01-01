@@ -44,7 +44,7 @@ protected:
     void invalidate() override;
 
 private:
-    void load(gfx::context ctx);
+    void load();
 
     std::unique_ptr<border_image_impl> impl_;
 };

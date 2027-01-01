@@ -12,7 +12,6 @@ public:
     explicit popup_panel(popup& owner);
 
     popup& owner() const { return *owner_; }
-    using control::effectively_enabled;
     bool is_mouse_target() const override;
     void describe_accessibility(
         accessible_description& description) const override;

@@ -26,6 +26,10 @@ public: /*properties*/
     property<std::string> placeholder_text;
     property<circle::color> placeholder_text_color;
     property<bool> hover_enabled{true};
+    // Tab focus sets active_focus_on_tab. Click focus takes focus on a press
+    // also when active_focus_on_press is false.
+    property<circle::focus_policy> focus_policy{
+        circle::focus_policy::tab_focus};
     readonly_property<bool, text_control> hovered{false};
     const property_view<circle::focus_reason> focus_reason{this->focus_reason_};
 
@@ -35,6 +39,7 @@ public:
         accessible_description& description) const override;
 
 protected:
+    bool takes_focus_on_press() const override;
     // The background's implicit size is its width and the theme's control
     // height. Vertical padding follows the theme's item spacing only when
     // requested; otherwise it stays zero.
@@ -43,7 +48,6 @@ protected:
     void draw(gfx::context ctx) override;
     void on_event(event& ev) override;
     void on_theme_changed() override;
-    void on_effective_enabled_changed() override;
     bool is_hover_target() const override;
     void on_hover(bool inside) override;
     void cancel_pointer_state() override;
@@ -52,9 +56,6 @@ protected:
 
     // Local area the background is painted in.
     virtual rect background_rectangle() const;
-
-    circle::theme resolved_theme() const;
-    bool effectively_enabled() const;
 
 private:
     void apply_theme();
@@ -80,6 +81,8 @@ private:
     theme_follower<circle::color> themed_placeholder_text_color_{
         placeholder_text_color};
     theme_follower<int> themed_pixel_size_{this->font.pixel_size};
+    theme_follower<std::string> themed_font_family_{this->font.family};
+    theme_follower<font_weight> themed_font_weight_{this->font.weight};
     theme_follower<unit> themed_left_padding_{this->left_padding};
     theme_follower<unit> themed_right_padding_{this->right_padding};
     theme_follower<unit> themed_top_padding_{this->top_padding};

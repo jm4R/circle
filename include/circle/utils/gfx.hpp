@@ -3,18 +3,8 @@
 #include <cstdint>
 #include <memory>
 
-struct SDL_Window;
-struct SDL_Renderer;
-struct SDL_Texture;
-union SDL_Event;
-struct SDL_KeyboardEvent;
-using SDL_TimerID = unsigned;
-
 class SkCanvas;
-class SkSurface;
 class SkTypeface;
-class SkFontMgr;
-class GrDirectContext;
 
 namespace circle { class runtime; }
 
@@ -22,17 +12,17 @@ namespace circle::gfx {
 
 class render_device;
 
+// What draw() paints with. Canvas paints without Skia.
 struct context
 {
-    circle::runtime* runtime_service{};
-    std::shared_ptr<render_device> device;
-    SDL_Renderer* renderer{};
-    SDL_Texture* texture{};
     SkCanvas* canvas{};
-    SkSurface* surface{};
     float opacity{1.0f};
     float device_pixel_ratio{1.0f};
-    std::uint32_t clear_color{0xffffffff};
+
+private:
+    friend struct context_access;
+    circle::runtime* runtime_{};
+    std::shared_ptr<render_device> device_;
 };
 
 inline float clamp_opacity(float opacity)
@@ -53,22 +43,12 @@ inline std::uint8_t apply_opacity(std::uint8_t alpha, float opacity)
     return static_cast<std::uint8_t>(alpha * clamp_opacity(opacity) + 0.5f);
 }
 
-struct window_context : public context
-{
-    SDL_Window* window{};
-    std::uint32_t id{};
-    bool vsync{};
-    std::uint64_t presented_frames{};
-    std::uint64_t uploaded_bytes{};
-};
-
 struct font_context
 {
     SkTypeface* typeface{};
     float size{12.0f};
+    // The font has no italics, so the upright glyphs have to lean.
+    bool oblique{};
 };
-
-using event = SDL_Event;
-using timer_id = SDL_TimerID;
 
 } // namespace circle::gfx

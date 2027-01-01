@@ -27,10 +27,12 @@ abstract_button::abstract_button()
         mnemonic_end_ = marked ? parsed.underline_end : 0;
         mnemonic_key_ = parsed.key;
         update_implicit_size();
+        update_baseline();
         redraw();
     };
     const auto relayout_icon_label = [this] {
         update_implicit_size();
+        update_baseline();
         redraw();
     };
     icon.name.value_changed() += relayout_icon_label;
@@ -39,6 +41,7 @@ abstract_button::abstract_button()
     icon.height.value_changed() += relayout_icon_label;
     icon.cache.value_changed() += relayout_icon_label;
     display.value_changed() += relayout_icon_label;
+    height.value_changed() += [this] { update_baseline(); };
     icon.color.value_changed() += [this] {
         if (!applying_icon_color_)
         {
@@ -68,10 +71,11 @@ abstract_button::abstract_button()
         {
             cancel_pointer_state();
         }
+        update_icon_color();
         redraw();
     };
     key_pressed.connect_own([this](key_event& ev) {
-        if (!active_focus || !effectively_enabled() || ev.auto_repeat)
+        if (!active_focus || !*enabled || ev.auto_repeat)
         {
             return;
         }
@@ -95,12 +99,7 @@ abstract_button::abstract_button()
         {
             stop_hold_timer();
             pressed_ = false;
-            auto self = item::tracking_from(this);
-            released();
-            if (self && !self->held_)
-            {
-                self->activate();
-            }
+            finish_click(!held_);
             ev.accepted = true;
         }
     });
@@ -112,12 +111,30 @@ void abstract_button::on_theme_changed()
 {
     control::on_theme_changed();
     update_icon_color();
+    update_baseline();
 }
 
-void abstract_button::on_effective_enabled_changed()
+unit abstract_button::label_baseline() const
 {
-    control::on_effective_enabled_changed();
-    update_icon_color();
+    return icon_label_baseline(0, *height);
+}
+
+unit abstract_button::icon_label_baseline(unit y, unit height) const
+{
+    if (display == text_under_icon)
+    {
+        const auto parts = icon_label_layout();
+        const unit above_text = parts.icon_extent.height + parts.spacing;
+        y += (height - above_text - parts.text_extent.height) / 2 + above_text;
+        height = parts.text_extent.height;
+    }
+    return detail::centered_text_baseline(label_text_, resolved_theme(), y,
+                                          height);
+}
+
+void abstract_button::update_baseline()
+{
+    style_baseline_.apply(label_baseline());
 }
 
 color abstract_button::default_icon_color() const
@@ -154,10 +171,8 @@ abstract_button::icon_label_parts abstract_button::icon_label_layout() const
         parts.icon_extent.width > 0 && parts.icon_extent.height > 0;
     if (parts.show_text)
     {
-        parts.text_extent = {
-            detail::measure_text_width(label_text_, palette.control_font_size),
-            detail::measure_text_height(label_text_,
-                                        palette.control_font_size)};
+        parts.text_extent = {detail::measure_text_width(label_text_, palette),
+                             detail::measure_text_height(label_text_, palette)};
     }
     parts.spacing =
         parts.show_icon && parts.show_text ? palette.item_spacing : 0;
@@ -181,8 +196,15 @@ void abstract_button::draw_icon_label(gfx::context ctx, rect area, color ink,
                                       bool align_left) const
 {
     const auto palette = resolved_theme();
-    const auto [show_icon, show_text, icon_extent, text_extent, spacing] =
+    auto [show_icon, show_text, icon_extent, text_extent, spacing] =
         icon_label_layout();
+    if (label_text_.find('\n') == std::string::npos)
+    {
+        const unit beside_text =
+            display == text_under_icon ? 0 : icon_extent.width + spacing;
+        text_extent.width =
+            std::clamp(area.width - beside_text, unit{0}, text_extent.width);
+    }
     const auto start_within = [&](unit extent) {
         return align_left ? area.x : area.x + (area.width - extent) / 2;
     };
@@ -223,16 +245,16 @@ void abstract_button::draw_icon_label(gfx::context ctx, rect area, color ink,
     {
         // Like the label of a left-aligned IconLabel, every line starts at
         // the left edge.
-        detail::draw_left_text(
-            ctx, label_text_, ink, palette.control_font_size, text_bounds.x,
-            text_bounds.y, text_bounds.height,
+        detail::draw_elided_text(
+            ctx, label_text_, ink, palette, text_bounds.x, text_bounds.y,
+            text_bounds.width, text_bounds.height, 0,
             detail::text_underline{mnemonic_start_, mnemonic_end_});
     }
     else if (show_text)
     {
         detail::draw_centered_text(
-            ctx, label_text_, ink, palette.control_font_size, text_bounds.x,
-            text_bounds.y, text_bounds.width, text_bounds.height,
+            ctx, label_text_, ink, palette, text_bounds.x, text_bounds.y,
+            text_bounds.width, text_bounds.height,
             detail::text_underline{mnemonic_start_, mnemonic_end_});
     }
 }
@@ -253,7 +275,7 @@ void abstract_button::start_hold_timer()
         hold_timer_->interval =
             static_cast<unsigned>(std::max(1, *auto_repeat_delay));
         hold_timer_->triggered += [this, repeating = false]() mutable {
-            if (!pressed || !effectively_enabled())
+            if (!pressed || !*enabled)
             {
                 return;
             }
@@ -278,7 +300,7 @@ void abstract_button::start_hold_timer()
     }
     hold_timer_->interval = 800;
     hold_timer_->triggered += [this] {
-        if (pressed && effectively_enabled())
+        if (pressed && *enabled)
         {
             held_ = true;
             press_and_hold();
@@ -312,6 +334,9 @@ void abstract_button::on_event(event& ev)
 {
     const bool was_pointer_down = pointer_down_;
     control::on_event(ev);
+    const auto pointer_inside = [&] {
+        return contains_point(ev.pointer.position.x, ev.pointer.position.y);
+    };
     if (ev.type == event_type::pointer &&
         ev.pointer.type == pointer_event_type::press && pressed)
     {
@@ -339,13 +364,13 @@ void abstract_button::on_event(event& ev)
         if (pointer_down_)
         {
             const bool was_inside = *pressed;
-            pressed_ = *hovered;
+            pressed_ = pointer_inside() || keeps_pressed_outside();
             if (*pressed && !was_inside && auto_repeat)
             {
                 start_hold_timer();
             }
         }
-        if (!hovered)
+        if (!pressed)
         {
             stop_hold_timer();
         }
@@ -356,14 +381,9 @@ void abstract_button::on_event(event& ev)
     {
         pointer_down_ = false;
         stop_hold_timer();
-        if (hovered && effectively_enabled())
+        if (*enabled && (pointer_inside() || keeps_pressed_outside()))
         {
-            auto self = item::tracking_from(this);
-            released();
-            if (self && !self->held_ && !self->double_click_)
-            {
-                self->activate();
-            }
+            finish_click(!held_ && !double_click_);
         }
         else
         {
@@ -447,25 +467,37 @@ void abstract_button::uncheck_auto_exclusive_siblings()
     }
 }
 
-void abstract_button::activate()
+bool abstract_button::step_check_state()
 {
-    if (!effectively_enabled())
+    auto self = item::tracking_from(this);
+    if (*enabled && checkable && advance_check_state() && self)
+    {
+        toggled();
+    }
+    return static_cast<bool>(self);
+}
+
+// Like Qt, the state changes before released() and clicked() report the click.
+void abstract_button::finish_click(bool clicks)
+{
+    auto self = item::tracking_from(this);
+    if (clicks && !step_check_state())
     {
         return;
     }
-    if (checkable)
+    released();
+    if (self && clicks && *enabled)
     {
-        auto self = item::tracking_from(this);
-        if (advance_check_state() && self)
-        {
-            toggled();
-        }
-        if (!self)
-        {
-            return;
-        }
+        clicked();
     }
-    clicked();
+}
+
+void abstract_button::activate()
+{
+    if (*enabled && step_check_state())
+    {
+        clicked();
+    }
 }
 
 void abstract_button::describe_accessibility(

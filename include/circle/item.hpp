@@ -3,6 +3,7 @@
 #include <circle/export.hpp>
 
 #include <circle/anchors.hpp>
+#include <circle/cursor.hpp>
 #include <circle/detail/axis_bounds.hpp>
 #include <circle/diagnostics.hpp>
 #include <circle/item_layer.hpp>
@@ -14,6 +15,7 @@
 #include <circle/utils/gfx.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <type_traits>
@@ -29,11 +31,15 @@ class item;
 class pointer_handler;
 using item_ptr = tracking_ptr<item>;
 struct accessible_description;
+struct accessible_node;
 enum class accessible_action : std::uint32_t;
 
 namespace detail {
 class drag_session;
-}
+// The visibility set on the item itself, which decides about geometry like in
+// Qt Quick: a hidden row keeps its size. item::visible includes the ancestors.
+bool explicitly_visible(const item& value);
+} // namespace detail
 
 class CIRCLE_API attached_object
 {
@@ -110,6 +116,8 @@ private:
         scoped_connection x, y, width, height, visible;
         // What the parent currently counts in its children bounds.
         std::optional<detail::child_span> horizontal, vertical;
+        // explicitly_visible() as last reported by child_visibility_changed.
+        bool shown;
     };
 
     item_ptr parent_;
@@ -122,12 +130,17 @@ public: /*properties*/
     property<unit> height;
     property<unit> implicit_width{0};
     property<unit> implicit_height{0};
+    // Distance from the top to the baseline of the item's text, used by
+    // baseline anchors and align_baseline.
+    property<unit> baseline_offset{0};
     property<float> scale{1.0f};
     property<float> rotation{0.0f};
     property<float> opacity{1.0f};
     property<transform_origin_t> transform_origin{center};
     property<unit> z{0};
     property<bool> visible{true};
+    // Reads false while an ancestor is disabled. The value assigned meanwhile
+    // applies once they are enabled again.
     property<bool> enabled{true};
     property<bool> clip{false};
     // Requested focus inside the enclosing focus scope; active_focus reports
@@ -136,7 +149,9 @@ public: /*properties*/
     property<bool> focus;
     readonly_property<bool, item> active_focus{false};
     property<bool> active_focus_on_tab{false};
-    property<std::string> cursor{"default"};
+    // Shown while the pointer is over the item.
+    property<circle::cursor_shape> cursor_shape{
+        circle::cursor_shape::arrow_cursor};
     readonly_property<rect, item> children_rect;
     readonly_property<unit, item> children_width{0};
     readonly_property<unit, item> children_height{0};
@@ -151,8 +166,9 @@ public: /*signals*/
     // Fired when a child is added, inserted or destroyed. A destroyed
     // child may still occupy a null slot in children() at this point.
     signal<> children_changed;
-    signal<> child_geometry_changed;   // child x/y/width/height changed
-    signal<> child_visibility_changed; // child visible changed
+    signal<> child_geometry_changed; // child x/y/width/height changed
+    // The visibility set on a child itself changed.
+    signal<> child_visibility_changed;
 
 public:
     item();
@@ -170,15 +186,30 @@ public:
     item_ptr next_item_in_focus_chain(bool forward = true);
 
     const item_ptr& parent() const noexcept { return parent_; }
+    // The item whose children() receive what add() and insert() get: this one,
+    // or the content of a control that keeps its children there.
+    virtual item& child_host() { return *this; }
     void add(item_ptr child);
-    void insert(item_ptr child, std::size_t index);
-    // Inserts after sibling, or at the end if sibling is not a child.
-    void insert_after(const item_ptr& sibling, item_ptr child);
+    virtual void insert(item_ptr child, std::size_t index);
+    // Inserts after sibling, or at the end if sibling is not a child. A child
+    // of this item moves there.
+    virtual void insert_after(const item_ptr& sibling, item_ptr child);
+    // True for a repeater, which takes no place among the content of a
+    // container itself, but creates items that do.
+    virtual bool creates_siblings() const { return false; }
     virtual circle::scene* scene();
     virtual const circle::scene* scene() const;
     // The SDL window hosting this item's scene, if any.
     circle::window* window();
     const circle::window* window() const;
+
+    // Changes the theme for this item and the items inside it, but not for the
+    // popups they open. The function gets the theme of the parent, so it can
+    // change single values and the rest still follows the scene. An empty
+    // function removes the change.
+    void adjust_theme(std::function<void(theme&)> adjust);
+    // The theme of the scene with the changes made for this item.
+    theme resolved_theme() const;
 
     circle::layout_attached& layout();
     const circle::layout_attached& layout() const;
@@ -229,8 +260,18 @@ public:
     // (focusability, focus and enabled state).
     virtual void
         describe_accessibility(accessible_description& description) const;
+    // Appends the nodes of the children. A view overrides it to arrange them.
+    virtual void
+        collect_accessible_children(std::vector<accessible_node>& nodes) const;
     // Performs an action other than set_focus; returns whether it applied.
     virtual bool perform_accessibility_action(accessible_action action);
+    // The same for something that the item draws itself, by the part of its
+    // accessible_node.
+    virtual bool perform_part_accessibility_action(int part,
+                                                   accessible_action action);
+    // The same for an action that an item inside this one did not perform.
+    virtual bool perform_child_accessibility_action(item& child,
+                                                    accessible_action action);
 
     // Alt+key mnemonic of the item, normalized by case like Qt's
     // QKeySequence::mnemonic, or 0.
@@ -246,16 +287,21 @@ public:
     {
         if constexpr (std::is_base_of_v<item, T>)
         {
-            return add_owned_item(make_ptr<T>());
+            auto created = make_ptr<T>();
+            tracking_ptr<T> result = created;
+            own_child(std::move(created));
+            return result;
         }
         else
         {
             static_assert(std::is_base_of_v<object, T>,
                           "Only objects can be children");
-            auto created = detail::make_child_object<T>(*this);
+            item& host = child_host();
+            auto created = detail::make_child_object<T>(host);
             tracking_ptr<T> result = created;
-            owning_objects_.emplace_back(std::move(created));
-            detail::set_object_parent(result, *this);
+            host.owning_objects_.emplace_back(std::move(created));
+            detail::set_object_parent(result, host);
+            object_added(result);
             return result;
         }
     }
@@ -295,10 +341,6 @@ public:
     // of map_to_local(), including transformed and scrolled ancestors. Target
     // pixels are these coordinates times the target's device pixel ratio.
     std::pair<float, float> map_to_scene(float local_x, float local_y) const;
-    std::pair<float, float> map_to_window(float local_x, float local_y) const
-    {
-        return map_to_scene(local_x, local_y);
-    }
 
 protected:
     // Applies x/y and the visual transform around transform_origin. Callers
@@ -330,10 +372,6 @@ protected:
 
     // Propagated after entering a scene and when its theme changes.
     virtual void on_theme_changed() {}
-
-    // Called when this item's or an ancestor's enabled changes, so items that
-    // style themselves by effective enabled state can update.
-    virtual void on_effective_enabled_changed() {}
 
     // Scene-space cursor rectangle for the host IME while this item edits
     // text with focus.
@@ -384,6 +422,16 @@ protected:
     }
 
 protected:
+    // Takes an item made by add<T>().
+    virtual void own_child(ptr<item> child);
+    // Called for an object other than an item made by add<T>().
+    virtual void object_added(const tracking_ptr<object>& /*value*/) {}
+
+    // Insert among the children of this item itself, whatever its child_host().
+    void insert_child(item_ptr child, std::size_t index = last_child);
+    void insert_child_after(const item_ptr& sibling, item_ptr child);
+    static constexpr std::size_t last_child = static_cast<std::size_t>(-1);
+
     // A component part keeps its original owner even if reparented visually.
     template <typename T, typename... Args>
         requires std::is_base_of_v<item, T>
@@ -409,6 +457,9 @@ protected:
 
     // Detaches a visually attached child with independent ownership.
     bool detach_child(item_ptr child);
+    // Gives the places the listed children have in children() to them in the
+    // listed order.
+    void order_children(const std::vector<item_ptr>& order);
     void cleanup_children();
     // Children in stacking order: stable by z, otherwise declaration order.
     const std::vector<item*>& paint_order();
@@ -419,7 +470,7 @@ private:
     {
         tracking_ptr<T> result = child;
         owning_items_.emplace_back(std::move(child));
-        add(result);
+        insert_child(result);
         return result;
     }
 
@@ -432,6 +483,8 @@ private:
     friend class pointer_handler;
     friend class popup;
     friend class scene;
+    friend class item_view_base;
+    friend class table_view_base;
     friend class mouse_area;
     friend class detail::drag_session;
     friend class accessible;
@@ -449,6 +502,7 @@ private:
     };
     child_ownership ownership_{child_ownership::ordinary};
     mutable std::unique_ptr<circle::layout_attached> layout_;
+    std::unique_ptr<std::function<void(theme&)>> theme_adjustment_;
     std::vector<ptr<item>> owning_items_;
     std::vector<item_ptr> children_;
     std::vector<item*> paint_order_;
@@ -490,7 +544,28 @@ private:
                             std::optional<detail::child_span> next);
     void publish_children_rect();
     void notify_theme_changed();
-    void notify_effective_enabled_changed();
+    void on_child_visibility_changed(item& child);
+    void resume_active_focus();
+    // A value the ancestors turned off, remembering the item's own one.
+    struct turned_off
+    {
+        bool assigned;
+        interceptor_handle<bool> writes;
+    };
+    // A bool property that also reads false below an ancestor where it does.
+    struct inherited_flag
+    {
+        property<bool> item::*value;
+        std::unique_ptr<turned_off> item::*state;
+        const char* conflict;
+    };
+    static const inherited_flag enabled_flag;
+    static const inherited_flag visible_flag;
+    void pass_to_children(const inherited_flag& flag);
+    void inherit(const inherited_flag& flag, bool parent_value);
+    std::unique_ptr<turned_off> disabled_;
+    std::unique_ptr<turned_off> hidden_;
+    friend bool detail::explicitly_visible(const item& value);
     void on_focus_requested(bool requested);
     item* enclosing_focus_scope();
     item* deepest_scoped_focus();
@@ -499,8 +574,16 @@ private:
     void adopt_requested_focus();
     void yield_active_focus();
     void polish_subtree();
+    // Lays this item out now, without the rest of the scene, so that a view
+    // knows its size.
+    void polish_now();
     bool has_pending_polish() const;
 };
+
+inline bool detail::explicitly_visible(const item& value)
+{
+    return value.hidden_ ? value.hidden_->assigned : *value.visible;
+}
 
 template <typename T>
 void detail::set_object_parent(const tracking_ptr<T>& child, item& parent)

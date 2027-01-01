@@ -28,26 +28,30 @@ void tab_button::update_implicit_size()
     const auto palette = resolved_theme();
     const auto content = icon_label_implicit_size();
     const unit text_lines_height =
-        *display == icon_only ? unit{0}
-                              : detail::extra_label_lines_height(
-                                    label_text(), palette.control_font_size);
+        *display == icon_only
+            ? unit{0}
+            : detail::extra_label_lines_height(label_text(), palette);
     implicit_width =
         std::max(unit{64}, content.width + palette.horizontal_padding * 2);
     implicit_height = std::max(palette.control_height + text_lines_height,
                                content.height + content_vertical_padding * 2);
 }
 
+unit tab_button::label_baseline() const
+{
+    return icon_label_baseline(0, *height - 2);
+}
+
 color tab_button::default_icon_color() const
 {
     const auto palette = resolved_theme();
-    return effectively_enabled() ? palette.foreground
-                                 : palette.foreground_disabled;
+    return *enabled ? palette.foreground : palette.foreground_disabled;
 }
 
 void tab_button::draw(gfx::context ctx)
 {
     const auto palette = resolved_theme();
-    const bool active = effectively_enabled();
+    const bool active = *enabled;
     if (pressed)
     {
         detail::fill_rounded_rect(ctx, 1, 1, *width - 2, *height - 2,
@@ -78,6 +82,7 @@ void tab_button::describe_accessibility(
 {
     abstract_button::describe_accessibility(description);
     description.role = accessible_role::page_tab;
+    description.states |= accessible_state::selectable;
     if (checked)
     {
         description.states |= accessible_state::selected;

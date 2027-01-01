@@ -15,6 +15,7 @@ struct number_animation::state
     scoped_connection destroyed;
     scoped_connection moved;
     std::function<void(unit)> output;
+    std::function<void()> prepare;
     std::shared_ptr<animation_tick> tick;
     animation_driver* driver{};
     std::uint64_t generation{};
@@ -115,13 +116,15 @@ void number_animation::set_target(property<unit>& target)
     s->moved =
         target.moved().connect([s](property<unit>& p) { s->target = &p; });
 }
-void number_animation::set_output(std::function<void(unit)> output)
+void number_animation::set_output(std::function<void(unit)> output,
+                                  std::function<void()> prepare)
 {
     stop();
     state_->target = nullptr;
     state_->destroyed.disconnect();
     state_->moved.disconnect();
     state_->output = std::move(output);
+    state_->prepare = std::move(prepare);
 }
 bool number_animation::has_target() const
 {
@@ -171,6 +174,10 @@ void number_animation::begin()
         return;
     }
     ++s->generation;
+    if (s->prepare)
+    {
+        s->prepare();
+    }
     s->first = std::isnan(*from) ? (s->target ? **s->target : unit{}) : *from;
     s->last = *to;
     s->elapsed = 0;

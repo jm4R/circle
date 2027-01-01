@@ -83,20 +83,25 @@ TEST_CASE("double spin box editable state and bounds update its children")
     REQUIRE_FALSE(value->increase_button()->enabled);
 }
 
-TEST_CASE("double spin box lays out full-height step buttons around its editor")
+TEST_CASE("double spin box stacks its step buttons at the right edge")
 {
     trackable<double_spin_box> value;
     value->width = 180;
     value->height = 36;
 
-    REQUIRE(value->decrease_button()->x == Approx(0.0f));
-    REQUIRE(value->decrease_button()->width == Approx(36.0f));
-    REQUIRE(value->decrease_button()->height == Approx(36.0f));
-    REQUIRE(value->editor()->x == Approx(40.0f));
-    REQUIRE(value->editor()->width == Approx(100.0f));
-    REQUIRE(value->increase_button()->x == Approx(144.0f));
-    REQUIRE(value->increase_button()->width == Approx(36.0f));
-    REQUIRE(value->increase_button()->height == Approx(36.0f));
+    const auto up = value->increase_button();
+    const auto down = value->decrease_button();
+    REQUIRE(up->x == Approx(157.0f));
+    REQUIRE(up->y == Approx(1.0f));
+    REQUIRE(up->width == Approx(22.0f));
+    REQUIRE(up->height == Approx(17.0f));
+    REQUIRE(down->x == up->x);
+    REQUIRE(down->y == Approx(18.0f));
+    REQUIRE(down->width == up->width);
+    REQUIRE(down->height == up->height);
+    REQUIRE(value->editor()->x == 0.0f);
+    REQUIRE(value->editor()->width == Approx(157.0f));
+    REQUIRE(value->editor()->height == Approx(36.0f));
 }
 
 TEST_CASE("double spin box step symbols do not depend on font glyphs")

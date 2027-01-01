@@ -9,11 +9,11 @@ TEST_CASE("separator follows orientation and thickness")
 {
     trackable<separator> value;
     value->thickness = 3;
-    REQUIRE(value->orientation == separator::horizontal);
+    REQUIRE(value->orientation == orientation::horizontal);
     REQUIRE(value->implicit_height == 3.0f);
     REQUIRE_FALSE(value->is_mouse_target());
 
-    value->orientation = separator::vertical;
+    value->orientation = orientation::vertical;
     REQUIRE(value->implicit_width == 3.0f);
     REQUIRE(value->implicit_height == 1.0f);
 }
@@ -30,7 +30,7 @@ TEST_CASE("group box exposes a laid out content item")
     REQUIRE(value->content_item()->y > 0);
     REQUIRE(value->content_item()->width < value->width);
     REQUIRE(value->content_item()->height < value->height);
-    REQUIRE_FALSE(value->is_mouse_target());
+    REQUIRE(value->is_mouse_target());
 
     auto child = make_ptr<item>();
     value->content_item()->add(child);

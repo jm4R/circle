@@ -34,11 +34,11 @@ TEST_CASE("MenuItem detaches and can restore its default arrow")
     CHECK_FALSE(custom->parent());
 }
 
-TEST_CASE("menu lays out items and follows their widest implicit size")
+TEST_CASE("menu stacks its items and keeps the default width")
 {
     trackable<menu> value;
     value->count.value_changed() += [&] {
-        auto row = value->item_at(*value->count - 1);
+        auto row = value->menu_item_at(*value->count - 1);
         REQUIRE(row);
         REQUIRE(row->menu.get().get() == value.get());
     };
@@ -46,12 +46,78 @@ TEST_CASE("menu lays out items and follows their widest implicit size")
     auto second = value->add_item("A much longer command");
 
     REQUIRE(value->count == 2);
-    REQUIRE(value->item_at(0) == first);
-    REQUIRE(value->item_at(1) == second);
-    REQUIRE(value->item_at(2) == nullptr);
+    REQUIRE(value->menu_item_at(0) == first);
+    REQUIRE(value->menu_item_at(1) == second);
+    REQUIRE(value->menu_item_at(2) == nullptr);
     REQUIRE(second->y == light_theme().popup_item_height);
     REQUIRE(value->height == light_theme().popup_item_height * 2);
-    REQUIRE(value->width >= second->implicit_width);
+    REQUIRE(value->width == 200);
+
+    second->text = std::string(80, 'm');
+    REQUIRE(*second->implicit_width > 200);
+    REQUIRE(value->width == 200);
+    REQUIRE(second->width == 200);
+    value->width = 400;
+    REQUIRE(first->width == 400);
+    REQUIRE(second->width == 400);
+}
+
+TEST_CASE("menu grows only for the shortcuts of long items")
+{
+    runtime host_runtime;
+    trackable<menu> value;
+    auto cut = value->add_item("Cut");
+    cut->shortcut = "Ctrl+X";
+    REQUIRE(value->width == 200);
+
+    auto wide = value->add_item(std::string(80, 'm'));
+    const unit without_shortcut = *wide->implicit_width;
+    wide->shortcut = "Ctrl+Shift+S";
+    const unit column = *wide->implicit_width - without_shortcut;
+    REQUIRE(column > 0);
+    REQUIRE(*value->width == Approx(200 + column));
+    REQUIRE(cut->width == value->width);
+    wide->shortcut = "";
+    REQUIRE(value->width == 200);
+}
+
+TEST_CASE("menu takes its default width from the theme")
+{
+    runtime host_runtime;
+    scene view{600, 400};
+    trackable<menu> value;
+    value->set_parent(item::tracking_from(view.content_item().get()));
+    auto row = value->add_item("Open");
+    value->open();
+    REQUIRE(value->width == 200);
+
+    auto palette = light_theme();
+    palette.menu_width = 260;
+    REQUIRE(palette != light_theme());
+    view.theme = palette;
+    CHECK(value->width == 260);
+    CHECK(row->width == 260);
+
+    palette.menu_width = 150;
+    view.theme = palette;
+    CHECK(value->width == 150);
+    CHECK(row->width == 150);
+
+    value->width = 300;
+    palette.menu_width = 260;
+    view.theme = palette;
+    CHECK(value->width == 300);
+}
+
+TEST_CASE("menu padding insets its items")
+{
+    runtime host_runtime;
+    trackable<menu> value;
+    auto row = value->add_item("Open");
+    value->padding = 10;
+    REQUIRE(value->width == 200);
+    REQUIRE(row->width == 180);
+    REQUIRE(*value->height == *row->implicit_height + 20);
 }
 
 TEST_CASE("menu rows keep their implicit heights")
@@ -221,7 +287,7 @@ TEST_CASE("Menu item right-aligns its shortcut and reserves room for it")
     runtime host_runtime;
     scene view{300, 32};
     auto entry = view.content_item()->add<menu_item>();
-    entry->text = "Duplicate the selection";
+    entry->text = "Duplicate the current selection now";
     const unit without_shortcut = *entry->implicit_width;
     entry->shortcut = "Ctrl+X";
     const auto palette = light_theme();
@@ -340,15 +406,15 @@ TEST_CASE("menu stores submenus at item indices and observes their lifetime",
     root->insert_menu(0, recent);
 
     REQUIRE(*count == 3);
-    REQUIRE(root->item_at(1) == leading);
+    REQUIRE(root->menu_item_at(1) == leading);
     REQUIRE(leading->menu.get().get() == root.get());
     REQUIRE_FALSE(leading->sub_menu.get());
-    REQUIRE_FALSE((*leading->arrow)->visible);
+    REQUIRE_FALSE(detail::explicitly_visible(**leading->arrow));
     REQUIRE_FALSE(root->menu_at(1));
     REQUIRE(root->menu_at(2) == sort);
-    auto row = root->item_at(2);
+    auto row = root->menu_item_at(2);
     REQUIRE(*row->sub_menu == sort);
-    REQUIRE((*row->arrow)->visible);
+    REQUIRE(detail::explicitly_visible(**row->arrow));
     REQUIRE(row->text == "Sort by");
     sort->title = "Sort";
     REQUIRE(row->text == "Sort");
@@ -365,7 +431,7 @@ TEST_CASE("menu stores submenus at item indices and observes their lifetime",
 
     recent.reset();
     REQUIRE(*count == 1);
-    REQUIRE(root->item_at(0) == leading);
+    REQUIRE(root->menu_item_at(0) == leading);
 }
 
 TEST_CASE("Cascading submenus receive keyboard input and restore menu focus",
@@ -399,24 +465,24 @@ TEST_CASE("Cascading submenus receive keyboard input and restore menu focus",
     REQUIRE(root->current_index == -1);
     REQUIRE(key(key_code::down));
     REQUIRE(root->current_index == 0);
-    REQUIRE(root->item_at(0)->highlighted);
+    REQUIRE(root->menu_item_at(0)->highlighted);
     REQUIRE(key(key_code::right));
     REQUIRE(child->opened);
     REQUIRE(root->opened);
-    REQUIRE(child->parent() == root->item_at(0));
+    REQUIRE(child->parent() == root->menu_item_at(0));
     REQUIRE(child->map_to_scene(*child->width, 0).first ==
             Approx(root->map_to_scene(0, 0).first + 4));
     REQUIRE(child->current_index == 1);
-    REQUIRE(child->item_at(1)->active_focus);
+    REQUIRE(child->menu_item_at(1)->active_focus);
     REQUIRE(key(key_code::right));
     REQUIRE(grandchild->opened);
     REQUIRE(leaf->active_focus);
     REQUIRE(key(key_code::left));
     REQUIRE_FALSE(grandchild->visible);
-    REQUIRE(child->item_at(1)->active_focus);
+    REQUIRE(child->menu_item_at(1)->active_focus);
     REQUIRE(key(key_code::escape));
     REQUIRE_FALSE(child->visible);
-    REQUIRE(root->item_at(0)->active_focus);
+    REQUIRE(root->menu_item_at(0)->active_focus);
 
     REQUIRE(key(key_code::right));
     REQUIRE(key(key_code::right));
@@ -461,7 +527,7 @@ TEST_CASE("menu hover and click navigate submenu hierarchies", "[submenu]")
     SECTION("Hover opens and switches cascading submenus")
     {
         root->open_at(20, 20);
-        send(pointer_event_type::move, center(*root->item_at(0)));
+        send(pointer_event_type::move, center(*root->menu_item_at(0)));
         REQUIRE_FALSE(first->visible);
         host_runtime.advance(std::chrono::milliseconds{300});
         REQUIRE(first->opened);
@@ -469,7 +535,7 @@ TEST_CASE("menu hover and click navigate submenu hierarchies", "[submenu]")
         send(pointer_event_type::move, center(*action));
         host_runtime.advance(std::chrono::milliseconds{300});
         REQUIRE(first->opened);
-        send(pointer_event_type::move, center(*root->item_at(1)));
+        send(pointer_event_type::move, center(*root->menu_item_at(1)));
         REQUIRE_FALSE(first->visible);
         host_runtime.advance(std::chrono::milliseconds{300});
         REQUIRE(second->opened);
@@ -483,7 +549,7 @@ TEST_CASE("menu hover and click navigate submenu hierarchies", "[submenu]")
         root->cascade = false;
         REQUIRE_FALSE(first->cascade);
         root->open_at(20, 20);
-        const auto point = center(*root->item_at(0));
+        const auto point = center(*root->menu_item_at(0));
         send(pointer_event_type::move, point);
         host_runtime.advance(std::chrono::milliseconds{300});
         REQUIRE_FALSE(first->visible);
@@ -501,6 +567,6 @@ TEST_CASE("menu hover and click navigate submenu hierarchies", "[submenu]")
         REQUIRE_FALSE(first->visible);
         REQUIRE(root->opened);
         REQUIRE(root->current_index == 0);
-        REQUIRE(root->item_at(0)->active_focus);
+        REQUIRE(root->menu_item_at(0)->active_focus);
     }
 }

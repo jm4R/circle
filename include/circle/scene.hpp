@@ -3,6 +3,7 @@
 #include <circle/export.hpp>
 
 #include <circle/item.hpp>
+#include <circle/platform_services.hpp>
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
 #include <circle/theme.hpp>
@@ -22,9 +23,7 @@ struct sdl_input_adapter;
 class render_target;
 class scene;
 class accessibility_adapter;
-enum class drop_action : std::uint32_t;
 struct accessible_node;
-struct platform_drag_request;
 enum class accessible_action : std::uint32_t;
 
 class CIRCLE_API scene_content_item : public item
@@ -38,8 +37,6 @@ public:
 private:
     circle::scene& scene_;
 };
-
-using window_content_item = scene_content_item;
 
 enum class render_background
 {
@@ -152,8 +149,10 @@ public:
 
     // Semantic tree of visible items, rooted at a pane covering the scene.
     accessible_node accessibility_tree() const;
-    // Performs an assistive-technology action on an item of this scene.
-    bool perform_accessibility_action(item& target, accessible_action action);
+    // Performs an assistive-technology action on an item of this scene, or on
+    // the part of it that its accessible_node names.
+    bool perform_accessibility_action(item& target, accessible_action action,
+                                      int part = -1);
     // Non-owning; the adapter must outlive its registration. Passing nullptr
     // detaches the current adapter.
     void set_accessibility_adapter(circle::accessibility_adapter* adapter);
@@ -162,29 +161,29 @@ public:
         return accessibility_adapter_;
     }
 
-    // Platform services; no-ops for scenes without a native host.
-    virtual void start_text_input(input_method_hints /*hints*/) {}
-    virtual void stop_text_input() {}
-    virtual void set_text_input_area(rect /*area*/) {}
-    // Called with every changed input_method_query() result.
-    virtual void set_input_method_state(const input_method_state& /*state*/) {}
-    virtual void set_cursor(const char* /*cursor_name*/) {}
-    virtual std::string clipboard_text() const { return {}; }
-    virtual void set_clipboard_text(const std::string& /*text*/) {}
-    virtual void
-        request_clipboard_text(std::function<void(std::string)> receive) const
+    // Replaces all services of the host. A window starts with those of SDL; to
+    // change one of them, copy platform_services() first.
+    void set_platform_services(circle::platform_services services);
+    const circle::platform_services& platform_services() const
     {
-        receive(clipboard_text());
+        return platform_services_;
     }
-    virtual bool has_asynchronous_clipboard() const { return false; }
+
+    // These use the platform services and do nothing without them.
+    void start_text_input(input_method_hints hints);
+    void stop_text_input();
+    std::string clipboard_text() const;
+    void set_clipboard_text(const std::string& text);
+    // Passes the text on now or, with an asynchronous clipboard, later.
+    void request_clipboard_text(std::function<void(std::string)> receive) const;
+    bool has_asynchronous_clipboard() const;
+    // Returns false without showing anything when the host has no dialogs.
+    bool show_file_dialog(file_dialog_request request);
     // Runs an operating-system drag for drag_type automatic and returns its
     // drop action, or nothing when the host cannot (Circle then drags
     // internally). SDL windows cannot start platform drags.
-    virtual std::optional<drop_action>
-        start_platform_drag(const platform_drag_request& /*request*/)
-    {
-        return std::nullopt;
-    }
+    std::optional<drop_action>
+        start_platform_drag(const platform_drag_request& request);
 
 protected:
     item& root() { return *root_; }
@@ -217,6 +216,7 @@ private:
                                frame_kind kind);
     void route_pointer_event(event& ev);
     void update_input_method_area();
+    void set_cursor(cursor_shape shape);
     void on_key_event(key_event& ev);
     bool dispatch_mnemonic(const key_event& ev);
     void on_mouse_motion(event& ev, pointer_route* route);
@@ -245,6 +245,7 @@ private:
 
 private:
     ptr<scene_content_item> root_;
+    circle::platform_services platform_services_;
     circle::runtime* runtime_{};
     bool update_pending_{true};
     bool rendering_{};

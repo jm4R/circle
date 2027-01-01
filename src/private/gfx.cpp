@@ -2,9 +2,7 @@
 #include "render_device.hpp"
 
 #include <SDL3/SDL.h>
-#include <include/codec/SkCodec.h>
 #include <include/core/SkCanvas.h>
-#include <include/core/SkData.h>
 #include <include/core/SkSurface.h>
 
 #include <cstdlib>
@@ -22,11 +20,11 @@ constexpr auto native_pixel_format = kN32_SkColorType == kBGRA_8888_SkColorType
                                          ? SDL_PIXELFORMAT_BGRA32
                                          : SDL_PIXELFORMAT_RGBA32;
 
-void release_surface(context& ctx)
+void release_surface(window_context& ctx)
 {
-    if (ctx.device)
+    if (device_of(ctx))
     {
-        ctx.device->activate();
+        device_of(ctx)->activate();
     }
     if (ctx.surface)
     {
@@ -43,6 +41,11 @@ void init_engine(bool initialize_sdl)
     {
         throw std::runtime_error(std::string{"Could not init SDL: "} +
                                  SDL_GetError());
+    }
+    if (initialize_sdl)
+    {
+        // application decides itself, because a window may reject closing.
+        SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0");
     }
 }
 
@@ -97,11 +100,11 @@ std::vector<std::uint32_t> window_ids()
 void set_vsync(window_context& ctx, bool enabled)
 {
     ctx.vsync = enabled;
-    if (ctx.device)
+    if (device_of(ctx))
     {
-        if (ctx.device->activate(ctx.window))
+        if (device_of(ctx)->activate(ctx.window))
         {
-            ctx.device->set_vsync(enabled);
+            device_of(ctx)->set_vsync(enabled);
         }
     }
     else
@@ -140,9 +143,9 @@ void window_init(window_context& ctx, unsigned w, unsigned h,
 #ifdef __EMSCRIPTEN__
             ctx.window =
                 SDL_CreateWindow("circle", w, h, flags | SDL_WINDOW_OPENGL);
-            ctx.device = render_device::acquire(ctx.window);
+            device_of(ctx) = render_device::acquire(ctx.window);
 #else
-            ctx.device = render_device::acquire();
+            device_of(ctx) = render_device::acquire();
             ctx.window =
                 SDL_CreateWindow("circle", w, h, flags | SDL_WINDOW_OPENGL);
 #endif
@@ -220,21 +223,21 @@ bool begin_frame(window_context& ctx)
     {
         return false;
     }
-    if (ctx.device)
+    if (device_of(ctx))
     {
-        if (!ctx.device->activate(ctx.window))
+        if (!device_of(ctx)->activate(ctx.window))
         {
             release_surface(ctx);
-            ctx.device->shutdown();
-            ctx.device = render_device::acquire(ctx.window);
-            if (!ctx.device->activate(ctx.window))
+            device_of(ctx)->shutdown();
+            device_of(ctx) = render_device::acquire(ctx.window);
+            if (!device_of(ctx)->activate(ctx.window))
             {
                 throw std::runtime_error("Cannot restore the OpenGL context");
             }
         }
         // The default framebuffer belongs to the current window, not to Ganesh.
-        ctx.device->reset_state();
-        ctx.device->set_vsync(ctx.vsync);
+        device_of(ctx)->reset_state();
+        device_of(ctx)->set_vsync(ctx.vsync);
     }
     if (!ctx.surface || ctx.surface->width() != pw ||
         ctx.surface->height() != ph)
@@ -244,8 +247,8 @@ bool begin_frame(window_context& ctx)
         {
             SDL_DestroyTexture(std::exchange(ctx.texture, nullptr));
         }
-        auto surface = ctx.device ? ctx.device->framebuffer(pw, ph)
-                                  : make_surface(ctx, pw, ph);
+        auto surface = device_of(ctx) ? device_of(ctx)->framebuffer(pw, ph)
+                                      : make_surface(ctx, pw, ph);
         if (!surface)
         {
             throw std::runtime_error(
@@ -253,7 +256,7 @@ bool begin_frame(window_context& ctx)
         }
         ctx.surface = surface.release();
         ctx.canvas = ctx.surface->getCanvas();
-        if (!ctx.device)
+        if (!device_of(ctx))
         {
             ctx.texture =
                 SDL_CreateTexture(ctx.renderer, native_pixel_format,
@@ -287,23 +290,23 @@ void window_destroy(window_context& ctx) noexcept
     }
     // Keep the shared GL context current on its resource window during
     // teardown.
-    if (ctx.device)
+    if (device_of(ctx))
     {
-        ctx.device->submit();
+        device_of(ctx)->submit();
 #ifdef __EMSCRIPTEN__
         // The WebGL context lives on this window's canvas.
-        ctx.device->shutdown();
+        device_of(ctx)->shutdown();
 #else
         // Force a switch away from this drawable before destroying it.
         SDL_GL_MakeCurrent(ctx.window, nullptr);
-        ctx.device->activate();
+        device_of(ctx)->activate();
 #endif
     }
     if (ctx.window)
     {
         SDL_DestroyWindow(std::exchange(ctx.window, nullptr));
     }
-    ctx.device.reset();
+    device_of(ctx).reset();
 }
 
 void window_show(window_context& ctx, bool show) noexcept
@@ -318,62 +321,15 @@ void window_show(window_context& ctx, bool show) noexcept
     }
 }
 
-void texture_destroy(context& ctx) noexcept
-{
-    release_surface(ctx);
-    if (ctx.texture)
-    {
-        SDL_DestroyTexture(std::exchange(ctx.texture, nullptr));
-    }
-    ctx.renderer = nullptr;
-    ctx.device.reset();
-}
-
 std::string renderer_name(const window_context& ctx)
 {
-    return ctx.device ? "Skia Ganesh / OpenGL / " + ctx.device->name()
-                      : "Skia raster";
+    return device_of(ctx) ? "Skia Ganesh / OpenGL / " + device_of(ctx)->name()
+                          : "Skia raster";
 }
 
 bool hardware_accelerated(const window_context& ctx)
 {
-    return ctx.device && ctx.device->hardware();
-}
-
-void image_init(context& ctx, context& src_context,
-                const char* file_path) noexcept
-{
-    ctx.renderer = src_context.renderer;
-
-    sk_sp<SkData> data = SkData::MakeFromFileName(file_path);
-    if (!data)
-    {
-        return;
-    }
-
-    std::unique_ptr<SkCodec> codec = SkCodec::MakeFromData(data);
-    if (!codec)
-    {
-        return;
-    }
-
-    const SkImageInfo info = codec->getInfo()
-                                 .makeColorType(kN32_SkColorType)
-                                 .makeAlphaType(kPremul_SkAlphaType);
-    sk_sp<SkSurface> surface = SkSurfaces::Raster(info);
-    if (!surface)
-    {
-        return;
-    }
-
-    SkPixmap pixmap;
-    if (surface->peekPixels(&pixmap))
-    {
-        codec->getPixels(pixmap);
-    }
-
-    ctx.surface = surface.release();
-    ctx.canvas = ctx.surface->getCanvas();
+    return device_of(ctx) && device_of(ctx)->hardware();
 }
 
 void flush(window_context& ctx) noexcept
@@ -382,9 +338,9 @@ void flush(window_context& ctx) noexcept
     {
         return;
     }
-    if (ctx.device)
+    if (device_of(ctx))
     {
-        ctx.device->submit();
+        device_of(ctx)->submit();
         SDL_GL_SwapWindow(ctx.window);
     }
     else
@@ -401,20 +357,6 @@ void flush(window_context& ctx) noexcept
         SDL_RenderPresent(ctx.renderer);
     }
     ++ctx.presented_frames;
-}
-
-void clear(context& ctx) noexcept
-{
-    if (ctx.canvas)
-    {
-        ctx.canvas->clear(ctx.clear_color);
-    }
-}
-
-void set_color(context& ctx, std::uint8_t r, std::uint8_t g, std::uint8_t b,
-               std::uint8_t a) noexcept
-{
-    ctx.clear_color = SkColorSetARGB(a, r, g, b);
 }
 
 #ifdef __EMSCRIPTEN__

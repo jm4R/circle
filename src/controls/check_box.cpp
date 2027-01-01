@@ -89,18 +89,17 @@ void check_box::on_theme_changed()
 void check_box::update_implicit_size()
 {
     const auto palette = resolved_theme();
-    implicit_width =
-        palette.indicator_size + palette.item_spacing +
-        detail::measure_text_width(label_text(), palette.control_font_size);
+    implicit_width = palette.indicator_size + palette.item_spacing +
+                     detail::measure_text_width(label_text(), palette);
     implicit_height = detail::label_control_height(
-        label_text(), palette.control_font_size,
+        label_text(), palette,
         std::max(palette.small_control_height, palette.indicator_size));
 }
 
 void check_box::draw(gfx::context ctx)
 {
     const auto palette = resolved_theme();
-    const bool active = effectively_enabled();
+    const bool active = *enabled;
     const float size = std::min<float>(*height, palette.indicator_size);
     const float y = (*height - size) * 0.5f;
     const bool partial = check_state == circle::check_state::partially_checked;
@@ -147,13 +146,12 @@ void check_box::draw(gfx::context ctx)
         ctx.canvas->restore();
     }
 
-    detail::draw_label_text(ctx, label_text(),
-                            active ? palette.foreground
-                                   : palette.foreground_disabled,
-                            palette.control_font_size,
-                            size + palette.item_spacing, *width, 0, *height,
-                            detail::text_underline{mnemonic_range().first,
-                                                   mnemonic_range().second});
+    detail::draw_label_text(
+        ctx, label_text(),
+        active ? palette.foreground : palette.foreground_disabled, palette,
+        size + palette.item_spacing, *width, 0, *height,
+        detail::text_underline{mnemonic_range().first,
+                               mnemonic_range().second});
 }
 
 void check_box::describe_accessibility(

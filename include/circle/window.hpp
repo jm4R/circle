@@ -12,7 +12,13 @@
 #include <memory>
 #include <string>
 
+union SDL_Event;
+
 namespace circle {
+
+namespace gfx {
+struct window_context;
+}
 
 namespace detail {
 class external_drop;
@@ -55,6 +61,12 @@ enum class window_visibility : std::uint8_t
     full_screen,
 };
 
+// QQuickCloseEvent: rejecting it keeps the window open.
+struct close_event
+{
+    bool accepted{true};
+};
+
 // A scene presented in a native SDL window and driven by application::exec().
 class CIRCLE_API window : public scene
 {
@@ -66,56 +78,54 @@ public: /*properties*/
     property<int> minimum_width{0};
     property<int> minimum_height{0};
 
+public: /*signals*/
+    // The user or close() asks to close the window.
+    signal<close_event&> closing;
+
 public:
-    window(unsigned w = 600, unsigned h = 800, bool borderless = false);
-    window(unsigned w, unsigned h, window_flags flags);
+    explicit window(unsigned w = 600, unsigned h = 800,
+                    window_flags flags = window_flags::window);
     ~window() override;
 
     window& operator=(const window&) = delete;
 
     std::string renderer_name() const;
     bool hardware_accelerated() const;
-    float device_pixel_ratio() const { return ctx_.device_pixel_ratio; }
+    float device_pixel_ratio() const;
     gfx::texture snapshot();
     gfx::texture snapshot(float device_pixel_ratio,
                           render_options options = {});
     void show();
     void hide();
+    // Emits closing and hides the window unless it was rejected. Returns
+    // whether the window is closed.
+    bool close();
     void show_minimized();
     void show_maximized();
     void show_normal();
     void show_full_screen();
-    bool borderless() const;
     bool set_system_move_hit_test(std::function<bool(point)> hit_test);
     bool start_system_move();
-    void start_text_input(input_method_hints hints) override;
-    void stop_text_input() override;
-    void set_text_input_area(rect area) override;
-    void set_cursor(const char* cursor_name) override;
-    std::string clipboard_text() const override;
-    void set_clipboard_text(const std::string& text) override;
-    void request_clipboard_text(
-        std::function<void(std::string)> receive) const override;
-    bool has_asynchronous_clipboard() const override;
 
 protected:
-    void handle_sdl_event(const gfx::event& event);
+    void handle_sdl_event(const SDL_Event& event);
     void redraw();
 
 private:
     class sdl_target;
+    circle::platform_services sdl_services();
     void refresh_input_panel();
     void apply_visibility(window_visibility mode);
     void apply_minimum_size();
     void refresh_visibility();
 
     void set_vsync(bool enabled);
-    void handle_drop_event(const gfx::event& event);
+    void handle_drop_event(const SDL_Event& event);
     void render_if_dirty();
     void on_resized(int w, int h);
 
 private:
-    gfx::window_context ctx_;
+    std::unique_ptr<gfx::window_context> ctx_;
     interceptor_handle<window_flags> flags_writer_;
     interceptor_handle<window_visibility> visibility_writer_;
     interceptor_handle<int> minimum_width_writer_;
@@ -126,6 +136,9 @@ private:
     point last_drop_position_;
     std::function<bool(point)> system_move_hit_test_;
     bool resized_{};
+    // Not shown yet or closed; hide() alone does not close a window.
+    bool closed_{true};
+    bool in_close_{};
     circle::application* application_{};
 
     friend class ::circle::application;

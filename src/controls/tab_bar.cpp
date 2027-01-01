@@ -37,9 +37,8 @@ protected:
     {
         const auto palette = resolved_theme();
         detail::fill_rounded_rect(ctx, 0, 0, *width, *height, *height * 0.5f,
-                                  effectively_enabled()
-                                      ? palette.accent
-                                      : palette.foreground_disabled);
+                                  *enabled ? palette.accent
+                                           : palette.foreground_disabled);
     }
 };
 
@@ -67,7 +66,7 @@ tab_bar::tab_bar()
     spacing.value_changed().connect([this] { relayout(); });
     width.value_changed().connect([this] { relayout(); });
     key_pressed.connect_own([this](key_event& ev) {
-        if (!effectively_enabled())
+        if (!*enabled)
         {
             return;
         }

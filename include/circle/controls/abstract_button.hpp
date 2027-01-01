@@ -3,6 +3,7 @@
 #include <circle/export.hpp>
 
 #include <circle/controls/control.hpp>
+#include <circle/controls/detail/theme_follower.hpp>
 #include <circle/detail/connected_signal.hpp>
 #include <circle/icon.hpp>
 #include <circle/reactive/signal.hpp>
@@ -92,7 +93,6 @@ protected:
     void on_event(event& ev) override;
     void cancel_pointer_state() override;
     void on_theme_changed() override;
-    void on_effective_enabled_changed() override;
 
     // The Basic style's IconLabel content: the icon, fitted within
     // icon.width x icon.height, and the label text arranged by display and
@@ -109,7 +109,13 @@ protected:
     // it depends on changes.
     virtual circle::color default_icon_color() const;
     void update_icon_color();
+    virtual unit label_baseline() const;
+    // Baseline of draw_icon_label() in an area of this vertical extent.
+    unit icon_label_baseline(unit y, unit height) const;
     virtual bool next_check_state() const;
+    // Whether a button pressed with the pointer stays pressed, and clicks, when
+    // the pointer leaves it.
+    virtual bool keeps_pressed_outside() const { return false; }
     // Applies one interactive check-state step; returns whether toggled is
     // emitted.
     virtual bool advance_check_state();
@@ -121,6 +127,10 @@ protected:
 private:
     friend class button_group;
     friend class button_group_attached;
+    void update_baseline();
+    // Returns false when a handler destroyed the button.
+    bool step_check_state();
+    void finish_click(bool clicks);
     void start_hold_timer();
     void stop_hold_timer();
     bool keeps_checked_on_click() const;
@@ -140,6 +150,7 @@ private:
     std::unique_ptr<detail::icon_image> icon_image_;
     tracking_ptr<button_group> group_;
     std::string label_text_;
+    detail::theme_follower<unit> style_baseline_{baseline_offset};
     std::size_t mnemonic_start_{};
     std::size_t mnemonic_end_{};
     std::uint32_t mnemonic_key_{};

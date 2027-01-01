@@ -20,6 +20,9 @@ constexpr const char* horizontal_conflict =
     "time.";
 constexpr const char* vertical_conflict =
     "Cannot specify top, bottom, and verticalCenter anchors at the same time.";
+constexpr const char* baseline_conflict =
+    "Baseline anchor cannot be used in conjunction with top, bottom, or "
+    "verticalCenter anchors.";
 
 constexpr int max_update_depth = 3;
 
@@ -140,6 +143,11 @@ anchors::anchors(item_ptr parent) : item_{std::move(parent)}
         }
     });
 
+    horizontal_center_offset.value_changed().connect(
+        [this] { recalculate_horizontal(); });
+    vertical_center_offset.value_changed().connect(
+        [this] { recalculate_vertical(); });
+    baseline_offset.value_changed().connect([this] { recalculate_vertical(); });
     top_margin.value_changed().connect([this] {
         explicit_top_margin_ |= !propagating_margins_;
         recalculate_vertical();
@@ -267,67 +275,104 @@ void anchors::set(vertical_mode destination_anchor, item_ptr source_item,
     case bottom:
         set_bottom(std::move(source_item), source_anchor);
         break;
+    case baseline:
+        set_baseline(std::move(source_item), source_anchor);
+        break;
     }
 }
 
 void anchors::set_top(item_ptr source_item, vertical_mode source_anchor)
 {
-    const bool conflicting =
+    bool conflicting =
         !isset(top_) && isset(bottom_) && isset(vertical_center_);
     if (conflicting)
     {
         report_anchor_error(vertical_conflict);
     }
+    else if (isset(baseline_))
+    {
+        report_anchor_error(baseline_conflict);
+        conflicting = true;
+    }
     if (!accepts_target(source_item, conflicting))
     {
         return;
     }
-    top_.item = std::move(source_item);
-    top_.mode = source_anchor;
-    top_.conn = top_.item->anchors.vertical_changed().connect(
-        [this] { recalculate_vertical(); });
-
-    recalculate_vertical();
+    set_vertical_entry(top_, std::move(source_item), source_anchor);
 }
 
 void anchors::set_vertical_center(item_ptr source_item,
                                   vertical_mode source_anchor)
 {
-    const bool conflicting =
+    bool conflicting =
         !isset(vertical_center_) && isset(top_) && isset(bottom_);
     if (conflicting)
     {
         report_anchor_error(vertical_conflict);
     }
+    else if (isset(baseline_))
+    {
+        report_anchor_error(baseline_conflict);
+        conflicting = true;
+    }
     if (!accepts_target(source_item, conflicting))
     {
         return;
     }
-    vertical_center_.item = std::move(source_item);
-    vertical_center_.mode = source_anchor;
-    vertical_center_.conn =
-        vertical_center_.item->anchors.vertical_changed().connect(
-            [this] { recalculate_vertical(); });
-
-    recalculate_vertical();
+    set_vertical_entry(vertical_center_, std::move(source_item), source_anchor);
 }
 
 void anchors::set_bottom(item_ptr source_item, vertical_mode source_anchor)
 {
-    const bool conflicting =
+    bool conflicting =
         !isset(bottom_) && isset(top_) && isset(vertical_center_);
     if (conflicting)
     {
         report_anchor_error(vertical_conflict);
     }
+    else if (isset(baseline_))
+    {
+        report_anchor_error(baseline_conflict);
+        conflicting = true;
+    }
     if (!accepts_target(source_item, conflicting))
     {
         return;
     }
-    bottom_.item = std::move(source_item);
-    bottom_.mode = source_anchor;
-    bottom_.conn = bottom_.item->anchors.vertical_changed().connect(
+    set_vertical_entry(bottom_, std::move(source_item), source_anchor);
+}
+
+void anchors::set_baseline(item_ptr source_item, vertical_mode source_anchor)
+{
+    const bool conflicting =
+        isset(top_) || isset(vertical_center_) || isset(bottom_);
+    if (conflicting)
+    {
+        report_anchor_error(baseline_conflict);
+    }
+    if (!accepts_target(source_item, conflicting))
+    {
+        return;
+    }
+    own_baseline_conn_ = item_->baseline_offset.value_changed().connect(
         [this] { recalculate_vertical(); });
+    set_vertical_entry(baseline_, std::move(source_item), source_anchor);
+}
+
+void anchors::set_vertical_entry(vertical_entry& entry, item_ptr source_item,
+                                 vertical_mode source_anchor)
+{
+    entry.item = std::move(source_item);
+    entry.mode = source_anchor;
+    entry.conn = entry.item->anchors.vertical_changed().connect(
+        [this] { recalculate_vertical(); });
+    entry.baseline_conn.disconnect();
+    if (source_anchor == baseline)
+    {
+        entry.baseline_conn =
+            entry.item->baseline_offset.value_changed().connect(
+                [this] { recalculate_vertical(); });
+    }
 
     recalculate_vertical();
 }
@@ -366,6 +411,8 @@ void anchors::clear_vertical()
     top_.reset();
     vertical_center_.reset();
     bottom_.reset();
+    baseline_.reset();
+    own_baseline_conn_.disconnect();
 }
 
 void anchors::recalculate_horizontal()
@@ -512,6 +559,8 @@ std::optional<unit> anchors::calc_y(const vertical_entry& entry) const
         return y + center_offset(*entry.item, entry.item->height);
     case anchors::bottom:
         return y + entry.item->height;
+    case anchors::baseline:
+        return y + entry.item->baseline_offset;
     }
 
     return {};
@@ -524,7 +573,8 @@ bool anchors::overrides_x() const
 
 bool anchors::overrides_y() const
 {
-    return isset(top_) || isset(vertical_center_) || isset(bottom_);
+    return isset(top_) || isset(vertical_center_) || isset(bottom_) ||
+           isset(baseline_);
 }
 
 bool anchors::overrides_width() const
@@ -565,7 +615,7 @@ std::optional<unit> anchors::calc_x() const
     if (isset(horizontal_center_))
     {
         const auto center_x = calc_x(horizontal_center_);
-        return center_x ? std::optional{*center_x -
+        return center_x ? std::optional{*center_x + horizontal_center_offset -
                                         center_offset(*item_, item_->width)}
                         : std::nullopt;
     }
@@ -589,9 +639,16 @@ std::optional<unit> anchors::calc_y() const
     if (isset(vertical_center_))
     {
         const auto center_y = calc_y(vertical_center_);
-        return center_y ? std::optional{*center_y -
+        return center_y ? std::optional{*center_y + vertical_center_offset -
                                         center_offset(*item_, item_->height)}
                         : std::nullopt;
+    }
+    if (isset(baseline_))
+    {
+        const auto baseline_y = calc_y(baseline_);
+        return baseline_y ? std::optional{*baseline_y + baseline_offset -
+                                          item_->baseline_offset}
+                          : std::nullopt;
     }
     return *item_->y;
 }
@@ -618,7 +675,8 @@ std::optional<unit> anchors::calc_width() const
         {
             return std::nullopt;
         }
-        return 2 * (*center_x - *left_x - left_margin);
+        return 2 *
+               (*center_x + horizontal_center_offset - *left_x - left_margin);
     }
     if (isset(right_) && isset(horizontal_center_))
     {
@@ -628,7 +686,8 @@ std::optional<unit> anchors::calc_width() const
         {
             return std::nullopt;
         }
-        return 2 * (*right_x - right_margin - *center_x);
+        return 2 *
+               (*right_x - right_margin - *center_x - horizontal_center_offset);
     }
     return *item_->width;
 }
@@ -653,7 +712,7 @@ std::optional<unit> anchors::calc_height() const
         {
             return std::nullopt;
         }
-        return 2 * (*center_y - *top_y - top_margin);
+        return 2 * (*center_y + vertical_center_offset - *top_y - top_margin);
     }
     if (isset(bottom_) && isset(vertical_center_))
     {
@@ -663,7 +722,8 @@ std::optional<unit> anchors::calc_height() const
         {
             return std::nullopt;
         }
-        return 2 * (*bottom_y - bottom_margin - *center_y);
+        return 2 *
+               (*bottom_y - bottom_margin - *center_y - vertical_center_offset);
     }
     return *item_->height;
 }

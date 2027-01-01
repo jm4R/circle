@@ -1,6 +1,8 @@
 #include <circle/window.hpp>
 
 #include <circle/application.hpp>
+#include <circle/diagnostics.hpp>
+#include <circle/file_dialog.hpp>
 #include <circle/sdl_input_adapter.hpp>
 
 #include "private/drag_session.hpp"
@@ -10,6 +12,7 @@
 #include "private/window_services.hpp"
 
 #include <SDL3/SDL_clipboard.h>
+#include <SDL3/SDL_dialog.h>
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_properties.h>
@@ -17,6 +20,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 #include <unordered_map>
 #include <utility>
@@ -78,7 +82,7 @@ window_flags effective_window_flags(SDL_Window* native)
 bool window::start_system_move()
 {
     runtime_service().require_owner_thread();
-    if (!detail::start_system_move(ctx_.window))
+    if (!detail::start_system_move(ctx_->window))
     {
         return false;
     }
@@ -94,7 +98,7 @@ public:
 protected:
     bool begin_frame(gfx::context& ctx) override
     {
-        auto& native = owner_.ctx_;
+        auto& native = *owner_.ctx_;
         if (std::exchange(owner_.resized_, false))
         {
             gfx::window_resize(native, owner_.width, owner_.height);
@@ -107,22 +111,16 @@ protected:
         return true;
     }
 
-    void end_frame(gfx::context&) override { gfx::flush(owner_.ctx_); }
+    void end_frame(gfx::context&) override { gfx::flush(*owner_.ctx_); }
 
 private:
     window& owner_;
 };
 
-window::window(unsigned w, unsigned h, bool borderless)
-    : window{w, h,
-             borderless ? window_flags::frameless_window_hint
-                        : window_flags::window}
-{
-}
-
 window::window(unsigned w, unsigned h, window_flags initial_flags)
     : scene{unit(w), unit(h)},
       screen{},
+      ctx_{std::make_unique<gfx::window_context>()},
       target_{std::make_unique<sdl_target>(*this)}
 {
     application_ = application::current();
@@ -134,7 +132,7 @@ window::window(unsigned w, unsigned h, window_flags initial_flags)
     window_ = this;
     const auto update_title = [this] {
         runtime_service().require_owner_thread();
-        SDL_SetWindowTitle(ctx_.window, title->c_str());
+        SDL_SetWindowTitle(ctx_->window, title->c_str());
     };
     title.value_changed() += update_title;
     flags_writer_ =
@@ -142,17 +140,17 @@ window::window(unsigned w, unsigned h, window_flags initial_flags)
             runtime_service().require_owner_thread();
             request.defer();
             const auto desired = native_window_flags(request.value());
-            const auto current = SDL_GetWindowFlags(ctx_.window);
+            const auto current = SDL_GetWindowFlags(ctx_->window);
             for (const auto& mapping : window_flag_mappings)
             {
                 if ((current ^ desired) & mapping.native_flag)
                 {
                     const bool enabled = (desired & mapping.native_flag) != 0;
-                    mapping.set(ctx_.window,
+                    mapping.set(ctx_->window,
                                 enabled != mapping.setter_inverted);
                 }
             }
-            flags_writer_.publish(effective_window_flags(ctx_.window));
+            flags_writer_.publish(effective_window_flags(ctx_->window));
         });
     visibility_writer_ = visibility.intercept(
         [this](change_request<window_visibility>& request) {
@@ -171,10 +169,11 @@ window::window(unsigned w, unsigned h, window_flags initial_flags)
             minimum_height_writer_.publish(std::max(0, request.value()));
             apply_minimum_size();
         });
-    gfx::window_init(ctx_, w, h, native_window_flags(initial_flags));
-    flags_writer_.publish(effective_window_flags(ctx_.window));
+    gfx::window_init(*ctx_, w, h, native_window_flags(initial_flags));
+    set_platform_services(sdl_services());
+    flags_writer_.publish(effective_window_flags(ctx_->window));
     update_title();
-    screen.refresh(ctx_.window);
+    screen.refresh(ctx_->window);
     width.value_changed() += [this]() { resized_ = true; };
     frame_rendered += [this] { refresh_input_panel(); };
     height.value_changed() += [this]() { resized_ = true; };
@@ -192,32 +191,41 @@ window::~window()
                                              application_->windows_.end(),
                                              this),
                                  application_->windows_.end());
+    if (*visibility != window_visibility::hidden)
+    {
+        application_->window_closed();
+    }
 #ifdef __EMSCRIPTEN__
     detail::stop_web_text_input();
 #endif
+    set_platform_services({});
     set_accessibility_adapter(nullptr);
-    gfx::window_destroy(ctx_);
+    gfx::window_destroy(*ctx_);
 }
 
 std::string window::renderer_name() const
 {
-    return gfx::renderer_name(ctx_);
+    return gfx::renderer_name(*ctx_);
+}
+float window::device_pixel_ratio() const
+{
+    return ctx_->device_pixel_ratio;
 }
 bool window::hardware_accelerated() const
 {
-    return gfx::hardware_accelerated(ctx_);
+    return gfx::hardware_accelerated(*ctx_);
 }
 
 gfx::texture window::snapshot()
 {
     if (std::exchange(resized_, false))
     {
-        gfx::window_resize(ctx_, width, height);
-        SDL_SyncWindow(ctx_.window);
+        gfx::window_resize(*ctx_, width, height);
+        SDL_SyncWindow(ctx_->window);
     }
     int pixel_width{};
     int pixel_height{};
-    if (!gfx::window_size_in_pixels(ctx_, pixel_width, pixel_height) ||
+    if (!gfx::window_size_in_pixels(*ctx_, pixel_width, pixel_height) ||
         width <= 0.0f || height <= 0.0f)
     {
         return {};
@@ -225,7 +233,7 @@ gfx::texture window::snapshot()
 
     const auto ratio =
         static_cast<float>(pixel_width) / static_cast<float>(*width);
-    if (!ctx_.device)
+    if (!gfx::device_of(*ctx_))
     {
         return scene::snapshot(ratio);
     }
@@ -270,18 +278,49 @@ void window::show_full_screen()
     visibility = window_visibility::full_screen;
 }
 
+bool window::close()
+{
+    runtime_service().require_owner_thread();
+    if (closed_ || in_close_)
+    {
+        return true;
+    }
+    in_close_ = true;
+    auto* owner = application_;
+    close_event request;
+    closing(request);
+    if (!owner->has_window(this))
+    {
+        return true;
+    }
+    in_close_ = false;
+    if (!request.accepted)
+    {
+        return false;
+    }
+    const bool was_visible = *visibility != window_visibility::hidden;
+    closed_ = true;
+    if (was_visible)
+    {
+        hide();
+        owner->window_closed();
+    }
+    return true;
+}
+
 void window::apply_visibility(window_visibility mode)
 {
     runtime_service().require_owner_thread();
-    auto* native = ctx_.window;
+    auto* native = ctx_->window;
+    closed_ = closed_ && mode == window_visibility::hidden;
     if (mode == window_visibility::hidden)
     {
-        gfx::window_show(ctx_, false);
+        gfx::window_show(*ctx_, false);
         refresh_visibility();
         return;
     }
 
-    gfx::window_show(ctx_, true);
+    gfx::window_show(*ctx_, true);
     const auto state = SDL_GetWindowFlags(native);
     if (mode == window_visibility::full_screen)
     {
@@ -318,7 +357,7 @@ void window::apply_visibility(window_visibility mode)
 void window::apply_minimum_size()
 {
     runtime_service().require_owner_thread();
-    SDL_SetWindowMinimumSize(ctx_.window, *minimum_width, *minimum_height);
+    SDL_SetWindowMinimumSize(ctx_->window, *minimum_width, *minimum_height);
     if (*width < *minimum_width)
     {
         width = unit(*minimum_width);
@@ -331,7 +370,7 @@ void window::apply_minimum_size()
 
 void window::refresh_visibility()
 {
-    const auto state = SDL_GetWindowFlags(ctx_.window);
+    const auto state = SDL_GetWindowFlags(ctx_->window);
     auto mode = window_visibility::windowed;
     if (state & SDL_WINDOW_HIDDEN)
     {
@@ -352,12 +391,6 @@ void window::refresh_visibility()
     visibility_writer_.publish(mode);
 }
 
-bool window::borderless() const
-{
-    runtime_service().require_owner_thread();
-    return (SDL_GetWindowFlags(ctx_.window) & SDL_WINDOW_BORDERLESS) != 0;
-}
-
 bool window::set_system_move_hit_test(std::function<bool(point)> hit_test)
 {
     runtime_service().require_owner_thread();
@@ -368,13 +401,13 @@ bool window::set_system_move_hit_test(std::function<bool(point)> hit_test)
                                             *position);
     };
     auto previous = std::exchange(system_move_hit_test_, std::move(hit_test));
-    if (SDL_SetWindowHitTest(ctx_.window,
+    if (SDL_SetWindowHitTest(ctx_->window,
                              system_move_hit_test_ ? callback : nullptr, this))
     {
         return true;
     }
     system_move_hit_test_ = std::move(previous);
-    SDL_SetWindowHitTest(ctx_.window,
+    SDL_SetWindowHitTest(ctx_->window,
                          system_move_hit_test_ ? callback : nullptr, this);
     return false;
 }
@@ -431,9 +464,7 @@ bool sdl_autocorrect(input_method_hints hints)
            !has_hint(hints, input_method_hints::sensitive_data);
 }
 
-} // namespace
-
-void window::start_text_input(input_method_hints hints)
+void start_sdl_text_input(SDL_Window* window, input_method_hints hints)
 {
     const SDL_PropertiesID properties = SDL_CreateProperties();
     SDL_SetNumberProperty(properties, SDL_PROP_TEXTINPUT_TYPE_NUMBER,
@@ -444,88 +475,163 @@ void window::start_text_input(input_method_hints hints)
                            sdl_autocorrect(hints));
     SDL_SetBooleanProperty(properties, SDL_PROP_TEXTINPUT_MULTILINE_BOOLEAN,
                            has_hint(hints, input_method_hints::multi_line));
-    SDL_StartTextInputWithProperties(ctx_.window, properties);
+    SDL_StartTextInputWithProperties(window, properties);
     SDL_DestroyProperties(properties);
-    refresh_input_panel();
-#ifdef __EMSCRIPTEN__
-    detail::start_web_text_input(*this, hints);
-#endif
 }
 
-void window::stop_text_input()
-{
-    SDL_StopTextInput(ctx_.window);
-    refresh_input_panel();
-#ifdef __EMSCRIPTEN__
-    detail::stop_web_text_input();
-#endif
-}
-
-void window::refresh_input_panel()
-{
-    // SDL reports whether a screen keyboard is shown, but not where.
-    const bool shown = SDL_ScreenKeyboardShown(ctx_.window);
-    if (shown != *input_panel_visible)
-    {
-        set_input_panel_state(shown);
-    }
-}
-
-void window::set_text_input_area(rect area)
+void set_sdl_text_input_area(SDL_Window* window, rect area)
 {
     SDL_Rect native{static_cast<int>(std::floor(area.x)),
                     static_cast<int>(std::floor(area.y)),
                     std::max(1, static_cast<int>(std::ceil(area.width))),
                     std::max(1, static_cast<int>(std::ceil(area.height)))};
-    SDL_SetTextInputArea(ctx_.window, &native, 0);
-#ifdef __EMSCRIPTEN__
-    detail::set_web_text_input_area(area);
-#endif
+    SDL_SetTextInputArea(window, &native, 0);
 }
 
-void window::set_cursor(const char* cursor_name)
+// SDL has no shape for some Qt cursors, which get the closest one.
+SDL_SystemCursor system_cursor(cursor_shape shape)
 {
-    static std::unordered_map<std::string, SDL_SystemCursor> cursor_map = {
-        {"default", SDL_SYSTEM_CURSOR_DEFAULT},
-        {"pointer", SDL_SYSTEM_CURSOR_POINTER},
-        {"crosshair", SDL_SYSTEM_CURSOR_CROSSHAIR},
-        {"wait", SDL_SYSTEM_CURSOR_WAIT},
-        {"text", SDL_SYSTEM_CURSOR_TEXT},
-        {"size_horizontal", SDL_SYSTEM_CURSOR_EW_RESIZE},
-        {"size_vertical", SDL_SYSTEM_CURSOR_NS_RESIZE},
-        {"size_all", SDL_SYSTEM_CURSOR_MOVE},
-        {"hand", SDL_SYSTEM_CURSOR_POINTER},
-    };
-
-    static std::unordered_map<SDL_SystemCursor, SDL_Cursor*> cursor_cache;
-
-    auto it = cursor_map.find(cursor_name);
-    if (it == cursor_map.end())
+    switch (shape)
     {
+    case cursor_shape::cross_cursor:
+        return SDL_SYSTEM_CURSOR_CROSSHAIR;
+    case cursor_shape::wait_cursor:
+        return SDL_SYSTEM_CURSOR_WAIT;
+    case cursor_shape::busy_cursor:
+        return SDL_SYSTEM_CURSOR_PROGRESS;
+    case cursor_shape::i_beam_cursor:
+        return SDL_SYSTEM_CURSOR_TEXT;
+    case cursor_shape::size_ver_cursor:
+    case cursor_shape::split_v_cursor:
+        return SDL_SYSTEM_CURSOR_NS_RESIZE;
+    case cursor_shape::size_hor_cursor:
+    case cursor_shape::split_h_cursor:
+        return SDL_SYSTEM_CURSOR_EW_RESIZE;
+    case cursor_shape::size_b_diag_cursor:
+        return SDL_SYSTEM_CURSOR_NESW_RESIZE;
+    case cursor_shape::size_f_diag_cursor:
+        return SDL_SYSTEM_CURSOR_NWSE_RESIZE;
+    case cursor_shape::size_all_cursor:
+        return SDL_SYSTEM_CURSOR_MOVE;
+    case cursor_shape::forbidden_cursor:
+        return SDL_SYSTEM_CURSOR_NOT_ALLOWED;
+    case cursor_shape::pointing_hand_cursor:
+    case cursor_shape::open_hand_cursor:
+    case cursor_shape::closed_hand_cursor:
+        return SDL_SYSTEM_CURSOR_POINTER;
+    case cursor_shape::arrow_cursor:
+    case cursor_shape::up_arrow_cursor:
+    case cursor_shape::whats_this_cursor:
+    case cursor_shape::blank_cursor:
+        break;
+    }
+    return SDL_SYSTEM_CURSOR_DEFAULT;
+}
+
+void set_sdl_cursor(cursor_shape shape)
+{
+    if (shape == cursor_shape::blank_cursor)
+    {
+        SDL_HideCursor();
         return;
     }
-
-    SDL_SystemCursor sys_cursor = it->second;
-    SDL_Cursor* cursor = nullptr;
-
-    auto cache_it = cursor_cache.find(sys_cursor);
-    if (cache_it != cursor_cache.end())
+    static std::unordered_map<SDL_SystemCursor, SDL_Cursor*> cache;
+    const auto system = system_cursor(shape);
+    auto& cursor = cache[system];
+    if (!cursor)
     {
-        cursor = cache_it->second;
+        cursor = SDL_CreateSystemCursor(system);
     }
-    else
-    {
-        cursor = SDL_CreateSystemCursor(sys_cursor);
-        cursor_cache[sys_cursor] = cursor;
-    }
-
     if (cursor)
     {
         SDL_SetCursor(cursor);
     }
+    SDL_ShowCursor();
 }
 
-std::string window::clipboard_text() const
+// The SDL port of Emscripten has no dialogs.
+#ifndef __EMSCRIPTEN__
+// SDL reads the strings and filters until it calls back.
+struct pending_file_dialog
+{
+    explicit pending_file_dialog(file_dialog_request value)
+        : request{std::move(value)}
+    {
+        patterns.reserve(request.filters.size());
+        for (const auto& filter : request.filters)
+        {
+            std::string pattern;
+            for (const auto& extension : filter.extensions)
+            {
+                pattern += (pattern.empty() ? "" : ";") + extension;
+            }
+            patterns.push_back(pattern.empty() ? "*" : pattern);
+            filters.push_back({filter.name.c_str(), patterns.back().c_str()});
+        }
+    }
+
+    file_dialog_request request;
+    std::vector<std::string> patterns;
+    std::vector<SDL_DialogFileFilter> filters;
+};
+
+void SDLCALL finish_file_dialog(void* data, const char* const* files, int)
+{
+    const std::unique_ptr<pending_file_dialog> pending{
+        static_cast<pending_file_dialog*>(data)};
+    if (!files)
+    {
+        report_diagnostic({diagnostic_category::other,
+                           std::string{"Could not show the file dialog: "} +
+                               SDL_GetError()});
+    }
+    std::vector<std::string> paths;
+    for (; files && *files; ++files)
+    {
+        paths.emplace_back(*files);
+    }
+    pending->request.finish(std::move(paths));
+}
+
+void show_sdl_file_dialog(SDL_Window* window, file_dialog_request request)
+{
+    using kind = file_dialog_request::kind_t;
+    const auto type = request.kind == kind::open_folder
+                          ? SDL_FILEDIALOG_OPENFOLDER
+                      : request.kind == kind::save_file
+                          ? SDL_FILEDIALOG_SAVEFILE
+                          : SDL_FILEDIALOG_OPENFILE;
+    auto pending = std::make_unique<pending_file_dialog>(std::move(request));
+    const auto& shown = pending->request;
+    const auto properties = SDL_CreateProperties();
+    const auto set_text = [&](const char* name, const std::string& value) {
+        if (!value.empty())
+        {
+            SDL_SetStringProperty(properties, name, value.c_str());
+        }
+    };
+    set_text(SDL_PROP_FILE_DIALOG_TITLE_STRING, shown.title);
+    set_text(SDL_PROP_FILE_DIALOG_ACCEPT_STRING, shown.accept_label);
+    set_text(SDL_PROP_FILE_DIALOG_CANCEL_STRING, shown.reject_label);
+    set_text(SDL_PROP_FILE_DIALOG_LOCATION_STRING, shown.location);
+    SDL_SetPointerProperty(properties, SDL_PROP_FILE_DIALOG_WINDOW_POINTER,
+                           window);
+    SDL_SetBooleanProperty(properties, SDL_PROP_FILE_DIALOG_MANY_BOOLEAN,
+                           shown.kind == kind::open_files);
+    if (!pending->filters.empty())
+    {
+        SDL_SetPointerProperty(properties, SDL_PROP_FILE_DIALOG_FILTERS_POINTER,
+                               pending->filters.data());
+        SDL_SetNumberProperty(properties, SDL_PROP_FILE_DIALOG_NFILTERS_NUMBER,
+                              static_cast<Sint64>(pending->filters.size()));
+    }
+    SDL_ShowFileDialogWithProperties(type, finish_file_dialog,
+                                     pending.release(), properties);
+    SDL_DestroyProperties(properties);
+}
+#endif
+
+std::string sdl_clipboard_text()
 {
     char* value = SDL_GetClipboardText();
     if (!value)
@@ -537,41 +643,68 @@ std::string window::clipboard_text() const
     return result;
 }
 
-void window::set_clipboard_text(const std::string& text)
+} // namespace
+
+void window::refresh_input_panel()
 {
-    SDL_SetClipboardText(text.c_str());
-#ifdef __EMSCRIPTEN__
-    detail::write_web_clipboard(text);
-#endif
+    // SDL reports whether a screen keyboard is shown, but not where.
+    const bool shown = SDL_ScreenKeyboardShown(ctx_->window);
+    if (shown != *input_panel_visible)
+    {
+        set_input_panel_state(shown);
+    }
 }
 
-void window::request_clipboard_text(
-    std::function<void(std::string)> receive) const
+platform_services window::sdl_services()
 {
+    circle::platform_services result;
+    result.set_cursor = set_sdl_cursor;
+    result.start_text_input = [this](input_method_hints hints) {
+        start_sdl_text_input(ctx_->window, hints);
+        refresh_input_panel();
 #ifdef __EMSCRIPTEN__
-    detail::read_web_clipboard(
-        [receive = std::move(receive)](std::optional<std::string> text) {
-            if (text)
-            {
-                receive(std::move(*text));
-                return;
-            }
-            char* own = SDL_GetClipboardText();
-            receive(own ? own : "");
-            SDL_free(own);
-        });
-#else
-    receive(clipboard_text());
+        detail::start_web_text_input(*this, hints);
 #endif
-}
-
-bool window::has_asynchronous_clipboard() const
-{
+    };
+    result.stop_text_input = [this] {
+        SDL_StopTextInput(ctx_->window);
+        refresh_input_panel();
 #ifdef __EMSCRIPTEN__
-    return detail::web_clipboard_readable();
-#else
-    return false;
+        detail::stop_web_text_input();
 #endif
+    };
+    result.set_text_input_area = [this](rect area) {
+        set_sdl_text_input_area(ctx_->window, area);
+#ifdef __EMSCRIPTEN__
+        detail::set_web_text_input_area(area);
+#endif
+    };
+    result.read_clipboard = sdl_clipboard_text;
+    result.write_clipboard = [](std::string_view value) {
+        const std::string text{value};
+        SDL_SetClipboardText(text.c_str());
+#ifdef __EMSCRIPTEN__
+        detail::write_web_clipboard(text);
+#endif
+    };
+#ifdef __EMSCRIPTEN__
+    if (detail::web_clipboard_readable())
+    {
+        result.request_clipboard =
+            [](std::function<void(std::string)> receive) {
+                detail::read_web_clipboard(
+                    [receive = std::move(receive)](
+                        std::optional<std::string> text) {
+                        receive(text ? std::move(*text) : sdl_clipboard_text());
+                    });
+            };
+    }
+#else
+    result.show_file_dialog = [this](file_dialog_request request) {
+        show_sdl_file_dialog(ctx_->window, std::move(request));
+    };
+#endif
+    return result;
 }
 
 void window::handle_sdl_event(const gfx::event& ev)
@@ -579,13 +712,19 @@ void window::handle_sdl_event(const gfx::event& ev)
     switch (ev.type)
     {
     case SDL_EVENT_WINDOW_RESIZED:
-        if (ctx_.id == ev.window.windowID)
+        if (ctx_->id == ev.window.windowID)
         {
             on_resized(ev.window.data1, ev.window.data2);
         }
         break;
+    case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+        if (ctx_->id == ev.window.windowID)
+        {
+            close();
+        }
+        break;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
-        if (ctx_.id == ev.window.windowID)
+        if (ctx_->id == ev.window.windowID)
         {
             cancel_pointer_sequence();
         }
@@ -597,23 +736,23 @@ void window::handle_sdl_event(const gfx::event& ev)
     case SDL_EVENT_WINDOW_RESTORED:
     case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
     case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
-        if (ctx_.id == ev.window.windowID)
+        if (ctx_->id == ev.window.windowID)
         {
             request_update();
             refresh_visibility();
         }
         break;
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
-        if (ctx_.id == ev.window.windowID)
+        if (ctx_->id == ev.window.windowID)
         {
             request_update();
         }
         break;
     case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
     case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
-        if (ctx_.id == ev.window.windowID)
+        if (ctx_->id == ev.window.windowID)
         {
-            screen.refresh(ctx_.window);
+            screen.refresh(ctx_->window);
             request_update();
         }
         break;
@@ -624,11 +763,11 @@ void window::handle_sdl_event(const gfx::event& ev)
     case SDL_EVENT_DISPLAY_DESKTOP_MODE_CHANGED:
     case SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED:
     case SDL_EVENT_DISPLAY_CONTENT_SCALE_CHANGED:
-        screen.refresh(ctx_.window);
+        screen.refresh(ctx_->window);
         request_update();
         break;
     case SDL_EVENT_WINDOW_EXPOSED:
-        if (ctx_.id == ev.window.windowID)
+        if (ctx_->id == ev.window.windowID)
         {
             redraw();
         }
@@ -638,7 +777,7 @@ void window::handle_sdl_event(const gfx::event& ev)
     case SDL_EVENT_DROP_FILE:
     case SDL_EVENT_DROP_TEXT:
     case SDL_EVENT_DROP_COMPLETE:
-        if (ctx_.id == ev.drop.windowID)
+        if (ctx_->id == ev.drop.windowID)
         {
             handle_drop_event(ev);
         }
@@ -659,7 +798,7 @@ void window::handle_sdl_event(const gfx::event& ev)
     case SDL_EVENT_PEN_UP:
     case SDL_EVENT_PEN_MOTION:
     case SDL_EVENT_PEN_AXIS:
-        if (ctx_.id == sdl_input_window_id(ev))
+        if (ctx_->id == sdl_input_window_id(ev))
         {
             send_sdl_input_event(*this, ev);
         }
@@ -676,7 +815,7 @@ void window::redraw()
 
 void window::set_vsync(bool enabled)
 {
-    gfx::set_vsync(ctx_, enabled);
+    gfx::set_vsync(*ctx_, enabled);
 }
 
 void window::render_if_dirty()

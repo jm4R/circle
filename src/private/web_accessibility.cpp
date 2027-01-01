@@ -2,8 +2,10 @@
 
 #include <circle/scene.hpp>
 
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <utility>
 
 #ifdef __EMSCRIPTEN__
 #    include <emscripten/em_js.h>
@@ -52,6 +54,20 @@ const char* aria_role(accessible_role role)
         return "list";
     case accessible_role::list_item:
         return "listitem";
+    case accessible_role::table:
+        return "grid";
+    case accessible_role::tree:
+        return "treegrid";
+    case accessible_role::tree_item:
+        return "treeitem";
+    case accessible_role::row:
+        return "row";
+    case accessible_role::cell:
+        return "gridcell";
+    case accessible_role::column_header:
+        return "columnheader";
+    case accessible_role::row_header:
+        return "rowheader";
     case accessible_role::grouping:
         return "group";
     case accessible_role::separator:
@@ -69,6 +85,24 @@ const char* aria_role(accessible_role role)
         break;
     }
     return "";
+}
+
+const char* aria_role(const accessible_description& node)
+{
+    // Items of a listbox hide what is inside of them, so only lists whose rows
+    // are no more than a choice get that role.
+    if (has_state(node.states, accessible_state::selectable))
+    {
+        if (node.role == accessible_role::list)
+        {
+            return "listbox";
+        }
+        if (node.role == accessible_role::list_item)
+        {
+            return "option";
+        }
+    }
+    return aria_role(node.role);
 }
 
 namespace {
@@ -119,17 +153,49 @@ void append_number(std::string& output, float value)
     output += buffer;
 }
 
+void append_count(std::string& output, const char* name, int value)
+{
+    if (value >= 0)
+    {
+        output += ",\"";
+        output += name;
+        output += "\":";
+        output += std::to_string(value);
+    }
+}
+
+void append_range(std::string& output, const accessible_range& range)
+{
+    const std::pair<const char*, double> values[]{
+        {"minimum", range.minimum},
+        {"maximum", range.maximum},
+        {"current", range.current}};
+    for (const auto& [name, value] : values)
+    {
+        if (std::isfinite(value))
+        {
+            char buffer[48];
+            std::snprintf(buffer, sizeof buffer, ",\"%s\":%.10g", name, value);
+            output += buffer;
+        }
+    }
+}
+
 } // namespace
 
 int web_accessibility::serialize(const accessible_node& node,
                                  std::string& output)
 {
     const int id = static_cast<int>(nodes_.size());
-    nodes_.push_back(node.source);
+    nodes_.push_back({node.source, node.part});
+    if (has_state(node.states, accessible_state::focused))
+    {
+        focused_node_ = id;
+    }
     output += "{\"id\":";
     output += std::to_string(id);
     output += ",\"role\":";
-    append_json_string(output, aria_role(node.role));
+    append_json_string(output, aria_role(node));
     output += ",\"name\":";
     append_json_string(output, node.name);
     output += ",\"description\":";
@@ -148,6 +214,15 @@ int web_accessibility::serialize(const accessible_node& node,
     append_number(output, node.bounds.width);
     output += ",\"height\":";
     append_number(output, node.bounds.height);
+    append_count(output, "rowCount", node.row_count);
+    append_count(output, "columnCount", node.column_count);
+    append_count(output, "row", node.row);
+    append_count(output, "column", node.column);
+    append_count(output, "depth", node.depth);
+    if (node.range)
+    {
+        append_range(output, *node.range);
+    }
     output += ",\"children\":[";
     bool first = true;
     for (const auto& child : node.children)
@@ -220,7 +295,8 @@ EM_JS(void, circle_a11y_update, (int handle, const char* json), {
         focusable : 1, focused : 2, checkable : 4, checked : 8, mixed : 16,
         pressed : 32, disabled : 64, editable : 128, readOnly : 256,
         multiLine : 512, password : 1024, selected : 2048, expanded : 4096,
-        modal : 8192
+        modal : 8192, selectable : 16384, expandable : 32768,
+        current : 65536
     };
     var actions = {press : 1, toggle : 2, increase : 4, decrease : 8,
                    focus : 16};
@@ -228,7 +304,7 @@ EM_JS(void, circle_a11y_update, (int handle, const char* json), {
     {
         _circle_web_accessibility_perform(tree.adapter, id, action);
     };
-    var build = function(node, parentLeft, parentTop)
+    var build = function(node, parentLeft, parentTop, rowCount)
     {
         var element = document.createElement("div");
         element.id = container.id + "-" + node.id;
@@ -255,13 +331,39 @@ EM_JS(void, circle_a11y_update, (int handle, const char* json), {
         {
             element.setAttribute("aria-description", node.description);
         }
-        var numeric = node.role == "slider" || node.role == "spinbutton" ||
-                      node.role == "progressbar" || node.role == "scrollbar";
+        var number = function(attribute, value)
+        {
+            if (value !== undefined)
+            {
+                element.setAttribute(attribute, value);
+            }
+        };
+        number("aria-valuemin", node.minimum);
+        number("aria-valuemax", node.maximum);
+        number("aria-valuenow", node.current);
+        var listed = node.role == "option" || node.role == "listitem";
+        if (listed)
+        {
+            number("aria-posinset", node.row + 1 || undefined);
+            number("aria-setsize", rowCount);
+        }
+        else if (node.role != "list" && node.role != "listbox")
+        {
+            number("aria-rowcount", node.rowCount);
+            number("aria-rowindex", node.row + 1 || undefined);
+        }
+        number("aria-colcount", node.columnCount);
+        // ARIA counts from 1.
+        number("aria-colindex", node.column + 1 || undefined);
+        number("aria-level", node.depth + 1 || undefined);
         if (node.value)
         {
-            if (numeric && !isNaN(parseFloat(node.value)))
+            if (node.current !== undefined)
             {
-                element.setAttribute("aria-valuenow", node.value);
+                if (node.value != String(node.current))
+                {
+                    element.setAttribute("aria-valuetext", node.value);
+                }
             }
             else if (node.role == "textbox" || node.role == "combobox")
             {
@@ -287,13 +389,21 @@ EM_JS(void, circle_a11y_update, (int handle, const char* json), {
         {
             element.setAttribute("aria-disabled", "true");
         }
-        if (node.states & states.selected)
+        if (node.states & (states.selectable | states.selected))
         {
-            element.setAttribute("aria-selected", "true");
+            element.setAttribute("aria-selected",
+                                 node.states & states.selected ? "true"
+                                                               : "false");
         }
-        if (node.states & states.expanded)
+        if (node.states & (states.expandable | states.expanded))
         {
-            element.setAttribute("aria-expanded", "true");
+            element.setAttribute("aria-expanded",
+                                 node.states & states.expanded ? "true"
+                                                               : "false");
+        }
+        if (node.states & states.current)
+        {
+            element.setAttribute("aria-current", "true");
         }
         if (node.states & states.readOnly)
         {
@@ -310,27 +420,58 @@ EM_JS(void, circle_a11y_update, (int handle, const char* json), {
         if (node.states & states.focusable)
         {
             element.tabIndex = -1;
+            element.circleFocused = (node.states & states.focused) != 0;
         }
         if (node.actions & (actions.press | actions.toggle))
         {
             element.addEventListener("click", function(event) {
                 event.preventDefault();
+                event.stopPropagation();
                 perform(node.id, node.actions & actions.press ? actions.press
                                                               : actions.toggle);
             });
         }
+        if (node.actions & (actions.increase | actions.decrease))
+        {
+            element.addEventListener("keydown", function(event) {
+                var up = event.key == "ArrowUp" || event.key == "ArrowRight";
+                if (up || event.key == "ArrowDown" || event.key == "ArrowLeft")
+                {
+                    // The canvas must not step a second time.
+                    event.preventDefault();
+                    event.stopPropagation();
+                    perform(node.id, up ? actions.increase : actions.decrease);
+                }
+            });
+        }
         if (node.actions & actions.focus)
         {
-            element.addEventListener("focus",
-                                     function() { perform(node.id, actions.focus); });
+            element.addEventListener("focus", function() {
+                if (!tree.restoring)
+                {
+                    perform(node.id, actions.focus);
+                }
+            });
         }
         for (var i = 0; i < node.children.length; ++i)
         {
-            element.appendChild(build(node.children[i], node.x, node.y));
+            element.appendChild(build(node.children[i], node.x, node.y,
+                                      node.rowCount));
         }
         return element;
     };
+    // The elements are new, so the one with the focus of the browser has to get
+    // it again, unless the focus went to another item.
+    var active = document.activeElement;
+    var held = container.contains(active) ? active.id : "";
     container.replaceChildren(build(data, 0, 0));
+    var successor = held && document.getElementById(held);
+    if (successor && successor.circleFocused)
+    {
+        tree.restoring = true;
+        successor.focus();
+        tree.restoring = false;
+    }
 });
 
 EM_JS(void, circle_a11y_focus, (int handle, int node), {
@@ -388,6 +529,7 @@ web_accessibility::~web_accessibility()
 void web_accessibility::tree_changed(scene& owner)
 {
     nodes_.clear();
+    focused_node_ = -1;
     std::string json;
     serialize(owner.accessibility_tree(), json);
     if (json == published_)
@@ -397,16 +539,17 @@ void web_accessibility::tree_changed(scene& owner)
     published_ = std::move(json);
 #ifdef __EMSCRIPTEN__
     circle_a11y_update(handle_, published_.c_str());
+    circle_a11y_focus(handle_, focused_node_);
 #endif
-    focus_changed(owner, owner.active_focus_item().get());
 }
 
 void web_accessibility::focus_changed(scene&, item* focused)
 {
-    int node = -1;
+    auto& node = focused_node_;
+    node = -1;
     for (std::size_t i = 0; focused && i < nodes_.size(); ++i)
     {
-        if (nodes_[i].get() == focused)
+        if (nodes_[i].target.get() == focused && nodes_[i].part < 0)
         {
             node = static_cast<int>(i);
             break;
@@ -414,19 +557,19 @@ void web_accessibility::focus_changed(scene&, item* focused)
     }
 #ifdef __EMSCRIPTEN__
     circle_a11y_focus(handle_, node);
-#else
-    static_cast<void>(node);
 #endif
 }
 
 void web_accessibility::perform(int node, int action)
 {
-    if (node < 0 || node >= static_cast<int>(nodes_.size()) || !nodes_[node])
+    if (node < 0 || node >= static_cast<int>(nodes_.size()) || !nodes_[node].target)
     {
         return;
     }
-    owner_.perform_accessibility_action(*nodes_[node],
-                                        static_cast<accessible_action>(action));
+    // The action can publish a new tree.
+    const auto target = nodes_[node];
+    owner_.perform_accessibility_action(
+        *target.target, static_cast<accessible_action>(action), target.part);
 }
 
 } // namespace circle::detail

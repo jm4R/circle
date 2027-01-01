@@ -67,7 +67,8 @@ protected:
     // negative size takes part.
     static bool takes_part(const item& child)
     {
-        return *child.visible && *child.width != 0 && *child.height != 0;
+        return detail::explicitly_visible(child) && *child.width != 0 &&
+               *child.height != 0;
     }
     bool mirrored() const { return *layout_direction == right_to_left; }
     // Content dimensions exclude skipped children and cross-axis offsets.

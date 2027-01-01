@@ -13,10 +13,12 @@ label::label()
 
 void label::on_theme_changed()
 {
-    const auto palette = scene() ? *scene()->theme : light_theme();
+    const auto palette = resolved_theme();
     themed_color_.apply(enabled ? palette.foreground
                                 : palette.foreground_disabled);
     themed_pixel_size_.apply(palette.control_font_size);
+    themed_font_family_.apply(palette.control_font_family);
+    themed_font_weight_.apply(palette.control_font_weight);
 }
 
 } // namespace circle

@@ -26,7 +26,6 @@ SkColor render_pixel(shape& value, int x, int y)
 
     gfx::context ctx;
     ctx.canvas = surface->getCanvas();
-    ctx.surface = surface.get();
     value.render(ctx);
 
     SkColor pixel{};
@@ -56,7 +55,8 @@ TEST_CASE("shape_path has Qt-like stroke and fill defaults")
     shape_path path;
 
     REQUIRE(path.fill_color == white);
-    REQUIRE(path.fill_gradient.orientation() == gradient::none);
+    REQUIRE(path.fill_gradient.stops().empty());
+    REQUIRE(path.fill_gradient.orientation() == orientation::vertical);
     REQUIRE(path.stroke_color == white);
     REQUIRE(path.stroke_width == 1);
     REQUIRE(path.fill_rule == shape_path::odd_even_fill);
@@ -126,7 +126,8 @@ TEST_CASE("shape fill gradient follows path bounds and overrides fill color")
 {
     shape_path path{10, 10};
     path.fill_color = green;
-    path.fill_gradient = gradient{gradient::horizontal, {{0, red}, {1, blue}}};
+    path.fill_gradient =
+        gradient{orientation::horizontal, {{0, red}, {1, blue}}};
     path.stroke_color = argb(0);
     path.add(path_line{110, 10})
         .add(path_line{110, 110})
@@ -146,7 +147,7 @@ TEST_CASE("shape fill gradient follows path bounds and overrides fill color")
     REQUIRE(SkColorGetG(right) < 40);
     REQUIRE(SkColorGetB(right) > 200);
 
-    path.fill_gradient = gradient{gradient::vertical, {{0, red}, {1, blue}}};
+    path.fill_gradient = gradient{orientation::vertical, {{0, red}, {1, blue}}};
     value->paths = std::vector{path};
 
     const auto top = render_pixel(*value, 60, 20);
