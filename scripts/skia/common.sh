@@ -141,6 +141,9 @@ generate_gn_args() {
         args+='is_official_build=false is_debug=true '
     fi
 
+    # Chromium's allocator, by default in builds with Clang. Its use in public
+    # headers would bring its own headers to everything that uses Skia.
+    args+='skia_use_partition_alloc=false '
     platform_gn_args "${args}"
 }
 
