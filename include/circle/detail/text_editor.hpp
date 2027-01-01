@@ -176,6 +176,7 @@ protected:
     void refresh();
     void restart_text_input();
     void take_focus_from_press();
+    virtual bool takes_focus_on_press() const { return *active_focus_on_press; }
     void paste_text(const std::string& value);
     void read_clipboard(void (text_editor::*insert)(const std::string&));
     void paste_user_text(const std::string& value);

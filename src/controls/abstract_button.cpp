@@ -334,6 +334,9 @@ void abstract_button::on_event(event& ev)
 {
     const bool was_pointer_down = pointer_down_;
     control::on_event(ev);
+    const auto pointer_inside = [&] {
+        return contains_point(ev.pointer.position.x, ev.pointer.position.y);
+    };
     if (ev.type == event_type::pointer &&
         ev.pointer.type == pointer_event_type::press && pressed)
     {
@@ -361,7 +364,7 @@ void abstract_button::on_event(event& ev)
         if (pointer_down_)
         {
             const bool was_inside = *pressed;
-            pressed_ = *hovered || keeps_pressed_outside();
+            pressed_ = pointer_inside() || keeps_pressed_outside();
             if (*pressed && !was_inside && auto_repeat)
             {
                 start_hold_timer();
@@ -378,7 +381,7 @@ void abstract_button::on_event(event& ev)
     {
         pointer_down_ = false;
         stop_hold_timer();
-        if ((hovered || keeps_pressed_outside()) && *enabled)
+        if (*enabled && (pointer_inside() || keeps_pressed_outside()))
         {
             finish_click(!held_ && !double_click_);
         }

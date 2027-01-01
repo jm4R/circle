@@ -50,6 +50,8 @@ you are new to Circle.
 - Buttons emit `toggled` before `released`, as in Qt.
 - `group_box` keeps clicks from the items below it and is a focus scope, like the new
   `pane` and `frame`. Its title stays inside `left_padding` and `right_padding`.
+- `scroll_area` and `tool_bar` are panes too, with `padding`. They are focus scopes now:
+  where an editor inside set `focus = true`, call `force_active_focus()`.
 - A `list_model` of your own has to emit `rows_moved` when it moves rows.
 - `vector_model` rows can no longer be changed through `operator[]`, which did not tell
   the views. Use `set(index, value)` or `update(index, change)`.

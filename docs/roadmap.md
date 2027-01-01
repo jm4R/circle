@@ -74,12 +74,10 @@ Before completing dependent public APIs, resolve:
 
 These change public contracts, so they come before the release:
 
-1. Control hierarchy as in Qt: `tool_bar` and `scroll_area` are panes; text controls
-   gain `visual_focus` and `focus_policy`, and `control` gains `hover_enabled`.
-2. One type for horizontal/vertical orientation and one for text alignment, and the
+1. One type for horizontal/vertical orientation and one for text alignment, and the
    corrected name `set_emergency_family`.
-3. A public `gfx::context` without SDL and device members.
-4. ARIA roles for tables and trees with rows, columns and levels; value ranges and
+2. A public `gfx::context` without SDL and device members.
+3. ARIA roles for tables and trees with rows, columns and levels; value ranges and
    increase/decrease for sliders and spin boxes; explicit "not selected" and
    "collapsed" states.
 

@@ -845,7 +845,8 @@ void combo_box::on_event(event& ev)
     control::on_event(ev);
     if (ev.type == event_type::pointer &&
         ev.pointer.type == pointer_event_type::release &&
-        ev.pointer.button == mouse_button::left && was_pressed && hovered)
+        ev.pointer.button == mouse_button::left && was_pressed &&
+        contains_point(ev.pointer.position.x, ev.pointer.position.y))
     {
         toggle_popup();
     }

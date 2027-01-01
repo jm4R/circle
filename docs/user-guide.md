@@ -278,7 +278,7 @@ to the object without copying the handle or allowing callers to replace it.
 | --- | --- |
 | `item::parent()`, `pointer_handler::parent()` | `const item_ptr&` |
 | `scene::content_item()`, `scene::overlay()` | `const ptr<scene_content_item>&` |
-| `pane::content_item()`, `tool_bar::content_item()` | `const item_ptr&` |
+| `pane::content_item()` | `const item_ptr&` |
 
 Keep a reference only while the object exposing it is alive. Copy an
 `item_ptr` to keep tracking the original object independently. A dialog's
@@ -933,7 +933,9 @@ With `align_by_text_direction`, the placeholder aligns by its own direction, so
 a Hebrew or Arabic placeholder starts at the right even though the empty text
 aligns left.
 PasswordField adds a reveal button. Editors offer a built-in right-click/touch-hold
-context menu. Add a TextArea to a `scroll_area` for viewport
+context menu. Panes, which include `scroll_area` and `tool_bar`, are focus scopes, so
+`focus = true` on an editor inside of one waits until the pane has focus; use
+`force_active_focus()` to start typing there. Add a TextArea to a `scroll_area` for viewport
 width, cursor following, viewport-fixed background and page navigation; merely
 placing it under Flickable does not establish that attachment.
 
@@ -1390,7 +1392,8 @@ open popup that has focus, otherwise in the scene content.
 Controls derive `active_focus_on_tab` and click focus from `focus_policy`
 (`no_focus`, `tab_focus`, `click_focus`, `strong_focus`). Buttons, sliders,
 combo boxes and spin boxes default to `strong_focus`; menu items and passive
-controls to `no_focus`. TextField and TextArea are tab stops; TextArea keeps
+controls to `no_focus`. TextField and TextArea default to `tab_focus` and take focus
+from a press because of `active_focus_on_press`. TextArea keeps
 plain Tab for inserting a tab character, so leave it with Shift+Tab. As in Qt
 Quick, Tab with Ctrl or Alt never moves focus, leaving it to shortcuts.
 The Menu key or Shift+F10 opens an editor's context menu at the caret. Escape
@@ -1523,7 +1526,7 @@ tabs->add_item(custom);                   // observed; keep `custom` alive
 tabs->current_index = 1;
 ```
 
-ToolBar is a Pane-like bar for window headers and footers. Its `content_item()`
+ToolBar is a `pane` without padding for window headers and footers. Its `content_item()`
 fills the bar; a single child, usually a `row_layout`, provides the implicit size. `position` is `header` by default.
 
 ```cpp

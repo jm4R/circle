@@ -22,8 +22,8 @@ void text_area::attach_to(scroll_area& view)
         (width, area_width), (content_width, text_width), (left_padding, left),
         (right_padding, right), (cursor_rectangle, caret),
         std::max(area_width, text_width + caret.width + left + right));
-    view.implicit_width = BIND_EQ(implicit_width);
-    view.implicit_height = BIND_EQ(implicit_height);
+    view.natural_width_ = BIND_EQ(implicit_width);
+    view.natural_height_ = BIND_EQ(implicit_height);
 
     auto repaint = [this] { redraw(); };
     scroll_view_connections_.emplace_back(

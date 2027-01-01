@@ -7,7 +7,9 @@
 
 namespace circle {
 
-pane::pane() : content_item_{add_internal<item>()}
+pane::pane() : pane{content_type<item>{}} {}
+
+void pane::initialize()
 {
     set_focus_scope(true);
     cursor_shape = circle::cursor_shape::arrow_cursor;
@@ -58,21 +60,29 @@ void pane::update_implicit_size()
     implicit_width = std::max(minimum_content_width(), content_width) +
                      left_padding->value_or(*padding) +
                      right_padding->value_or(*padding);
-    implicit_height = content_height +
-                      top_padding->value_or(default_top_padding()) +
-                      bottom_padding->value_or(*padding);
+    implicit_height =
+        std::max(background_height(),
+                 content_height + top_padding->value_or(default_top_padding()) +
+                     bottom_padding->value_or(*padding));
+}
+
+rect pane::content_area() const
+{
+    const unit left = left_padding->value_or(*padding);
+    const unit top = top_padding->value_or(default_top_padding());
+    return {
+        left, top,
+        std::max(unit{0}, *width - left - right_padding->value_or(*padding)),
+        std::max(unit{0}, *height - top - bottom_padding->value_or(*padding))};
 }
 
 void pane::relayout()
 {
-    const unit left = left_padding->value_or(*padding);
-    const unit top = top_padding->value_or(default_top_padding());
-    content_item_->x = left;
-    content_item_->y = top;
-    content_item_->width =
-        std::max(unit{0}, *width - left - right_padding->value_or(*padding));
-    content_item_->height =
-        std::max(unit{0}, *height - top - bottom_padding->value_or(*padding));
+    const auto area = content_area();
+    content_item_->x = area.x;
+    content_item_->y = area.y;
+    content_item_->width = area.width;
+    content_item_->height = area.height;
 }
 
 void pane::on_theme_changed()

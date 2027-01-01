@@ -18,6 +18,10 @@ text_control<Editor>::text_control(unit implicit_background_width,
       vertical_padding_{vertical_padding}
 {
     this->active_focus_on_tab = true;
+    focus_policy.value_changed() += [this](circle::focus_policy policy) {
+        this->active_focus_on_tab =
+            has_focus_policy(policy, circle::focus_policy::tab_focus);
+    };
     this->key_pressed.connect_own([this](key_event& ev) {
         const auto others =
             key_modifiers::control | key_modifiers::alt | key_modifiers::meta;
@@ -67,6 +71,13 @@ void text_control<Editor>::describe_accessibility(
 {
     Editor::describe_accessibility(description);
     description.description = *placeholder_text;
+}
+
+template <typename Editor>
+bool text_control<Editor>::takes_focus_on_press() const
+{
+    return Editor::takes_focus_on_press() ||
+           has_focus_policy(focus_policy, circle::focus_policy::click_focus);
 }
 
 template <typename Editor>
@@ -235,7 +246,7 @@ template <typename Editor>
 void text_control<Editor>::open_context_menu(point scene_position,
                                              bool select_word)
 {
-    if (this->active_focus_on_press)
+    if (takes_focus_on_press())
     {
         this->force_active_focus(circle::focus_reason::mouse);
     }
@@ -360,8 +371,8 @@ void text_control<Editor>::draw(gfx::context ctx)
         ctx.canvas->clipRect(
             SkRect::MakeXYWH(left, area.y, available, area.height));
         draw_elided_text(ctx, *placeholder_text, *placeholder_text_color,
-                         this->font, left, first.y, available,
-                         first.height, position);
+                         this->font, left, first.y, available, first.height,
+                         position);
         ctx.canvas->restore();
     }
     // Like QML TextField and TextArea, the text and cursor are clipped to

@@ -95,7 +95,7 @@ private:
     void run_on_document(void (text_area::*action)())
     {
         ((*document).*action)();
-        document->focus = true;
+        document->force_active_focus();
     }
 
     void find_next()
@@ -146,7 +146,7 @@ public:
                     obj.font.pixel_size = 18;
                     obj.accepted += SLOT
                     {
-                        root->document->focus = true;
+                        root->document->force_active_focus();
                     };
                 }
                 CHILD(label, modified_marker)
@@ -308,7 +308,7 @@ public:
         update_status();
         document.text.value_changed() +=
             [root]() mutable { root->modified_marker->text = "Modified"; };
-        document.focus = true;
+        document.force_active_focus();
     }
 };
 

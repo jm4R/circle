@@ -236,7 +236,7 @@ void text_editor::take_focus_from_press()
     {
         restart_text_input();
     }
-    else if (active_focus_on_press)
+    else if (takes_focus_on_press())
     {
         force_active_focus(circle::focus_reason::mouse);
     }

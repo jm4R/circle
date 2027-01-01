@@ -26,6 +26,10 @@ public: /*properties*/
     property<std::string> placeholder_text;
     property<circle::color> placeholder_text_color;
     property<bool> hover_enabled{true};
+    // Tab focus sets active_focus_on_tab. Click focus takes focus on a press
+    // also when active_focus_on_press is false.
+    property<circle::focus_policy> focus_policy{
+        circle::focus_policy::tab_focus};
     readonly_property<bool, text_control> hovered{false};
     const property_view<circle::focus_reason> focus_reason{this->focus_reason_};
 
@@ -35,6 +39,7 @@ public:
         accessible_description& description) const override;
 
 protected:
+    bool takes_focus_on_press() const override;
     // The background's implicit size is its width and the theme's control
     // height. Vertical padding follows the theme's item spacing only when
     // requested; otherwise it stays zero.

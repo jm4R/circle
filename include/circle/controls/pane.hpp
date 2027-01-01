@@ -35,19 +35,35 @@ public:
         accessible_description& description) const override;
 
 protected:
+    // For a pane with a content item of another type.
+    template <typename T>
+    struct content_type
+    {
+    };
+    template <typename T>
+    explicit pane(content_type<T>) : content_item_{add_internal<T>()}
+    {
+        initialize();
+    }
+
     void draw(gfx::context ctx) override;
     // A pane keeps the pointer from the items below it.
     void on_event(event& ev) override;
     void update_implicit_size() override;
     void on_theme_changed() override;
 
-    void relayout();
+    // Places the content item inside the padding.
+    virtual void relayout();
     // Used while top_padding is not set.
     virtual unit default_top_padding() const { return *padding; }
     // Width needed besides the content, such as that of a title.
     virtual unit minimum_content_width() const { return 0; }
+    // Height of the background, which the implicit height never goes below.
+    virtual unit background_height() const { return 0; }
+    rect content_area() const;
 
 private:
+    void initialize();
     void observe_content();
 
     detail::theme_follower<unit> themed_padding_{padding};

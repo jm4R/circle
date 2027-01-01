@@ -21,6 +21,10 @@ control::control()
         active_focus_on_tab =
             has_focus_policy(policy, circle::focus_policy::tab_focus);
     };
+    hover_enabled.value_changed() += [this] {
+        set_hovered(*hovered);
+        redraw();
+    };
     update_implicit_size();
 }
 
@@ -38,6 +42,11 @@ void control::on_theme_changed()
 {
     update_implicit_size();
     redraw();
+}
+
+bool control::is_hover_target() const
+{
+    return *hover_enabled && is_mouse_target();
 }
 
 void control::on_hover(bool inside)

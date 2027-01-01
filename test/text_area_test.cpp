@@ -131,7 +131,7 @@ TEST_CASE("text area in a scroll area behaves like a QML ScrollView child")
     REQUIRE(area->width == viewport->width);
     REQUIRE(area->height == viewport->height);
 
-    area->focus = true;
+    area->force_active_focus();
     for (int line = 0; line < 12; ++line)
     {
         REQUIRE(press_key(view, key_code::return_key));
