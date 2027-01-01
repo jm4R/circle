@@ -117,20 +117,25 @@ TEST_CASE("spin box editable state and bounds update its children")
     REQUIRE_FALSE(value->increase_button()->enabled);
 }
 
-TEST_CASE("spin box lays out full-height step buttons around its editor")
+TEST_CASE("spin box stacks its step buttons at the right edge")
 {
     trackable<spin_box> value;
     value->width = 180;
     value->height = 36;
 
-    REQUIRE(value->decrease_button()->x == Approx(0.0f));
-    REQUIRE(value->decrease_button()->width == Approx(36.0f));
-    REQUIRE(value->decrease_button()->height == Approx(36.0f));
-    REQUIRE(value->editor()->x == Approx(40.0f));
-    REQUIRE(value->editor()->width == Approx(100.0f));
-    REQUIRE(value->increase_button()->x == Approx(144.0f));
-    REQUIRE(value->increase_button()->width == Approx(36.0f));
-    REQUIRE(value->increase_button()->height == Approx(36.0f));
+    const auto up = value->increase_button();
+    const auto down = value->decrease_button();
+    REQUIRE(up->x == Approx(157.0f));
+    REQUIRE(up->y == Approx(1.0f));
+    REQUIRE(up->width == Approx(22.0f));
+    REQUIRE(up->height == Approx(17.0f));
+    REQUIRE(down->x == up->x);
+    REQUIRE(down->y == Approx(18.0f));
+    REQUIRE(down->width == up->width);
+    REQUIRE(down->height == up->height);
+    REQUIRE(value->editor()->x == 0.0f);
+    REQUIRE(value->editor()->width == Approx(157.0f));
+    REQUIRE(value->editor()->height == Approx(36.0f));
 }
 
 TEST_CASE("spin box widens its implicit width for long values like Qt")
@@ -143,11 +148,12 @@ TEST_CASE("spin box widens its implicit width for long values like Qt")
     auto value = view.content_item()->add<spin_box>();
     value->to = 2000000000;
     const auto short_width = *value->implicit_width;
-    REQUIRE(short_width == Approx(180));
+    REQUIRE(short_width == Approx(120));
 
     value->value = 1234567890;
-    const auto indicators = 2 * *value->implicit_height +
-                            2 * std::max(2.f, palette.item_spacing / 2);
+    const auto indicators = *value->editor()->left_padding +
+                            *value->editor()->right_padding + 22 +
+                            palette.border_width;
     REQUIRE(*value->implicit_width ==
             Approx(*value->editor()->content_width + indicators));
     REQUIRE(*value->implicit_width > short_width);
@@ -175,26 +181,58 @@ TEMPLATE_TEST_CASE("spin box grows with an editor font taller than the "
     palette.control_font_size = 14;
     view.theme = palette;
     REQUIRE(*value->implicit_height == Approx(palette.control_height));
-    REQUIRE(*value->implicit_width == Approx(180));
+    REQUIRE(*value->implicit_width == Approx(120));
 }
 
-TEMPLATE_TEST_CASE("spin box centers its value without editor padding like Qt",
-                   "", spin_box, double_spin_box)
+TEMPLATE_TEST_CASE("spin box starts its value where a text field does", "",
+                   spin_box, double_spin_box)
 {
     runtime host_runtime;
     scene view{300, 100};
     auto value = view.content_item()->add<TestType>();
-    value->width = 110;
-    value->value = 10;
     const auto editor = value->editor();
+    for (const auto& palette : {light_theme(), dark_theme()})
+    {
+        view.theme = palette;
+        REQUIRE(editor->horizontal_alignment == align_left);
+        REQUIRE(editor->left_padding == palette.horizontal_padding);
+        REQUIRE(editor->right_padding == palette.item_spacing / 2);
+    }
+    // A narrow box still shows its value.
+    value->width = 80;
+    value->value = 10;
+    REQUIRE(*editor->content_width <=
+            *editor->width - *editor->left_padding - *editor->right_padding);
+}
 
-    REQUIRE(editor->horizontal_alignment == align_hcenter);
-    REQUIRE(editor->left_padding == 0);
-    REQUIRE(editor->right_padding == 0);
-
-    view.theme = dark_theme();
-    REQUIRE(editor->left_padding == 0);
-    REQUIRE(editor->right_padding == 0);
+TEST_CASE("Each half of the spin box column steps its own way")
+{
+    runtime host_runtime;
+    scene view{300, 100};
+    auto value = view.content_item()->add<spin_box>();
+    value->value = 10;
+    const auto click = [&](const button& target, float y) {
+        const auto [left, top] = target.map_to_scene(*target.width / 2, y);
+        for (const auto type :
+             {pointer_event_type::press, pointer_event_type::release})
+        {
+            pointer_event event;
+            event.type = type;
+            event.position = {left, top};
+            event.button = mouse_button::left;
+            event.buttons = type == pointer_event_type::press
+                                ? mouse_buttons::left
+                                : mouse_buttons::none;
+            view.send_pointer_event(event);
+        }
+    };
+    const auto up = value->increase_button();
+    const auto down = value->decrease_button();
+    click(*up, *up->height - 1);
+    REQUIRE(*value->value == 11);
+    click(*down, 1);
+    click(*down, *down->height - 1);
+    REQUIRE(*value->value == 9);
 }
 
 TEST_CASE("spin box step symbols do not depend on font glyphs")
@@ -341,7 +379,7 @@ TEST_CASE("holding a spin box indicator repeats like Qt")
     value->to = 100;
     int modified = 0;
     value->value_modified += [&] { ++modified; };
-    const point plus{170, *value->height / 2};
+    const point plus{170, *value->height / 4};
     const auto pointer = [&](pointer_event_type type) {
         event ev{};
         ev.type = event_type::pointer;

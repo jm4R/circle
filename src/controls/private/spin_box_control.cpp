@@ -3,96 +3,118 @@
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 
+#include "private/control_paint.hpp"
+#include "private/text_layout.hpp"
+
 #include <include/core/SkCanvas.h>
 #include <include/core/SkColor.h>
 #include <include/core/SkPaint.h>
+#include <include/core/SkPathBuilder.h>
+#include <include/core/SkRRect.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace circle::detail {
 
 namespace {
 
+constexpr unit button_column_width = 22;
+constexpr unit focus_width = 2;
+
+// One half of the column at the right edge, inside the frame of the box.
 class spin_button final : public button
 {
 public:
-    enum symbol_t
+    enum direction_t
     {
-        plus,
-        minus
+        up,
+        down
     };
 
-    explicit spin_button(symbol_t symbol) : symbol_{symbol} {}
+    explicit spin_button(direction_t direction) : direction_{direction} {}
 
 protected:
     void draw(gfx::context ctx) override
     {
-        button::draw(ctx);
         if (!ctx.canvas)
         {
             return;
         }
-
         const auto palette = resolved_theme();
-        const auto ink =
-            *enabled ? palette.foreground : palette.foreground_disabled;
-        const float center_x = static_cast<float>(*width) * 0.5f;
-        const float center_y = static_cast<float>(*height) * 0.5f;
-        const float extent =
-            std::max(3.0f, std::min(static_cast<float>(*width),
-                                    static_cast<float>(*height)) *
-                               0.14f);
-
-        SkPaint paint;
-        paint.setAntiAlias(true);
-        paint.setColor(SkColorSetARGB(gfx::apply_opacity(ink.a, ctx.opacity),
-                                      ink.r, ink.g, ink.b));
-        paint.setStrokeCap(SkPaint::kRound_Cap);
-        paint.setStrokeWidth(
-            std::max(1.5f, static_cast<float>(palette.border_width) * 1.5f));
-        ctx.canvas->drawLine(center_x - extent, center_y, center_x + extent,
-                             center_y, paint);
-        if (symbol_ == plus)
+        const auto paint_with = [&](color value) {
+            SkPaint paint;
+            paint.setAntiAlias(true);
+            paint.setColor(sk_color(value, ctx.opacity));
+            return paint;
+        };
+        if (*enabled && (*pressed || *hovered))
         {
-            ctx.canvas->drawLine(center_x, center_y - extent, center_x,
-                                 center_y + extent, paint);
+            // Only the outer corner follows the frame.
+            const float radius =
+                std::max(0.0f, palette.corner_radius - palette.border_width);
+            SkVector corners[4]{};
+            corners[direction_ == up ? SkRRect::kUpperRight_Corner
+                                     : SkRRect::kLowerRight_Corner] = {radius,
+                                                                       radius};
+            SkRRect shape;
+            // The frame is thicker while the box has the focus.
+            const float covered = parent() && *parent()->active_focus
+                                      ? focus_width - palette.border_width
+                                      : 0.0f;
+            shape.setRectRadii(
+                SkRect::MakeLTRB(0, direction_ == up ? covered : 0.0f,
+                                 *width - covered,
+                                 *height - (direction_ == up ? 0.0f : covered)),
+                corners);
+            ctx.canvas->drawRRect(
+                shape, paint_with(*pressed ? palette.surface_pressed
+                                           : palette.surface_hovered));
         }
+
+        const float x = *width * 0.5f;
+        const float y = *height * 0.5f;
+        const float reach = std::clamp(*height * 0.22f, 2.0f, 4.0f);
+        const float tip = direction_ == up ? -reach / 2 : reach / 2;
+        SkPathBuilder arrow;
+        arrow.moveTo(x - reach, y - tip);
+        arrow.lineTo(x, y + tip);
+        arrow.lineTo(x + reach, y - tip);
+        auto paint = paint_with(*enabled ? palette.foreground
+                                         : palette.foreground_disabled);
+        paint.setStyle(SkPaint::kStroke_Style);
+        paint.setStrokeWidth(1.5f);
+        paint.setStrokeCap(SkPaint::kRound_Cap);
+        paint.setStrokeJoin(SkPaint::kRound_Join);
+        ctx.canvas->drawPath(arrow.detach(), paint);
     }
 
 private:
-    symbol_t symbol_;
+    direction_t direction_;
 };
 
-// Like the TextInput contentItem of a Qt Quick SpinBox: centered text and no
-// horizontal padding of its own, so narrow spin boxes still show their value.
+// The text, drawn inside the frame of the box.
 class spin_editor final : public text_field
 {
 public:
-    spin_editor()
-    {
-        horizontal_alignment = align_hcenter;
-        clear_horizontal_padding();
-    }
+    spin_editor() { narrow_right_padding(); }
 
 protected:
+    void draw(gfx::context ctx) override { text_input::draw(ctx); }
+
     void on_theme_changed() override
     {
         text_field::on_theme_changed();
-        clear_horizontal_padding();
+        narrow_right_padding();
     }
 
 private:
-    void clear_horizontal_padding()
+    // Leaves more room for the text of a narrow box.
+    void narrow_right_padding()
     {
-        left_padding = 0;
-        right_padding = 0;
+        right_padding = resolved_theme().item_spacing / 2;
     }
 };
-
-unit indicator_gap(const theme& palette)
-{
-    return std::max(unit{2}, palette.item_spacing / 2);
-}
 
 } // namespace
 
@@ -102,8 +124,8 @@ spin_box_control::spin_box_control()
     focus_policy = circle::focus_policy::strong_focus;
     cursor_shape = circle::cursor_shape::arrow_cursor;
     editor_ = add_internal<spin_editor>();
-    increase_button_ = add_internal<spin_button>(spin_button::plus);
-    decrease_button_ = add_internal<spin_button>(spin_button::minus);
+    increase_button_ = add_internal<spin_button>(spin_button::up);
+    decrease_button_ = add_internal<spin_button>(spin_button::down);
     editor_->active_focus_on_tab = false;
     increase_button_->focus_policy = circle::focus_policy::no_focus;
     decrease_button_->focus_policy = circle::focus_policy::no_focus;
@@ -231,25 +253,20 @@ void spin_box_control::update_step_controls(bool can_decrease,
 
 void spin_box_control::relayout()
 {
-    const auto palette = resolved_theme();
-    const unit gap = indicator_gap(palette);
-    const unit available_width = std::max(unit{0}, *width - gap * 2);
-    const unit button_width = std::min(*height, available_width / 3);
-    const unit editor_width =
-        std::max(unit{0}, available_width - button_width * 2);
-
-    decrease_button_->x = 0;
-    decrease_button_->y = 0;
-    decrease_button_->width = button_width;
-    decrease_button_->height = *height;
-    editor_->x = button_width + gap;
-    editor_->y = 0;
-    editor_->width = editor_width;
+    const unit border = resolved_theme().border_width;
+    const unit column =
+        std::clamp(std::floor(*width / 3), unit{0}, button_column_width);
+    const unit half = std::max(unit{0}, *height / 2 - border);
+    editor_->width = std::max(unit{0}, *width - column - border);
     editor_->height = *height;
-    increase_button_->x = button_width + gap + editor_width + gap;
-    increase_button_->y = 0;
-    increase_button_->width = button_width;
-    increase_button_->height = *height;
+    for (const auto& part : {increase_button_, decrease_button_})
+    {
+        part->x = *width - column - border;
+        part->width = std::max(unit{0}, column);
+        part->height = half;
+    }
+    increase_button_->y = border;
+    decrease_button_->y = border + half;
 }
 
 void spin_box_control::on_event(event& ev)
@@ -281,8 +298,23 @@ void spin_box_control::update_implicit_size()
     implicit_height = std::max(palette.control_height,
                                editor_ ? *editor_->implicit_height : unit{0});
     const unit text_width = editor_ ? *editor_->content_width : unit{0};
-    implicit_width = std::max(unit{180}, text_width + *implicit_height * 2 +
-                                             indicator_gap(palette) * 2);
+    implicit_width =
+        std::max(unit{120}, text_width + *editor_->left_padding +
+                                *editor_->right_padding + button_column_width +
+                                palette.border_width);
+}
+
+void spin_box_control::draw(gfx::context ctx)
+{
+    const auto palette = resolved_theme();
+    const bool focused = *enabled && *active_focus;
+    fill_rounded_rect(ctx, 0, 0, *width, *height, palette.corner_radius,
+                      palette.surface);
+    fill_rounded_rect(ctx, *increase_button_->x - palette.border_width, 0,
+                      palette.border_width, *height, 0, palette.border);
+    stroke_rounded_rect(ctx, 0, 0, *width, *height, palette.corner_radius,
+                        focused ? focus_width : palette.border_width,
+                        focused ? palette.focus : palette.border);
 }
 
 void spin_box_control::on_theme_changed()

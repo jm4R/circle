@@ -37,6 +37,8 @@ you are new to Circle.
   by `orientation::vertical` or `orientation::horizontal`.
 - A `gradient` is vertical by default and paints as soon as it has stops.
   `gradient::none` is gone; assign `gradient{}` to remove one.
+- `spin_box` and `double_spin_box` have small arrows at the right edge instead of a button
+  on each side. Their text is aligned to the left and they are 120 wide by default, not 180.
 - `table_view` and `tree_view` have the accessible roles `table` and `tree` instead of
   `list`, with rows and cells inside. A delegate that set a cell role itself can drop it.
 - `gfx::context` has only `canvas`, `opacity` and `device_pixel_ratio` left. Its SDL

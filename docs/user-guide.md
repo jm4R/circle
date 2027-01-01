@@ -1566,7 +1566,7 @@ Clamping to the range (also when from/to change), keys, the wheel, the pointer
 and increase()/decrease() change `value` without removing a binding on it; the
 binding applies again when its sources change.
 SpinBox is integer; DoubleSpinBox is a native floating-point extension. Both
-are at least as tall as their editor, so a larger theme font raises them.
+have their arrows above each other at the right edge, as usual on a desktop, and are at least as tall as their editor, so a larger theme font raises them.
 Like Slider, both keep a binding on `value` when they clamp it to the range or
 step it (keys, buttons, wheel, increase()/decrease(), a committed edit).
 `pane` puts padding and the window background behind its content, `frame` draws a

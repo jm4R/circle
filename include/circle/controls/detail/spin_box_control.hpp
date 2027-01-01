@@ -34,6 +34,7 @@ protected:
     spin_box_control();
     bool perform_accessibility_action(accessible_action action) override;
 
+    void draw(gfx::context ctx) override;
     void on_event(event& ev) override;
     void update_implicit_size() override;
     void on_theme_changed() override;
