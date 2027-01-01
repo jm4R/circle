@@ -9,6 +9,7 @@
 
 #include <chrono>
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
 
@@ -213,6 +214,19 @@ TEST_CASE("Embedded posted events are owned bounded and view-local",
     REQUIRE(probe->text_events == 2);
 }
 
+namespace {
+
+key_event key_press(key_code key, key_modifiers modifiers)
+{
+    key_event result;
+    result.type = key_event_type::press;
+    result.key = key;
+    result.modifiers = modifiers;
+    return result;
+}
+
+} // namespace
+
 TEST_CASE("Embedded services bridge cursor clipboard and IME",
           "[embedded-view][input][services]")
 {
@@ -223,20 +237,34 @@ TEST_CASE("Embedded services bridge cursor clipboard and IME",
     std::string clipboard;
     bool text_input_active{};
     int area_updates{};
-    view.set_platform_services({
-        [&](cursor_shape value) { cursor = value; },
-        [&](bool value) { text_input_active = value; },
-        [&](rect) { ++area_updates; },
-        [&] { return clipboard; },
-        [&](std::string_view value) { clipboard = value; },
-    });
+    input_method_hints hints{};
+    input_method_state state;
+    platform_services services;
+    services.set_cursor = [&](cursor_shape value) { cursor = value; };
+    services.start_text_input = [&](input_method_hints value) {
+        text_input_active = true;
+        hints = value;
+    };
+    services.stop_text_input = [&] { text_input_active = false; };
+    services.set_text_input_area = [&](rect) { ++area_updates; };
+    services.set_input_method_state = [&](const input_method_state& value) {
+        state = value;
+    };
+    services.read_clipboard = [&] { return clipboard; };
+    services.write_clipboard = [&](std::string_view value) {
+        clipboard = value;
+    };
+    view.set_platform_services(services);
     auto editor = view.make_content<text_edit>();
     editor->width = 120;
     editor->height = 40;
     editor->text = "copy me";
+    editor->input_method_hints = input_method_hints::email_characters_only;
     editor->focus = true;
     editor->select_all();
     REQUIRE(text_input_active);
+    REQUIRE((hints & input_method_hints::email_characters_only) !=
+            input_method_hints::none);
 
     pointer_event move;
     move.type = pointer_event_type::move;
@@ -252,7 +280,122 @@ TEST_CASE("Embedded services bridge cursor clipboard and IME",
     copy.modifiers = key_modifiers::control;
     REQUIRE(view.handle_event(copy));
     REQUIRE(clipboard == "copy me");
+    REQUIRE(state.surrounding_text == "copy me");
+
+    clipboard = "pasted";
+    auto paste = key_press(key_code::v, key_modifiers::control);
+    REQUIRE(view.handle_event(paste));
+    REQUIRE(editor->text == "pasted");
+
+    view.invoke([&] { editor->focus = false; });
+    REQUIRE_FALSE(text_input_active);
     view.set_platform_services({});
+}
+
+TEST_CASE("Embedded services run drags and file dialogs of the host",
+          "[embedded-view][services]")
+{
+    embedded_view view;
+    view.set_size(120, 40);
+    std::optional<platform_drag_request> drag_request;
+    std::optional<file_dialog_request> dialog_request;
+    platform_services services;
+    services.start_drag = [&](const platform_drag_request& request) {
+        drag_request = request;
+        return std::optional{drop_action::move};
+    };
+    services.show_file_dialog = [&](file_dialog_request request) {
+        dialog_request = std::move(request);
+    };
+    view.set_platform_services(services);
+
+    auto source = view.make_content<rectangle>();
+    drop_action finished = drop_action::ignore;
+    view.invoke([&] {
+        auto& dragging = source->attached<drag>();
+        dragging.drag_type = drag::automatic;
+        dragging.mime_data = mime_data_map{{"text/plain", "hello"}};
+        dragging.drag_finished +=
+            [&](drop_action action) { finished = action; };
+        dragging.active = true;
+        REQUIRE_FALSE(*dragging.active);
+    });
+    REQUIRE(drag_request);
+    REQUIRE(drag_request->mime_data.at("text/plain") == "hello");
+    REQUIRE(finished == drop_action::move);
+
+    auto dialog = view.invoke([&] { return source->add<file_dialog>(); });
+    int accepted = 0;
+    dialog->accepted += [&] { ++accepted; };
+    view.invoke([&] { dialog->open(); });
+    REQUIRE(dialog_request);
+    dialog_request->finish({"/tmp/a.txt"});
+    view.update(std::chrono::nanoseconds{});
+    REQUIRE(accepted == 1);
+    REQUIRE(*dialog->selected_file == "/tmp/a.txt");
+}
+
+TEST_CASE("Embedded editors paste from a clipboard that answers later",
+          "[embedded-view][services]")
+{
+    std::function<void(std::string)> answer;
+    {
+        embedded_view view;
+        view.set_size(120, 40);
+        platform_services services;
+        services.request_clipboard =
+            [&](std::function<void(std::string)> receive) {
+                answer = std::move(receive);
+            };
+        view.set_platform_services(services);
+        auto editor = view.make_content<text_edit>();
+        editor->focus = true;
+
+        const auto press_paste = [&] {
+            auto paste = key_press(key_code::v, key_modifiers::control);
+            answer = {};
+            view.handle_event(paste);
+        };
+        press_paste();
+        REQUIRE(editor->text == "");
+        REQUIRE(answer);
+        embedded_view other;
+        answer("later");
+        REQUIRE(editor->text == "later");
+
+        press_paste();
+        REQUIRE(answer);
+        view.invoke([&] { editor.reset(); });
+        answer("gone");
+        editor = view.make_content<text_edit>();
+        editor->focus = true;
+        press_paste();
+        REQUIRE(answer);
+        view.invoke([&] { editor.reset(); });
+    }
+    answer("nobody");
+}
+
+TEST_CASE("Services can be replaced from inside of one",
+          "[embedded-view][services]")
+{
+    embedded_view view;
+    view.set_size(120, 40);
+    std::string written;
+    platform_services services;
+    services.write_clipboard =
+        [&, marker = std::string(64, 'x')](std::string_view value) {
+            view.set_platform_services({});
+            written = std::string{value} + marker;
+        };
+    view.set_platform_services(services);
+    auto editor = view.make_content<text_edit>();
+    view.invoke([&] {
+        editor->text = "a";
+        editor->select_all();
+        editor->copy();
+    });
+    REQUIRE(written == "a" + std::string(64, 'x'));
 }
 
 TEST_CASE("Embedded view destruction restores only surviving runtimes",

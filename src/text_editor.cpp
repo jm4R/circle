@@ -558,10 +558,7 @@ bool text_editor::handle_key_press(key_event& ev)
         {
             break;
         }
-        if (auto* owner = scene())
-        {
-            paste_user_text(owner->clipboard_text());
-        }
+        read_clipboard(&text_editor::paste_user_text);
         return true;
 
     case key_code::z:
@@ -666,14 +663,30 @@ void text_editor::cut()
 
 void text_editor::paste()
 {
-    if (read_only)
+    read_clipboard(&text_editor::paste_text);
+}
+
+void text_editor::read_clipboard(
+    void (text_editor::*insert)(const std::string&))
+{
+    auto* owner = scene();
+    if (read_only || !owner)
     {
         return;
     }
-    if (auto* owner = scene())
+    // A browser also has a clipboard to request, but asks the user first.
+    if (owner->platform_services().read_clipboard)
     {
-        paste_text(owner->clipboard_text());
+        (this->*insert)(owner->clipboard_text());
+        return;
     }
+    owner->request_clipboard_text(
+        [self = tracking_from(this), insert](std::string value) {
+            if (self && !self->read_only)
+            {
+                ((*self).*insert)(value);
+            }
+        });
 }
 
 void text_editor::paste_user_text(const std::string& value)

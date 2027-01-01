@@ -59,6 +59,7 @@
 #include <circle/parallel_animation.hpp>
 #include <circle/path_angle_arc.hpp>
 #include <circle/path_line.hpp>
+#include <circle/platform_services.hpp>
 #include <circle/pointer_handler.hpp>
 #include <circle/positioner.hpp>
 #include <circle/property_action.hpp>

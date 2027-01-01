@@ -100,16 +100,6 @@ public:
     void show_full_screen();
     bool set_system_move_hit_test(std::function<bool(point)> hit_test);
     bool start_system_move();
-    void start_text_input(input_method_hints hints) override;
-    void stop_text_input() override;
-    void set_text_input_area(rect area) override;
-    void set_cursor(cursor_shape shape) override;
-    std::string clipboard_text() const override;
-    void set_clipboard_text(const std::string& text) override;
-    void request_clipboard_text(
-        std::function<void(std::string)> receive) const override;
-    bool has_asynchronous_clipboard() const override;
-    bool show_file_dialog(file_dialog_request request) override;
 
 protected:
     void handle_sdl_event(const gfx::event& event);
@@ -117,6 +107,7 @@ protected:
 
 private:
     class sdl_target;
+    circle::platform_services sdl_services();
     void refresh_input_panel();
     void apply_visibility(window_visibility mode);
     void apply_minimum_size();

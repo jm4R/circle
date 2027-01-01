@@ -169,6 +169,7 @@ window::window(unsigned w, unsigned h, window_flags initial_flags)
             apply_minimum_size();
         });
     gfx::window_init(ctx_, w, h, native_window_flags(initial_flags));
+    set_platform_services(sdl_services());
     flags_writer_.publish(effective_window_flags(ctx_.window));
     update_title();
     screen.refresh(ctx_.window);
@@ -196,6 +197,7 @@ window::~window()
 #ifdef __EMSCRIPTEN__
     detail::stop_web_text_input();
 #endif
+    set_platform_services({});
     set_accessibility_adapter(nullptr);
     gfx::window_destroy(ctx_);
 }
@@ -457,9 +459,7 @@ bool sdl_autocorrect(input_method_hints hints)
            !has_hint(hints, input_method_hints::sensitive_data);
 }
 
-} // namespace
-
-void window::start_text_input(input_method_hints hints)
+void start_sdl_text_input(SDL_Window* window, input_method_hints hints)
 {
     const SDL_PropertiesID properties = SDL_CreateProperties();
     SDL_SetNumberProperty(properties, SDL_PROP_TEXTINPUT_TYPE_NUMBER,
@@ -470,46 +470,18 @@ void window::start_text_input(input_method_hints hints)
                            sdl_autocorrect(hints));
     SDL_SetBooleanProperty(properties, SDL_PROP_TEXTINPUT_MULTILINE_BOOLEAN,
                            has_hint(hints, input_method_hints::multi_line));
-    SDL_StartTextInputWithProperties(ctx_.window, properties);
+    SDL_StartTextInputWithProperties(window, properties);
     SDL_DestroyProperties(properties);
-    refresh_input_panel();
-#ifdef __EMSCRIPTEN__
-    detail::start_web_text_input(*this, hints);
-#endif
 }
 
-void window::stop_text_input()
-{
-    SDL_StopTextInput(ctx_.window);
-    refresh_input_panel();
-#ifdef __EMSCRIPTEN__
-    detail::stop_web_text_input();
-#endif
-}
-
-void window::refresh_input_panel()
-{
-    // SDL reports whether a screen keyboard is shown, but not where.
-    const bool shown = SDL_ScreenKeyboardShown(ctx_.window);
-    if (shown != *input_panel_visible)
-    {
-        set_input_panel_state(shown);
-    }
-}
-
-void window::set_text_input_area(rect area)
+void set_sdl_text_input_area(SDL_Window* window, rect area)
 {
     SDL_Rect native{static_cast<int>(std::floor(area.x)),
                     static_cast<int>(std::floor(area.y)),
                     std::max(1, static_cast<int>(std::ceil(area.width))),
                     std::max(1, static_cast<int>(std::ceil(area.height)))};
-    SDL_SetTextInputArea(ctx_.window, &native, 0);
-#ifdef __EMSCRIPTEN__
-    detail::set_web_text_input_area(area);
-#endif
+    SDL_SetTextInputArea(window, &native, 0);
 }
-
-namespace {
 
 // SDL has no shape for some Qt cursors, which get the closest one.
 SDL_SystemCursor system_cursor(cursor_shape shape)
@@ -551,9 +523,7 @@ SDL_SystemCursor system_cursor(cursor_shape shape)
     return SDL_SYSTEM_CURSOR_DEFAULT;
 }
 
-} // namespace
-
-void window::set_cursor(cursor_shape shape)
+void set_sdl_cursor(cursor_shape shape)
 {
     if (shape == cursor_shape::blank_cursor)
     {
@@ -574,15 +544,8 @@ void window::set_cursor(cursor_shape shape)
     SDL_ShowCursor();
 }
 
-#ifdef __EMSCRIPTEN__
 // The SDL port of Emscripten has no dialogs.
-bool window::show_file_dialog(file_dialog_request)
-{
-    return false;
-}
-#else
-namespace {
-
+#ifndef __EMSCRIPTEN__
 // SDL reads the strings and filters until it calls back.
 struct pending_file_dialog
 {
@@ -625,9 +588,7 @@ void SDLCALL finish_file_dialog(void* data, const char* const* files, int)
     pending->request.finish(std::move(paths));
 }
 
-} // namespace
-
-bool window::show_file_dialog(file_dialog_request request)
+void show_sdl_file_dialog(SDL_Window* window, file_dialog_request request)
 {
     using kind = file_dialog_request::kind_t;
     const auto type = request.kind == kind::open_folder
@@ -649,7 +610,7 @@ bool window::show_file_dialog(file_dialog_request request)
     set_text(SDL_PROP_FILE_DIALOG_CANCEL_STRING, shown.reject_label);
     set_text(SDL_PROP_FILE_DIALOG_LOCATION_STRING, shown.location);
     SDL_SetPointerProperty(properties, SDL_PROP_FILE_DIALOG_WINDOW_POINTER,
-                           ctx_.window);
+                           window);
     SDL_SetBooleanProperty(properties, SDL_PROP_FILE_DIALOG_MANY_BOOLEAN,
                            shown.kind == kind::open_files);
     if (!pending->filters.empty())
@@ -662,11 +623,10 @@ bool window::show_file_dialog(file_dialog_request request)
     SDL_ShowFileDialogWithProperties(type, finish_file_dialog,
                                      pending.release(), properties);
     SDL_DestroyProperties(properties);
-    return true;
 }
 #endif
 
-std::string window::clipboard_text() const
+std::string sdl_clipboard_text()
 {
     char* value = SDL_GetClipboardText();
     if (!value)
@@ -678,41 +638,68 @@ std::string window::clipboard_text() const
     return result;
 }
 
-void window::set_clipboard_text(const std::string& text)
+} // namespace
+
+void window::refresh_input_panel()
 {
-    SDL_SetClipboardText(text.c_str());
-#ifdef __EMSCRIPTEN__
-    detail::write_web_clipboard(text);
-#endif
+    // SDL reports whether a screen keyboard is shown, but not where.
+    const bool shown = SDL_ScreenKeyboardShown(ctx_.window);
+    if (shown != *input_panel_visible)
+    {
+        set_input_panel_state(shown);
+    }
 }
 
-void window::request_clipboard_text(
-    std::function<void(std::string)> receive) const
+platform_services window::sdl_services()
 {
+    circle::platform_services result;
+    result.set_cursor = set_sdl_cursor;
+    result.start_text_input = [this](input_method_hints hints) {
+        start_sdl_text_input(ctx_.window, hints);
+        refresh_input_panel();
 #ifdef __EMSCRIPTEN__
-    detail::read_web_clipboard(
-        [receive = std::move(receive)](std::optional<std::string> text) {
-            if (text)
-            {
-                receive(std::move(*text));
-                return;
-            }
-            char* own = SDL_GetClipboardText();
-            receive(own ? own : "");
-            SDL_free(own);
-        });
-#else
-    receive(clipboard_text());
+        detail::start_web_text_input(*this, hints);
 #endif
-}
-
-bool window::has_asynchronous_clipboard() const
-{
+    };
+    result.stop_text_input = [this] {
+        SDL_StopTextInput(ctx_.window);
+        refresh_input_panel();
 #ifdef __EMSCRIPTEN__
-    return detail::web_clipboard_readable();
-#else
-    return false;
+        detail::stop_web_text_input();
 #endif
+    };
+    result.set_text_input_area = [this](rect area) {
+        set_sdl_text_input_area(ctx_.window, area);
+#ifdef __EMSCRIPTEN__
+        detail::set_web_text_input_area(area);
+#endif
+    };
+    result.read_clipboard = sdl_clipboard_text;
+    result.write_clipboard = [](std::string_view value) {
+        const std::string text{value};
+        SDL_SetClipboardText(text.c_str());
+#ifdef __EMSCRIPTEN__
+        detail::write_web_clipboard(text);
+#endif
+    };
+#ifdef __EMSCRIPTEN__
+    if (detail::web_clipboard_readable())
+    {
+        result.request_clipboard =
+            [](std::function<void(std::string)> receive) {
+                detail::read_web_clipboard(
+                    [receive = std::move(receive)](
+                        std::optional<std::string> text) {
+                        receive(text ? std::move(*text) : sdl_clipboard_text());
+                    });
+            };
+    }
+#else
+    result.show_file_dialog = [this](file_dialog_request request) {
+        show_sdl_file_dialog(ctx_.window, std::move(request));
+    };
+#endif
+    return result;
 }
 
 void window::handle_sdl_event(const gfx::event& ev)

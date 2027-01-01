@@ -48,6 +48,10 @@ Core items and controls use item::scene() for host services. item::window()
 is a convenience query returning null for offscreen, unattached and externally
 hosted trees. Do not gate scene behavior on window() being non-null.
 
+Everything a scene needs from its host goes through one `platform_services` value of
+optional functions. Window fills it with SDL calls, other hosts with their own. Scene
+clears it when its destruction begins, so teardown never calls into the host.
+
 EmbeddedView composes the same runtime/scene/target machinery. It is a facade,
 not another renderer or object model. Its public integration contract, input
 payloads, GL-state policies and shutdown examples live in the
@@ -779,8 +783,8 @@ Internal attached Drag follows its attachee geometry/hot spot independently of
 pointer recognition. DropArea selection uses topmost eligible keys, excludes the
 dragged subtree and permits rejection to try lower areas. Coordinates are local
 to the receiver. Incoming SDL drops expose strings/files only at drop time;
-outgoing native drags go through `scene::start_platform_drag()`, which SDL windows
-cannot implement, so they drag internally.
+outgoing native drags go through `platform_services::start_drag`, which SDL windows
+cannot provide, so they drag internally.
 
 ## Accessibility semantics
 
@@ -854,8 +858,8 @@ starts of `text` for per-cluster password masks and display-to-source mapping.
 Input-method state is computed with the input-method area after polish on
 presented frames: `item::input_method_query()` (text_editor limits the
 surrounding text to 1024 bytes around the selection and omits it for hidden
-text) is compared with the previous result and pushed through the virtual
-`scene::set_input_method_state()` only when it changed. Commit replacement
+text) is compared with the previous result and pushed through
+`platform_services::set_input_method_state` only when it changed. Commit replacement
 ranges are applied before the committed text as one ordinary edit, so
 validators and masks still apply. Windows poll `SDL_ScreenKeyboardShown()`
 after starting/stopping text input and after each frame, because SDL3 has no

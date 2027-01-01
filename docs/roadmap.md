@@ -74,20 +74,15 @@ Before completing dependent public APIs, resolve:
 
 These change public contracts, so they come before the release:
 
-1. One description of platform services (clipboard, cursor, input method, file
-   dialogs, drags) used by every scene, instead of virtual functions of `scene` and
-   separate fields of `embedded_platform_services`. This also connects
-   `embedded_platform_services::start_drag`, which is declared but never called, and
-   lets embedded hosts report an asynchronous clipboard.
-2. One virtual way to find the item that takes the children of a container. Adding a
+1. One virtual way to find the item that takes the children of a container. Adding a
    child to a `pane`, `tool_bar` or `scroll_area` through an `item_ptr` currently
    bypasses the content item.
-3. Control hierarchy as in Qt: `tool_bar` and `scroll_area` are panes; text controls
+2. Control hierarchy as in Qt: `tool_bar` and `scroll_area` are panes; text controls
    gain `visual_focus` and `focus_policy`, and `control` gains `hover_enabled`.
-4. One type for horizontal/vertical orientation and one for text alignment, and the
+3. One type for horizontal/vertical orientation and one for text alignment, and the
    corrected name `set_emergency_family`.
-5. A public `gfx::context` without SDL and device members.
-6. ARIA roles for tables and trees with rows, columns and levels; value ranges and
+4. A public `gfx::context` without SDL and device members.
+5. ARIA roles for tables and trees with rows, columns and levels; value ranges and
    increase/decrease for sliders and spin boxes; explicit "not selected" and
    "collapsed" states.
 

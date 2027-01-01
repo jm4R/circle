@@ -116,25 +116,27 @@ public:
     explicit circle_plugin_view(sdl_host& host) : host_{host}
     {
         view_.set_platform_services({
-            [&](circle::cursor_shape value) { host_.set_cursor(value); },
-            [&](bool active) {
-                if (active) SDL_StartTextInput(host_.window());
-                else SDL_StopTextInput(host_.window());
+            .set_cursor = [&](circle::cursor_shape value) {
+                host_.set_cursor(value);
             },
-            [&](circle::rect area) {
+            .start_text_input = [&](circle::input_method_hints) {
+                SDL_StartTextInput(host_.window());
+            },
+            .stop_text_input = [&] { SDL_StopTextInput(host_.window()); },
+            .set_text_input_area = [&](circle::rect area) {
                 SDL_Rect native{static_cast<int>(area.x),
                                 static_cast<int>(area.y),
                                 std::max(1, static_cast<int>(area.width)),
                                 std::max(1, static_cast<int>(area.height))};
                 SDL_SetTextInputArea(host_.window(), &native, 0);
             },
-            [] {
+            .read_clipboard = [] {
                 char* value = SDL_GetClipboardText();
                 std::string result = value ? value : "";
                 SDL_free(value);
                 return result;
             },
-            [](std::string_view value) {
+            .write_clipboard = [](std::string_view value) {
                 SDL_SetClipboardText(std::string{value}.c_str());
             },
         });

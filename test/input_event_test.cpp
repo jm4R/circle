@@ -282,7 +282,10 @@ protected:
 class input_service_scene : public scene
 {
 public:
-    using scene::scene;
+    input_service_scene(unit width, unit height) : scene{width, height}
+    {
+        install_services();
+    }
 
     int starts{};
     int stops{};
@@ -290,39 +293,32 @@ public:
     int area_updates{};
     rect input_area;
     std::string clipboard;
+    std::function<void(std::string)> pending_clipboard_read;
 
-    void start_text_input(input_method_hints value) override
+    void install_services(bool asynchronous_clipboard = false)
     {
-        hints = value;
-        ++starts;
-    }
-    void stop_text_input() override { ++stops; }
-    void set_text_input_area(rect area) override
-    {
-        input_area = area;
-        ++area_updates;
-    }
-    bool asynchronous_clipboard{};
-    mutable std::function<void(std::string)> pending_clipboard_read;
-
-    std::string clipboard_text() const override { return clipboard; }
-    void request_clipboard_text(
-        std::function<void(std::string)> receive) const override
-    {
-        if (!asynchronous_clipboard)
+        circle::platform_services services;
+        services.start_text_input = [this](input_method_hints value) {
+            hints = value;
+            ++starts;
+        };
+        services.stop_text_input = [this] { ++stops; };
+        services.set_text_input_area = [this](rect area) {
+            input_area = area;
+            ++area_updates;
+        };
+        services.read_clipboard = [this] { return clipboard; };
+        services.write_clipboard = [this](std::string_view text) {
+            clipboard = text;
+        };
+        if (asynchronous_clipboard)
         {
-            receive(clipboard);
-            return;
+            services.request_clipboard =
+                [this](std::function<void(std::string)> receive) {
+                    pending_clipboard_read = std::move(receive);
+                };
         }
-        pending_clipboard_read = std::move(receive);
-    }
-    bool has_asynchronous_clipboard() const override
-    {
-        return asynchronous_clipboard;
-    }
-    void set_clipboard_text(const std::string& text) override
-    {
-        clipboard = text;
+        set_platform_services(std::move(services));
     }
 };
 
@@ -971,7 +967,7 @@ TEST_CASE("Text field context menu pastes an asynchronously read clipboard",
 {
     runtime host_runtime;
     input_service_scene view{300, 200};
-    view.asynchronous_clipboard = true;
+    view.install_services(true);
     auto field = view.content_item()->add<text_field>();
     field->width = 200;
     field->text = "abc";
@@ -1033,7 +1029,7 @@ TEST_CASE("Pasting starts a password-echo-on-edit session like typing",
     field->focus = false;
     field->text = "secret";
     field->focus = true;
-    view.asynchronous_clipboard = true;
+    view.install_services(true);
     pointer_event press;
     press.type = pointer_event_type::press;
     press.position = {20, *field->height / 2};

@@ -55,7 +55,12 @@ you are new to Circle.
   the views. Use `set(index, value)` or `update(index, change)`.
 - `item::cursor` strings are replaced by `cursor_shape` with the values of
   `Qt::CursorShape`, for example `cursor_shape::pointing_hand_cursor`. Hosts get the
-  shape in `scene::set_cursor()` and `embedded_platform_services::set_cursor`.
+  shape in `platform_services::set_cursor`.
+- `platform_services` replaces `embedded_platform_services` and the virtual functions of
+  `scene` such as `set_cursor()` and `clipboard_text()`. Instead of overriding them,
+  pass functions to `set_platform_services()` of the scene, window or embedded view.
+  `start_text_input`, which gets the input hints, and `stop_text_input` replace
+  `set_text_input_active`, and `set_text_input_area` replaces `set_input_method_area`.
 - Old aliases are gone: use `text` instead of the `value` of Text, `map_to_scene()`
   instead of `map_to_window()`, `window_flags::frameless_window_hint` instead of the
   `bool` of the Window constructor and `borderless()`, and

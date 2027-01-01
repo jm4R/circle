@@ -44,8 +44,8 @@ viewport whose physical size equals logical size times DPR.
 `handle_event()` synchronously preserves `accepted`. `post_event()` owns the
 neutral event and drains it during the next `update()`; the per-view capacity
 defaults to 256 and overflow rejects the newest event. Optional
-`embedded_platform_services` bridge cursor, clipboard and IME operations;
-missing callbacks are harmless no-ops.
+[platform services](#platform-services) bridge cursor, clipboard, IME, file dialog and
+drag operations; missing functions are harmless no-ops.
 
 ### Which API should I use?
 
@@ -187,54 +187,49 @@ Circle objects must be destroyed before their runtime. Operations on the scene,
 runtime and external GL device are thread-affine and reject calls from another
 thread.
 
-A host which needs platform services subclasses `scene`:
+### Platform services
+
+Cursor, clipboard, input method, file dialogs and operating-system drags are functions
+of one `platform_services` value, the same for a `scene` and an `embedded_view`:
 
 ```cpp
-class host_scene final : public circle::scene
-{
-public:
-    host_scene(circle::runtime& runtime, host_services& host,
-               circle::unit width, circle::unit height)
-        : scene{runtime, width, height}, host_{host} {}
+#include <circle/platform_services.hpp>
 
-    void set_cursor(circle::cursor_shape shape) override
-    {
-        host_.set_cursor(shape);
-    }
-    void start_text_input(circle::input_method_hints) override
-    {
-        host_.start_text_input();
-    }
-    void stop_text_input() override { host_.stop_text_input(); }
-    void set_text_input_area(circle::rect area) override
-    {
-        host_.set_ime_candidate_area(area);
-    }
-    std::string clipboard_text() const override
-    {
-        return host_.clipboard_text();
-    }
-    void set_clipboard_text(const std::string& text) override
-    {
-        host_.set_clipboard_text(text);
-    }
-
-private:
-    host_services& host_;
+circle::platform_services services;
+services.set_cursor = [&](circle::cursor_shape shape) { host.set_cursor(shape); };
+services.start_text_input = [&](circle::input_method_hints) {
+    host.start_text_input();
 };
+services.stop_text_input = [&] { host.stop_text_input(); };
+services.set_text_input_area = [&](circle::rect area) {
+    host.set_ime_candidate_area(area);
+};
+services.read_clipboard = [&] { return host.clipboard_text(); };
+services.write_clipboard = [&](std::string_view text) {
+    host.set_clipboard_text(text);
+};
+scene.set_platform_services(std::move(services));
 ```
+
+Every function is optional; without one the scene does nothing in its place. Functions
+are called on the owner thread and not any more once the destruction of the scene
+begins. `set_platform_services()` replaces all of them, so to change one service of a
+`window`, copy `platform_services()`, change the copy and set it.
+
+A host whose clipboard answers later sets `request_clipboard` and calls its argument
+once, on the owner thread. With `read_clipboard` as well, Ctrl+V reads at once and
+only the Paste command of the context menu makes the request.
 
 The text-input area is in logical scene coordinates. Built-in `text_input`
 renders UTF-8 preedit text, its selection and composing caret. After polish on
 each presentation frame the scene reads the focused item's
-`item::input_method_area()` and calls `set_text_input_area()` only when the
+`item::input_method_area()` and calls `set_text_input_area` only when the
 rectangle changed. Snapshot and layer/source capture do not call host IME
-services. Override the clipboard hooks as well if
+services. Set the clipboard functions as well if
 copy and paste must work without an SDL window.
 
 For input methods that need context (prediction, autocorrect, mobile
-keyboards), override `set_input_method_state(const input_method_state&)` or set
-`embedded_platform_services::set_input_method_state`. It is called with every
+keyboards), set `platform_services::set_input_method_state`. It is called with every
 changed `scene::input_method_query()` result: `enabled`, `hints`, the caret
 rectangle, a bounded UTF-8 `surrounding_text` window (empty for password
 fields) and UTF-16 `cursor_position`/`anchor_position` within it — the data of
@@ -245,8 +240,8 @@ keyboard with `scene::set_input_panel_state(visible, rectangle)` (or
 `embedded_view::set_input_panel_state`); applications read it through the
 read-only `input_panel_visible` and `input_panel_rectangle` scene properties.
 
-Embedded hosts that can run operating-system drags set
-`embedded_platform_services::start_drag`; it receives the MIME data, supported
+Hosts that can run operating-system drags set
+`platform_services::start_drag`; it receives the MIME data, supported
 and proposed actions and the hot spot of a `drag_type = automatic` Drag and
 returns the final drop action (or nothing to let Circle drag internally).
 

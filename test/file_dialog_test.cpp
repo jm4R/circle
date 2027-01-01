@@ -19,12 +19,14 @@ namespace {
 // Stands for a window, which would show a real dialog.
 struct host_scene : scene
 {
-    using scene::scene;
-
-    bool show_file_dialog(file_dialog_request value) override
+    host_scene(runtime& owner, unit width, unit height)
+        : scene{owner, width, height}
     {
-        request = std::move(value);
-        return true;
+        circle::platform_services services;
+        services.show_file_dialog = [this](file_dialog_request value) {
+            request = std::move(value);
+        };
+        set_platform_services(std::move(services));
     }
 
     void answer(std::vector<std::string> paths)

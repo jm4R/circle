@@ -1394,9 +1394,8 @@ an active drag sends leave/enter again, while changing `proposed_action` sends
 a move event with the new proposal.
 Incoming platform drops also work, with data only available at drop time.
 With `drag_type = drag::automatic`, activating the drag asks the scene's host to
-run an operating-system drag (`scene::start_platform_drag()`, or
-`embedded_platform_services::start_drag` for embedded views); hosts that cannot
-— including SDL windows — fall back to an internal drag.
+run an operating-system drag with `platform_services::start_drag`; without it, as in
+SDL windows, the drag stays internal.
 
 ## Controls, themes and overlays
 
@@ -1766,7 +1765,7 @@ button->clicked += [open_image] { open_image->open(); };
 `selected_file` before `open()` to suggest a name. Paths are UTF-8 strings. On Linux the
 dialog comes from the desktop portal or Zenity. Browsers have none, so the dialog is
 rejected with a diagnostic. An embedding host provides
-`embedded_platform_services::show_file_dialog`.
+`platform_services::show_file_dialog`.
 
 ## Accessibility
 

@@ -5,6 +5,7 @@
 #include "private/mnemonic.hpp"
 
 #include <circle/accessibility.hpp>
+#include <circle/drag.hpp>
 
 #include <circle/pointer_handler.hpp>
 #include <circle/render_target.hpp>
@@ -69,6 +70,7 @@ scene::~scene()
 {
     runtime_->require_owner_thread();
     runtime_activation activation{*runtime_};
+    platform_services_ = {};
     runtime_->detach_shortcuts(*this);
     if (auto* adapter = std::exchange(accessibility_adapter_, nullptr))
     {
@@ -857,14 +859,20 @@ void scene::update_input_method_area()
     }
     if (area && !(area == input_method_area_))
     {
-        set_text_input_area(*area);
+        if (const auto set_area = platform_services_.set_text_input_area)
+        {
+            set_area(*area);
+        }
     }
     input_method_area_ = area;
     auto current = state ? std::move(*state) : input_method_state{};
     if (current != input_method_state_)
     {
         input_method_state_ = std::move(current);
-        set_input_method_state(input_method_state_);
+        if (const auto set_state = platform_services_.set_input_method_state)
+        {
+            set_state(input_method_state_);
+        }
     }
 }
 
@@ -1286,9 +1294,92 @@ void scene::set_active_focus(item* target, circle::focus_reason reason)
     }
 }
 
-bool scene::show_file_dialog(file_dialog_request)
+// The functions are copied before the call, because a host may replace its
+// services from inside of one.
+void scene::set_platform_services(circle::platform_services services)
 {
-    return false;
+    runtime_->require_owner_thread();
+    platform_services_ = std::move(services);
+}
+
+void scene::set_cursor(cursor_shape shape)
+{
+    if (const auto set = platform_services_.set_cursor)
+    {
+        set(shape);
+    }
+}
+
+void scene::start_text_input(input_method_hints hints)
+{
+    if (const auto start = platform_services_.start_text_input)
+    {
+        start(hints);
+    }
+}
+
+void scene::stop_text_input()
+{
+    if (const auto stop = platform_services_.stop_text_input)
+    {
+        stop();
+    }
+}
+
+std::string scene::clipboard_text() const
+{
+    const auto read = platform_services_.read_clipboard;
+    return read ? read() : std::string{};
+}
+
+void scene::set_clipboard_text(const std::string& text)
+{
+    if (const auto write = platform_services_.write_clipboard)
+    {
+        write(text);
+    }
+}
+
+void scene::request_clipboard_text(
+    std::function<void(std::string)> receive) const
+{
+    const auto request = platform_services_.request_clipboard;
+    if (!request)
+    {
+        receive(clipboard_text());
+        return;
+    }
+    request([owner = runtime_, lifetime = runtime_->lifetime(),
+             receive = std::move(receive)](std::string text) {
+        if (!lifetime.expired())
+        {
+            runtime_activation activation{*owner};
+            receive(std::move(text));
+        }
+    });
+}
+
+bool scene::has_asynchronous_clipboard() const
+{
+    return static_cast<bool>(platform_services_.request_clipboard);
+}
+
+bool scene::show_file_dialog(file_dialog_request request)
+{
+    const auto show = platform_services_.show_file_dialog;
+    if (!show)
+    {
+        return false;
+    }
+    show(std::move(request));
+    return true;
+}
+
+std::optional<drop_action>
+    scene::start_platform_drag(const platform_drag_request& request)
+{
+    const auto start = platform_services_.start_drag;
+    return start ? start(request) : std::nullopt;
 }
 
 } // namespace circle
