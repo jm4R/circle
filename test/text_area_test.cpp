@@ -34,7 +34,6 @@ int opaque_pixels(item& value, int left, int top, int right, int bottom)
     surface->getCanvas()->clear(SK_ColorTRANSPARENT);
     gfx::context context;
     context.canvas = surface->getCanvas();
-    context.surface = surface.get();
     value.render(context);
 
     std::vector<SkColor> pixels(300 * 200);

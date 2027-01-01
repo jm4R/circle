@@ -5,6 +5,8 @@
 #include <circle/font.hpp>
 #include <circle/runtime.hpp>
 
+#include <private/context_access.hpp>
+
 #include <include/core/SkCanvas.h>
 #include <include/core/SkFont.h>
 #include <include/core/SkFontMetrics.h>
@@ -87,12 +89,12 @@ void draw_text(gfx::context ctx, const std::string& value, color ink,
                float height, float alignment, text_underline underline,
                bool elide = false)
 {
-    if (!ctx.canvas || !ctx.runtime_service || value.empty())
+    if (!ctx.canvas || !gfx::runtime_of(ctx) || value.empty())
     {
         return;
     }
 
-    auto font_context = find_font(*ctx.runtime_service, text_font);
+    auto font_context = find_font(*gfx::runtime_of(ctx), text_font);
     if (!font_context.typeface)
     {
         return;

@@ -81,7 +81,6 @@ protected:
     {
         ++begun;
         active = true;
-        ctx.surface = surface_.get();
         ctx.canvas = surface_->getCanvas();
         return true;
     }

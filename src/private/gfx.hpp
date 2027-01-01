@@ -2,14 +2,36 @@
 
 #include <circle/utils/gfx.hpp>
 
+#include <private/context_access.hpp>
+
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_render.h>
+#include <SDL3/SDL_timer.h>
+#include <SDL3/SDL_video.h>
 
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
 
+class SkSurface;
+
 namespace circle::gfx {
+
+using event = SDL_Event;
+
+struct window_context : context
+{
+    SDL_Window* window{};
+    // Only for windows that draw on the CPU.
+    SDL_Renderer* renderer{};
+    SDL_Texture* texture{};
+    SkSurface* surface{};
+    std::uint32_t id{};
+    bool vsync{};
+    std::uint64_t presented_frames{};
+    std::uint64_t uploaded_bytes{};
+};
 
 struct size
 {
@@ -41,18 +63,8 @@ bool hardware_accelerated(const window_context& ctx);
 void window_destroy(window_context& ctx) noexcept;
 void window_show(window_context& ctx, bool show) noexcept;
 
-// texture
-void texture_destroy(context& ctx) noexcept;
-
-// image
-void image_init(context& ctx, context& src_context,
-                const char* file_path) noexcept;
-
 // rendering
 void flush(window_context& ctx) noexcept;
-void clear(context& ctx) noexcept;
-void set_color(context& ctx, std::uint8_t r, std::uint8_t g, std::uint8_t b,
-               std::uint8_t a) noexcept;
 
 using timer_clb = std::uint32_t (*)(void* param, SDL_TimerID id,
                                     std::uint32_t msec);

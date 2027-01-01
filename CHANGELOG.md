@@ -37,6 +37,9 @@ you are new to Circle.
   by `orientation::vertical` or `orientation::horizontal`.
 - A `gradient` is vertical by default and paints as soon as it has stops.
   `gradient::none` is gone; assign `gradient{}` to remove one.
+- `gfx::context` has only `canvas`, `opacity` and `device_pixel_ratio` left. Its SDL
+  members, `surface`, `device` and `runtime_service` were internal; use the runtime of
+  the scene where you need one.
 - `font_database::set_emergency_familly()` is now `set_emergency_family()`.
 - `reset_horizontal_alignment()` of Text and the text editors is gone, and an
   assigned `align_left` no longer keeps right-to-left text at the left. Set

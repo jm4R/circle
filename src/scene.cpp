@@ -11,6 +11,8 @@
 #include <circle/render_target.hpp>
 #include <circle/runtime.hpp>
 
+#include <private/context_access.hpp>
+
 #include <include/core/SkCanvas.h>
 #include <include/core/SkColor.h>
 
@@ -157,7 +159,7 @@ render_result scene::render_frame(render_target& target, render_options options,
             }
             return render_result::target_unavailable;
         }
-        ctx.runtime_service = runtime_;
+        gfx::runtime_of(ctx) = runtime_;
         struct frame_guard
         {
             scene& owner;
@@ -189,14 +191,12 @@ render_result scene::render_frame(render_target& target, render_options options,
         case render_background::theme:
         {
             const auto background = theme->window_background;
-            ctx.clear_color = SkColorSetARGB(background.a, background.r,
-                                             background.g, background.b);
-            ctx.canvas->clear(ctx.clear_color);
+            ctx.canvas->clear(SkColorSetARGB(background.a, background.r,
+                                             background.g, background.b));
             break;
         }
         case render_background::transparent:
-            ctx.clear_color = SK_ColorTRANSPARENT;
-            ctx.canvas->clear(ctx.clear_color);
+            ctx.canvas->clear(SK_ColorTRANSPARENT);
             break;
         case render_background::preserve:
             break;

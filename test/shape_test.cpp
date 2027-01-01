@@ -26,7 +26,6 @@ SkColor render_pixel(shape& value, int x, int y)
 
     gfx::context ctx;
     ctx.canvas = surface->getCanvas();
-    ctx.surface = surface.get();
     value.render(ctx);
 
     SkColor pixel{};

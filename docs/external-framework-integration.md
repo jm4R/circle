@@ -499,8 +499,8 @@ explicit invalidation. A host-first shutdown is supported only after
 
 Adapters use installed public headers and the exported `circle::core` target.
 The SDL input helper is optional. A custom subclass of `render_target` still
-sees `gfx::context` in protected frame hooks; that hook is Circle's internal
-SPI and is not the supported way to adopt another GPU backend. Use
+gets a `gfx::context` in protected frame hooks and can set its canvas and scale,
+but not a GPU device, so it cannot adopt another GPU backend. Use
 `raster_target` or `external_opengl_target`.
 
 Current deliberate limits:

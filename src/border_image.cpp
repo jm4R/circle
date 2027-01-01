@@ -1,8 +1,9 @@
 #include <circle/border_image.hpp>
 #include <circle/diagnostics.hpp>
-#include <private/gfx.hpp>
 
+#include <include/codec/SkCodec.h>
 #include <include/core/SkCanvas.h>
+#include <include/core/SkData.h>
 #include <include/core/SkImage.h>
 #include <include/core/SkMatrix.h>
 #include <include/core/SkPaint.h>
@@ -19,17 +20,36 @@ namespace circle {
 
 struct border_image_impl
 {
-    gfx::context ctx;
     sk_sp<SkImage> cached_snapshot;
     std::string cached_source;
     bool needs_reload{true};
-
-    ~border_image_impl() { gfx::texture_destroy(ctx); }
 };
 
 namespace {
 
 using tile_mode_t = border_image::tile_mode_t;
+
+sk_sp<SkImage> load_image(const std::string& path)
+{
+    const sk_sp<SkData> data = SkData::MakeFromFileName(path.c_str());
+    const std::unique_ptr<SkCodec> codec =
+        data ? SkCodec::MakeFromData(data) : nullptr;
+    if (!codec)
+    {
+        return nullptr;
+    }
+    const auto info = codec->getInfo()
+                          .makeColorType(kN32_SkColorType)
+                          .makeAlphaType(kPremul_SkAlphaType);
+    const sk_sp<SkSurface> surface = SkSurfaces::Raster(info);
+    SkPixmap pixmap;
+    if (!surface || !surface->peekPixels(&pixmap))
+    {
+        return nullptr;
+    }
+    codec->getPixels(pixmap);
+    return surface->makeImageSnapshot();
+}
 
 // Destination length, in local units, of one nine-slice tile along an axis
 // where `mode` applies. `stretch` collapses to a single tile spanning the
@@ -132,7 +152,7 @@ void border_image::polish()
 {
     if (impl_->needs_reload)
     {
-        load({});
+        load();
     }
 }
 
@@ -145,7 +165,7 @@ void border_image::draw(gfx::context ctx)
 {
     if (impl_->needs_reload)
     {
-        load(ctx);
+        load();
     }
 
     if (!ctx.canvas || !impl_->cached_snapshot || width <= 0 || height <= 0)
@@ -245,9 +265,8 @@ void border_image::draw(gfx::context ctx)
     }
 }
 
-void border_image::load(gfx::context ctx)
+void border_image::load()
 {
-    gfx::texture_destroy(impl_->ctx);
     impl_->cached_snapshot = nullptr;
     source_height.set(0.f);
     source_width.set(0.f);
@@ -259,16 +278,7 @@ void border_image::load(gfx::context ctx)
         return;
     }
 
-    gfx::image_init(impl_->ctx, ctx, source.get().c_str());
-    if (!impl_->ctx.surface)
-    {
-        impl_->needs_reload = false;
-        report_diagnostic({diagnostic_category::resources,
-                           "BorderImage: Cannot open: " + *source});
-        return;
-    }
-
-    impl_->cached_snapshot = impl_->ctx.surface->makeImageSnapshot();
+    impl_->cached_snapshot = load_image(*source);
     if (!impl_->cached_snapshot)
     {
         impl_->needs_reload = false;

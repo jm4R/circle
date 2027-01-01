@@ -2,6 +2,8 @@
 #include "private/text_layout.hpp"
 #include "private/text_shaping.hpp"
 
+#include "private/context_access.hpp"
+
 #include <include/core/SkCanvas.h>
 #include <include/core/SkFontTypes.h>
 #include <include/core/SkSurface.h>
@@ -268,7 +270,7 @@ TEST_CASE("Text alignment and raised style affect rendered pixels")
         surface->getCanvas()->clear(SK_ColorTRANSPARENT);
         gfx::context ctx;
         ctx.canvas = surface->getCanvas();
-        ctx.runtime_service = &host_runtime;
+        gfx::runtime_of(ctx) = &host_runtime;
         label->render(ctx);
         std::vector<SkColor> pixels(160 * 80);
         REQUIRE(surface->readPixels(surface->imageInfo(), pixels.data(),

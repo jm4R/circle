@@ -5,6 +5,8 @@
 #include <circle/runtime.hpp>
 #include <circle/scene.hpp>
 
+#include "private/context_access.hpp"
+
 #include <include/core/SkCanvas.h>
 #include <include/core/SkImageInfo.h>
 #include <include/core/SkSurface.h>
@@ -46,8 +48,7 @@ struct fixture
         target->scale(scale, scale);
         gfx::context ctx;
         ctx.canvas = target;
-        ctx.surface = surface.get();
-        ctx.runtime_service = &host_runtime;
+        gfx::runtime_of(ctx) = &host_runtime;
         board->render(ctx);
         target->restore();
     }

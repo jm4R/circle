@@ -158,6 +158,7 @@ add_library(circle-core-objects OBJECT
 
     utils/font_database.cpp
     utils/utf8.cpp
+    private/context_access.hpp
     private/gfx.hpp private/gfx.cpp
     private/web_text_input.hpp private/web_text_input.cpp
     private/web_accessibility.hpp private/web_accessibility.cpp

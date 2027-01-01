@@ -102,12 +102,12 @@ gfx::texture render(item& root, gfx::context ctx, int w = 128, int h = 96)
     auto surface = gfx::make_surface(ctx, w, h);
     REQUIRE(surface);
     ctx.canvas = surface->getCanvas();
-    ctx.surface = surface.get();
     ctx.canvas->clear(SK_ColorTRANSPARENT);
     root.polish_tree();
     root.render(ctx);
     return gfx::texture_access::make(surface->makeImageSnapshot(),
-                                     {0, 0, float(w), float(h)}, ctx.device);
+                                     {0, 0, float(w), float(h)},
+                                     gfx::device_of(ctx));
 }
 } // namespace
 
@@ -208,8 +208,8 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
     app.fonts().set_emergency_family("Roboto");
     test_window first;
     test_window second;
-    REQUIRE(first.ctx.device);
-    REQUIRE(first.ctx.device == second.ctx.device);
+    REQUIRE(gfx::device_of(first.ctx));
+    REQUIRE(gfx::device_of(first.ctx) == gfx::device_of(second.ctx));
     std::cout << gfx::renderer_name(first.ctx) << '\n';
     if (std::getenv("CIRCLE_REQUIRE_HARDWARE"))
     {
@@ -311,8 +311,7 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
     for (auto* ctx : {&first.ctx, &second.ctx, &first.ctx})
     {
         REQUIRE(gfx::begin_frame(*ctx));
-        gfx::set_color(*ctx, 255, 255, 255, 255);
-        gfx::clear(*ctx);
+        ctx->canvas->clear(SK_ColorWHITE);
         effect->render(*ctx);
         SkColor background{};
         REQUIRE(ctx->surface->readPixels(sk_color_pixel_info(), &background,
@@ -321,11 +320,11 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
         gfx::flush(*ctx);
         REQUIRE(ctx->uploaded_bytes == 0);
     }
-    const auto allocations = first.ctx.device->allocations();
+    const auto allocations = gfx::device_of(first.ctx)->allocations();
     REQUIRE(gfx::begin_frame(first.ctx));
     effect->render(first.ctx);
     gfx::flush(first.ctx);
-    REQUIRE(first.ctx.device->allocations() == allocations);
+    REQUIRE(gfx::device_of(first.ctx)->allocations() == allocations);
 
     gfx::window_resize(first.ctx, 256, 192);
     REQUIRE(gfx::window_sync(first.ctx));
@@ -366,13 +365,13 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
 
     // Losing a device invalidates even frozen snapshots; windows recover
     // together.
-    auto old_device = first.ctx.device;
+    auto old_device = gfx::device_of(first.ctx);
     old_device->shutdown();
     REQUIRE_FALSE(frozen.read_pixels());
     REQUIRE(gfx::begin_frame(first.ctx));
-    REQUIRE(first.ctx.device != old_device);
+    REQUIRE(gfx::device_of(first.ctx) != old_device);
     REQUIRE(gfx::begin_frame(second.ctx));
-    REQUIRE(second.ctx.device == first.ctx.device);
+    REQUIRE(gfx::device_of(second.ctx) == gfx::device_of(first.ctx));
     REQUIRE(source->texture(first.ctx).gpu_backed());
     REQUIRE(pixel(render(*effect, first.ctx), 40, 40) != SK_ColorTRANSPARENT);
 
@@ -432,15 +431,14 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
     auto benchmark = [&](gfx::context ctx) {
         auto surface = gfx::make_surface(ctx, 512, 512);
         ctx.canvas = surface->getCanvas();
-        ctx.surface = surface.get();
         for (int i = 0; i < 10; ++i)
         {
             effect->blur = .2f + i * .01f;
             effect->render(ctx);
         }
-        if (ctx.device)
+        if (gfx::device_of(ctx))
         {
-            ctx.device->submit(true);
+            gfx::device_of(ctx)->submit(true);
         }
         const auto start = std::chrono::steady_clock::now();
         for (int i = 0; i < 120; ++i)
@@ -449,9 +447,9 @@ TEST_CASE("Ganesh surfaces, effects and window lifecycle", "[gpu]")
             effect->blur = .2f + (i % 60) * .01f;
             effect->render(ctx);
         }
-        if (ctx.device)
+        if (gfx::device_of(ctx))
         {
-            ctx.device->submit(true);
+            gfx::device_of(ctx)->submit(true);
         }
         return std::chrono::duration<double, std::milli>(
                    std::chrono::steady_clock::now() - start)

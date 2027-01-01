@@ -94,7 +94,7 @@ text_item::~text_item() = default;
 void text_item::draw(gfx::context ctx)
 {
     auto* runtime =
-        ctx.runtime_service ? ctx.runtime_service : owner_runtime(*this);
+        gfx::runtime_of(ctx) ? gfx::runtime_of(ctx) : owner_runtime(*this);
     if (!runtime || !ctx.canvas || visible_line_count_ == 0)
     {
         return;

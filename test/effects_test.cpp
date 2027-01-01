@@ -29,7 +29,6 @@ sk_sp<SkSurface> render(item& root, int w = 100, int h = 100)
     surface->getCanvas()->clear(SK_ColorTRANSPARENT);
     gfx::context ctx;
     ctx.canvas = surface->getCanvas();
-    ctx.surface = surface.get();
     root.polish_tree();
     root.render(ctx);
     return surface;
@@ -582,7 +581,6 @@ TEST_CASE("layer of a fractional size is presented pixel for pixel",
     surface->getCanvas()->scale(ratio, ratio);
     gfx::context ctx;
     ctx.canvas = surface->getCanvas();
-    ctx.surface = surface.get();
     ctx.device_pixel_ratio = ratio;
     root->render(ctx);
 
@@ -653,7 +651,6 @@ TEST_CASE("effect source of a fractional size is presented pixel for pixel",
     surface->getCanvas()->scale(ratio, ratio);
     gfx::context ctx;
     ctx.canvas = surface->getCanvas();
-    ctx.surface = surface.get();
     ctx.device_pixel_ratio = ratio;
     capture->render(ctx);
 
@@ -751,7 +748,6 @@ sk_sp<SkSurface> render_at(item& effect, float ratio)
     surface->getCanvas()->scale(ratio, ratio);
     gfx::context ctx;
     ctx.canvas = surface->getCanvas();
-    ctx.surface = surface.get();
     ctx.device_pixel_ratio = ratio;
     effect.polish_tree();
     effect.render(ctx);

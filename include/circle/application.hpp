@@ -7,10 +7,11 @@
 #include <circle/reactive/property.hpp>
 #include <circle/reactive/signal.hpp>
 #include <circle/runtime.hpp>
-#include <circle/utils/gfx.hpp>
 
 #include <chrono>
 #include <vector>
+
+union SDL_Event;
 
 namespace circle {
 
@@ -80,7 +81,7 @@ public:
 
 private:
     void process_frame(bool wait_for_event);
-    void handle_sdl_event(const gfx::event& event);
+    void handle_sdl_event(const SDL_Event& event);
     bool has_window(const window* candidate) const;
     bool close_windows();
     void window_closed();

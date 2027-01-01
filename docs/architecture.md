@@ -686,8 +686,13 @@ while each view retains independent runtime services and queued input.
 The default preserve policy restores GL state; host_resets deliberately leaves
 state unspecified. Separate plugins must resolve one shared circle-core image.
 See the [hosting contract](external-framework-integration.md) for state coverage,
-event queue capacity, resize, invalidation and shutdown order. Public gfx::context
-in protected custom-target hooks is internal SPI, not a new-backend adoption API.
+event queue capacity, resize, invalidation and shutdown order.
+
+`gfx::context`, which `draw()` and the frame hooks of targets get, shows only the
+canvas, the opacity and the device pixel ratio. The runtime and the GPU device travel
+in private members that Circle reads with `runtime_of()` and `device_of()` from
+`src/private/context_access.hpp`. The SDL window, renderer and texture belong to
+`gfx::window_context` in `src/private/gfx.hpp`, which Window keeps behind a pointer.
 
 ## Input routing
 

@@ -31,7 +31,6 @@ SkColor center_pixel(button& value)
     surface->getCanvas()->clear(SK_ColorTRANSPARENT);
     gfx::context context;
     context.canvas = surface->getCanvas();
-    context.surface = surface.get();
     value.render(context);
 
     SkColor result{};

@@ -37,7 +37,6 @@ std::pair<int, int> rendered_text_bounds(circle::text_input& value, int height)
     value.height = height;
     circle::gfx::context ctx;
     ctx.canvas = surface->getCanvas();
-    ctx.surface = surface.get();
     value.render_source(ctx);
 
     std::vector<SkColor> pixels(static_cast<std::size_t>(width * height));

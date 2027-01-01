@@ -82,7 +82,7 @@ window_flags effective_window_flags(SDL_Window* native)
 bool window::start_system_move()
 {
     runtime_service().require_owner_thread();
-    if (!detail::start_system_move(ctx_.window))
+    if (!detail::start_system_move(ctx_->window))
     {
         return false;
     }
@@ -98,7 +98,7 @@ public:
 protected:
     bool begin_frame(gfx::context& ctx) override
     {
-        auto& native = owner_.ctx_;
+        auto& native = *owner_.ctx_;
         if (std::exchange(owner_.resized_, false))
         {
             gfx::window_resize(native, owner_.width, owner_.height);
@@ -111,7 +111,7 @@ protected:
         return true;
     }
 
-    void end_frame(gfx::context&) override { gfx::flush(owner_.ctx_); }
+    void end_frame(gfx::context&) override { gfx::flush(*owner_.ctx_); }
 
 private:
     window& owner_;
@@ -120,6 +120,7 @@ private:
 window::window(unsigned w, unsigned h, window_flags initial_flags)
     : scene{unit(w), unit(h)},
       screen{},
+      ctx_{std::make_unique<gfx::window_context>()},
       target_{std::make_unique<sdl_target>(*this)}
 {
     application_ = application::current();
@@ -131,7 +132,7 @@ window::window(unsigned w, unsigned h, window_flags initial_flags)
     window_ = this;
     const auto update_title = [this] {
         runtime_service().require_owner_thread();
-        SDL_SetWindowTitle(ctx_.window, title->c_str());
+        SDL_SetWindowTitle(ctx_->window, title->c_str());
     };
     title.value_changed() += update_title;
     flags_writer_ =
@@ -139,17 +140,17 @@ window::window(unsigned w, unsigned h, window_flags initial_flags)
             runtime_service().require_owner_thread();
             request.defer();
             const auto desired = native_window_flags(request.value());
-            const auto current = SDL_GetWindowFlags(ctx_.window);
+            const auto current = SDL_GetWindowFlags(ctx_->window);
             for (const auto& mapping : window_flag_mappings)
             {
                 if ((current ^ desired) & mapping.native_flag)
                 {
                     const bool enabled = (desired & mapping.native_flag) != 0;
-                    mapping.set(ctx_.window,
+                    mapping.set(ctx_->window,
                                 enabled != mapping.setter_inverted);
                 }
             }
-            flags_writer_.publish(effective_window_flags(ctx_.window));
+            flags_writer_.publish(effective_window_flags(ctx_->window));
         });
     visibility_writer_ = visibility.intercept(
         [this](change_request<window_visibility>& request) {
@@ -168,11 +169,11 @@ window::window(unsigned w, unsigned h, window_flags initial_flags)
             minimum_height_writer_.publish(std::max(0, request.value()));
             apply_minimum_size();
         });
-    gfx::window_init(ctx_, w, h, native_window_flags(initial_flags));
+    gfx::window_init(*ctx_, w, h, native_window_flags(initial_flags));
     set_platform_services(sdl_services());
-    flags_writer_.publish(effective_window_flags(ctx_.window));
+    flags_writer_.publish(effective_window_flags(ctx_->window));
     update_title();
-    screen.refresh(ctx_.window);
+    screen.refresh(ctx_->window);
     width.value_changed() += [this]() { resized_ = true; };
     frame_rendered += [this] { refresh_input_panel(); };
     height.value_changed() += [this]() { resized_ = true; };
@@ -199,28 +200,32 @@ window::~window()
 #endif
     set_platform_services({});
     set_accessibility_adapter(nullptr);
-    gfx::window_destroy(ctx_);
+    gfx::window_destroy(*ctx_);
 }
 
 std::string window::renderer_name() const
 {
-    return gfx::renderer_name(ctx_);
+    return gfx::renderer_name(*ctx_);
+}
+float window::device_pixel_ratio() const
+{
+    return ctx_->device_pixel_ratio;
 }
 bool window::hardware_accelerated() const
 {
-    return gfx::hardware_accelerated(ctx_);
+    return gfx::hardware_accelerated(*ctx_);
 }
 
 gfx::texture window::snapshot()
 {
     if (std::exchange(resized_, false))
     {
-        gfx::window_resize(ctx_, width, height);
-        SDL_SyncWindow(ctx_.window);
+        gfx::window_resize(*ctx_, width, height);
+        SDL_SyncWindow(ctx_->window);
     }
     int pixel_width{};
     int pixel_height{};
-    if (!gfx::window_size_in_pixels(ctx_, pixel_width, pixel_height) ||
+    if (!gfx::window_size_in_pixels(*ctx_, pixel_width, pixel_height) ||
         width <= 0.0f || height <= 0.0f)
     {
         return {};
@@ -228,7 +233,7 @@ gfx::texture window::snapshot()
 
     const auto ratio =
         static_cast<float>(pixel_width) / static_cast<float>(*width);
-    if (!ctx_.device)
+    if (!gfx::device_of(*ctx_))
     {
         return scene::snapshot(ratio);
     }
@@ -306,16 +311,16 @@ bool window::close()
 void window::apply_visibility(window_visibility mode)
 {
     runtime_service().require_owner_thread();
-    auto* native = ctx_.window;
+    auto* native = ctx_->window;
     closed_ = closed_ && mode == window_visibility::hidden;
     if (mode == window_visibility::hidden)
     {
-        gfx::window_show(ctx_, false);
+        gfx::window_show(*ctx_, false);
         refresh_visibility();
         return;
     }
 
-    gfx::window_show(ctx_, true);
+    gfx::window_show(*ctx_, true);
     const auto state = SDL_GetWindowFlags(native);
     if (mode == window_visibility::full_screen)
     {
@@ -352,7 +357,7 @@ void window::apply_visibility(window_visibility mode)
 void window::apply_minimum_size()
 {
     runtime_service().require_owner_thread();
-    SDL_SetWindowMinimumSize(ctx_.window, *minimum_width, *minimum_height);
+    SDL_SetWindowMinimumSize(ctx_->window, *minimum_width, *minimum_height);
     if (*width < *minimum_width)
     {
         width = unit(*minimum_width);
@@ -365,7 +370,7 @@ void window::apply_minimum_size()
 
 void window::refresh_visibility()
 {
-    const auto state = SDL_GetWindowFlags(ctx_.window);
+    const auto state = SDL_GetWindowFlags(ctx_->window);
     auto mode = window_visibility::windowed;
     if (state & SDL_WINDOW_HIDDEN)
     {
@@ -396,13 +401,13 @@ bool window::set_system_move_hit_test(std::function<bool(point)> hit_test)
                                             *position);
     };
     auto previous = std::exchange(system_move_hit_test_, std::move(hit_test));
-    if (SDL_SetWindowHitTest(ctx_.window,
+    if (SDL_SetWindowHitTest(ctx_->window,
                              system_move_hit_test_ ? callback : nullptr, this))
     {
         return true;
     }
     system_move_hit_test_ = std::move(previous);
-    SDL_SetWindowHitTest(ctx_.window,
+    SDL_SetWindowHitTest(ctx_->window,
                          system_move_hit_test_ ? callback : nullptr, this);
     return false;
 }
@@ -643,7 +648,7 @@ std::string sdl_clipboard_text()
 void window::refresh_input_panel()
 {
     // SDL reports whether a screen keyboard is shown, but not where.
-    const bool shown = SDL_ScreenKeyboardShown(ctx_.window);
+    const bool shown = SDL_ScreenKeyboardShown(ctx_->window);
     if (shown != *input_panel_visible)
     {
         set_input_panel_state(shown);
@@ -655,21 +660,21 @@ platform_services window::sdl_services()
     circle::platform_services result;
     result.set_cursor = set_sdl_cursor;
     result.start_text_input = [this](input_method_hints hints) {
-        start_sdl_text_input(ctx_.window, hints);
+        start_sdl_text_input(ctx_->window, hints);
         refresh_input_panel();
 #ifdef __EMSCRIPTEN__
         detail::start_web_text_input(*this, hints);
 #endif
     };
     result.stop_text_input = [this] {
-        SDL_StopTextInput(ctx_.window);
+        SDL_StopTextInput(ctx_->window);
         refresh_input_panel();
 #ifdef __EMSCRIPTEN__
         detail::stop_web_text_input();
 #endif
     };
     result.set_text_input_area = [this](rect area) {
-        set_sdl_text_input_area(ctx_.window, area);
+        set_sdl_text_input_area(ctx_->window, area);
 #ifdef __EMSCRIPTEN__
         detail::set_web_text_input_area(area);
 #endif
@@ -696,7 +701,7 @@ platform_services window::sdl_services()
     }
 #else
     result.show_file_dialog = [this](file_dialog_request request) {
-        show_sdl_file_dialog(ctx_.window, std::move(request));
+        show_sdl_file_dialog(ctx_->window, std::move(request));
     };
 #endif
     return result;
@@ -707,19 +712,19 @@ void window::handle_sdl_event(const gfx::event& ev)
     switch (ev.type)
     {
     case SDL_EVENT_WINDOW_RESIZED:
-        if (ctx_.id == ev.window.windowID)
+        if (ctx_->id == ev.window.windowID)
         {
             on_resized(ev.window.data1, ev.window.data2);
         }
         break;
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-        if (ctx_.id == ev.window.windowID)
+        if (ctx_->id == ev.window.windowID)
         {
             close();
         }
         break;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
-        if (ctx_.id == ev.window.windowID)
+        if (ctx_->id == ev.window.windowID)
         {
             cancel_pointer_sequence();
         }
@@ -731,23 +736,23 @@ void window::handle_sdl_event(const gfx::event& ev)
     case SDL_EVENT_WINDOW_RESTORED:
     case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
     case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
-        if (ctx_.id == ev.window.windowID)
+        if (ctx_->id == ev.window.windowID)
         {
             request_update();
             refresh_visibility();
         }
         break;
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
-        if (ctx_.id == ev.window.windowID)
+        if (ctx_->id == ev.window.windowID)
         {
             request_update();
         }
         break;
     case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
     case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
-        if (ctx_.id == ev.window.windowID)
+        if (ctx_->id == ev.window.windowID)
         {
-            screen.refresh(ctx_.window);
+            screen.refresh(ctx_->window);
             request_update();
         }
         break;
@@ -758,11 +763,11 @@ void window::handle_sdl_event(const gfx::event& ev)
     case SDL_EVENT_DISPLAY_DESKTOP_MODE_CHANGED:
     case SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED:
     case SDL_EVENT_DISPLAY_CONTENT_SCALE_CHANGED:
-        screen.refresh(ctx_.window);
+        screen.refresh(ctx_->window);
         request_update();
         break;
     case SDL_EVENT_WINDOW_EXPOSED:
-        if (ctx_.id == ev.window.windowID)
+        if (ctx_->id == ev.window.windowID)
         {
             redraw();
         }
@@ -772,7 +777,7 @@ void window::handle_sdl_event(const gfx::event& ev)
     case SDL_EVENT_DROP_FILE:
     case SDL_EVENT_DROP_TEXT:
     case SDL_EVENT_DROP_COMPLETE:
-        if (ctx_.id == ev.drop.windowID)
+        if (ctx_->id == ev.drop.windowID)
         {
             handle_drop_event(ev);
         }
@@ -793,7 +798,7 @@ void window::handle_sdl_event(const gfx::event& ev)
     case SDL_EVENT_PEN_UP:
     case SDL_EVENT_PEN_MOTION:
     case SDL_EVENT_PEN_AXIS:
-        if (ctx_.id == sdl_input_window_id(ev))
+        if (ctx_->id == sdl_input_window_id(ev))
         {
             send_sdl_input_event(*this, ev);
         }
@@ -810,7 +815,7 @@ void window::redraw()
 
 void window::set_vsync(bool enabled)
 {
-    gfx::set_vsync(ctx_, enabled);
+    gfx::set_vsync(*ctx_, enabled);
 }
 
 void window::render_if_dirty()

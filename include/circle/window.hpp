@@ -12,7 +12,13 @@
 #include <memory>
 #include <string>
 
+union SDL_Event;
+
 namespace circle {
+
+namespace gfx {
+struct window_context;
+}
 
 namespace detail {
 class external_drop;
@@ -85,7 +91,7 @@ public:
 
     std::string renderer_name() const;
     bool hardware_accelerated() const;
-    float device_pixel_ratio() const { return ctx_.device_pixel_ratio; }
+    float device_pixel_ratio() const;
     gfx::texture snapshot();
     gfx::texture snapshot(float device_pixel_ratio,
                           render_options options = {});
@@ -102,7 +108,7 @@ public:
     bool start_system_move();
 
 protected:
-    void handle_sdl_event(const gfx::event& event);
+    void handle_sdl_event(const SDL_Event& event);
     void redraw();
 
 private:
@@ -114,12 +120,12 @@ private:
     void refresh_visibility();
 
     void set_vsync(bool enabled);
-    void handle_drop_event(const gfx::event& event);
+    void handle_drop_event(const SDL_Event& event);
     void render_if_dirty();
     void on_resized(int w, int h);
 
 private:
-    gfx::window_context ctx_;
+    std::unique_ptr<gfx::window_context> ctx_;
     interceptor_handle<window_flags> flags_writer_;
     interceptor_handle<window_visibility> visibility_writer_;
     interceptor_handle<int> minimum_width_writer_;

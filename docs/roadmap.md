@@ -72,12 +72,9 @@ Before completing dependent public APIs, resolve:
 
 ## Before the first beta
 
-These change public contracts, so they come before the release:
-
-1. A public `gfx::context` without SDL and device members.
-2. ARIA roles for tables and trees with rows, columns and levels; value ranges and
-   increase/decrease for sliders and spin boxes; explicit "not selected" and
-   "collapsed" states.
+Still missing in the browser are ARIA roles for tables and trees with rows, columns
+and levels; value ranges and increase/decrease for sliders and spin boxes; explicit
+"not selected" and "collapsed" states.
 
 The release itself needs live runs on Windows, macOS and Wayland, a tagged
 reactive-cpp version and a Circle version tag.

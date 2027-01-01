@@ -21,7 +21,6 @@ sk_sp<SkSurface> render(item& root, int width = 100, int height = 100)
     surface->getCanvas()->clear(SK_ColorTRANSPARENT);
     gfx::context ctx;
     ctx.canvas = surface->getCanvas();
-    ctx.surface = surface.get();
     root.polish_tree();
     root.render(ctx);
     return surface;

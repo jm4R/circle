@@ -113,7 +113,6 @@ SkColor render_pixel(item& root, int x, int y)
 
     gfx::context ctx;
     ctx.canvas = surface->getCanvas();
-    ctx.surface = surface.get();
     root.render(ctx);
 
     SkColor pixel{};
