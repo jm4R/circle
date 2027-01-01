@@ -2281,6 +2281,8 @@ in-window overlays. See [WebAssembly instructions](../README.md#webassembly-emsc
   effects, shaders and window operations.
 - [Controls example](../examples/controls/controls.cpp) and
   [text editor](../examples/text-editor/text_editor.cpp).
+- [Git history](../examples/git-log/git_log.cpp): a long list that draws a graph with a
+  canvas in each row, filled from a background thread.
 - [Standalone installed-package consumer](../examples/standalone-app/README.md).
 - [External integration](external-framework-integration.md) for embedded_view,
   CPU buffers, borrowed GL contexts, event translation and shutdown.

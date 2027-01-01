@@ -10,6 +10,7 @@ add_subdirectory(demo-declarative)
 add_subdirectory(experiments)
 add_subdirectory(text-editor)
 if (NOT EMSCRIPTEN)
+    add_subdirectory(git-log)
     add_subdirectory(offscreen)
     add_subdirectory(external-sdl-host)
 
