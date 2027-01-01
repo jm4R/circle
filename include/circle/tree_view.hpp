@@ -6,6 +6,7 @@
 #include <circle/table_view.hpp>
 #include <circle/tree_model.hpp>
 
+#include <algorithm>
 #include <functional>
 #include <string>
 #include <type_traits>
@@ -59,6 +60,7 @@ public:                    /*signals*/
 public:
     tree_view()
     {
+        this->widen_with_rows();
         if constexpr (std::is_convertible_v<T, std::string>)
         {
             table::template set_delegate<tree_view_delegate>(
@@ -195,11 +197,25 @@ protected:
         const unit start = margin + *indentation * lines_->depth(cell.row);
         const bool on_arrow = cell.column == 0 && inside.x >= start &&
                               inside.x < start + *indentation;
-        if (on_arrow || double_click)
+        if (on_arrow || (double_click && !this->edits_on_double_click(cell)))
         {
             toggle_expanded(cell.row);
         }
         return on_arrow;
+    }
+
+    // Beside the arrow and the indentation.
+    rect editor_rectangle(table_cell cell) const override
+    {
+        auto place = table::editor_rectangle(cell);
+        if (cell.column == 0 && *indentation > 0 && has_row(cell.row))
+        {
+            const unit taken =
+                std::min(place.width, *indentation * (depth(cell.row) + 1));
+            place.x += taken;
+            place.width -= taken;
+        }
+        return place;
     }
 
 private:

@@ -356,7 +356,9 @@ combo_box::combo_box()
                   ev.key == key_code::return2 ||
                   ev.key == key_code::keypad_enter))
         {
+            // Like a text field, it lets the key reach its parents.
             accept_edit();
+            return;
         }
         else if (editable && ev.key != key_code::down &&
                  ev.key != key_code::up &&

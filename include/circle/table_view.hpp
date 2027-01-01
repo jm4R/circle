@@ -36,10 +36,13 @@ class CIRCLE_API table_cell_state : public attached_object
 public:
     readonly_property<bool, table_cell_state> selected{false};
     readonly_property<bool, table_cell_state> current{false};
+    // An editor covers the cell.
+    readonly_property<bool, table_cell_state> editing{false};
 
 private:
     friend class table_view_base;
-    void update(item& delegate, bool is_selected, bool is_current);
+    void update(item& delegate, bool is_selected, bool is_current,
+                bool is_edited);
 };
 
 class CIRCLE_API table_view_base : public flickable
@@ -75,6 +78,19 @@ public:
         // One rectangle.
         contiguous_selection,
         extended_selection
+    };
+
+    // What opens the editor of a cell, once there is one.
+    enum edit_trigger_t : unsigned
+    {
+        no_edit_triggers = 0,
+        double_tapped = 1u << 0,
+        // A click on the cell that is current already.
+        selected_tapped = 1u << 1,
+        // Return, Enter or F2.
+        edit_key_pressed = 1u << 2,
+        // Typing, which replaces the content.
+        any_key_pressed = 1u << 3
     };
 
     enum selection_command_t
@@ -113,6 +129,10 @@ public: /*properties*/
     // A click selects its cell, with Shift up to there and with Ctrl in
     // addition, and dragging with the mouse selects instead of scrolling.
     property<bool> select_by_mouse{false};
+    // Combination of edit_trigger_t.
+    property<unsigned> edit_triggers{double_tapped | edit_key_pressed};
+    // The cell with an open editor, or an invalid one.
+    readonly_property<table_cell, table_view_base> editing_cell;
     // Lets the user drag the borders of columns and rows.
     property<bool> resizable_columns{false};
     property<bool> resizable_rows{false};
@@ -164,6 +184,19 @@ public:
     // Rows with at least one selected cell.
     std::vector<int> selected_rows() const;
 
+    // Opens the editor set with set_editor() over a cell, which becomes
+    // current. Returns false when the cell cannot be edited.
+    bool edit(table_cell cell);
+    // Hands the content of the editor to the commit function and closes it.
+    // Return, Tab and losing the focus do the same; Tab goes on with the next
+    // cell.
+    void commit_editor();
+    // Closes the editor without a commit, like Escape.
+    void close_editor();
+    item_ptr editor_item() const { return editor_; }
+    // Limits editing to the cells for which the function returns true.
+    void set_editable(std::function<bool(table_cell)> editable);
+
     // The delegate of a cell in view.
     item_ptr item_at_cell(table_cell cell) const { return instance_at(cell); }
 
@@ -199,6 +232,18 @@ protected:
         return false;
     }
     void move_current(int row, int column);
+    void polish() override;
+    void install_editor(std::function<ptr<item>(table_cell)> create,
+                        std::function<void(table_cell, item&)> commit);
+    bool is_editable(table_cell cell) const;
+    // Whether a double click opens the editor of the cell.
+    bool edits_on_double_click(table_cell cell) const;
+    virtual rect editor_rectangle(table_cell cell) const
+    {
+        return cell_rectangle(cell);
+    }
+    void place_editor();
+
     // Calls apply_state() for every delegate.
     virtual void update_cell_states() = 0;
     void apply_state(item& delegate, table_cell cell) const;
@@ -211,6 +256,11 @@ protected:
     bool needs_column_width(int column);
     bool needs_row_height(int row);
     void measure_column(int column, unit width);
+    // Whether the width comes from the delegates and may still grow.
+    bool widens_column(int column) const;
+    // Lets inserted rows widen the columns, for a tree that expands.
+    void widen_with_rows() { widens_with_rows_ = true; }
+    bool takes_widening() { return std::exchange(widening_, false); }
     void measure_row(int row, unit height);
     unit column_offset(int column) const;
     unit row_offset(int row) const;
@@ -250,6 +300,10 @@ private:
     void update_content_size();
     void follow_sync_view();
     void show_current();
+    bool handle_editor_key(key_event& ev);
+    bool handle_edit_key(key_event& ev);
+    void edit_next(table_cell from, int step);
+    void remove_editor();
     void change_selection(std::vector<cell_range> next);
     static void cut(std::vector<cell_range>& from, const cell_range& hole);
     cell_range selection_between(table_cell first, table_cell last) const;
@@ -268,6 +322,15 @@ private:
     signal<> sizes_changed_;
     std::vector<scoped_connection> sync_connections_;
     bool moving_current_{};
+    bool widens_with_rows_{};
+    bool widening_{};
+
+    std::function<ptr<item>(table_cell)> make_editor_;
+    std::function<void(table_cell, item&)> commit_;
+    std::function<bool(table_cell)> editable_;
+    item_ptr editor_;
+    scoped_connection editor_focus_;
+    std::vector<item_ptr> closed_editors_;
 
     // Disjoint rectangles.
     std::vector<cell_range> selection_;
@@ -395,6 +458,23 @@ public:
                 }}};
         };
         request_reset();
+    }
+
+    // Lets the user edit cells in place. `load` gets a new editor and the value
+    // of its cell; `commit` stores the content of the editor in your model.
+    template <typename Editor>
+    void set_editor(std::function<void(Editor&, const T&)> load,
+                    std::function<void(table_cell, Editor&)> commit)
+    {
+        install_editor(
+            [this, load](table_cell cell) {
+                auto editor = make_ptr<Editor>();
+                load(*editor, model_->at(cell.row, cell.column));
+                return ptr<item>{std::move(editor)};
+            },
+            [commit](table_cell cell, item& editor) {
+                commit(cell, static_cast<Editor&>(editor));
+            });
     }
 
 protected:
@@ -654,6 +734,7 @@ private:
             instance.height = place.height;
         }
         publish_range(active_.empty() ? cell_range{} : shown);
+        place_editor();
         update_cell_states();
     }
 
@@ -678,6 +759,7 @@ private:
     // text depends on the width.
     bool measure(const cell_range& range)
     {
+        const bool widening = takes_widening();
         for (int column = range.first_column; column < range.last_column;
              ++column)
         {
@@ -687,11 +769,12 @@ private:
             {
                 break;
             }
-            if (!needs_column_width(column))
+            const bool widens = widening && widens_column(column);
+            if (!widens && !needs_column_width(column))
             {
                 continue;
             }
-            unit width{};
+            unit width = widens ? column_width(column) : unit{0};
             for (int row = range.first_row; row < range.last_row; ++row)
             {
                 auto& instance = *active_.at({row, column})->instance;

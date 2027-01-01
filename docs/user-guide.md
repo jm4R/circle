@@ -1117,6 +1117,25 @@ cell.color = BIND((state.selected, selected), selected ? circle::red : circle::b
 The selection stays with its cells when rows or columns are inserted, removed or moved.
 In a TreeView, collapsing a row takes the rows below it out of the selection.
 
+`set_editor<T>()` makes cells editable. One function fills the editor from the value of the
+cell, the other stores the result in your model:
+
+```cpp
+table->set_editor<circle::text_field>(
+    [](circle::text_field& editor, const std::string& value) {
+        editor.text = value;
+        editor.select_all();
+    },
+    [names](circle::table_cell cell, circle::text_field& editor) {
+        names->set(cell.row, cell.column, *editor.text);
+    });
+```
+
+A double click, Return or F2 opens it; `edit_triggers` selects these and two others, and
+`edit()` opens it from code. Return and leaving the editor commit, Tab commits and goes on
+with the next cell, and Escape cancels. `set_editable()` limits which cells can be edited.
+Any item can be an editor, for example a `combo_box`.
+
 `sync_view` makes any table follow the sizes and position of another
 one, in the directions given by `sync_direction`.
 
@@ -1138,7 +1157,8 @@ tree->expand_recursively();
 
 Rows are the nodes that are not below a collapsed one; `node_at()` and `row_of()` convert
 between them. `expand()`, `collapse()`, `toggle_expanded()` and `expand_to(node)` change
-what is shown, and `expanded` and `collapsed` report it. A collapsed row remembers what was
+what is shown, and `expanded` and `collapsed` report it. Columns without a width of their
+own grow when a row expands. A collapsed row remembers what was
 expanded below it. The user clicks the arrow, double-clicks the row, or presses Left and
 Right. When the current row disappears below a collapsed one, that one becomes current.
 

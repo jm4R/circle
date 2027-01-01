@@ -60,7 +60,13 @@ table_view_base::table_view_base()
     selection_behavior.value_changed() += [this] { clear_selection(); };
     selection_mode.value_changed() += [this] { clear_selection(); };
     key_pressed.connect_own([this](key_event& ev) {
-        if (!key_navigation_enabled || !*enabled || *rows == 0 || *columns == 0)
+        if (*enabled && (editor_ ? handle_editor_key(ev) : handle_edit_key(ev)))
+        {
+            ev.accepted = true;
+            return;
+        }
+        if (editor_ || !key_navigation_enabled || !*enabled || *rows == 0 ||
+            *columns == 0)
         {
             return;
         }
@@ -176,6 +182,13 @@ bool table_view_base::needs_row_height(int row)
 void table_view_base::measure_column(int column, unit width)
 {
     columns_.extents->measure(column, width > 0 ? width : default_size);
+}
+
+bool table_view_base::widens_column(int column) const
+{
+    return const_cast<table_view_base*>(this)->column_owner() == this &&
+           columns_.extents->is_measured(column) &&
+           !requested_size(columns_, column);
 }
 
 void table_view_base::measure_row(int row, unit height)
@@ -316,6 +329,7 @@ void table_view_base::reset_table(int row_count, int column_count)
     rows.set(row_count);
     columns.set(column_count);
     update_content_size();
+    close_editor();
     anchor_ = {};
     change_selection({});
     move_current(*current_row < row_count ? *current_row : -1,
@@ -403,6 +417,12 @@ void close_gap(std::vector<Range>& ranges, int Range::*begin, int Range::*end,
 
 void table_view_base::insert_rows(int first, int count)
 {
+    widening_ = widens_with_rows_;
+    if (editor_ && editing_cell->row >= first)
+    {
+        editing_cell.set(
+            table_cell{editing_cell->row + count, editing_cell->column});
+    }
     auto selection = selection_;
     open_gap(selection, &cell_range::first_row, &cell_range::last_row, first,
              count);
@@ -417,6 +437,12 @@ void table_view_base::insert_rows(int first, int count)
 
 void table_view_base::remove_rows(int first, int count)
 {
+    if (editor_)
+    {
+        const int row = after_removal(editing_cell->row, first, count);
+        row < 0 ? close_editor()
+                : void(editing_cell.set(table_cell{row, editing_cell->column}));
+    }
     auto selection = selection_;
     close_gap(selection, &cell_range::first_row, &cell_range::last_row, first,
               count);
@@ -430,6 +456,12 @@ void table_view_base::remove_rows(int first, int count)
 
 void table_view_base::move_rows(int from, int to, int count)
 {
+    if (editor_)
+    {
+        editing_cell.set(table_cell{
+            detail::moved_row_index(editing_cell->row, from, to, count),
+            editing_cell->column});
+    }
     // Rows that stay next to each other move as one.
     const int landing = to < from ? to : to + count;
     std::vector<cell_range> selection;
@@ -478,6 +510,11 @@ void table_view_base::move_rows(int from, int to, int count)
 
 void table_view_base::insert_columns(int first, int count)
 {
+    if (editor_ && editing_cell->column >= first)
+    {
+        editing_cell.set(
+            table_cell{editing_cell->row, editing_cell->column + count});
+    }
     auto selection = selection_;
     open_gap(selection, &cell_range::first_column, &cell_range::last_column,
              first, count);
@@ -505,6 +542,13 @@ void table_view_base::insert_columns(int first, int count)
 
 void table_view_base::remove_columns(int first, int count)
 {
+    if (editor_)
+    {
+        const int column = after_removal(editing_cell->column, first, count);
+        column < 0
+            ? close_editor()
+            : void(editing_cell.set(table_cell{editing_cell->row, column}));
+    }
     auto selection = selection_;
     close_gap(selection, &cell_range::first_column, &cell_range::last_column,
               first, count);
@@ -809,9 +853,245 @@ bool table_view_base::navigate(key_code key)
     return true;
 }
 
+// ---- editing
+
+void table_view_base::install_editor(
+    std::function<ptr<item>(table_cell)> create,
+    std::function<void(table_cell, item&)> commit)
+{
+    close_editor();
+    make_editor_ = std::move(create);
+    commit_ = std::move(commit);
+}
+
+void table_view_base::set_editable(std::function<bool(table_cell)> editable)
+{
+    editable_ = std::move(editable);
+}
+
+bool table_view_base::is_editable(table_cell cell) const
+{
+    return make_editor_ && cell.is_valid() && cell.row < *rows &&
+           cell.column < *columns && (!editable_ || editable_(cell));
+}
+
+bool table_view_base::edits_on_double_click(table_cell cell) const
+{
+    return (*edit_triggers & double_tapped) && is_editable(cell);
+}
+
+bool table_view_base::edit(table_cell cell)
+{
+    const auto self = item::tracking_from(this);
+    commit_editor();
+    if (!self || !is_editable(cell))
+    {
+        return false;
+    }
+    move_current(cell.row, cell.column);
+    if (self)
+    {
+        show_current();
+    }
+    if (!self || !is_editable(cell))
+    {
+        return false;
+    }
+    auto created = make_editor_(cell);
+    if (!self || !created)
+    {
+        return false;
+    }
+    created->z = 2;
+    auto editor = retain_item(std::move(created));
+    add(editor);
+    editor_ = editor;
+    editing_cell.set(cell);
+    place_editor();
+    update_cell_states();
+    if (!self || !editor || editor_ != editor)
+    {
+        return self && editor_;
+    }
+    editor->force_active_focus();
+    if (self && editor && editor_ == editor)
+    {
+        // An editor with parts of its own is a focus scope, so this means
+        // that the focus left all of it.
+        editor_focus_ =
+            editor->active_focus.value_changed().connect([this](bool active) {
+                if (!active)
+                {
+                    commit_editor();
+                }
+            });
+    }
+    return static_cast<bool>(self);
+}
+
+void table_view_base::place_editor()
+{
+    if (editor_)
+    {
+        const auto place = editor_rectangle(*editing_cell);
+        editor_->x = place.x;
+        editor_->y = place.y;
+        editor_->width = place.width;
+        editor_->height = place.height;
+    }
+}
+
+void table_view_base::commit_editor()
+{
+    if (!editor_)
+    {
+        return;
+    }
+    const auto self = item::tracking_from(this);
+    // Closing first keeps a changed model from touching this editor again.
+    const auto editor = editor_;
+    const auto cell = *editing_cell;
+    const auto commit = commit_;
+    remove_editor();
+    if (self && editor && commit)
+    {
+        commit(cell, *editor);
+    }
+}
+
+void table_view_base::close_editor()
+{
+    if (editor_)
+    {
+        remove_editor();
+    }
+}
+
+void table_view_base::remove_editor()
+{
+    const auto self = item::tracking_from(this);
+    editor_focus_.disconnect();
+    const auto editor = std::exchange(editor_, {});
+    // It may be one of its own handlers that closes the editor.
+    closed_editors_.push_back(editor);
+    set_polish_needed();
+    const bool had_focus = *editor->active_focus;
+    editing_cell.set(table_cell{});
+    if (self && editor)
+    {
+        editor->visible = false;
+    }
+    if (self && had_focus)
+    {
+        force_active_focus();
+    }
+    if (self)
+    {
+        update_cell_states();
+    }
+}
+
+void table_view_base::polish()
+{
+    flickable::polish();
+    for (const auto& editor : std::exchange(closed_editors_, {}))
+    {
+        take_retained_item(editor).reset();
+    }
+    cleanup_children();
+}
+
+void table_view_base::edit_next(table_cell from, int step)
+{
+    for (auto cell = from;;)
+    {
+        cell.column += step;
+        if (cell.column < 0 || cell.column >= *columns)
+        {
+            cell.row += step;
+            cell.column = step > 0 ? 0 : *columns - 1;
+        }
+        if (cell.row < 0 || cell.row >= *rows)
+        {
+            return;
+        }
+        if (column_width(cell.column) != 0 && is_editable(cell))
+        {
+            edit(cell);
+            return;
+        }
+    }
+}
+
+// Keys that the editor let through.
+bool table_view_base::handle_editor_key(key_event& ev)
+{
+    const bool shift =
+        (ev.modifiers & key_modifiers::shift) != key_modifiers::none;
+    switch (ev.key)
+    {
+    case key_code::return_key:
+    case key_code::return2:
+    case key_code::keypad_enter:
+        commit_editor();
+        return true;
+    case key_code::escape:
+        close_editor();
+        return true;
+    case key_code::tab:
+    {
+        const auto self = item::tracking_from(this);
+        const auto cell = *editing_cell;
+        commit_editor();
+        if (self)
+        {
+            edit_next(cell, shift ? -1 : 1);
+        }
+        return true;
+    }
+    default:
+        return false;
+    }
+}
+
+bool table_view_base::handle_edit_key(key_event& ev)
+{
+    const table_cell cell{*current_row, *current_column};
+    if (!is_editable(cell))
+    {
+        return false;
+    }
+    switch (ev.key)
+    {
+    case key_code::return_key:
+    case key_code::return2:
+    case key_code::keypad_enter:
+    case key_code::f2:
+        return (*edit_triggers & edit_key_pressed) && edit(cell);
+    default:
+        break;
+    }
+    const auto commands =
+        key_modifiers::control | key_modifiers::alt | key_modifiers::meta;
+    if (!(*edit_triggers & any_key_pressed) || ev.text.empty() ||
+        (ev.modifiers & commands) != key_modifiers::none || !edit(cell))
+    {
+        return false;
+    }
+    // Text input was off while the key went down, so the letter would be lost.
+    if (auto* owner = scene())
+    {
+        text_input_event typed;
+        typed.text = ev.text;
+        owner->send_text_input_event(typed);
+    }
+    return true;
+}
+
 // ---- selection
 
-void table_cell_state::update(item& delegate, bool is_selected, bool is_current)
+void table_cell_state::update(item& delegate, bool is_selected, bool is_current,
+                              bool is_edited)
 {
     // A handler may destroy the delegate together with this.
     const auto alive = item::tracking_from(&delegate);
@@ -820,13 +1100,18 @@ void table_cell_state::update(item& delegate, bool is_selected, bool is_current)
     {
         current.set(is_current);
     }
+    if (alive)
+    {
+        editing.set(is_edited);
+    }
 }
 
 void table_view_base::apply_state(item& delegate, table_cell cell) const
 {
     delegate.attached<table_cell_state>().update(
         delegate, is_selected(cell),
-        cell.row == *current_row && cell.column == *current_column);
+        cell.row == *current_row && cell.column == *current_column,
+        editor_ && cell == *editing_cell);
 }
 
 bool table_view_base::is_selected(table_cell cell) const
@@ -1168,6 +1453,11 @@ void table_view_base::on_event(event& ev)
         {
             break;
         }
+        commit_editor();
+        if (!self)
+        {
+            return;
+        }
         press_ = {x, y};
         pressed_ = true;
         double_click_ = ev.pointer.click_count == 2;
@@ -1255,6 +1545,7 @@ void table_view_base::on_event(event& ev)
     {
         return;
     }
+    const bool was_current = cell == table_cell{*current_row, *current_column};
     const auto place = cell_rectangle(cell);
     if (handle_click(cell, {content.x - place.x, content.y - place.y},
                      double_click_) ||
@@ -1284,6 +1575,13 @@ void table_view_base::on_event(event& ev)
     if (self)
     {
         cell_clicked(cell);
+    }
+    if (self &&
+        (double_click_ ? edits_on_double_click(cell)
+                       : was_current && (*edit_triggers & selected_tapped) &&
+                             is_editable(cell)))
+    {
+        edit(cell);
     }
 }
 

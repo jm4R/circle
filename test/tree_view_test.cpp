@@ -334,3 +334,19 @@ TEST_CASE("tree_view works with its own delegates and a header")
     view->set_model(nullptr);
     REQUIRE(*view->rows == 0);
 }
+
+TEST_CASE("expanding a tree widens its columns")
+{
+    fixture test;
+    auto& view = *test.view;
+    const unit narrow = view.column_width(0);
+    view.expand_recursively(0);
+    const unit wide = view.column_width(0);
+    REQUIRE(wide >= narrow + 40);
+    REQUIRE(wide >= *view.item_at_cell({2, 0})->implicit_width);
+    view.collapse(0);
+    REQUIRE(view.column_width(0) == wide);
+    view.set_column_width(0, 30);
+    view.expand(0);
+    REQUIRE(view.column_width(0) == 30);
+}
